@@ -191,7 +191,8 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
     end
 
     it "stacks two memberships paid by orders delivered together" do
-      second = create(:membership, user: user, membership_tier: tier, status: "pending", start_date: nil, end_date: nil)
+      other_tier = create(:membership_tier, title_en: "1 Day Membership B", title_fr: "Adhesion 1 jour B", duration: 1)
+      second = create(:membership, user: user, membership_tier: other_tier, status: "pending", start_date: nil, end_date: nil)
       hook(membership_payload(pending.id, id: 7020))
       hook(membership_payload(second.id, id: 7021))
       expect(second.reload.start_date).to eq(pending.reload.end_date)

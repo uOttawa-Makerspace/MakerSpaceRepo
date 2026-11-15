@@ -14,9 +14,12 @@
 module UniqueIndexGuard
   class DuplicatesFound < StandardError; end
 
-  def add_unique_index_concurrently(table, columns, name:, where: nil)
+  RESOLVE_BY_HAND = "Resolve these by hand, then run the migration again"
+
+  # `remedy`: what the message tells the operator to do about the duplicates.
+  def add_unique_index_concurrently(table, columns, name:, where: nil, remedy: RESOLVE_BY_HAND)
     columns = Array(columns)
-    raise_on_duplicates(table, columns, where)
+    raise_on_duplicates(table, columns, where, remedy)
 
     existing = indexes(table).find { |i| i.name == name }
     remove_index table, name: name, algorithm: :concurrently if existing && !existing.valid?
@@ -29,14 +32,14 @@ module UniqueIndexGuard
 
   private
 
-  def raise_on_duplicates(table, columns, where)
+  def raise_on_duplicates(table, columns, where, remedy)
     groups = duplicate_groups(table, columns, where)
     return if groups.empty?
 
     listing = groups.map { |ids, key| "#{columns.zip(key).map { |c, v| "#{c}=#{v}" }.join(', ')} -> ids #{ids}" }
     raise DuplicatesFound,
           "#{table} has #{groups.size} group(s) of duplicate rows, so the unique index cannot be built. " \
-          "Nothing was changed. Resolve these by hand, then run the migration again:\n  #{listing.join("\n  ")}"
+          "Nothing was changed. #{remedy}:\n  #{listing.join("\n  ")}"
   end
 
   # [[ids, key values], ...] for every key held by more than one row.

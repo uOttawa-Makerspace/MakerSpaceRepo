@@ -11,6 +11,30 @@ RSpec.describe Membership, type: :model do
   it { should belong_to(:user) }
   it { should belong_to(:membership_tier) }
 
+  describe "one open checkout per member and tier" do
+    let(:other_tier) { create(:membership_tier, title_en: "Other tier") }
+
+    def pending(tier_for = tier) = Membership.new(user: user, membership_tier: tier_for, status: "pending")
+
+    it "refuses a second pending membership for the same member and tier, saying why" do
+      pending.save!
+      second = pending
+
+      expect(second).not_to be_valid
+      expect(second.errors.full_messages).to eq(["Membership tier already has an open checkout for this member"])
+      expect { second.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique, /index_memberships_on_pending_user_and_tier/)
+    end
+
+    it "allows a pending membership beside closed ones, for another tier and for another member" do
+      %w[paid failed expired revoked].each { |status| create(:membership, user: user, membership_tier: tier, status: status) }
+      pending.save!
+
+      expect(pending(other_tier)).to be_valid
+      expect(Membership.new(user: create(:user), membership_tier: tier, status: "pending")).to be_valid
+      expect(create(:membership, user: user, membership_tier: tier, status: "paid")).to be_persisted
+    end
+  end
+
   describe "status enum" do
     it "defaults new rows to 'pending', in the model and in the database" do
       expect(Membership.new.status).to eq("pending")
