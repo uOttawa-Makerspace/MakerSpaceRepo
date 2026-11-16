@@ -44,6 +44,19 @@ const disableTurboUnlessOptedIn = (root = document) => {
   });
 };
 
+// Bootstrap keeps every tooltip and popover it builds in a list of its own
+// until the hint is disposed. The hints of a page are disposed before Turbo
+// draws the next page: a hint left behind would keep its whole page in memory
+// for the rest of the visit.
+document.addEventListener("turbo:before-render", () => {
+  document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
+    Tooltip.getInstance(el)?.dispose();
+  });
+  document.querySelectorAll('[data-bs-toggle="popover"]').forEach((el) => {
+    Popover.getInstance(el)?.dispose();
+  });
+});
+
 document.addEventListener("turbo:load", () => {
   // Initialize Bootstrap Tooltips
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
