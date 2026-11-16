@@ -10,7 +10,8 @@ RSpec.describe ShopOrderAudit do
 
   let(:paid_at) { Time.zone.parse("2025-10-02 15:00") }
   let(:cc_product) { Payments::ShopifyAdapter::Order::CC_PRODUCT_ID }
-  let(:tier) { create(:membership_tier, title_en: "Semester", title_fr: "Session") }
+  # A four-month term (MembershipTier#duration is in days).
+  let(:tier) { create(:membership_tier, title_en: "Semester", title_fr: "Session", duration: 120) }
   let(:buyer) { create(:user) }
   let(:pauses) { [] }
 
@@ -49,10 +50,11 @@ RSpec.describe ShopOrderAudit do
     end
   end
 
+  # [the output without the "recorded" lines, the counts, the whole output].
   def run_audit(since: described_class::DEFAULT_SINCE)
     out = StringIO.new
     counts = described_class.run(since: since, out: out, pause: ->(s) { pauses << s })
-    [out.string, counts]
+    [out.string.lines.reject { |l| l.start_with?("recorded ") }.join, counts, out.string]
   end
 
   # A job order whose status history is `statuses`, oldest first.
@@ -115,6 +117,31 @@ RSpec.describe ShopOrderAudit do
       expect(out).to include("order 1 membership 2025-10-02 30.00: no reference on the order")
       expect(out).not_to include("order 2 ")
       expect(counts["membership"]).to include(checked: 2, unrecorded: 1)
+    end
+
+    it "never pairs an order without a reference with a membership older than one term before the audit's start" do
+      # A 2024 membership of the tier cannot stand for a missed 2025 renewal.
+      create(:membership, user: buyer, membership_tier: tier, status: "paid", created_at: Time.zone.parse("2024-09-05"))
+      create(:membership, user: buyer, membership_tier: tier, status: "paid",
+                          created_at: described_class::DEFAULT_SINCE.in_time_zone - 121.days)
+      list_pages([order(1, kind: "membership", items: [{ "title" => "Semester" }])])
+
+      out, counts = run_audit
+
+      expect(out).to include("order 1 membership 2025-10-02 30.00: no reference on the order, user #{buyer.id}, no unpaired")
+      expect(counts["membership"]).to eq(checked: 1, unrecorded: 1)
+    end
+
+    it "pairs a checkout made within one term before the audit's start" do
+      made = create(:membership, user: buyer, membership_tier: tier, status: "paid",
+                                 created_at: described_class::DEFAULT_SINCE.in_time_zone - 119.days)
+      list_pages([order(1, kind: "membership", items: [{ "title" => "Semester" }])])
+
+      out, counts, all = run_audit
+
+      expect(out).not_to include("order 1 ")
+      expect(all).to include("recorded #R1 order 1 membership 2025-10-02 30.00: membership #{made.id} (membership of tier)")
+      expect(counts["membership"]).to eq(checked: 1, membership_of_tier: 1)
     end
 
     it "never pairs an order without a reference with a membership another order references" do
@@ -247,6 +274,28 @@ RSpec.describe ShopOrderAudit do
                                        "  cc_money: 0 checked, 0 not recorded\n"])
     end
 
+    it "prints every recorded kind with the id of the record it was paired with" do
+      membership = at_order_time { create(:membership, status: "paid") }
+      payment = create(:locker_payment, shopify_order_id: "2")
+      legacy = create(:locker_rental, :active, paid_at: paid_at)
+      cc = at_order_time { create(:cc_money, user: buyer, cc: 10) }
+      job = job_order_in(:paid)
+      list_pages([order(1, kind: "membership", meta: { "membership_db_reference" => membership.id }),
+                  order(2, kind: "locker"), order(3, kind: "locker", meta: { "locker_db_reference" => legacy.id }),
+                  order(4, items: cc_items(1)), order(5, kind: "job_order", tags: ["job_order:#{job.id}"])])
+
+      _missing, _counts, all = run_audit
+
+      expect(all).to include(
+        "recorded #R1 order 1 membership 2025-10-02 30.00: membership #{membership.id} (paid) (membership reference)\n",
+        "recorded #R2 order 2 locker 2025-10-02 30.00: locker payment #{payment.id} (payment row)\n",
+        "recorded #R3 order 3 locker 2025-10-02 30.00: locker rental #{legacy.id} (no payment rows) (rental paid at)\n",
+        "recorded #R4 order 4 cc_money 2025-10-02 30.00: CC rows #{cc.id} (cc row) (best-effort match, check by hand)\n",
+        "recorded #R5 order 5 job_order 2025-10-02 30.00: job order #{job.id}, status row " \
+        "#{job.job_order_statuses.first.id} (paid status history)\n"
+      )
+    end
+
     it "says when Shopify listed no orders" do
       list_pages([])
 
@@ -299,7 +348,7 @@ RSpec.describe ShopOrderAudit do
 
     it "refuses a write made during the run" do
       list_pages([order(1, kind: "locker")])
-      allow(LockerPayment).to receive(:exists?).and_wrap_original { |m, *a| CcMoney.create!(user: buyer, cc: 1) && m.call(*a) }
+      allow_any_instance_of(ShopOrderAudit::Records).to receive(:locker) { CcMoney.create!(user: buyer, cc: 1) } # rubocop:disable RSpec/AnyInstance
 
       expect { run_audit }.to raise_error(ActiveRecord::ReadOnlyError)
       expect(CcMoney.count).to eq(0)

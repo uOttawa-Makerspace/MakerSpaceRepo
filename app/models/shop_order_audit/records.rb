@@ -6,8 +6,11 @@ class ShopOrderAudit
   #
   #   membership  referenced (the order's makerepo metafield): that membership is paid, or was paid and then revoked.
   #               Without a reference: one paid (or revoked) membership of the customer's account per line item, of the
-  #               tier the line names, that no referenced order names. Rows are paired one to one with the order
-  #               closest in time to their created_at over the whole run (Pairing).
+  #               tier the line names, made no more than one term of that tier before `since`, that no referenced
+  #               order names.
+  #               Rows are paired one to one with the order closest in time to their created_at over the whole run
+  #               (Pairing). This match is by user and tier only, so an unrecorded order can still be paired with
+  #               a membership granted by hand in the same period.
   #   locker      a locker payment row carries the order id. A rental that has payment rows, none for this order, is
   #               not recorded; only a rental with no payment rows at all (legacy) counts by its paid_at.
   #   cc_money    one CC row per CC line item (10 CC per unit) for the buyer (their account or their purchase email),
@@ -22,7 +25,8 @@ class ShopOrderAudit
     CC_BEFORE = 1.day
     CC_AFTER = 7.days
 
-    Outcome = Data.define(:rule, :missing)
+    # `rule` and `record` (what it was paired with, by id) when recorded; `missing` when not.
+    Outcome = Data.define(:rule, :record, :missing)
 
     # One listed order: its PaymentEvent read by the inbox's rules, and the parts the checks read.
     class AuditedOrder
@@ -76,9 +80,10 @@ class ShopOrderAudit
       end
     end
 
-    def initialize(orders)
+    def initialize(orders, since:)
       @customers = {}
       @referenced = orders.filter_map(&:membership_reference).map(&:to_i)
+      @since = since.to_date.in_time_zone
       @membership_claims = Pairing.assign(orders.flat_map { |order| membership_triples(order) })
       @cc_claims = Pairing.assign(orders.flat_map { |order| cc_triples(order) })
     end
@@ -93,7 +98,8 @@ class ShopOrderAudit
     end
 
     def locker(order)
-      return recorded(:payment_row) if LockerPayment.exists?(shopify_order_id: order.id)
+      payment = LockerPayment.where(shopify_order_id: order.id).pick(:id)
+      return recorded(:payment_row, "locker payment #{payment}") if payment
 
       ref, source = locker_reference(order)
       return unrecorded("no locker rental reference") unless ref
@@ -108,7 +114,7 @@ class ShopOrderAudit
       return unrecorded("no customer email") unless order.email
 
       unmatched = cc_lines(order).reject { |index, _cc| @cc_claims.key?([order.id, index]) }.map(&:last)
-      return recorded(:cc_row) if unmatched.empty?
+      return recorded(:cc_row, "CC rows #{cc_claimed(order).join(', ')}") if unmatched.empty?
 
       user = customer(order)
       unrecorded("#{user ? "user #{user.id}" : 'buyer without an account'}: no CC row of #{unmatched.join(', ')}")
@@ -120,15 +126,19 @@ class ShopOrderAudit
 
       job_order = JobOrder.find_by(id: id)
       return unrecorded("job order #{id} (not found)") unless job_order
-      return recorded(:paid_status_history) if job_order.job_order_statuses.exists?(job_status: [JobStatus.paid, JobStatus.picked_up])
+      paid_row = job_order.job_order_statuses.where(job_status: [JobStatus.paid, JobStatus.picked_up]).pick(:id)
+      return recorded(:paid_status_history, "job order #{id}, status row #{paid_row}") if paid_row
 
       unrecorded("job order #{id} (never Paid; now #{job_order.latest_status&.job_status&.name || 'no status'})")
     end
 
     private
 
-    def recorded(rule) = Outcome.new(rule: rule, missing: nil)
-    def unrecorded(text) = Outcome.new(rule: nil, missing: text)
+    def recorded(rule, record) = Outcome.new(rule: rule, record: record, missing: nil)
+    def unrecorded(text) = Outcome.new(rule: nil, record: nil, missing: text)
+
+    # The row ids paired with the order's lines, in line order.
+    def cc_claimed(order) = cc_lines(order).map { |index, _cc| @cc_claims[[order.id, index]] }
 
     def customer(order)
       return @customers[order.email] if @customers.key?(order.email)
@@ -141,7 +151,9 @@ class ShopOrderAudit
     def referenced_membership(ref)
       membership = Membership.find_by(id: ref)
       return unrecorded("membership #{ref} (not found; reference from the order metafield)") unless membership
-      return recorded(:membership_reference) if RECORDED_MEMBERSHIP.include?(membership.status)
+      if RECORDED_MEMBERSHIP.include?(membership.status)
+        return recorded(:membership_reference, "membership #{membership.id} (#{membership.status})")
+      end
 
       unrecorded("membership #{membership.id} (#{membership.status}; reference from the order metafield)")
     end
@@ -160,7 +172,10 @@ class ShopOrderAudit
       return unrecorded("no reference on the order, user #{user.id}, no line item names a tier") if tiers.empty?
 
       unmatched = tiers.reject { |index, _tier| @membership_claims.key?([order.id, index]) }.map(&:last)
-      return recorded(:membership_of_tier) if unmatched.empty?
+      if unmatched.empty?
+        ids = tiers.map { |index, _tier| @membership_claims[[order.id, index]] }
+        return recorded(:membership_of_tier, "membership #{ids.join(', ')}")
+      end
 
       unrecorded("no reference on the order, user #{user.id}, no unpaired paid membership of tier " \
                  "#{unmatched.map(&:id).uniq.join(', ')}")
@@ -174,8 +189,8 @@ class ShopOrderAudit
       end
     end
 
-    # The candidate rows of an order matched by its buyer: every paid membership of the line's tier that no
-    # referenced order names, at its distance in time from the order.
+    # The candidate rows of an order matched by its buyer: every paid membership of the line's tier, made no more than
+    # one term before `since` (oldest_pairable), that no referenced order names, at its distance in time from the order.
     def membership_triples(order)
       return [] unless order.kinds.include?("membership") && order.membership_reference.nil? && order.email
 
@@ -184,10 +199,14 @@ class ShopOrderAudit
 
       membership_lines(order).flat_map do |index, tier|
         Membership.where(user_id: user.id, membership_tier_id: tier.id, status: RECORDED_MEMBERSHIP)
-                  .where.not(id: @referenced).pluck(:id, :created_at)
+                  .where.not(id: @referenced).where(created_at: oldest_pairable(tier)..).pluck(:id, :created_at)
                   .map { |id, at| [[order.id, index], id, (at - order.paid_at).abs] }
       end
     end
+
+    # A membership made more than one term of its tier before the audit's start is an older purchase, never paid by
+    # an order of this run (a checkout made shortly before `since` and paid later still pairs).
+    def oldest_pairable(tier) = @since - tier.duration.days
 
     # ---- lockers
 
@@ -203,7 +222,7 @@ class ShopOrderAudit
       if LockerPayment.exists?(locker_rental_id: rental.id)
         return unrecorded("locker rental #{rental.id} (payment rows for other orders only; reference from #{source})")
       end
-      return recorded(:rental_paid_at) if rental.paid_at
+      return recorded(:rental_paid_at, "locker rental #{rental.id} (no payment rows)") if rental.paid_at
 
       unrecorded("locker rental #{rental.id} (no payment row, no paid_at; reference from #{source})")
     end

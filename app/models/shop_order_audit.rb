@@ -3,8 +3,9 @@
 # A read-only check of the paid Shopify orders since a date against what the app recorded for them. Each order is read
 # with the rules the webhook inbox applies by (Payments::ShopifyAdapter::Order: the kinds come from its tags and line
 # items), and each tracked kind it is for (membership, locker, CC Money, job order) is looked up in the app
-# (ShopOrderAudit::Records). It prints one line per kind of an order the app has no record of, with ids only (no
-# email), and ends with a count per kind and per rule that found the record.
+# (ShopOrderAudit::Records). It prints one line per kind of an order, with ids only (no email): what the order points
+# at when the app has no record, else "recorded" and the id of the record it was paired with. It ends with a count per
+# kind and per rule that found the record.
 #
 # The listing covers orders whose payment is paid or partially refunded. A cash order staff fulfilled without marking
 # it paid (the inbox applies its locker part from orders/fulfilled) is not listed; the header says so.
@@ -53,7 +54,7 @@ class ShopOrderAudit
 
   def audit_all
     orders = listed_orders.map { |hook| Records::AuditedOrder.new(hook) }
-    records = Records.new(orders)
+    records = Records.new(orders, since: @since)
     orders.each { |order| audit(records, order) }
     orders
   end
@@ -77,14 +78,23 @@ class ShopOrderAudit
       outcome = records.check(kind, order)
       @counts[kind][:checked] += 1
       @counts[kind][outcome.rule || :unrecorded] += 1
-      report(order, kind, outcome.missing) if outcome.missing
+      outcome.missing ? report(order, kind, outcome.missing) : report_recorded(order, kind, outcome)
     end
   end
 
   def report(order, kind, missing)
+    @out.puts "#{described(order, kind)}: #{missing}; inbox #{order.inbox_status}#{CC_NOTE if kind == 'cc_money'}"
+  end
+
+  # A recorded kind, with the id of what it was paired with, so a reader can check it.
+  def report_recorded(order, kind, outcome)
+    @out.puts "recorded #{described(order, kind)}: #{outcome.record} " \
+              "(#{outcome.rule.to_s.tr('_', ' ')})#{CC_NOTE if kind == 'cc_money'}"
+  end
+
+  def described(order, kind)
     amount = order.amount ? format("%.2f", order.amount) : "no amount"
-    @out.puts "#{order.name} order #{order.id} #{kind} #{order.paid_at.to_date.iso8601} #{amount}: " \
-              "#{missing}; inbox #{order.inbox_status}#{CC_NOTE if kind == 'cc_money'}"
+    "#{order.name} order #{order.id} #{kind} #{order.paid_at.to_date.iso8601} #{amount}"
   end
 
   def print_counts(orders)
