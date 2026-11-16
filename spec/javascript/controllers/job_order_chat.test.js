@@ -132,6 +132,27 @@ describe("job order chat", () => {
     expect(messages().innerHTML).toBe("<p>old</p>");
   });
 
+  it("stops quietly when the box leaves the page while the answer is read", async () => {
+    await mount();
+    let failRead;
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      text: () => new Promise((_resolve, reject) => (failRead = reject)),
+    }));
+    const controller = application.getControllerForElementAndIdentifier(
+      document.getElementById("chat-box"),
+      "job-order-chat",
+    );
+    const box = messages();
+    const reload = controller.refresh();
+    await settle();
+    document.body.innerHTML = "<p>another page</p>";
+    await settle();
+    failRead(new DOMException("aborted", "AbortError"));
+    await expect(reload).resolves.toBeUndefined();
+    expect(box.innerHTML).toBe("<p>old</p>");
+  });
+
   it("passes on a reload that fails for another reason", async () => {
     await mount();
     const controller = application.getControllerForElementAndIdentifier(

@@ -41,15 +41,20 @@ export default class extends Controller {
   // Shows the messages the server answers; a refused request, or an answer
   // that arrives after the box has left the page, changes nothing.
   async refresh() {
-    const { urlValue } = /** @type {any} */ (this);
     const { signal } = this.requests;
+    const html = await this.messagesHtml(signal).catch(ignoreAbort);
+    if (html !== null && !signal.aborted) this.show(html);
+  }
+
+  // The messages the server answers, or null when it refused the request.
+  /** @param {AbortSignal} signal */
+  async messagesHtml(signal) {
+    const { urlValue } = /** @type {any} */ (this);
     const response = await fetch(urlValue, {
       headers: { Accept: "text/html" },
       signal,
-    }).catch(ignoreAbort);
-    if (!response?.ok) return;
-    const html = await response.text();
-    if (!signal.aborted) this.show(html);
+    });
+    return response.ok ? response.text() : null;
   }
 
   // Keeps the reader at the newest message when they were already there.
