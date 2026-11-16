@@ -16,6 +16,10 @@
 # it (the configure block below only runs with credentials).
 Rails.application.config.x.airbrake_blocklist_keys = [/password/i, /authorization/i, /token/i, /refresh/i, /hmac/i].freeze
 
+# Per-query stats are off: they build and parse a backtrace on every SQL event, cached ones too, which cost about
+# 40-50% of request time on the heavier pages. Errors and route performance stats are still sent.
+Rails.application.config.x.airbrake_query_stats = false
+
 project_id = Rails.application.credentials.dig(Rails.env.to_sym, :airbrake, :project_id)
 project_key = Rails.application.credentials.dig(Rails.env.to_sym, :airbrake, :project_key)
 
@@ -48,6 +52,7 @@ if project_id && project_key
     # https://github.com/airbrake/airbrake-ruby#environment
     c.environment = Rails.env
     c.performance_stats = true
+    c.query_stats = Rails.application.config.x.airbrake_query_stats
 
     # Setting this option allows Airbrake to filter exceptions occurring in
     # unwanted environments such as :test.  NOTE: This option *does not* work if
