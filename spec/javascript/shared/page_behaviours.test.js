@@ -203,6 +203,11 @@ describe("header", () => {
     expect(nav.classList.contains("header-small")).toBe(false);
   });
 
+  it("ignores scrolling on a page without the header", () => {
+    document.body.innerHTML = "<p>no header</p>";
+    expect(() => scrollTo(150)).not.toThrow();
+  });
+
   it("listens to scrolling once however many pages Turbo loads", () => {
     load();
     load();

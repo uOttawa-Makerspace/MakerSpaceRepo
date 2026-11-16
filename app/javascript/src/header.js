@@ -16,6 +16,7 @@ document.addEventListener("scroll", function () {
   // So header doesn't jump around when exactly on the edge
   // And actually get height of banner
   let header = document.querySelector("#sticky-header");
+  if (!header) return;
   let threshold = header.clientHeight;
   if (document.documentElement.scrollTop > threshold) {
     header
