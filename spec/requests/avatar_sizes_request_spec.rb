@@ -2,9 +2,9 @@
 
 require "rails_helper"
 
-# Avatars are served at the size they are shown: a small square in the page
-# header and a profile-sized picture on the profile page, both made from the
-# upload, never the upload itself.
+# Avatars are served at the size they are shown, as WebP: a small picture in
+# the page header and a profile-sized picture on the profile page, both made
+# from the upload, never the upload itself.
 RSpec.describe "Avatar sizes", type: :request do
   include ContentSpecHelpers
 
@@ -24,21 +24,22 @@ RSpec.describe "Avatar sizes", type: :request do
     ActiveStorage::Variation.decode(variation_key).transformations
   end
 
-  it "shows the signed-in user's avatar in the header as a 64 pixel square" do
+  it "shows the signed-in user's avatar in the header as a WebP picture within 128 pixels" do
     get user_path(owner.username)
     src = image_src("img.avatar")
-    expect(variant_transformations(src)).to include(resize_to_fill: [64, 64])
+    expect(variant_transformations(src)).to include(resize_to_limit: [128, 128], format: "webp")
 
     get src
     expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq("image/webp")
     image = Vips::Image.new_from_buffer(response.body, "")
-    expect([image.width, image.height]).to eq([64, 64])
+    expect([image.width, image.height]).to eq([128, 128])
   end
 
   it "shows the profile owner's avatar at profile size" do
     get user_path(owner.username)
     src = image_src("img.profile-img")
-    expect(variant_transformations(src)).to include(resize_to_limit: [880, 880])
+    expect(variant_transformations(src)).to include(resize_to_limit: [880, 880], format: "webp")
     expect(src).to include(owner.avatar.blob.signed_id)
   end
 

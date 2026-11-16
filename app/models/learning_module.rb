@@ -6,8 +6,8 @@ class LearningModule < ApplicationRecord
   # before renaming to something more sensible.
   # The first photo is the module's card and header picture; the others are shown as 80 pixel squares.
   has_many_attached :photos do |attachable| # was: has_many :photos
-    attachable.variant :card, resize_to_limit: [480 * 2, 320 * 2]
-    attachable.variant :gallery_thumbnail, resize_to_fill: [80 * 2, 80 * 2]
+    attachable.variant :card, ImageVariants.webp(480 * 2, 320 * 2)
+    attachable.variant :gallery_thumbnail, ImageVariants.webp(160 * 2, 160 * 2)
   end
   has_many_attached :project_files # was: has_many :repo_files
   has_many_attached :videos # was: has_many :videos
