@@ -17,6 +17,7 @@ module Payments
   #
   # The products that still keep their own draft id (lockers, memberships, job orders) call the Shopify-level parts
   # directly: DraftOrders (fetch, create, delete, list), DraftStatus (paid or payable), DraftRemoval (the delete-and-classify rule) and Metafields.
+  # PaidOrders lists past paid orders, read only (ShopOrderAudit).
   #
   # checkout_status answers :unknown when Shopify answers with an error (a 2xx other than 200, or GraphQL errors) or
   # with a draft in a status it does not know. cancel_checkout raises when the check after a refused delete gets no

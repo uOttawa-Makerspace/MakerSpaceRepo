@@ -341,6 +341,19 @@ Order:
 
 To go back, set the old value again and restart.
 
+### Audit of paid Shopify orders the app did not record
+
+`bin/rails "shop_orders:audit_unapplied[2025-09-01]"` is a read-only check, run by hand. The date is optional (default `2025-09-01`). It lists the paid Shopify orders processed since that date and, for each tracked kind an order is for (read with the same tag and line-item rules as the webhook inbox, and the order's `makerepo` metafields), looks for the app's record:
+
+- membership: the membership its reference names is `paid` (or `revoked` after being paid); an order without a reference counts when the customer's account holds a paid membership of a tier a line item names, made from an hour before the order on;
+- locker: a `locker_payments` row carries the order id, or the rental it names has a `paid_at`;
+- CC Money: one `cc_moneys` row per CC line item for the buyer (their account or purchase email), made from an hour before to two days after the order; one row counts for one order only;
+- job order: the job order its marker tag names is Paid or Picked-Up.
+
+It prints one line per order kind with no record (order name and id, kind, date, amount, the record it points at, and the status of its `processed_orders` row, or `none`), then a count per kind. It prints ids, never emails. It writes nothing: the database is read with writes refused, and Shopify only gets the order listing query, about ten orders a page, waiting between pages as long as Shopify's query cost answer says. Running it twice prints the same report for the same data.
+
+Shopify lists orders older than 60 days only to an app with the `read_all_orders` scope; without it the audit sees the last 60 days only. The lines are input for an owner decision; the task corrects nothing.
+
 ### Failed and overdue job alerts
 
 The `job_alerts` task (`JobAlertJob`, every 5 minutes, production and staging) mails the maintenance address (the one set on the printer issues page, `Setting.maintenance_email`) when a background job needs attention. It reports, once each:
