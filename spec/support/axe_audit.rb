@@ -48,8 +48,8 @@ module AxeAudit
     # elements themselves are still checked). Only violations are reported, so
     # axe skips the details of passing and inapplicable checks.
     def run(page, only: nil, skip: [], frames: true)
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       config = Axe::Configuration.instance
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       config.legacy_mode = true
       config.skip_iframes = !frames
       run = Axe::API::Run.new.excluding(*EXCLUDED).with_options(resultTypes: ["violations"], iframes: frames)
