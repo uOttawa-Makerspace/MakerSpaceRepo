@@ -7,6 +7,8 @@
     <small class="d-block"><%= t('settings.profile.public_information_desc') %></small>
   </p>
 
+  <%= render UottawaProofNoticeComponent.new(user: @user) %>
+
   <%= form_for @user, url: user_path(@user.username), html: { class: 'needs-validation', novalidate: true }, method: :patch do |f| %>
 
     <!-- AVATAR SECTION -->

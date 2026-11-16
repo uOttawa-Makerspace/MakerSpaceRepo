@@ -137,6 +137,12 @@ fr:
     newsletter_subtext: "Inscrivez-vous à notre infolettre pour rester à jour avec les dernières nouvelles du CEED."
     copyright_html: 'Copyright &copy; %s <a href="https://www.uottawa.ca/faculte-genie/centre-genie-entrepreneurial-conception">Centre en génie entrepreneurial de la conception</a> et <a href="https://github.com/uOttawa-Makerspace/MakerSpaceRepo/graphs/contributors">les contributeurs MakerRepo</a>'
   users:
+    uottawa_proof_notice:
+      title: "Confirmez votre adresse courriel uOttawa"
+      category: "Votre profil indique que vous êtes %{identity}. Cette catégorie de prix est réservée aux étudiants, aux professeurs et aux employés de uOttawa, et elle demande une adresse courriel @uottawa.ca confirmée dans votre compte."
+      keep: "Vous gardez votre catégorie actuelle, mais vous ne pouvez pas passer à une autre catégorie de uOttawa tant que votre compte n'a pas d'adresse courriel @uottawa.ca confirmée."
+      how: "Pour en ajouter une, ouvrez les paramètres du compte, entrez votre adresse @uottawa.ca comme nouveau courriel, puis ouvrez le lien de confirmation que nous envoyons à cette adresse en étant connecté."
+      link: "Aller aux paramètres du compte"
     deleted_account: "%{name} (compte supprimé)"
     deleted_user: "Utilisateur supprimé"
     reset_password: "Réinitialiser le mot de passe"

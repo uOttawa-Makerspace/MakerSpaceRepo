@@ -107,6 +107,12 @@ en:
     newsletter_subtext: "Sign up to our newsletter stay up to date with the latest news from CEED."
     copyright_html: 'Copyright &copy; %s <a href="https://www.uottawa.ca/faculty-engineering/centre-entrepreneurship-engineering-design">Centre for Entrepreneurship and Engineering Design</a> and <a href="https://github.com/uOttawa-Makerspace/MakerSpaceRepo/graphs/contributors">MakerRepo Contributors</a>'
   users:
+    uottawa_proof_notice:
+      title: "Confirm your uOttawa email address"
+      category: "Your profile says you are %{identity}. This price category is for uOttawa students, faculty and staff, and it needs a confirmed @uottawa.ca email address on your account."
+      keep: "You keep your current category, but you cannot change to another uOttawa category until your account has a confirmed @uottawa.ca email address."
+      how: "To add one, open Account Settings, enter your @uottawa.ca address as your new email, then open the confirmation link we send to that address while you are signed in."
+      link: "Go to Account Settings"
     deleted_account: "%{name} (deleted account)"
     deleted_user: "Deleted user"
     reset_password: "Reset password"
