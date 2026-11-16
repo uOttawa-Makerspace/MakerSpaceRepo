@@ -53,6 +53,15 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
     expect(checkout.reference.reload.shopify_draft_order_id).to eq(gid(3))
   end
 
+  it "removes the draft of a checkout whose rental row is gone, and records it" do
+    checkout = queued(gid(20))
+    fake.draft_id = gid(20)
+    LockerRental.where(id: checkout.reference_id).delete_all
+
+    expect(described_class.run.counts).to eq("deleted" => 1)
+    expect(checkout.reload.cleanup_status).to eq("deleted")
+  end
+
   it "records a draft Shopify no longer has as gone, with no delete" do
     checkout = queued(gid(4))
     fake.missing_ids << gid(4)
