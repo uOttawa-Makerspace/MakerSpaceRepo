@@ -99,7 +99,7 @@ RSpec.describe "Profile page queries", type: :request do
       )
     end
 
-    it "shows a joined proposal's first photo as its card background, and no background without a photo" do
+    it "shows a joined proposal's first photo at card size as its card background, and no background without a photo" do
       with_photo, without_photo = join_proposals!(2)
       with_photo.photos.attach(FilesTestHelper.png)
 
@@ -109,7 +109,7 @@ RSpec.describe "Profile page queries", type: :request do
       backgrounds = Nokogiri::HTML(response.body).css(".repository-container").to_h do |row|
         [row.at_css(".title a").text, row.at_css(".repo-display-wrapper")["style"]]
       end
-      expect(backgrounds[with_photo.title]).to include("/rails/active_storage/blobs/").and include("test.png")
+      expect(backgrounds[with_photo.title]).to include("/rails/active_storage/representations/").and include("test.png")
       expect(backgrounds[without_photo.title]).to eq("background-image:url('')")
     end
 

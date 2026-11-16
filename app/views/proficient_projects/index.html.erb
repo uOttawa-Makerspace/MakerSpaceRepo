@@ -47,20 +47,20 @@
                             <% if pp.photos.present? %>
                               <% if project_items.any? { |item| ['In progress', 'Waiting for approval'].include?(item.status) } %>
                                 <a href="<%= proficient_project_path(pp.id) %>">
-                                  <div class="projects-image" style="background-image: url(<%= url_for(pp.photos.first.image) %>);">
+                                  <div class="projects-image" style="background-image: url(<%= url_for(image_at_size(pp.photos.first.image, :project_card)) %>);">
                                   </div>
                                 </a>
                               <% elsif project_items.any? { |item| item.status == 'Awarded' } %>
                                 <div class="watermark">
                                   <a href="<%= proficient_project_path(pp.id) %>">
-                                    <div class="projects-image" style="background-image: url(<%= url_for(pp.photos.first.image) %>);">
+                                    <div class="projects-image" style="background-image: url(<%= url_for(image_at_size(pp.photos.first.image, :project_card)) %>);">
                                     </div>
                                   </a>
                                 </div>
                               <% else %>
                                   <div 
                                     class="projects-image" 
-                                    style="background-image: url(<%= url_for(pp.photos.first.image) %>);"
+                                    style="background-image: url(<%= url_for(image_at_size(pp.photos.first.image, :project_card)) %>);"
                                     data-action="click->launch-modal#openModal" 
                                     data-id="<%= pp.id %>" 
                                     data-title="<%= pp.title %>"

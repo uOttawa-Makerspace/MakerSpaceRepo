@@ -4,7 +4,11 @@ class LearningModule < ApplicationRecord
 
   # these are conflicting with models with the same name, remove those first
   # before renaming to something more sensible.
-  has_many_attached :photos # was: has_many :photos
+  # The first photo is the module's card and header picture; the others are shown as 80 pixel squares.
+  has_many_attached :photos do |attachable| # was: has_many :photos
+    attachable.variant :card, resize_to_limit: [480 * 2, 320 * 2]
+    attachable.variant :gallery_thumbnail, resize_to_fill: [80 * 2, 80 * 2]
+  end
   has_many_attached :project_files # was: has_many :repo_files
   has_many_attached :videos # was: has_many :videos
 

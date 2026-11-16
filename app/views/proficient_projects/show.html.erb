@@ -67,12 +67,12 @@
                 </div>
                 <div id="show-photo">
                     <% if @photos.present? && @photos.first %>
-                        <%= image_tag @photos.first.image, alt: t('common.names.project_image'), data: { width: @photos.first.try(:width), height: @photos.first.try(:height) } %>
+                        <%= image_tag image_at_size(@photos.first.image, :photo_slide_first), alt: t('common.names.project_image'), data: { width: @photos.first.try(:width), height: @photos.first.try(:height) } %>
                     <% end %>
                 </div>
                 <div id="photo-slide">
                     <% @photos.each do |p| %>
-                        <%= image_tag p.image, alt: t('common.names.project_image'), data: { width: p.width, height: p.height } %>
+                        <%= image_tag image_at_size(p.image, :gallery_thumbnail), alt: t('common.names.project_image'), loading: 'lazy', data: { src: url_for(p.image), width: p.width, height: p.height } %>
                     <% end %>
                 </div>
             </div>
@@ -151,7 +151,7 @@
                     </div>
                 </form>
                 <a href="<%= proficient_project_path(project_required.id) %>">
-                    <div class="card card-image projects-image" style="background-image: url(<%= url_for(project_required.photos.first.image) %>);">
+                    <div class="card card-image projects-image" style="background-image: url(<%= url_for(image_at_size(project_required.photos.first.image, :project_card)) %>);">
                     </div>
                 </a>
                 <div>
@@ -176,7 +176,7 @@
                     </div>
                 </form>
                 <a href="<%= proficient_project_path(inverse_required_project.id) %>">
-                    <div class="card card-image projects-image" style="background-image: url(<%= url_for(inverse_required_project.photos.first.image) %>);">
+                    <div class="card card-image projects-image" style="background-image: url(<%= url_for(image_at_size(inverse_required_project.photos.first.image, :project_card)) %>);">
                     </div>
                 </a>
                 <div>

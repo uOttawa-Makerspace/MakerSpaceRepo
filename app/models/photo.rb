@@ -15,6 +15,10 @@ class Photo < ApplicationRecord
     attachable.variant :photo_slide, resize_to_limit: [65*3, 65]
     attachable.variant :photo_slide_first, resize_to_limit: [500*2, 500]
     attachable.variant :repo_display_wrapper, resize_to_fill: [225*2, 225*2]
+    # Proficient project cards, 270 pixels high.
+    attachable.variant :project_card, resize_to_limit: [360*2, 270*2]
+    # Gallery thumbnails, 80 pixel squares; the full image opens from them.
+    attachable.variant :gallery_thumbnail, resize_to_fill: [80*2, 80*2]
   end
 
   MAX_IMAGE_SIZE = 10.megabytes

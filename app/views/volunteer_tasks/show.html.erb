@@ -174,7 +174,7 @@
         <!-- Main Featured Photo -->
         <div id="show-photo" class="mb-3">
           <div class="card border border-secondary-subtle overflow-hidden rounded-3 shadow-sm bg-body-secondary">
-            <%= image_tag @photos.first.image,
+            <%= image_tag image_at_size(@photos.first.image, :photo_slide_first),
                           alt: @volunteer_task.title.presence || t('volunteer_area.tasks.show.main_image'),
                           class: 'img-fluid w-100 object-fit-contain',
                           style: 'max-height: 480px;',
@@ -186,10 +186,11 @@
         <div id="photo-slide" class="d-flex flex-wrap gap-2">
           <% @photos.each do |p| %>
             <div class="card border border-secondary-subtle overflow-hidden rounded-3 shadow-sm flex-shrink-0" style="width: 80px; height: 80px;">
-              <%= image_tag p.image,
+              <%= image_tag image_at_size(p.image, :gallery_thumbnail),
                             alt: t('common.names.task_thumbnail'),
                             class: 'w-100 h-100 object-fit-cover',
-                            data: { width: p.width, height: p.height } %>
+                            loading: 'lazy',
+                            data: { src: url_for(p.image), width: p.width, height: p.height } %>
             </div>
           <% end %>
         </div>
