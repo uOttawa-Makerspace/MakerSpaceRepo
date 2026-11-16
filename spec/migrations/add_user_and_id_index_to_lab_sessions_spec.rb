@@ -14,24 +14,26 @@ RSpec.describe AddUserAndIdIndexToLabSessions do
     ActiveRecord::Migration.suppress_messages { described_class.new.migrate(direction) }
   end
 
-  AFTER_UP = %w[index_lab_sessions_on_space_id index_lab_sessions_on_user_id index_lab_sessions_on_user_id_and_id].freeze
-  AFTER_DOWN = %w[index_lab_sessions_on_space_id index_lab_sessions_on_user_id].freeze
+  # Methods, not constants: a constant in a describe block is defined at the top level and would replace another
+  # migration spec's constant of the same name.
+  let(:after_up) { %w[index_lab_sessions_on_space_id index_lab_sessions_on_user_id index_lab_sessions_on_user_id_and_id] }
+  let(:after_down) { %w[index_lab_sessions_on_space_id index_lab_sessions_on_user_id] }
 
   after { run(:up) }
 
   it "up, down, up: adds the user and id index, removes only it, then adds it again" do
     run(:up)
-    expect(names).to eq(AFTER_UP)
+    expect(names).to eq(after_up)
     expect(conn.indexes(:lab_sessions).find { |i| i.name == "index_lab_sessions_on_user_id_and_id" }.columns).to eq(%w[user_id id])
     run(:down)
-    expect(names).to eq(AFTER_DOWN)
+    expect(names).to eq(after_down)
     run(:up)
-    expect(names).to eq(AFTER_UP)
+    expect(names).to eq(after_up)
   end
 
   it "builds over an existing valid copy of its index without error" do
     run(:up)
     expect { run(:up) }.not_to raise_error
-    expect(names).to eq(AFTER_UP)
+    expect(names).to eq(after_up)
   end
 end
