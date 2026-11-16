@@ -1,5 +1,5 @@
 <div class="row">
-    <% @locker_rentals.active.find_each do |locker_rental| %>
+    <% @locker_rentals.active.includes(:locker).find_each do |locker_rental| %>
         <div class="col-lg-4">
             <div class="card">
                 <div class="card-body">
