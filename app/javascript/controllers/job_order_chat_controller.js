@@ -24,7 +24,9 @@ export default class extends Controller {
   // Stops the reload, and drops a reload still on its way.
   disconnect() {
     clearInterval(this.timer);
-    this.requests.abort();
+    this.requests.abort(
+      new DOMException("The chat box left the page", "AbortError"),
+    );
   }
 
   sending() {

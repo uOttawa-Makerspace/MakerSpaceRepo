@@ -24,8 +24,16 @@ RSpec.describe "Staff picker over Turbo visits", type: :system do
     end
   end
 
+  # Visits the path with Turbo and waits for the visit to finish (turbo:load),
+  # not only for the address or a cached preview: a visit started while the
+  # previous one is still reading its page cancels it mid-read.
   def turbo_visit(path)
-    page.execute_script("Turbo.visit(arguments[0])", path)
+    page.execute_script(<<~JS, path)
+      document.documentElement.dataset.visitLoaded = "false";
+      document.addEventListener("turbo:load", () => { document.documentElement.dataset.visitLoaded = "true"; }, { once: true });
+      Turbo.visit(arguments[0]);
+    JS
+    expect(page).to have_css("html[data-visit-loaded='true']", visible: :all)
     expect(page).to have_current_path(path)
   end
 
