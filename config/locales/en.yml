@@ -413,8 +413,23 @@ en:
       redirecting: "Redirecting\u2026"
       redirect: "Click here if you are not redirected within 5 seconds"
   settings:
+    layout:
+      title: "Settings | MakerRepo"
+      name: "Settings"
+      edit_settings: "Edit Settings"
+      view_public_profile: "View Public Profile"
     admin:
       title: "Account Settings"
+      change_password: "Change Password"
+      current_password: "Current Password"
+      new_password: "New Password"
+      confirm_password: "Confirm"
+      update_password: "Update Password"
+      change_email: "Change Email"
+      new_email: "New Email Address"
+      confirm_email: "Confirm Email"
+      email_placeholder: "name@example.com"
+      update_email: "Update Email"
     profile:
       title: "Edit Profile"
       public_information: "Public Information"

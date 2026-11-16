@@ -69,7 +69,6 @@ app/views/layouts/_quick_access_link.html.erb
 app/views/layouts/_staff_area_header.html.erb
 app/views/layouts/_sub_space_header.html.erb
 app/views/layouts/admin_area.html.erb
-app/views/layouts/setting.html.erb
 app/views/layouts/staff_area.html.erb
 app/views/makes/new.html.erb
 app/views/msr_mailer/issue_email_to_team.html.erb
@@ -123,7 +122,6 @@ app/views/repositories/password_entry.html.erb
 app/views/saml/_header.html.erb
 app/views/saml/staff_only.html.erb
 app/views/sessions/resend_email_confirmation.html.erb
-app/views/settings/admin.html.erb
 app/views/settings/profile.html.erb
 app/views/staff/my_calendar/index.html.erb
 app/views/staff/proficient_project_sessions/show.html.erb
