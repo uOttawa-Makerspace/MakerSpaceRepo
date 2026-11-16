@@ -15,6 +15,9 @@ class LockerRental
     class Difference < StandardError; end
 
     MAX_IDS = 100
+    # A claim gets its draft within the request that made it, or on the renter's next look at the pay link; one still
+    # without a draft after this long is reported (stale_claim).
+    STALE_CLAIM_AGE = 1.day
     RECORDED_STATUS = { paid: 'paid', open: 'open', gone: 'void' }.freeze
     REFERENCE_TYPE = LockerRental.polymorphic_name
     PROVIDER = CheckoutRecords::PROVIDER
@@ -49,6 +52,20 @@ class LockerRental
           AND locker_rentals.shopify_draft_order_id IS DISTINCT FROM c.provider_id
         ORDER BY c.id
       SQL
+      # locker payment ids: an applied payment whose stored order names the draft it was paid through, and the rental
+      # has no checkout record of that draft, so no checkout was paid by it (the rental's open checkout, if any, stays
+      # open). Only while the order's payload is kept (PurgeProcessedOrderPayloadsJob blanks it later).
+      'paid_draft_without_checkout' => <<~SQL.squish,
+        SELECT DISTINCT lp.id FROM locker_payments lp
+        JOIN processed_orders po ON po.provider = '#{PROVIDER}'
+          AND po.provider_ref IN (lp.shopify_order_id, lp.shopify_order_id || '/fulfilled')
+        WHERE lp.status = 'applied' AND po.payload->>'draft_order_id' ~ '^[0-9]+$'
+          AND NOT EXISTS (
+            SELECT 1 FROM payment_checkouts c
+            WHERE c.reference_type = '#{REFERENCE_TYPE}' AND c.reference_id = lp.locker_rental_id
+              AND c.provider = '#{PROVIDER}' AND c.provider_id = 'gid://shopify/DraftOrder/' || (po.payload->>'draft_order_id'))
+        ORDER BY lp.id
+      SQL
       # locker payment ids: no ledger entry
       'ledger_entry_missing' => <<~SQL.squish,
         SELECT lp.id FROM locker_payments lp WHERE lp.ledger_entry_id IS NULL ORDER BY lp.id
@@ -79,11 +96,18 @@ class LockerRental
     # Reports the differences first (database only), then records the drafts Shopify settles, so a Shopify failure
     # never stops the comparison from being reported. Returns { check name => ids } of what it reported.
     def run
-      found = report_all(CHECKS.transform_values { |sql| connection.select_values(sql) })
+      found = report_all(CHECKS.transform_values { |sql| connection.select_values(sql) }.merge('stale_claim' => stale_claims))
       found.merge(report_all('checkout_status_unclear' => record_unrecorded_checkouts))
     end
 
     private
+
+    # checkout ids: an open claim with no draft, older than STALE_CLAIM_AGE (open_checkout_not_stored does not see it
+    # when its rental stores no draft either).
+    def stale_claims
+      PaymentCheckout.open.where(reference_type: REFERENCE_TYPE, provider_id: nil)
+                     .where(created_at: ..STALE_CLAIM_AGE.ago).order(:id).ids
+    end
 
     def connection = LockerRental.connection
 

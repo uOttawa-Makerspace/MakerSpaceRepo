@@ -67,6 +67,14 @@ RSpec.describe "config/recurring.yml" do
     expect(Fugit.parse("every day at 4:30am", multi: :fail)).to be_a(Fugit::Cron)
   end
 
+  it "removes the drafts of voided locker checkouts every hour in production and staging" do
+    %w[production staging].each do |env|
+      expect(config.dig(env, "locker_voided_draft_cleanup"))
+        .to include("class" => "LockerVoidedDraftCleanupJob", "schedule" => "every hour at minute 32")
+    end
+    expect(Fugit.parse("every hour at minute 32", multi: :fail)).to be_a(Fugit::Cron)
+  end
+
   it "queues unfinished help requests again every 15 minutes in production and staging" do
     %w[production staging].each do |env|
       expect(config.dig(env, "help_filing_sweep")).to include("class" => "HelpFilingSweepJob", "schedule" => "every 15 minutes")

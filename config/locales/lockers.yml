@@ -382,6 +382,7 @@ en:
       bulk_updated: "Lockers updated"
       assigned: "Locker assigned"
       rental_updated: "Locker rental updated"
+      rental_updated_old_link_pending: "Locker rental updated. Last term's Shopify pay link could not be removed yet; it will be removed in the background."
       renewal_started: "Locker renewal started. Please complete checkout to renew your locker."
   date:
     formats:
@@ -776,6 +777,7 @@ fr:
       bulk_updated: "Casiers mis à jour"
       assigned: "Casier assigné"
       rental_updated: "Location de casier mise à jour"
+      rental_updated_old_link_pending: "Location de casier mise à jour. Le lien de paiement Shopify de la session précédente n'a pas encore pu être retiré; il le sera en arrière-plan."
       renewal_started: "Renouvellement du casier commencé. Veuillez effectuer le paiement pour renouveler votre casier."
   date:
     formats:

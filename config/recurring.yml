@@ -38,6 +38,12 @@ shared: &shared
     class: JobOrderDraftSweepJob
     schedule: every hour at minute 42
 
+  # Removes at Shopify the drafts of voided locker checkouts (last term's checkout at a new term) that are still
+  # queued, and records each outcome on the checkout; a paid draft is never deleted (LockerRental::VoidedDraftCleanup).
+  locker_voided_draft_cleanup:
+    class: LockerVoidedDraftCleanupJob
+    schedule: every hour at minute 32
+
   # Hands out the stored Shopify orders that are due (new ones, retries, expired leases) and reports the ones
   # nothing has dispatched for hours. ProcessedOrder is the schedule.
   dispatch_due_orders:
