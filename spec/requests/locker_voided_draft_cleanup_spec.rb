@@ -35,7 +35,7 @@ RSpec.describe "Locker voided draft cleanup", type: :request do
 
   it "words the background-removal notice in French too" do
     expect(I18n.t("lockers.flash.rental_updated_old_link_pending", locale: :fr))
-      .to eq("Location de casier mise à jour. Le lien de paiement Shopify de la session précédente n'a pas encore pu être retiré; " \
+      .to eq("Location de casier mise à jour. Le lien de paiement Shopify précédent n'a pas encore pu être retiré; " \
              "il le sera en arrière-plan.")
   end
 

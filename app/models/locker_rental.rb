@@ -110,6 +110,13 @@ class LockerRental < ApplicationRecord
     errors.add(:state, :cancelled_cannot_change)
   end
 
+  # A rental is not sent (back) to awaiting payment while a payment on it is held: staff refund or dismiss that payment
+  # first, so the renter is never asked to pay again for what they have already paid.
+  validate :held_payments_decided, if: -> { persisted? && state_changed? && await_payment? }
+  def held_payments_decided
+    errors.add(:state, :held_payment_undecided) if locker_payments.held.exists?
+  end
+
   # Track when rental was finished
   validates :cancelled_at, presence: true, if: :cancelled?
 
@@ -218,22 +225,22 @@ class LockerRental < ApplicationRecord
   # Idempotent on the order id (INSERT ... ON CONFLICT DO NOTHING): a retry returns nil and changes, mails
   # and reports nothing. Returns the LockerPayment (applied or held), or nil for a duplicate.
   #   applied: the rental becomes active if it is not (owned_until defaulted, activation mail)
-  #   held (reason recorded, rental untouched, reported once): rental cancelled, renter not eligible
-  #     (deactivated / soft-deleted / missing), the rental cannot be activated (not_activatable), or it is
-  #     already active and paid (already_paid: a duplicate)
+  #   held (reason recorded, rental untouched, reported once): rental cancelled, paid through a checkout of this
+  #     rental that was voided (checkout_void), renter not eligible (deactivated / soft-deleted / missing), the
+  #     rental cannot be activated (not_activatable), or it is already active and paid (already_paid: a duplicate)
   # `malformed_amounts`: names of the figures the caller could not read (it stored nil for them); reported once,
   # after the commit, only for a new payment row (a replay reports nothing), like a held payment.
   # Serialised per rental by the row lock, so two simultaneous deliveries cannot both apply.
-  # `draft_gid`: the draft the order was paid through, when the order names it; an applied payment pays that draft's
-  # checkout (#record_checkout_paid).
+  # `draft_gid`: the draft the order was paid through, when the order names it; it is stored with the payment, and an
+  # applied payment pays that draft's checkout (#record_checkout_paid).
   def record_payment(shopify_order_id:, paid_at: Time.current, amount: nil, currency: nil, order_total: nil, malformed_amounts: [],
                      draft_gid: nil)
     payment = nil
     transaction do
       lock!
-      status, reason = new_payment_status
+      status, reason = new_payment_status(draft_gid)
       payment = insert_payment(
-        shopify_order_id: shopify_order_id.to_s, paid_at: paid_at, amount: amount,
+        shopify_order_id: shopify_order_id.to_s, shopify_draft_order_id: draft_gid, paid_at: paid_at, amount: amount,
         currency: currency, order_total: order_total, status: status, hold_reason: reason
       )
       payment = apply_new_payment(payment, status, paid_at, malformed_amounts, draft_gid) if payment
@@ -366,16 +373,15 @@ class LockerRental < ApplicationRecord
   # An exception (HTTP, timeout, configuration, no answer) is the same failure. Returns true when there was nothing
   # to do or nothing is left to remove.
   #
-  # At a new term, a stored draft whose voided checkout is queued for removal is removed by
-  # LockerRental::VoidedDraftCleanup instead (one attempt now; the recurring cleanup retries until Shopify settles it,
-  # and reports what it leaves): true, as nothing is left for the caller to warn about; #last_term_draft_queued?
-  # tells whether the removal is still to be done in the background.
+  # After any other state change (a new term, back to review, assigned active), a stored draft whose voided checkout
+  # is queued for removal is removed by LockerRental::VoidedDraftCleanup instead (one attempt now; the recurring
+  # cleanup retries until Shopify settles it, and reports what it leaves): true, as nothing is left for the caller to
+  # warn about; #old_draft_queued? tells whether the removal is still to be done in the background.
   def sync_shopify_draft_order_after_commit
-    @last_term_draft_queued = false # set again by #settle_last_term_draft, so a reused instance never keeps an old answer
+    @old_draft_queued = false # set again by #settle_left_draft, so a reused instance never keeps an old answer
     gid = shopify_draft_order_id
     return true unless gid.present? && saved_change_to_state?
-    return settle_last_term_draft(gid) if started_new_term?
-    return true unless cancelled?
+    return settle_left_draft(gid) unless cancelled?
 
     settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid), new_term: false)
     true
@@ -384,9 +390,9 @@ class LockerRental < ApplicationRecord
     false
   end
 
-  # After #sync_shopify_draft_order_after_commit: whether last term's draft is still queued for removal, because
+  # After #sync_shopify_draft_order_after_commit: whether the rental's old draft is still queued for removal, because
   # Shopify did not settle it in this attempt (the recurring cleanup retries it).
-  def last_term_draft_queued? = @last_term_draft_queued == true
+  def old_draft_queued? = @old_draft_queued == true
 
   # Whether the last save sent the rental back to payment for a new term (from active, or from cancelled).
   def started_new_term? = saved_change_to_state? && await_payment? && %w[active cancelled].include?(state_before_last_save)
@@ -550,9 +556,11 @@ class LockerRental < ApplicationRecord
       (owned_until.nil? || owned_until_was.nil? || owned_until > owned_until_was)
   end
 
-  # The status and hold reason a newly paid order gets, read under the row lock (#record_payment).
-  def new_payment_status
+  # The status and hold reason a newly paid order gets, read under the row lock (#record_payment). `draft_gid` is the
+  # draft the order was paid through, or nil.
+  def new_payment_status(draft_gid)
     return %w[held rental_cancelled] if cancelled?
+    return %w[held checkout_void] if voided_checkout?(draft_gid)
     return %w[held renter_ineligible] unless renter_eligible?
     # already active and already paid for: this one is a duplicate charge (a renewal goes through await_payment)
     return %w[held already_paid] if already_paid?
@@ -632,14 +640,14 @@ class LockerRental < ApplicationRecord
     ).locker_moved
   end
 
-  # Last term's stored draft `gid` after a new term began: the cleanup of its voided checkout when one is queued,
-  # else removed here, as on a cancel (a draft with no checkout record, or a paid one).
-  def settle_last_term_draft(gid)
+  # The stored draft `gid` after a state change other than a cancel: the cleanup of its voided checkout when one is
+  # queued; else, when a new term began, removed here as on a cancel (a draft with no checkout record, or a paid one).
+  def settle_left_draft(gid)
     queued = payment_checkouts.cleanup_pending.where(provider: PROVIDER, provider_id: gid)
     if queued.exists?
       VoidedDraftCleanup.run(queued)
-      @last_term_draft_queued = queued.exists?
-    else
+      @old_draft_queued = queued.exists?
+    elsif started_new_term?
       settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid), new_term: true)
     end
     true

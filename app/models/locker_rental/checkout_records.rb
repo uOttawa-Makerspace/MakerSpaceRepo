@@ -7,8 +7,8 @@ class LockerRental
   # that tag and reuses it. The stored Shopify draft id is written in step with it, and stays what the draft removal,
   # the sweep and the payment steps read. Each step is called explicitly by the code that changes the draft id or the
   # state, in the same transaction: a draft deleted (or gone) at Shopify voids its checkout, a draft found paid pays
-  # it, an applied payment pays the stored draft's checkout, and a new term voids last term's open checkout (queueing
-  # its draft's removal: LockerRental::VoidedDraftCleanup).
+  # it, an applied payment pays the checkout of the draft it was paid through, and leaving awaiting payment or a new term
+  # voids the open checkout (queueing its draft's removal: LockerRental::VoidedDraftCleanup).
   #
   # The writes beside a draft never raise on a row that is already there (an INSERT ... ON CONFLICT DO NOTHING on the
   # provider id, and conditional UPDATEs); a write that changed nothing leaves a difference
@@ -63,15 +63,19 @@ class LockerRental
       cleanup_queued_at = CASE WHEN provider_id IS NULL THEN NULL ELSE CAST(:now AS timestamp) END
     SQL
 
-    # Last term's open checkout (drafted or only claimed) is void once the rental starts a new term, in the
-    # transaction of that save: its link is never served again, and the new term claims its own. Its draft is queued
-    # for removal at Shopify, which is tried after the commit (#sync_shopify_draft_order_after_commit) and again by the
+    # The open checkout (drafted or only claimed) is void once the rental leaves awaiting payment (cancelled, back to
+    # review, assigned active) or starts a new term, in the transaction of that save: its link is never served again,
+    # a payment still made through it is held (checkout_void), and a new term claims its own. Its draft is queued for
+    # removal at Shopify, which is tried after the commit (#sync_shopify_draft_order_after_commit) and again by the
     # recurring cleanup until Shopify settles it. Call it after the save that changed the state.
-    def void_last_term_checkout
-      return unless started_new_term?
+    def void_unpayable_checkouts
+      return unless started_new_term? || left_await_payment?
 
       void_queueing_cleanup(payment_checkouts.open)
     end
+
+    # Whether the draft `gid` (nil when the order named none) is that of a voided checkout of this rental.
+    def voided_checkout?(gid) = gid.present? && checkout_records_of(gid).void.exists?
 
     # The stored draft `gid` is now the rental's invoice: its open checkout, for the term the rental ends. A rental
     # has one open checkout, so one it had for another draft (queued for removal), or a claim with none yet, is voided
@@ -175,6 +179,8 @@ class LockerRental
       store_shopify_draft_order_id(gid) if taken
       taken
     end
+
+    def left_await_payment? = saved_change_to_state? && state_before_last_save == 'await_payment'
 
     def checkout_records_of(gid) = payment_checkouts.where(provider: PROVIDER, provider_id: gid)
 

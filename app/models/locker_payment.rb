@@ -17,7 +17,10 @@ class LockerPayment < ApplicationRecord
   enum :hold_reason,
        { renter_ineligible: "renter_ineligible", rental_cancelled: "rental_cancelled", not_activatable: "not_activatable",
          # a second payment for a rental that is already active and paid: a duplicate charge, to refund
-         already_paid: "already_paid" },
+         already_paid: "already_paid",
+         # paid through a checkout that had been voided (the rental left awaiting payment, or started a new term since):
+         # never applied to the rental's current term
+         checkout_void: "checkout_void" },
        validate: { allow_nil: true }
 
   NOTE_MAX_LENGTH = 500
@@ -46,10 +49,10 @@ class LockerPayment < ApplicationRecord
       ON CONFLICT (provider, provider_ref) WHERE kind = 'payment' DO NOTHING
       RETURNING id
     )
-    INSERT INTO locker_payments (locker_rental_id, shopify_order_id, paid_at, amount, currency, order_total, status,
-                                 hold_reason, resolved_at, ledger_entry_id, created_at, updated_at)
-    VALUES (:locker_rental_id, :shopify_order_id, :paid_at, :amount, :currency, :order_total, :status, :hold_reason,
-            :resolved_at,
+    INSERT INTO locker_payments (locker_rental_id, shopify_order_id, shopify_draft_order_id, paid_at, amount, currency,
+                                 order_total, status, hold_reason, resolved_at, ledger_entry_id, created_at, updated_at)
+    VALUES (:locker_rental_id, :shopify_order_id, :shopify_draft_order_id, :paid_at, :amount, :currency, :order_total,
+            :status, :hold_reason, :resolved_at,
             COALESCE((SELECT id FROM entry),
                      (SELECT e.id FROM payment_ledger_entries e
                       WHERE e.provider = :provider AND e.provider_ref = :shopify_order_id AND e.kind = 'payment'
@@ -60,8 +63,9 @@ class LockerPayment < ApplicationRecord
   SQL
 
   # Inserts a payment row and its payment entry in the payments ledger together, in one statement, unless the order id
-  # is already recorded: then neither is written. `attributes`: locker_rental_id, shopify_order_id, paid_at, amount,
-  # currency, order_total, status, hold_reason, resolved_at. The new payment's id, or nil. Only for
+  # is already recorded: then neither is written. `attributes`: locker_rental_id, shopify_order_id,
+  # shopify_draft_order_id (the draft the order was paid through, or nil), paid_at, amount, currency, order_total,
+  # status, hold_reason, resolved_at. The new payment's id, or nil. Only for
   # LockerRental#record_payment.
   def self.insert_with_ledger_entry(attributes)
     sql = sanitize_sql_array([INSERT_WITH_LEDGER_ENTRY_SQL,
@@ -81,7 +85,8 @@ class LockerPayment < ApplicationRecord
   # Held -> applied, as one conditional UPDATE, only by LockerRental#settle_held_payments! (assigning the rental
   # active). Staff cannot apply a payment by hand: on an active rental a held payment is a duplicate (refund it)
   # or one that arrived after the assignment (dismiss it with a note). Also moves the rental's display-only
-  # paid_at. Call in a transaction that holds the rental lock.
+  # paid_at, and pays the checkout of the draft this payment was paid through (the rental's stored draft when the order
+  # named none). Call in a transaction that holds the rental lock.
   def mark_applied!(by:)
     now = Time.current
     changed = self.class.held.where(id: id).update_all(
@@ -91,7 +96,7 @@ class LockerPayment < ApplicationRecord
 
     reload
     locker_rental.stamp_paid_at(paid_at)
-    locker_rental.record_checkout_paid
+    locker_rental.record_checkout_paid(shopify_draft_order_id)
     true
   end
 

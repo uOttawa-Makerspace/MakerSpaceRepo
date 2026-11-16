@@ -307,14 +307,14 @@ RSpec.describe LockerRental, type: :model do
       fake.delete_user_errors = [{ "field" => "id", "message" => "locked" }]
       fake.draft_pages = [[{ "id" => gid, "status" => "OPEN", "tags" => [described_class.draft_order_operating_tag] }]]
       rental.update!(state: :await_payment)
-      rental.void_last_term_checkout
+      rental.void_unpayable_checkouts
 
       expect(rental.sync_shopify_draft_order_after_commit).to be(true)
-      expect(rental.last_term_draft_queued?).to be(true)
+      expect(rental.old_draft_queued?).to be(true)
 
       rental.update!(state: :cancelled)
       rental.sync_shopify_draft_order_after_commit
-      expect(rental.last_term_draft_queued?).to be(false)
+      expect(rental.old_draft_queued?).to be(false)
     end
 
     it "forgets the id of a gone draft on a new term" do

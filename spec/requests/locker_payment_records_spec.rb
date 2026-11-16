@@ -90,13 +90,15 @@ RSpec.describe "Locker payment records", type: :request do
       expect(payment.ledger_entry_id).to be_present
     end
 
-    it "pays the checkout of the draft the order names, never the rental's newer open one" do
+    it "holds a payment through a voided checkout's draft, and pays no checkout with it" do
       rental = with_draft(create(:locker_rental, :await_payment), "gid://shopify/DraftOrder/9002")
       PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: "gid://shopify/DraftOrder/9001",
                               status: :void, term: rental.owned_until.to_date) # last term's, voided at the new term
       deliver(:paid, payload(rental, id: 5015, draft_order_id: 9001))
 
-      expect(rental.reload.state).to eq("active")
+      expect(rental.reload.state).to eq("await_payment")
+      expect(LockerPayment.find_by!(shopify_order_id: "5015"))
+        .to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: "gid://shopify/DraftOrder/9001")
       expect(checkouts(rental).map { |c| c.values_at(1, 2) })
         .to contain_exactly(["gid://shopify/DraftOrder/9002", "open"], ["gid://shopify/DraftOrder/9001", "void"])
     end

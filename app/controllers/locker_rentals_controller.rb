@@ -252,7 +252,8 @@ class LockerRentalsController < SessionsController
     @locker_product_info = LockerOption.locker_product_info || { variants: {} }
   end
 
-  # Locked and reloaded, then the renewal voids last term's open checkout in the same transaction.
+  # Locked and reloaded, then the renewal voids last term's open checkout in the same transaction. A rental with a held
+  # payment is not renewed (the save is refused with a message).
   # Returns :saved, :invalid or :not_renewable.
   def renew_under_lock
     LockerRental.transaction do
@@ -260,16 +261,17 @@ class LockerRentalsController < SessionsController
       next :not_renewable unless @locker_rental.renewable?
       next :invalid unless @locker_rental.extend_until(end_of_this_semester, state: :await_payment, decided_by: current_user)
 
-      @locker_rental.void_last_term_checkout
+      @locker_rental.void_unpayable_checkouts
       :saved
     end
   end
 
   # Everything here runs on the row locked FOR UPDATE and reloaded: the guards, the save and the settlement of
   # held payments all see the CURRENT state (a webhook payment may have activated or the other staff member
-  # cancelled it since this page was rendered), and a concurrent webhook waits for the commit. A save that starts a
-  # new term voids last term's open checkout in the same transaction. Returns the outcome: :stale, :state_refused,
-  # :saved or :invalid.
+  # cancelled it since this page was rendered), and a concurrent webhook waits for the commit. A held payment settled by
+  # an assignment pays the checkout it was paid through first; then a save that leaves awaiting payment or starts a new
+  # term voids the open checkout, in the same transaction. Returns the outcome: :stale, :state_refused, :saved or
+  # :invalid.
   def update_under_lock
     LockerRental.transaction do
       @locker_rental.lock!
@@ -282,8 +284,8 @@ class LockerRentalsController < SessionsController
       next :state_refused if renter_state_change_refused?
       next :invalid unless @locker_rental.save
 
-      @locker_rental.void_last_term_checkout
       settle_held_payments_on_activation
+      @locker_rental.void_unpayable_checkouts
       :saved
     end
   end
@@ -357,9 +359,9 @@ class LockerRentalsController < SessionsController
     t(@locker_rental.state_was == 'active' && @locker_rental.cancelled? ? 'errors.lockers.cancel_active' : 'errors.lockers.cancel_pending_only')
   end
 
-  # The update notice; when last term's pay link could not be removed yet, it says that is done in the background.
+  # The update notice; when the old pay link could not be removed yet, it says that is done in the background.
   def rental_updated_notice
-    key = @locker_rental.last_term_draft_queued? ? 'lockers.flash.rental_updated_old_link_pending' : 'lockers.flash.rental_updated'
+    key = @locker_rental.old_draft_queued? ? 'lockers.flash.rental_updated_old_link_pending' : 'lockers.flash.rental_updated'
     t(key)
   end
 
