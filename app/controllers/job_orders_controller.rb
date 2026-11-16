@@ -69,8 +69,7 @@ class JobOrdersController < SessionsController
       return redirect_to new_job_orders_path
     end
 
-    # The status history is read once: the timeline lists it and the page's current status is its latest row.
-    ActiveRecord::Associations::Preloader.new(records: [@job_order], associations: { job_order_statuses: :job_status }).call
+    @job_order.load_status_history
     @staff = User.staff
     @message = processed_message_text
     mark_chat_read_by_owner

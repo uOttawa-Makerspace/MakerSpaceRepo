@@ -3,7 +3,7 @@ class JobTask < ApplicationRecord
   belongs_to :job_order
   belongs_to :job_type, optional: true
   belongs_to :job_service, optional: true
-  has_many :job_task_options, dependent: :destroy
+  has_many :job_task_options, -> { order(:id) }, dependent: :destroy, inverse_of: :job_task
   has_many :job_options, through: :job_task_options
 
   # Tasks with an option whose name contains "Expedited".

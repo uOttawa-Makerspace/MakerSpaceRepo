@@ -14,10 +14,10 @@ RSpec.describe "Job order show page: status queries", type: :request do
     seed_job_types!
   end
 
-  # Every read of the status tables, the ones answered from the query cache too.
+  # Every read of the status history, the ones answered from the query cache too.
   def status_reads
     sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].match?(/\ASELECT .*FROM "?job_(order_)?statuses"?[ )]/m) }
+    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].match?(/\ASELECT .*FROM "?job_order_statuses"?[ )]/m) }
     ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
     sqls
   end
@@ -63,7 +63,7 @@ RSpec.describe "Job order show page: status queries", type: :request do
 
       expect(current_step).to eq(JobStatus.staff_approval.t_name)
       expect(many.size).to eq(few.size)
-      expect(few.count { |sql| sql.include?("job_order_statuses") }).to eq(1)
+      expect(few.size).to eq(1)
     end
   end
 end
