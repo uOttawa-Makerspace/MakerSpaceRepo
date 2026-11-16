@@ -33,15 +33,25 @@ RSpec.describe "Locker voided draft cleanup", type: :request do
 
   def summaries = reports.map(&:first).grep(LockerRental::VoidedDraftCleanup::Unresolved).map(&:message)
 
+  it "staff starting a new term whose old draft is deleted at once see the plain update notice" do
+    log_in!(staff)
+
+    patch locker_rental_path(rental), params: { locker_rental: { state: "await_payment" } }
+    expect(flash[:notice]).to eq(I18n.t("lockers.flash.rental_updated"))
+    expect(checkout.cleanup_status).to eq("deleted")
+  end
+
   it "a refused delete at the new term is not told as a cancellation, and the next hourly run removes the draft" do
     fake.delete_user_errors = [{ "field" => "id", "message" => "locked" }]
     log_in!(staff)
 
     patch locker_rental_path(rental), params: { locker_rental: { state: "await_payment" } }
     expect(flash[:alert]).to be_nil
-    expect(flash[:notice]).to eq(I18n.t("lockers.flash.rental_updated"))
+    expect(flash[:notice]).to eq(I18n.t("lockers.flash.rental_updated_old_link_pending"))
+    expect(flash[:notice]).to include("removed in the background")
     expect(rental.reload).to have_attributes(state: "await_payment", shopify_draft_order_id: old_id)
-    expect(checkout).to have_attributes(status: "void", cleanup_status: "pending", cleanup_attempted_at: Time.current)
+    expect(checkout).to have_attributes(status: "void", cleanup_status: "pending", cleanup_queued_at: Time.current,
+                                        cleanup_attempted_at: Time.current)
     expect(summaries).to eq([LockerRental::VoidedDraftCleanup::SUMMARY_MESSAGE])
 
     fake.delete_user_errors = []

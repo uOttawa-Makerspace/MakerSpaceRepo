@@ -324,7 +324,7 @@ class LockerRentalsController < SessionsController
         if warning
           flash[:alert] = warning
         else
-          flash[:notice] = t('lockers.flash.rental_updated')
+          flash[:notice] = rental_updated_notice
         end
         redirect_back fallback_location: :locker_rentals
       end
@@ -358,6 +358,12 @@ class LockerRentalsController < SessionsController
   end
 
   # The cancellation is committed but Shopify did not confirm the draft order delete (reported to staff).
+  # The update notice; when last term's pay link could not be removed yet, it says that is done in the background.
+  def rental_updated_notice
+    key = @locker_rental.last_term_draft_queued? ? 'lockers.flash.rental_updated_old_link_pending' : 'lockers.flash.rental_updated'
+    t(key)
+  end
+
   def draft_not_removed_message
     t(current_user.staff? ? 'errors.lockers.draft_not_removed_staff' : 'errors.lockers.draft_not_removed_renter')
   end

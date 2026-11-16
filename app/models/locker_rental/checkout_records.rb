@@ -59,7 +59,8 @@ class LockerRental
     # Voids open checkouts and, in the same statement, queues the removal of the draft of each one that has a draft
     # (LockerRental::VoidedDraftCleanup): nobody may be asked to pay it any more, but Shopify still holds it.
     VOID_AND_QUEUE_CLEANUP_SQL = <<~SQL.squish
-      status = 'void', updated_at = :now, cleanup_status = CASE WHEN provider_id IS NULL THEN NULL ELSE 'pending' END
+      status = 'void', updated_at = :now, cleanup_status = CASE WHEN provider_id IS NULL THEN NULL ELSE 'pending' END,
+      cleanup_queued_at = CASE WHEN provider_id IS NULL THEN NULL ELSE CAST(:now AS timestamp) END
     SQL
 
     # Last term's open checkout (drafted or only claimed) is void once the rental starts a new term, in the

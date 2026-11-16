@@ -1057,13 +1057,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_170000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "cleanup_status"
+    t.datetime "cleanup_queued_at"
     t.datetime "cleanup_attempted_at"
     t.index ["id"], name: "index_payment_checkouts_cleanup_pending", where: "((cleanup_status)::text = 'pending'::text)"
     t.index ["provider", "provider_id"], name: "index_payment_checkouts_on_provider_and_provider_id", unique: true
     t.index ["reference_type", "reference_id"], name: "index_payment_checkouts_on_reference"
     t.index ["reference_type", "reference_id"], name: "index_payment_checkouts_one_open_per_reference", unique: true, where: "((status)::text = 'open'::text)"
     t.check_constraint "cleanup_status IS NULL OR (cleanup_status::text = ANY (ARRAY['pending'::character varying, 'deleted'::character varying, 'gone'::character varying, 'paid'::character varying]::text[]))", name: "payment_checkouts_cleanup_status_check"
-    t.check_constraint "cleanup_status IS NULL OR status::text = 'void'::text AND provider_id IS NOT NULL", name: "payment_checkouts_cleanup_only_void_check"
+    t.check_constraint "cleanup_status IS NULL OR provider_id IS NOT NULL AND cleanup_queued_at IS NOT NULL AND (status::text = 'void'::text OR status::text = 'paid'::text AND cleanup_status::text = 'paid'::text)", name: "payment_checkouts_cleanup_subject_check"
     t.check_constraint "status::text <> 'paid'::text OR provider_id IS NOT NULL", name: "payment_checkouts_paid_has_provider_id_check"
     t.check_constraint "status::text = ANY (ARRAY['open'::character varying, 'paid'::character varying, 'void'::character varying]::text[])", name: "payment_checkouts_status_check"
   end

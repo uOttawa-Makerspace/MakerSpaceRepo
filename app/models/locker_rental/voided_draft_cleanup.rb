@@ -13,14 +13,16 @@ class LockerRental
   #
   # Anything else (Shopify refuses or does not answer, a draft of another environment, an unexpected status, any
   # error) leaves the checkout queued for the next run, after its lease. Each run reports, once, the checkouts it
-  # left queued (a stable message, ids in the context) and the first exception of each class. Nothing in the
-  # database is deleted. Run by LockerVoidedDraftCleanupJob (config/recurring.yml).
+  # left queued (a stable message; ids, the reasons and how long each has been queued in the context) and the first
+  # exception of each class. Nothing in the database is deleted. Run by LockerVoidedDraftCleanupJob
+  # (config/recurring.yml).
   class VoidedDraftCleanup
     BATCH = 100
     REPORTED_LIMIT = 20
     SUMMARY_MESSAGE = "locker voided draft cleanup: drafts not removed"
     PAID_MESSAGE = "locker voided draft cleanup: a voided checkout's draft was paid"
-    OUTCOMES = { deleted: "deleted", cleared: "gone", kept: "paid" }.freeze
+    # LockerRental.settle_orphan_draft's answer => the cleanup status recorded
+    STATUSES = { deleted: "deleted", cleared: "gone", kept: "paid" }.freeze
 
     # Reported only: a voided checkout's draft is still there, or turned out to be paid.
     class Unresolved < StandardError; end
@@ -34,17 +36,15 @@ class LockerRental
 
     def initialize(now)
       @now = now
-      @counts = Hash.new(0)
-      @unresolved = {} # checkout id => why
-      @paid = []
-      @errors = {} # exception class => [first error, checkout id]
+      @settled = [] # the checkouts whose cleanup status this run recorded
+      @failures = {} # checkout => the error that left it queued
     end
 
     # Works through the queued checkouts of `checkouts` that no attempt holds, oldest first, at most BATCH.
     def run(checkouts)
       checkouts.cleanup_due(@now).order(:id).limit(BATCH).each { |checkout| clean(checkout) }
       report
-      Report.new(counts: @counts.dup, unresolved: @unresolved.map { |id, why| "checkout #{id}: #{why}" })
+      Report.new(counts: counts, unresolved: @failures.map { |checkout, error| "checkout #{checkout.id}: #{describe(error)}" })
     end
 
     private
@@ -52,45 +52,63 @@ class LockerRental
     def clean(checkout)
       return unless checkout.claim_cleanup(@now) # another attempt took it meanwhile
 
-      outcome = OUTCOMES.fetch(remove(checkout))
-      settle(checkout, outcome)
+      settle(checkout, remove(checkout))
     rescue StandardError => e
       note_error(checkout, e)
     end
 
-    # :deleted, :cleared (Shopify no longer has it) or :kept (paid); refuses (OrphanDraftRefused) a draft without
-    # this environment's locker tag, or in a status that is neither payable nor paid.
+    # The cleanup status: "deleted", "gone" or "paid"; refuses (OrphanDraftRefused) a draft without this environment's
+    # locker tag, or in a status that is neither payable nor paid.
     def remove(checkout)
-      LockerRental.settle_orphan_draft(checkout.provider_id, "the draft order is not a locker draft of this environment") do |tags|
+      answer = LockerRental.settle_orphan_draft(checkout.provider_id, "the draft order is not a locker draft of this environment") do |tags|
         LockerRental.draft_order_processable?(tags)
       end
+      STATUSES.fetch(answer)
     end
 
-    # The outcome and the rental's stored id, together; the stored id is forgotten only while it is this draft.
-    def settle(checkout, outcome)
+    # The status and the rental's stored id, together; the stored id is forgotten only while it is this draft.
+    def settle(checkout, status)
       PaymentCheckout.transaction do
-        next unless checkout.record_cleanup(outcome)
+        next unless checkout.record_cleanup(status)
 
         LockerRental.find_by(id: checkout.reference_id)&.forget_draft_order_id(checkout.provider_id)
-        @counts[outcome] += 1
-        @paid << checkout.id if outcome == "paid"
+        @settled << checkout
       end
     end
 
     # Keeps the failure for the run's report (#report): the checkout stays queued.
-    def note_error(checkout, error)
-      @counts["unresolved"] += 1
-      @unresolved[checkout.id] = "#{error.class}: #{error.message}"
-      @errors[error.class] ||= [error, checkout.id] unless error.is_a?(LockerRental::OrphanDraftRefused)
+    def note_error(checkout, error) = @failures[checkout] = error
+
+    def counts
+      tally = @settled.map(&:cleanup_status).tally
+      @failures.empty? ? tally : tally.merge("unresolved" => @failures.size)
     end
 
+    def describe(error) = "#{error.class}: #{error.message}"
+
     def report
-      @errors.each_value do |error, checkout_id|
-        Rails.error.report(error, handled: true, context: { payment_checkout_id: checkout_id, where: self.class.name })
+      first_errors.each do |checkout, error|
+        Rails.error.report(error, handled: true, context: { payment_checkout_id: checkout.id, where: self.class.name })
       end
-      tell(PAID_MESSAGE, @paid) if @paid.any?
-      tell(SUMMARY_MESSAGE, @unresolved.keys, unresolved: @unresolved.values.first(REPORTED_LIMIT)) if @unresolved.any?
+      paid = @settled.select(&:cleanup_paid?).map(&:id)
+      tell(PAID_MESSAGE, paid) if paid.any?
+      report_unresolved if @failures.any?
     end
+
+    # The first unexpected exception of each class (a refusal is in the summary only).
+    def first_errors
+      @failures.reject { |_, error| error.is_a?(LockerRental::OrphanDraftRefused) }.uniq { |_, error| error.class }
+    end
+
+    # The checkouts left queued, with why and how long each has been queued (hours).
+    def report_unresolved
+      shown = @failures.first(REPORTED_LIMIT)
+      tell(SUMMARY_MESSAGE, @failures.keys.map(&:id),
+           unresolved: shown.map { |checkout, error| "checkout #{checkout.id}: #{describe(error)}" },
+           queued_hours: shown.to_h { |checkout, _| [checkout.id, queued_hours(checkout)] })
+    end
+
+    def queued_hours(checkout) = checkout.cleanup_queued_at && ((@now - checkout.cleanup_queued_at) / 1.hour).floor
 
     def tell(message, ids, **context)
       Rails.error.report(Unresolved.new(message), handled: true, severity: :error,

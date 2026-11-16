@@ -7,7 +7,8 @@
 # (LockerRental::CheckoutRecords).
 #
 # A checkout voided while its draft could still be paid is queued for the draft's removal (cleanup_status pending);
-# the removal records its outcome here: deleted, gone (the provider no longer had it) or paid (never deleted).
+# the removal records its outcome here: deleted, gone (the provider no longer had it) or paid (never deleted). A
+# checkout whose cleanup found its draft paid may later be paid itself.
 class PaymentCheckout < ApplicationRecord
   # How long an attempt holds a queued removal before another may take it again.
   CLEANUP_LEASE = 30.minutes
@@ -33,8 +34,11 @@ class PaymentCheckout < ApplicationRecord
     self.class.cleanup_due(now).where(id: id).update_all(cleanup_attempted_at: now) == 1
   end
 
-  # Records the removal's outcome ("deleted", "gone" or "paid") while it is still queued. True when recorded.
+  # Records the removal's outcome ("deleted", "gone" or "paid") while it is still queued, on the row and on this
+  # instance. True when recorded.
   def record_cleanup(outcome)
-    self.class.cleanup_pending.where(id: id).update_all(cleanup_status: outcome, updated_at: Time.current) == 1
+    recorded = self.class.cleanup_pending.where(id: id).update_all(cleanup_status: outcome, updated_at: Time.current) == 1
+    @attributes.write_from_database("cleanup_status", outcome) if recorded
+    recorded
   end
 end

@@ -22,7 +22,8 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
     fake.draft_pages = fake.draft_pages.presence || [[]]
     fake.draft_pages.first << { "id" => gid, "status" => status, "tags" => tags }
     fake.draft_statuses[gid] = status
-    PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :void, cleanup_status: cleanup)
+    PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :void, cleanup_status: cleanup,
+                            cleanup_queued_at: cleanup && 3.hours.ago)
   end
 
   def gid(number) = "gid://shopify/DraftOrder/#{number}"
@@ -109,7 +110,9 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
     )
     expect(fake.deleted_ids).to eq([gid(7)])
     expect([refused, foreign, odd].map { |c| c.reload.cleanup_status }).to all(eq("pending"))
-    expect(told(described_class::SUMMARY_MESSAGE)).to match([include(count: 3, payment_checkout_ids: [refused.id, foreign.id, odd.id])])
+    expect(told(described_class::SUMMARY_MESSAGE))
+      .to match([include(count: 3, payment_checkout_ids: [refused.id, foreign.id, odd.id],
+                         queued_hours: { refused.id => 3, foreign.id => 3, odd.id => 3 })])
     expect(reports.size).to eq(1) # a refusal is in the summary, not reported on its own
   end
 

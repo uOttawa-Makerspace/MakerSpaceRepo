@@ -368,7 +368,8 @@ class LockerRental < ApplicationRecord
   #
   # At a new term, a stored draft whose voided checkout is queued for removal is removed by
   # LockerRental::VoidedDraftCleanup instead (one attempt now; the recurring cleanup retries until Shopify settles it,
-  # and reports what it leaves): true, as nothing is left for the caller to warn about.
+  # and reports what it leaves): true, as nothing is left for the caller to warn about; #last_term_draft_queued?
+  # tells whether the removal is still to be done in the background.
   def sync_shopify_draft_order_after_commit
     gid = shopify_draft_order_id
     return true unless gid.present? && saved_change_to_state?
@@ -381,6 +382,10 @@ class LockerRental < ApplicationRecord
     report_checkout_failure(e, 'delete_shopify_draft_order')
     false
   end
+
+  # After #sync_shopify_draft_order_after_commit: whether last term's draft is still queued for removal, because
+  # Shopify did not settle it in this attempt (the recurring cleanup retries it).
+  def last_term_draft_queued? = @last_term_draft_queued == true
 
   # Whether the last save sent the rental back to payment for a new term (from active, or from cancelled).
   def started_new_term? = saved_change_to_state? && await_payment? && %w[active cancelled].include?(state_before_last_save)
@@ -632,6 +637,7 @@ class LockerRental < ApplicationRecord
     queued = payment_checkouts.cleanup_pending.where(provider: PROVIDER, provider_id: gid)
     if queued.exists?
       VoidedDraftCleanup.run(queued)
+      @last_term_draft_queued = queued.exists?
     else
       settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid), new_term: true)
     end

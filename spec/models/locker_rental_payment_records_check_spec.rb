@@ -75,6 +75,18 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
   describe "a claim that never got a draft" do
     include ActiveSupport::Testing::TimeHelpers
 
+    it "is reported from exactly a day old, not a second before" do
+      freeze_time do
+        claim = ->(age) { PaymentCheckout.create!(reference: create(:locker_rental, :await_payment), provider: "shopify", created_at: age.ago) }
+        at_boundary = claim.call(1.day)
+        younger = claim.call(1.day - 1.second)
+
+        run
+        expect(reported).to eq("stale_claim" => [at_boundary.id])
+        expect(younger.reload.status).to eq("open")
+      end
+    end
+
     it "is reported once it is older than a day, even when its rental stores no draft" do
       rental = create(:locker_rental, :await_payment)
       claim = travel_to(25.hours.ago) { PaymentCheckout.create!(reference: rental, provider: "shopify") }
@@ -109,9 +121,11 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
       expect(reported).to eq("paid_draft_without_checkout" => [unrecorded.id, cash.id])
     end
 
-    it "is not reported once the order's payload is blanked" do
+    it "is not reported once the order's payload is blanked, or when it names a blank draft id" do
       paid_rental("46")
       order!("46", 4600).update_column(:payload, {})
+      paid_rental("47").then { order!("47", "") }
+      paid_rental("48").then { order!("48", " ") }
       expect(run).to be_empty
     end
   end
