@@ -1,5 +1,7 @@
 <div class="container mt-5">
   <h1 class="mb-4"><%= t('memberships.purchase.title') %></h1>
+
+  <%= render UottawaProofNoticeComponent.new(user: current_user) %>
   
   <% if @active_memberships.any? %>
     <div class="alert alert-success">

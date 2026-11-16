@@ -90,6 +90,23 @@ RSpec.describe User::UottawaAffiliation do
     expect(user.update(name: "Renamed")).to be(true)
   end
 
+  describe "#uottawa_identity_unproven?" do
+    it "is true for an internal identity without a confirmed uOttawa email" do
+      expect(member.tap { |u| u.update_columns(identity: "grad") }).to be_uottawa_identity_unproven
+      expect(member(email: "a@uottawa.ca", confirmed: false).tap { |u| u.update_columns(identity: "grad") })
+        .to be_uottawa_identity_unproven
+    end
+
+    it "is false for an internal identity with a confirmed uOttawa email" do
+      expect(member_with_email("b@uottawa.ca").tap { |u| u.update_columns(identity: "grad") })
+        .not_to be_uottawa_identity_unproven
+    end
+
+    it "is false for an external identity, whatever the email" do
+      expect(member).not_to be_uottawa_identity_unproven
+    end
+  end
+
   describe ".internal_without_proof" do
     it "lists internal accounts without a confirmed uOttawa email, and agrees with the per-account check" do
       no_proof = member.tap { |u| u.update_columns(identity: "staff_member") }
