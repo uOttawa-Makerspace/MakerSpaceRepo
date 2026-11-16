@@ -4,15 +4,22 @@
 # with the rules the webhook inbox applies by (Payments::ShopifyAdapter::Order: the kinds come from its tags and line
 # items), and each tracked kind it is for (membership, locker, CC Money, job order) is looked up in the app
 # (ShopOrderAudit::Records). It prints one line per kind of an order the app has no record of, with ids only (no
-# email), and ends with a count per kind.
+# email), and ends with a count per kind and per rule that found the record.
+#
+# The listing covers orders whose payment is paid or partially refunded. A cash order staff fulfilled without marking
+# it paid (the inbox applies its locker part from orders/fulfilled) is not listed; the header says so.
 #
 # It writes nothing: the database is read inside while_preventing_writes, so a write raises instead of happening, and
-# Shopify is only queried (Payments::ShopifyAdapter::PaidOrders). Between pages it waits as long as Shopify's cost
-# answer says the next page needs. Running it twice prints the same lines for the same data.
+# Shopify is only queried (Payments::ShopifyAdapter::PaidOrders). All orders are listed first, so the rows that can
+# only be matched by buyer and time (memberships without a reference, CC Money) are paired with the closest order
+# over the whole run. Between pages it waits as long as Shopify's cost answer says the next page needs. Running it
+# twice prints the same lines for the same data.
 class ShopOrderAudit
   DEFAULT_SINCE = Date.new(2025, 9, 1)
   # Shopify's order kinds, in the order the counts are printed.
   KINDS = Payments::Reference::KINDS
+  CASH_GAP = "cash orders fulfilled without being marked paid are not listed; check those in Shopify"
+  CC_NOTE = " (best-effort match, check by hand)"
 
   def self.run(since: DEFAULT_SINCE, out: $stdout, pause: ->(seconds) { sleep(seconds) })
     new(since: since, out: out, pause: pause).run
@@ -31,49 +38,65 @@ class ShopOrderAudit
     @since = since
     @out = out
     @pause = pause
-    @records = Records.new
-    @counts = KINDS.index_with { { checked: 0, unrecorded: 0 } }
+    @counts = KINDS.index_with { Hash.new(0) }
   end
 
-  # Prints the report and returns the counts: { kind => { checked:, unrecorded: } }.
+  # Prints the report and returns the counts: { kind => { checked:, unrecorded:, <rule>: n } }.
   def run
-    ActiveRecord::Base.while_preventing_writes { each_order { |hook| audit(hook) } }
-    print_counts
+    @out.puts "paid and partially refunded orders processed since #{@since.to_date.iso8601} (#{CASH_GAP})"
+    orders = ActiveRecord::Base.while_preventing_writes { audit_all }
+    print_counts(orders)
     @counts
   end
 
   private
 
-  def each_order(&block)
+  def audit_all
+    orders = listed_orders.map { |hook| Records::AuditedOrder.new(hook) }
+    records = Records.new(orders)
+    orders.each { |order| audit(records, order) }
+    orders
+  end
+
+  def listed_orders
+    hooks = []
     cursor = nil
     loop do
       page = Payments::ShopifyAdapter::PaidOrders.page(since: @since, after: cursor)
-      page.orders.each(&block)
+      hooks.concat(page.orders)
       cursor = page.next_cursor
       break unless cursor
 
       @pause.call(page.wait) if page.wait.positive?
     end
+    hooks
   end
 
-  def audit(hook)
-    order = Records::AuditedOrder.new(hook)
+  def audit(records, order)
     order.kinds.each do |kind|
+      outcome = records.check(kind, order)
       @counts[kind][:checked] += 1
-      missing = @records.missing(kind, order)
-      report(order, kind, missing) if missing
+      @counts[kind][outcome.rule || :unrecorded] += 1
+      report(order, kind, outcome.missing) if outcome.missing
     end
   end
 
   def report(order, kind, missing)
-    @counts[kind][:unrecorded] += 1
     amount = order.amount ? format("%.2f", order.amount) : "no amount"
     @out.puts "#{order.name} order #{order.id} #{kind} #{order.paid_at.to_date.iso8601} #{amount}: " \
-              "#{missing}; inbox #{order.inbox_status}"
+              "#{missing}; inbox #{order.inbox_status}#{CC_NOTE if kind == 'cc_money'}"
   end
 
-  def print_counts
-    @out.puts "paid orders since #{@since.to_date.iso8601}:"
-    @counts.each { |kind, n| @out.puts "  #{kind}: #{n[:checked]} checked, #{n[:unrecorded]} not recorded" }
+  def print_counts(orders)
+    dates = orders.map { |o| o.paid_at.to_date }
+    seen = dates.empty? ? "no orders listed" : "#{orders.size} orders listed, #{dates.min.iso8601} to #{dates.max.iso8601}"
+    @out.puts "#{seen}:"
+    @counts.each { |kind, n| @out.puts "  #{kind}: #{count_line(n)}" }
+  end
+
+  def count_line(counts)
+    rules = counts.except(:checked, :unrecorded).map { |rule, n| "#{rule.to_s.tr('_', ' ')} #{n}" }
+    line = "#{counts[:checked]} checked, #{counts[:unrecorded]} not recorded"
+    rules.empty? ? line : "#{line}; recorded by #{rules.join(', ')}"
   end
 end

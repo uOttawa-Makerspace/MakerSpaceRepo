@@ -42,8 +42,8 @@ RSpec.describe "shop_orders:audit_unapplied" do
     out, status = run_task
 
     expect(status).to be_nil
-    expect(seen).to eq(["financial_status:paid processed_at:>=2025-09-01"])
-    expect(out).to include("paid orders since 2025-09-01:", "membership: 0 checked, 0 not recorded")
+    expect(seen).to eq(["(financial_status:paid OR financial_status:partially_refunded) processed_at:>='2025-09-01T04:00:00Z'"])
+    expect(out).to include("paid and partially refunded orders processed since 2025-09-01 (cash orders fulfilled", "membership: 0 checked, 0 not recorded")
   end
 
   it "audits from the date given" do
@@ -51,7 +51,7 @@ RSpec.describe "shop_orders:audit_unapplied" do
 
     run_task("2026-01-15")
 
-    expect(seen).to eq(["financial_status:paid processed_at:>=2026-01-15"])
+    expect(seen).to eq(["(financial_status:paid OR financial_status:partially_refunded) processed_at:>='2026-01-15T05:00:00Z'"])
   end
 
   it "stops with the usage, asking Shopify nothing, for an argument that is not a date" do

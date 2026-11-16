@@ -32,7 +32,7 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
       "extensions" => extensions }.compact
   end
 
-  it "asks for one page of paid orders processed since the date, oldest first, and sends no mutation" do
+  it "asks for one page of paid and partially refunded orders processed since the start of the date, oldest first, and sends no mutation" do
     seen = answer(listing([]))
 
     described_class.page(since: Date.new(2025, 9, 1), after: "c1")
@@ -40,7 +40,7 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
     expect(seen.size).to eq(1)
     expect(seen.first["query"]).to include("orders(first: $first, after: $after, query: $query, sortKey: PROCESSED_AT)")
     expect(seen.first["query"]).not_to include("mutation")
-    expect(seen.first["variables"]).to eq("query" => "financial_status:paid processed_at:>=2025-09-01", "first" => 10,
+    expect(seen.first["variables"]).to eq("query" => "(financial_status:paid OR financial_status:partially_refunded) processed_at:>='2025-09-01T04:00:00Z'", "first" => 10,
                                           "after" => "c1")
   end
 
@@ -68,6 +68,13 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
     WebMock.reset!
     answer(listing([node(1)], has_next: false, cursor: "abc"))
     expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
+  end
+
+  it "raises when Shopify says more orders follow but gives no cursor, rather than ending the listing early" do
+    answer(listing([node(1)], has_next: true, cursor: nil))
+
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }
+      .to raise_error(RuntimeError, "Shopify said more paid orders follow but gave no cursor")
   end
 
   it "says how long to wait until the query budget covers the next page" do

@@ -2,7 +2,7 @@
 
 module Payments
   class ShopifyAdapter
-    # The paid Shopify orders processed since a date, one page at a time, oldest first. Each order is read into the
+    # The paid (and partially refunded) Shopify orders processed since a date, one page at a time, oldest first. Each order is read into the
     # payload shape of an orders/paid webhook body, with only the fields the app reads (id, admin_graphql_api_id, name,
     # processed_at, total_price, currency, tags, the customer's email, line_items with product_id, quantity and title,
     # and the order's makerepo metafields), so Order reads it as it reads a delivered one. Read only: a query, no
@@ -59,7 +59,12 @@ module Payments
 
       module_function
 
-      def search(since) = "financial_status:paid processed_at:>=#{since.to_date.iso8601}"
+      # Paid and partially refunded orders processed from the start of `since` (the app's time zone) on, in Shopify's
+      # documented search form (a quoted ISO 8601 timestamp).
+      def search(since)
+        from = since.to_date.in_time_zone.utc.iso8601
+        "(financial_status:paid OR financial_status:partially_refunded) processed_at:>='#{from}'"
+      end
 
       # One page of the paid orders processed on or after `since` (a Date or Time), after the cursor `after` (nil: the
       # first page). Raises when Shopify does not answer with a list of orders.
@@ -104,7 +109,12 @@ module Payments
         codes.join(", ").presence || "no code"
       end
 
-      def next_cursor(info) = (info["endCursor"] if info.is_a?(Hash) && info["hasNextPage"])
+      # nil on the last page. A page that says more follow but gives no cursor would end the listing early: raises.
+      def next_cursor(info)
+        return unless info.is_a?(Hash) && info["hasNextPage"]
+
+        info["endCursor"].presence || raise("Shopify said more paid orders follow but gave no cursor")
+      end
 
       # Shopify's cost answer: the budget refills at restoreRate points a second; the next page costs what this one
       # was estimated at.
