@@ -72,6 +72,50 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     expect { run }.not_to(change { [rental.reload.attributes, payment.reload.attributes, PaymentCheckout.count, PaymentLedgerEntry.count] })
   end
 
+  describe "a claim that never got a draft" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    it "is reported once it is older than a day, even when its rental stores no draft" do
+      rental = create(:locker_rental, :await_payment)
+      claim = travel_to(25.hours.ago) { PaymentCheckout.create!(reference: rental, provider: "shopify") }
+      fresh = PaymentCheckout.create!(reference: create(:locker_rental, :await_payment), provider: "shopify")
+      PaymentCheckout.create!(reference: create(:locker_rental), provider: "shopify", status: :void, created_at: 2.days.ago)
+
+      run
+      expect(reported).to eq("stale_claim" => [claim.id])
+      expect(fresh.reload.status).to eq("open")
+    end
+  end
+
+  describe "a payment whose order names a draft the rental has no checkout record of" do
+    def order!(order_id, draft_number, topic: "orders/paid")
+      ProcessedOrder.create!(provider: "shopify", provider_ref: ProcessedOrder.ref_for(order_id, topic), topic: topic,
+                             status: "applied", payload: { "id" => order_id.to_i, "draft_order_id" => draft_number })
+    end
+
+    it "is reported for an applied card or cash payment, and not when the draft has a checkout record or is not named" do
+      unrecorded = paid_rental("41").locker_payments.first
+      order!("41", 4100)
+      cash = paid_rental("42").locker_payments.first
+      order!("42", "4200", topic: "orders/fulfilled")
+      order!("42", 4201) # the same order's card delivery names another draft: one id, once
+      paid_rental("43").then { order!("43", 43) } # the draft the rental stored, which has its checkout record
+      paid_rental("44").then { order!("44", nil) }
+      held = paid_rental("45").locker_payments.first
+      held.update_columns(status: "held", hold_reason: "already_paid", resolved_at: nil)
+      order!("45", 4500)
+
+      run
+      expect(reported).to eq("paid_draft_without_checkout" => [unrecorded.id, cash.id])
+    end
+
+    it "is not reported once the order's payload is blanked" do
+      paid_rental("46")
+      order!("46", 4600).update_column(:payload, {})
+      expect(run).to be_empty
+    end
+  end
+
   describe "a stored draft the rental's data does not settle" do
     let(:gid) { "gid://shopify/DraftOrder/30" }
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, gid) } }
