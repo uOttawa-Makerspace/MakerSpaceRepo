@@ -500,6 +500,31 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(EquipmentOption.where(name: %w[Laser Printer]).count).to eq(2)
     end
 
+    it "reuses existing equipment options, adds the missing ones once and keeps the equipment in the order sent" do
+      laser = EquipmentOption.create!(name: "Laser")
+      content_login!(stranger)
+      post repositories_path(owner.username),
+           params: valid_params(title: "Reused", equipments: ["Printer", "Laser", "laser", " Printer ", "Printer", "Mill"])
+      made = Repository.find_by(title: "Reused")
+      expect(made.equipments.order(:id).pluck(:name)).to eq(["Printer", "Laser", "laser", " Printer ", "Printer"])
+      expect(EquipmentOption.where(name: "Laser").pluck(:id)).to eq([laser.id])
+      expect(EquipmentOption.order(:id).pluck(:name)).to eq(["Laser", "Printer", "laser", " Printer "])
+    end
+
+    it "looks up the equipment options in the same number of queries for one or five names" do
+      %w[A B C D E].each { |name| EquipmentOption.create!(name: name) }
+      content_login!(stranger)
+      option_queries = lambda do |names|
+        count = 0
+        counter = ->(*, payload) { count += 1 if payload[:sql].include?('"equipment_options"') && !payload[:cached] }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          post repositories_path(owner.username), params: valid_params(title: "Count #{names.size}", equipments: names)
+        end
+        count
+      end
+      expect(option_queries.call(%w[A B C D E])).to eq(option_queries.call(%w[A]))
+    end
+
     it "a private repository without a password re-renders new with 422" do
       content_login!(stranger)
       expect do
