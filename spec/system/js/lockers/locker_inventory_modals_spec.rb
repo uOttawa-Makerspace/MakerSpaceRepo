@@ -200,7 +200,7 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
     it "deletes the selected lockers after confirmation" do
       select_rows(l2)
       open_modal "Bulk edit", "#lockerBulkEditModal"
-      accept_confirm { click_button "Delete Selected" }
+      accept_confirm_click "Delete Selected"
       expect_flash("Selected lockers deleted")
       expect(Locker.exists?(l2.id)).to be(false)
       expect(Locker.exists?(l1.id)).to be(true)
@@ -268,7 +268,7 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
     it "deletes an unused local size after confirmation" do
       open_size_controls
       within(:xpath, "//tr[td[normalize-space()='99x99']]") do
-        accept_confirm { find("button[aria-label='Delete']").click }
+        accept_confirm_click find_button("Delete", enable_aria_label: true)
       end
       wait_until("size not deleted") { !LockerSize.exists?(unused.id) }
     end

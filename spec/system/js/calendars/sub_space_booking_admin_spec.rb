@@ -208,7 +208,8 @@ RSpec.describe "Sub-space booking: access and admin panel", :booking_clock, type
       boxes = "#approveRecurringModal #recurring-checkboxes input[name='sub_space_booking_ids[]']"
       expect(page).to have_css(boxes, count: 2, visible: :all)
       last_date = SubSpaceBooking.where(name: "Club night").order(:start_time).last
-      uncheck_and_confirm("rc_#{last_date.id}")
+      uncheck "rc_#{last_date.id}"
+      expect(page).to have_unchecked_field("rc_#{last_date.id}")
       click_button "Approve Selected"
 
       expect_flash("Bookings approved successfully.")

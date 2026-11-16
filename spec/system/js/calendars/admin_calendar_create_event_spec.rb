@@ -387,9 +387,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
     open_add_modal
     fill_datetime("start_time_field", "2027-03-17T10:00")
 
-    dismiss_confirm("Are you sure you want to exit? All changes will be lost.") do
-      click_button "Cancel"
-    end
+    dismiss_confirm_click "Cancel", "Are you sure you want to exit? All changes will be lost."
 
     expect(page).to have_css("#eventModal[data-shown='true']")
     expect(field_value("start_time_field")).to eq("2027-03-17T10:00")
@@ -403,7 +401,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
     select "Weekly", from: "recurrence_frequency"
     check "all_day_checkbox"
 
-    accept_confirm { click_button "Cancel" }
+    accept_confirm_click "Cancel"
     confirm_modal_hidden
 
     expect(page).to have_css("#recurrence_options", visible: :hidden)

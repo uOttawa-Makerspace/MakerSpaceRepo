@@ -349,7 +349,7 @@ RSpec.describe "Sub-space booking calendar", :booking_clock, type: :system do
     it "deletes the booking after confirming", js: true, skip_bullet: true do
       open_calendar(admin)
       open_booking
-      accept_confirm("Delete this booking?") { click_button "bookDelete" }
+      accept_confirm_click "bookDelete", "Delete this booking?"
 
       expect_notice_after_reload("Booking for Laser Room deleted successfully.")
       expect(page).to have_no_css(".fc-timegrid-event", text: "Team lab", visible: :all)
@@ -359,7 +359,7 @@ RSpec.describe "Sub-space booking calendar", :booking_clock, type: :system do
     it "keeps the booking when the confirmation is refused", js: true, skip_bullet: true do
       open_calendar(admin)
       open_booking
-      dismiss_confirm("Delete this booking?") { click_button "bookDelete" }
+      dismiss_confirm_click "bookDelete", "Delete this booking?"
 
       expect(SubSpaceBooking.exists?(booking.id)).to be(true)
       expect(page).to have_css("#bookModal.show", visible: :all)
@@ -421,7 +421,7 @@ RSpec.describe "Sub-space booking calendar", :booking_clock, type: :system do
       open_calendar(admin)
       open_first
       click_button "Delete..."
-      accept_confirm("Delete this booking?") { click_button "bookRecurringDeleteOne" }
+      accept_confirm_click "bookRecurringDeleteOne", "Delete this booking?"
 
       expect_notice_after_reload("Booking for Laser Room deleted successfully.")
       expect(page).to have_no_css("#bookModal.show", visible: :all)
@@ -432,7 +432,7 @@ RSpec.describe "Sub-space booking calendar", :booking_clock, type: :system do
       open_calendar(admin)
       open_first
       click_button "Delete..."
-      accept_confirm("Delete this and all remaining occurrences?") { click_button "bookRecurringDeleteRest" }
+      accept_confirm_click "bookRecurringDeleteRest", "Delete this and all remaining occurrences?"
 
       expect_notice_after_reload("Remaining bookings for Laser Room deleted successfully.")
       expect(page).to have_no_css(".fc-timegrid-event", text: "Club night", visible: :all)
