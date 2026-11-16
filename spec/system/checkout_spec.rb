@@ -69,7 +69,7 @@ RSpec.describe "Checkout", type: :system do
       expect(page).to have_current_path(carts_path)
 
       # the button is disabled until its confirmation controller connects, then asks before ordering
-      accept_confirm { click_button "Confirm order" }
+      accept_confirm_click "Confirm order"
 
       expect(page).to have_current_path(orders_path)
       expect_flash("Your Order was successfully processed.")
@@ -90,7 +90,7 @@ RSpec.describe "Checkout", type: :system do
       CcMoney.create!(user: user, cc: -80) # wallet now 20 < 40
       open_training_accordion
       find("#cart-button").click
-      accept_confirm { click_button "Confirm order" }
+      accept_confirm_click "Confirm order"
 
       expect_flash("Not enough CCs.")
       expect(user.orders.last.order_status.name).to eq("In progress")

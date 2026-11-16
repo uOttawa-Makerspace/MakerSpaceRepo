@@ -50,7 +50,8 @@ module JourneyHelpers
   # last statement, once its Stimulus controllers are registered. The flag
   # describes the current document only, so it is no wait across a navigation.
   # Confirm prompts do not use it: a confirming button is rendered disabled and
-  # click_button only matches enabled buttons.
+  # accept_confirm_click (spec/support/confirm_click_helpers.rb) finds only
+  # enabled buttons.
   def wait_for_app_js
     wait_until("application JS not ready") { page.evaluate_script("document.documentElement.dataset.appJsReady === 'true'") }
   end
@@ -75,20 +76,6 @@ module JourneyHelpers
         })(arguments[0])
       JS
       raise Capybara::ExpectationNotMet, "modal #{selector} still opening" unless done
-    end
-  end
-
-  # Uncheck a checkbox and CONFIRM it took. Capybara's `uncheck` is a native
-  # click and never verifies the result: if the layout moves between
-  # chromedriver's hit-test and the mouse press (smooth scroll-into-view, the
-  # sticky header shrinking on scroll, Tom Select swapping in its control), the
-  # press lands beside the box, the click is silently lost and the form later
-  # submits the box as still checked. Re-click until the box is observed
-  # unchecked (retries only while it is not; never a blind sleep).
-  def uncheck_and_confirm(locator, **options)
-    page.document.synchronize do
-      uncheck(locator, **options)
-      raise Capybara::ExpectationNotMet, "#{locator.inspect} is still checked after uncheck" if has_checked_field?(locator, wait: 0, **options)
     end
   end
 

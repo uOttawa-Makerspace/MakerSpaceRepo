@@ -30,7 +30,7 @@ RSpec.describe "Journey: training exam", type: :system do
     as_actor(:staff) do
       log_in_as(staff, to: staff_training_session_path(fx[:session]))
       audit_accessibility("staff training session")
-      accept_confirm { click_button "Send Exams" }
+      accept_confirm_click "Send Exams"
       expect(page).to have_current_path(%r{/staff_dashboard})
     end
     exam = user.exams.order(:id).last
@@ -45,7 +45,7 @@ RSpec.describe "Journey: training exam", type: :system do
       click_link "Start Exam"
       expect(page).to have_current_path(exam_path(exam))
       answer_all(correct: true)
-      accept_confirm { click_button "Finish Exam" }
+      accept_confirm_click "Finish Exam"
       expect(page).to have_current_path(exams_path)
       expect_flash("Score: 100. You passed the exam.")
       expect(page).to have_css("tr", text: "Passed")
@@ -68,12 +68,12 @@ RSpec.describe "Journey: training exam", type: :system do
   it "does nothing when the confirmation is dismissed (Send Exams, Certify, Finish Exam)" do
     as_actor(:staff) do
       log_in_as(staff, to: staff_training_session_path(fx[:session]))
-      dismiss_confirm { click_button "Send Exams" }
+      dismiss_confirm_click "Send Exams"
       expect(page).to have_current_path(staff_training_session_path(fx[:session]))
     end
     expect(Exam.count).to eq(0)
     as_actor(:staff) do
-      dismiss_confirm { click_button "Certify" }
+      dismiss_confirm_click "Certify"
       expect(page).to have_current_path(staff_training_session_path(fx[:session]))
     end
     expect(Certification.count).to eq(0)
@@ -82,7 +82,7 @@ RSpec.describe "Journey: training exam", type: :system do
     fx[:questions].each { |q| ExamQuestion.create!(exam: exam, question: q[:question]) }
     as_actor(:user) do
       log_in_as(user, to: exam_path(exam))
-      dismiss_confirm { click_button "Finish Exam" }
+      dismiss_confirm_click "Finish Exam"
       expect(page).to have_current_path(exam_path(exam))
     end
     expect(exam.reload.status).to eq("incomplete")
@@ -91,14 +91,14 @@ RSpec.describe "Journey: training exam", type: :system do
   it "a failed exam shows the failure notice, no certification, and a retake is issued" do
     as_actor(:staff) do
       log_in_as(staff, to: staff_training_session_path(fx[:session]))
-      accept_confirm { click_button "Send Exams" }
+      accept_confirm_click "Send Exams"
       expect(page).to have_current_path(%r{/staff_dashboard})
     end
     exam = user.exams.order(:id).last
     as_actor(:user) do
       log_in_as(user, to: exam_path(exam))
       answer_all(correct: false)
-      accept_confirm { click_button "Finish Exam" }
+      accept_confirm_click "Finish Exam"
       expect_flash("Score: 0. You failed the exam.")
     end
     expect(exam.reload.status).to eq("failed")

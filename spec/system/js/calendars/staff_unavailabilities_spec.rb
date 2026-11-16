@@ -227,7 +227,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(page.evaluate_script("window.sameDocument")).to be(true)
       expect(StaffUnavailability.count).to eq(0)
 
-      accept_confirm { click_button "Cancel" }
+      accept_confirm_click "Cancel"
       expect(page).to have_no_css("#unavailabilityModal.show")
       open_add_modal
       expect(page).to have_no_css("#calendar_dialog_alert .alert")
@@ -246,10 +246,10 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       open_add_modal
       fill_datetime("start_time_field", "2027-03-17T10:00")
       select "Daily", from: "recurrence_frequency"
-      dismiss_confirm("Are you sure you want to exit? All changes will be lost.") { click_button "Cancel" }
+      dismiss_confirm_click "Cancel", "Are you sure you want to exit? All changes will be lost."
       expect(page).to have_css("#unavailabilityModal.show")
 
-      accept_confirm { click_button "Cancel" }
+      accept_confirm_click "Cancel"
       expect(page).to have_no_css("#unavailabilityModal.show")
       expect(page).to have_css("#recurrence_options", visible: :hidden)
       expect(StaffUnavailability.count).to eq(0)
