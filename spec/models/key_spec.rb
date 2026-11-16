@@ -204,12 +204,12 @@ RSpec.describe Key, type: :model do
     end
   end
 
-  describe ".load_with_keycodes" do
+  describe ".with_keycodes" do
     it "returns the keys with the spaces of the regular ones already read, giving each its keycode" do
       regular = create(:key, :regular_key_type, space: create(:space))
       keycard = create(:key, :keycard_key_type)
 
-      keys = Key.where(id: [regular.id, keycard.id]).order(:id).load_with_keycodes
+      keys = Key.where(id: [regular.id, keycard.id]).order(:id).with_keycodes
 
       expect(keys).to eq([regular, keycard])
       expect(keys.first.association(:space)).to be_loaded

@@ -111,12 +111,10 @@ class Key < ApplicationRecord
     KeyTransaction.where(key_id: id).order(created_at: :desc)
   end
 
-  # These keys, loaded, with the spaces their keycodes come from read once for all of them (only a regular key
-  # shows its space's keycode, see #get_keycode).
-  def self.load_with_keycodes
-    all.to_a.tap do |keys|
-      ActiveRecord::Associations::Preloader.new(records: keys.select(&:key_type_regular?), associations: :space).call
-    end
+  # These keys, loaded, with the spaces their keycodes come from read once for all of them. Only a regular key shows
+  # its space's keycode (#get_keycode), so only those spaces are read: a list of other keys reads none.
+  def self.with_keycodes
+    all.to_a.tap { |keys| ActiveRecord::Associations::Preloader.new(records: keys.select(&:key_type_regular?), associations: :space).call }
   end
 
   def get_keycode
