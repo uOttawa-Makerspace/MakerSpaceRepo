@@ -202,6 +202,15 @@ describe("header", () => {
     scrollTo(10);
     expect(nav.classList.contains("header-small")).toBe(false);
   });
+
+  it("listens to scrolling once however many pages Turbo loads", () => {
+    load();
+    load();
+    const nav = document.querySelector(".navbar");
+    const add = vi.spyOn(nav.classList, "add");
+    scrollTo(150);
+    expect(add).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("header login modal and quick access", () => {
