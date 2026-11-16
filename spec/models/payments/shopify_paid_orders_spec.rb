@@ -1,0 +1,114 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# The paid order listing against Shopify stubbed at the HTTP boundary (WebMock): the real ShopifyAPI client runs, so
+# the query and variables on the wire are asserted, and each listed order is read into the payload shape the app
+# reads from an orders/paid webhook body.
+RSpec.describe Payments::ShopifyAdapter::PaidOrders do
+  before { prime_shopify_context! }
+
+  def node(id, **fields)
+    {
+      "id" => "gid://shopify/Order/#{id}", "legacyResourceId" => id.to_s, "name" => "#100#{id}",
+      "processedAt" => "2025-10-02T15:00:00Z", "email" => "buyer@example.test", "tags" => ["makerepo_test_locker"],
+      "currencyCode" => "CAD", "totalPriceSet" => { "shopMoney" => { "amount" => "45.0" } },
+      "lineItems" => { "nodes" => [{ "title" => "Locker", "quantity" => 1, "product" => { "legacyResourceId" => "77" } },
+                                   { "title" => "Custom", "quantity" => 2, "product" => nil }] },
+      "metafields" => { "nodes" => [{ "namespace" => "makerepo", "key" => "locker_db_reference", "value" => "12" }] }
+    }.merge(fields)
+  end
+
+  def answer(body, status: 200)
+    seen = []
+    stub_request(:post, shopify_graphql_url)
+      .with { |req| JSON.parse(req.body)["query"].include?("query paidOrdersSince") && seen << JSON.parse(req.body) }
+      .to_return(status: status, body: body.to_json, headers: ShopifyHttpHelpers::JSON_HEADERS)
+    seen
+  end
+
+  def listing(nodes, has_next: false, cursor: nil, extensions: nil)
+    { "data" => { "orders" => { "nodes" => nodes, "pageInfo" => { "hasNextPage" => has_next, "endCursor" => cursor } } },
+      "extensions" => extensions }.compact
+  end
+
+  it "asks for one page of paid and partially refunded orders processed since the start of the date, oldest first, and sends no mutation" do
+    seen = answer(listing([]))
+
+    described_class.page(since: Date.new(2025, 9, 1), after: "c1")
+
+    expect(seen.size).to eq(1)
+    expect(seen.first["query"]).to include("orders(first: $first, after: $after, query: $query, sortKey: PROCESSED_AT)")
+    expect(seen.first["query"]).not_to include("mutation")
+    expect(seen.first["variables"]).to eq("query" => "(financial_status:paid OR financial_status:partially_refunded) processed_at:>='2025-09-01T04:00:00Z'", "first" => 10,
+                                          "after" => "c1")
+  end
+
+  it "reads each order into the orders/paid payload fields the app reads" do
+    answer(listing([node(5)]))
+
+    payload = described_class.page(since: Date.new(2025, 9, 1)).orders.first
+
+    expect(payload).to eq(
+      "id" => "5", "admin_graphql_api_id" => "gid://shopify/Order/5", "name" => "#1005",
+      "processed_at" => "2025-10-02T15:00:00Z", "total_price" => "45.0", "currency" => "CAD",
+      "tags" => ["makerepo_test_locker"], "customer" => { "email" => "buyer@example.test" },
+      "line_items" => [{ "title" => "Locker", "quantity" => 1, "product_id" => 77 },
+                       { "title" => "Custom", "quantity" => 2, "product_id" => 0 }],
+      "metafields" => [{ "namespace" => "makerepo", "key" => "locker_db_reference", "value" => "12" }]
+    )
+    event = Payments::ShopifyAdapter::Order.new(payload, topic: "orders/paid").event
+    expect([event.kinds, event.amount, event.paid_at]).to eq([["locker"], BigDecimal("45"), Time.zone.parse("2025-10-02T15:00:00Z")])
+  end
+
+  it "gives the next cursor only while Shopify says another page follows" do
+    answer(listing([node(1)], has_next: true, cursor: "abc"))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to eq("abc")
+
+    WebMock.reset!
+    answer(listing([node(1)], has_next: false, cursor: "abc"))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
+  end
+
+  it "raises when Shopify says more orders follow but gives no cursor, rather than ending the listing early" do
+    answer(listing([node(1)], has_next: true, cursor: nil))
+
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }
+      .to raise_error(RuntimeError, "Shopify said more paid orders follow but gave no cursor")
+  end
+
+  it "says how long to wait until the query budget covers the next page" do
+    short = { "cost" => { "requestedQueryCost" => 300, "throttleStatus" => { "currentlyAvailable" => 100, "restoreRate" => 50 } } }
+    answer(listing([], extensions: short))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(4.0)
+
+    WebMock.reset!
+    plenty = { "cost" => { "requestedQueryCost" => 300, "throttleStatus" => { "currentlyAvailable" => 900, "restoreRate" => 50 } } }
+    answer(listing([], extensions: plenty))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(0)
+
+    WebMock.reset!
+    answer(listing([]))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(0)
+  end
+
+  it "raises with the error codes only when Shopify answers with GraphQL errors" do
+    answer({ "errors" => [{ "message" => "Throttled for query financial_status:paid", "extensions" => { "code" => "THROTTLED" } }] })
+
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }
+      .to raise_error(RuntimeError, "Shopify errors listing paid orders (THROTTLED)")
+  end
+
+  it "raises on errors without a code, an answer without orders, and a 2xx that is not 200" do
+    answer({ "errors" => [{ "message" => "boom" }, "unshaped"] })
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }.to raise_error(RuntimeError, /\(no code\)/)
+
+    WebMock.reset!
+    answer({ "data" => { "orders" => nil } })
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }.to raise_error(RuntimeError, "No orders in the answer")
+
+    WebMock.reset!
+    answer({}, status: 202)
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }.to raise_error(RuntimeError, /HTTP 202/)
+  end
+end
