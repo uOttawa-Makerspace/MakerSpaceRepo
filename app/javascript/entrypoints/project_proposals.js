@@ -1,6 +1,5 @@
 import { bindInputRows } from "../src/input_rows.js";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
-import { tomSelectFor } from "../src/tom_select.js";
 import "../src/file_upload.js";
 
 const bindAddLink = oncePerElement((button) =>
@@ -122,10 +121,6 @@ function proposalForm() {
 }
 
 onEveryPageLoad(() => {
-  const categories = document.getElementById("project_proposal_categories");
-  if (categories) {
-    tomSelectFor(categories, { plugins: ["remove_button"], maxItems: 5 });
-  }
   bindAddLink(document.getElementById("link-list"));
   bindRemoveLink(document.getElementById("remove-link-list"));
   bindSaveForLater(document.getElementById("waiting-save-button"));

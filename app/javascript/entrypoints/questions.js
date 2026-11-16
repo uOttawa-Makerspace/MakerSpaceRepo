@@ -1,5 +1,4 @@
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
-import { newTomSelect } from "../src/tom_select.js";
 
 // The pictures picked for a question are shown under the input.
 const bindPictureInput = oncePerElement((pictureInput) =>
@@ -19,13 +18,5 @@ const bindPictureInput = oncePerElement((pictureInput) =>
 );
 
 onEveryPageLoad(() => {
-  if (document.getElementById("questions_trainings")) {
-    if (!document.getElementById("questions_trainings").tomselect) {
-      const trainings = /** @type {HTMLSelectElement} */ (
-        document.getElementById("questions_trainings")
-      );
-      newTomSelect(trainings, { plugins: ["clear_button"] });
-    }
-  }
   bindPictureInput(document.getElementById("pictureInput"));
 });

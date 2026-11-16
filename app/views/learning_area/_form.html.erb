@@ -36,7 +36,7 @@
             options_for_select(@subskills, @learning_module.subskill),
          { include_blank: t('learning_area.form.subskill_blank') },
          { class: 'form-select',
-             data: { controller: 'tomselect' },
+             data: { controller: 'tom-select', tom_select_options_value: { maxItems: 1, plugins: ['remove_button'], create: true } },
              aria: { labelledby: 'learning_module_subskill_label' } } %>
         <div class="form-text"><%= t('learning_area.form.subskill_hint') %></div>
     </div>
