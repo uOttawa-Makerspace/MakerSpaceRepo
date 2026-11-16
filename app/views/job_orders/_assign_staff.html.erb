@@ -1,8 +1,11 @@
-<%= form_with url: job_order_assign_staff_path(jo.id), method: :patch, class: "d-inline useTurbo" do |f| %>
-  <%= f.select :staff_id, 
-    options_from_collection_for_select(staff, :id, :name, jo.assigned_staff_id),
-    { include_blank: jo.assigned_staff_id ? false : "Select staff..." }, 
-    { id: "jo-staff-select-#{jo.id}", class: "jo-staff-select", aria: { label: t('common.names.assigned_staff') } } %>
+<%# The assign form of one order (url) or, on the admin list, of the order whose row opened the dialog. %>
+<% form_data = local_assigns.fetch(:form_data, {}) %>
+<% select_data = local_assigns.fetch(:select_data, {}) %>
+<%= form_with url: url, method: :patch, class: "d-inline useTurbo", data: form_data do |f| %>
+  <%= f.select :staff_id,
+    options_from_collection_for_select(staff, :id, :name, assigned_staff_id),
+    { include_blank: assigned_staff_id ? false : "Select staff..." },
+    { id: select_id, class: "jo-staff-select", aria: { label: t('common.names.assigned_staff') }, data: select_data } %>
   <%= f.submit "Assign", class: "btn btn-primary mt-1 w-100" %>
 <% end %>
 <%= vite_javascript_tag 'assign_staff_to_job' %>
