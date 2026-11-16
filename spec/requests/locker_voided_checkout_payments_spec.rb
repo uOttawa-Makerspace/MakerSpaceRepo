@@ -274,6 +274,59 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     expect(payment.reload.status).to eq("held") # refunded or dismissed by staff, never applied by the assignment
   end
 
+  describe "the pay link while a payment for the rental is held" do
+    let(:rental) { with_draft(create(:locker_rental, :await_payment)) }
+
+    def page_for(user)
+      log_in!(user)
+      get locker_rental_path(rental)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "is not served again, and no new claim or draft is made, once the renter's held payment is cured" do
+      rental.rented_by.deactivate!
+      payment = pay(rental, id: 7014)
+      expect(payment).to have_attributes(status: "held", hold_reason: "renter_ineligible")
+      expect(checkout(rental).status).to eq("paid")
+      rental.rented_by.reload.reactivate!
+
+      page_for(rental.rented_by)
+      expect(response.body).to include("locker-payment-processing")
+      expect(fake.created_ids).to be_empty
+      expect(PaymentCheckout.where(reference: rental).pluck(:provider_id, :status)).to eq([[old_id, "paid"]])
+    end
+
+    %w[not_activatable checkout_void rental_cancelled].each do |reason|
+      it "says the payment is being processed and claims nothing while one is held as #{reason}" do
+        create(:locker_payment, :held, locker_rental: rental, hold_reason: reason)
+        rental.payment_checkouts.update_all(status: "paid")
+
+        expect(rental.reload.checkout_link).to be_nil
+        expect(rental.checkout_state).to eq(:processing)
+        expect(fake.created_ids).to be_empty
+        expect(PaymentCheckout.where(reference: rental).count).to eq(1)
+      end
+    end
+
+    it "still serves the link while the only held payment is a duplicate (already_paid)" do
+      create(:locker_payment, :held, locker_rental: rental, hold_reason: "already_paid")
+
+      expect(rental.checkout_link).to eq(fake.invoice_url)
+      expect(rental.checkout_state).to eq(:link)
+    end
+
+    it "a payment held while the draft is being made leaves the claim void and the new draft removed" do
+      rental.payment_checkouts.update_all(status: "paid")
+      fake.on_query = lambda do |query, _|
+        create(:locker_payment, :held, locker_rental: rental, hold_reason: "not_activatable") if query.include?("draftOrderCreate")
+      end
+
+      expect(rental.checkout_link).to be_nil
+      expect(fake.deleted_ids).to eq(["gid://shopify/DraftOrder/32"])
+      expect(PaymentCheckout.where(reference: rental, provider_id: nil).pluck(:status)).to eq(%w[void])
+    end
+  end
+
   it "a payment made just before staff moved the rental, delivered after, is held and its money recorded" do
     rental = with_draft(create(:locker_rental, :await_payment))
     fake.draft_statuses[old_id] = "COMPLETED" # paid at Shopify; the webhook has not arrived yet

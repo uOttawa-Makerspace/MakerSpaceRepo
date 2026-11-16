@@ -115,8 +115,12 @@ class LockerRental < ApplicationRecord
   # again. A duplicate of an earlier payment (already_paid) does not block it.
   validate :held_payments_decided, if: :entering_await_payment?
   def held_payments_decided
-    errors.add(:state, :held_payment_undecided) if locker_payments.held.where(hold_reason: PAID_TWICE_HOLD_REASONS).exists?
+    errors.add(:state, :held_payment_undecided) if holds_paid_payment?
   end
+
+  # Whether a payment that paid for the rental itself is held (PAID_TWICE_HOLD_REASONS): the one rule behind refusing a
+  # move into awaiting payment and refusing a new pay link, so the renter is never asked to pay twice.
+  def holds_paid_payment? = locker_payments.held.where(hold_reason: PAID_TWICE_HOLD_REASONS).exists?
 
   # Track when rental was finished
   validates :cancelled_at, presence: true, if: :cancelled?
@@ -482,14 +486,7 @@ class LockerRental < ApplicationRecord
       return nil
     end
 
-    gid = checkout_draft_id
-    if gid
-      link = served_link(gid)
-      return link unless link == :gone
-
-      forget_gone_draft(gid)
-    end
-    create_checkout_draft
+    open_checkout_link
   rescue StandardError => e
     # Never into the page: reported, and the page says checkout is unavailable.
     @checkout_state = :unavailable
@@ -499,7 +496,8 @@ class LockerRental < ApplicationRecord
 
   class UnknownDraftStatus < StandardError; end
 
-  # Why the last #checkout_link gave what it gave: :link, :processing (a paid draft awaits the payment record),
+  # Why the last #checkout_link gave what it gave: :link, :processing (a paid draft awaits the payment record, or a
+  # payment for the rental is held for staff),
   # :ineligible (the renter is deactivated or deleted), :unexpected_status (the stored draft has a status that is
   # neither payable nor paid; staff must clear it) or :unavailable.
   attr_reader :checkout_state
@@ -746,6 +744,25 @@ class LockerRental < ApplicationRecord
     report_checkout_failure(UnknownDraftStatus.new("draft order #{gid} has status #{draft['status'].inspect}"), 'serve_draft')
   end
 
+  # The link of the open checkout's draft (a stored draft no record names is adopted first), or of a new one when it
+  # has none or Shopify no longer has it. None while a payment for the rental is held for staff (#holds_paid_payment?):
+  # the renter already paid, so no checkout is claimed or drafted, and the page says the payment is being processed.
+  def open_checkout_link
+    if holds_paid_payment?
+      @checkout_state = :processing
+      return nil
+    end
+
+    gid = checkout_draft_id
+    if gid
+      link = served_link(gid)
+      return link unless link == :gone
+
+      forget_gone_draft(gid)
+    end
+    create_checkout_draft
+  end
+
   # The rental claims its open checkout (an earlier attempt's claim is reused), makes or finds the claim's draft, and
   # serves the open checkout's draft: this one when kept, another request's when it drafted the claim first. Either way
   # the link goes through the same fetch -> classify -> payable path.
@@ -770,9 +787,12 @@ class LockerRental < ApplicationRecord
     Rails.error.report(error, handled: true, severity: :error, context: { locker_rental_id: id, step: step })
   end
 
-  # Read under the row lock by #keep_draft_order_id_unless_taken: a rental takes a new draft only while it awaits
-  # payment from an eligible renter (a cancel or a deactivation that committed meanwhile refuses it).
-  def may_take_draft_order? = await_payment? && renter_eligible?
+  # Read under the row lock by #claim_checkout and #take_draft: a rental takes a new draft only while it awaits
+  # payment from an eligible renter (a cancel or a deactivation that committed meanwhile refuses it) and no payment
+  # for it is held for staff (one recorded meanwhile refuses it too).
+  def may_take_draft_order? = payable_by_renter? && !holds_paid_payment?
+
+  def payable_by_renter? = await_payment? && renter_eligible?
 
   # A callable telling whether a payload line item is this rental's locker line, built once from the expected
   # variant (production) or title (elsewhere); nil when the rental has no locker (no draft can exist).
