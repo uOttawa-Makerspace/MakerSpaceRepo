@@ -8,11 +8,11 @@
                    aria: { label: t('common.names.search_users') },
                    data: { controller: 'tom-select', tom_select_preset_value: 'user-search', user_fastsearch_target: 'picker' }) %>
     <%= form_with url: staff_dashboard_sign_in_users_path, method: :put, id: 'sign_in_user_fastsearch', style: 'display: contents' do %>
-        <%= hidden_field_tag :username, nil, id: 'sign_in_user_fastsearch_username', data: { user_fastsearch_target: 'username' } %>
+        <%= hidden_field_tag :username, nil, id: 'sign_in_user_fastsearch_username' %>
         <%= button_tag t('staff_dashboard.search.sign_in'), class: 'btn btn-primary' %>
     <% end %>
     <%= form_with url: staff_dashboard_user_profile_path, method: :get, id: 'search_user_fastsearch', style: 'display: contents' do %>
-        <%= hidden_field_tag :username, nil, id: 'search_user_fastsearch_username', data: { user_fastsearch_target: 'username' } %>
+        <%= hidden_field_tag :username, nil, id: 'search_user_fastsearch_username' %>
         <%= button_tag t('staff_dashboard.search.view'), class: 'btn btn-secondary' %>
     <% end %>
 </div>

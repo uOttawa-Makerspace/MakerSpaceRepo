@@ -2,6 +2,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Application } from "@hotwired/stimulus";
 
+const toasts = vi.hoisted(() => []);
+vi.mock("../../../app/javascript/src/toast", () => ({
+  showToast: (message, options) => toasts.push({ message, ...options }),
+}));
+
 const { default: TomSelectController } =
   await import("../../../app/javascript/controllers/tom_select_controller.js");
 const { tomSelectPreset } =
@@ -41,6 +46,7 @@ function type(select, query) {
 
 afterEach(() => {
   application?.stop();
+  toasts.length = 0;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
@@ -225,29 +231,12 @@ describe("user search preset", () => {
     );
   });
 
-  it("answers a short or failed search with no options", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Promise.reject(new Error("offline"))),
-    );
-    const { load } = tomSelectPreset(
-      "user-search",
-      document.createElement("select"),
-    );
-    const callback = vi.fn();
-    load.call({ clearOptions() {} }, "a", callback);
-    expect(callback).toHaveBeenCalledWith();
-    callback.mockClear();
-    load.call({ clearOptions() {} }, "ann", callback);
-    await vi.waitFor(() => expect(callback).toHaveBeenCalledWith());
-  });
-
   it("shows each user with a link to their profile that opens in a new tab", () => {
     const { render } = tomSelectPreset(
       "user-search",
       document.createElement("select"),
     );
-    const escape = (text) => String(text).replace("<", "&lt;");
+    const escape = () => "escaped twice";
     const item = render.item({ id: "ann", name: "Ann" }, escape);
     expect(item.outerHTML).toBe(
       '<a class="ts-item" href="/ann" target="_blank">Ann</a>',
@@ -263,6 +252,19 @@ describe("user search preset", () => {
     const stop = vi.spyOn(opened, "stopPropagation");
     option.querySelector("a").dispatchEvent(opened);
     expect(stop).toHaveBeenCalled();
+  });
+
+  it("shows a name with & and < as typed, not escaped twice", () => {
+    const { render } = tomSelectPreset(
+      "user-search",
+      document.createElement("select"),
+    );
+    const escape = (text) => String(text).replaceAll("&", "&amp;");
+    const user = { id: "ann", name: "Ann & <Bo>" };
+    expect(render.item(user, escape).textContent).toBe("Ann & <Bo>");
+    const option = render.option(user, escape);
+    expect(option.querySelector("strong").textContent).toBe("Ann & <Bo>");
+    expect(option.querySelector("strong").children).toHaveLength(0);
   });
 
   it("removes picked users with a button when several can be picked", async () => {
@@ -292,10 +294,11 @@ describe("user-fastsearch controller", () => {
     <div data-controller="user-fastsearch" data-action="submit->user-fastsearch#copy">
       <select id="pick" data-user-fastsearch-target="picker"><option value="ann" selected>Ann</option></select>
       <form id="sign_in" onsubmit="return false">
-        <input type="hidden" id="sign_in_username" data-user-fastsearch-target="username">
+        <input type="hidden" name="authenticity_token" value="t">
+        <input type="hidden" name="username" id="sign_in_username">
       </form>
       <form id="view">
-        <input type="hidden" id="view_username" data-user-fastsearch-target="username">
+        <input type="hidden" name="username" id="view_username">
       </form>
       <form id="other"></form>
     </div>`;
@@ -316,5 +319,70 @@ describe("user-fastsearch controller", () => {
       "",
       "",
     ]);
+  });
+});
+
+// Every server search answers the picker, also when the search fails, so its
+// list never keeps waiting; each keeps its own minimum length.
+describe.each([
+  ["user-search", "/users/search", 3],
+  ["new-staff", "/repositories/populate_users", 2],
+  ["kit-user", "/project_kits/populate_kit_users", 3],
+  ["team-captain", "/repositories/populate_users", 3],
+])("%s server search", (name, path, minLength) => {
+  const preset = () => tomSelectPreset(name, document.createElement("select"));
+
+  it(`searches from ${minLength} characters`, () => {
+    const { shouldLoad } = preset();
+    expect(shouldLoad("a".repeat(minLength - 1))).toBe(false);
+    expect(shouldLoad("a".repeat(minLength))).toBe(true);
+  });
+
+  it("asks for the typed text, encoded", async () => {
+    const fetchMock = answer({ users: [] });
+    vi.stubGlobal("fetch", fetchMock);
+    const callback = vi.fn();
+    preset().load.call({ clearOptions() {} }, "a&b c", callback);
+    await vi.waitFor(() => expect(callback).toHaveBeenCalledWith([]));
+    expect(fetchMock.mock.calls[0][0]).toBe(`${path}?search=a%26b+c`);
+  });
+
+  it.each([
+    ["the connection drops", () => Promise.reject(new TypeError("offline"))],
+    ["the server refuses", async () => new Response("{}", { status: 500 })],
+    ["the answer is not JSON", async () => new Response("<html></html>")],
+  ])("answers with no options and says why when %s", async (_, fetchFn) => {
+    vi.stubGlobal("fetch", vi.fn(fetchFn));
+    const callback = vi.fn();
+    preset().load.call({ clearOptions() {} }, "ann", callback);
+    await vi.waitFor(() => expect(callback).toHaveBeenCalledWith());
+    expect(toasts.map((t) => t.type)).toEqual(["error"]);
+  });
+});
+
+describe("tom-select presets", () => {
+  it("refuses a preset it does not know", () => {
+    expect(() => tomSelectPreset("x")).toThrow('Unknown tom-select preset "x"');
+    expect(() => tomSelectPreset("toString")).toThrow(
+      'Unknown tom-select preset "toString"',
+    );
+  });
+
+  it("searches a name list by name, showing every option", () => {
+    expect(tomSelectPreset("name-select")).toEqual({
+      searchField: ["name"],
+      valueField: "id",
+      labelField: "name",
+      maxOptions: null,
+      searchOnKeyUp: true,
+    });
+  });
+
+  it("lets a tag be picked or typed, with its buttons", () => {
+    expect(tomSelectPreset("tags")).toEqual({
+      plugins: ["remove_button", "restore_on_backspace", "clear_button"],
+      create: true,
+      persist: false,
+    });
   });
 });
