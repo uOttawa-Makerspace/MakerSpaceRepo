@@ -92,7 +92,7 @@
                     <% else %>
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle px-xxxl-2 text-nowrap d-flex align-items-center gap-1" href="<%= user_path(@user.username) %>" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" style="text-transform: none;">
-                                <%= image_tag @user.display_avatar, class: 'avatar', alt: t('common.names.avatar'), loading: 'lazy', decoding: 'async' %>
+                                <%= image_tag @user.display_avatar(:icon), class: 'avatar', alt: t('common.names.avatar'), loading: 'lazy', decoding: 'async' %>
                                 <span><%= @user.username %></span>
                             </a>
                             <div class="dropdown-menu dropdown-menu-end">

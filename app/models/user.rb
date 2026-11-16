@@ -106,7 +106,12 @@ class User < ApplicationRecord
   has_one :rfid, dependent: :restrict_with_error
   has_one :key_request, class_name: 'KeyRequest', dependent: :destroy
   has_one :key_certification, dependent: :destroy
-  has_one_attached :avatar
+  # The avatar is shown as a small square in the page header and as a larger picture elsewhere (profile, settings,
+  # home page); each is a variant made from the upload, so a page never loads the full-size file.
+  has_one_attached :avatar do |attachable|
+    attachable.variant :icon, resize_to_fill: [64, 64]
+    attachable.variant :portrait, resize_to_limit: [880, 880]
+  end
   
   has_many :upvotes, dependent: :destroy
   has_many :comments, dependent: :destroy
@@ -1246,8 +1251,9 @@ class User < ApplicationRecord
   # Instance Methods - Avatar
   # ============================================
 
-  def display_avatar
-    avatar.attached? ? avatar : '/default-avatar.png'
+  # The avatar at the given size (:icon or :portrait), or the default picture.
+  def display_avatar(size = :portrait)
+    avatar.attached? ? avatar.variant(size) : '/default-avatar.png'
   end
 
   def has_avatar?
