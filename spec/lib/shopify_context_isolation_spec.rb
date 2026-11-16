@@ -34,7 +34,8 @@ RSpec.describe "ShopifyAPI::Context / ShopifyApp isolation", :shopify_context, o
     expect(ShopifyApp.configuration.old_secret).to eq(@baseline_old_secret)
     expect(ShopifyAPI::Context.active_session).to eq(@baseline_session)
     expect(ShopifyAPI::Context.instance_variable_defined?(:@leaked_extra)).to be(false)
-    # The REST resource loader is put back as it was (absent for an API version the gem bundles no REST resources for).
-    expect(ShopifyAPI::Context.instance_variable_get(:@rest_resource_loader)).to equal(@baseline_loader)
+    # The REST resource loader is put back as it was: absent for an API version the gem bundles no REST resources
+    # for, present otherwise (a restore builds a new loader, so compare presence, not identity).
+    expect(ShopifyAPI::Context.instance_variable_get(:@rest_resource_loader).nil?).to eq(@baseline_loader.nil?)
   end
 end
