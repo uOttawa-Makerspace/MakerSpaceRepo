@@ -118,6 +118,7 @@ describe("job order chat", () => {
     document.body.innerHTML = "<p>another page</p>";
     await settle();
     expect(signal.aborted).toBe(true);
+    expect(signal.reason.name).toBe("AbortError");
     answer({ ok: true, text: async () => "<p>late</p>" });
     await settle();
     expect(box.innerHTML).toBe("<p>old</p>");
