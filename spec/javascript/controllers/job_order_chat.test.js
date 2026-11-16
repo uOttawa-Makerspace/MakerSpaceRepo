@@ -29,7 +29,7 @@ const settle = () => vi.advanceTimersByTimeAsync(0);
 // Starts Stimulus over the page, with fake timers and a fetch that answers `reply`.
 async function mount(html = chatBox, reply = "<p>new</p>") {
   vi.useFakeTimers();
-  fetchMock = vi.fn(async () => ({ text: async () => reply }));
+  fetchMock = vi.fn(async () => ({ ok: true, text: async () => reply }));
   vi.stubGlobal("fetch", fetchMock);
   document.body.innerHTML = html;
   application = Application.start();
@@ -51,6 +51,7 @@ describe("job order chat", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith("/chat_messages?job_order_id=5", {
       headers: { Accept: "text/html" },
+      signal: expect.any(AbortSignal),
     });
     expect(messages().innerHTML).toBe("<p>new</p>");
   });
@@ -93,6 +94,70 @@ describe("job order chat", () => {
     submitEvent("turbo:submit-end");
     await settle();
     expect(messages().innerHTML).toBe("<p>old</p>");
+  });
+
+  it("keeps the messages shown when the server refuses the reload", async () => {
+    await mount();
+    fetchMock.mockImplementation(async () => ({
+      ok: false,
+      text: async () => "<p>error page</p>",
+    }));
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(messages().innerHTML).toBe("<p>old</p>");
+  });
+
+  it("drops an answer that arrives after the box has left the page", async () => {
+    await mount();
+    let answer;
+    fetchMock.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const box = messages();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    const signal = fetchMock.mock.calls[0][1].signal;
+    document.body.innerHTML = "<p>another page</p>";
+    await settle();
+    expect(signal.aborted).toBe(true);
+    answer({ ok: true, text: async () => "<p>late</p>" });
+    await settle();
+    expect(box.innerHTML).toBe("<p>old</p>");
+  });
+
+  it("stops quietly when the reload it started is aborted", async () => {
+    await mount();
+    fetchMock.mockImplementation(async () => {
+      throw new DOMException("aborted", "AbortError");
+    });
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(messages().innerHTML).toBe("<p>old</p>");
+  });
+
+  it("passes on a reload that fails for another reason", async () => {
+    await mount();
+    const controller = application.getControllerForElementAndIdentifier(
+      document.getElementById("chat-box"),
+      "job-order-chat",
+    );
+    fetchMock.mockImplementation(async () => {
+      throw new TypeError("offline");
+    });
+    await expect(controller.refresh()).rejects.toThrow("offline");
+  });
+
+  // The behaviour as it is: the field is cleared and the messages reloaded
+  // even when the server refused the message.
+  it("clears the field and reloads after a refused message too", async () => {
+    await mount();
+    const field = document.querySelector("input");
+    field.value = "Hello";
+    document.querySelector("form").dispatchEvent(
+      new CustomEvent("turbo:submit-end", {
+        bubbles: true,
+        detail: { success: false },
+      }),
+    );
+    expect(field.value).toBe("");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   // A box 100px high over 300px of messages, scrolled to `top`.

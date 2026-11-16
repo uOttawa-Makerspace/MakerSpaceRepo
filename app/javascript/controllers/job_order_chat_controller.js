@@ -1,5 +1,12 @@
 import { Controller } from "@hotwired/stimulus";
 
+// A request the controller aborted itself is not a failure: it answers nothing.
+/** @returns {null} */
+function ignoreAbort(error) {
+  if (error.name !== "AbortError") throw error;
+  return null;
+}
+
 // The chat box of a job order page. While the box is on the page it reloads
 // the messages every minute; a sent message disables the send button until
 // the server answers, then clears the field and reloads the messages. The
@@ -10,11 +17,14 @@ export default class extends Controller {
 
   connect() {
     const { intervalValue } = /** @type {any} */ (this);
+    this.requests = new AbortController();
     this.timer = setInterval(() => this.refresh(), intervalValue);
   }
 
+  // Stops the reload, and drops a reload still on its way.
   disconnect() {
     clearInterval(this.timer);
+    this.requests.abort();
   }
 
   sending() {
@@ -28,12 +38,18 @@ export default class extends Controller {
     this.refresh();
   }
 
+  // Shows the messages the server answers; a refused request, or an answer
+  // that arrives after the box has left the page, changes nothing.
   async refresh() {
     const { urlValue } = /** @type {any} */ (this);
+    const { signal } = this.requests;
     const response = await fetch(urlValue, {
       headers: { Accept: "text/html" },
-    });
-    this.show(await response.text());
+      signal,
+    }).catch(ignoreAbort);
+    if (!response?.ok) return;
+    const html = await response.text();
+    if (!signal.aborted) this.show(html);
   }
 
   // Keeps the reader at the newest message when they were already there.
