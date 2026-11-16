@@ -286,10 +286,11 @@ class JobOrder < ApplicationRecord
     tasks.select(&:missing_information?)
   end
 
-  # The tasks as the staff quote form lists them, with the job type, service and group, options and quote each card
-  # reads loaded together.
+  # The tasks as the staff quote form lists them, in creation order (as on the rest of the order page), with the job
+  # type, service and group, quote and options (in the order they were added) each card reads loaded together.
   def tasks_for_quote
-    job_tasks.includes(:job_type, :job_task_quote, { job_service: :job_service_group }, { job_task_options: :job_option }).to_a
+    job_tasks.reorder(:created_at, :id)
+             .includes(:job_type, :job_task_quote, { job_service: :job_service_group }, { job_task_options: :job_option }).to_a
   end
 
   # The price quoted for each task option, by [task id, job option id], in one query.
@@ -578,6 +579,12 @@ class JobOrder < ApplicationRecord
 
     unsaved, saved = job_order_statuses.to_a.partition { |s| s.id.nil? }
     unsaved.last || saved.max_by(&:id)
+  end
+
+  # Loads the whole status history with each row's status, once, so the timeline and every #latest_status read on
+  # the order page come from it.
+  def load_status_history
+    ActiveRecord::Associations::Preloader.new(records: [self], associations: { job_order_statuses: :job_status }).call
   end
 
   # The same rule on plain values (the sweep decides it for many orders from one query): `deleted` the is_deleted

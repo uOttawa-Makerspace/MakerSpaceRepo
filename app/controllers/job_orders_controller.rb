@@ -69,6 +69,7 @@ class JobOrdersController < SessionsController
       return redirect_to new_job_orders_path
     end
 
+    @job_order.load_status_history
     @staff = User.staff
     @message = processed_message_text
     mark_chat_read_by_owner

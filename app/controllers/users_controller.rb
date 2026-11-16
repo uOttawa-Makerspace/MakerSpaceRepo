@@ -415,11 +415,11 @@ class UsersController < SessionsController
       @staff_spaces = @repo_user.staff_spaces.pluck(:space_id)
     end
     if @repo_user.keys_visible_to?(@user)
-      @keys_owned = @repo_user.keys
-      @keys_supervising = Key.where(supervisor_id: @repo_user.id)
+      @keys_owned = @repo_user.keys.with_keycodes
+      @keys_supervising = Key.where(supervisor_id: @repo_user.id).with_keycodes
     end
     @key_cert = @repo_user.key_certification if @repo_user.key_certification_visible_to?(@user)
-    @locker_rentals = @repo_user.locker_rentals if @repo_user.lockers_visible_to?(@user)
+    @locker_rentals = @repo_user.locker_rentals.active.includes(:locker).order(:id) if @repo_user.lockers_visible_to?(@user)
   end
 
   def ensure_staff
