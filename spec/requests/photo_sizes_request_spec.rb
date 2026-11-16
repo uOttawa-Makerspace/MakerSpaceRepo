@@ -220,10 +220,11 @@ RSpec.describe "Photo sizes", type: :request do
       expect([image.width, image.height]).to eq([960, 480])
     end
 
-    it "serves a HEIC upload, which is not resized, as uploaded" do
+    it "serves a HEIC photo attached before uploads were checked, which is not resized, as uploaded" do
       learning_module = create(:learning_module)
-      learning_module.photos.attach(io: StringIO.new("heic bytes"), filename: "phone.heic",
-                                    content_type: "image/heic", identify: false)
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("heic bytes"), filename: "phone.heic",
+                                                    content_type: "image/heic", identify: false)
+      ActiveStorage::Attachment.create!(record: learning_module, name: "photos", blob: blob)
 
       get learning_area_index_path
 

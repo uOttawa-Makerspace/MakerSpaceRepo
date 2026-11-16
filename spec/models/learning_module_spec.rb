@@ -15,6 +15,25 @@ RSpec.describe LearningModule, type: :model do
   end
 
   describe 'Validations' do
+    context 'photos' do
+      it 'accepts a new PNG photo' do
+        learning_module = create(:learning_module)
+        learning_module.photos.attach(io: File.open(Rails.root.join('spec/support/assets/avatar.png')),
+                                      filename: 'avatar.png', content_type: 'image/png')
+        expect(learning_module.reload.photos.count).to eq(1)
+      end
+
+      it 'keeps a module saveable with a photo of another type attached before uploads were checked' do
+        learning_module = create(:learning_module)
+        blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('tiff bytes'), filename: 'scan.tiff',
+                                                      content_type: 'image/tiff', identify: false)
+        ActiveStorage::Attachment.create!(record: learning_module, name: 'photos', blob: blob)
+
+        learning_module.reload.title = 'Renamed'
+        expect(learning_module.save).to be(true)
+      end
+    end
+
     context 'title' do
       subject { build :learning_module }
       it do

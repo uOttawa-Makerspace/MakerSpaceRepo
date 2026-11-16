@@ -12,6 +12,7 @@ require "rails_helper"
 
 RSpec.describe "Learning area", type: :request do
   include ActiveJob::TestHelper
+  include ContentSpecHelpers
 
   let(:training) { create(:training) }
   let!(:learning_module) { create(:learning_module, training: training, title: "Soldering basics") }
@@ -413,6 +414,30 @@ RSpec.describe "Learning area", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq("The learning module was not updated. Title A title is required.")
       expect(learning_module.reload.title).to eq("Soldering basics")
+    end
+
+    it "refuses a photo that is not a JPEG, PNG, WebP or GIF image, and keeps the module as it was" do
+      learning_module.photos.attach(content_png_upload)
+      pdf = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "image/png")
+
+      patch learning_area_path(learning_module), params: { learning_module: { title: "New title", photos: [pdf] } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq("The learning module was not updated. " \
+                                  "Photos RepoFile1.pdf has a file type that is not allowed (application/pdf)")
+      learning_module.reload
+      expect(learning_module.title).to eq("Soldering basics")
+      expect(learning_module.photos.map { |photo| photo.filename.to_s }).to eq(["avatar.png"])
+    end
+
+    it "refuses a photo over 10 MB" do
+      big = content_png_upload_of_size(Photo::MAX_IMAGE_SIZE + 1)
+
+      patch learning_area_path(learning_module), params: { learning_module: { photos: [big] } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq("The learning module was not updated. Photos big.png is too large (maximum is 10 MB)")
+      expect(learning_module.reload.photos).to be_empty
     end
 
     it "answers 404 for an unknown module" do

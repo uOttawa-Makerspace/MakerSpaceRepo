@@ -238,4 +238,16 @@ RSpec.describe "Learning area in French", type: :request do
       expect(Nokogiri::HTML(response.body).at_css("p[style='float: right'] span").text).to eq("Maître")
     end
   end
+
+  it "refuses a photo of another file type with a French message" do
+    sign_in_as(:admin)
+    pdf = Rack::Test::UploadedFile.new(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "image/png")
+
+    patch learning_area_path(beginner, fr), params: { learning_module: { photos: [pdf] } }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(flash[:alert]).to eq("Le module d'apprentissage n'a pas été modifié. " \
+                                "Photos RepoFile1.pdf a un type de fichier non autorisé (application/pdf)")
+    expect(beginner.reload.photos).to be_empty
+  end
 end
