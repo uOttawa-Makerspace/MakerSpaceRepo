@@ -121,6 +121,10 @@ fr:
       # %{amount} = the running total, updated by the page as prices are typed
       total_html: "Total : %{amount} $ CA"
       approve: "Approuver"
+    assign_staff_dialog:
+      title: "Assigner un membre du personnel"
+      select_staff: "Choisir un membre du personnel..."
+      assign: "Assigner"
   job_order_mailer:
     quote_notes: "Note du personnel :"
     hello: "Bonjour,"

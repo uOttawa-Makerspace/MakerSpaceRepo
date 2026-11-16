@@ -1041,18 +1041,38 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(response.body).not_to include("<td>#{draft.id}</td>")
     end
 
-    it "puts each order's assign-staff dialog outside the table, one per order with its staff picker" do
+    it "gives the admin one assign-staff dialog after the table, opened by each unassigned row's button for its order" do
       first = order_with_task!(owner: owner, status_key: :staff_approval)
       second = order_with_task!(owner: owner, status_key: :staff_approval)
+      assigned = order_with_task!(owner: owner, status_key: :staff_approval)
+      assigned.update!(assigned_staff: staff)
 
       http_login!(admin)
       get admin_job_orders_path
       html = Nokogiri::HTML(response.body)
       expect(html.css("table .modal")).to be_empty
+      # one dialog and one staff picker however many orders are listed
+      expect(html.css(".modal select.jo-staff-select").size).to eq(1)
+      expect(html.css("#assignStaffModal form select#jo-staff-select-list").size).to eq(1)
+      # Assign stays disabled until the dialog is opened from a row
+      expect(html.at_css("#assignStaffModal form input[type=submit]")["disabled"]).to eq("disabled")
       [first, second].each do |order|
-        expect(html.css("tr#job-order-row-#{order.id} button[data-bs-target='#assignStaffModal-#{order.id}']").size).to eq(1)
-        expect(html.css("#assignStaffModal-#{order.id} select#jo-staff-select-#{order.id}").size).to eq(1)
+        button = html.css("tr#job-order-row-#{order.id} button[data-bs-target='#assignStaffModal']")
+        expect(button.size).to eq(1)
+        expect(button.first["data-assign-staff-url"]).to eq(job_order_assign_staff_path(order))
       end
+      expect(html.css("tr#job-order-row-#{assigned.id} button[data-bs-target='#assignStaffModal']")).to be_empty
+    end
+
+    it "gives staff who are not admins no assign-staff dialog" do
+      order_with_task!(owner: owner, status_key: :staff_approval)
+
+      http_login!(staff)
+      get admin_job_orders_path
+      html = Nokogiri::HTML(response.body)
+      expect(html.css("#assignStaffModal")).to be_empty
+      expect(html.css("select.jo-staff-select")).to be_empty
+      expect(response.body).to include("Assign Me")
     end
 
     it "bounces regular users to root" do

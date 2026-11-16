@@ -38,7 +38,7 @@
     <%= link_to jo.assigned_staff.name, user_path(jo.assigned_staff.username) %>
   <% else %>
     <% if current_user.admin? %>
-      <button type="button" class="btn btn-link fw-bold" style="font-size: 0.9rem !important;" data-bs-toggle="modal" data-bs-target="#assignStaffModal-<%= jo.id %>">
+      <button type="button" class="btn btn-link fw-bold" style="font-size: 0.9rem !important;" data-bs-toggle="modal" data-bs-target="#assignStaffModal" data-assign-staff-url="<%= job_order_assign_staff_path(jo.id) %>">
         Assign Staff
       </button>
     <% else %>
