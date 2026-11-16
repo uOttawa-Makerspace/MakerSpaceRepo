@@ -300,6 +300,20 @@ namespace :users do
       note: "is a pending checkout that could not be closed (#{outcome})" }
   end
 
+  # Takes both users' row locks (the lock checkout takes, Membership.claim_pending) for the rest of the merge
+  # transaction, in id order, so no checkout of either account can add a pending membership until the rows have moved.
+  # A checkout that started after close_pending_conflicts, before these locks, leaves a new conflicting pair: the
+  # merge of the pair is refused, changing nothing, and running the task again closes it.
+  def lock_out_checkouts(primary, duplicate)
+    [primary, duplicate].sort_by(&:id).each(&:lock!)
+    conflicts = Membership.pending_conflicts(primary, duplicate).ids
+    return if conflicts.empty?
+
+    raise UserMergeRefused.new(primary_id: primary.id, duplicate_id: duplicate.id, table: 'memberships', row_ids: conflicts,
+                               reason: 'is a pending checkout started during the merge, for a tier the primary also has pending',
+                               note: 'is a pending checkout started during the merge')
+  end
+
   # The duplicate's closed checkouts move to the primary unchanged (update_all keeps updated_at), so their closure
   # records still match them and they can be restored.
   def move_closed_checkouts(primary, duplicate)
@@ -311,6 +325,7 @@ namespace :users do
     # https://api.rubyonrails.org/classes/ActiveRecord/Reflection/ClassMethods.html#method-i-reflect_on_all_associations
     # Reflect on all table-level associations
     # User.reflect_on_all_associations.map(&:macro).uniq
+    lock_out_checkouts(primary, duplicate)
     merge_shared_tracks(primary, duplicate)
     move_closed_checkouts(primary, duplicate)
     discard_rows_primary_already_has(primary, duplicate)
