@@ -35,6 +35,15 @@ RSpec.describe "Volunteer task page: queries", type: :request do
     expect(five).to eq(two)
   end
 
+  it "shows a gallery of several photos, each with its image" do
+    photos = create_list(:photo, 3, volunteer_task: task)
+
+    get volunteer_task_path(task)
+
+    expect(response).to have_http_status(:ok)
+    photos.each { |photo| expect(response.body).to include(photo.image.blob.signed_id) }
+  end
+
   it "shows the task to a viewer holding a badge earned through a proficient project" do
     cert = Certification.create!(user: volunteer, level: "Beginner")
     create(:proficient_project_session, certification: cert, proficient_project: create(:proficient_project),

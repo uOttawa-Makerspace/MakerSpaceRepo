@@ -71,7 +71,7 @@ class VolunteerTasksController < SessionsController
                                 .not_processed
                                 .try(:last)
 
-    @photos = @volunteer_task.photos.joins(:image_attachment)&.first(5) || []
+    @photos = @volunteer_task.photos.joins(:image_attachment).includes(image_attachment: :blob).first(5)
 
     if current_user.staff?
       @volunteers = User.joins(:programs)
