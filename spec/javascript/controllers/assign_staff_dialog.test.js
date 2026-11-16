@@ -22,6 +22,7 @@ async function mount() {
           <option value="">Select staff...</option>
           <option value="7">Staffer</option>
         </select>
+        <input type="submit" value="Assign" disabled data-assign-staff-dialog-target="submit">
       </form>
     </div>`;
   application = Application.start();
@@ -31,6 +32,7 @@ async function mount() {
   return {
     dialog,
     form: dialog.querySelector("form"),
+    submit: dialog.querySelector("[type=submit]"),
     select: dialog.querySelector("select"),
   };
 }
@@ -48,8 +50,10 @@ const formPath = (form) => new URL(form.action, "http://x").pathname;
 
 describe("assign-staff dialog", () => {
   it("assigns to the order of the row button that opened it", async () => {
-    const { dialog, form } = await mount();
+    const { dialog, form, submit } = await mount();
+    expect(submit.disabled).toBe(true);
     openFrom(dialog, "row-2");
+    expect(submit.disabled).toBe(false);
     expect(formPath(form)).toBe("/job_orders/2/assign_staff");
     openFrom(dialog, "row-1");
     expect(formPath(form)).toBe("/job_orders/1/assign_staff");
@@ -71,12 +75,13 @@ describe("assign-staff dialog", () => {
   });
 
   it("leaves the form as it is when opened without a row button", async () => {
-    const { dialog, form, select } = await mount();
+    const { dialog, form, select, submit } = await mount();
     select.value = "7";
     openFrom(dialog, null);
     openFrom(dialog, "plain");
     expect(formPath(form)).toBe("/job_orders");
     expect(select.value).toBe("7");
+    expect(submit.disabled).toBe(true);
   });
 
   it("stops listening to the dialog once disconnected", async () => {

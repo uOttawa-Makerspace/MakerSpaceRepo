@@ -1054,6 +1054,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       # one dialog and one staff picker however many orders are listed
       expect(html.css(".modal select.jo-staff-select").size).to eq(1)
       expect(html.css("#assignStaffModal form select#jo-staff-select-list").size).to eq(1)
+      # Assign stays disabled until the dialog is opened from a row
+      expect(html.at_css("#assignStaffModal form input[type=submit]")["disabled"]).to eq("disabled")
       [first, second].each do |order|
         button = html.css("tr#job-order-row-#{order.id} button[data-bs-target='#assignStaffModal']")
         expect(button.size).to eq(1)

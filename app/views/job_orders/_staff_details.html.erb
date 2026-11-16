@@ -12,8 +12,7 @@
         <% end %>
 
         <% if current_user.admin? %>
-          <%= render "assign_staff", url: job_order_assign_staff_path(jo.id), select_id: "jo-staff-select-#{jo.id}",
-                                     assigned_staff_id: jo.assigned_staff_id, staff: @staff %>
+          <%= render "assign_staff", jo: jo, staff: @staff %>
         <% end %>
 
         <p><strong>Comments for Staff:</strong></p>
