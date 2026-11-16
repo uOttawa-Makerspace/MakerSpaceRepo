@@ -96,8 +96,8 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
       allow(adapter).to receive(:checkout_status).with("gid://shopify/DraftOrder/36").and_return(:paid)
 
       expect { run }.not_to raise_error
-      expect(PaymentCheckout.where(reference: rental).order(:id).pluck(:provider_id, :status))
-        .to eq([[stray.provider_id, "void"], [gid, "open"]])
+      expect(PaymentCheckout.where(reference: rental).order(:id).pluck(:provider_id, :status, :cleanup_status))
+        .to eq([[stray.provider_id, "void", "pending"], [gid, "open", nil]])
       expect(PaymentCheckout.where(reference: later).pluck(:status)).to eq(%w[paid])
       expect(reported).to eq("open_checkout_not_stored" => [stray.id])
     end

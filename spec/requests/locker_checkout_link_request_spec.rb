@@ -177,6 +177,7 @@ RSpec.describe "Locker checkout link", type: :request do
     patch renew_locker_rental_path(rental)
     expect(rental.reload.state).to eq("await_payment")
     expect(checkouts(rental)).to eq([[nil, "void"]])
+    expect(PaymentCheckout.find_by!(reference: rental).cleanup_status).to be_nil # no draft to remove
   end
 
   it "a save that starts no new term keeps the open checkout" do
@@ -207,6 +208,7 @@ RSpec.describe "Locker checkout link", type: :request do
   it "staff sending a cancelled rental back to payment: last term's open draft is not served, even before Shopify removes it" do
     rental = with_checkout(create(:locker_rental, :await_payment, rented_by: owner), old_id, :open)
     rental.update_columns(state: "cancelled", cancelled_at: Time.current)
+    fake.draft_pages = [[{ "id" => old_id, "status" => "OPEN", "tags" => [LockerRental.draft_order_operating_tag] }]]
     served = :not_asked
     fake.on_query = lambda do |query, _|
       next unless query.include?("draftOrderDelete") && served == :not_asked
@@ -222,6 +224,7 @@ RSpec.describe "Locker checkout link", type: :request do
     expect(served).to eq(new_url)
     expect(rental.reload.shopify_draft_order_id).to eq(new_id)
     expect(checkouts(rental)).to eq([[old_id, "void"], [new_id, "open"]])
+    expect(PaymentCheckout.find_by!(provider_id: old_id).cleanup_status).to eq("deleted")
   end
 
   it "an unknown draft status is reported even when the cache cannot record the report" do

@@ -7,7 +7,8 @@ class LockerRental
   # that tag and reuses it. The stored Shopify draft id is written in step with it, and stays what the draft removal,
   # the sweep and the payment steps read. Each step is called explicitly by the code that changes the draft id or the
   # state, in the same transaction: a draft deleted (or gone) at Shopify voids its checkout, a draft found paid pays
-  # it, an applied payment pays the stored draft's checkout, and a new term voids last term's open checkout.
+  # it, an applied payment pays the stored draft's checkout, and a new term voids last term's open checkout (queueing
+  # its draft's removal: LockerRental::VoidedDraftCleanup).
   #
   # The writes beside a draft never raise on a row that is already there (an INSERT ... ON CONFLICT DO NOTHING on the
   # provider id, and conditional UPDATEs); a write that changed nothing leaves a difference
@@ -55,20 +56,27 @@ class LockerRental
     # The Shopify id of the rental's open checkout's draft; nil when it has none, or only a claim with no draft yet.
     def open_checkout_draft_id = open_checkout&.provider_id
 
+    # Voids open checkouts and, in the same statement, queues the removal of the draft of each one that has a draft
+    # (LockerRental::VoidedDraftCleanup): nobody may be asked to pay it any more, but Shopify still holds it.
+    VOID_AND_QUEUE_CLEANUP_SQL = <<~SQL.squish
+      status = 'void', updated_at = :now, cleanup_status = CASE WHEN provider_id IS NULL THEN NULL ELSE 'pending' END
+    SQL
+
     # Last term's open checkout (drafted or only claimed) is void once the rental starts a new term, in the
-    # transaction of that save: its link is never served again, and the new term claims its own. Its draft is removed
-    # at Shopify after the commit (#sync_shopify_draft_order_after_commit). Call it after the save that changed the
-    # state.
+    # transaction of that save: its link is never served again, and the new term claims its own. Its draft is queued
+    # for removal at Shopify, which is tried after the commit (#sync_shopify_draft_order_after_commit) and again by the
+    # recurring cleanup until Shopify settles it. Call it after the save that changed the state.
     def void_last_term_checkout
       return unless started_new_term?
 
-      payment_checkouts.open.update_all(status: 'void', updated_at: Time.current)
+      void_queueing_cleanup(payment_checkouts.open)
     end
 
     # The stored draft `gid` is now the rental's invoice: its open checkout, for the term the rental ends. A rental
-    # has one open checkout, so one it had for another draft, or a claim with none yet, is voided first (replaced).
+    # has one open checkout, so one it had for another draft (queued for removal), or a claim with none yet, is voided
+    # first (replaced).
     def open_checkout_record(gid)
-      payment_checkouts.open.where('provider_id IS DISTINCT FROM ?', gid).update_all(status: 'void', updated_at: Time.current)
+      void_queueing_cleanup(payment_checkouts.open.where('provider_id IS DISTINCT FROM ?', gid))
       self.class.insert_checkout_record(id, gid, status: 'open', term: checkout_term)
     end
 
@@ -168,6 +176,8 @@ class LockerRental
     end
 
     def checkout_records_of(gid) = payment_checkouts.where(provider: PROVIDER, provider_id: gid)
+
+    def void_queueing_cleanup(checkouts) = checkouts.update_all([VOID_AND_QUEUE_CLEANUP_SQL, { now: Time.current }])
 
     def checkout_term = owned_until&.to_date
   end
