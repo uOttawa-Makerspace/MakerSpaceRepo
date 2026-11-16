@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_15_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -780,6 +780,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_15_160000) do
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
     t.index ["space_id"], name: "index_lab_sessions_on_space_id"
+    t.index ["user_id", "id"], name: "index_lab_sessions_on_user_id_and_id"
     t.index ["user_id"], name: "index_lab_sessions_on_user_id"
   end
 
