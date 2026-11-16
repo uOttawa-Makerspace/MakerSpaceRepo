@@ -108,7 +108,8 @@ class LockerRental
            queued_hours: shown.to_h { |checkout, _| [checkout.id, queued_hours(checkout)] })
     end
 
-    def queued_hours(checkout) = checkout.cleanup_queued_at && ((@now - checkout.cleanup_queued_at) / 1.hour).floor
+    # A queued checkout always has cleanup_queued_at (payment_checkouts_cleanup_subject_check).
+    def queued_hours(checkout) = ((@now - checkout.cleanup_queued_at) / 1.hour).floor
 
     def tell(message, ids, **context)
       Rails.error.report(Unresolved.new(message), handled: true, severity: :error,

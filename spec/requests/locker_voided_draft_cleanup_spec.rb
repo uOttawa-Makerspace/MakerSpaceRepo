@@ -33,6 +33,22 @@ RSpec.describe "Locker voided draft cleanup", type: :request do
 
   def summaries = reports.map(&:first).grep(LockerRental::VoidedDraftCleanup::Unresolved).map(&:message)
 
+  it "words the background-removal notice in French too" do
+    expect(I18n.t("lockers.flash.rental_updated_old_link_pending", locale: :fr))
+      .to eq("Location de casier mise à jour. Le lien de paiement Shopify de la session précédente n'a pas encore pu être retiré; " \
+             "il le sera en arrière-plan.")
+  end
+
+  it "staff see the background-removal notice when another attempt holds the old draft, which stays queued" do
+    allow_any_instance_of(PaymentCheckout).to receive(:claim_cleanup).and_return(false)
+    log_in!(staff)
+
+    patch locker_rental_path(rental), params: { locker_rental: { state: "await_payment" } }
+    expect(flash[:notice]).to eq(I18n.t("lockers.flash.rental_updated_old_link_pending"))
+    expect(fake.calls).to be_empty
+    expect(checkout).to have_attributes(cleanup_status: "pending", cleanup_attempted_at: nil)
+  end
+
   it "staff starting a new term whose old draft is deleted at once see the plain update notice" do
     log_in!(staff)
 

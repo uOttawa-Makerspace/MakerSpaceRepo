@@ -301,6 +301,22 @@ RSpec.describe LockerRental, type: :model do
       expect(opts).to eq(handled: true, severity: :error, context: { locker_rental_id: rental.id, step: "delete_shopify_draft_order" })
     end
 
+    it "answers whether last term's draft is still queued for this sync only, never an earlier one's" do
+      rental = with_draft(create(:locker_rental, :active))
+      PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :open, term: rental.owned_until.to_date)
+      fake.delete_user_errors = [{ "field" => "id", "message" => "locked" }]
+      fake.draft_pages = [[{ "id" => gid, "status" => "OPEN", "tags" => [described_class.draft_order_operating_tag] }]]
+      rental.update!(state: :await_payment)
+      rental.void_last_term_checkout
+
+      expect(rental.sync_shopify_draft_order_after_commit).to be(true)
+      expect(rental.last_term_draft_queued?).to be(true)
+
+      rental.update!(state: :cancelled)
+      rental.sync_shopify_draft_order_after_commit
+      expect(rental.last_term_draft_queued?).to be(false)
+    end
+
     it "forgets the id of a gone draft on a new term" do
       fake.delete_user_errors = [{ "field" => "id", "message" => "not found" }]
       fake.missing_ids << gid

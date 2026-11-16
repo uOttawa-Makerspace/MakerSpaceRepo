@@ -371,6 +371,7 @@ class LockerRental < ApplicationRecord
   # and reports what it leaves): true, as nothing is left for the caller to warn about; #last_term_draft_queued?
   # tells whether the removal is still to be done in the background.
   def sync_shopify_draft_order_after_commit
+    @last_term_draft_queued = false # set again by #settle_last_term_draft, so a reused instance never keeps an old answer
     gid = shopify_draft_order_id
     return true unless gid.present? && saved_change_to_state?
     return settle_last_term_draft(gid) if started_new_term?
