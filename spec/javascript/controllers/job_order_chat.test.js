@@ -38,10 +38,10 @@ async function mount(html = chatBox, reply = "<p>new</p>") {
 }
 
 const messages = () => document.getElementById("chat-messages");
-const submitEvent = (name) =>
+const submitEvent = (name, detail = { success: true }) =>
   document
     .querySelector("form")
-    .dispatchEvent(new Event(name, { bubbles: true }));
+    .dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
 
 describe("job order chat", () => {
   it("reloads the messages of its order every minute", async () => {
@@ -165,19 +165,15 @@ describe("job order chat", () => {
     await expect(controller.refresh()).rejects.toThrow("offline");
   });
 
-  // The behaviour as it is: the field is cleared and the messages reloaded
-  // even when the server refused the message.
-  it("clears the field and reloads after a refused message too", async () => {
+  it("keeps the typed text and reloads when the server refused the message", async () => {
     await mount();
+    const send = document.getElementById("send");
     const field = document.querySelector("input");
     field.value = "Hello";
-    document.querySelector("form").dispatchEvent(
-      new CustomEvent("turbo:submit-end", {
-        bubbles: true,
-        detail: { success: false },
-      }),
-    );
-    expect(field.value).toBe("");
+    submitEvent("turbo:submit-start");
+    submitEvent("turbo:submit-end", { success: false });
+    expect(send.disabled).toBe(false);
+    expect(field.value).toBe("Hello");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
