@@ -690,6 +690,45 @@ RSpec.describe User, type: :model do
       admin.assign_spaces!([])
       expect(admin.reload.space_id).to eq(dropped.id)
     end
+
+    it "keeps the existing rows, creates one row per missing space and ignores repeated ids" do
+      existing = staff.staff_spaces.order(:id).pluck(:id, :space_id, :color)
+      added = create(:space)
+      staff.assign_spaces!([kept.id, added.id, added.id, kept.id])
+      expect(staff.staff_spaces.where(space_id: kept.id).pluck(:id, :space_id, :color)).to eq([existing.first])
+      expect(staff.staff_spaces.where(space_id: added.id).count).to eq(1)
+    end
+
+    it "gives a newly assigned space a calendar colour" do
+      added = create(:space)
+      staff.assign_spaces!([added.id])
+      expect(staff.staff_spaces.find_by(space_id: added.id).color).to match(StaffSpace::COLOR_FORMAT)
+    end
+
+    it "runs the same number of queries whether one or five assigned spaces are kept" do
+      spaces = create_list(:space, 5)
+      one = create(:user, :staff).tap { |u| StaffSpace.create!(user: u, space: spaces.first) }
+      five = create(:user, :staff).tap { |u| spaces.each { |s| StaffSpace.create!(user: u, space: s) } }
+      expect(count_queries { five.assign_spaces!(spaces.map(&:id)) })
+        .to eq(count_queries { one.assign_spaces!([spaces.first.id]) })
+    end
+
+    it "does not fail when the same space is assigned by someone else at the same time" do
+      added = create(:space)
+      staff
+      inserted = false
+      racer = lambda do |*, payload|
+        next if inserted || payload[:name] == "SCHEMA" || payload[:sql] !~ /\ASELECT .*"staff_spaces"/
+
+        inserted = true
+        StaffSpace.connection.execute(
+          "INSERT INTO staff_spaces (user_id, space_id, color, created_at, updated_at) " \
+          "VALUES (#{staff.id}, #{added.id}, '#123456', now(), now())"
+        )
+      end
+      ActiveSupport::Notifications.subscribed(racer, "sql.active_record") { staff.assign_spaces!([added.id]) }
+      expect(staff.staff_spaces.where(space_id: added.id).pluck(:color)).to eq(["#123456"])
+    end
   end
 
   describe "role predicates" do

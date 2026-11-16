@@ -1223,7 +1223,7 @@ class User < ApplicationRecord
   # removed space that was their saved space is cleared too (admins keep theirs: they work in any space), so they are not left in a space they no longer work in.
   def assign_spaces!(space_ids)
     transaction do
-      space_ids.each { |id| StaffSpace.find_or_create_by(space_id: id, user: self) }
+      add_missing_staff_spaces(space_ids)
       removed = staff_spaces.where.not(space_id: space_ids)
       update_columns(space_id: nil) if space_id && !admin? && removed.exists?(space_id: space_id)
       removed.destroy_all
@@ -1398,6 +1398,14 @@ class User < ApplicationRecord
   end
 
   private
+
+  # One read for the spaces already assigned, then one row per missing space, so each new row still gets its
+  # calendar colour. A row another request adds at the same moment is found and reused.
+  def add_missing_staff_spaces(space_ids)
+    (space_ids.uniq - staff_spaces.where(space_id: space_ids).pluck(:space_id)).each do |id|
+      StaffSpace.create_or_find_by(space_id: id, user: self)
+    end
+  end
 
   def revoke_booking_access(by:, reason:)
     user_booking_approvals.approved.each { |other| other.revoke!(by: by, reason: reason) }
