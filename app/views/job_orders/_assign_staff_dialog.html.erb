@@ -1,0 +1,23 @@
+<%# The admin list's one assign-staff dialog. Each unassigned row's Assign Staff button opens it for that row's order:
+    the assign-staff-dialog controller points the form at the order and enables Assign, which stays disabled until then. %>
+<div class="modal fade" id="assignStaffModal" tabindex="-1" aria-labelledby="assignStaffModalLabel" aria-hidden="true" data-controller="assign-staff-dialog">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="assignStaffModalLabel"><%= t("job_orders.assign_staff_dialog.title") %></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="<%= t('common.close') %>"></button>
+      </div>
+      <div class="modal-body">
+        <%= form_with url: "", method: :patch, class: "d-inline useTurbo", data: { assign_staff_dialog_target: "form" } do |f| %>
+          <%= f.select :staff_id, options_from_collection_for_select(staff, :id, :name), { include_blank: t("job_orders.assign_staff_dialog.select_staff") },
+                       { id: "jo-staff-select-list", class: "jo-staff-select", aria: { label: t('common.names.assigned_staff') },
+                         data: { controller: "staff-picker", assign_staff_dialog_target: "select" } } %>
+          <%= f.submit t("job_orders.assign_staff_dialog.assign"), class: "btn btn-primary mt-1 w-100", disabled: true, data: { assign_staff_dialog_target: "submit" } %>
+        <% end %>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><%= t("common.close") %></button>
+      </div>
+    </div>
+  </div>
+</div>

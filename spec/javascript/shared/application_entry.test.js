@@ -18,19 +18,32 @@ vi.mock("trix", () => ({}));
 vi.mock("@hotwired/turbo-rails", () => ({}));
 vi.mock("../../../app/javascript/controllers", () => ({}));
 
-const tooltips = [];
-const popovers = [];
+// A Bootstrap hint as the entry uses it: built on an element, found again
+// by its element, and disposed.
+const { tooltips, popovers, disposed, hint } = vi.hoisted(() => {
+  const disposed = [];
+  const hint = (built) =>
+    class {
+      static getInstance(el) {
+        return el.hint ?? null;
+      }
+
+      constructor(el) {
+        this.el = el;
+        el.hint = this;
+        built.push(el);
+      }
+
+      dispose() {
+        delete this.el.hint;
+        disposed.push(this.el);
+      }
+    };
+  return { tooltips: [], popovers: [], disposed, hint };
+});
 vi.mock("bootstrap", () => ({
-  Tooltip: class {
-    constructor(el) {
-      tooltips.push(el);
-    }
-  },
-  Popover: class {
-    constructor(el) {
-      popovers.push(el);
-    }
-  },
+  Tooltip: hint(tooltips),
+  Popover: hint(popovers),
 }));
 const toasts = [];
 vi.mock("../../../app/javascript/src/toast", () => ({
@@ -49,6 +62,7 @@ beforeEach(() => {
   document.body.innerHTML = "";
   tooltips.length = 0;
   popovers.length = 0;
+  disposed.length = 0;
   toasts.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -63,6 +77,19 @@ describe("page load", () => {
     load();
     expect(tooltips).toHaveLength(1);
     expect(popovers).toHaveLength(2);
+  });
+
+  it("disposes the page's tooltips and popovers before Turbo draws the next page", () => {
+    document.body.innerHTML = `<i id="t" data-bs-toggle="tooltip"></i><i id="p" data-bs-toggle="popover"></i><i id="n" data-bs-toggle="tooltip"></i>`;
+    load();
+    $("n").hint.dispose();
+    disposed.length = 0;
+    document.dispatchEvent(
+      new CustomEvent("turbo:before-render", {
+        detail: { newBody: document.createElement("body") },
+      }),
+    );
+    expect(disposed).toEqual([$("t"), $("p")]);
   });
 
   it("opens external links in a new tab without leaking the opener", () => {

@@ -121,6 +121,10 @@ en:
       # %{amount} = the running total, updated by the page as prices are typed
       total_html: "Total: $%{amount}"
       approve: "Approve"
+    assign_staff_dialog:
+      title: "Assign Staff"
+      select_staff: "Select staff..."
+      assign: "Assign"
   job_order_mailer:
     quote_notes: "Note from the staff:"
     hello: "Hello,"
