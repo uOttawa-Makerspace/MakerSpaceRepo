@@ -286,10 +286,13 @@ class JobOrder < ApplicationRecord
     tasks.select(&:missing_information?)
   end
 
-  # The tasks as the staff quote form lists them, with the job type, service and group, options and quote each card
-  # reads loaded together.
+  # The tasks as the staff quote form lists them, in creation order (as on the rest of the order page), with the job
+  # type, service and group, quote and options (in the order they were added) each card reads loaded together.
   def tasks_for_quote
-    job_tasks.includes(:job_type, :job_task_quote, { job_service: :job_service_group }, { job_task_options: :job_option }).to_a
+    tasks = job_tasks.reorder(:created_at, :id).includes(:job_type, :job_task_quote, { job_service: :job_service_group }).to_a
+    ActiveRecord::Associations::Preloader.new(records: tasks, associations: :job_task_options, scope: JobTaskOption.order(:id)).call
+    ActiveRecord::Associations::Preloader.new(records: tasks.flat_map(&:job_task_options), associations: :job_option).call
+    tasks
   end
 
   # The price quoted for each task option, by [task id, job option id], in one query.

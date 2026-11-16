@@ -74,6 +74,22 @@ RSpec.describe "Job order quote modal: queries", type: :request do
                               card_fields(plain, base: "4.50", qty: "1.0", service: "0.50", options: %w[1.00 2.00]))
   end
 
+  # An update rewrites a row elsewhere in its table, so a read without an order would return it last.
+  it "lists the tasks in the order they were created and each task's options in the order they were added, whatever was edited since" do
+    first, = tasks!(3)
+    first.update!(title: "Print 1 edited")
+    first.job_task_options.order(:id).first.touch
+    session_login!(staff)
+
+    get job_order_path(order)
+
+    task_titles = modal.css(".card").reject { |card| card.at_css("#line-items-container") }
+                       .map { |card| card.at_css("h5").text.squish.split(" 3D Print").first }
+    expect(task_titles).to eq(["Print 1 edited", "Print 2", "Print 3"])
+    option_fields = modal.css("label[for^='task_#{first.id}_option_price_']").map { |label| label["for"] }
+    expect(option_fields).to eq(first.job_task_options.order(:id).map { |o| "task_#{first.id}_option_price_#{o.job_option_id}" })
+  end
+
   it "runs the same number of queries for two tasks as for five" do
     session_login!(staff)
     tasks!(2)
