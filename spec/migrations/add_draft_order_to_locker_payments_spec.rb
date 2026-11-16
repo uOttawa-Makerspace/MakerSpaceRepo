@@ -61,6 +61,20 @@ RSpec.describe AddDraftOrderToLockerPayments do
     expect(count).to eq(1)
   end
 
+  it "refuses down while payments the app recorded through a draft are there, keeping them" do
+    migrate(:up)
+    awaiting = create(:locker_rental, :await_payment)
+    awaiting.record_payment(shopify_order_id: "8", draft_gid: "gid://shopify/DraftOrder/8")
+    cancelled = create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) }
+    cancelled.record_payment(shopify_order_id: "9")
+    before_rows = connection.select_rows("SELECT shopify_order_id, status, hold_reason, shopify_draft_order_id FROM locker_payments ORDER BY id")
+
+    expect { migrate(:down) }.to raise_error(described_class::DraftOrdersRecorded, /holds 1 rows/)
+    expect(connection.select_rows("SELECT shopify_order_id, status, hold_reason, shopify_draft_order_id FROM locker_payments ORDER BY id"))
+      .to eq(before_rows)
+    expect(before_rows).to eq([["8", "applied", nil, "gid://shopify/DraftOrder/8"], ["9", "held", "rental_cancelled", nil]])
+  end
+
   it "removes the column, its index and the wider check on down, keeping every row" do
     migrate(:up)
     insert("6")

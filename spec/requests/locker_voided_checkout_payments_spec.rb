@@ -65,8 +65,10 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     it "is held as paid through a voided checkout, not applied to the new term, and shown to staff" do
       payment = pay(rental, id: 7001)
       expect(payment).to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: old_id)
-      expect(rental.reload).to have_attributes(state: "await_payment", paid_at: nil)
-      expect(checkout(rental).status).to eq("void")
+      expect(rental.reload).to have_attributes(state: "await_payment", paid_at: nil, shopify_draft_order_id: nil)
+      # the record says the money arrived; the hold keeps it off the rental
+      expect(checkout(rental)).to have_attributes(status: "paid", cleanup_status: "paid", term: 1.week.ago.to_date)
+      expect(payment.ledger_entry).to have_attributes(kind: "payment", amount: BigDecimal("20.00"))
       expect(reports.map(&:first)).to include(be_a(LockerPayment::Held))
 
       get locker_rental_path(rental)
@@ -83,6 +85,18 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
 
       patch locker_rental_locker_payment_path(rental, payment), params: { resolution: "refunded" }
       expect(payment.reload.status).to eq("refunded")
+    end
+
+    it "an order that names no draft (a payload without draft_order_id) cannot be told apart, and is applied as before" do
+      params = { id: 7011, tags: "#{tag}, other", total_price: "20.00", currency: "CAD", financial_status: "paid",
+                 admin_graphql_api_id: "gid://shopify/Order/7011",
+                 line_items: [{ title: "TEST locker on #{Rails.env} environment.", price: "20.00", quantity: 1 }],
+                 metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }] }
+      perform_enqueued_jobs(only: ApplyProcessedOrderJob) { signed_orders_paid(params) }
+
+      expect(LockerPayment.find_by!(shopify_order_id: "7011")).to have_attributes(status: "applied", shopify_draft_order_id: nil)
+      expect(rental.reload.state).to eq("active")
+      expect(checkout(rental).status).to eq("void")
     end
 
     it "while held, a new pay link payment for the new term is applied" do
@@ -128,15 +142,38 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     end
   end
 
-  it "an expired rental with a held payment is not renewed" do
-    rental = create(:locker_rental, :active, owned_until: 1.week.ago)
-    create(:locker_payment, :held, locker_rental: rental)
-    log_in!(rental.rented_by)
+  describe "renewing an expired rental with a held payment" do
+    let(:rental) { create(:locker_rental, :active, owned_until: 1.week.ago) }
 
-    patch renew_locker_rental_path(rental)
-    expect(response).to have_http_status(:unprocessable_content)
-    expect(flash[:alert]).to include(I18n.t("activerecord.errors.models.locker_rental.attributes.state.held_payment_undecided"))
-    expect(rental.reload.state).to eq("active")
+    before { log_in!(rental.rented_by) }
+
+    %w[renter_ineligible not_activatable rental_cancelled checkout_void].each do |reason|
+      it "is refused while a payment is held as #{reason}, and the renter is told why" do
+        create(:locker_payment, :held, locker_rental: rental, hold_reason: reason)
+
+        patch renew_locker_rental_path(rental)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to include(I18n.t("activerecord.errors.models.locker_rental.attributes.state.held_payment_undecided"))
+        expect(rental.reload.state).to eq("active")
+      end
+    end
+
+    it "tells a French-speaking renter in French" do
+      create(:locker_payment, :held, locker_rental: rental)
+
+      patch renew_locker_rental_path(rental, locale: "fr")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include(
+        I18n.t("activerecord.errors.models.locker_rental.attributes.state.held_payment_undecided", locale: :fr)
+      )
+    end
+
+    it "goes ahead while the only held payment is a duplicate of an earlier one (already_paid)" do
+      create(:locker_payment, :held, locker_rental: rental, hold_reason: "already_paid")
+
+      patch renew_locker_rental_path(rental)
+      expect(rental.reload.state).to eq("await_payment")
+    end
   end
 
   describe "a rental that leaves awaiting payment" do
@@ -188,10 +225,11 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     end
   end
 
-  it "a held payment settled by an assignment pays the checkout it was paid through, before the open one is voided" do
+  it "a held payment whose order named no draft, settled by an assignment, pays the stored draft's checkout" do
     rental = with_draft(create(:locker_rental, :await_payment))
     rental.rented_by.deactivate!
-    payment = pay(rental, id: 7010)
+    payment = pay(rental, id: 7010, draft: nil)
+    expect(checkout(rental).status).to eq("open")
     rental.rented_by.reload.reactivate!
     log_in!(staff)
 
@@ -205,6 +243,7 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     rental.rented_by.deactivate!
     payment = pay(rental, id: 7003)
     expect(payment).to have_attributes(status: "held", hold_reason: "renter_ineligible")
+    expect(checkout(rental).status).to eq("paid") # the money arrived through it
     newer = "gid://shopify/DraftOrder/33"
     LockerRental.transaction do
       rental.update_column(:shopify_draft_order_id, newer)
@@ -217,10 +256,40 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
       expect(payment.mark_applied!(by: staff)).to be(true)
     end
     expect(checkout(rental, newer).status).to eq("open")
-    expect(checkout(rental).status).to eq("void")
+    expect(checkout(rental).status).to eq("paid")
   end
 
-  it "the cleanup records a voided draft found paid, and does not report it when its payment is already held" do
+  it "a payment held because the rental was cancelled pays its checkout, which stays paid when staff assign the rental" do
+    rental = with_draft(create(:locker_rental, :await_payment))
+    log_in!(staff)
+    fake.delete_user_errors = [{ "field" => "id", "message" => "locked" }]
+    update_state(rental, "cancelled")
+    payment = pay(rental, id: 7012)
+    expect(payment).to have_attributes(status: "held", hold_reason: "rental_cancelled")
+    expect(checkout(rental)).to have_attributes(status: "paid", cleanup_status: "paid")
+
+    update_state(rental, "active")
+    expect(rental.reload.state).to eq("active")
+    expect(checkout(rental).status).to eq("paid")
+    expect(payment.reload.status).to eq("held") # refunded or dismissed by staff, never applied by the assignment
+  end
+
+  it "a payment made just before staff moved the rental, delivered after, is held and its money recorded" do
+    rental = with_draft(create(:locker_rental, :await_payment))
+    fake.draft_statuses[old_id] = "COMPLETED" # paid at Shopify; the webhook has not arrived yet
+    log_in!(staff)
+    update_state(rental, "reviewing")
+    expect(checkout(rental)).to have_attributes(status: "paid", cleanup_status: "paid")
+    expect(fake.deleted_ids).to be_empty
+
+    payment = pay(rental, id: 7013)
+    expect(payment).to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: old_id)
+    expect(payment.ledger_entry).to have_attributes(kind: "payment", amount: BigDecimal("20.00"))
+    expect(rental.reload.state).to eq("reviewing")
+    expect(LockerRental.with_held_payment).to include(rental)
+  end
+
+  it "a payment through a voided checkout's draft pays the checkout at once, so the cleanup has nothing left to report" do
     rental = with_draft(create(:locker_rental, :active, owned_until: 1.week.ago))
     fake.delete_user_errors = [{ "field" => "id", "message" => "locked" }]
     log_in!(staff)
@@ -228,10 +297,12 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     pay(rental, id: 7004)
     fake.draft_statuses[old_id] = "COMPLETED"
     reports.clear
+    fake.calls.clear
 
     travel PaymentCheckout::CLEANUP_LEASE
     LockerVoidedDraftCleanupJob.perform_now
-    expect(checkout(rental)).to have_attributes(status: "void", cleanup_status: "paid")
+    expect(checkout(rental)).to have_attributes(status: "paid", cleanup_status: "paid")
+    expect(fake.calls).to be_empty
     expect(LockerPayment.find_by!(shopify_order_id: "7004")).to have_attributes(status: "held", hold_reason: "checkout_void")
     expect(reports.map(&:first).map(&:message)).not_to include(LockerRental::VoidedDraftCleanup::PAID_MESSAGE)
   end

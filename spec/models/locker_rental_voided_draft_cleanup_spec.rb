@@ -73,12 +73,12 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
     expect(checkout.reference.reload.shopify_draft_order_id).to be_nil
   end
 
-  it "never deletes a paid draft: records it as paid and reports the checkout once" do
+  it "never deletes a paid draft: records it, marks its checkout paid and reports the checkout once" do
     checkout = queued(gid(5), status: "COMPLETED")
 
     expect(described_class.run.counts).to eq("paid" => 1)
     expect(deletes).to eq(0)
-    expect(checkout.reload.cleanup_status).to eq("paid")
+    expect(checkout.reload).to have_attributes(status: "paid", cleanup_status: "paid")
     expect(told(described_class::PAID_MESSAGE)).to eq([{ count: 1, payment_checkout_ids: [checkout.id] }])
 
     reports.clear

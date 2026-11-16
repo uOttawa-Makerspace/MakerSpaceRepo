@@ -8,7 +8,7 @@
 #
 # A checkout voided while its draft could still be paid is queued for the draft's removal (cleanup_status pending);
 # the removal records its outcome here: deleted, gone (the provider no longer had it) or paid (never deleted). A
-# checkout whose cleanup found its draft paid may later be paid itself.
+# checkout whose draft was found paid, by the cleanup or by a payment recorded through it, is paid itself.
 class PaymentCheckout < ApplicationRecord
   # How long an attempt holds a queued removal before another may take it again.
   CLEANUP_LEASE = 30.minutes
@@ -29,16 +29,29 @@ class PaymentCheckout < ApplicationRecord
     void.cleanup_pending.where("cleanup_attempted_at IS NULL OR cleanup_attempted_at <= ?", now - CLEANUP_LEASE)
   }
 
+  # The checkouts a payment recorded through their draft may mark paid: open or voided ones, whose removal is not
+  # recorded as done otherwise (a deleted or gone draft cannot have been paid).
+  scope :payable_by_order, lambda {
+    where(status: %w[open void]).where("cleanup_status IS NULL OR cleanup_status IN ('pending', 'paid')")
+  }
+
+  # The checkouts that were voided, including those paid since (a cleanup is only ever recorded on a voided checkout).
+  scope :voided, -> { where("status = 'void' OR cleanup_status IS NOT NULL") }
+
   # Takes the queued removal for one attempt (a conditional UPDATE: one attempt per lease). True when taken.
   def claim_cleanup(now = Time.current)
     self.class.cleanup_due(now).where(id: id).update_all(cleanup_attempted_at: now) == 1
   end
 
   # Records the removal's outcome ("deleted", "gone" or "paid") while it is still queued, on the row and on this
-  # instance. True when recorded.
+  # instance (reloaded). A draft found paid also marks the checkout paid: the money reached the provider, and what
+  # keeps it off the rental is the payment's hold, not this status. True when recorded.
   def record_cleanup(outcome)
-    recorded = self.class.cleanup_pending.where(id: id).update_all(cleanup_status: outcome, updated_at: Time.current) == 1
-    @attributes.write_from_database("cleanup_status", outcome) if recorded
+    recorded = self.class.cleanup_pending.where(id: id).update_all(
+      ["cleanup_status = :outcome, status = CASE WHEN :outcome = 'paid' THEN 'paid' ELSE status END, updated_at = :now",
+       { outcome: outcome, now: Time.current }]
+    ) == 1
+    reload if recorded
     recorded
   end
 end

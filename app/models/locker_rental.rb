@@ -110,11 +110,12 @@ class LockerRental < ApplicationRecord
     errors.add(:state, :cancelled_cannot_change)
   end
 
-  # A rental is not sent (back) to awaiting payment while a payment on it is held: staff refund or dismiss that payment
-  # first, so the renter is never asked to pay again for what they have already paid.
-  validate :held_payments_decided, if: -> { persisted? && state_changed? && await_payment? }
+  # A rental is not sent (back) to awaiting payment while a payment on it is held for a reason that means the renter
+  # already paid for it (PAID_TWICE_HOLD_REASONS): staff settle that payment first, so the renter is never asked to pay
+  # again. A duplicate of an earlier payment (already_paid) does not block it.
+  validate :held_payments_decided, if: :entering_await_payment?
   def held_payments_decided
-    errors.add(:state, :held_payment_undecided) if locker_payments.held.exists?
+    errors.add(:state, :held_payment_undecided) if locker_payments.held.where(hold_reason: PAID_TWICE_HOLD_REASONS).exists?
   end
 
   # Track when rental was finished
@@ -251,6 +252,10 @@ class LockerRental < ApplicationRecord
   # Hold reasons that assigning (or reactivating) can cure; a payment held because the rental was cancelled is
   # only ever refunded or dismissed.
   SETTLEABLE_HOLD_REASONS = %w[renter_ineligible not_activatable].freeze
+
+  # Held payments that paid for the rental itself (not a duplicate): while one is held, asking the renter to pay again
+  # could charge them twice.
+  PAID_TWICE_HOLD_REASONS = [*SETTLEABLE_HOLD_REASONS, 'rental_cancelled', 'checkout_void'].freeze
 
   # Already paid for: an active rental with a paid_at. paid_at is only ever written for an applied payment (or
   # predates payment rows: legacy rentals), so it alone tells; a held payment never switches this off. A renewal
@@ -551,6 +556,8 @@ class LockerRental < ApplicationRecord
 
   private
 
+  def entering_await_payment? = persisted? && state_changed? && await_payment?
+
   def owned_until_moved_later?
     persisted? && will_save_change_to_owned_until? &&
       (owned_until.nil? || owned_until_was.nil? || owned_until > owned_until_was)
@@ -559,13 +566,18 @@ class LockerRental < ApplicationRecord
   # The status and hold reason a newly paid order gets, read under the row lock (#record_payment). `draft_gid` is the
   # draft the order was paid through, or nil.
   def new_payment_status(draft_gid)
-    return %w[held rental_cancelled] if cancelled?
-    return %w[held checkout_void] if voided_checkout?(draft_gid)
-    return %w[held renter_ineligible] unless renter_eligible?
-    # already active and already paid for: this one is a duplicate charge (a renewal goes through await_payment)
-    return %w[held already_paid] if already_paid?
+    reason = unpayable_reason(draft_gid)
+    reason ? ['held', reason] : ['applied', nil]
+  end
 
-    ['applied', nil]
+  # Why a newly paid order cannot be applied to the rental, or nil when it can.
+  def unpayable_reason(draft_gid)
+    return 'rental_cancelled' if cancelled?
+    return 'checkout_void' if voided_checkout?(draft_gid)
+    return 'renter_ineligible' unless renter_eligible?
+
+    # already active and already paid for: this one is a duplicate charge (a renewal goes through await_payment)
+    'already_paid' if already_paid?
   end
 
   # Inserts the payment row unless the order id is already recorded, with its entry in the payments ledger, in one
@@ -581,15 +593,25 @@ class LockerRental < ApplicationRecord
   # held as not_activatable when the rental could not be activated.
   def apply_new_payment(payment, status, paid_at, malformed_amounts, draft_gid)
     payment = activate_and_notify(payment) if status == 'applied' && !active?
-    # Display-only "latest payment", moved only by an APPLIED payment: a held one (cancelled rental,
-    # ineligible renter) must not show the renter "Paid on".
-    if payment.applied?
-      stamp_paid_at(paid_at)
-      record_checkout_paid(draft_gid)
-    end
-    report_held_payment(payment) if payment.held?
+    payment.applied? ? record_applied_payment(paid_at, draft_gid) : record_held_payment(payment, draft_gid)
     report_malformed_amounts(payment, malformed_amounts)
     payment
+  end
+
+  # Display-only "latest payment", moved only by an APPLIED payment: a held one (cancelled rental, ineligible renter)
+  # must not show the renter "Paid on". The checkout it was paid through is paid, for the term the rental now ends.
+  def record_applied_payment(paid_at, draft_gid)
+    stamp_paid_at(paid_at)
+    record_checkout_paid(draft_gid)
+  end
+
+  # A held payment still says what happened to the money: the checkout of the draft the order names is paid (keeping
+  # its term). One paid through a voided checkout also has the rental forget that draft when it still stores it (the
+  # payment keeps its id), as the voided draft cleanup would. Reported once.
+  def record_held_payment(payment, draft_gid)
+    record_checkout_paid(draft_gid, term: nil) if draft_gid
+    forget_draft_order_id(draft_gid) if payment.checkout_void?
+    report_held_payment(payment)
   end
 
   def activate_and_notify(payment)
@@ -644,13 +666,21 @@ class LockerRental < ApplicationRecord
   # queued; else, when a new term began, removed here as on a cancel (a draft with no checkout record, or a paid one).
   def settle_left_draft(gid)
     queued = payment_checkouts.cleanup_pending.where(provider: PROVIDER, provider_id: gid)
-    if queued.exists?
-      VoidedDraftCleanup.run(queued)
-      @old_draft_queued = queued.exists?
-    elsif started_new_term?
-      settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid), new_term: true)
-    end
+    queued.exists? ? run_queued_cleanup(queued) : remove_new_term_draft(gid)
     true
+  end
+
+  # One attempt of the voided draft cleanup now; remembers whether the draft is still queued (#old_draft_queued?).
+  def run_queued_cleanup(queued)
+    VoidedDraftCleanup.run(queued)
+    @old_draft_queued = queued.exists?
+  end
+
+  # Last term's stored draft with no queued cleanup, removed as on a cancel; nothing to do outside a new term.
+  def remove_new_term_draft(gid)
+    return unless started_new_term?
+
+    settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid), new_term: true)
   end
 
   # What the stored draft id becomes after Shopify's answer to the delete (see #sync_shopify_draft_order_after_commit).
