@@ -320,6 +320,17 @@ class SubSpaceBooking < ApplicationRecord
     errors.add(:end_time, :before_start)
   end
 
+  # Whether the user may see the booking's name and description: everyone for a public booking, admins for
+  # any booking, and the owner for their own booking unless it blocks the room.
+  def details_visible_to?(user)
+    public || user.admin? || (!blocking && owned_by?(user))
+  end
+
+  # Whether the user owns the booking. A booking with no owner belongs to nobody, guests included.
+  def owned_by?(user)
+    user_id.present? && user_id == user.id
+  end
+
   def self.color_legend
     COLOR_LEGEND
   end
