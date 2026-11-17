@@ -103,7 +103,7 @@ class Staff::MyCalendarController < StaffAreaController
       allDay: CalendarTime.all_day?(start_time, end_time),
       extendedProps: { name: event.event_type.capitalize, draft: event.draft, description: event.description,
                        eventType: event.event_type,
-                       hasCurrentUser: event.event_assignments.any? { |assignment| assignment.user.id == current_user.id },
+                       hasCurrentUser: event.event_assignments.any? { |assignment| assignment.user&.id == current_user.id },
                        background: event.my_calendar_background(space_colors) } }
   end
 end

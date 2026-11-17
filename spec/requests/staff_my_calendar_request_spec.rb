@@ -205,6 +205,17 @@ RSpec.describe "Staff my calendar", type: :request do
       expect(props["background"]).to eq("linear-gradient(to right, #111111 0.0%, #111111 50.0%, #222222 50.0%, #222222 100.0%);")
     end
 
+    it "lists an event whose assignment has no user, flagging the current user from the other assignments" do
+      ev = create(:event, space: space, title: "Shift", start_time: Time.zone.local(2027, 3, 13, 9), end_time: Time.zone.local(2027, 3, 13, 10))
+      EventAssignment.create!(event: ev, user: create(:user, :staff)).update_column(:user_id, nil)
+      get feed, params: window
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.sole["extendedProps"]["hasCurrentUser"]).to be(false)
+      EventAssignment.create!(event: ev, user: staff)
+      get feed, params: window
+      expect(response.parsed_body.sole["extendedProps"]["hasCurrentUser"]).to be(true)
+    end
+
     it "reads assignments, their users and the staff colours in the same number of queries for any number of events" do
       mate = create(:user, :staff)
       StaffSpace.find_by!(user: staff, space: space).update_column(:color, "#111111")
