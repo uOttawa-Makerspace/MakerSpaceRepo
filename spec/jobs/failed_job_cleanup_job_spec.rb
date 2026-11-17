@@ -5,33 +5,10 @@ require "rails_helper"
 RSpec.describe FailedJobCleanupJob do
   include ActiveSupport::Testing::TimeHelpers
 
-  # The queue tables live in the queue database, which the test environment does not connect to; build the ones a
-  # discard touches inside the example's transaction (Postgres rolls the DDL back with it).
+  # The queue tables live in the queue database, which the test environment does not connect to; build them in the
+  # example's transaction (Postgres rolls the DDL back with it).
   before do
-    conn = ActiveRecord::Base.connection
-    conn.create_table(:solid_queue_jobs) do |t|
-      t.string :class_name, null: false
-      t.string :queue_name, null: false
-      t.text :arguments
-      t.string :active_job_id
-      t.datetime :finished_at
-      t.datetime :scheduled_at
-      t.integer :priority, default: 0, null: false
-      t.string :concurrency_key
-      t.bigint :batch_id
-      t.timestamps
-    end
-    conn.create_table(:solid_queue_failed_executions) do |t|
-      t.bigint :job_id, null: false
-      t.text :error
-      t.datetime :created_at, null: false
-    end
-    %i[solid_queue_ready_executions solid_queue_claimed_executions solid_queue_recurring_executions].each do |table|
-      conn.create_table(table) do |t|
-        t.bigint :job_id, null: false
-        t.datetime :created_at, null: false
-      end
-    end
+    ActiveRecord::Migration.suppress_messages { load Rails.root.join("db/queue_schema.rb") }
     queue_models.each(&:reset_column_information)
     allow(Rails.logger).to receive(:info)
   end
@@ -48,7 +25,8 @@ RSpec.describe FailedJobCleanupJob do
 
   def failed_job(class_name, failed_at)
     # Inserted directly: creating a job through the model would also queue it for execution
-    id = SolidQueue::Job.insert_all!([{ class_name: class_name, queue_name: "default", arguments: "{}" }]).first["id"]
+    arguments = { "arguments" => [], "executions" => 1 }
+    id = SolidQueue::Job.insert_all!([{ class_name: class_name, queue_name: "default", arguments: arguments }]).first["id"]
     SolidQueue::FailedExecution.create!(job_id: id, error: { exception_class: "RuntimeError", message: "boom" },
                                         created_at: failed_at)
     id
@@ -105,6 +83,19 @@ RSpec.describe FailedJobCleanupJob do
     expect(SolidQueue::Job.count).to eq(0)
     expect(Rails.logger).to have_received(:info)
       .with("[FailedJobCleanupJob] Removed 5 CardTapJob failed more than 30 days ago")
+  end
+
+  it "leaves a job alone that was retried after the run picked up its batch" do
+    discarded_id = failed_job("HelpFilingJob", now - 40.days)
+    retried_id = failed_job("CardTapJob", now - 40.days)
+    # Someone retries the second job from the dashboard while the run is discarding the first one.
+    retry_once = ->(*) { SolidQueue::FailedExecution.find_by(job_id: retried_id)&.retry }
+    ActiveSupport::Notifications.subscribed(retry_once, "discard.solid_queue") { described_class.perform_now }
+
+    expect(SolidQueue::Job.pluck(:id)).to eq([retried_id])
+    expect(SolidQueue::ReadyExecution.pluck(:job_id)).to eq([retried_id])
+    expect(SolidQueue::Job.where(id: discarded_id)).to be_empty
+    expect(Rails.logger).not_to have_received(:info).with(/CardTapJob/)
   end
 
   it "changes nothing and logs nothing on a second run" do
