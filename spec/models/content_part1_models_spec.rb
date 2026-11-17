@@ -283,10 +283,11 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(repo.photos.reload.ordered.to_a).to eq([b, a])
     end
 
-    it "defines the four named variants" do
+    it "defines the named variants, including the project card and gallery thumbnail sizes" do
       expect(Photo.new.image.attachment).to be_nil
       expect(Photo.reflect_on_attachment(:image).named_variants.keys)
-        .to contain_exactly(:explore, :photo_slide, :photo_slide_first, :repo_display_wrapper)
+        .to contain_exactly(:explore, :photo_slide, :photo_slide_first, :repo_display_wrapper, :project_card,
+                            :gallery_thumbnail)
     end
 
     it "touches its repository" do
