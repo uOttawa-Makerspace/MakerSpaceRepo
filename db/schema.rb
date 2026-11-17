@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_080000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -895,6 +895,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_200000) do
     t.bigint "user_id", null: false
     t.index ["membership_tier_id"], name: "index_memberships_on_membership_tier_id"
     t.index ["user_id", "membership_tier_id"], name: "index_memberships_on_pending_user_and_tier", unique: true, where: "((status)::text = 'pending'::text)"
+    t.index ["user_id", "membership_tier_id", "end_date"], name: "index_memberships_on_paid_grant_user_tier_and_end", unique: true, where: "(((status)::text = 'paid'::text) AND (shopify_draft_order_id IS NULL))"
     t.index ["user_id"], name: "index_memberships_on_user_id"
   end
 
