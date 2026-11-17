@@ -604,72 +604,58 @@ class ReportGenerator
 
     spreadsheet = Axlsx::Package.new
 
-    certifications.each do |_space, space_certifications|
+    certifications.each_value do |space_certifications|
       space_name =
         space_certifications[0].training_session.space&.name || UNKNOWN_SPACE
       spreadsheet
         .workbook
         .add_worksheet(name: "Report - #{space_name}") do |sheet|
-          merge_cell = sheet.styles.add_style alignment: { vertical: :center }
-
-          title(sheet, "Training Attendees - #{space_name}")
-
-          sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-          sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
-          sheet.add_row # spacing
-
-          columns = [
-            "Student ID",
-            "Name",
-            "Email Address",
-            "Certification Type",
-            "Certification Date",
-            "Instructor",
-            "Course",
-            "Facility",
-            STUDENT_NUMBER
-          ]
-          table_header(sheet, columns)
-
-          space_certifications.each do |certification|
-            sheet.add_row attendee_row(certification), types: ATTENDEE_TYPES
-          end
-
-          sheet.add_row #spacing
-
-          one_decimal = sheet.styles.add_style format_code: "0.0"
-          month_header = ["Month"]
-          month_average = ["Month average of attendees per sessions"]
-          calendar_periods(start_date, end_date, :month).each do |month|
-            month_header << month.first.strftime("%B")
-            month_average << average_attendees_per_session(
-              space_certifications,
-              month
-            )
-          end
-
-          table_header(sheet, month_header)
-          sheet.add_row month_average, style: one_decimal
-          sheet.add_row # spacing
-
-          week_header = ["Week"]
-          week_average = ["Week average of attendees per sessions"]
-          calendar_periods(start_date, end_date, :week).each do |week|
-            week_header << "#{week.first.strftime("%Y-%m-%d")} to #{week.last.strftime("%Y-%m-%d")}"
-            week_average << average_attendees_per_session(
-              space_certifications,
-              week
-            )
-          end
-
-          table_header(sheet, week_header)
-          sheet.add_row week_average, style: one_decimal
-          sheet.add_row # spacing
+          attendees_sheet(sheet, space_name, space_certifications, start_date, end_date)
         end
     end
 
     spreadsheet
   end
+
+  # One space's attendees sheet: the attendee list, then the monthly and
+  # weekly averages of attendees per session.
+  def self.attendees_sheet(sheet, space_name, certifications, start_date, end_date)
+    # No cell uses this style; it stays in the workbook's style table, which
+    # keeps the file as it has always been.
+    sheet.styles.add_style alignment: { vertical: :center }
+
+    title(sheet, "Training Attendees - #{space_name}")
+    sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
+    sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+    sheet.add_row # spacing
+
+    table_header(
+      sheet,
+      ["Student ID", "Name", "Email Address", "Certification Type", "Certification Date", "Instructor", "Course",
+       "Facility", STUDENT_NUMBER]
+    )
+    certifications.each { |certification| sheet.add_row attendee_row(certification), types: ATTENDEE_TYPES }
+    sheet.add_row # spacing
+
+    one_decimal = sheet.styles.add_style format_code: "0.0"
+    months = calendar_periods(start_date, end_date, :month)
+    attendee_averages(sheet, ["Month", "Month average of attendees per sessions"], months, certifications,
+                      one_decimal) { |month| month.first.strftime("%B") }
+    weeks = calendar_periods(start_date, end_date, :week)
+    attendee_averages(sheet, ["Week", "Week average of attendees per sessions"], weeks, certifications,
+                      one_decimal) { |week| "#{week.first.strftime("%Y-%m-%d")} to #{week.last.strftime("%Y-%m-%d")}" }
+  end
+  private_class_method :attendees_sheet
+
+  # A heading row naming each period (as the block names it) and a row of the
+  # average attendees per session in each, then a spacing row.
+  def self.attendee_averages(sheet, (heading, label), periods, certifications, style)
+    table_header(sheet, [heading] + periods.map { |period| yield period })
+    sheet.add_row [label] + periods.map { |period| average_attendees_per_session(certifications, period) },
+                  style: style
+    sheet.add_row # spacing
+  end
+  private_class_method :attendee_averages
 
   def self.generate_new_projects_report(start_date, end_date)
     repositories =
