@@ -92,6 +92,8 @@ module User::UoengConcern
 
     private
 
+    # find_or_create_by creates through create_or_find_by, so with the unique index on paid grants (user, tier, end
+    # date) two checks at once leave one membership: the one that loses finds the winner's row.
     def grant_faculty_membership(faculty_tier)
       memberships.active.find_or_create_by(
         membership_tier: faculty_tier,
