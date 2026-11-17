@@ -341,6 +341,12 @@ en:
       flash:
         upload_error: "Programs upload error: %{error}"
         upload_complete: "Upload complete, %{found} programs found (%{added} added, %{updated} updated, %{restored} restored, %{retired} retired)"
+      import_errors:
+        not_csv: "Choose a .csv file to upload."
+        malformed: "The file is not a valid CSV file (line %{line})."
+        wrong_header: "Wrong header, expecting %{expected} but found %{found}."
+        empty_value: "Error at line number %{line}, column %{column} is empty."
+        unknown_faculty: "Unknown faculty %{faculty} at line number %{line}."
 fr:
   time:
     formats:
@@ -681,3 +687,9 @@ fr:
       flash:
         upload_error: "Erreur lors du téléversement des programmes : %{error}"
         upload_complete: "Téléversement terminé, %{found} programmes trouvés (%{added} ajoutés, %{updated} mis à jour, %{restored} restaurés, %{retired} retirés)"
+      import_errors:
+        not_csv: "Choisissez un fichier .csv à téléverser."
+        malformed: "Le fichier n'est pas un fichier CSV valide (ligne %{line})."
+        wrong_header: "En-tête incorrect : %{expected} attendu, mais %{found} trouvé."
+        empty_value: "Ligne %{line} : la colonne %{column} est vide."
+        unknown_faculty: "Faculté inconnue %{faculty} à la ligne %{line}."
