@@ -71,10 +71,5 @@
     "no-unused-vars": {
       "count": 2
     }
-  },
-  "app/javascript/src/settings.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
   }
 }
