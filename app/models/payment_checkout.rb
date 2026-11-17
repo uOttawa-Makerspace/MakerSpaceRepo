@@ -36,7 +36,7 @@ class PaymentCheckout < ApplicationRecord
   }
 
   # The checkouts that were voided, including those paid since (a cleanup is only ever recorded on a voided checkout).
-  scope :voided, -> { where("status = 'void' OR cleanup_status IS NOT NULL") }
+  scope :ever_voided, -> { where("status = 'void' OR cleanup_status IS NOT NULL") }
 
   # Takes the queued removal for one attempt (a conditional UPDATE: one attempt per lease). True when taken.
   def claim_cleanup(now = Time.current)

@@ -8,6 +8,7 @@ class LockerRental < ApplicationRecord
   # Fetch checkout url via shopify
   include ShopifyConcern
   include CheckoutRecords
+  include HeldPayments
 
   # Associated when assigned
   belongs_to :locker, optional: true
@@ -110,18 +111,6 @@ class LockerRental < ApplicationRecord
     errors.add(:state, :cancelled_cannot_change)
   end
 
-  # A rental is not sent (back) to awaiting payment while a payment on it is held for a reason that means the renter
-  # already paid for it (PAID_TWICE_HOLD_REASONS): staff settle that payment first, so the renter is never asked to pay
-  # again. A duplicate of an earlier payment (already_paid) does not block it.
-  validate :held_payments_decided, if: :entering_await_payment?
-  def held_payments_decided
-    errors.add(:state, :held_payment_undecided) if holds_paid_payment?
-  end
-
-  # Whether a payment that paid for the rental itself is held (PAID_TWICE_HOLD_REASONS): the one rule behind refusing a
-  # move into awaiting payment and refusing a new pay link, so the renter is never asked to pay twice.
-  def holds_paid_payment? = locker_payments.held.where(hold_reason: PAID_TWICE_HOLD_REASONS).exists?
-
   # Track when rental was finished
   validates :cancelled_at, presence: true, if: :cancelled?
 
@@ -220,12 +209,6 @@ class LockerRental < ApplicationRecord
   # Added this missing scope so the admin controller can exclude cancelled rentals
   scope :not_cancelled, -> { where.not(state: :cancelled) }
 
-  # Rentals with at least one payment staff still have to decide on (LockerPayment status held). The single
-  # rule behind the staff list section, the badge in the tables and the alert on the rental page.
-  scope :with_held_payment, lambda {
-    where(LockerPayment.held.where('locker_payments.locker_rental_id = locker_rentals.id').arel.exists)
-  }
-
   # Records one Shopify order that paid this rental, in one transaction, and applies it when it can be.
   # Idempotent on the order id (INSERT ... ON CONFLICT DO NOTHING): a retry returns nil and changes, mails
   # and reports nothing. Returns the LockerPayment (applied or held), or nil for a duplicate.
@@ -253,14 +236,6 @@ class LockerRental < ApplicationRecord
     payment
   end
 
-  # Hold reasons that assigning (or reactivating) can cure; a payment held because the rental was cancelled is
-  # only ever refunded or dismissed.
-  SETTLEABLE_HOLD_REASONS = %w[renter_ineligible not_activatable].freeze
-
-  # Held payments that paid for the rental itself (not a duplicate): while one is held, asking the renter to pay again
-  # could charge them twice.
-  PAID_TWICE_HOLD_REASONS = [*SETTLEABLE_HOLD_REASONS, 'rental_cancelled', 'checkout_void'].freeze
-
   # Already paid for: an active rental with a paid_at. paid_at is only ever written for an applied payment (or
   # predates payment rows: legacy rentals), so it alone tells; a held payment never switches this off. A renewal
   # passes through await_payment, where it is not active, so its payment is applied.
@@ -268,18 +243,6 @@ class LockerRental < ApplicationRecord
     active? && paid_at.present?
   end
 
-  # Staff assigned this rental active: ONE of its held payments (the oldest that this can cure) is now the
-  # applied payment. Any other held payment stays held on purpose: a second charge for the same rental is a
-  # duplicate, and must stay visible so staff refund it. Call inside the transaction of the assigning save.
-  # Returns the number of payments applied (0 or 1).
-  def settle_held_payments!(by: nil)
-    # Oldest first; one lost to a concurrent refund/dismiss (mark_applied! is a conditional UPDATE) is skipped
-    # and the next curable one is tried. At most one is ever applied.
-    locker_payments.held.where(hold_reason: SETTLEABLE_HOLD_REASONS).order(:paid_at, :id).each do |payment|
-      return 1 if payment.mark_applied!(by: by)
-    end
-    0
-  end
 
   # The amount of this rental's own LOCKER line in a paid order's line_items (price x quantity - discount), or
   # nil when it cannot be told reliably (no line matches). Never the order total, which may include a
@@ -554,28 +517,9 @@ class LockerRental < ApplicationRecord
 
   private
 
-  def entering_await_payment? = persisted? && state_changed? && await_payment?
-
   def owned_until_moved_later?
     persisted? && will_save_change_to_owned_until? &&
       (owned_until.nil? || owned_until_was.nil? || owned_until > owned_until_was)
-  end
-
-  # The status and hold reason a newly paid order gets, read under the row lock (#record_payment). `draft_gid` is the
-  # draft the order was paid through, or nil.
-  def new_payment_status(draft_gid)
-    reason = unpayable_reason(draft_gid)
-    reason ? ['held', reason] : ['applied', nil]
-  end
-
-  # Why a newly paid order cannot be applied to the rental, or nil when it can.
-  def unpayable_reason(draft_gid)
-    return 'rental_cancelled' if cancelled?
-    return 'checkout_void' if voided_checkout?(draft_gid)
-    return 'renter_ineligible' unless renter_eligible?
-
-    # already active and already paid for: this one is a duplicate charge (a renewal goes through await_payment)
-    'already_paid' if already_paid?
   end
 
   # Inserts the payment row unless the order id is already recorded, with its entry in the payments ledger, in one
@@ -601,15 +545,6 @@ class LockerRental < ApplicationRecord
   def record_applied_payment(paid_at, draft_gid)
     stamp_paid_at(paid_at)
     record_checkout_paid(draft_gid)
-  end
-
-  # A held payment still says what happened to the money: the checkout of the draft the order names is paid (keeping
-  # its term). One paid through a voided checkout also has the rental forget that draft when it still stores it (the
-  # payment keeps its id), as the voided draft cleanup would. Reported once.
-  def record_held_payment(payment, draft_gid)
-    record_checkout_paid(draft_gid, term: nil) if draft_gid
-    forget_draft_order_id(draft_gid) if payment.checkout_void?
-    report_held_payment(payment)
   end
 
   def activate_and_notify(payment)
@@ -745,10 +680,10 @@ class LockerRental < ApplicationRecord
   end
 
   # The link of the open checkout's draft (a stored draft no record names is adopted first), or of a new one when it
-  # has none or Shopify no longer has it. None while a payment for the rental is held for staff (#holds_paid_payment?):
+  # has none or Shopify no longer has it. None while a payment for the rental is held for staff (#payment_held?):
   # the renter already paid, so no checkout is claimed or drafted, and the page says the payment is being processed.
   def open_checkout_link
-    if holds_paid_payment?
+    if payment_held?
       @checkout_state = :processing
       return nil
     end
@@ -774,20 +709,20 @@ class LockerRental < ApplicationRecord
   end
 
   # The open checkout's draft, served while the rental (read again under the lock) still awaits payment from an
-  # eligible renter.
+  # eligible renter. With no link to serve, a payment for the rental held meanwhile (the draft was refused under the
+  # lock) says the payment is being processed; anything else leaves the state as it is.
   def serve_open_checkout
     gid = open_checkout_draft_id
-    return no_open_checkout_link unless gid && await_payment? && renter_eligible?(lock: false)
+    return link_unless_gone(gid) if gid && await_payment? && renter_eligible?(lock: false)
 
-    link = served_link(gid)
-    link == :gone ? nil : link
+    @checkout_state = :processing if payment_held?
+    nil
   end
 
-  # No link to serve: a payment for the rental held meanwhile (the draft was refused under the lock) says the payment
-  # is being processed; anything else leaves the state as it is.
-  def no_open_checkout_link
-    @checkout_state = :processing if holds_paid_payment?
-    nil
+  # The draft's link, or nil when Shopify no longer has it.
+  def link_unless_gone(gid)
+    link = served_link(gid)
+    link == :gone ? nil : link
   end
 
   def report_checkout_failure(error, step)
@@ -797,7 +732,7 @@ class LockerRental < ApplicationRecord
   # Read under the row lock by #claim_checkout and #take_draft: a rental takes a new draft only while it awaits
   # payment from an eligible renter (a cancel or a deactivation that committed meanwhile refuses it) and no payment
   # for it is held for staff (one recorded meanwhile refuses it too).
-  def may_take_draft_order? = payable_by_renter? && !holds_paid_payment?
+  def may_take_draft_order? = payable_by_renter? && !payment_held?
 
   def payable_by_renter? = await_payment? && renter_eligible?
 
@@ -860,19 +795,6 @@ class LockerRental < ApplicationRecord
           handled: true, severity: :error, context: { locker_rental_id: id, shopify_order_id: payment.shopify_order_id }
         )
       end
-    end
-  end
-
-  # One report per held payment, after the outermost commit, ids only (no email, no name).
-  def report_held_payment(payment)
-    ActiveRecord.after_all_transactions_commit do
-      Rails.error.report(
-        LockerPayment::Held.new(
-          "locker payment #{payment.id} (rental #{id}, user #{rented_by_id}) is held: #{payment.hold_reason}"
-        ),
-        handled: true, severity: :error,
-        context: { locker_payment_id: payment.id, locker_rental_id: id, user_id: rented_by_id, hold_reason: payment.hold_reason }
-      )
     end
   end
 

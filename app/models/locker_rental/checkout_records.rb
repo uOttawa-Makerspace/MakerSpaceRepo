@@ -93,21 +93,23 @@ class LockerRental
     end
 
     # Marks a checkout paid; a removal still queued is settled as paid too (the draft became an order), and `term`
-    # replaces the checkout's own only when given.
+    # replaces the checkout's own only when given (not NULL).
     PAY_CHECKOUT_SQL = <<~SQL.squish
       status = 'paid', term = COALESCE(CAST(:term AS date), term), updated_at = :now,
       cleanup_status = CASE WHEN cleanup_status = 'pending' THEN 'paid' ELSE cleanup_status END
     SQL
 
-    # A payment was recorded through a draft of the rental. When the order named the draft (`paid_gid`), that draft's
-    # checkout is paid, whether it was open or had been voided (PaymentCheckout.payable_by_order), and never another's.
-    # When it named none, the open checkout of the draft the row stores now is paid (read again, so a stale instance
-    # cannot name another draft; the callers hold the row lock). An applied payment passes the term the rental now ends
-    # (the default); a held one passes nil and the checkout keeps its own.
-    def record_checkout_paid(paid_gid = nil, term: checkout_term)
-      checkouts = paid_gid ? checkout_records_of(paid_gid).payable_by_order : stored_draft_open_checkouts
-      checkouts.update_all([PAY_CHECKOUT_SQL, { term: term, now: Time.current }])
+    # A payment was applied to the rental: the checkout it was paid through is paid, for the term the rental now ends.
+    # When the order named the draft (`paid_gid`), that draft's checkout, whether it was open or had been voided, and
+    # never another's; when it named none, the open checkout of the draft the row stores now (read again, so a stale
+    # instance cannot name another draft; the callers hold the row lock).
+    def record_checkout_paid(paid_gid = nil)
+      pay_checkouts(paid_gid ? named_draft_checkouts(paid_gid) : stored_draft_open_checkouts, term: checkout_term)
     end
+
+    # A payment through the draft `gid` was recorded held: that draft's checkout is paid all the same (the money
+    # arrived), whether it was open or had been voided, and keeps its own term.
+    def record_held_checkout_paid(gid) = pay_checkouts(named_draft_checkouts(gid), term: nil)
 
     private
 
@@ -190,9 +192,14 @@ class LockerRental
 
     # Whether the draft `gid` (nil when the order named none) is that of a checkout of this rental that was voided, even
     # one paid since (its draft found paid by the cleanup).
-    def voided_checkout?(gid) = gid.present? && checkout_records_of(gid).voided.exists?
+    def voided_checkout?(gid) = gid.present? && checkout_records_of(gid).ever_voided.exists?
 
     # The open checkout of the draft the row stores now (none when it stores no draft).
+    # The checkouts of the draft `gid` a payment through it may mark paid (PaymentCheckout.payable_by_order).
+    def named_draft_checkouts(gid) = checkout_records_of(gid).payable_by_order
+
+    def pay_checkouts(checkouts, term:) = checkouts.update_all([PAY_CHECKOUT_SQL, { term: term, now: Time.current }])
+
     def stored_draft_open_checkouts
       gid = self.class.where(id: id).pick(:shopify_draft_order_id)
       gid ? checkout_records_of(gid).open : PaymentCheckout.none
