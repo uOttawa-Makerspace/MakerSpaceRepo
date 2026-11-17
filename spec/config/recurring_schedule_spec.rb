@@ -32,6 +32,14 @@ RSpec.describe "config/recurring.yml" do
     expect(Fugit.parse("every 5 minutes", multi: :fail)).to be_a(Fugit::Cron)
   end
 
+  it "discards failed jobs older than 30 days every night in production and staging" do
+    %w[production staging].each do |env|
+      expect(config.dig(env, "clear_solid_queue_failed_jobs"))
+        .to include("class" => "FailedJobCleanupJob", "schedule" => "every day at 3:45am")
+    end
+    expect(Fugit.parse("every day at 3:45am", multi: :fail)).to be_a(Fugit::Cron)
+  end
+
   it "holds the stale membership checkout expiry out of the schedule in every environment" do
     config.each_value do |tasks|
       next unless tasks.is_a?(Hash)

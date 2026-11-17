@@ -137,6 +137,8 @@ SolidQueue::FailedExecution.order(created_at: :desc).limit(5).pluck(:error)     
 
 The same data is in the `solid_queue_recurring_executions` and `solid_queue_failed_executions` tables, and the worker's logs (`docker compose -f docker-compose.production.yml logs worker`) show each job. Finished jobs are cleared out regularly, so check the recurring executions or the data a task writes (for example `PopularHour.maximum(:updated_at)`).
 
+Failed jobs are kept for 30 days. Every night at 3:45 `clear_solid_queue_failed_jobs` (`FailedJobCleanupJob`) discards the jobs whose failure is more than 30 days old, in batches of 500, the same way the discard button of the queue dashboard does (the job row and its failed execution are deleted). It logs one line per job class in the worker's log, for example `[FailedJobCleanupJob] Removed 3 CardTapJob failed more than 30 days ago`, and logs nothing when there was nothing to remove. Failures younger than 30 days stay in the dashboard to be retried or discarded, and a second run removes nothing. To keep an old failure for longer, retry it or copy its row (`SolidQueue::FailedExecution.find_by(job_id: id).attributes` with `SolidQueue::Job.find(id).attributes`) before the night it turns 30 days old.
+
 ### Deploy step: remove the moved tasks from the host crontab
 
 The host crontab still has `docker compose exec -T web` lines for these tasks (the containers have no cron of their own). They have not taken effect since 2026-08-31; `/var/www/makerrepo/log/cron_log.log` shows why. In the same deploy, remove the lines for the moved tasks (`crontab -e`) rather than fixing them: after this ships they run in the `worker` container, and a crontab line that starts working would run the task a second time (the CDEL report mailed twice, the popular hours counted twice).
@@ -367,6 +369,10 @@ Not covered: cash orders that staff fulfilled without marking them paid (the inb
 It writes nothing: the database is read with writes refused, and Shopify only gets the order listing query, about ten orders a page, waiting between pages as long as Shopify's query cost answer says. It stops with an error if Shopify answers with errors or says more pages follow without a cursor. Running it twice prints the same report for the same data.
 
 Shopify lists orders older than 60 days only to an app with the `read_all_orders` scope; without it the audit sees the last 60 days only, which the printed date range shows. The lines are input for an owner decision; the task corrects nothing.
+
+### Queue dashboard
+
+The queue dashboard (Mission Control Jobs, `/solid_queue`) is part of the admin area: it opens for a signed-in admin, linked as "Background jobs" in the admin area menu. Its controllers inherit `AdminAreaController` (`config.mission_control.jobs.base_controller_class` in `config/application.rb`), so a guest is sent to sign in and back, and staff and other users are sent to the home page. Its own HTTP basic password is turned off in every environment (`http_basic_auth_enabled = false`), so the `mission_control` entries `http_basic_auth_user` and `http_basic_auth_password` in the credentials are no longer read; they can be removed from each environment's credentials later.
 
 ### Failed and overdue job alerts
 

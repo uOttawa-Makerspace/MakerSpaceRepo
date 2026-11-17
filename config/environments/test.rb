@@ -86,6 +86,10 @@ Rails.application.configure do
   #Environment attempts to connect to a database and fails otherwise
   config.solid_queue.connects_to = nil
 
+  # The queue dashboard (/solid_queue) reads Solid Queue's own tables whatever adapter runs the jobs. Specs that open
+  # it build those tables in the example's transaction (db/queue_schema.rb).
+  config.mission_control.jobs.adapters = [:solid_queue]
+
   # This makes creating users and signing in (Auth) nearly instant.
   ActiveModel::SecurePassword.min_cost = true
 

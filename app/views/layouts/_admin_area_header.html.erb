@@ -34,6 +34,12 @@
           <%= link_to t('admin.reports'), admin_report_generator_index_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
         </li>
 
+        <% if current_user.admin? %>
+          <li class="nav-item">
+            <%= link_to t('admin.background_jobs'), mission_control_jobs_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
+          </li>
+        <% end %>
+
         <li class="nav-item dropdown">
           <a class="nav-link dropdown-toggle px-xl-1 px-xxl-2 text-nowrap" href="#" id="navbarDropdownPowerBI" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
             PowerBI

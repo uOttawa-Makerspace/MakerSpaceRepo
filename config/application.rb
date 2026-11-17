@@ -57,6 +57,12 @@ module MakerSpaceRepo
     config.solid_queue.connects_to = { database: { writing: :queue } }
     config.solid_queue.logger = ActiveSupport::Logger.new(STDOUT)
 
+    # The queue dashboard (Mission Control Jobs, /solid_queue) is part of the admin area: its controllers inherit
+    # AdminAreaController, so only a signed-in admin gets in. Its own HTTP basic password is off in every
+    # environment (the mission_control credentials are no longer read).
+    config.mission_control.jobs.base_controller_class = "AdminAreaController"
+    config.mission_control.jobs.http_basic_auth_enabled = false
+
     # The default locale is :en and all translations from config/locales/*.rb,yml are auto loaded.
     # config.i18n.load_path += Dir[Rails.root.join('my', 'locales', '*.{rb,yml}').to_s]
     # config.i18n.default_locale = :de
