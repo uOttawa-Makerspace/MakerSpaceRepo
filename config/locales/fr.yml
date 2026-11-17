@@ -443,8 +443,23 @@ fr:
       redirecting: "Redirection en cours\u2026"
       redirect: "Cliquez ici si vous n'êtes pas redirigé d'ici 5 secondes"
   settings:
+    layout:
+      title: "Paramètres | MakerRepo"
+      name: "Paramètres"
+      edit_settings: "Modifier les paramètres"
+      view_public_profile: "Voir le profil public"
     admin:
       title: "Paramètres du compte"
+      change_password: "Changer le mot de passe"
+      current_password: "Mot de passe actuel"
+      new_password: "Nouveau mot de passe"
+      confirm_password: "Confirmer"
+      update_password: "Mettre à jour le mot de passe"
+      change_email: "Changer l'adresse courriel"
+      new_email: "Nouvelle adresse courriel"
+      confirm_email: "Confirmer l'adresse courriel"
+      email_placeholder: "nom@example.com"
+      update_email: "Mettre à jour l'adresse courriel"
     profile:
       title: "Modifier mon profil"
       public_information: "Informations publiques"

@@ -9,8 +9,8 @@ function ignoreAbort(error) {
 
 // The chat box of a job order page. While the box is on the page it reloads
 // the messages every minute; a sent message disables the send button until
-// the server answers, then clears the field and reloads the messages. The
-// reload stops when the box leaves the page.
+// the server answers, then reloads the messages and, when the server took the
+// message, clears the field. The reload stops when the box leaves the page.
 export default class extends Controller {
   static targets = ["messages", "form", "send"];
   static values = { url: String, interval: { type: Number, default: 60000 } };
@@ -33,10 +33,12 @@ export default class extends Controller {
     /** @type {any} */ (this).sendTarget.disabled = true;
   }
 
-  sent() {
+  // A refused message stays in the field, so it can be sent again.
+  /** @param {CustomEvent} event */
+  sent(event) {
     const { sendTarget, formTarget } = /** @type {any} */ (this);
     sendTarget.disabled = false;
-    formTarget.reset();
+    if (event.detail.success) formTarget.reset();
     this.refresh();
   }
 

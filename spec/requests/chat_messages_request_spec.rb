@@ -257,10 +257,10 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
 
       post chat_messages_path(locale: "fr"), params: { chat_message: { message: "", job_order_id: order.id } }
 
-      expect(flash[:error]).to start_with("Impossible d'envoyer le message :")
+      expect(CGI.unescapeHTML(response.body)).to include("Impossible d'envoyer le message :")
     end
 
-    it "204s with a failure flash for an empty message body" do
+    it "refuses an empty message body with 422 and shows why in the flash area" do
       order = active_order!
       session_login!(owner)
 
@@ -268,9 +268,11 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
         post chat_messages_path, params: { chat_message: { message: "", job_order_id: order.id } }
       end.not_to change { ChatMessage.count }
 
-      expect(response).to have_http_status(:no_content)
-      expect(response.body).to be_blank
-      expect(flash[:error]).to start_with("Failed to send message")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      stream = Capybara.string(response.body)
+      expect(stream).to have_css('turbo-stream[action="update"][target="flash"]', visible: :all)
+      expect(response.body).to include("Failed to send message")
     end
 
     # an unknown or deleted order gets a 404 and no flash
