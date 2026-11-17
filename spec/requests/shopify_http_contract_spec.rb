@@ -207,9 +207,9 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request 
       expect(sent(seen)).to eq([["04b93391e577b44fbe056f17d4cdefbfc274e9e6cbe7e910dd9b27ad4e4bd707", nil]])
     end
 
-    it "reads the homepage collections from the makerspace store with the access token only" do
+    it "reads the homepage collections from the configured store with its shop_name and access token only" do
       seen = []
-      stub_request(:post, "https://uottawa-makerspace.myshopify.com/admin/api/2026-10/graphql.json")
+      stub_request(:post, shopify_graphql_url)
         .with { |req| seen << { body: JSON.parse(req.body), token: req.headers["X-Shopify-Access-Token"] } }
         .to_return(status: 200, headers: ShopifyHttpHelpers::JSON_HEADERS, body: { data: { collections: { nodes: [
                      { id: "gid://shopify/Collection/1", handle: "kits", title: "Kits", image: { url: "https://cdn.example.test/k.png" } }
@@ -222,7 +222,7 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request 
     end
 
     it "shows no homepage collections when the store answers with anything but 200" do
-      stub_request(:post, "https://uottawa-makerspace.myshopify.com/admin/api/2026-10/graphql.json")
+      stub_request(:post, shopify_graphql_url)
         .to_return(status: 202, headers: ShopifyHttpHelpers::JSON_HEADERS, body: { data: { collections: { nodes: [{ title: "Kits" }] } } }.to_json)
       expect(StaticPagesController.new.send(:home_makerstore_links)).to eq([])
     end
@@ -305,11 +305,11 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request 
     expect(callers).to eq(["app/models/payments/shopify_adapter.rb"])
   end
 
-  # The homepage makerstore query is the one deliberate exception: it uses the hard-coded store and
-  # only the access token (original behaviour), priming the Context through ensure_setup!, whose result it ignores.
-  it "the homepage makerstore query uses its own hard-coded-shop session and only primes via ensure_setup!" do
+  # The homepage makerstore query is the one deliberate exception: it builds its own session from only the
+  # configured shop_name and access token, priming the Context through ensure_setup!, whose result it ignores.
+  it "the homepage makerstore query uses its own configured-shop session and only primes via ensure_setup!" do
     src = File.read(Rails.root.join("app/models/payments/shopify_catalog.rb"))
-    expect(src).to include("uottawa-makerspace.myshopify.com")
+    expect(src).not_to include("uottawa-makerspace")
     expect(src).to include("ShopifyContext.ensure_setup!")
     expect(src).not_to include("start_session!")
   end

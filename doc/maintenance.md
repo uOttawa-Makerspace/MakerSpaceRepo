@@ -378,6 +378,12 @@ Order:
 
 To go back, set the old value again and restart.
 
+### Shopify store per environment
+
+Only production and staging may contact the production Shopify store (staging shares it until it has a store of its own). Every Shopify request is built by `Payments::ShopifyAdapter.admin_client`, which in any other environment (development, test) refuses the production store before it builds a client and raises `ShopifyContext::ProductionShopRefused` (a `ShopifyContext::NotConfigured`), so no request leaves the process. The production store's name is `ShopifyContext::PRODUCTION_SHOP`, and the environments that may reach it are `ShopifyContext::PRODUCTION_SHOP_ENVS` (production and staging). The homepage collections are read from the store that `credentials.<env>.shopify.shop_name` names, so they follow the same rule.
+
+An environment whose credentials name the production store (`shopify.shop_name`) therefore fails every Shopify call with that error: checkouts, draft sweeps and checks report it, and the homepage shows no store collections. To work with Shopify in development, point `credentials.<env>.shopify` at a development store (`bin/rails credentials:edit`: its own `shop_name`, `password`, `api_key`, `api_version` and `webhook`), or remove the `shopify` section, in which case every call fails with `NotConfigured` and nothing is sent. Specs never read these credentials: they use a fake shop and stub Shopify with WebMock.
+
 ### Deploy step: WebP picture variants
 
 Pages show uploaded photos and avatars through Active Storage variants (`app/models/image_variants.rb`), saved as WebP; an animated GIF keeps its frames. JPEG, PNG, WebP and GIF uploads are resized; any other type is served as uploaded. The uploads themselves are not changed.
