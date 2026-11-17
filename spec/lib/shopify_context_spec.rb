@@ -311,7 +311,7 @@ RSpec.describe ShopifyContext, :shopify_context do
     end
 
     it "is what the Admin client builder delegates to" do
-      sentinel = Object.new
+      sentinel = instance_double(ShopifyAPI::Auth::Session, shop: "fake-shop.myshopify.com")
       allow(described_class).to receive(:start_session!).and_return(sentinel)
       allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new)
       allow(ShopifyAPI::Context).to receive(:active_session).and_return(sentinel)

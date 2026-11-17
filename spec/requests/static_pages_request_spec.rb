@@ -198,27 +198,35 @@ RSpec.describe "Static pages", type: :request do
         expect(controller_links).to eq([])
       end
 
-      # REGRESSION guard: the homepage always queried the hard-coded store, needing only the access token.
-      describe "store host and credentials (as before the ShopifyContext refactor)" do
-        let(:makerspace_url) { %r{\Ahttps://uottawa-makerspace\.myshopify\.com/admin/api/} }
+      # The homepage queries the configured store with only its shop_name and access token.
+      describe "store host and credentials" do
+        let(:makerspace_url) { %r{\Ahttps://fake-shop\.myshopify\.com/admin/api/} }
 
         def stub_makerspace
           stub_request(:post, makerspace_url).with(body: /collections\(first: 8\)/)
                                              .to_return(status: 200, body: shopify_body([node]), headers: { "Content-Type" => "application/json" })
         end
 
-        def stub_only_access_token!(token)
+        def stub_only_access_token!(token, shop_name: "fake-shop")
           creds = Rails.application.credentials
-          allow(creds).to receive(:dig).with(:test, :shopify).and_return({ password: token })
-          allow(creds).to receive(:[]).with(:test).and_return({ shopify: { password: token } })
+          allow(creds).to receive(:dig).with(:test, :shopify).and_return({ shop_name: shop_name, password: token }.compact)
+          allow(creds).to receive(:[]).with(:test).and_return({ shopify: { shop_name: shop_name, password: token }.compact })
         end
 
-        it "queries uottawa-makerspace.myshopify.com whatever credentials shop_name says" do
+        it "queries the store credentials shop_name names, never the production store" do
           stub = stub_makerspace
           get root_path
           expect(stub).to have_been_requested
           expect(controller_links.size).to eq(1)
-          expect(a_request(:post, /fake-shop/)).not_to have_been_made
+          expect(a_request(:post, /uottawa-makerspace/)).not_to have_been_made
+        end
+
+        it "returns no links without calling Shopify when there is no shop_name" do
+          stub_only_access_token!("shpat_only_token", shop_name: nil)
+          get root_path
+          expect(response).to have_http_status(:ok)
+          expect(controller_links).to eq([])
+          expect(a_request(:post, /myshopify/)).not_to have_been_made
         end
 
         it "coerces an all-digit (Integer) access token to a String instead of letting sorbet raise" do
@@ -245,7 +253,7 @@ RSpec.describe "Static pages", type: :request do
           expect(logged.join("\n")).not_to include(digits.to_s)
         end
 
-        it "works with only the access token present (no shop_name, api_key or api_version)" do
+        it "works with only the shop_name and access token present (no api_key or api_version)" do
           stub_only_access_token!("shpat_only_token")
           allow(Rails.logger).to receive(:warn)
           stub = stub_makerspace

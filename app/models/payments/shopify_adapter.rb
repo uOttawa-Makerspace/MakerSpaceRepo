@@ -51,12 +51,14 @@ module Payments
     end
 
     # THE Admin GraphQL client builder. Without a session it starts the configured one; a caller that needs another
-    # store or token passes its own session.
+    # store or token passes its own session. Outside production it refuses the production store
+    # (ShopifyContext.refuse_production_shop!), so no request reaches it.
     def self.admin_client(session: nil)
       unless session
         ShopifyContext.start_session!
         session = ShopifyAPI::Context.active_session
       end
+      ShopifyContext.refuse_production_shop!(session.shop)
       ShopifyAPI::Clients::Graphql::Admin.new(session: session)
     end
 
