@@ -57,25 +57,22 @@ RSpec.describe "JobTasks gaps", type: :request do
       expect(service.name).to eq("Exotic filament")
       expect(service.user_created).to be(true)
       expect(service.job_service_group_id).to eq(group.id)
-      # the HABTM join row to the order is NEVER written (only the service is saved)
+      expect(service.job_order_id).to eq(order.id)
+      # the legacy join table to the order is not written
       expect(order.job_services).to be_empty
       expect(task.reload.job_service).to eq(service)
       expect(response).to redirect_to(wizard(order, task, 3))
     end
 
-    # the review (and the code's find_or_initialize_by) suggest ONE
-    # custom service per (order, group) shared and renamed across tasks. In fact
-    # the HABTM join is never persisted, so the lookup never finds the earlier
-    # service: every submit creates a NEW user_created service, tasks keep their
-    # own, and repeated submits orphan the previous ones.
-    it "creates a separate custom service per submit instead of reusing one per order and group" do
+    # each task has its own custom service; a resubmit renames the task's own service in place
+    it "keeps one custom service per task and renames it on a resubmit" do
       second = order.job_tasks.create!(title: "Task #2", job_type: print_type)
       patch_custom(task, "First name")
       patch_custom(second, "Second name")
       patch_custom(second, "Second name again")
 
       expect(JobService.where(user_created: true).pluck(:name))
-        .to match_array(["First name", "Second name", "Second name again"])
+        .to match_array(["First name", "Second name again"])
       expect(task.reload.job_service.name).to eq("First name")
       expect(second.reload.job_service.name).to eq("Second name again")
     end

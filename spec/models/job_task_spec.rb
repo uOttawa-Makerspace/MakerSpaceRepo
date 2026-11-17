@@ -170,4 +170,31 @@ RSpec.describe JobTask, type: :model do
       expect(task.custom_service_in(group)).to be_nil
     end
   end
+
+  describe "#renamable_custom_service_in" do
+    let(:job_type) { JobType.find_or_create_by!(name: "3D Print") { |t| t.description = "Submit a file to be 3D Printed" } }
+    let(:group) { create(:job_service_group, job_type: job_type, name: "Other", text_field: :true) }
+    let(:order) { create(:job_order) }
+    let(:custom) { create(:job_service, job_service_group: group, user_created: true) }
+    let(:task) { order.job_tasks.create!(title: "Task #1", job_type: job_type) }
+
+    before { task.update_columns(job_service_id: custom.id) }
+
+    it "is the task's custom service in the group when no other task uses it" do
+      expect(task.renamable_custom_service_in(group.id)).to eq(custom)
+      expect(task.renamable_custom_service_in(create(:job_service_group, job_type: job_type, name: "PLA").id)).to be_nil
+    end
+
+    it "is nil when another task uses the service" do
+      order.job_tasks.create!(title: "Task #2", job_type: job_type).update_columns(job_service_id: custom.id)
+      expect(task.reload.renamable_custom_service_in(group.id)).to be_nil
+    end
+
+    it "is nil for a listed service or no service" do
+      task.update_columns(job_service_id: create(:job_service, job_service_group: group).id)
+      expect(task.reload.renamable_custom_service_in(group.id)).to be_nil
+      task.update_columns(job_service_id: nil)
+      expect(task.reload.renamable_custom_service_in(group.id)).to be_nil
+    end
+  end
 end

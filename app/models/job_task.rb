@@ -116,6 +116,15 @@ class JobTask < ApplicationRecord
     job_service if job_service&.user_created? && job_service.job_service_group_id == service_group.id
   end
 
+  # The task's custom (user-created) service when it is in the group with service_group_id and no other task uses it,
+  # else nil. The wizard renames that service in place instead of making a new one.
+  def renamable_custom_service_in(service_group_id)
+    service = job_service
+    return unless service&.user_created? && service.job_service_group_id == service_group_id
+
+    service unless JobTask.where(job_service_id: service.id).where.not(id: id).exists?
+  end
+
   private
 
   # The blob ids of the task's user files and of its staff files, each sorted.
