@@ -501,6 +501,14 @@ describe("submit", () => {
     expect(hide.defaultPrevented).toBe(false);
   });
 
+  it("clears the ready mark when the window is closed without a request", async () => {
+    await load();
+    const modal = $("eventModal");
+    fire(modal, "shown.bs.modal");
+    fire(modal, "hidden.bs.modal");
+    expect(modal.dataset.shown).toBeUndefined();
+  });
+
   it("marks the event window ready once shown and clears it on a confirmed close", async () => {
     await load();
     const modal = $("eventModal");
