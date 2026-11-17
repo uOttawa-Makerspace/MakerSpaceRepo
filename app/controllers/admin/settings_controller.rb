@@ -96,8 +96,9 @@ class Admin::SettingsController < AdminAreaController
       flash[:alert] = I18n.t("admin_pages.settings.flash.invalid_equipment")
     else
       @equip_option = EquipmentOption.new(equip_params)
-      @equip_option.save
-      flash[:notice] = I18n.t("admin_pages.settings.flash.equipment_added")
+      flash_write(@equip_option, "settings.equipment_not_added", I18n.t("admin_pages.settings.flash.equipment_added")) do
+        @equip_option.save
+      end
     end
     redirect_to admin_settings_path
   end
@@ -108,8 +109,9 @@ class Admin::SettingsController < AdminAreaController
     elsif (option = EquipmentOption.find_by(id: params[:rename_equipment])).nil?
       flash[:alert] = I18n.t("admin_pages.settings.flash.select_equipment")
     else
-      option.update(name: equip_params[:name])
-      flash[:notice] = I18n.t("admin_pages.settings.flash.equipment_renamed")
+      flash_write(option, "settings.equipment_not_renamed", I18n.t("admin_pages.settings.flash.equipment_renamed")) do
+        option.update(name: equip_params[:name])
+      end
     end
     redirect_to admin_settings_path
   end
