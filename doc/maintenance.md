@@ -364,6 +364,10 @@ It writes nothing: the database is read with writes refused, and Shopify only ge
 
 Shopify lists orders older than 60 days only to an app with the `read_all_orders` scope; without it the audit sees the last 60 days only, which the printed date range shows. The lines are input for an owner decision; the task corrects nothing.
 
+### Queue dashboard
+
+The queue dashboard (Mission Control Jobs, `/solid_queue`) is part of the admin area: it opens for a signed-in admin, linked as "Background jobs" in the admin area menu. Its controllers inherit `AdminAreaController` (`config.mission_control.jobs.base_controller_class` in `config/application.rb`), so a guest is sent to sign in and back, and staff and other users are sent to the home page. Its own HTTP basic password is turned off in every environment (`http_basic_auth_enabled = false`), so the `mission_control` entries `http_basic_auth_user` and `http_basic_auth_password` in the credentials are no longer read; they can be removed from each environment's credentials later.
+
 ### Failed and overdue job alerts
 
 The `job_alerts` task (`JobAlertJob`, every 5 minutes, production and staging) mails the maintenance address (the one set on the printer issues page, `Setting.maintenance_email`) when a background job needs attention. It reports, once each:
