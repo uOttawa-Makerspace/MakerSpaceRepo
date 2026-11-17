@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_16_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -176,7 +176,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.integer "cc"
     t.integer "claim_token_generation", default: 0, null: false
     t.datetime "created_at", precision: nil, null: false
-    t.integer "discount_code_id"
     t.boolean "legacy_duplicate", default: false, null: false
     t.boolean "linked", default: true
     t.integer "order_id"
@@ -185,7 +184,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
     t.integer "volunteer_task_id"
-    t.index ["discount_code_id"], name: "index_cc_moneys_on_discount_code_id"
     t.index ["order_id"], name: "index_cc_moneys_on_order_id"
     t.index ["proficient_project_id"], name: "index_cc_moneys_on_proficient_project_id"
     t.index ["user_id", "volunteer_task_id"], name: "index_cc_moneys_on_user_and_task_award", unique: true, where: "((volunteer_task_id IS NOT NULL) AND (NOT legacy_duplicate))"
@@ -293,18 +291,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.index "(true)", name: "index_design_days_single_row", unique: true
   end
 
-  create_table "discount_codes", id: :serial, force: :cascade do |t|
-    t.string "code"
-    t.datetime "created_at", precision: nil, null: false
-    t.integer "price_rule_id"
-    t.string "shopify_discount_code_id"
-    t.datetime "updated_at", precision: nil, null: false
-    t.integer "usage_count"
-    t.integer "user_id"
-    t.index ["price_rule_id"], name: "index_discount_codes_on_price_rule_id"
-    t.index ["user_id"], name: "index_discount_codes_on_user_id"
-  end
-
   create_table "drop_off_locations", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "name"
@@ -402,18 +388,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.datetime "updated_at", null: false
   end
 
-  create_table "friendly_id_slugs", id: :serial, force: :cascade do |t|
-    t.datetime "created_at", precision: nil
-    t.string "scope"
-    t.string "slug", null: false
-    t.integer "sluggable_id", null: false
-    t.string "sluggable_type", limit: 50
-    t.index ["slug", "sluggable_type", "scope"], name: "index_friendly_id_slugs_on_slug_and_sluggable_type_and_scope", unique: true
-    t.index ["slug", "sluggable_type"], name: "index_friendly_id_slugs_on_slug_and_sluggable_type"
-    t.index ["sluggable_id"], name: "index_friendly_id_slugs_on_sluggable_id"
-    t.index ["sluggable_type"], name: "index_friendly_id_slugs_on_sluggable_type"
-  end
-
   create_table "google_calendar_channels", force: :cascade do |t|
     t.string "channel_id", null: false
     t.datetime "created_at", null: false
@@ -482,53 +456,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.datetime "updated_at", null: false
   end
 
-  create_table "job_order_options", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.bigint "job_option_id", null: false
-    t.bigint "job_order_id", null: false
-    t.datetime "updated_at", null: false
-    t.index ["job_option_id"], name: "index_job_order_options_on_job_option_id"
-    t.index ["job_order_id"], name: "index_job_order_options_on_job_order_id"
-  end
-
-  create_table "job_order_quote_options", force: :cascade do |t|
-    t.integer "amount", null: false
-    t.datetime "created_at", null: false
-    t.bigint "job_option_id", null: false
-    t.bigint "job_order_quote_id"
-    t.datetime "updated_at", null: false
-    t.index ["job_option_id"], name: "index_job_order_quote_options_on_job_option_id"
-    t.index ["job_order_quote_id"], name: "index_job_order_quote_options_on_job_order_quote_id"
-  end
-
-  create_table "job_order_quote_services", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.bigint "job_order_quote_id"
-    t.bigint "job_service_id", null: false
-    t.decimal "per_unit", precision: 10, scale: 2, null: false
-    t.decimal "quantity", precision: 10, scale: 2, null: false
-    t.datetime "updated_at", null: false
-    t.index ["job_order_quote_id"], name: "index_job_order_quote_services_on_job_order_quote_id"
-    t.index ["job_service_id"], name: "index_job_order_quote_services_on_job_service_id"
-  end
-
-  create_table "job_order_quote_type_extras", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.bigint "job_order_quote_id"
-    t.bigint "job_type_extra_id"
-    t.decimal "price", precision: 10, scale: 2
-    t.datetime "updated_at", null: false
-    t.index ["job_order_quote_id"], name: "index_job_order_quote_type_extras_on_job_order_quote_id"
-    t.index ["job_type_extra_id"], name: "index_job_order_quote_type_extras_on_job_type_extra_id"
-  end
-
-  create_table "job_order_quotes", force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.decimal "service_fee", precision: 10, scale: 2, null: false
-    t.string "stripe_transaction_id"
-    t.datetime "updated_at", null: false
-  end
-
   create_table "job_order_statuses", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "job_order_id"
@@ -564,13 +491,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.index ["user_id"], name: "index_job_orders_on_user_id"
   end
 
-  create_table "job_orders_services", id: false, force: :cascade do |t|
-    t.bigint "job_order_id", null: false
-    t.bigint "job_service_id", null: false
-    t.index ["job_order_id"], name: "index_job_orders_services_on_job_order_id"
-    t.index ["job_service_id"], name: "index_job_orders_services_on_job_service_id"
-  end
-
   create_table "job_quote_line_items", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "description", null: false
@@ -578,6 +498,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.decimal "price", precision: 10, scale: 2
     t.datetime "updated_at", null: false
     t.index ["job_order_id"], name: "index_job_quote_line_items_on_job_order_id"
+  end
+
+  create_table "job_orders_services", id: false, force: :cascade do |t|
+    t.bigint "job_order_id", null: false
+    t.bigint "job_service_id", null: false
+    t.index ["job_order_id"], name: "index_job_orders_services_on_job_order_id"
+    t.index ["job_service_id"], name: "index_job_orders_services_on_job_service_id"
   end
 
   create_table "job_service_groups", force: :cascade do |t|
@@ -1136,59 +1063,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.index ["space_id"], name: "index_popular_hours_on_space_id"
   end
 
-  create_table "price_rules", id: :serial, force: :cascade do |t|
-    t.integer "cc"
-    t.datetime "created_at", precision: nil, null: false
-    t.datetime "expired_at", precision: nil
-    t.string "shopify_price_rule_id"
-    t.string "title"
-    t.datetime "updated_at", precision: nil, null: false
-    t.integer "usage_limit"
-    t.integer "value"
-  end
-
-  create_table "print_orders", id: :serial, force: :cascade do |t|
-    t.boolean "approved"
-    t.boolean "clean_part"
-    t.text "comments"
-    t.string "comments_box"
-    t.string "comments_for_staff"
-    t.datetime "created_at", precision: nil, null: false
-    t.boolean "expedited"
-    t.string "file_content_type"
-    t.string "file_file_name"
-    t.integer "file_file_size"
-    t.datetime "file_updated_at", precision: nil
-    t.string "final_file_content_type"
-    t.string "final_file_file_name"
-    t.integer "final_file_file_size"
-    t.datetime "final_file_updated_at", precision: nil
-    t.float "grams"
-    t.float "grams_carbonfiber", default: 0.0
-    t.float "grams_fiberglass", default: 0.0
-    t.float "hours"
-    t.text "material"
-    t.float "material_cost"
-    t.integer "order_type", default: 0
-    t.boolean "payed"
-    t.boolean "picked_up"
-    t.float "price_per_gram"
-    t.float "price_per_gram_carbonfiber", default: 0.0
-    t.float "price_per_gram_fiberglass", default: 0.0
-    t.float "price_per_hour"
-    t.boolean "printed"
-    t.float "quote"
-    t.float "service_charge"
-    t.boolean "sst"
-    t.text "staff_comments"
-    t.integer "staff_id"
-    t.datetime "timestamp_approved", precision: nil
-    t.datetime "timestamp_printed", precision: nil
-    t.datetime "updated_at", precision: nil, null: false
-    t.boolean "user_approval"
-    t.integer "user_id"
-  end
-
   create_table "printer_issues", force: :cascade do |t|
     t.boolean "active", default: true, null: false
     t.datetime "created_at", null: false
@@ -1274,13 +1148,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
     t.index ["drop_off_location_id"], name: "index_proficient_projects_on_drop_off_location_id"
     t.index ["training_id"], name: "index_proficient_projects_on_training_id"
     t.check_constraint "cc >= 0", name: "proficient_projects_cc_non_negative"
-  end
-
-  create_table "proficient_projects_users", id: false, force: :cascade do |t|
-    t.integer "proficient_project_id", null: false
-    t.integer "user_id", null: false
-    t.index ["proficient_project_id"], name: "index_proficient_projects_users_on_proficient_project_id"
-    t.index ["user_id"], name: "index_proficient_projects_users_on_user_id"
   end
 
   create_table "programs", id: :serial, force: :cascade do |t|
@@ -2029,7 +1896,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
   add_foreign_key "cc_money_claim_email_resends", "users", column: "admin_id", on_delete: :restrict
   add_foreign_key "cc_money_email_corrections", "cc_moneys", on_delete: :restrict
   add_foreign_key "cc_money_email_corrections", "users", column: "admin_id", on_delete: :restrict
-  add_foreign_key "cc_moneys", "discount_codes"
   add_foreign_key "cc_moneys", "orders"
   add_foreign_key "cc_moneys", "proficient_projects"
   add_foreign_key "cc_moneys", "users"
@@ -2044,8 +1910,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
   add_foreign_key "contact_infos", "spaces"
   add_foreign_key "coupon_codes", "users"
   add_foreign_key "design_day_schedules", "design_days"
-  add_foreign_key "discount_codes", "price_rules"
-  add_foreign_key "discount_codes", "users"
   add_foreign_key "equipment", "repositories"
   add_foreign_key "event_assignments", "events"
   add_foreign_key "event_assignments", "users"
@@ -2064,18 +1928,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
   add_foreign_key "helps", "users", on_delete: :nullify
   add_foreign_key "job_options_types", "job_options"
   add_foreign_key "job_options_types", "job_types"
-  add_foreign_key "job_order_options", "job_options"
-  add_foreign_key "job_order_options", "job_orders"
-  add_foreign_key "job_order_quote_options", "job_options"
-  add_foreign_key "job_order_quote_options", "job_order_quotes"
-  add_foreign_key "job_order_quote_services", "job_order_quotes"
-  add_foreign_key "job_order_quote_services", "job_services"
-  add_foreign_key "job_order_quote_type_extras", "job_order_quotes"
-  add_foreign_key "job_order_quote_type_extras", "job_type_extras"
   add_foreign_key "job_order_statuses", "job_orders"
   add_foreign_key "job_order_statuses", "job_statuses"
   add_foreign_key "job_order_statuses", "users"
-  add_foreign_key "job_orders", "job_order_quotes"
   add_foreign_key "job_orders", "job_service_groups"
   add_foreign_key "job_orders", "job_types"
   add_foreign_key "job_orders", "users"
@@ -2148,8 +2003,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_100000) do
   add_foreign_key "proficient_project_sessions", "users"
   add_foreign_key "proficient_projects", "drop_off_locations"
   add_foreign_key "proficient_projects", "trainings"
-  add_foreign_key "proficient_projects_users", "proficient_projects"
-  add_foreign_key "proficient_projects_users", "users"
   add_foreign_key "programs", "users"
   add_foreign_key "project_joins", "project_proposals"
   add_foreign_key "project_joins", "users"

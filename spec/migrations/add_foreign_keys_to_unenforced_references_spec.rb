@@ -51,6 +51,11 @@ RSpec.describe AddForeignKeysToUnenforcedReferences do
 end
 
 RSpec.describe AddIndexesToForeignKeyColumns do
+  include LegacyArchivedTables
+
+  # Some of those columns are on tables that later moved to the archive schema.
+  before { create_legacy_archived_tables! }
+
   it "leaves every foreign key column of the next migration with an index that leads with it" do
     AddForeignKeysToUnenforcedReferences::REFERENCES.each do |table, _parent, column, _on_delete|
       leading = ActiveRecord::Base.connection.indexes(table).map { |i| Array(i.columns).first }

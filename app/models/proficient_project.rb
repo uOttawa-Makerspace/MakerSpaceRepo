@@ -3,7 +3,6 @@ require "uri"
 
 class ProficientProject < ApplicationRecord
   include Filterable
-  has_and_belongs_to_many :users
   # Each session holds the certification it awarded, so a project with sessions cannot be deleted.
   has_many :proficient_project_sessions, dependent: :restrict_with_error
   belongs_to :training, optional: true

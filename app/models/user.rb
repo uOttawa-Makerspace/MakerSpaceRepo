@@ -144,11 +144,8 @@ class User < ApplicationRecord
   has_many :questions
   has_many :exams
   has_many :exam_responses, through: :exams
-  has_many :print_orders
   has_many :volunteer_task_requests
   has_many :cc_moneys, dependent: :destroy
-  # Cleanup only: legacy discount_codes rows (feature removed) have a FK to users.
-  has_many :discount_codes, dependent: :destroy
   has_many :programs, dependent: :destroy
   has_many :orders, dependent: :destroy
   has_many :order_items, through: :orders
@@ -187,7 +184,6 @@ class User < ApplicationRecord
   has_many :memberships, dependent: :destroy
   
   has_and_belongs_to_many :repositories
-  has_and_belongs_to_many :proficient_projects
   # Cleanup only: removes shifts_users join rows on destroy (Shift is retired).
   has_and_belongs_to_many :shifts
   

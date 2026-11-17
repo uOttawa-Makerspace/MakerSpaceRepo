@@ -317,6 +317,24 @@ Removing voided locker drafts: when a rental starts a new term, last term's open
 
 The records check also reports `stale_claim` (an open checkout claimed more than a day ago that still has no draft) and `paid_draft_without_checkout` (an applied locker payment whose stored Shopify order names a draft the rental has no checkout record of, so no checkout was marked paid by it; seen only while the order's payload is kept).
 
+### Deploy step: archived legacy tables
+
+Migration `20261116200000` (`ArchiveUnusedLegacyTables`) moves the tables nothing reads any more into a Postgres schema named `archive`, with their rows, indexes, sequences and constraints: `discount_codes`, `price_rules`, `friendly_id_slugs`, `proficient_projects_users`, `job_order_options`, `job_order_quotes`, `job_order_quote_services`, `job_order_quote_options`, `job_order_quote_type_extras` and `print_orders`. It also removes `cc_moneys.discount_code_id` after copying its values to `archive.cc_money_discount_codes`. No file attachment row is changed. The migration bounds its lock waits (`SET LOCAL lock_timeout = '5s'`): if a live table stays locked longer, it fails and rolls back whole, and the next boot tries again. Foreign keys between an archived table and a live one are dropped and recorded in `archive.dropped_foreign_keys`. `web` runs it on boot; no manual step.
+
+Before it changes anything it checks that every legacy row is represented in the new tables (print orders imported as job orders, options on tasks, old quote lines on task quotes and line items, files of print orders and options on tasks), and stops with the counts if one is not. On the 2026-11-14 backup every check was 0; 5 old quotes that belong to no order are archived as they are.
+
+`db/schema.rb` lists only the schemas on the search path (`public`, the default `ActiveRecord.dump_schemas = :schema_search_path`), so the archive schema and its tables are not in it, and a database built from the schema has no archive schema. Do not add `archive` to `schema_search_path`: the app would see the tables again. The archive schema is created by the role that runs the migrations; in production `web` and `worker` both connect as `postgres` (`docker-compose.production.yml`), which owns it, so no grant is needed. If the app ever connects as another role, that role needs no access to `archive`. To read them, name the schema (read only):
+
+```sql
+SELECT table_name, count(*) FROM information_schema.tables WHERE table_schema = 'archive' GROUP BY 1;
+SELECT * FROM archive.print_orders WHERE id = 1;
+SELECT * FROM archive.dropped_foreign_keys ORDER BY 1, 2;
+```
+
+Verify afterwards (read only): `SELECT count(*) FROM archive.print_orders;` (311 on the backup), `SELECT count(*) FROM archive.dropped_foreign_keys;` (10), and `SELECT to_regclass('public.print_orders');` is null.
+
+Reversible: rolling back moves every table back to `public`, re-adds `cc_moneys.discount_code_id` with its index and values, recreates the recorded foreign keys and drops the archive schema. It stops, changing nothing, when a recorded foreign key cannot be recreated because a row it referenced (a user, a job order, a job option, a service, a job type extra) was deleted since; the error names the key.
+
 ### Deploy step: Shopify cancelled-order webhook
 
 The release that adds `POST /custom_webhooks/orders_cancelled` needs one manual step after the deploy: in the Shopify admin (Settings, Notifications, Webhooks), create a webhook for the event **Order cancellation** (topic `orders/cancelled`), format JSON, with the URL `https://makerepo.com/custom_webhooks/orders_cancelled` on the production store and `https://staging.makerepo.com/custom_webhooks/orders_cancelled` on the staging one, next to the existing `orders/paid` and `orders/fulfilled` webhooks. It is signed with the same webhook secret, so no credential changes. Until it is registered the endpoint simply receives nothing.

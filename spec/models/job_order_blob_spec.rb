@@ -18,12 +18,13 @@ RSpec.describe JobOrderBlob do
     expect(order.staff_files.first.blob.job_order_file?).to be(true)
   end
 
+  # The legacy option rows are archived; their file attachment rows are kept.
   it "is true for a legacy option row's file" do
-    option = JobOption.create!(name: "Paint", fee: 1)
-    row = order.job_order_options.create!(job_option: option)
-    row.option_file.attach(FilesTestHelper.stl)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("solid"), filename: "part.stl")
+    ActiveStorage::Attachment.insert_all!([{ record_type: "JobOrderOption", record_id: 1, name: "option_file",
+                                             blob_id: blob.id, created_at: Time.current }])
 
-    expect(row.option_file.blob.job_order_file?).to be(true)
+    expect(blob.job_order_file?).to be(true)
   end
 
   it "is false for a file attached to nothing of a job order" do

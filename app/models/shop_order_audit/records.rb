@@ -245,9 +245,9 @@ class ShopOrderAudit
       end
     end
 
-    # Purchased CC rows (no task, project, shop order or discount code) of the buyer in the order's window.
+    # Purchased CC rows (no task, project or shop order) of the buyer in the order's window.
     def cc_rows(order, user)
-      window = CcMoney.where(volunteer_task_id: nil, proficient_project_id: nil, order_id: nil, discount_code_id: nil,
+      window = CcMoney.where(volunteer_task_id: nil, proficient_project_id: nil, order_id: nil,
                              created_at: (order.paid_at - CC_BEFORE)..(order.paid_at + CC_AFTER))
       by_email = window.where(purchaser_email: order.email.strip.downcase)
       user ? window.where(user_id: user.id).or(by_email) : by_email

@@ -20,7 +20,6 @@ RSpec.describe User, type: :model do
     context "has_and_belongs_to_many" do
       it { should have_and_belong_to_many(:repositories) }
       it { should have_and_belong_to_many(:training_sessions) }
-      it { should have_and_belong_to_many(:proficient_projects) }
     end
 
     context "has_many" do
@@ -37,7 +36,6 @@ RSpec.describe User, type: :model do
       it { should have_many(:announcements) }
       it { should have_many(:questions) }
       it { should have_many(:exams) }
-      it { should have_many(:print_orders) }
       it { should have_many(:volunteer_task_requests) }
       it { should have_many(:cc_moneys) }
       it { should have_many(:programs) }
