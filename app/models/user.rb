@@ -732,10 +732,6 @@ class User < ApplicationRecord
     end
   end
 
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
-  end
-
   # ============================================
   # Instance Methods - Authentication
   # ============================================
