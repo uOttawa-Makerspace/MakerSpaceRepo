@@ -9,6 +9,8 @@ vi.mock("../../../app/javascript/src/toast", () => ({
 
 const { default: TomSelectController } =
   await import("../../../app/javascript/controllers/tom_select_controller.js");
+const { removeTomSelect } =
+  await import("../../../app/javascript/src/tom_select.js");
 const { tomSelectPreset } =
   await import("../../../app/javascript/src/tom_select_presets.js");
 const { default: UserFastsearch } =
@@ -495,5 +497,32 @@ describe("locker presets", () => {
       select("v", 'disabled data-tom-select-preset-value="locker-variant"'),
     );
     expect($("v").tomselect.isDisabled).toBe(true);
+  });
+});
+
+describe("removeTomSelect", () => {
+  it("leaves a select without a picker as it is", () => {
+    document.body.innerHTML =
+      '<select id="p"><option value="1">One</option></select>';
+    expect(() => removeTomSelect($("p"))).not.toThrow();
+    expect($("p").options).toHaveLength(1);
+  });
+
+  it("names a picked value it has no option for by the value itself", () => {
+    document.body.innerHTML = '<select id="p" multiple></select>';
+    const select = $("p");
+    select.tomselect = {
+      settings: { labelField: "text" },
+      options: {},
+      getValue: () => ["ann"],
+      destroy: () => delete select.tomselect,
+    };
+    removeTomSelect(select);
+    const [option] = select.querySelectorAll("option");
+    expect([option.value, option.textContent, option.selected]).toEqual([
+      "ann",
+      "ann",
+      true,
+    ]);
   });
 });
