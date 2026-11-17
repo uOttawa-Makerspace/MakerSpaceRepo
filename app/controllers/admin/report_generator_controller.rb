@@ -196,10 +196,10 @@ class Admin::ReportGeneratorController < AdminAreaController
       @space_unique_count[space.name] = space_visits.distinct.count(:user_id)
     end
 
-    @identity_total_count = @lab_sessions.map { |visit| visit.user.present? ? visit.user.identity : 'unknown' }
-                                         .tally.transform_keys(&:humanize)
+    # A visit with no user, or a visitor with no identity, counts as Unknown.
+    @identity_total_count = @lab_sessions.map { |visit| User.identity_chart_label(visit.user&.identity) }.tally
     visitor_users = User.including_deleted.where(id: @lab_sessions.pluck(:user_id).uniq)
-    @identity_unique_count = visitor_users.map(&:identity).tally.transform_keys(&:humanize)
+    @identity_unique_count = visitor_users.map { |user| User.identity_chart_label(user.identity) }.tally
     @faculty_total_count = visits.count_by_shown_faculty
     @faculty_unique_count = visitor_users.count_by_shown_faculty
   end

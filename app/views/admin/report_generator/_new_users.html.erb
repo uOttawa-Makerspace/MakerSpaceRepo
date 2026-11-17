@@ -32,7 +32,7 @@
             </div>
             <div class="w-50">
                 <h4 class="text-center">Users by Status</h4>
-                <%= pie_chart @users.group(:identity).count.transform_keys(&:humanize) %>
+                <%= pie_chart @users.count_by_identity_chart_label %>
             </div>
             <div class="w-100">
                 <h4 class="text-center">Users by Faculty</h4>
