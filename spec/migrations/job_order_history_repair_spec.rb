@@ -11,7 +11,12 @@ require "rails_helper"
 # Legacy rows (the old quote tables, the old join table, print orders) are inserted directly:
 # the models that wrote them are gone or no longer allow those shapes.
 RSpec.describe "job order history repairs" do
+  include LegacyArchivedTables
+
   COPY_TIME = Time.utc(2025, 8, 11, 16, 2, 30)
+
+  # These migrations ran before the legacy tables moved to the archive schema.
+  before { create_legacy_archived_tables! }
 
   def table(name) = Class.new(ApplicationRecord) { self.table_name = name }
 

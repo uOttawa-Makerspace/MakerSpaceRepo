@@ -36,6 +36,16 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
     expect(report).to be_ok
   end
 
+  it "deletes the draft of an order that was destroyed" do
+    order = order_with_draft!
+    gone = draft_node("gid://shopify/DraftOrder/1", order)
+    order.destroy
+    report = sweep(gone)
+
+    expect(shopify.deleted_ids).to eq(["gid://shopify/DraftOrder/1"])
+    expect(report).to be_ok
+  end
+
   it "deletes the draft of an order that has none stored (a create whose transaction rolled back)" do
     order = order_with_draft!
     report = sweep(draft_node("gid://shopify/DraftOrder/1", order))
@@ -52,17 +62,6 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
     expect(shopify.deleted_ids).to eq(["gid://shopify/DraftOrder/1"])
     expect(order.reload.shopify_draft_order_id).to be_nil
     expect(report.counts[:deleted]).to eq(1)
-  end
-
-  it "deletes the draft of an order destroyed together with its legacy option rows" do
-    order = order_with_draft!
-    gone = draft_node("gid://shopify/DraftOrder/1", order)
-    JobOrderOption.create!(job_order: order, job_option: JobOption.create!(name: "Legacy option", fee: 1))
-    expect { order.destroy }.to change(JobOrderOption, :count).by(-1)
-    report = sweep(gone)
-
-    expect(shopify.deleted_ids).to eq(["gid://shopify/DraftOrder/1"])
-    expect(report).to be_ok
   end
 
   it "deletes the draft of an order whose row is gone" do
