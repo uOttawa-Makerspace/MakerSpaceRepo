@@ -535,5 +535,13 @@ RSpec.describe User::UoengConcern, type: :model do
     it ".count_by_shown_faculty counts every user once, under the shown faculty" do
       expect(users.count_by_shown_faculty).to eq("Engineering" => 2, "Science" => 1, "Arts" => 1)
     end
+
+    it ".count_by_shown_faculty lists the faculties in alphabetical order, a missing one last" do
+      %w[Telfer Medicine].each { |faculty| create(:user, :regular_user).update_columns(faculty: faculty) }
+      create(:user, :regular_user).update_columns(faculty: nil)
+      counts = User.count_by_shown_faculty.to_a
+      expect(counts.map(&:first)).to eq(counts.map(&:first).compact.sort + [nil])
+      expect(counts.map(&:first).compact).to include("Arts", "Engineering", "Medicine", "Science", "Telfer")
+    end
   end
 end

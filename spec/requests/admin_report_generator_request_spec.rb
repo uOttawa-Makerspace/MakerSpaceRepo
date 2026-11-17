@@ -310,6 +310,36 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
+  describe "identity charts on the report page" do
+    before do
+      c18_sign_in(:admin)
+      missing = create(:user, :student, created_at: march_10)
+      missing.update_columns(identity: nil)
+      stored = create(:user, created_at: march_10, identity: "unknown")
+      [missing, missing, stored].each { |user| create(:lab_session, space: world[:space], user: user, created_at: march_10) }
+    end
+
+    # The data of each pie chart on the page, in page order, as { label => count }.
+    def pie_charts
+      response.body.scan(/Chartkick\["PieChart"\]\("chart-\d+", (.*?), \{\}\)/).flatten.map { |data| JSON.parse(data).to_h }
+    end
+
+    it "new users: counts a user with no identity as Unknown, together with the stored unknown ones" do
+      get admin_report_generator_index_path, params: range.merge(report_type: "new_users")
+      expect(response).to have_http_status(:ok)
+      expect(pie_charts[1]["Unknown"]).to eq(2)
+      expect(pie_charts[1].keys.count("Unknown")).to eq(1)
+    end
+
+    it "visitors: counts a visitor with no identity, and their visits, as Unknown" do
+      get admin_report_generator_index_path, params: range.merge(report_type: "visitors")
+      expect(response).to have_http_status(:ok)
+      unique, total = pie_charts.first(2)
+      expect(unique["Unknown"]).to eq(2)
+      expect(total["Unknown"]).to eq(3)
+    end
+  end
+
   describe "POST generate" do
     before { c18_sign_in(:admin) }
 

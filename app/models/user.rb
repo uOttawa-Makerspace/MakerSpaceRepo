@@ -441,6 +441,20 @@ class User < ApplicationRecord
     identity.nil? ? 'None' : identity.humanize
   end
 
+  # An identity as the report page charts name it: humanized, a missing one
+  # as Unknown, like the stored unknown identity.
+  def self.identity_chart_label(identity)
+    (identity || 'unknown').humanize
+  end
+
+  # { identity as the report page charts name it => number of users }, the
+  # users with no identity counted with the stored unknown ones.
+  def self.count_by_identity_chart_label
+    group(:identity).count.each_with_object(Hash.new(0)) do |(identity, count), counts|
+      counts[identity_chart_label(identity)] += count
+    end
+  end
+
   # Every user row, soft-deleted ones included. For admin views and reports, which see everything;
   # the default scope keeps deleted users out of everything else.
   def self.including_deleted
