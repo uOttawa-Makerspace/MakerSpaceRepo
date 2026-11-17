@@ -36,199 +36,152 @@ class ReportGenerator
   def self.generate_visitors_report(start_date, end_date)
     spreadsheet = Axlsx::Package.new
     spreadsheet.workbook.use_autowidth = true
+    all_visits = visits_between(start_date, end_date)
 
-    all_visits =
-      LabSession
-        .where(created_at: start_date..end_date)
-        .joins(:user, :space)
-        .left_joins(user: :uoeng_profile)
-        .select(
-          :"users.id",
-          User.shown_faculty_sql.as("faculty"),
-          :"users.gender",
-          :"users.identity",
-          :"users.program",
-          :"users.program",
-          :"spaces.name"
-        )
-        .to_a
-    # TODO: use visits[0].attributes to auto populate uniq map
-    all_columns = {
-      faculty: all_visits.map { |x| x.faculty }.uniq,
-      identity: all_visits.map { |x| x.identity }.uniq,
-      space: ["Report"] + all_visits.map { |x| x.name }.uniq
-    }
-
-    all_columns[:space].each do |space_name|
+    (["Report"] + all_visits.map(&:name).uniq).each do |space_name|
       spreadsheet
         .workbook
         .add_worksheet(name: space_name) do |sheet|
-          merge_cell = sheet.styles.add_style alignment: { vertical: :center }
-          grey_cell =
-            sheet.styles.add_style bg_color: "dddddd",
-                                   alignment: {
-                                     vertical: :center
-                                   }
-
-          header(sheet, "Visitors", start_date, end_date)
-          space_visits =
-            (
-              if space_name == "Report"
-                all_visits
-              else
-                all_visits.select { |x| x["name"] == space_name }
-              end
-            )
-
-          # Visits by space, special case if overview
-          if space_name == "Report"
-            title(sheet, "Overview")
-            sheet.add_row ["CEED-Wide unique visitors", all_visits.uniq.count]
-            sheet.add_row ["CEED-Wide total visitors", all_visits.count]
-          else
-            title(sheet, "Report for #{space_name}")
-          end
-
-          sheet.add_row # spacing
-
-          # sort by identity
-          table_header(
-            sheet,
-            ["Identity", "Distinct Users", "", "Total Visits"]
-          )
-          space_visits
-            .group_by { |d| User.identity_label(d["identity"]) }
-            .each do |identity, counts|
-              sheet.add_row [identity, counts.uniq.count, "", counts.count],
-                            types: LABEL_ROW
-            end
-
-          sheet.add_row # spacing
-
-          # sort by gender
-          table_header(sheet, %w[Gender Count])
-          space_visits
-            .group_by { |x| x["gender"] }
-            .sort
-            .each do |gender, counts|
-              sheet.add_row [gender, counts.uniq.count], types: LABEL_ROW
-            end
-
-          sheet.add_row # spacing
-
-          table_header(sheet, ["Faculty", "Distinct Users", "", "Total Visits"])
-
-          # sort by faculty
-          space_visits
-            .group_by { |d| User.faculty_label(d.faculty) }
-            .each do |faculty, counts|
-              sheet.add_row [
-                              faculty,
-                              counts.uniq.count,
-                              "",
-                              counts.count
-                            ],
-                            types: LABEL_ROW
-            end
-
-          # group by faculty, identity
-          sheet.add_row # spacing
-
-          table_header(
-            sheet,
-            ["Identity", "Distinct Users", "", "Total Visits", "", "Faculty"]
-          )
-          merge_cell = sheet.styles.add_style alignment: { vertical: :center }
-          grey_cell =
-            sheet.styles.add_style bg_color: "dddddd",
-                                   alignment: {
-                                     vertical: :center
-                                   }
-          toggle_grey = true
-          space_visits
-            .group_by { |x| User.identity_label(x.identity) }
-            .each do |identity, rest|
-              start_cell = sheet.rows.last.cells.first.pos # for merging
-              rest
-                .group_by { |y| User.faculty_label(y.faculty) }
-                .each do |faculty, counts|
-                  sheet.add_row [
-                                  identity,
-                                  counts.uniq.count,
-                                  "",
-                                  counts.count,
-                                  "",
-                                  faculty
-                                ],
-                                style: toggle_grey ? grey_cell : merge_cell,
-                                types: TWO_LABEL_TYPES
-                end
-              end_cell = sheet.rows.last.cells.first.pos
-              sheet.merge_cells Axlsx.cell_r(start_cell[0], start_cell[1] + 1) +
-                                  ":" + Axlsx.cell_r(end_cell[0], end_cell[1])
-              toggle_grey = !toggle_grey
-            end
-
-          # FIXME: test if sorting by users.faculty gives different count than
-          # users.program.include? engineering. Community users might affect this
-          # so also filter by identity == undergrad or grad
-
-          sheet.add_row # spacing
-
-          # group by engineering department
-          # Some programs have the BOM, we need to sanitize at input really
-          table_header(
-            sheet,
-            ["Department", "Distinct Users", "", "Total Visits", "", "Level"]
-          )
-          space_visits
-            .group_by { |x| get_program_department(x.program) }
-            .each do |program, rest|
-              start_cell = sheet.rows.last.cells.first.pos # for merging
-              rest
-                .group_by { |x| get_study_level(x.program) }
-                .sort
-                .each do |level, counts|
-                  sheet.add_row [
-                                  program,
-                                  counts.uniq.count,
-                                  "",
-                                  counts.count,
-                                  "",
-                                  level
-                                ],
-                                style: toggle_grey ? grey_cell : merge_cell,
-                                types: TWO_LABEL_TYPES
-                end
-              end_cell = sheet.rows.last.cells.first.pos
-              sheet.merge_cells Axlsx.cell_r(start_cell[0], start_cell[1] + 1) +
-                                  ":" + Axlsx.cell_r(end_cell[0], end_cell[1])
-              toggle_grey = !toggle_grey
-            end
+          visitors_sheet(sheet, space_name, all_visits, start_date, end_date)
         end
     end
 
     spreadsheet
       .workbook
       .add_worksheet(name: "Programs") do |sheet|
-        table_header(sheet, ["program", "Distinct Users", "", "Total Visits"])
-        all_visits
-          .group_by do |x|
-            if !x.program.nil? and !x.program&.empty?
-              x.program.strip.gsub(/^\W+/, "")
-            else
-              "None"
-            end
-          end
-          .sort
-          .each do |program, counts|
-            sheet.add_row [program, counts.uniq.count, "", counts.count],
-                          types: LABEL_ROW
-          end
+        visit_counts_table(
+          sheet,
+          "program",
+          all_visits.group_by { |visit| program_label(visit.program) }.sort
+        )
       end
 
     spreadsheet
   end
+
+  # The visits of the range, each with its user's identity, gender, shown
+  # faculty and program, and its space's name.
+  def self.visits_between(start_date, end_date)
+    LabSession
+      .where(created_at: start_date..end_date)
+      .joins(:user, :space)
+      .left_joins(user: :uoeng_profile)
+      .select(
+        :"users.id",
+        User.shown_faculty_sql.as("faculty"),
+        :"users.gender",
+        :"users.identity",
+        :"users.program",
+        :"users.program",
+        :"spaces.name"
+      )
+      .to_a
+  end
+  private_class_method :visits_between
+
+  # One visitors sheet: the overview of every visit ("Report") or the report
+  # for one space. The grouped tables shade every other group grey, the
+  # alternation carrying on from the faculty table to the department table.
+  def self.visitors_sheet(sheet, space_name, all_visits, start_date, end_date)
+    styles = shading_styles(sheet)
+    header(sheet, "Visitors", start_date, end_date)
+    space_visits = visitors_sheet_title(sheet, space_name, all_visits)
+    sheet.add_row # spacing
+    visitor_breakdowns(sheet, space_visits)
+    sheet.add_row # spacing
+    grey = grouped_visits_table(
+      sheet, %w[Identity Faculty], space_visits.group_by { |visit| User.identity_label(visit.identity) }, styles, true
+    ) { |visits| visits.group_by { |visit| User.faculty_label(visit.faculty) } }
+    sheet.add_row # spacing
+    grouped_visits_table(
+      sheet, %w[Department Level], space_visits.group_by { |visit| get_program_department(visit.program) }, styles, grey
+    ) { |visits| visits.group_by { |visit| get_study_level(visit.program) }.sort }
+  end
+  private_class_method :visitors_sheet
+
+  # Writes the sheet title (and on the overview the visitor totals) and
+  # returns the visits the sheet covers.
+  def self.visitors_sheet_title(sheet, space_name, all_visits)
+    if space_name == "Report"
+      title(sheet, "Overview")
+      sheet.add_row ["CEED-Wide unique visitors", all_visits.uniq.count]
+      sheet.add_row ["CEED-Wide total visitors", all_visits.count]
+      return all_visits
+    end
+
+    title(sheet, "Report for #{space_name}")
+    all_visits.select { |visit| visit["name"] == space_name }
+  end
+  private_class_method :visitors_sheet_title
+
+  # The identity, gender and faculty tables of a visitors sheet.
+  def self.visitor_breakdowns(sheet, visits)
+    visit_counts_table(sheet, "Identity", visits.group_by { |visit| User.identity_label(visit["identity"]) })
+    sheet.add_row # spacing
+    table_header(sheet, %w[Gender Count])
+    visits.group_by { |visit| visit["gender"] }.sort.each do |gender, counts|
+      sheet.add_row [gender, counts.uniq.count], types: LABEL_ROW
+    end
+    sheet.add_row # spacing
+    visit_counts_table(sheet, "Faculty", visits.group_by { |visit| User.faculty_label(visit.faculty) })
+  end
+  private_class_method :visitor_breakdowns
+
+  # A table of distinct users and total visits for each group of visits.
+  def self.visit_counts_table(sheet, label, groups)
+    table_header(sheet, [label, "Distinct Users", "", "Total Visits"])
+    groups.each do |name, visits|
+      sheet.add_row [name, visits.uniq.count, "", visits.count], types: LABEL_ROW
+    end
+  end
+  private_class_method :visit_counts_table
+
+  # The row styles of a shaded table, by whether the row is grey.
+  def self.shading_styles(sheet)
+    plain = sheet.styles.add_style alignment: { vertical: :center }
+    grey = sheet.styles.add_style bg_color: "dddddd", alignment: { vertical: :center }
+    { true => grey, false => plain }
+  end
+  private_class_method :shading_styles
+
+  # A two-level table (outer and inner labels): one row per inner group, the
+  # outer label's cells merged down the group, and every other group shaded
+  # grey starting with grey when grey is true. Returns whether the next group
+  # would be grey.
+  def self.grouped_visits_table(sheet, (outer, inner), groups, styles, grey)
+    table_header(sheet, [outer, "Distinct Users", "", "Total Visits", "", inner])
+    groups.each do |label, visits|
+      merged_group(sheet) do
+        yield(visits).each do |sub_label, counts|
+          sheet.add_row [label, counts.uniq.count, "", counts.count, "", sub_label],
+                        style: styles[grey],
+                        types: TWO_LABEL_TYPES
+        end
+      end
+      grey = !grey
+    end
+    grey
+  end
+  private_class_method :grouped_visits_table
+
+  # Merges the first column of the rows the block adds, from the row after
+  # the last one before the block down to the last one it added.
+  def self.merged_group(sheet)
+    start_cell = sheet.rows.last.cells.first.pos
+    yield
+    end_cell = sheet.rows.last.cells.first.pos
+    sheet.merge_cells Axlsx.cell_r(start_cell[0], start_cell[1] + 1) + ":" + Axlsx.cell_r(end_cell[0], end_cell[1])
+  end
+  private_class_method :merged_group
+
+  # A program as the Programs sheet lists it: without surrounding spaces or
+  # leading non-word characters, None when blank.
+  def self.program_label(program)
+    return "None" if program.nil? || program.empty?
+
+    program.strip.gsub(/^\W+/, "")
+  end
+  private_class_method :program_label
 
   # @param [DateTime] start_date
   # @param [DateTime] end_date
