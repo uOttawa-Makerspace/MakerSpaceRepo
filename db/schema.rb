@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_16_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_16_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -871,13 +871,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_16_120000) do
     t.datetime "updated_at", null: false
     t.bigint "ledger_entry_id"
     t.datetime "reversed_at"
+    t.string "shopify_draft_order_id"
     t.index ["ledger_entry_id"], name: "index_locker_payments_on_ledger_entry_id", unique: true
     t.index ["locker_rental_id"], name: "index_locker_payments_held_on_locker_rental_id", where: "((status)::text = 'held'::text)"
     t.index ["locker_rental_id"], name: "index_locker_payments_on_locker_rental_id"
     t.index ["resolved_by_id"], name: "index_locker_payments_on_resolved_by_id"
+    t.index ["shopify_draft_order_id"], name: "index_locker_payments_on_shopify_draft_order_id"
     t.index ["shopify_order_id"], name: "index_locker_payments_on_shopify_order_id", unique: true
     t.check_constraint "(status::text = 'held'::text) = (resolved_at IS NULL)", name: "locker_payments_resolved_unless_held_check"
-    t.check_constraint "hold_reason IS NULL OR (hold_reason::text = ANY (ARRAY['renter_ineligible'::character varying, 'rental_cancelled'::character varying, 'not_activatable'::character varying, 'already_paid'::character varying]::text[]))", name: "locker_payments_hold_reason_check"
+    t.check_constraint "hold_reason IS NULL OR (hold_reason::text = ANY (ARRAY['renter_ineligible'::character varying, 'rental_cancelled'::character varying, 'not_activatable'::character varying, 'already_paid'::character varying, 'checkout_void'::character varying]::text[]))", name: "locker_payments_hold_reason_check"
     t.check_constraint "status::text <> 'held'::text OR hold_reason IS NOT NULL", name: "locker_payments_held_has_reason_check"
     t.check_constraint "status::text = ANY (ARRAY['applied'::character varying, 'held'::character varying, 'refunded'::character varying, 'dismissed'::character varying]::text[])", name: "locker_payments_status_check"
   end

@@ -185,6 +185,7 @@ en:
               request_under_review: "already has a request under review"
             state:
               cancelled_cannot_change: "cannot change from cancelled except back to awaiting payment, or to active by staff"
+              held_payment_undecided: "cannot be set to awaiting payment while a payment on this rental needs a decision. Refund or dismiss that payment first (see \"Paid, needs a decision\")"
         order_item:
           attributes:
             proficient_project:

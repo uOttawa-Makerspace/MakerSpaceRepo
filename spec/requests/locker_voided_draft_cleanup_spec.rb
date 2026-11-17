@@ -35,7 +35,7 @@ RSpec.describe "Locker voided draft cleanup", type: :request do
 
   it "words the background-removal notice in French too" do
     expect(I18n.t("lockers.flash.rental_updated_old_link_pending", locale: :fr))
-      .to eq("Location de casier mise à jour. Le lien de paiement Shopify de la session précédente n'a pas encore pu être retiré; " \
+      .to eq("Location de casier mise à jour. Le lien de paiement Shopify précédent n'a pas encore pu être retiré; " \
              "il le sera en arrière-plan.")
   end
 
@@ -104,7 +104,7 @@ RSpec.describe "Locker voided draft cleanup", type: :request do
 
     patch renew_locker_rental_path(rental)
     expect(fake.deleted_ids).to be_empty
-    expect(checkout).to have_attributes(status: "void", cleanup_status: "paid")
+    expect(checkout).to have_attributes(status: "paid", cleanup_status: "paid")
     expect(summaries).to eq([LockerRental::VoidedDraftCleanup::PAID_MESSAGE])
     expect(reports.first.last[:context]).to include(payment_checkout_ids: [checkout.id])
   end

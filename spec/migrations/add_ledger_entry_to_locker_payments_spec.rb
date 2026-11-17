@@ -14,7 +14,10 @@ RSpec.describe AddLedgerEntryToLockerPayments do
     LockerPayment.reset_column_information
   end
 
-  def columns = connection.columns(:locker_payments).map(&:name).sort
+  # columns later migrations add
+  let(:later) { %w[shopify_draft_order_id] }
+
+  def columns = (connection.columns(:locker_payments).map(&:name) - later).sort
 
   def rows = connection.select_rows("SELECT #{original.join(', ')} FROM locker_payments ORDER BY id")
 

@@ -8,8 +8,8 @@ class LockerRental
   # Per queued checkout: the row is claimed first (PaymentCheckout#claim_cleanup, a conditional UPDATE holding it for
   # PaymentCheckout::CLEANUP_LEASE), so two runs, or a run and the renewal's own attempt, never work on it at once.
   # The draft is fetched and must carry this environment's locker tag; a paid draft is never deleted (outcome "paid",
-  # reported for staff), a payable one is deleted ("deleted"), and one Shopify no longer has is "gone". The outcome
-  # and the forgetting of the rental's stored id (only while it is still this draft) are written together.
+  # reported, and the checkout is paid), a payable one is deleted ("deleted"), and one Shopify no longer has is "gone".
+  # The outcome and the forgetting of the rental's stored id (only while it is still this draft) are written together.
   #
   # Anything else (Shopify refuses or does not answer, a draft of another environment, an unexpected status, any
   # error) leaves the checkout queued for the next run, after its lease. Each run reports, once, the checkouts it

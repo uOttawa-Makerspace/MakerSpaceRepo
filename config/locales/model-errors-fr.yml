@@ -185,6 +185,7 @@ fr:
               request_under_review: "a déjà une demande en attente de révision"
             state:
               cancelled_cannot_change: "ne peut pas passer de « Terminée » à un autre état, sauf pour revenir à « En attente de paiement » ou pour passer à « Actif » par le personnel"
+              held_payment_undecided: "ne peut pas passer à « En attente de paiement » tant qu'un paiement de cette location requiert une décision. Remboursez ou écartez d'abord ce paiement (voir « Payé, décision requise »)"
         order_item:
           attributes:
             proficient_project:

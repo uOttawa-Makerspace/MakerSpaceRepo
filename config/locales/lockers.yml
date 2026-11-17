@@ -98,12 +98,14 @@ en:
         renter_ineligible_active: "The renter's account is deactivated or deleted and the rental is already active. Refund the payment, or dismiss it with a note."
         not_activatable_active: "The payment could not be applied and the rental is already active. Refund the payment, or dismiss it with a note."
         already_paid: "This rental was already active and paid for: refund the duplicate."
+        checkout_void: "This payment was made through a pay link that had been withdrawn (the rental left awaiting payment or started a new term), so it was not applied. Refund the payment, or dismiss it with a note."
       was_held: "Was held: %{reason}"
       past_reasons:
         renter_ineligible: "renter deactivated or deleted"
         rental_cancelled: "rental cancelled"
         not_activatable: "rental could not be activated"
         already_paid: "duplicate of an earlier payment"
+        checkout_void: "paid through a withdrawn pay link"
       history: "Payments"
       legacy_paid: "Paid (legacy)"
       order: "Shopify order"
@@ -382,7 +384,7 @@ en:
       bulk_updated: "Lockers updated"
       assigned: "Locker assigned"
       rental_updated: "Locker rental updated"
-      rental_updated_old_link_pending: "Locker rental updated. Last term's Shopify pay link could not be removed yet; it will be removed in the background."
+      rental_updated_old_link_pending: "Locker rental updated. The previous Shopify pay link could not be removed yet; it will be removed in the background."
       renewal_started: "Locker renewal started. Please complete checkout to renew your locker."
   date:
     formats:
@@ -491,12 +493,14 @@ fr:
         renter_ineligible_active: "Le compte du locataire est désactivé ou supprimé et la location est déjà active. Remboursez le paiement, ou écartez-le avec une note."
         not_activatable_active: "Le paiement n'a pas pu être appliqué et la location est déjà active. Remboursez le paiement, ou écartez-le avec une note."
         already_paid: "Cette location était déjà active et payée : remboursez le doublon."
+        checkout_void: "Ce paiement a été fait par un lien de paiement qui avait été retiré (la location n'était plus en attente de paiement ou une nouvelle session avait commencé); il n'a donc pas été appliqué. Remboursez le paiement, ou écartez-le avec une note."
       was_held: "Était retenu : %{reason}"
       past_reasons:
         renter_ineligible: "compte du locataire désactivé ou supprimé"
         rental_cancelled: "location annulée"
         not_activatable: "la location n'a pas pu être activée"
         already_paid: "doublon d'un paiement antérieur"
+        checkout_void: "payé par un lien de paiement retiré"
       history: "Paiements"
       legacy_paid: "Payé (ancien)"
       order: "Commande Shopify"
@@ -777,7 +781,7 @@ fr:
       bulk_updated: "Casiers mis à jour"
       assigned: "Casier assigné"
       rental_updated: "Location de casier mise à jour"
-      rental_updated_old_link_pending: "Location de casier mise à jour. Le lien de paiement Shopify de la session précédente n'a pas encore pu être retiré; il le sera en arrière-plan."
+      rental_updated_old_link_pending: "Location de casier mise à jour. Le lien de paiement Shopify précédent n'a pas encore pu être retiré; il le sera en arrière-plan."
       renewal_started: "Renouvellement du casier commencé. Veuillez effectuer le paiement pour renouveler votre casier."
   date:
     formats:
