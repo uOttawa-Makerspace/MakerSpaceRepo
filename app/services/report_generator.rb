@@ -265,151 +265,123 @@ class ReportGenerator
     spreadsheet
   end
 
-  # Fetch certifications, per space
-  # FIXME funfact some training sessions aren't marked as completed?
-  # We're
+  # Certifications per space: a sheet for each space (the sessions without one
+  # under Unknown), then a total sheet over every space. Each sheet counts the
+  # completed sessions and the certificates per training and course:
+  #
+  # ___________|_______Course 1_______|________Total_________|
+  # Training   | Sessions | Certs     | Sessions | Certs     |
+  # -----------|----------|-----------|----------|-----------|
+  # topic 1    |          |           |          |           |
+  # Total      |          |           |          |           |
   def self.generate_certifications_report(start_date, end_date)
     aggregate_data = get_certifications(start_date, end_date)
 
-    # completed sessions and certs awarded
-    # ___________|_______Course 1_______|________Total_________|
-    # Topic name | Sessions | Attendees | Sessions | Attendees |
-    # ----------------------|-----------|----------|-----------|
-    # topic 1    |          |           |          |           |
-    # topic 2    |          |           |          |           |
-    #
-    #
-
     spreadsheet = Axlsx::Package.new
     spreadsheet.workbook.use_autowidth = true
-    # heading_style = spreadsheet.workbook.styles.add_style
     centered_style =
       spreadsheet.workbook.styles.add_style alignment: { horizontal: :center }
-    outside_borders =
-      spreadsheet.workbook.styles.add_style border: {
-                                              style: :thick,
-                                              color: "FF000000",
-                                              edges: %i[left right top bottom]
-                                            }
+    # No cell uses this border style; it stays in the workbook's style table,
+    # which keeps the file as it has always been.
+    spreadsheet.workbook.styles.add_style border: {
+                                            style: :thick,
+                                            color: "FF000000",
+                                            edges: %i[left right top bottom]
+                                          }
 
-    # collect categories for easier looping
-    spaces = []
-    topics = []
-    courses = []
-    aggregate_data.each do |row|
-      spaces << row["space_name"]
-      topics << row["name"]
-      courses << row["course"]
-    end
-    # remove dupes, might include nil so put it at top
-    spaces =
-      spaces
-        .uniq
-        .sort do |a, b|
-          if a && b
-            a <=> b
-          else
-            a ? 1 : -1
-          end
-        end
-        .reverse
-    topics = topics.uniq
-    courses = courses.uniq # .map { |d| d || "None" }
-
-    (spaces + ["total"]).each do |space|
-      space_label = space || UNKNOWN_SPACE
+    table = {
+      courses: aggregate_data.map { |row| row["course"] }.uniq,
+      topics: aggregate_data.map { |row| row["name"] }.uniq,
+      style: centered_style
+    }
+    (certification_spaces(aggregate_data) + ["total"]).each do |space|
+      label = space || UNKNOWN_SPACE
+      rows = certification_rows(aggregate_data, space)
       spreadsheet
         .workbook
-        .add_worksheet(name: space_label) do |sheet|
-          title(sheet, "Makerepo Certifications report")
-          title_string = "Certifications granted in #{space_label}"
-          header(sheet, title_string, start_date, end_date)
-          sheet.column_widths title_string.length + 2
-
-          # push headers, add space to be merged
-          sheet.add_row [""] + courses.map { |d| [d || "Open", ""] }.flatten +
-                          ["Total", ""],
-                        style: centered_style,
-                        types: TEXT
-          # merge subheaders
-          # Plus the total header
-          (courses.count + 1).times do |n|
-            n = n * 2 + 1
-            # NOTE: Merging non-existent cells is bad.
-            # https://github.com/randym/axlsx/issues/189
-            sheet.merge_cells sheet.rows.last.cells[(n..n + 1)]
-          end
-
-          # add an extra for the topic totals
-          sheet.add_row ["Training"] +
-                          ["Completed sessions", "Certs awarded"] *
-                            (courses.count + 1),
-                        style: centered_style
-
-          course_totals = {}
-          courses.each { |c| course_totals[c] = { sessions: 0, certs: 0 } }
-
-          # push data, collect totals meanwhile
-          topics.each do |topic|
-            entry = [topic]
-            courses.each do |course|
-              # push number of completed sessions and certs
-              # for each space, course, topic, get numer of sessions and certs
-              # put each result into an array that looks like [[1,2], [3,4]...]
-              # then element wise sum each into a final [4, 6]
-              this_space =
-                aggregate_data
-                  .find_all do |d|
-                    # get all spaces if doing totals
-                    (d["space_name"] == space || space == "total") and
-                      d["name"] == topic and d["course"] == course
-                  end
-                  .map do |d|
-                    d.values_at("total_sessions", "total_certifications") # get from each result
-                  end
-                  .transpose
-                  .map(&:sum) # vector sum
-
-              # || [0, 0] # default if not found
-              entry += this_space == [] ? [0, 0] : this_space
-            end
-
-            # sum sessions
-            total_sessions = entry.drop(1).each_slice(2).map(&:first).sum
-            total_certs = entry.drop(1).each_slice(2).map(&:last).sum
-            entry += [total_sessions, total_certs]
-
-            # finally push row
-            sheet.add_row entry, style: centered_style, types: LABEL_ROW
-          end
-
-          # push final total row, for each course
-          totals_row = ["Total"]
-          courses.each do |course|
-            course_total =
-              aggregate_data
-                .find_all do |d|
-                  (d["space_name"] == space || space == "total") and
-                    d["course"] == course
-                end
-                .map do |d|
-                  d.values_at("total_sessions", "total_certifications")
-                end
-                .transpose
-                .map(&:sum)
-            course_total = [0, 0] if course_total == []
-            totals_row += course_total
-          end
-
-          totals_row += [
-            totals_row.drop(1).each_slice(2).map(&:first).sum,
-            totals_row.drop(1).each_slice(2).map(&:last).sum
-          ]
-          sheet.add_row totals_row, style: centered_style
+        .add_worksheet(name: label) do |sheet|
+          certifications_sheet(sheet, label, rows, table, start_date, end_date)
         end
     end
     spreadsheet
   end
+
+  # The certification rows of a space (nil for the sessions without one), or
+  # every row for the total sheet.
+  def self.certification_rows(aggregate_data, space)
+    return aggregate_data.to_a if space == "total"
+
+    aggregate_data.select { |row| row["space_name"] == space }
+  end
+  private_class_method :certification_rows
+
+  # The spaces of the certification rows, by name descending, the sessions
+  # without a space (nil) last.
+  def self.certification_spaces(aggregate_data)
+    aggregate_data
+      .map { |row| row["space_name"] }
+      .uniq
+      .sort do |a, b|
+        if a && b
+          a <=> b
+        else
+          a ? 1 : -1
+        end
+      end
+      .reverse
+  end
+  private_class_method :certification_spaces
+
+  # One certifications sheet: the title and dates, the course headings, a row
+  # per training and the totals row.
+  def self.certifications_sheet(sheet, space_label, rows, table, start_date, end_date)
+    title(sheet, "Makerepo Certifications report")
+    title_string = "Certifications granted in #{space_label}"
+    header(sheet, title_string, start_date, end_date)
+    sheet.column_widths title_string.length + 2
+    certification_headings(sheet, table[:courses], table[:style])
+
+    table[:topics].each do |topic|
+      counts = certification_counts(rows.select { |row| row["name"] == topic }, table[:courses])
+      sheet.add_row [topic, *counts], style: table[:style], types: LABEL_ROW
+    end
+    sheet.add_row ["Total", *certification_counts(rows, table[:courses])], style: table[:style]
+  end
+  private_class_method :certifications_sheet
+
+  # The two heading rows: each course (a blank course is Open) and Total over
+  # two merged columns, then the sessions and certificates columns under them.
+  def self.certification_headings(sheet, courses, style)
+    sheet.add_row [""] + courses.map { |course| [course || "Open", ""] }.flatten + ["Total", ""],
+                  style: style,
+                  types: TEXT
+    # Merging non-existent cells is bad: https://github.com/randym/axlsx/issues/189
+    (courses.count + 1).times do |n|
+      first = n * 2 + 1
+      sheet.merge_cells sheet.rows.last.cells[(first..first + 1)]
+    end
+    sheet.add_row ["Training"] + ["Completed sessions", "Certs awarded"] * (courses.count + 1),
+                  style: style
+  end
+  private_class_method :certification_headings
+
+  # The completed sessions and certificates of the rows for each course, then
+  # their totals over every course.
+  def self.certification_counts(rows, courses)
+    counts =
+      courses.flat_map do |course|
+        course_certification_counts(rows.select { |row| row["course"] == course })
+      end
+    counts + [counts.each_slice(2).sum(&:first), counts.each_slice(2).sum(&:last)]
+  end
+  private_class_method :certification_counts
+
+  # The completed sessions and certificates of the rows, [0, 0] for none.
+  def self.course_certification_counts(rows)
+    sums = rows.map { |row| row.values_at("total_sessions", "total_certifications") }.transpose.map(&:sum)
+    sums.empty? ? [0, 0] : sums
+  end
+  private_class_method :course_certification_counts
 
   def self.get_new_users(start_date, end_date)
     User.including_deleted.where(created_at: start_date..end_date)
