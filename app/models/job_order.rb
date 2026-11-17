@@ -403,21 +403,6 @@ class JobOrder < ApplicationRecord
     editable_by_owner?(user, status)
   end
 
-  def max_step
-    if job_type_id.present? && user_id.present?
-      if (
-           (job_service_group_id.present? && job_services.present?) ||
-             JobServiceGroup.where(job_type_id: job_type_id).count == 0
-         ) && user_files.attached?
-        5
-      else
-        2
-      end
-    else
-      1
-    end
-  end
-
   # Invoice URL of the Shopify draft order, creating (or re-creating) the draft when needed. Returns nil when no
   # link can be served right now: Shopify cannot be reached (non-200 / error payload; the stored id is then left
   # untouched), the order is no longer COMPLETED, or the order was just sent back to staff (below).

@@ -256,25 +256,6 @@ RSpec.describe JobOrder, type: :model do
     end
   end
 
-  describe "#max_step" do
-    it "is 1 until the order has a job type and an owner" do
-      order = create(:job_order, user: nil)
-      expect(order.max_step).to eq(1)
-    end
-
-    it "requires files to reach step 5" do
-      owner = create(:user, :regular_user)
-      seed_job_types!
-      order = create(:job_order, user: owner)
-      order.update!(job_type: JobType.find_by!(name: "3D Print"))
-      expect(order.max_step).to eq(2)
-
-      order.update!(user_files: [FilesTestHelper.stl])
-      # No JobServiceGroups exist for the seeded job type => type alone qualifies.
-      expect(order.reload.max_step).to eq(5)
-    end
-  end
-
   describe "#prefix_file_names" do
     it "prefixes stored user file blobs with the order id, twice-save safe" do
       order = create(:job_order, user: create(:user, :regular_user))
