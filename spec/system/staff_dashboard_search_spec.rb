@@ -4,8 +4,8 @@ require "rails_helper"
 
 # The staff dashboard's user picker with its two forms (staff_dashboard/_search):
 # Sign In submits a PUT with the page's CSRF token; View is a GET whose URL
-# carries no token. Real login, real page JS (staff_dashboard_search.js copies the
-# picked username into the submitted form).
+# carries no token. Real login, real page JS (the user-fastsearch controller
+# copies the picked username into the submitted form).
 RSpec.describe "Staff dashboard user picker", type: :system do
   let(:space) { create(:space) }
   let(:staff) { create(:user, :staff, space: space) }

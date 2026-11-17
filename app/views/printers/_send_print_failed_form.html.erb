@@ -4,7 +4,7 @@
             <%= fields.hidden_field :sent_from, value: sent_from %>
         <% end %>
         <%= fields.label :username, 'Print Owner name', class: 'form-label' %>
-        <%= fields.select :username, '', {}, { data: {user_search_bar: ''}, class: 'form-label form-select', required: true } %>
+        <%= fields.select :username, '', {}, { data: { controller: 'tom-select', tom_select_preset_value: 'user-search' }, class: 'form-label form-select', required: true } %>
         <%= fields.label :printer_number, 'Printer Number', for: 'printerNumberSelect', class: 'form-label' %>
         <%= fields.select :printer_number, options_for_select(Printer.with_type.map { |p| [p.name, p.id] }), { selected: '' }, { id: 'printerNumberSelect', class: 'form-control form-select', required: true } %>
         <%= fields.label :staff_notes, 'Staff notes (optional):', id: 'print_failed_message_staff_notes_label', class: 'form-label' %>
@@ -15,4 +15,3 @@
     <%= f.submit 'Send message', class: 'btn btn-primary' %>
 <% end %>
 
-<%= vite_javascript_tag 'staff_dashboard_search', 'data-turbo-track': 'reload' %>

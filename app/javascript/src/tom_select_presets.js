@@ -1,0 +1,179 @@
+import { reportFailure, requestJson } from "./request_error";
+
+// The picker settings shared by several selects or needing code, by the name a
+// select gives in data-tom-select-preset-value (see the tom-select controller).
+// Each preset returns a fresh set for its select: TomSelect keeps the object it
+// is given.
+
+// A server search: from `minLength` typed characters, asks `path` for the users
+// matching the text (as the `search` query parameter) and offers each user the
+// mapper makes. A failed or non-JSON answer shows an error toast and answers the
+// list with no options, so the picker never keeps waiting. With `clearFirst`,
+// the results of the last search are dropped before the new ones are shown.
+function remoteSearch(path, mapper, minLength, { clearFirst = false } = {}) {
+  return {
+    load(query, callback) {
+      const url = `${path}?${new URLSearchParams({ search: query })}`;
+      requestJson(url, undefined, { requireBody: true })
+        .then((data) => {
+          if (clearFirst) this.clearOptions();
+          callback(data.users.map(mapper));
+        })
+        .catch((error) => {
+          reportFailure(error);
+          callback();
+        });
+    },
+    shouldLoad: (query) => query.length >= minLength,
+  };
+}
+
+// A link to the user's profile that opens in a new tab without opening the
+// picker's list. The texts are set as text, so they need no escaping.
+function profileLink(className, text, username) {
+  const link = document.createElement("a");
+  link.className = className;
+  link.innerText = text;
+  link.href = `/${username}`;
+  link.setAttribute("target", "_blank");
+  link.addEventListener("click", (evt) => evt.stopPropagation());
+  return link;
+}
+
+function userSearchItem(item) {
+  return profileLink("ts-item", item.name || item.id, item.id);
+}
+
+function userSearchOption(item) {
+  const div = document.createElement("div");
+  div.className = "ts-option";
+  const strong = document.createElement("strong");
+  strong.innerText = item.name || item.id;
+  div.append(strong, profileLink("ms-2", `@${item.id}`, item.id));
+  return div;
+}
+
+// The user search of the staff dashboard, the print failed form and the
+// repository page: users by username, from the third character.
+function userSearch(el) {
+  return {
+    // https://github.com/orchidjs/tom-select/issues/78#issuecomment-837319408
+    // Disable local search
+    searchField: [],
+    valueField: "id",
+    labelField: "name",
+    options: [],
+    plugins: el.multiple ? ["remove_button"] : [],
+    searchPlaceholder: "Choose User...",
+    searchOnKeyUp: true,
+    ...remoteSearch(
+      "/users/search",
+      (user) => ({ id: user.username, name: user.name }),
+      3,
+      { clearFirst: true },
+    ),
+    render: { item: userSearchItem, option: userSearchOption },
+  };
+}
+
+// The new staff picker of the admin add new staff page: several users, sent
+// by username, from the second character.
+function newStaff() {
+  return {
+    valueField: "id", // what gets submitted to Rails
+    labelField: "name", // what gets displayed
+    searchField: "name",
+    options: [],
+    maxItems: null,
+    hideSelected: true,
+    plugins: ["remove_button"],
+    closeAfterSelect: false,
+    ...remoteSearch(
+      "/repositories/populate_users",
+      (user) => ({ id: user.username, name: user.name }),
+      2,
+    ),
+    render: {
+      item: (item, escape) => `<div class="ts-item">
+          <a class="ms-1" href="/${escape(item.id)}">${escape(item.name)}</a>
+        </div>`,
+      option: (item, escape) => `<div class="ts-option">
+          <strong>${escape(item.name)}</strong>
+          <small class="text-muted ms-2">@${escape(item.id)}</small>
+        </div>`,
+    },
+  };
+}
+
+// The user picker of the new project kit form, from the third character.
+function kitUser() {
+  return {
+    searchField: ["name"],
+    valueField: "id",
+    labelField: "name",
+    options: [],
+    maxOptions: 5,
+    searchOnKeyUp: true,
+    ...remoteSearch(
+      "/project_kits/populate_kit_users",
+      (user) => ({ id: user.id, name: user.name }),
+      3,
+    ),
+  };
+}
+
+// The captain and member search of the admin team pages, from the third
+// character.
+function teamCaptain() {
+  return {
+    searchField: ["username"],
+    valueField: "id",
+    labelField: "username",
+    maxOptions: 5,
+    searchPlaceholder: "Add Team Captain...",
+    searchOnKeyUp: true,
+    ...remoteSearch(
+      "/repositories/populate_users",
+      (user) => ({ id: user.id, username: `${user.name} (${user.username})` }),
+      3,
+    ),
+  };
+}
+
+// A list searched by name, with all of its options shown.
+function nameSelect() {
+  return {
+    searchField: ["name"],
+    valueField: "id",
+    labelField: "name",
+    maxOptions: null,
+    searchOnKeyUp: true,
+  };
+}
+
+// A single pick that can also be typed as a new value, with remove, restore
+// on backspace and clear buttons.
+function tags() {
+  return {
+    plugins: ["remove_button", "restore_on_backspace", "clear_button"],
+    create: true,
+    persist: false,
+  };
+}
+
+const PRESETS = {
+  "user-search": userSearch,
+  "new-staff": newStaff,
+  "kit-user": kitUser,
+  "team-captain": teamCaptain,
+  "name-select": nameSelect,
+  tags,
+};
+
+// The preset's settings for the select; none when the select names no preset.
+export function tomSelectPreset(name, el) {
+  if (!name) return {};
+  const preset = Object.hasOwn(PRESETS, name) && PRESETS[name];
+  if (!preset) throw new Error(`Unknown tom-select preset "${name}"`);
+  return preset(el);
+}

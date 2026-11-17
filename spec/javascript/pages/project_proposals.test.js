@@ -1,17 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 
-const selects = [];
-vi.mock("tom-select", () => ({
-  default: class {
-    constructor(target, config) {
-      this.target = target;
-      this.config = config;
-      target.tomselect = this;
-      selects.push(this);
-    }
-  },
-}));
 vi.mock("../../../app/javascript/src/file_upload.js", () => ({}));
 
 // Each load imports the page script afresh, and removes the turbo:load
@@ -19,7 +8,6 @@ vi.mock("../../../app/javascript/src/file_upload.js", () => ({}));
 let pageLoad;
 async function load(html) {
   document.body.innerHTML = html;
-  selects.length = 0;
   vi.resetModules();
   vi.spyOn(console, "log").mockImplementation(() => {});
   if (pageLoad) document.removeEventListener("turbo:load", pageLoad);
@@ -36,25 +24,6 @@ const submit = (form) => {
   form.dispatchEvent(event);
   return event;
 };
-
-describe("categories", () => {
-  it("lets a proposal pick up to five categories", async () => {
-    await load('<select id="project_proposal_categories"></select>');
-    expect(selects[0].target).toBe($("project_proposal_categories"));
-    expect(selects[0].config.maxItems).toBe(5);
-  });
-
-  it("does not decorate the select twice", async () => {
-    await load('<select id="project_proposal_categories"></select>');
-    expect(selects).toHaveLength(1);
-  });
-
-  it("keeps the select's picker on a later load of the same page", async () => {
-    await load('<select id="project_proposal_categories"></select>');
-    document.dispatchEvent(new Event("turbo:load"));
-    expect(selects).toHaveLength(1);
-  });
-});
 
 describe("later page loads", () => {
   const page = `<ul class="main_ul"></ul><button id="link-list"></button>`;

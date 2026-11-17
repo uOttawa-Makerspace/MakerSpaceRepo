@@ -233,7 +233,7 @@
         <%= f.select :categories,
                      options_from_collection_for_select(CategoryOption.show_options, :name, :name, @project_proposal.categories.pluck(:name)),
                      { include_blank: t('project_proposal.new.categories_placeholder') },
-                     { class: 'form-control form-select', multiple: true, id: 'project_proposal_categories', aria: { labelledby: 'project_proposal_categories_label' } } %>
+                     { class: 'form-control form-select', multiple: true, id: 'project_proposal_categories', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: 5 } }, aria: { labelledby: 'project_proposal_categories_label' } } %>
     </div>
 
     <%# No captcha if logged in %>

@@ -25,7 +25,7 @@
 
       <div class="form-group col-lg-6 mx-auto mb-3">
         <%= f.label :job_type_ids, t('admin_pages.job_settings.job_type'), for: 'job_type_ids_option' %>
-        <%= f.select :job_type_ids, options_from_collection_for_select(JobType.all, :id, :name, @job_option.job_type_ids.presence || ''), {}, { class: 'form-control form-select', multiple: true, id: 'job_type_ids_option', aria: { label: t('common.names.job_type') } } %>
+        <%= f.select :job_type_ids, options_from_collection_for_select(JobType.all, :id, :name, @job_option.job_type_ids.presence || ''), {}, { class: 'form-control form-select', multiple: true, id: 'job_type_ids_option', data: { controller: 'tom-select' }, aria: { label: t('common.names.job_type') } } %>
       </div>
 
       <div class="col-lg-6 text-center mx-auto mb-3">
