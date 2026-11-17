@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import { tomSelectFor } from "../src/tom_select.js";
+import { removeTomSelect, tomSelectFor } from "../src/tom_select.js";
 import { tomSelectPreset } from "../src/tom_select_presets.js";
 
 // A searchable picker (TomSelect) for its select. The settings come from the
@@ -25,6 +25,6 @@ export default class extends Controller {
   }
 
   disconnect() {
-    /** @type {any} */ (this.element).tomselect?.destroy();
+    removeTomSelect(this.element);
   }
 }

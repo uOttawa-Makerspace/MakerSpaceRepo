@@ -161,7 +161,92 @@ function tags() {
   };
 }
 
+// The new owner and add member search of the repository form and page: users
+// by username, from the third character.
+function repositoryUser() {
+  return {
+    searchField: ["username"],
+    valueField: "id",
+    labelField: "username",
+    maxOptions: 5,
+    searchPlaceholder: "Add Owner...",
+    searchOnKeyUp: true,
+    ...remoteSearch(
+      "/repositories/populate_users",
+      ({ id, username }) => ({ id, username }),
+      3,
+    ),
+  };
+}
+
+// The user picker of the new volunteer event form, from the third character.
+function volunteerUser() {
+  return {
+    searchField: ["name"],
+    valueField: "id",
+    labelField: "name",
+    options: [],
+    maxOptions: 5,
+    searchPlaceholder: "Choose User...",
+    searchOnKeyUp: true,
+    ...remoteSearch(
+      "/volunteers/populate_users",
+      (user) => ({ id: user.id, name: user.name }),
+      3,
+    ),
+  };
+}
+
+// A project proposal with its semester under its title.
+function projectProposal() {
+  return {
+    render: {
+      option: (data, escape) => `<div>
+            <span>${escape(data.text)}</span>
+            <br />
+            <small class="text-muted">${escape(data.semester || "")}</small>
+            </div>`,
+      item: (data, escape) => `<span>
+            ${escape(data.text)}
+            <br />
+            <small class="text-muted">${escape(data.semester || "")}</small>
+            </span>`,
+    },
+  };
+}
+
+function lockerText(data, escape) {
+  const staffOnly = data.staffOnly == "true" ? " - Staff only" : "";
+  return `<div>Locker ${escape(data.text)} - Size ${escape(data.size)}${staffOnly}</div>`;
+}
+
+// The preferred locker of the locker request form, with its size.
+function preferredLocker() {
+  return { render: { option: lockerText, item: lockerText } };
+}
+
+// A summary of a locker size and its product variant (the option's data-data).
+function variantOption(data, escape) {
+  const variant = (data.data && JSON.parse(data.data)) || {};
+  return `<div>
+                    <span>${escape(data.text)}</span> <br />
+                    <span><b>Display Name:</b> ${escape(variant.displayName || "")}</span> <br />
+                    <span><b>SKU:</b> <code>${escape(variant.sku || "")}</code></span> <br />
+                    <span><b>Price:</b> <code>${escape(variant.price || "")}</code></span>
+                  </div>`;
+}
+
+// A locker size select of the locker inventory, showing each size's variant.
+function lockerVariant() {
+  return { render: { option: variantOption } };
+}
+
 const PRESETS = {
+  "repository-user": repositoryUser,
+  "volunteer-user": volunteerUser,
+  "project-proposal": projectProposal,
+  "preferred-locker": preferredLocker,
+  "locker-variant": lockerVariant,
   "user-search": userSearch,
   "new-staff": newStaff,
   "kit-user": kitUser,

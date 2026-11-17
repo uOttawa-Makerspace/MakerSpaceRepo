@@ -1,7 +1,6 @@
 import { Tooltip } from "bootstrap";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";
-import { newTomSelect } from "../src/tom_select.js";
 import DataTable from "datatables.net-bs5";
 import "datatables.net-select-bs5";
 import { csrfHeaders } from "../src/csrf";
@@ -120,36 +119,11 @@ onEveryPageLoad(() => {
   bindRangeInput(newRangeLockerModal.querySelector("#newLockerRangeEnd"));
 });
 
-// Display a summary of available locker sizes and the associated product variant
-function renderVariantOption(data, escape) {
-  let itemtitle = escape(data.text);
-  let jsondata = (data.data && JSON.parse(data.data)) || {};
-  let title = escape(jsondata.displayName || "");
-  let sku = escape(jsondata.sku || "");
-  let price = escape(jsondata.price || "");
-  return `<div>
-                    <span>${itemtitle}</span> <br />
-                    <span><b>Display Name:</b> ${title}</span> <br />
-                    <span><b>SKU:</b> <code>${sku}</code></span> <br />
-                    <span><b>Price:</b> <code>${price}</code></span>
-                  </div>`;
-}
-
 const bindLinkInput = oncePerElement((input) =>
   input.addEventListener("input", handleLinkInput),
 );
 
 onEveryPageLoad(() => {
-  document.querySelectorAll("select.locker-variant-select").forEach((el) => {
-    if (!el.tomselect) {
-      newTomSelect(el, { render: { option: renderVariantOption } });
-      // Match initial disabled state
-      if (el.disabled && el.tomselect) {
-        el.tomselect.disable();
-      }
-    }
-  });
-
   bindLinkInput(document.querySelector("#shopifyProductLink"));
 });
 

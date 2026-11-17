@@ -1,17 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const instances = [];
-vi.mock("tom-select", () => ({
-  default: class {
-    constructor(el, options) {
-      this.el = el;
-      this.options = options;
-      el.tomselect = this;
-      instances.push(this);
-    }
-  },
-}));
 vi.mock("flatpickr", () => ({ default: {} }));
 
 // The real flatpickr module adds this method to every element when imported.
@@ -34,15 +23,12 @@ function load(html) {
   loadAgain();
 }
 
-const pickerIds = () => instances.map((i) => i.el.id);
-
 function change(id, value) {
   $(id).value = value;
   $(id).dispatchEvent(new Event("change"));
 }
 
 beforeEach(() => {
-  instances.length = 0;
   pickers.length = 0;
 });
 
@@ -53,7 +39,6 @@ afterEach(() => {
 describe("keys page script", () => {
   it("does nothing on a page without any of its fields", () => {
     expect(() => load("<p>nothing here</p>")).not.toThrow();
-    expect(instances).toEqual([]);
     expect(pickers).toEqual([]);
   });
 
@@ -89,61 +74,9 @@ describe("keys page script", () => {
       expect(pickers[0].clear).toHaveBeenCalledTimes(1);
     });
 
-    it("keeps the picker and sets up the rest of the page without the clear button", () => {
-      load(
-        `<input id="deposit-return-date"><select id="space-select"></select>`,
-      );
+    it("keeps the picker on a page without the clear button", () => {
+      load(`<input id="deposit-return-date">`);
       expect(pickers).toHaveLength(1);
-      expect(pickerIds()).toEqual(["space-select"]);
-    });
-  });
-
-  describe("searchable selects", () => {
-    const html = `
-      <select id="supervisor-select"></select>
-      <div><select id="space-select"></select></div>
-      <select id="key-request-select"></select>`;
-
-    it("builds a name-searchable widget for supervisor, space and key request", () => {
-      load(html);
-      expect(pickerIds()).toEqual([
-        "supervisor-select",
-        "space-select",
-        "key-request-select",
-      ]);
-      for (const instance of instances) {
-        expect(instance.options).toEqual({
-          searchField: ["name"],
-          valueField: "id",
-          labelField: "name",
-          maxOptions: null,
-          searchOnKeyUp: true,
-        });
-      }
-    });
-
-    it("skips a select that already has a widget", () => {
-      document.body.innerHTML = html;
-      $("supervisor-select").tomselect = {};
-      $("key-request-select").tomselect = {};
-      loadAgain();
-      expect(pickerIds()).toEqual(["space-select"]);
-    });
-
-    it("builds nothing twice when the same page loads again", () => {
-      load(html);
-      loadAgain();
-      expect(instances).toHaveLength(3);
-    });
-
-    it("replaces the copied picker markup of a page restored from the cache", () => {
-      document.body.innerHTML = `
-        <select id="space-select" class="tomselected ts-hidden-accessible" tabindex="-1"></select>
-        <div class="ts-wrapper"></div>`;
-      loadAgain();
-      expect(pickerIds()).toEqual(["space-select"]);
-      expect(document.querySelectorAll(".ts-wrapper")).toHaveLength(0);
-      expect($("space-select").classList.contains("tomselected")).toBe(false);
     });
   });
 

@@ -57,7 +57,7 @@
             <% end %>
           </div>
 
-          <fieldset id="students-only">
+          <fieldset id="students-only" data-controller="program-picker">
             <div class="mb-3">
               <%= form.label :student_id, t('users.new.form.student_id'), class: 'required' %>
               <%= form.text_field :student_id, { required: true, class: 'form-control', inputmode: 'numeric', autocomplete: 'off', minlength: '9', maxlength: '9', size: '9', pattern: '[0-9]{9}', title: 'Enter your uOttawa student number, a 9 digit number' } %>
@@ -70,7 +70,7 @@
                     [t('users.new.form.engineering'), 'Engineering'], [t('users.new.form.health_sciences'), 'Health Sciences'],
                     [t('users.new.form.medicine'), 'Medicine'], [t('users.new.form.science'), 'Science'],
                     [t('users.new.form.social_sciences'), 'Social Sciences'], [t('users.new.form.telfer'), 'Telfer School of Management']
-                  ], { prompt: t('users.new.form.choose.faculty') }, { class: 'form-control form-select' } %>
+                  ], { prompt: t('users.new.form.choose.faculty') }, { class: 'form-control form-select', data: { program_picker_target: 'faculty', action: 'program-picker#showPrograms' } } %>
             </div>
 
             <div class="mb-3">
@@ -79,7 +79,7 @@
                  end
               %>
               <%= form.label :program, t('users.new.form.program'), class: 'required' %>
-              <%= form.select :program, programs_by_faculty, { prompt: t('users.new.form.choose.program') }, { class: 'form-control form-select', 'data-live-search': 'true' } %>
+              <%= form.select :program, programs_by_faculty, { prompt: t('users.new.form.choose.program') }, { class: 'form-control form-select', 'data-live-search': 'true', data: { program_picker_target: 'program' } } %>
             </div>
 
             <div class="mb-3">

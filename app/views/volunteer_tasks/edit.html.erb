@@ -164,7 +164,7 @@
             </div>
             <div class="card-body p-3 p-md-4">
               <p class="text-body-secondary small mb-2"><%= t('volunteer_area.tasks.form.certifications_hint_edit_html') %></p>
-              <%= select_tag :certifications_id, options_from_collection_for_select(@certifications, 'id', 'localized_name', selected: @volunteer_task.require_trainings.pluck(:training_id)), multiple: true, id: 'task_certifications', class: 'form-select', size: 4, aria: { labelledby: 'task_certifications_label' } %>
+              <%= select_tag :certifications_id, options_from_collection_for_select(@certifications, 'id', 'localized_name', selected: @volunteer_task.require_trainings.pluck(:training_id)), multiple: true, id: 'task_certifications', class: 'form-select', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: nil, sortField: [{ field: 'text' }] } }, size: 4, aria: { labelledby: 'task_certifications_label' } %>
             </div>
           </div>
 
@@ -258,7 +258,7 @@
                     <i class="fa-solid fa-user-plus text-success"></i>
                     <span><%= t('volunteer_area.tasks.form.add_staff') %></span>
                   <% end %>
-                  <%= select_tag :staff_id, options_from_collection_for_select(@staff_available, 'id', 'name'), prompt: t('volunteer_area.tasks.form.add_staff_prompt'), class: 'form-select', multiple: true, size: 2, aria: { labelledby: 'staff_id_label' } %>
+                  <%= select_tag :staff_id, options_from_collection_for_select(@staff_available, 'id', 'name'), prompt: t('volunteer_area.tasks.form.add_staff_prompt'), class: 'form-select', data: { controller: 'tom-select', tom_select_options_value: { maxItems: 1, sortField: [{ field: 'text' }] } }, multiple: true, size: 2, aria: { labelledby: 'staff_id_label' } %>
                 </div>
 
                 <!-- Remove Staff -->
@@ -268,7 +268,7 @@
                       <i class="fa-solid fa-user-minus text-danger"></i>
                       <span><%= t('volunteer_area.tasks.form.remove_staff') %></span>
                     <% end %>
-                    <%= select_tag :remove_staff_id, options_from_collection_for_select(@staff_in_task, 'id', 'name'), prompt: t('volunteer_area.tasks.form.remove_staff_prompt'), class: 'form-select border-danger-subtle', multiple: true, size: 2, aria: { labelledby: 'remove_staff_id_label' } %>
+                    <%= select_tag :remove_staff_id, options_from_collection_for_select(@staff_in_task, 'id', 'name'), prompt: t('volunteer_area.tasks.form.remove_staff_prompt'), class: 'form-select border-danger-subtle', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: nil, closeAfterSelect: true } }, multiple: true, size: 2, aria: { labelledby: 'remove_staff_id_label' } %>
                   </div>
                 <% end %>
 
@@ -280,7 +280,7 @@
                     <i class="fa-solid fa-hand-holding-heart text-success"></i>
                     <span><%= t('volunteer_area.tasks.form.add_volunteers') %></span>
                   <% end %>
-                  <%= select_tag :volunteer_id, options_from_collection_for_select(@volunteers_available, 'id', 'name'), prompt: t('volunteer_area.tasks.form.add_volunteers_prompt'), class: 'form-select', multiple: true, size: 2, aria: { labelledby: 'volunteer_id_label' } %>
+                  <%= select_tag :volunteer_id, options_from_collection_for_select(@volunteers_available, 'id', 'name'), prompt: t('volunteer_area.tasks.form.add_volunteers_prompt'), class: 'form-select', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: nil, sortField: [{ field: 'text' }] } }, multiple: true, size: 2, aria: { labelledby: 'volunteer_id_label' } %>
                 </div>
 
                 <!-- Remove Volunteer -->
@@ -290,7 +290,7 @@
                       <i class="fa-solid fa-user-xmark text-danger"></i>
                       <span><%= t('volunteer_area.tasks.form.remove_volunteer') %></span>
                     <% end %>
-                    <%= select_tag :remove_volunteer_id, options_from_collection_for_select(@volunteers_in_task, 'id', 'name'), prompt: t('volunteer_area.tasks.form.remove_volunteer_prompt'), class: 'form-select border-danger-subtle', multiple: true, size: 2, aria: { labelledby: 'remove_volunteer_id_label' } %>
+                    <%= select_tag :remove_volunteer_id, options_from_collection_for_select(@volunteers_in_task, 'id', 'name'), prompt: t('volunteer_area.tasks.form.remove_volunteer_prompt'), class: 'form-select border-danger-subtle', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: nil, closeAfterSelect: true } }, multiple: true, size: 2, aria: { labelledby: 'remove_volunteer_id_label' } %>
                   </div>
                 <% end %>
               </div>

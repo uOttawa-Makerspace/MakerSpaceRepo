@@ -116,7 +116,7 @@
             CategoryOption.show_options.collect(&:name),
             selected: @repository.categories.collect(&:name)),
          { include_blank: t('repository.sel_cat') },
-         { multiple: true, class: 'form-control form-select', aria: { label: t('repository.cat') } }
+         { multiple: true, class: 'form-control form-select', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: 5, openOnFocus: true } }, aria: { label: t('repository.cat') } }
         %>
         <span class="form-text"><%= t('repository.cat_msg') %></span>
     </div>
@@ -127,7 +127,7 @@
             (EquipmentOption.show_options.collect(&:name) + @repository.equipments.pluck(:name)).uniq,
             selected: @repository.equipments.pluck(:name)),
          { include_blank: t('repository.sel_cat') },
-         { multiple: true, class: 'form-control form-select', aria: { label: t('repository.equip') } }
+         { multiple: true, class: 'form-control form-select', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: 5, openOnFocus: true, create: true } }, aria: { label: t('repository.equip') } }
          %>
         <span class="form-text"><%= t('repository.equip_msg') %></span>
     </div>
@@ -146,13 +146,13 @@
             <%= f.select(:project_proposal_id,
                          options_for_select(@project_proposals, selected: @repository.project_proposal_id),
                          { include_blank: 'No project linked', class: 'form-control form-select' },
-                         { aria: { label: t('repository.reason') } }) %>
+                         { data: { controller: 'tom-select', tom_select_options_value: { plugins: ['clear_button'], maxItems: 1 } }, aria: { label: t('repository.reason') } }) %>
         <% end %>
     </div>
 
     <div class="mb-3">
         <%= label_tag(:owner_select, t('repository.new_owner') , class: 'form-label') %>
-        <%= select_tag(:owner, '', prompt: t('repository.search_user'), class: 'owner_select form-control', id: 'owner_select', aria: { label: t('repository.new_owner') }, multiple: true, autocomplete: false) %>
+        <%= select_tag(:owner, '', prompt: t('repository.search_user'), class: 'owner_select form-control', id: 'owner_select', data: { controller: 'tom-select', tom_select_preset_value: 'repository-user', tom_select_options_value: { openOnFocus: false } }, aria: { label: t('repository.new_owner') }, multiple: true, autocomplete: false) %>
     </div>
 
     <div class="mb-3">

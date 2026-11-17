@@ -8,7 +8,6 @@ vi.mock("../../../app/javascript/src/forms", () => ({}));
 vi.mock("../../../app/javascript/src/header", () => ({}));
 vi.mock("../../../app/javascript/src/photo_gallery", () => ({}));
 vi.mock("../../../app/javascript/src/requests", () => ({}));
-vi.mock("../../../app/javascript/src/settings", () => ({}));
 vi.mock("../../../app/javascript/src/sorting", () => ({}));
 vi.mock("../../../app/javascript/src/tabledata", () => ({}));
 vi.mock("../../../app/javascript/src/accordion-load", () => ({}));

@@ -53,7 +53,7 @@
                                 variant_data = variants[size.shopify_gid] || {}
                                 display_name = size.size.presence || variant_data[:title] || t('lockers.inventory.size_number', id: size.id)
                                 [ display_name, size.id, { 'data-data' => variant_data.to_json } ]
-                            }, locker.locker_size&.id), class: 'form-select form-select-sm locker-variant-select', aria: { label: t('common.names.locker_size_of', specifier: locker.specifier) }, disabled: true, data: { locker_size_for: locker.id } %>
+                            }, locker.locker_size&.id), class: 'form-select form-select-sm locker-variant-select', aria: { label: t('common.names.locker_size_of', specifier: locker.specifier) }, disabled: true, data: { locker_size_for: locker.id, controller: 'tom-select', tom_select_preset_value: 'locker-variant' } %>
 
                             <div class="spinner-border spinner-border-sm position-absolute top-0 end-0 m-2" style="z-index: 999" hidden>
                                 <span class="visually-hidden"><%= t('lockers.inventory.changing_size') %></span>

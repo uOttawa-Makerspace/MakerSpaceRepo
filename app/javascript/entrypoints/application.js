@@ -10,7 +10,6 @@ import "../src/photo_gallery";
 import "../src/requests";
 import { csrfHeaders } from "../src/csrf";
 import { reportFailure, requestJson } from "../src/request_error";
-import "../src/settings";
 import "../src/sorting";
 import "../src/tabledata";
 import "../src/accordion-load";

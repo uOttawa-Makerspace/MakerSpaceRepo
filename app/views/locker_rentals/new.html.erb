@@ -57,7 +57,7 @@ end %>
                 <% preferrable_lockers = Locker.available(audience).includes(:locker_size) %>
                 <%= f.select :preferred_locker_id, preferrable_lockers.order_by_specifier.map { |locker|
                     [locker.specifier, locker.id, {data: {size: locker.locker_size.size, staff_only: !locker.available }}]
-                }, { include_blank: '' }, { class: 'form-select' } %>
+                }, { include_blank: '' }, { class: 'form-select', data: { controller: 'tom-select', tom_select_preset_value: 'preferred-locker' } } %>
                 <div class="form-text"><%= t('lockers.request_form.location_note') %></div>
             </div>
         </div>

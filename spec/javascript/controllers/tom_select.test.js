@@ -94,6 +94,43 @@ describe("tom-select controller", () => {
     expect(kept.classList.contains("tomselected")).toBe(false);
   });
 
+  it("leaves the select holding what was picked when the picker is removed", async () => {
+    await mount(
+      `<div id="page">${select("s", 'data-tom-select-options-value="{&quot;maxItems&quot;:null}" multiple', '<option value="1">One</option><option value="2">Two</option>')}</div>`,
+    );
+    const kept = $("s");
+    kept.tomselect.addOption({ value: "found", text: "Found by search" });
+    kept.tomselect.setValue(["2", "found"]);
+    await redraw("<p>another page</p>");
+    const picked = [...kept.querySelectorAll("option")].filter(
+      (o) => o.selected,
+    );
+    expect(picked.map((o) => [o.value, o.text])).toEqual([
+      ["2", "Two"],
+      ["found", "Found by search"],
+    ]);
+  });
+
+  it("leaves a single select holding its pick, or nothing new when none", async () => {
+    await mount(
+      select(
+        "a",
+        "",
+        '<option value="">None</option><option value="1">One</option><option value="2">Two</option>',
+      ) +
+        select(
+          "b",
+          "",
+          '<option value="">None</option><option value="1">One</option>',
+        ),
+    );
+    const [a, b] = [$("a"), $("b")];
+    a.tomselect.setValue("2");
+    await redraw("<p>another page</p>");
+    expect(a.value).toBe("2");
+    expect(b.options).toHaveLength(2);
+  });
+
   it("builds one working picker on a page restored with the markup of the last one", async () => {
     await mount(select("s"));
     const copy = document.body.innerHTML;
@@ -329,6 +366,8 @@ describe.each([
   ["new-staff", "/repositories/populate_users", 2],
   ["kit-user", "/project_kits/populate_kit_users", 3],
   ["team-captain", "/repositories/populate_users", 3],
+  ["repository-user", "/repositories/populate_users", 3],
+  ["volunteer-user", "/volunteers/populate_users", 3],
 ])("%s server search", (name, path, minLength) => {
   const preset = () => tomSelectPreset(name, document.createElement("select"));
 
@@ -384,5 +423,77 @@ describe("tom-select presets", () => {
       create: true,
       persist: false,
     });
+  });
+});
+
+describe("volunteer user preset", () => {
+  it("offers each volunteer by name, five at a time", async () => {
+    vi.stubGlobal(
+      "fetch",
+      answer({ users: [{ id: 4, name: "Ann", email: "a@example.com" }] }),
+    );
+    const preset = tomSelectPreset("volunteer-user");
+    expect(preset).toMatchObject({
+      searchField: ["name"],
+      valueField: "id",
+      labelField: "name",
+      options: [],
+      maxOptions: 5,
+      searchPlaceholder: "Choose User...",
+      searchOnKeyUp: true,
+    });
+    const callback = vi.fn();
+    preset.load("ann", callback);
+    await vi.waitFor(() =>
+      expect(callback).toHaveBeenCalledWith([{ id: 4, name: "Ann" }]),
+    );
+  });
+});
+
+describe("locker presets", () => {
+  const escape = (s) => String(s).replace(/</g, "&lt;");
+
+  it.each(["option", "item"])(
+    "shows the preferred locker %s with its number and size",
+    (kind) => {
+      const { render } = tomSelectPreset("preferred-locker");
+      expect(render[kind]({ text: "12", size: "Large" }, escape)).toBe(
+        "<div>Locker 12 - Size Large</div>",
+      );
+    },
+  );
+
+  it("marks a staff only locker", () => {
+    const { render } = tomSelectPreset("preferred-locker");
+    expect(
+      render.option({ text: "3", size: "<S>", staffOnly: "true" }, escape),
+    ).toBe("<div>Locker 3 - Size &lt;S> - Staff only</div>");
+  });
+
+  it("shows a locker size with its product details, escaped", () => {
+    const { render } = tomSelectPreset("locker-variant");
+    const html = render.option(
+      {
+        text: "Small",
+        data: JSON.stringify({
+          displayName: "Locker <S>",
+          sku: "L-1",
+          price: "10.00",
+        }),
+      },
+      escape,
+    );
+    expect(html).toContain("Small");
+    expect(html).toContain("Locker &lt;S>");
+    expect(html).toContain("L-1");
+    expect(html).toContain("10.00");
+    expect(render.option({ text: "Bare" }, escape)).toContain("Bare");
+  });
+
+  it("keeps a disabled locker size select disabled", async () => {
+    await mount(
+      select("v", 'disabled data-tom-select-preset-value="locker-variant"'),
+    );
+    expect($("v").tomselect.isDisabled).toBe(true);
   });
 });
