@@ -163,6 +163,32 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
       expect(flash[:alert]).to include("nobody")
     end
 
+    it "html: names the users who were not signed in, then the unknown usernames, in one alert" do
+      other = create(:user, :regular_user, name: "Other Person")
+      put "/staff_dashboard/remove_users", params: { dropped_users: [other.username, "nobody", "ghost"] }
+      expect(response).to redirect_to(staff_dashboard_index_path)
+      expect(flash[:alert]).to eq("Not signed in: Other Person. Unknown username: nobody, ghost")
+    end
+
+    it "html: gives the same alert in French" do
+      other = create(:user, :regular_user, name: "Other Person")
+      put "/staff_dashboard/remove_users", params: { dropped_users: [other.username, "nobody"], locale: "fr" }
+      expect(flash[:alert]).to eq("Arrivée non enregistrée : Other Person. Nom d'utilisateur inconnu : nobody")
+    end
+
+    it "html: names only the users who were not signed in when every username is known" do
+      other = create(:user, :regular_user, name: "Other Person")
+      put "/staff_dashboard/remove_users", params: { dropped_users: [other.username] }
+      expect(flash[:alert]).to eq("Not signed in: Other Person")
+    end
+
+    it "html: sets no alert when every user was signed out" do
+      sign_in_session(visitor, space)
+      put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }
+      expect(response).to redirect_to(staff_dashboard_index_path)
+      expect(flash[:alert]).to be_nil
+    end
+
     it "no dropped_users is a no-op {status: ok}" do
       session_row = sign_in_session(visitor, space)
       put "/staff_dashboard/remove_users", as: :json
