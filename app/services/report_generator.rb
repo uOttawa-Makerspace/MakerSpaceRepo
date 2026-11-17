@@ -390,212 +390,176 @@ class ReportGenerator
   # @param [DateTime] start_date
   # @param [DateTime] end_date
   def self.generate_new_users_report(start_date, end_date)
-    # users = User.between_dates_picked(start_date, end_date)
-    # users = User.where(created_at: start_date..end_date)
     users = get_new_users(start_date, end_date)
 
     # Breakdown by faculty, department (for engineering/non-engineer %), Study level
-
     spreadsheet = Axlsx::Package.new
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Demographics") do |sheet|
-        header(sheet, "New Users Breakdown", start_date, end_date)
-
-        sheet.add_row ["Total new users", users.count]
-        sheet.add_row
-
-        title(sheet, "Year of Study")
-        User
-          .years_of_study_in_order(users.current_years_of_study.tally)
-          .each do |year, count|
-            sheet.add_row [year, count], types: year_row_types(year)
-          end
-
-        sheet.add_row
-        title(sheet, "Level of Study")
-        push_hash(
-          sheet,
-          users
-            .group(:identity)
-            .count
-            .each_with_object(Hash.new(0)) do |(identity, count), counts|
-              counts[User.identity_label(identity)] += count
-            end
-        )
-
-        sheet.add_row
-        title(sheet, "Gender")
-        users
-          .group(:gender)
-          .count
-          .sort
-          .each { |key, value| sheet.add_row [key, value], types: LABEL_ROW }
-      end
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Faculties") do |sheet|
-        header(sheet, "Users by Faculty, Department", start_date, end_date)
-
-        merge_cell = sheet.styles.add_style alignment: { vertical: :center }
-        grey_cell =
-          sheet.styles.add_style bg_color: "dddddd",
-                                 alignment: {
-                                   vertical: :center
-                                 }
-
-        # By Study level
-        # Engineering/non-engineering
-
-        # By faculty
-        title(sheet, "By Faculty")
-        table_header(sheet, ["Faculty", "New Users"])
-        push_hash(
-          sheet,
-          users
-            .count_by_shown_faculty
-            .each_with_object(Hash.new(0)) do |(faculty, count), counts|
-              counts[User.faculty_label(faculty)] += count
-            end
-        )
-        sheet.add_row ["Total", users.count]
-        sheet.add_row
-
-        # program summaries as a cross table
-        # Count who's in engineering, who's not
-        # Count who's in Masters, phd, etc.
-        # HACK this is literally just a regex count.
-        # Try to categorize programs into a relational database
-        # Because I don't believe this is totally accurate
-        title(sheet, "By Department")
-        table_header(sheet, ["Department", "New Users", "", "Level"])
-        toggle_grey = true
-        users
-          .group_by { |x| get_program_department(x.program) }
-          .each do |program, counts|
-            start_cell = sheet.rows.last.cells.first.pos # for merging
-            counts
-              .group_by { |x| get_study_level(x.program) }
-              .each do |level, counts|
-                sheet.add_row [program, counts.count, "", level],
-                              style: toggle_grey ? grey_cell : merge_cell
-              end
-            toggle_grey = !toggle_grey
-            end_cell = sheet.rows.last.cells.first.pos
-            sheet.merge_cells Axlsx.cell_r(start_cell[0], start_cell[1] + 1) +
-                                ":" + Axlsx.cell_r(end_cell[0], end_cell[1])
-          end
-
-        sheet.add_row
-
-        # By program
-        programs = users.group(:program).count
-        title(sheet, "By program")
-        push_hash(
-          sheet,
-          programs
-            .transform_keys { |k| k == "" ? "Blank - No Program" : k }
-            .sort_by { |_k, v| [-v] }
-        )
-
-        sheet.column_widths 55
-      end
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Report") do |sheet|
-        title(sheet, "New Users")
-
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
-        sheet.add_row # spacing
-
-        sheet.add_row # spacing
-        sheet.add_row # spacing
-
-        male = users.where(gender: "Male").count
-        female = users.where(gender: "Female").count
-        other = users.where(gender: "Other").count
-        prefer_not = users.where(gender: "Prefer not to specify").count
-        final_other = other + prefer_not
-
-        sheet.add_chart(
-          Axlsx::Pie3DChart,
-          rot_x: 90,
-          start_at: "D1",
-          end_at: "G13",
-          grouping: :stacked,
-          show_legend: true,
-          title: "Gender of new users"
-        ) do |chart|
-          chart.add_series data: [male, female, final_other],
-                           labels: [
-                             "Male",
-                             "Female",
-                             "Other/Prefer not to specify"
-                           ],
-                           colors: %w[1FC3AA 8624F5 A8A8A8 A8A8A8]
-          chart.add_series data: [male, female, final_other],
-                           labels: [
-                             "Male",
-                             "Female",
-                             "Other/Prefer not to specify"
-                           ],
-                           colors: %w[FFFF00 FFFF00 FFFF00]
-          chart.d_lbls.show_percent = true
-          chart.d_lbls.d_lbl_pos = :bestFit
-        end
-
-        sheet.add_row # spacing
-        sheet.add_row # spacing
-        sheet.add_row # spacing
-        sheet.add_row # spacing
-
-        title(sheet, "Overview")
-
-        users
-          .group_by(&:identity)
-          .each do |identity, values|
-            sheet.add_row [identity, values.length], types: LABEL_ROW
-          end
-
-        sheet.add_row # spacing
-
-        columns = [
-          "Name",
-          "Username",
-          "Email",
-          "Gender",
-          "Identity",
-          "Faculty",
-          "Year of Study",
-          "Student ID",
-          "Joined on",
-          STUDENT_NUMBER
-        ]
-        table_header(sheet, columns)
-
-        users.with_shown_faculty.each do |user|
-          sheet.add_row [
-                          user.name,
-                          user.username,
-                          user.email,
-                          user.gender,
-                          user.identity,
-                          user.shown_faculty,
-                          user.current_year_of_study,
-                          user.created_at.in_time_zone.strftime("%Y-%m-%d %H:%M"),
-                          nil,
-                          user.student_id
-                        ],
-                        types: NEW_USER_TYPES
-        end
-      end
-
+    workbook = spreadsheet.workbook
+    workbook.add_worksheet(name: "Demographics") do |sheet|
+      new_users_demographics(sheet, users, start_date, end_date)
+    end
+    workbook.add_worksheet(name: "Faculties") do |sheet|
+      new_users_faculties(sheet, users, start_date, end_date)
+    end
+    workbook.add_worksheet(name: "Report") do |sheet|
+      new_users_list(sheet, users, start_date, end_date)
+    end
     spreadsheet
   end
+
+  # The Demographics sheet: the total, then the users by year of study, level
+  # of study and gender.
+  def self.new_users_demographics(sheet, users, start_date, end_date)
+    header(sheet, "New Users Breakdown", start_date, end_date)
+
+    sheet.add_row ["Total new users", users.count]
+    sheet.add_row
+
+    title(sheet, "Year of Study")
+    User
+      .years_of_study_in_order(users.current_years_of_study.tally)
+      .each { |year, count| sheet.add_row [year, count], types: year_row_types(year) }
+
+    sheet.add_row
+    title(sheet, "Level of Study")
+    push_hash(sheet, labelled_counts(users.group(:identity).count) { |identity| User.identity_label(identity) })
+
+    sheet.add_row
+    title(sheet, "Gender")
+    push_hash(sheet, users.group(:gender).count.sort)
+  end
+  private_class_method :new_users_demographics
+
+  # The Faculties sheet: the users by faculty, by department and level, and by
+  # program, most common first.
+  def self.new_users_faculties(sheet, users, start_date, end_date)
+    header(sheet, "Users by Faculty, Department", start_date, end_date)
+    styles = shading_styles(sheet)
+
+    title(sheet, "By Faculty")
+    table_header(sheet, ["Faculty", "New Users"])
+    push_hash(sheet, labelled_counts(users.count_by_shown_faculty) { |faculty| User.faculty_label(faculty) })
+    sheet.add_row ["Total", users.count]
+    sheet.add_row
+
+    # HACK this is literally just a regex count. Try to categorize programs
+    # into a relational database, because this is not totally accurate.
+    new_users_departments(sheet, users, styles)
+    sheet.add_row
+
+    title(sheet, "By program")
+    push_hash(
+      sheet,
+      users
+        .group(:program)
+        .count
+        .transform_keys { |program| program == "" ? "Blank - No Program" : program }
+        .sort_by { |_program, count| [-count] }
+    )
+
+    sheet.column_widths 55
+  end
+  private_class_method :new_users_faculties
+
+  # The users by department, a row per level of study, the department's cells
+  # merged down its rows and every other department shaded grey.
+  def self.new_users_departments(sheet, users, styles)
+    title(sheet, "By Department")
+    table_header(sheet, ["Department", "New Users", "", "Level"])
+    grey = true
+    users
+      .group_by { |user| get_program_department(user.program) }
+      .each do |department, members|
+        merged_group(sheet) do
+          members
+            .group_by { |user| get_study_level(user.program) }
+            .each { |level, counts| sheet.add_row [department, counts.count, "", level], style: styles[grey] }
+        end
+        grey = !grey
+      end
+  end
+  private_class_method :new_users_departments
+
+  # Counts added up under the label the block gives each key, in the order
+  # the labels first appear.
+  def self.labelled_counts(counts)
+    counts.each_with_object(Hash.new(0)) { |(key, count), labelled| labelled[yield(key)] += count }
+  end
+  private_class_method :labelled_counts
+
+  # The Report sheet: the dates, the gender chart, the users per identity and
+  # the list of new users.
+  def self.new_users_list(sheet, users, start_date, end_date)
+    title(sheet, "New Users")
+
+    sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
+    sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+    3.times { sheet.add_row } # spacing
+
+    new_users_gender_chart(sheet, users)
+    4.times { sheet.add_row } # spacing
+
+    title(sheet, "Overview")
+    push_hash(sheet, users.group_by(&:identity).transform_values(&:length))
+    sheet.add_row # spacing
+
+    new_users_table(sheet, users)
+  end
+  private_class_method :new_users_list
+
+  # A pie chart of the new users' genders, Other and Prefer not to specify
+  # together.
+  def self.new_users_gender_chart(sheet, users)
+    data = [
+      users.where(gender: "Male").count,
+      users.where(gender: "Female").count,
+      users.where(gender: "Other").count + users.where(gender: "Prefer not to specify").count
+    ]
+    labels = ["Male", "Female", "Other/Prefer not to specify"]
+
+    sheet.add_chart(
+      Axlsx::Pie3DChart,
+      rot_x: 90,
+      start_at: "D1",
+      end_at: "G13",
+      grouping: :stacked,
+      show_legend: true,
+      title: "Gender of new users"
+    ) do |chart|
+      chart.add_series data: data, labels: labels, colors: %w[1FC3AA 8624F5 A8A8A8 A8A8A8]
+      chart.add_series data: data, labels: labels, colors: %w[FFFF00 FFFF00 FFFF00]
+      chart.d_lbls.show_percent = true
+      chart.d_lbls.d_lbl_pos = :bestFit
+    end
+  end
+  private_class_method :new_users_gender_chart
+
+  # The list of new users, in the columns it has always had (see
+  # STUDENT_NUMBER).
+  def self.new_users_table(sheet, users)
+    table_header(
+      sheet,
+      ["Name", "Username", "Email", "Gender", "Identity", "Faculty", "Year of Study", "Student ID", "Joined on",
+       STUDENT_NUMBER]
+    )
+
+    users.with_shown_faculty.each do |user|
+      sheet.add_row [
+                      user.name,
+                      user.username,
+                      user.email,
+                      user.gender,
+                      user.identity,
+                      user.shown_faculty,
+                      user.current_year_of_study,
+                      user.created_at.in_time_zone.strftime("%Y-%m-%d %H:%M"),
+                      nil,
+                      user.student_id
+                    ],
+                    types: NEW_USER_TYPES
+    end
+  end
+  private_class_method :new_users_table
 
   # One attendee line, starting under the first header (see STUDENT_NUMBER),
   # with the student number in the last column. A missing attendee name,
