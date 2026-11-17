@@ -19,6 +19,10 @@
   </div>
 <% end %>
 
+<%# The live table updates. Once the subscription is confirmed the tables are loaded again, so a change made before then still shows. %>
+<div data-controller="stream-refresh" data-stream-refresh-url-value="<%= staff_dashboard_refresh_tables_path %>">
+  <%= turbo_stream_from StaffDashboardChannel.table_stream(@space.id) %>
+</div>
 <div class="table-responsive">
   <table class="table table-striped" data-datatable data-page-length="50" data-responsive="true" data-order="[]" id="signed-in-table">
     <caption id="user-count" class="text-center fs-3" align="top">
@@ -50,8 +54,6 @@
       </tr>
     </thead>
 
-    <%# Setup websocket connection, listen to broadcasts under signed_in_table %>
-    <%= turbo_stream_from StaffDashboardChannel.table_stream(@space.id) %>
     <tbody id="table-js-signed-in">
         <%= render partial: 'space_activity_row', collection: @signed_in_users, locals: {space: @space} %>
     </tbody>

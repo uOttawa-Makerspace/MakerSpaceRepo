@@ -63,6 +63,7 @@ class StaffDashboardChannel < ApplicationCable::Channel
     end
   end
 
+  # The rows of a space's tables, as the table broadcast partial reads them.
   def self.table_locals(space)
     {
       space: space,
@@ -77,5 +78,4 @@ class StaffDashboardChannel < ApplicationCable::Channel
       signed_out_users: space.recently_signed_out_users_with_history
     }
   end
-  private_class_method :table_locals
 end
