@@ -2,8 +2,9 @@ class Event < ApplicationRecord
   include Reschedulable
   # The longest span a calendar feed answers in one request (the staff calendar and the shifts API).
   MAX_FEED_RANGE = 100.days
-  # The feed colour of an assignee with no colour in the space, and of an event nobody is assigned to.
+  # The colour of an assignee with no colour in the space, and of an event nobody is assigned to, in each calendar.
   UNASSIGNED_COLOR = "#bbb"
+  MY_CALENDAR_UNASSIGNED_COLOR = "#3788d8"
 
   # Whether a feed range is longer than the limit. An hour of slack lets a range counted in local days across a
   # clock change (an hour longer in seconds) through.
@@ -67,21 +68,8 @@ class Event < ApplicationRecord
 
   # Single source of truth for event title formatting across the entire app
   def display_title(include_draft_indicator: true)
-    prefix = (draft && include_draft_indicator) ? '✎ ' : ''
-
-    return "#{prefix}#{title}" unless titled_by_assignees?
-
-    if event_type == 'training'
-      t_name = training&.name || 'Training'
-      details = [course_name&.name, language].compact_blank.join(' - ')
-      details_str = details.present? ? " (#{details})" : ''
-      assigned = event_assignments.map { |ea| ea.user&.name }.compact.join(', ')
-
-      "#{prefix}#{t_name}#{details_str} for #{assigned}"
-    else
-      assigned = event_assignments.map { |ea| ea.user&.name }.compact.join(', ')
-      "#{prefix}#{event_type.capitalize} for #{assigned}"
-    end
+    prefix = draft && include_draft_indicator ? '✎ ' : ''
+    "#{prefix}#{titled_by_assignees? ? assignees_title : title}"
   end
 
   # The event as the admin calendar draws it; staff_colors holds each staff member's colour in the space, by user id.
@@ -133,7 +121,35 @@ class Event < ApplicationRecord
     GoogleCalendar::PendingChange.ask_removal(event_id, google_event_id, calendar_id).enqueue
   end
 
+  # The event as My Calendar colours it: the feed's stripes, but plain blue when nobody is assigned.
+  def my_calendar_background(staff_colors)
+    return MY_CALENDAR_UNASSIGNED_COLOR if event_assignments.empty?
+
+    feed_background(staff_colors, fallback: MY_CALENDAR_UNASSIGNED_COLOR)
+  end
+
   private
+
+  # Equal stripes in each assignee's colour (fallback for a missing one); a draft is faded.
+  def feed_background(staff_colors, fallback: UNASSIGNED_COLOR)
+    colors = event_assignments.map { |assignment| staff_colors[assignment.user_id] || fallback }
+    colors = [fallback] if colors.empty?
+    width = 100.0 / colors.size
+    stops = colors.map.with_index { |color, i| "#{color} #{width * i}%, #{color} #{width * (i + 1)}%" }
+    "linear-gradient(to right, #{stops.join(', ')});#{' opacity: 0.8;' if draft}"
+  end
+
+  # "<subject> for <assignees>": the subject is the type, or for a training its name, course and language.
+  def assignees_title
+    "#{assignees_title_subject} for #{event_assignments.filter_map { |ea| ea.user&.name }.join(', ')}"
+  end
+
+  def assignees_title_subject
+    return event_type.capitalize unless event_type == 'training'
+
+    details = [course_name&.name, language].compact_blank.join(' - ')
+    "#{training&.name || 'Training'}#{" (#{details})" if details.present?}"
+  end
 
   # A series' rule and its length in milliseconds (the browser repeats it); nothing for a one-off.
   def feed_recurrence
@@ -147,15 +163,6 @@ class Event < ApplicationRecord
     return [{ id: 0, name: "Unassigned" }] if event_assignments.empty?
 
     event_assignments.map { |assignment| { id: assignment.user&.id, name: assignment.user&.name } }
-  end
-
-  # Equal stripes in each assignee's colour; a draft is faded.
-  def feed_background(staff_colors)
-    colors = event_assignments.map { |assignment| staff_colors[assignment.user_id] || UNASSIGNED_COLOR }
-    colors = [UNASSIGNED_COLOR] if colors.empty?
-    width = 100.0 / colors.size
-    stops = colors.map.with_index { |color, i| "#{color} #{width * i}%, #{color} #{width * (i + 1)}%" }
-    "linear-gradient(to right, #{stops.join(', ')});#{' opacity: 0.8;' if draft}"
   end
 
   def assign_google_event_id

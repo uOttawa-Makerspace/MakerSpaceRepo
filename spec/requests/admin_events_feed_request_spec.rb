@@ -218,6 +218,20 @@ RSpec.describe "Admin events feed and publish", type: :request do
     expect(props["background"]).to eq("linear-gradient(to right, #123456 0.0%, #123456 50.0%, #bbb 50.0%, #bbb 100.0%);")
   end
 
+  it "colours a series row's assignee without a colour in the space grey" do
+    event = create(:event, space: space, created_by: admin, title: "Meeting", event_type: "meeting",
+                           start_time: Time.utc(2027, 4, 1, 14), end_time: Time.utc(2027, 4, 1, 15),
+                           recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=2")
+    create(:event_assignment, event: event, user: create(:user, :staff, name: "Eli Plain"))
+    log_in!(admin)
+
+    get json_admin_events_path(id: space.id)
+
+    row = response.parsed_body.first["events"].first
+    expect(row["rrule"]).to be_present
+    expect(row.dig("extendedProps", "background")).to eq("linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);")
+  end
+
   describe "PATCH publish for the shown range" do
     let(:referer) { "http://www.example.com/admin/calendar?space=#{space.id}" }
     let(:range) { { space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02" } }
