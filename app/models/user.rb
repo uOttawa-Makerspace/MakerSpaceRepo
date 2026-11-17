@@ -1052,6 +1052,20 @@ class User < ApplicationRecord
     viewer.admin? || (viewer == self && (staff? || programs.exists?(program_type: Program::TEAMS)))
   end
 
+  # The profile JSON (the user with their card, programs and certifications) is for the user,
+  # staff and admins.
+  def profile_json_visible_to?(viewer)
+    viewer.staff? || viewer.admin? || viewer == self
+  end
+
+  # Staff and Teams members keep an empty key certification, made the first time they open their
+  # own profile.
+  def ensure_key_certification
+    return unless key_certification.nil? && (staff? || teams_program?)
+
+    build_key_certification.save
+  end
+
   # Admin lock: blocks new logins for 99 years AND ends every existing session and JWT
   # for good by bumping token_version. The bump is a SQL increment (not
   # token_version + 1 computed from a possibly stale in-memory value), so a password

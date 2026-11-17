@@ -132,16 +132,12 @@ class StaffDashboardController < StaffAreaController
     usernames = dropped_usernames
     users = User.where(username: usernames).to_a
     signed_out, not_signed_in = users.partition { |user| LabSession.sign_out(user, @space).positive? }
-    # users.username is case-insensitive (citext), so compare the same way.
-    found = users.map { |user| user.username.downcase }
-    not_found = usernames.reject { |name| found.include?(name.downcase) }
+    not_found = unknown_usernames(usernames, users)
 
     respond_to do |format|
       format.html do
-        notes = []
-        notes << I18n.t("staff_dashboard.flash.not_signed_in", names: not_signed_in.map(&:name).join(", ")) if not_signed_in.any?
-        notes << I18n.t("staff_dashboard.flash.unknown_username", names: not_found.join(", ")) if not_found.any?
-        flash[:alert] = notes.join(". ") if notes.any?
+        alert = sign_out_alert(not_signed_in, not_found)
+        flash[:alert] = alert if alert
         redirect_to staff_dashboard_index_path
       end
       format.js { load_table_context }
@@ -365,6 +361,21 @@ class StaffDashboardController < StaffAreaController
     [outcome, nil, nil]
   rescue Rfid::OwnerChanging
     [nil, I18n.t("errors.staff.dashboard.card_changing"), :conflict]
+  end
+
+  # The usernames that match none of the users. users.username is case-insensitive (citext), so
+  # compare the same way.
+  def unknown_usernames(usernames, users)
+    found = users.map { |user| user.username.downcase }
+    usernames.reject { |name| found.include?(name.downcase) }
+  end
+
+  # One alert naming the users who were not signed in, then the unknown usernames; nil when there are neither.
+  def sign_out_alert(not_signed_in, not_found)
+    notes = []
+    notes << I18n.t("staff_dashboard.flash.not_signed_in", names: not_signed_in.map(&:name).join(", ")) if not_signed_in.any?
+    notes << I18n.t("staff_dashboard.flash.unknown_username", names: not_found.join(", ")) if not_found.any?
+    notes.join(". ") if notes.any?
   end
 
   # An array of strings, or a single string, is accepted; blanks, hashes and repeats are ignored.

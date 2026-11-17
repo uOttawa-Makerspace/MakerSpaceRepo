@@ -198,6 +198,53 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
+  # A staff member or Teams member opening their own profile gets an empty key certification row,
+  # once; nobody else's visit creates one.
+  describe "GET /:username key certification row" do
+    it "is created once for staff on their own profile" do
+      login!(staff)
+      expect { get user_path(staff.username) }.to change { KeyCertification.where(user_id: staff.id).count }.from(0).to(1)
+      expect { get user_path(staff.username) }.not_to(change(KeyCertification, :count))
+    end
+
+    it "is created for a Teams member on their own profile" do
+      user.programs.create!(program_type: Program::TEAMS)
+      login!(user)
+      expect { get user_path(user.username) }.to change { KeyCertification.where(user_id: user.id).count }.from(0).to(1)
+    end
+
+    it "is not created for a regular user on their own profile, nor for staff on someone else's" do
+      login!(user)
+      expect { get user_path(user.username) }.not_to(change(KeyCertification, :count))
+      login!(staff)
+      expect { get user_path(user.username) }.not_to(change(KeyCertification, :count))
+      expect(staff.reload.key_certification).to be_nil
+    end
+  end
+
+  describe "GET /:username.json body" do
+    it "gives staff the user with its card, the program types and the certifications without share tokens" do
+      user.programs.create!(program_type: Program::TEAMS)
+      cert = create(:certification, user: user)
+      card = create(:rfid, user: user)
+      login!(staff)
+      get user_path(user.username), as: :json
+      expect(json["user"]).to include("id" => user.id, "username" => user.username)
+      expect(json["user"]["rfid"]).to include("id" => card.id, "card_number" => card.card_number)
+      expect(json["programs"]).to eq([Program::TEAMS])
+      expect(json["certifications"].map { |c| c["id"] }).to eq([cert.id])
+      expect(json["certifications"].first).to include("training")
+      expect(json["certifications"].first).not_to have_key("share_token")
+    end
+
+    it "is a 401 with an empty body for a regular user reading someone else" do
+      login!(other)
+      get user_path(user.username), as: :json
+      expect(response).to have_http_status(:unauthorized)
+      expect(response.body).to be_blank
+    end
+  end
+
   describe "GET /:username (show)" do
     it "guest: 200 public profile page" do
       get user_path(user.username)
@@ -309,6 +356,16 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
         login!(admin)
         get user_path(gone.username)
         expect(response).to have_http_status(:ok)
+      end
+
+      it "gives an admin the deleted user's profile page and JSON, found case-insensitively" do
+        login!(admin)
+        get user_path(gone.username.upcase)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(CGI.escapeHTML(gone.name))
+        get user_path(gone.username), as: :json
+        expect(response).to have_http_status(:ok)
+        expect(json["user"]).to include("id" => gone.id, "username" => gone.username, "deleted" => true)
       end
     end
 
