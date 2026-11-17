@@ -25,6 +25,7 @@ import.meta.glob("../images/**", { eager: true });
 
 import { Tooltip, Popover } from "bootstrap";
 import "@hotwired/turbo-rails";
+import { disposeBootstrapComponents } from "../src/bootstrap_components";
 
 document.addEventListener("turbo:before-render", (event) => {
   event.detail.newBody
@@ -44,18 +45,11 @@ const disableTurboUnlessOptedIn = (root = document) => {
   });
 };
 
-// Bootstrap keeps every tooltip and popover it builds in a list of its own
-// until the hint is disposed. The hints of a page are disposed before Turbo
-// draws the next page: a hint left behind would keep its whole page in memory
-// for the rest of the visit.
-const HINTS = { tooltip: Tooltip, popover: Popover };
-document.addEventListener("turbo:before-render", () => {
-  Object.entries(HINTS).forEach(([toggle, Hint]) => {
-    document.querySelectorAll(`[data-bs-toggle="${toggle}"]`).forEach((el) => {
-      Hint.getInstance(el)?.dispose();
-    });
-  });
-});
+// The page's Bootstrap components are disposed before Turbo keeps a copy of
+// the page it leaves, and again before it draws the next page (it keeps no
+// copy after a form is sent).
+document.addEventListener("turbo:before-cache", disposeBootstrapComponents);
+document.addEventListener("turbo:before-render", disposeBootstrapComponents);
 
 document.addEventListener("turbo:load", () => {
   // Initialize Bootstrap Tooltips

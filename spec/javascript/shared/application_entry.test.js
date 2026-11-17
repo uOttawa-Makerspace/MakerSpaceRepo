@@ -18,32 +18,26 @@ vi.mock("trix", () => ({}));
 vi.mock("@hotwired/turbo-rails", () => ({}));
 vi.mock("../../../app/javascript/controllers", () => ({}));
 
-// A Bootstrap hint as the entry uses it: built on an element, found again
-// by its element, and disposed.
-const { tooltips, popovers, disposed, hint } = vi.hoisted(() => {
-  const disposed = [];
-  const hint = (built) =>
-    class {
-      static getInstance(el) {
-        return el.hint ?? null;
-      }
-
-      constructor(el) {
-        this.el = el;
-        el.hint = this;
-        built.push(el);
-      }
-
-      dispose() {
-        delete this.el.hint;
-        disposed.push(this.el);
-      }
-    };
-  return { tooltips: [], popovers: [], disposed, hint };
-});
+// A Bootstrap hint as the entry builds it on an element.
+const { tooltips, popovers, hint, disposeBootstrapComponents } = vi.hoisted(
+  () => ({
+    tooltips: [],
+    popovers: [],
+    hint: (built) =>
+      class {
+        constructor(el) {
+          built.push(el);
+        }
+      },
+    disposeBootstrapComponents: vi.fn(),
+  }),
+);
 vi.mock("bootstrap", () => ({
   Tooltip: hint(tooltips),
   Popover: hint(popovers),
+}));
+vi.mock("../../../app/javascript/src/bootstrap_components", () => ({
+  disposeBootstrapComponents,
 }));
 const toasts = [];
 vi.mock("../../../app/javascript/src/toast", () => ({
@@ -62,7 +56,7 @@ beforeEach(() => {
   document.body.innerHTML = "";
   tooltips.length = 0;
   popovers.length = 0;
-  disposed.length = 0;
+  disposeBootstrapComponents.mockClear();
   toasts.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -79,17 +73,15 @@ describe("page load", () => {
     expect(popovers).toHaveLength(2);
   });
 
-  it("disposes the page's tooltips and popovers before Turbo draws the next page", () => {
-    document.body.innerHTML = `<i id="t" data-bs-toggle="tooltip"></i><i id="p" data-bs-toggle="popover"></i><i id="n" data-bs-toggle="tooltip"></i>`;
-    load();
-    $("n").hint.dispose();
-    disposed.length = 0;
+  it("disposes the page's Bootstrap components before Turbo keeps a copy and before it draws the next page", () => {
+    document.dispatchEvent(new Event("turbo:before-cache"));
+    expect(disposeBootstrapComponents).toHaveBeenCalledTimes(1);
     document.dispatchEvent(
       new CustomEvent("turbo:before-render", {
         detail: { newBody: document.createElement("body") },
       }),
     );
-    expect(disposed).toEqual([$("t"), $("p")]);
+    expect(disposeBootstrapComponents).toHaveBeenCalledTimes(2);
   });
 
   it("opens external links in a new tab without leaking the opener", () => {
