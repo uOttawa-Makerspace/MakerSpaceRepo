@@ -194,10 +194,7 @@ class ReportGenerator
     spreadsheet
       .workbook
       .add_worksheet(name: "Report") do |sheet|
-        title(sheet, "Trainings")
-
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+        dated_title(sheet, "Trainings", start_date, end_date)
         sheet.add_row # spacing
 
         table_header(sheet, ["Training", "Session Count", "Total Attendees"])
@@ -490,10 +487,7 @@ class ReportGenerator
   # The Report sheet: the dates, the gender chart, the users per identity and
   # the list of new users.
   def self.new_users_list(sheet, users, start_date, end_date)
-    title(sheet, "New Users")
-
-    sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-    sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+    dated_title(sheet, "New Users", start_date, end_date)
     3.times { sheet.add_row } # spacing
 
     new_users_gender_chart(sheet, users)
@@ -624,9 +618,7 @@ class ReportGenerator
     # keeps the file as it has always been.
     sheet.styles.add_style alignment: { vertical: :center }
 
-    title(sheet, "Training Attendees - #{space_name}")
-    sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-    sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+    dated_title(sheet, "Training Attendees - #{space_name}", start_date, end_date)
     sheet.add_row # spacing
 
     table_header(
@@ -687,9 +679,7 @@ class ReportGenerator
     spreadsheet
       .workbook
       .add_worksheet(name: "Statistics") do |sheet|
-        title(sheet, "Various statistics")
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+        dated_title(sheet, "Various statistics", start_date, end_date)
         sheet.add_row ["Total New Projects", repositories.count]
 
         sheet.add_row # spacing
@@ -734,10 +724,7 @@ class ReportGenerator
     spreadsheet
       .workbook
       .add_worksheet(name: "Report") do |sheet|
-        title(sheet, "New Projects")
-
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+        dated_title(sheet, "New Projects", start_date, end_date)
         sheet.add_row # spacing
 
         # FIXME: this sucks, fix it
@@ -881,9 +868,7 @@ class ReportGenerator
     spreadsheet = Axlsx::Package.new
 
     spreadsheet.workbook.add_worksheet do |sheet|
-      title(sheet, "Visitors by Hour")
-      sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-      sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+      dated_title(sheet, "Visitors by Hour", start_date, end_date)
       sheet.add_row # spacing
 
       header = ["Date"]
@@ -915,10 +900,7 @@ class ReportGenerator
     spreadsheet
       .workbook
       .add_worksheet(name: "Report") do |sheet|
-        title(sheet, "Purchased kits")
-
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+        dated_title(sheet, "Purchased kits", start_date, end_date)
         sheet.add_row # spacing
 
         table_header(sheet, ["Kit name", "User", "Date", "Delivery Status"])
@@ -1046,14 +1028,20 @@ class ReportGenerator
                          { style: :thick, color: "00000000", edges: [:bottom] }
   end
 
+  # The title row, then the From and To rows; returns the title and To rows.
+  def self.dated_title(worksheet, title, start_date, end_date)
+    top_row = self.title(worksheet, title)
+    worksheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
+    [top_row, worksheet.add_row(["To", end_date.strftime("%Y-%m-%d")])]
+  end
+
+  # The dated title with a border around it, then a spacing row.
   # @param [Axlsx::Worksheet] worksheet
   # @param [String] title
   # @param [DateTime] start_date
   # @param [DateTime] end_date
   def self.header(worksheet, title, start_date, end_date)
-    top_row = self.title(worksheet, title)
-    worksheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-    bottom_row = worksheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+    top_row, bottom_row = dated_title(worksheet, title, start_date, end_date)
     worksheet.add_border top_row.cells.first.reference + ":" +
                            bottom_row.cells.last.reference
     worksheet.add_row # spacing
