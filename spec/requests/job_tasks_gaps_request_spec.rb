@@ -80,12 +80,23 @@ RSpec.describe "JobTasks gaps", type: :request do
       expect(second.reload.job_service.name).to eq("Second name again")
     end
 
-    # without a name the literal "custom" reaches the FK column
-    it "500s (InvalidForeignKey) when 'custom' is posted without any name (the marker is cast to service id 0)" do
+    # a custom choice without a name keeps the task's current service
+    it "keeps a task without a service unchanged when 'custom' is posted without any name" do
       expect { patch_custom(task, "") }.not_to change(JobService, :count)
-      expect(response).to have_http_status(:internal_server_error)
-      expect(response.body).to include("ActiveRecord::InvalidForeignKey")
+      expect(response).to redirect_to(wizard(order, task, 3))
       expect(task.reload.job_service_id).to be_nil
+    end
+
+    # the service step starts with the custom choice selected for a task on a custom service, so clearing the name
+    # and submitting posts 'custom' with a blank name
+    it "keeps the task's custom service and its name when 'custom' is posted with the name cleared" do
+      patch_custom(task, "Exotic filament")
+      service = task.reload.job_service
+
+      expect { patch_custom(task, "") }.not_to change(JobService, :count)
+      expect(response).to redirect_to(wizard(order, task, 3))
+      expect(task.reload.job_service).to eq(service)
+      expect(service.reload.name).to eq("Exotic filament")
     end
   end
 

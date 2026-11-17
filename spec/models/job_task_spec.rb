@@ -151,4 +151,23 @@ RSpec.describe JobTask, type: :model do
       expect(task_with(service_price: nil, service_quantity: 1)).not_to be_service_price_missing
     end
   end
+
+  describe "#custom_service_in" do
+    let(:job_type) { create(:job_type) }
+    let(:group) { create(:job_service_group, job_type: job_type) }
+    let(:other_group) { create(:job_service_group, job_type: job_type) }
+    let(:task) { JobTask.new(job_type: job_type) }
+
+    it "is the task's custom service when it is in the group" do
+      task.job_service = create(:job_service, job_service_group: group, user_created: true)
+      expect(task.custom_service_in(group)).to eq(task.job_service)
+      expect(task.custom_service_in(other_group)).to be_nil
+    end
+
+    it "is nil for a listed service or no service" do
+      expect(task.custom_service_in(group)).to be_nil
+      task.job_service = create(:job_service, job_service_group: group, user_created: false)
+      expect(task.custom_service_in(group)).to be_nil
+    end
+  end
 end
