@@ -357,6 +357,16 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
         get user_path(gone.username)
         expect(response).to have_http_status(:ok)
       end
+
+      it "gives an admin the deleted user's profile page and JSON, found case-insensitively" do
+        login!(admin)
+        get user_path(gone.username.upcase)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(CGI.escapeHTML(gone.name))
+        get user_path(gone.username), as: :json
+        expect(response).to have_http_status(:ok)
+        expect(json["user"]).to include("id" => gone.id, "username" => gone.username, "deleted" => true)
+      end
     end
 
     it "private repos are hidden from non-owners and shown to the owner, staff and admin" do

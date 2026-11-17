@@ -343,7 +343,7 @@ class UsersController < SessionsController
     @joined_projects = joined_projects_of(@repo_user)
     @certifications = @repo_user.certifications.highest_level
     @skills = Skill.includes(trainings: %i[proficient_projects learning_modules])
-    create_own_key_certification
+    @user.ensure_key_certification if @user.eql?(@repo_user)
     load_private_profile_sections
 
     respond_to do |format|
@@ -385,17 +385,9 @@ class UsersController < SessionsController
     sees_private_repos?(@repo_user) ? repositories : repositories.public_repos
   end
 
-  # Staff and Teams members get an empty key certification the first time they open their own profile.
-  def create_own_key_certification
-    return unless @user.key_certification.nil? && @user.eql?(@repo_user)
-    return unless @user.staff? || @user.programs.pluck(:program_type).include?(Program::TEAMS)
-
-    @user.build_key_certification.save
-  end
-
   # The profile as JSON, for the profile owner, staff and admins only.
   def render_profile_json
-    return head(:unauthorized) unless @user.staff? || @user.admin? || @repo_user == @user
+    return head(:unauthorized) unless @repo_user.profile_json_visible_to?(@user)
 
     render json: {
              user: @repo_user.as_json(include: :rfid),
