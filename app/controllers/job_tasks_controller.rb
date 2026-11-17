@@ -203,15 +203,25 @@ class JobTasksController < SessionsController
       return
     end
 
-    # The task's own custom service in that group is renamed in place unless another task uses it; otherwise the
-    # task gets a new custom service, recorded against this order.
-    custom_service = @job_task.renamable_custom_service_in(service_group_id) ||
-                     JobService.new(user_created: true, job_service_group_id: service_group_id, job_order_id: @job_order.id)
-    custom_service.name = custom_service_name
-    custom_service.save! # JobService#update (SoftDelete) keeps a deleted copy; a custom name is saved in place
-
+    custom_service = save_custom_service!(service_group_id, custom_service_name)
     params[:job_task][:job_service_id] = custom_service.id.to_s
     @job_task.new_custom_service = custom_service
+  end
+
+  # The task's own custom service in the group is renamed in place unless another task uses it; otherwise the task
+  # gets a new custom service, recorded against this order. A group outside the task's job type is refused (raises
+  # ActiveRecord::RecordInvalid, rolling the step back).
+  def save_custom_service!(service_group_id, name)
+    unless @job_task.custom_service_group?(service_group_id)
+      @job_task.errors.add(:job_service, :not_available_for_task)
+      raise ActiveRecord::RecordInvalid, @job_task
+    end
+
+    custom_service = @job_task.renamable_custom_service_in(service_group_id) ||
+                     JobService.new(user_created: true, job_service_group_id: service_group_id, job_order_id: @job_order.id)
+    custom_service.name = name
+    custom_service.save! # JobService#update (SoftDelete) keeps a deleted copy; a custom name is saved in place
+    custom_service
   end
 
   def job_task_params
