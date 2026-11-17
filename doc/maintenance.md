@@ -339,6 +339,14 @@ Verify afterwards (read only): `SELECT count(*) FROM archive.print_orders;` (311
 
 Reversible: rolling back moves every table back to `public`, re-adds `cc_moneys.discount_code_id` with its index and values, recreates the recorded foreign keys and drops the archive schema. It stops, changing nothing, when a recorded foreign key cannot be recreated because a row it referenced (a user, a job order, a job option, a service, a job type extra) was deleted since; the error names the key.
 
+### Deploy step: archived order-level job order files
+
+Migration `20261117120000` (`ArchiveDuplicateJobOrderFileAttachments`) runs after `20261116200000` and uses its `archive` schema. It copies the file attachment rows held by job orders themselves (`active_storage_attachments` rows with `record_type = 'JobOrder'`, names `user_files` and `staff_files`) to `archive.job_order_file_attachments`, every column with the same ids plus `archived_at`, then deletes those attachment rows. No blob is purged: each of these files is also attached, under the same name, to a task of the same order, and the order page lists it there. Before it changes anything it checks that every order-level row has its blob and name on a task of its order, and stops with the counts (`<n> of <total> order-level file attachment rows have no copy on a task`) if one does not. It bounds its lock waits (`SET LOCAL lock_timeout = '5s'`) like the migration above. `web` runs it on boot; no manual step.
+
+On the 2026-11-14 backup it archives 403 rows (350 `user_files`, 53 `staff_files`) of 189 orders; `active_storage_attachments` goes from 43175 to 42772 rows and the blob count does not change. Verify afterwards (read only): `SELECT count(*) FROM archive.job_order_file_attachments;` and `SELECT count(*) FROM active_storage_attachments WHERE record_type = 'JobOrder';` (0 unless a file was attached to an order since).
+
+Reversible: rolling back inserts every archived row back into `active_storage_attachments` with its own id and drops the record table. It stops, restoring nothing, when an archived row's job order or blob no longer exists, naming the counts; no row is skipped. Roll this migration back before `20261116200000`, whose rollback drops the archive schema.
+
 ### Deploy step: Shopify cancelled-order webhook
 
 The release that adds `POST /custom_webhooks/orders_cancelled` needs one manual step after the deploy: in the Shopify admin (Settings, Notifications, Webhooks), create a webhook for the event **Order cancellation** (topic `orders/cancelled`), format JSON, with the URL `https://makerepo.com/custom_webhooks/orders_cancelled` on the production store and `https://staging.makerepo.com/custom_webhooks/orders_cancelled` on the staging one, next to the existing `orders/paid` and `orders/fulfilled` webhooks. It is signed with the same webhook secret, so no credential changes. Until it is registered the endpoint simply receives nothing.
