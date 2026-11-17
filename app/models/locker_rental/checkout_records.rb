@@ -194,12 +194,12 @@ class LockerRental
     # one paid since (its draft found paid by the cleanup).
     def voided_checkout?(gid) = gid.present? && checkout_records_of(gid).ever_voided.exists?
 
-    # The open checkout of the draft the row stores now (none when it stores no draft).
     # The checkouts of the draft `gid` a payment through it may mark paid (PaymentCheckout.payable_by_order).
     def named_draft_checkouts(gid) = checkout_records_of(gid).payable_by_order
 
     def pay_checkouts(checkouts, term:) = checkouts.update_all([PAY_CHECKOUT_SQL, { term: term, now: Time.current }])
 
+    # The open checkout of the draft the row stores now (none when it stores no draft).
     def stored_draft_open_checkouts
       gid = self.class.where(id: id).pick(:shopify_draft_order_id)
       gid ? checkout_records_of(gid).open : PaymentCheckout.none

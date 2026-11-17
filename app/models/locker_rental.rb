@@ -243,7 +243,6 @@ class LockerRental < ApplicationRecord
     active? && paid_at.present?
   end
 
-
   # The amount of this rental's own LOCKER line in a paid order's line_items (price x quantity - discount), or
   # nil when it cannot be told reliably (no line matches). Never the order total, which may include a
   # membership or CC money. The line is recognised the way the draft order was built (see
