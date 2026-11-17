@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
-require Rails.root.join("db/migrate/20261117120000_archive_duplicate_job_order_file_attachments")
+require Rails.root.join("db/migrate/20261117150000_archive_duplicate_job_order_file_attachments")
 
 # PostgreSQL schema changes are transactional, so every example (the archive schema, the record table and the
 # moved rows) is rolled back, and the test database keeps the schema it had before. The test database is built
