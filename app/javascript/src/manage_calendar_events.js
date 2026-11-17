@@ -366,6 +366,7 @@ onPageLoad("#eventModal", () => {
   });
   // Reset the form
   modal.addEventListener("hidden.bs.modal", () => {
+    delete modal.dataset.shown;
     modal.querySelector("form").reset();
     modal.querySelector("#calendar_dialog_alert").replaceChildren();
     allDayCheckbox.checked = false;
@@ -378,10 +379,7 @@ onPageLoad("#eventModal", () => {
     weeklyOptions.style.display = "none";
     // close accordion
     const accordion = document.querySelector("#accordion .collapse");
-    if (accordion) {
-      const collapse = new Collapse(accordion, { toggle: false });
-      collapse.hide();
-    }
+    if (accordion) new Collapse(accordion, { toggle: false }).hide();
     // Reset TomSelect
     tomSelect?.destroy();
     tomSelect = null;
