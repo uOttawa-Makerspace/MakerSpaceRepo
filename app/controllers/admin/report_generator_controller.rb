@@ -46,31 +46,10 @@ class Admin::ReportGeneratorController < AdminAreaController
     return unless params[:report_type].present?
     set_date_specified
 
-    case params[:report_type]
-    when 'visitors'
-      visitors
-    when 'trainings'
-      trainings
-    when 'certifications'
-      certifications
-    when 'new_users'
-      new_users
-    when 'training_attendees'
-      training_attendees
-    when 'new_projects'
-      new_projects
-    when 'visits_by_hour'
-      visits_by_hour
-    when 'kit_purchased'
-      kit_purchased
-    when 'popular_hours'
-      popular_hours
-    when 'frequent_visitors'
-      frequent_visitors
-    else
-      render plain: 'Unknown report type', status: :bad_request
-      nil
-    end
+    report = @report_parameter.find { |type| type == params[:report_type] }
+    return render(plain: 'Unknown report type', status: :bad_request) unless report
+
+    send(report)
   end
 
   # generate report as an html graph
@@ -205,73 +184,18 @@ class Admin::ReportGeneratorController < AdminAreaController
 
   def certifications
     @certs =
-      (
-        if @date_specified
-          Certification.where(
-            created_at: @report_window
-          )
-        else
-          Certification.all
-        end
-      )
+      in_report_window(Certification.all)
         .includes(:space)
         .includes(training_session: [:course_name, { training: :skill }])
-    @space_count = {}
-    @space_count['unknown'] = 0
-
-    @course_count = {}
-    @course_count['unknown'] = 0
-
-    @skill_count = {}
-
-    @training_count = {}
-
     preload_project_trainings(@certs)
 
-    # For each certification in our database
-    @certs.each do |cert|
-      if cert.space.present?
-        # Go through each cert, count number of distinct certifying spaces
-        # Because CEED has a bunch of spaces that aren't what we want
-        if !@space_count.has_key?(cert.space.name)
-          @space_count[cert.space.name] = 1
-        else
-          @space_count[cert.space.name] += 1
-        end
-      else
-        @space_count['unknown'] += 1
-      end
-
-      # get said cert's training session
-      if cert.training_session.present? &&
-           cert.training_session.course_name.present?
-        course_name = cert.training_session.course_name.name
-        # count certifying courses too
-        if !@course_count.has_key?(course_name)
-          @course_count[course_name] = 1
-        else
-          @course_count[course_name] += 1
-        end
-      else
-        # some don't have courses (open to public)
-        @course_count['unknown'] += 1
-      end
-
-      # Count by skill and name
-      skill_name, training_name = training_labels(cert)
-      if !@skill_count.has_key?(skill_name)
-        @skill_count[skill_name] = 1
-      else
-        @skill_count[skill_name] += 1
-      end
-
-      # get cert training topic (?)
-      if !@training_count.has_key?(training_name)
-        @training_count[training_name] = 1
-      else
-        @training_count[training_name] += 1
-      end
-    end
+    # Count by space, course, skill and training; a certificate without a
+    # space, or without a session course (open to the public), is unknown.
+    @space_count = with_unknown_first(@certs.map { |cert| certificate_space_name(cert) })
+    @course_count = with_unknown_first(@certs.map { |cert| certificate_course_name(cert) })
+    labels = @certs.map { |cert| training_labels(cert) }
+    @skill_count = labels.map(&:first).tally
+    @training_count = labels.map(&:last).tally
   end
 
   def trainings
@@ -350,60 +274,23 @@ class Admin::ReportGeneratorController < AdminAreaController
   end
 
   def visitors
-    visits =
-      if @date_specified
-        LabSession.where(created_at: @report_window)
-      else
-        LabSession.all
-      end
+    visits = in_report_window(LabSession.all)
     @lab_sessions = visits.includes(:user)
 
     @space_total_count = {}
     @space_unique_count = {}
-
     Space.all.each do |space|
-      lab_session_count = space.lab_sessions
-      if @date_specified
-        lab_session_count =
-          lab_session_count.where(
-            created_at: @report_window
-          )
-      end
-
-      @space_total_count[space.name] = lab_session_count.count
-      @space_unique_count[space.name] = lab_session_count.distinct.count(
-        :user_id
-      )
+      space_visits = in_report_window(space.lab_sessions)
+      @space_total_count[space.name] = space_visits.count
+      @space_unique_count[space.name] = space_visits.distinct.count(:user_id)
     end
 
-    @identity_total_count = {}
-    @identity_unique_count = {}
-
-    @lab_sessions.each do |lab_session|
-      identity = lab_session.user.present? ? lab_session.user.identity : 'unknown'
-
-      if !@identity_total_count.has_key?(identity)
-        @identity_total_count[identity] = 1
-      else
-        @identity_total_count[identity] += 1
-      end
-    end
-
+    @identity_total_count = @lab_sessions.map { |visit| visit.user.present? ? visit.user.identity : 'unknown' }
+                                         .tally.transform_keys(&:humanize)
     visitor_users = User.including_deleted.where(id: @lab_sessions.pluck(:user_id).uniq)
-    visitor_users.each do |user|
-      identity = user.identity
-
-      if !@identity_unique_count.has_key?(identity)
-        @identity_unique_count[identity] = 1
-      else
-        @identity_unique_count[identity] += 1
-      end
-    end
-
+    @identity_unique_count = visitor_users.map(&:identity).tally.transform_keys(&:humanize)
     @faculty_total_count = visits.count_by_shown_faculty
     @faculty_unique_count = visitor_users.count_by_shown_faculty
-    @identity_total_count = @identity_total_count.transform_keys(&:humanize)
-    @identity_unique_count = @identity_unique_count.transform_keys(&:humanize)
   end
 
   def visits_by_hour
@@ -532,6 +419,26 @@ class Admin::ReportGeneratorController < AdminAreaController
   def training_labels(cert)
     training = certificate_training(cert)
     [training&.skill&.name || "unknown", training&.name_en || "unknown"]
+  end
+
+  # The records of the scope inside the picked days, or all of them.
+  def in_report_window(scope)
+    @date_specified ? scope.where(created_at: @report_window) : scope
+  end
+
+  # The counts of each label, in the order the labels first appear, after
+  # an "unknown" count that is always first and may be zero.
+  def with_unknown_first(labels)
+    { 'unknown' => 0 }.merge(labels.tally) { |_label, zero, count| zero + count }
+  end
+
+  def certificate_space_name(cert)
+    cert.space.present? ? cert.space.name : 'unknown'
+  end
+
+  def certificate_course_name(cert)
+    session = cert.training_session
+    session.present? && session.course_name.present? ? session.course_name.name : 'unknown'
   end
 
   def certifications_in_month(month)
