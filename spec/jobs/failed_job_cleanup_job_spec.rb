@@ -7,15 +7,18 @@ RSpec.describe FailedJobCleanupJob do
 
   # The queue tables live in the queue database, which the test environment does not connect to; build them in the
   # example's transaction (Postgres rolls the DDL back with it).
+  # The schema is loaded before the clock is frozen: loading it checks that no migration is dated in the future.
   before do
     ActiveRecord::Migration.suppress_messages { load Rails.root.join("db/queue_schema.rb") }
     queue_models.each(&:reset_column_information)
     allow(Rails.logger).to receive(:info)
+    travel_to(now)
   end
 
-  after { queue_models.each(&:reset_column_information) }
-
-  around { |example| travel_to(now) { example.run } }
+  after do
+    travel_back
+    queue_models.each(&:reset_column_information)
+  end
 
   let(:queue_models) do
     [SolidQueue::Job, SolidQueue::FailedExecution, SolidQueue::ReadyExecution, SolidQueue::ClaimedExecution,
