@@ -154,6 +154,56 @@ RSpec.describe "Staff dashboard refresh_tables", type: :request do
     expect(json["signed_out"]).not_to include(gone.email)
   end
 
+  # The dashboard asks for this once its live subscription is confirmed: the same
+  # update the table broadcast carries, for the staff member's space.
+  describe "as a Turbo Stream" do
+    def refresh_stream(params = {})
+      get "/staff_dashboard/refresh_tables", params: params, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    end
+
+    def stream_target(target)
+      Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{target}'] template").inner_html
+    end
+
+    it "updates the count, the signed-in rows and the signed-out rows of the dashboard" do
+      refresh_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_target("SpaceUserCount")).to include("2")
+      signed_in = stream_target("table-js-signed-in")
+      expect(signed_in.scan("data-user-id=").size).to eq(2)
+      expect(signed_in).to include(latest.email, earlier.email)
+      expect(signed_in).not_to include(gone.email, elsewhere.email)
+      signed_out = stream_target("staffDashboardSignedOutTable")
+      expect(signed_out).to include(gone.email)
+      expect(signed_out).not_to include(latest.email, elsewhere.email)
+    end
+
+    it "answers the whole update even when the token matches the signed-in users" do
+      refresh_stream(token: "#{latest.id},#{earlier.id}")
+
+      expect(response).to have_http_status(:ok)
+      expect(stream_target("table-js-signed-in")).to include(latest.email)
+    end
+
+    it "follows the staff member's space" do
+      StaffSpace.create!(user: staff, space: other_space)
+      staff.update!(space: other_space)
+
+      refresh_stream
+
+      expect(stream_target("table-js-signed-in")).to include(elsewhere.email)
+      expect(stream_target("table-js-signed-in")).not_to include(latest.email)
+    end
+
+    it "refuses a regular user (redirect to root)" do
+      sign_in_as(:regular)
+      refresh_stream
+      expect(response).to redirect_to(root_path)
+    end
+  end
+
   it "refuses a regular user (redirect to root) and a guest (redirect to login)" do
     delete logout_path
     get "/staff_dashboard/refresh_tables"

@@ -64,7 +64,12 @@ class StaffDashboardController < StaffAreaController
     end
   end
 
+  # The dashboard's tables. A Turbo Stream request, which the dashboard sends once
+  # its live subscription is confirmed, gets the same update a broadcast carries;
+  # any other request gets the rows as JSON.
   def refresh_tables
+    return render_table_stream if request.format.turbo_stream?
+
     signed_in_users = @space.signed_in_users
     return head :not_modified if params[:token] == signed_in_users.map(&:id).join(",")
 
@@ -402,6 +407,10 @@ class StaffDashboardController < StaffAreaController
       LabSession.sign_in(user.last, @space)
     end
     not_found
+  end
+
+  def render_table_stream
+    render partial: "staff_dashboard/table_broadcast", formats: [:turbo_stream], locals: StaffDashboardChannel.table_locals(@space)
   end
 
   # What the table partials (refresh_tables, the sign out JS response) read.
