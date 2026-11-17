@@ -32,10 +32,6 @@ class LabSession < ApplicationRecord
       .count
   end
 
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
-  end
-
   def sign_out
     if sign_out_time > Time.zone.now
       self.update(sign_out_time: Time.zone.now)

@@ -206,10 +206,6 @@ class Repository < ApplicationRecord
     self.password = pass
   end
 
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
-  end
-
   def zip_path
     Repository::ZipCache.directory.join("makerepo_#{id}.zip")
   end
