@@ -394,7 +394,7 @@ The release changes every variant's settings, so every variant is made again the
 
 The release that removes the rooms (`rooms.makerepo.com`), print (`print.makerepo.com`) and wiki server (`wiki-server.makerepo.com`) entries from the SAML service providers in `config/initializers/saml.rb` needs no manual step. Those sites are retired; a sign-in or logout request from one of them is now refused with 403, like a request from any unknown site. `GET /saml/wiki_metadata`, which served the wiki server's metadata from `config/saml/wiki_metadata.xml` or `public/assets/metadata.xml`, is gone, so neither file is read any more; a copy left on the host does no harm and can be removed by hand. The staff-only refusal page used only by the wiki server is gone too. The wikis, the language wikis and the Wiki.js sites are unchanged.
 
-The rake task `update_wiki_users:run` (`lib/tasks/wiki_cron.rake`) still calls `https://wiki-server.makerepo.com/graphql`. Nothing schedules it: it is not in `config/recurring.yml`, and it was already commented out of the old cron schedule. It is kept until the maintainers decide whether it belongs to another service on that host.
+The rake task `update_wiki_users:run`, which synced wiki groups through the wiki server, is gone too; nothing scheduled it. The `wiki` `api_key` entry in the Rails credentials is no longer read and can be removed later.
 
 ### Audit of paid Shopify orders the app did not record
 
