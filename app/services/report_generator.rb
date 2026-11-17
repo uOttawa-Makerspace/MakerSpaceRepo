@@ -72,7 +72,6 @@ class ReportGenerator
         :"users.gender",
         :"users.identity",
         :"users.program",
-        :"users.program",
         :"spaces.name"
       )
       .to_a
