@@ -137,7 +137,6 @@ module ShopSpecHelpers
   # Gives the user a wallet balance through a plain positive CcMoney row.
   def credit_cc!(user, amount)
     CcMoney.create!(user: user, cc: amount)
-    user.update_wallet
   end
 
   def order_status!(name)

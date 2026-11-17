@@ -88,8 +88,8 @@ RSpec.describe "Coupon claim race", type: :request do
     expect(coupon.reload.user_id).to eq(user_a.id)
     expect(debits(user_a)).to eq([-40])
     expect(debits(user_b)).to be_empty
-    expect(user_a.reload.wallet).to eq(60)
-    expect(user_b.reload.wallet).to eq(100)
+    expect(user_a.reload.get_total_cc).to eq(60)
+    expect(user_b.reload.get_total_cc).to eq(100)
 
     expect(response_a.location).to end_with(discount_codes_path)
     expect(session_a.flash[:notice]).to eq("Discount Code created")
@@ -107,7 +107,7 @@ RSpec.describe "Coupon claim race", type: :request do
 
     expect(coupon.reload.user_id).to eq(user_a.id)
     expect(debits(user_a)).to eq([-40])
-    expect(user_a.reload.wallet).to eq(60)
+    expect(user_a.reload.get_total_cc).to eq(60)
 
     expect(session_one.flash[:notice]).to eq("Discount Code created")
     expect(session_two.flash[:alert]).to eq("This coupon is already claimed")
@@ -124,7 +124,7 @@ RSpec.describe "Coupon claim race", type: :request do
     expect(CouponCode.where(id: coupons.map(&:id), user_id: user_a.id).count).to eq(1)
     expect(CouponCode.where(id: coupons.map(&:id)).unclaimed.count).to eq(1)
     expect(debits(user_a)).to eq([-40])
-    expect(user_a.reload.wallet).to eq(10)
+    expect(user_a.reload.get_total_cc).to eq(10)
 
     expect(session_one.flash[:notice]).to eq("Discount Code created")
     expect(session_two.flash[:alert]).to eq("Not enough CCs.")
@@ -161,7 +161,7 @@ RSpec.describe "Coupon claim race", type: :request do
     expect(coupon.reload.user_id).to eq(user_b.id)
     expect(debits(user_a)).to be_empty
     expect(debits(user_b)).to eq([-40])
-    expect(user_a.reload.wallet).to eq(100)
+    expect(user_a.reload.get_total_cc).to eq(100)
 
     expect(session_a.flash[:alert]).to eq("Discount Code not created properly!")
     expect(session_b.flash[:notice]).to eq("Discount Code created")
@@ -191,7 +191,7 @@ RSpec.describe "Coupon claim race", type: :request do
 
     expect(coupon.reload.user_id).to be_nil
     expect(debits(user_a)).to be_empty
-    expect(user_a.reload.wallet).to eq(100)
+    expect(user_a.reload.get_total_cc).to eq(100)
     expect(session_a.response.location).to end_with(discount_codes_path)
     expect(session_a.flash[:alert]).to eq("Discount Code not created properly!")
   end

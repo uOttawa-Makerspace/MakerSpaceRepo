@@ -96,7 +96,7 @@ RSpec.describe "CC wallet races", type: :request do
     race(session_one, -> { session_two.post orders_path })
 
     expect(debits).to eq([-40])
-    expect(user.reload.wallet).to eq(10)
+    expect(user.reload.get_total_cc).to eq(10)
     expect(cart_one.reload.order_status.name).to eq("Completed")
     expect(cart_two.reload.order_status.name).to eq("In progress")
     expect(cart_two.cc_moneys).to be_empty
@@ -115,7 +115,7 @@ RSpec.describe "CC wallet races", type: :request do
     expect(debits).to eq([-40])
     expect(cart.reload.order_status.name).to eq("Completed")
     expect(cart.cc_moneys.count).to eq(1)
-    expect(user.reload.wallet).to eq(60)
+    expect(user.reload.get_total_cc).to eq(60)
     expect(@second_waited).to be(true)
   end
 
@@ -129,7 +129,7 @@ RSpec.describe "CC wallet races", type: :request do
     race(session_one, -> { session_two.post discount_codes_path, params: { dollar_cost: 5, cc_cost: 40 } })
 
     expect(debits).to eq([-40])
-    expect(user.reload.wallet).to eq(10)
+    expect(user.reload.get_total_cc).to eq(10)
     expect(cart.reload.order_status.name).to eq("Completed")
     expect(coupon.reload.user_id).to be_nil
     expect(session_two.flash[:alert]).to eq("Not enough CCs.")

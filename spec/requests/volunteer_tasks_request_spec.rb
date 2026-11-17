@@ -531,14 +531,13 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
       create(:volunteer_task_join, :active, volunteer_task: task)
       create(:volunteer_hour, :approved1, user: awardee, volunteer_task: task)
       create(:cc_money, user: awardee, volunteer_task: task, cc: 40)
-      awardee.update_wallet
       counts = -> { [VolunteerTask, RequireTraining, VolunteerTaskJoin, VolunteerHour, CcMoney].map(&:count) }
       expect { delete volunteer_task_path(task) }.not_to change(&counts)
       expect(response).to redirect_to(volunteer_tasks_path)
       expect(flash[:alert]).to eq("This task has approved hours or CC awarded and cannot be deleted.")
       expect(awardee.get_total_hours).to eq(10)
       expect(awardee.get_total_cc).to eq(40)
-      expect(awardee.reload.wallet).to eq(40)
+      expect(awardee.reload.get_total_cc).to eq(40)
     end
 
     it "refuses to delete a task with only a CC money row" do

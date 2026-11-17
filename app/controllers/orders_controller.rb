@@ -56,9 +56,7 @@ class OrdersController < DevelopmentProgramsController
 
   def destroy
     @order = Order.find(params[:id])
-    owner = @order.user
     @order.destroy
-    owner&.update_wallet
     flash[:notice] = t("orders.deleted")
     redirect_to orders_path
   end

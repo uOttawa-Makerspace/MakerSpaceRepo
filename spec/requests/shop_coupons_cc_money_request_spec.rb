@@ -121,7 +121,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
         payment = user.cc_moneys.order(:id).last
         expect(payment.cc).to eq(-40)
         expect(payment.order_id).to be_nil
-        expect(user.reload.wallet).to eq(60)
+        expect(user.reload.get_total_cc).to eq(60)
       end
 
       it "allows an exact-balance purchase" do
@@ -129,7 +129,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
         create(:coupon_code, :unclaimed, dollar_cost: 5, cc_cost: 40)
         post discount_codes_path, params: { dollar_cost: 5, cc_cost: 40 }
         expect(flash[:notice]).to eq("Discount Code created")
-        expect(user.reload.wallet).to eq(0)
+        expect(user.reload.get_total_cc).to eq(0)
       end
 
       it "rejects with an alert when the wallet is short; nothing changes" do
@@ -183,7 +183,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
         expect(response).to redirect_to(discount_codes_path)
         expect(flash[:alert]).to eq("Discount Code not created properly!")
         expect(coupon.reload.user_id).to be_nil
-        expect(user.reload.wallet).to eq(100)
+        expect(user.reload.get_total_cc).to eq(100)
       end
 
       it "a debit that is not saved changes nothing and answers the same alert" do
@@ -206,7 +206,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
         expect(cheap.reload.user_id).to eq(user.id)
         expect(pricey.reload.user_id).to be_nil
         expect(user.cc_moneys.where("cc < 0").pluck(:cc)).to eq([-500])
-        expect(user.reload.wallet).to eq(1500)
+        expect(user.reload.get_total_cc).to eq(1500)
       end
 
       it "refuses a post without the confirmed price (no other-priced coupon is picked)" do
@@ -233,7 +233,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
         expect(response).to redirect_to(discount_codes_path)
         expect(flash[:alert]).to eq("Discount Code not created properly!")
         expect(coupon.reload.user_id).to be_nil
-        expect(user.reload.wallet).to eq(100)
+        expect(user.reload.get_total_cc).to eq(100)
       end
 
       it "is available to staff and admin with the same economics" do
@@ -245,7 +245,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
           post discount_codes_path, params: { dollar_cost: 7, cc_cost: 20 }
           expect(flash[:notice]).to eq("Discount Code created")
           expect(coupon.reload.user_id).to eq(u.id)
-          expect(u.reload.wallet).to eq(30)
+          expect(u.reload.get_total_cc).to eq(30)
         end
       end
     end

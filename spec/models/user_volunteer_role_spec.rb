@@ -47,14 +47,13 @@ RSpec.describe User, "volunteer derivation", type: :model do
     expect(dup.errors[:user]).to eq(["An user can only join a program once"])
   end
 
-  it "get_volunteer_tasks_from_volunteer_joins returns tasks of active joins only; update_wallet stores the CC total" do
+  it "get_volunteer_tasks_from_volunteer_joins returns tasks of active joins only; get_total_cc sums the CC rows" do
     user = create(:user, :volunteer_with_volunteer_program)
     task = create(:volunteer_task)
     create(:volunteer_task_join, :active, user: user, volunteer_task: task)
     create(:volunteer_task_join, :not_active, user: user)
     expect(user.get_volunteer_tasks_from_volunteer_joins).to eq([task])
     create(:cc_money, user: user, cc: 15)
-    user.update_wallet
-    expect(user.reload.wallet).to eq(15)
+    expect(user.reload.get_total_cc).to eq(15)
   end
 end

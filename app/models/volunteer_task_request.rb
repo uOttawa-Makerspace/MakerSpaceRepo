@@ -39,11 +39,8 @@ class VolunteerTaskRequest < ApplicationRecord
   def pay_award
     user.with_lock do
       next if award_paid?
-
-      user.update_wallet
       next unless CcMoney.create_cc_money_from_approval(volunteer_task_id, user_id, volunteer_task.cc)
 
-      user.update_wallet
       VolunteerHour.create_volunteer_hour_from_approval(volunteer_task_id, user_id, volunteer_task.hours, created_at)
     end
   end

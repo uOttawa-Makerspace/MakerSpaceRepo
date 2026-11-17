@@ -920,18 +920,19 @@ class User < ApplicationRecord
   # Secrets never leave the server: every JSON rendering of a user
   # (as_json/to_json/render json:) goes through serializable_hash.
   # The year-of-study reference point is not sent either: year_of_study is sent
-  # as the current year instead.
+  # as the current year instead. wallet is sent as the CC balance (the cc_moneys sum,
+  # get_total_cc), not the users.wallet column, which is no longer written. A caller
+  # serializing many users passes cc_balance: (from User.cc_balances) to spare a SUM per user.
   SERIALIZATION_EXCLUDED_ATTRIBUTES = %w[password access_token year_of_study_entered year_of_study_set_on
                                          year_of_study_set_by].freeze
 
   def serializable_hash(options = nil)
     options = options ? options.dup : {}
+    cc_balance = options.delete(:cc_balance)
     # Rails ignores :except when :only is given, so filter both.
     options[:only] = Array(options[:only]).map(&:to_s) - SERIALIZATION_EXCLUDED_ATTRIBUTES if options[:only]
     options[:except] = Array(options[:except]).map(&:to_s) | SERIALIZATION_EXCLUDED_ATTRIBUTES
-    hash = super
-    hash["year_of_study"] = current_year_of_study if hash.key?("year_of_study")
-    hash
+    serialize_computed_values(super, cc_balance)
   end
 
   # Lock bookkeeping uses update_columns: a validated update silently fails for a
@@ -1348,32 +1349,14 @@ class User < ApplicationRecord
     cc_moneys.sum(:cc)
   end
 
-  def get_total_hours
-    volunteer_hours.approved.sum(:total_time)
+  # The CC balances of many users in one query: { user_id => sum of cc_moneys.cc }, 0 for a
+  # user without rows (same values as get_total_cc).
+  def self.cc_balances(user_ids)
+    Hash.new(0).merge!(CcMoney.where(user_id: user_ids).group(:user_id).sum(:cc))
   end
 
-  # users.wallet is a CACHE of SUM(cc_moneys.cc). Written with update_columns, never a validated
-  # update: a user failing any validation (legacy data) still gets a fresh wallet.
-  # The sum is read under the user-row lock (the wallet lock every CC spend takes, same mode), so
-  # a refresh racing a spend cannot write back a sum read before that spend committed. As its own
-  # transaction its lock wait is bounded and, being only a cache refresh, a timeout skips it
-  # (logged); inside a caller's transaction it joins it and a timeout propagates.
-  # A guest (unsaved User.new) has nothing to cache.
-  # Returns true when the cache was written, false for a guest or a skipped refresh.
-  def update_wallet
-    return false unless persisted?
-
-    own = !self.class.caller_transaction_open?
-    refresh = proc do
-      self.class.unscoped.where(id: id).lock(GUARD_LOCK_MODE).take
-      update_columns(wallet: CcMoney.uncached { cc_moneys.sum(:cc) })
-    end
-    own ? self.class.own_transaction("User#update_wallet", &refresh) : self.class.transaction(&refresh)
-  rescue ActiveRecord::LockWaitTimeout
-    raise unless own
-
-    Rails.logger.warn("[User#update_wallet] wallet cache refresh skipped (lock timeout): user id=#{id}")
-    false
+  def get_total_hours
+    volunteer_hours.approved.sum(:total_time)
   end
 
   # ============================================
@@ -1421,6 +1404,12 @@ class User < ApplicationRecord
   end
 
   private
+
+  def serialize_computed_values(hash, cc_balance)
+    hash["year_of_study"] = current_year_of_study if hash.key?("year_of_study")
+    hash["wallet"] = cc_balance || get_total_cc if hash.key?("wallet")
+    hash
+  end
 
   # One read for the spaces already assigned, then one row per missing space, so each new row still gets its
   # calendar colour. A row another request adds at the same moment is found and reused.
