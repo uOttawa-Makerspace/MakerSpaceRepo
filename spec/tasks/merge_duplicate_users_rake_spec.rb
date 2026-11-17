@@ -554,6 +554,26 @@ RSpec.describe "users:merge_duplicates" do
       expect(User.unscoped.exists?(duplicate.id)).to be(true)
     end
 
+    it "refuses the pair, changing nothing, when a checkout made a new conflict after the conflicts were closed" do
+      pending(primary, draft: "gid://shopify/DraftOrder/1")
+      closed = pending(duplicate, draft: "gid://shopify/DraftOrder/2")
+      row = pending(duplicate, other_tier, draft: "gid://shopify/DraftOrder/3")
+      late = nil
+      allow(self).to receive(:close_pending_conflicts).and_wrap_original do |original, *args|
+        original.call(*args)
+        late = Membership.claim_pending(User.find(primary.id), other_tier.id)
+      end
+      skipped = []
+
+      send(:merge_users_into_one, [duplicate, primary], [], skipped)
+
+      expect(skipped).to contain_exactly(include(table: "memberships", row_ids: [row.id], note: "is a pending checkout started during the merge",
+                                                 closed_membership_ids: [closed.id]))
+      expect([row.reload, late.reload].map { |m| [m.user_id, m.status] }).to eq([[duplicate.id, "pending"], [primary.id, "pending"]])
+      expect(closed.reload).to have_attributes(user_id: duplicate.id, status: "failed")
+      expect(User.unscoped.exists?(duplicate.id)).to be(true)
+    end
+
     it "leaves the duplicate's row pending when the kept user's row vanished before it could be closed" do
       kept = pending(primary, draft: "gid://shopify/DraftOrder/1")
       row = pending(duplicate, draft: "gid://shopify/DraftOrder/2")
@@ -568,6 +588,61 @@ RSpec.describe "users:merge_duplicates" do
       expect(fake.calls).to be_empty
       expect(row.reload).to have_attributes(status: "pending", user_id: primary.id)
       expect($stdout.string).to include("Pending membership #{row.id} of the duplicate, closed in favour of the kept user's: vanished")
+    end
+  end
+
+  # Real second connection: a checkout of the kept user runs while the merge is under way.
+  describe "a checkout of the kept user during the merge" do
+    include ShopSpecHelpers
+    self.use_transactional_tests = false
+
+    let!(:fake) { stub_shopify_admin! }
+    let!(:tier) { create(:membership_tier) }
+    let!(:other_tier) { create(:membership_tier, title_en: "Other tier") }
+
+    after do
+      ids = Membership.where(user_id: [primary.id, duplicate.id]).ids
+      Membership::DuplicateClosure.where(membership_id: ids).delete_all
+      Membership.where(id: ids).delete_all
+      MembershipTier.where(id: [tier.id, other_tier.id]).delete_all
+      User.unscoped.where(id: [primary.id, duplicate.id]).delete_all
+    end
+
+    def pending(user, tier_for, draft:)
+      create(:membership, user: user, membership_tier: tier_for, status: "pending", start_date: nil, end_date: nil,
+                          shopify_draft_order_id: draft)
+    end
+
+    # Called inside the merge transaction, where pg_stat_activity would keep the snapshot of its first read.
+    def blocked_backends
+      conn = ActiveRecord::Base.connection
+      conn.select_value("SELECT pg_stat_clear_snapshot()")
+      conn.select_value("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()").to_i
+    end
+
+    it "waits for the merge, so the duplicate's pending row moves and the checkout then serves it" do
+      pending(primary, tier, draft: "gid://shopify/DraftOrder/1")
+      closed = pending(duplicate, tier, draft: "gid://shopify/DraftOrder/2")
+      moved = pending(duplicate, other_tier, draft: "gid://shopify/DraftOrder/3")
+      checkout = nil
+      # The kept user buys the other tier after the conflicts were closed and before the rows move.
+      allow(self).to receive(:move_closed_checkouts).and_wrap_original do |original, *args|
+        checkout = in_thread { Membership.claim_pending(User.find(primary.id), other_tier.id) }
+        deadline = Time.current + 5
+        Thread.pass until blocked_backends.positive? || !checkout.alive? || Time.current > deadline
+        expect(blocked_backends).to eq(1)
+        original.call(*args)
+      end
+      merged = []
+      skipped = []
+
+      send(:merge_users_into_one, [duplicate, primary], merged, skipped)
+
+      expect(skipped).to be_empty
+      expect(merged).to contain_exactly(include(primary_id: primary.id, duplicate_id: duplicate.id, closed_membership_ids: [closed.id]))
+      expect(checkout.value).to eq(moved.reload)
+      expect(moved).to have_attributes(user_id: primary.id, status: "pending")
+      expect(Membership.pending.where(user_id: primary.id).group(:membership_tier_id).count).to eq(tier.id => 1, other_tier.id => 1)
     end
   end
 end
