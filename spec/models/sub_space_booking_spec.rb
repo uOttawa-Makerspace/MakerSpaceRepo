@@ -654,6 +654,44 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
     end
   end
 
+  describe "#details_visible_to?" do
+    let(:owner) { create(:user, :regular_user) }
+    let(:other) { create(:user, :regular_user) }
+    let(:staff) { create(:user, :staff) }
+    let(:admin) { create(:user, :admin) }
+
+    def booking(**attrs)
+      build(:sub_space_booking, { user: owner, public: false, blocking: false }.merge(attrs))
+    end
+
+    it "shows a public booking, blocking or not, to everyone" do
+      [booking(public: true), booking(public: true, blocking: true)].each do |made|
+        expect([other, staff, admin, User.new].map { |viewer| made.details_visible_to?(viewer) }).to all(be(true))
+      end
+    end
+
+    it "shows a private booking to its owner and admins only" do
+      made = booking
+      expect(made.details_visible_to?(owner)).to be(true)
+      expect(made.details_visible_to?(admin)).to be(true)
+      expect(made.details_visible_to?(other)).to be(false)
+      expect(made.details_visible_to?(staff)).to be(false)
+    end
+
+    it "shows a private blocking booking to admins only, its non-admin owner included" do
+      made = booking(blocking: true)
+      expect(made.details_visible_to?(admin)).to be(true)
+      expect(made.details_visible_to?(owner)).to be(false)
+      expect(made.details_visible_to?(staff)).to be(false)
+      expect(made.details_visible_to?(other)).to be(false)
+    end
+
+    it "does not treat a guest as the owner of a booking without an owner" do
+      expect(booking(user: nil).details_visible_to?(User.new)).to be(false)
+      expect(booking(user: nil).details_visible_to?(admin)).to be(true)
+    end
+  end
+
   describe "Google calendar used for bookings" do
     let(:shared_calendar) { "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com" }
     let(:service) { instance_double(Google::Apis::CalendarV3::CalendarService, "authorization=": nil) }

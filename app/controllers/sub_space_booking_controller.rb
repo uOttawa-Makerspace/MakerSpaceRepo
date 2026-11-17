@@ -747,10 +747,12 @@ class SubSpaceBookingController < SessionsController
     }
   end
 
+  # A booking whose details the viewer may not see is named only by what it does to the room.
   def feed_title(booking)
-    return t("sub_space_booking.feed.blocked") if blocked_for_viewer?(booking)
+    details_visible = booking.details_visible_to?(@user)
+    return t("sub_space_booking.feed.blocked") if booking.blocking && !details_visible
 
-    title = details_visible?(booking) ? "#{booking.name} - #{booking.description}" : t("sub_space_booking.feed.booked")
+    title = details_visible ? "#{booking.name} - #{booking.description}" : t("sub_space_booking.feed.booked")
     title = t("sub_space_booking.feed.pending", title: title) if booking.pending?
     owner = feed_owner_name(booking)
     title += " - #{owner}" if owner
@@ -764,20 +766,7 @@ class SubSpaceBookingController < SessionsController
   end
 
   def owner_shown?(booking)
-    @user.admin? && !own_booking?(booking) && !blocked_for_viewer?(booking)
-  end
-
-  # The feed is for signed-in users only, so the viewer always has an id.
-  def own_booking?(booking)
-    booking.user_id == @user.id
-  end
-
-  def blocked_for_viewer?(booking)
-    booking.blocking && !booking.public && (!@user.admin? || !own_booking?(booking))
-  end
-
-  def details_visible?(booking)
-    @user.admin? || own_booking?(booking) || booking.public
+    @user.admin? && !booking.owned_by?(@user)
   end
 
   def current_bookings(booking_status_id, page_key: "pending_page")
