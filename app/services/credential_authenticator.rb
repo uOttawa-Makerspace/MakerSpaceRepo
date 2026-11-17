@@ -20,25 +20,45 @@ class CredentialAuthenticator
 
   def self.call(login, password)
     candidate = User.username_or_email(login)
-    if candidate&.locked?
-      if candidate.lock_in_effect?
-        return Result.new(refusal: :locked, candidate: candidate) if candidate.authenticate_password(password)
+    lock_answer = answer_for_lock(candidate, password)
+    return lock_answer if lock_answer
 
-        return Result.new # nothing counted, and nothing says the account exists
-      end
-
-      candidate.update_columns(locked: false, auth_attempts: 0) # the timed lockout has lapsed
-    end
     compare_dummy(password) if candidate.nil?
 
     user = User.authenticate(login, password)
-    return Result.new(refusal: :inactive, candidate: user) if user&.deactivated_at
-    return Result.new(refusal: :unconfirmed, candidate: user) if user && !user.confirmed?
-    return Result.new(user: user, candidate: user) if user
-
     # Bad credentials: User.authenticate counted the failure on its own instance.
-    Result.new(candidate: refetch(candidate))
+    return Result.new(candidate: refetch(candidate)) unless user
+
+    result_for(user)
   end
+
+  # A lock still in effect answers on its own: the correct password is refused as locked, and a
+  # wrong one gets the bad-credentials answer with nothing counted and nothing saying the account
+  # exists. A lapsed timed lockout is cleared and the sign-in goes on (nil).
+  def self.answer_for_lock(candidate, password)
+    return unless candidate&.locked?
+    return locked_answer(candidate, password) if candidate.lock_in_effect?
+
+    candidate.update_columns(locked: false, auth_attempts: 0)
+    nil
+  end
+  private_class_method :answer_for_lock
+
+  def self.locked_answer(candidate, password)
+    return Result.new unless candidate.authenticate_password(password)
+
+    Result.new(refusal: :locked, candidate: candidate)
+  end
+  private_class_method :locked_answer
+
+  # The correct password was given: a deactivated account is refused first, then an unconfirmed one.
+  def self.result_for(user)
+    return Result.new(refusal: :inactive, candidate: user) if user.deactivated_at
+    return Result.new(refusal: :unconfirmed, candidate: user) unless user.confirmed?
+
+    Result.new(user: user, candidate: user)
+  end
+  private_class_method :result_for
 
   # The failed attempt was counted on another instance: re-read the row, bypassing the
   # query cache. A user deleted (hard or soft) since the lookup is no candidate at all,

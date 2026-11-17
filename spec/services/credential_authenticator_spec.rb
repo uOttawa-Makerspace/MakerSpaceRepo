@@ -50,6 +50,37 @@ RSpec.describe CredentialAuthenticator do
     expect(user.reload).to have_attributes(locked: true, auth_attempts: 5)
   end
 
+  it "clears a lapsed timed lockout and then signs in with the correct password" do
+    user.update_columns(locked: true, locked_until: 1.minute.ago, auth_attempts: 5)
+    expect(described_class.call(user.username, password)).to have_attributes(user: user, refusal: nil, candidate: user)
+    expect(user.reload).to have_attributes(locked: false, auth_attempts: 0)
+  end
+
+  it "clears a lapsed timed lockout and then counts a wrong password once" do
+    user.update_columns(locked: true, locked_until: 1.minute.ago, auth_attempts: 5)
+    result = described_class.call(user.username, "x")
+    expect(result).to have_attributes(user: nil, refusal: nil, candidate: user)
+    expect(user.reload).to have_attributes(locked: false, auth_attempts: 1)
+  end
+
+  it "names the deactivated or unconfirmed account as the candidate, with no user" do
+    User.unscoped.where(id: user.id).update_all(deactivated_at: Time.current)
+    expect(described_class.call(user.username, password)).to have_attributes(user: nil, refusal: :inactive, candidate: user)
+    User.unscoped.where(id: user.id).update_all(deactivated_at: nil, confirmed: false)
+    expect(described_class.call(user.username, password)).to have_attributes(user: nil, refusal: :unconfirmed, candidate: user)
+  end
+
+  it "refuses a deactivated account before an unconfirmed one" do
+    User.unscoped.where(id: user.id).update_all(deactivated_at: Time.current, confirmed: false)
+    expect(described_class.call(user.username, password).refusal).to eq(:inactive)
+  end
+
+  it "answers a soft-deleted account as an unknown login" do
+    User.unscoped.where(id: user.id).update_all(deleted: true)
+    expect(described_class).to receive(:compare_dummy).once.and_call_original
+    expect(described_class.call(user.username, password)).to have_attributes(user: nil, refusal: nil, candidate: nil)
+  end
+
   it "runs one dummy bcrypt comparison for a login that matches no account" do
     expect(described_class).to receive(:compare_dummy).with("x").once.and_call_original
     expect(described_class.call("nobody-here", "x")).to have_attributes(user: nil, refusal: nil, candidate: nil)
