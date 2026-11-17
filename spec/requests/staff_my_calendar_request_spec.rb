@@ -227,6 +227,60 @@ RSpec.describe "Staff my calendar", type: :request do
       expect(many).to eq(few)
     end
 
+    describe "titles and colours" do
+      let(:at) { { start_time: Time.zone.local(2027, 3, 13, 9), end_time: Time.zone.local(2027, 3, 13, 10) } }
+      let(:alex) { create(:user, :staff, name: "Alex One") }
+      let(:bo) { create(:user, :staff, name: "Bo Two") }
+
+      def assign(event, *users) = users.each { |user| EventAssignment.create!(event: event, user: user) }
+      def titles(params = window) = get(feed, params: params).then { response.parsed_body.map { |e| e["title"] } }
+
+      it "names the assignees of a type-titled event, and keeps any other title" do
+        assign(create(:event, space: space, event_type: "shift", title: "Shift", **at), alex, bo)
+        assign(create(:event, space: space, event_type: "shift", title: "Open house", **at), alex)
+        create(:event, space: space, event_type: "meeting", title: "Meeting", **at)
+        expect(titles).to contain_exactly("Shift for Alex One, Bo Two", "Open house", "Meeting")
+      end
+
+      it "names the training, course and language of a type-titled training, in either locale" do
+        training = create(:training, name_en: "Laser 101", name_fr: "Laser 101 FR")
+        event = create(:event, :training, space: space, training: training, course_name: create(:course_name, name: "GNG1103"), **at)
+        assign(event, alex)
+        expect(titles).to eq(["Laser 101 (GNG1103 - English) for Alex One"])
+        expect(titles(window.merge(locale: "fr"))).to eq(["Laser 101 (GNG1103 - English) for Alex One"])
+        event.update_column(:language, nil)
+        expect(titles).to eq(["Laser 101 (GNG1103 - ) for Alex One"])
+      end
+
+      it "sends an empty title for an event stored without one" do
+        create(:event, space: space, **at).update_column(:title, nil)
+        expect(titles).to eq([""])
+      end
+
+      it "colours an assignee with no colour in the space blue" do
+        event = create(:event, space: space, event_type: "shift", title: "Shift", **at)
+        assign(event, alex)
+        get feed, params: window
+        expect(response.parsed_body.first["extendedProps"])
+          .to include("hasCurrentUser" => false, "background" => "linear-gradient(to right, #3788d8 0.0%, #3788d8 100.0%);")
+      end
+
+      it "sends each occurrence of a series in the full row shape" do
+        event = create(:event, space: space, event_type: "shift", title: "Shift", description: "d",
+                               recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=2", **at)
+        assign(event, staff)
+        StaffSpace.find_by!(user: staff, space: space).update_column(:color, "#111111")
+        get feed, params: window
+        row = { "title" => "Shift for #{staff.name}", "allDay" => false,
+                "extendedProps" => { "name" => "Shift", "draft" => false, "description" => "d", "eventType" => "shift",
+                                     "hasCurrentUser" => true, "background" => "linear-gradient(to right, #111111 0.0%, #111111 100.0%);" } }
+        expect(response.parsed_body).to eq([
+          row.merge("id" => "event-#{event.id}-#{Time.zone.local(2027, 3, 13, 9).to_i}", "start" => "2027-03-13T09:00:00-05:00", "end" => "2027-03-13T10:00:00-05:00"),
+          row.merge("id" => "event-#{event.id}-#{Time.zone.local(2027, 3, 20, 9).to_i}", "start" => "2027-03-20T09:00:00-04:00", "end" => "2027-03-20T10:00:00-04:00")
+        ])
+      end
+    end
+
     it "answers 400 for an unparseable start or end param" do
       create(:event, space: space, start_time: Time.zone.local(2027, 3, 13, 9), end_time: Time.zone.local(2027, 3, 13, 10))
       [{ start: "garbage" }, { end: "garbage" }, { start: "2027-13-45" }].each do |bad|
