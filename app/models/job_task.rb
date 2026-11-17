@@ -116,6 +116,12 @@ class JobTask < ApplicationRecord
     job_service if job_service&.user_created? && job_service.job_service_group_id == service_group.id
   end
 
+  # Whether the group with service_group_id is a group of the task's job type, the only groups the wizard offers a
+  # custom service in.
+  def custom_service_group?(service_group_id)
+    job_type_id.present? && JobServiceGroup.exists?(id: service_group_id, job_type_id: job_type_id)
+  end
+
   # The task's custom (user-created) service when it is in the group with service_group_id and no other task uses it,
   # else nil. The wizard renames that service in place instead of making a new one.
   def renamable_custom_service_in(service_group_id)

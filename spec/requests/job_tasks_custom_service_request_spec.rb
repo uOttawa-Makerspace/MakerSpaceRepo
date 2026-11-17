@@ -191,4 +191,37 @@ RSpec.describe "Job task custom service", type: :request do
       expect(second_task.reload.job_service).to have_attributes(name: "Silk gold", job_service_group_id: pla.id)
     end
   end
+
+  context "with a group id that is not a group of the task's job type" do
+    let(:laser_group) { create(:job_service_group, job_type: JobType.find_or_create_by!(name: "Laser Cut") { |t| t.description = "Laser cutting" }, text_field: :true) }
+
+    before { session_login!(owner) }
+
+    def submit_custom_in(task, name, group_id, locale: "en")
+      patch job_order_job_task_path(order, task, locale: locale),
+            params: { step: "2", "job_service_name_#{group_id}" => name, job_task: { job_service_id: "custom" } }
+    end
+
+    it "refuses a group of another job type and keeps the task's service" do
+      submit_custom(first_task, "Wood fill")
+      service = first_task.reload.job_service
+
+      expect { submit_custom_in(first_task, "Engraved oak", laser_group.id) }.not_to change(JobService, :count)
+      expect(flash[:alert]).to include("Job service is not available for this task")
+      expect(first_task.reload.job_service).to eq(service)
+      expect(service.reload.name).to eq("Wood fill")
+    end
+
+    it "refuses a group id that does not exist, in English and French" do
+      missing_id = JobServiceGroup.maximum(:id).to_i + 1000
+
+      expect { submit_custom_in(first_task, "Wood fill", missing_id) }.not_to change(JobService, :count)
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:alert]).to include("Job service is not available for this task")
+
+      submit_custom_in(first_task, "Wood fill", missing_id, locale: "fr")
+      expect(flash[:alert]).to include("n'est pas disponible pour cette tâche")
+      expect(first_task.reload.job_service).to be_nil
+    end
+  end
 end
