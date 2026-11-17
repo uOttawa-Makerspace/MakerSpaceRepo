@@ -345,6 +345,12 @@ Order:
 
 To go back, set the old value again and restart.
 
+### Deploy step: WebP picture variants
+
+Pages show uploaded photos and avatars through Active Storage variants (`app/models/image_variants.rb`), saved as WebP; an animated GIF keeps its frames. JPEG, PNG, WebP and GIF uploads are resized; any other type is served as uploaded. The uploads themselves are not changed.
+
+The release changes every variant's settings, so every variant is made again the first time a page asks for it after the deploy. That is a one-time CPU and storage cost in `web` (variants are made inside the request that first serves them), spread over the first views of each page; the first view of a photo-heavy page is slower. The variants of the previous release stay in storage, unused, together with their `active_storage_variant_records` rows. The image's libvips (Alpine `vips` 8.18) saves WebP and loads GIF; it has no HEIC loader, and HEIC uploads are served as uploaded.
+
 ### Audit of paid Shopify orders the app did not record
 
 `bin/rails "shop_orders:audit_unapplied[2025-09-01]"` is a read-only check, run by hand. The date is optional (default `2025-09-01`, from the start of that day in the app's time zone). It lists the Shopify orders whose payment is paid or partially refunded, processed since that date, and, for each tracked kind an order is for (read with the same tag and line-item rules as the webhook inbox), looks for the app's record. References come from the order's own `makerepo` metafields, the same lookup the inbox makes for a delivery that names no draft order; each printed line says where its reference came from.

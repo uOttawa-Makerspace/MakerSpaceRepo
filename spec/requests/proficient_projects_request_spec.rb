@@ -70,6 +70,17 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       end
     end
 
+    it "show and edit render a gallery of several photos, each with its image" do
+      photos = create_list(:photo, 3, proficient_project: project)
+      content_sign_in_as(:admin)
+
+      [proficient_project_path(project), edit_proficient_project_path(project)].each do |path|
+        get path
+        expect(response).to have_http_status(:ok)
+        photos.each { |photo| expect(response.body).to include(photo.image.blob.signed_id) }
+      end
+    end
+
     it "show is refused for a buyer whose item was Revoked" do
       order_item_for(buyer, status: "Revoked")
       content_login!(buyer)

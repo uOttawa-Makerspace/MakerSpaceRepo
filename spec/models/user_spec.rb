@@ -241,9 +241,10 @@ RSpec.describe User, type: :model do
 
   describe "model methods" do
     context "#display_avatar" do
-      it "should get the avatar" do
+      it "gets the avatar as a WebP variant of the upload" do
         user = create(:user, :regular_user_with_avatar)
-        expect(user.display_avatar.filename).to eq("avatar.png")
+        expect(user.display_avatar.blob).to eq(user.avatar.blob)
+        expect(user.display_avatar.filename.to_s).to eq("avatar.webp")
       end
 
       it "should get the default avatar" do

@@ -128,7 +128,7 @@ class ProficientProjectsController < DevelopmentProgramsController
       @training_levels = TrainingSession.return_levels
       @trainings = Training.all
       @drop_off_location = DropOffLocation.all.order(name: :asc)
-      @photos = @proficient_project.photos || []
+      @photos = @proficient_project.photos.includes(image_attachment: :blob)
       @files = @proficient_project.repo_files.order(created_at: :asc)
       @videos = @proficient_project.videos.processed.order(created_at: :asc)
       render "edit", status: :unprocessable_content
@@ -355,7 +355,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   end
 
   def set_files_photos_videos
-    @photos = @proficient_project.photos || []
+    @photos = @proficient_project.photos.includes(image_attachment: :blob)
     @files = @proficient_project.repo_files.order(created_at: :asc)
     @videos = @proficient_project.videos.processed.order(created_at: :asc)
   end

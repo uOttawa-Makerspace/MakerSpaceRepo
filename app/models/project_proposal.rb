@@ -19,12 +19,12 @@ class ProjectProposal < ApplicationRecord
              foreign_key: 'linked_project_proposal_id',
              optional: true
 
-  # Attachments with carousel thumbnail variants
+  # Attachments with carousel thumbnail variants, the same sizes as Photo's (see ImageVariants).
   has_many_attached :photos do |attachable|
-    attachable.variant :explore, resize_to_limit: [210 * 2, 230 * 2]
-    attachable.variant :photo_slide, resize_to_limit: [65 * 3, 65]
-    attachable.variant :photo_slide_first, resize_to_limit: [500 * 2, 500]
-    attachable.variant :repo_display_wrapper, resize_to_fill: [225 * 2, 225 * 2]
+    attachable.variant :explore, ImageVariants.webp(210 * 2, 230 * 2)
+    attachable.variant :photo_slide, ImageVariants.webp(65 * 3, 65)
+    attachable.variant :photo_slide_first, ImageVariants.webp(500 * 2, 500)
+    attachable.variant :repo_display_wrapper, ImageVariants.webp(450 * 2, 450 * 2)
   end
 
   has_many_attached :project_files

@@ -131,14 +131,11 @@ class Repository < ApplicationRecord
     photos.includes(image_attachment: :blob)
   end
 
+  # The first photo at the named variant size (see ImageVariants), or nil without photos.
   def thumbnail_variant(variant)
     return unless photos.any?
-    
-    if photos.first.image&.variable?
-      photos.first.image.variant(variant)
-    else
-      photos.first.image
-    end
+
+    ImageVariants.at_size(photos.first.image, variant)
   end
 
   def private?

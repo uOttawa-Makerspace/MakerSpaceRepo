@@ -3,6 +3,11 @@
 require Rails.root.join("lib/jwt_authenticator")
 
 module ApplicationHelper
+  # An uploaded image at one of its named variant sizes, or the upload itself when its type is not resized.
+  def image_at_size(image, variant)
+    ImageVariants.at_size(image, variant)
+  end
+
   # The translated texts the page's JavaScript shows when a request fails and the server gave no reason
   # (see app/javascript/src/request_error.js), and the texts of the page widgets (tables, pickers, date
   # pickers; see app/javascript/src/page_locale.js). Rendered as data attributes of the layout's <html> element.

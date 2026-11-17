@@ -1,10 +1,21 @@
 class LearningModule < ApplicationRecord
   include Filterable
+  include SniffedUploadValidation
   belongs_to :training, optional: true
 
   # these are conflicting with models with the same name, remove those first
   # before renaming to something more sensible.
-  has_many_attached :photos # was: has_many :photos
+  # The first photo is the module's card and header picture; the others are shown as 80 pixel squares.
+  has_many_attached :photos do |attachable| # was: has_many :photos
+    attachable.variant :card, ImageVariants.webp(480 * 2, 320 * 2)
+    attachable.variant :gallery_thumbnail, ImageVariants.webp(160 * 2, 160 * 2)
+  end
+  # A new photo must be, by its bytes, a type that is resized (ImageVariants) and at most the photo size limit;
+  # photos already attached are not checked again.
+  validates_sniffed_upload :photos,
+                           allow: ImageVariants::RESIZABLE_TYPES,
+                           max_size: -> { Photo::MAX_IMAGE_SIZE },
+                           name_fallback: false
   has_many_attached :project_files # was: has_many :repo_files
   has_many_attached :videos # was: has_many :videos
 
