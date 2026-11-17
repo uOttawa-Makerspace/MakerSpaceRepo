@@ -176,5 +176,17 @@ RSpec.describe LabSession, type: :model do
       create(:lab_session, space: space, user: gone).update_columns(user_id: nil)
       expect(LabSession.count_by_shown_faculty).to eq("Engineering" => 2, "Science" => 1, "unknown" => 1)
     end
+
+    it "lists the faculties in alphabetical order, unknown among them and a missing faculty last" do
+      space = create(:space)
+      %w[Telfer Science Medicine Arts].each do |faculty|
+        user = create(:user, :regular_user)
+        user.update_columns(faculty: faculty)
+        create(:lab_session, space: space, user: user)
+      end
+      create(:lab_session, space: space, user: create(:user, :regular_user).tap { |user| user.update_columns(faculty: nil) })
+      create(:lab_session, space: space).update_columns(user_id: nil)
+      expect(LabSession.count_by_shown_faculty.keys).to eq(["Arts", "Medicine", "Science", "Telfer", "unknown", nil])
+    end
   end
 end

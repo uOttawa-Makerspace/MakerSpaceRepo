@@ -61,10 +61,12 @@ class ReportGenerator
   end
 
   # The visits of the range, each with its user's identity, gender, shown
-  # faculty and program, and its space's name.
+  # faculty and program, and its space's name, oldest visit first: the space
+  # sheets and the groups of every table follow the first visit to each.
   def self.visits_between(start_date, end_date)
     LabSession
       .where(created_at: start_date..end_date)
+      .order(:id)
       .joins(:user, :space)
       .left_joins(user: :uoeng_profile)
       .select(
@@ -425,7 +427,10 @@ class ReportGenerator
 
     sheet.add_row
     title(sheet, "Level of Study")
-    push_hash(sheet, labelled_counts(users.group(:identity).count) { |identity| User.identity_label(identity) })
+    push_hash(
+      sheet,
+      labelled_counts(users.group(:identity).order(:identity).count) { |identity| User.identity_label(identity) }
+    )
 
     sheet.add_row
     title(sheet, "Gender")
@@ -434,7 +439,7 @@ class ReportGenerator
   private_class_method :new_users_demographics
 
   # The Faculties sheet: the users by faculty, by department and level, and by
-  # program, most common first.
+  # program, most common first (programs with the same count by name).
   def self.new_users_faculties(sheet, users, start_date, end_date)
     header(sheet, "Users by Faculty, Department", start_date, end_date)
     styles = shading_styles(sheet)
@@ -455,9 +460,10 @@ class ReportGenerator
       sheet,
       users
         .group(:program)
+        .order(:program)
         .count
         .transform_keys { |program| program == "" ? "Blank - No Program" : program }
-        .sort_by { |_program, count| [-count] }
+        .sort_by.with_index { |(_program, count), index| [-count, index] }
     )
 
     sheet.column_widths 55
@@ -465,12 +471,14 @@ class ReportGenerator
   private_class_method :new_users_faculties
 
   # The users by department, a row per level of study, the department's cells
-  # merged down its rows and every other department shaded grey.
+  # merged down its rows and every other department shaded grey. Departments
+  # and levels follow the first user of each.
   def self.new_users_departments(sheet, users, styles)
     title(sheet, "By Department")
     table_header(sheet, ["Department", "New Users", "", "Level"])
     grey = true
     users
+      .order(:id)
       .group_by { |user| get_program_department(user.program) }
       .each do |department, members|
         merged_group(sheet) do
@@ -500,7 +508,7 @@ class ReportGenerator
     4.times { sheet.add_row } # spacing
 
     title(sheet, "Overview")
-    push_hash(sheet, users.group_by(&:identity).transform_values(&:length))
+    push_hash(sheet, users.order(:id).group_by(&:identity).transform_values(&:length))
     sheet.add_row # spacing
 
     new_users_table(sheet, users)
@@ -534,8 +542,8 @@ class ReportGenerator
   end
   private_class_method :new_users_gender_chart
 
-  # The list of new users, in the columns it has always had (see
-  # STUDENT_NUMBER).
+  # The list of new users, oldest account first, in the columns it has always
+  # had (see STUDENT_NUMBER).
   def self.new_users_table(sheet, users)
     table_header(
       sheet,
@@ -543,7 +551,7 @@ class ReportGenerator
        STUDENT_NUMBER]
     )
 
-    users.with_shown_faculty.each do |user|
+    users.with_shown_faculty.order(:id).each do |user|
       sheet.add_row [
                       user.name,
                       user.username,

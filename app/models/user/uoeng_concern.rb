@@ -30,9 +30,10 @@ module User::UoengConcern
       left_joins(:uoeng_profile).select(arel_table[Arel.star], shown_faculty_sql.as("shown_faculty"))
     end
 
-    # { shown faculty => number of users }, in one query.
+    # { shown faculty => number of users }, in one query, in alphabetical order
+    # of the faculty, a missing one last.
     def count_by_shown_faculty
-      left_joins(:uoeng_profile).group(shown_faculty_sql).count
+      left_joins(:uoeng_profile).group(shown_faculty_sql).order(shown_faculty_sql).count
     end
   end
 
