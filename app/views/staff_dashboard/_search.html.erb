@@ -67,18 +67,3 @@
     </div>
   </div>
 </details>
-
-<script type="text/javascript" charset="utf-8">
-
- window.searchForm = function () {
-   let form = document.getElementById('search_user_fastsearch');
-   if (form.elements['username'].value == "" || form.elements['username'].value == null || form.elements['username'].value == undefined) {
-     var query = document.createElement("input");
-     query.type = "hidden";
-     query.value = currentQuery;
-     query.name = "query";
-     form.appendChild(query);
-   }
-   form.submit();
- }
-</script>

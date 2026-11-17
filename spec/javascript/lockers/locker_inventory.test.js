@@ -119,56 +119,6 @@ describe("locker variant selects", () => {
     <select class="locker-variant-select" id="b" disabled></select>
     <input id="shopifyProductLink"><input id="value">`;
 
-  it("decorates each select and keeps a disabled one disabled", () => {
-    document.body.innerHTML = page;
-    load();
-    expect(tomSelects).toHaveLength(2);
-    expect(tomSelects[0].enabled).toBe(true);
-    expect(tomSelects[1].enabled).toBe(false);
-  });
-
-  it("does not decorate a select twice", () => {
-    document.body.innerHTML = page;
-    load();
-    load();
-    expect(tomSelects).toHaveLength(2);
-  });
-
-  it("replaces the copied picker of a select on a page restored from the cache, and keeps it disabled", () => {
-    document.body.innerHTML = `
-      <select class="locker-variant-select tomselected ts-hidden-accessible" id="a" tabindex="-1" disabled></select><div class="ts-wrapper"></div><div id="next"></div>`;
-    load();
-    expect(document.querySelectorAll(".ts-wrapper")).toHaveLength(0);
-    expect($("#a").className).toBe("locker-variant-select");
-    expect($("#a").nextElementSibling.id).toBe("next");
-    expect(tomSelects).toHaveLength(1);
-    expect(tomSelects[0].enabled).toBe(false);
-  });
-
-  it("renders an option with the product details, escaped", () => {
-    document.body.innerHTML = page;
-    load();
-    const escape = (s) => String(s).replace(/</g, "&lt;");
-    const html = tomSelects[0].config.render.option(
-      {
-        text: "Small",
-        data: JSON.stringify({
-          displayName: "Locker <S>",
-          sku: "L-1",
-          price: "10.00",
-        }),
-      },
-      escape,
-    );
-    expect(html).toContain("Small");
-    expect(html).toContain("Locker &lt;S>");
-    expect(html).toContain("L-1");
-    expect(html).toContain("10.00");
-    expect(
-      tomSelects[0].config.render.option({ text: "Bare" }, escape),
-    ).toContain("Bare");
-  });
-
   it("fills the product id from a pasted link", () => {
     document.body.innerHTML = page;
     load();

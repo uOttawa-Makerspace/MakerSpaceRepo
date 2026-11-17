@@ -62,10 +62,6 @@ describe("lockers page script reached by a Turbo visit", () => {
   it("sets up the page it came with before any turbo:load", async () => {
     await importOver(inventory);
 
-    expect(selects.map((s) => s.el)).toEqual([
-      document.querySelector("select"),
-    ]);
-
     $("lockerEditToggle").checked = true;
     $("lockerEditToggle").dispatchEvent(new Event("change"));
     expect($("note").disabled).toBe(false);
@@ -81,7 +77,6 @@ describe("lockers page script reached by a Turbo visit", () => {
   it("binds each control once over a later load of the same page", async () => {
     await importOver(inventory);
     turboLoad();
-    expect(selects).toHaveLength(1);
 
     const fetch = vi.fn(() => new Promise(() => {}));
     vi.stubGlobal("fetch", fetch);
@@ -94,7 +89,6 @@ describe("lockers page script reached by a Turbo visit", () => {
     await importOver("<p>another page</p>");
     document.body.innerHTML = inventory;
     turboLoad();
-    expect(selects).toHaveLength(1);
     $("lockerEditToggle").checked = true;
     $("lockerEditToggle").dispatchEvent(new Event("change"));
     expect($("note").disabled).toBe(false);

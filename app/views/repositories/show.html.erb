@@ -206,7 +206,7 @@
                 <div class="mb-3 input-group">
                     <%= f.hidden_field :repository_id, value: @repository.id %>
                     <%= f.select(:project_proposal_id, @project_proposals, { prompt: t('repository.choose_proposal') },
-                                 { class: 'form-control', id: 'search_project_proposals', aria: { label: t('repository.choose_proposal') } }) %>
+                                 { class: 'form-control', id: 'search_project_proposals', data: { controller: 'tom-select', tom_select_preset_value: 'project-proposal' }, aria: { label: t('repository.choose_proposal') } }) %>
                     <%= f.submit t('repository.link_proj'), class: 'btn btn-primary' %>
                 </div>
             <% end %>
@@ -228,7 +228,7 @@
                     <%= f.label :owner_id, t('repository.rem_mem'), for: 'search_users_remove', class: 'form-label' %>
                     <div class="mb-3 input-group">
                         <%= f.hidden_field :repository_id, value: @repository.id %>
-                        <%= f.select(:owner_id, @repository.users.pluck(:username, :id), { prompt: t('repository.search_user') }, { class: 'search_users_remove form-control', id: 'search_users_remove', aria: { label: t('repository.rem_mem') } }) %>
+                        <%= f.select(:owner_id, @repository.users.pluck(:username, :id), { prompt: t('repository.search_user') }, { class: 'search_users_remove form-control', id: 'search_users_remove', data: { controller: 'tom-select', tom_select_options_value: { searchField: ['username'], valueField: 'id', labelField: 'username', maxOptions: nil, searchOnKeyUp: true } }, aria: { label: t('repository.rem_mem') } }) %>
                         <%= f.submit t('repository.remove'), class: 'btn btn-danger' %>
                     </div>
                 <% end %>
@@ -240,7 +240,7 @@
                             <%= f.hidden_field :repository_id, value: @repository.id %>
                             <%= f.collection_select :owner_id, @repository.users, :id, :username,
                                 { prompt: t('repository.search_user') },
-                             { class: 'form-control', id: 'search_users_transfer', aria: { label: t('repository.search_user') } } %>
+                             { class: 'form-control', id: 'search_users_transfer', data: { controller: 'tom-select', tom_select_options_value: { searchField: ['username'], valueField: 'id', labelField: 'username', maxOptions: nil, searchOnKeyUp: true } }, aria: { label: t('repository.search_user') } } %>
                             <br> </br>
                             <%= f.submit t('repository.transfer'), class: 'btn btn-warning' %>
                         </div>

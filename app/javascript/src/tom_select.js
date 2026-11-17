@@ -39,3 +39,42 @@ export function newTomSelect(el, options) {
 export function tomSelectFor(el, options) {
   return el.tomselect ?? newTomSelect(el, options);
 }
+
+// Picks the values on the select, adding an option for a value the picker
+// found (a server search) that the select did not list.
+function pickValues(el, picks) {
+  picks.forEach(([value, label]) => {
+    let option = [...el.querySelectorAll("option")].find(
+      (o) => o.value === value,
+    );
+    if (!option) {
+      option = el.ownerDocument.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      el.append(option);
+    }
+    option.selected = true;
+  });
+}
+
+// The picked values of the picker, each with its label.
+function pickedValues(picker) {
+  const labelField = picker.settings.labelField;
+  return [picker.getValue()]
+    .flat()
+    .filter((value) => value !== "")
+    .map((value) => [value, picker.options[value]?.[labelField] ?? value]);
+}
+
+// Removes the select's TomSelect, with its document listeners, and leaves the
+// select holding the values picked in it. TomSelect puts back the options the
+// select had when the picker was built, so a page Turbo copies into its cache
+// as it leaves would otherwise lose what was picked.
+export function removeTomSelect(el) {
+  const picker = el.tomselect;
+  if (!picker) return;
+  const picks = pickedValues(picker);
+  picker.destroy();
+  el.querySelectorAll("option").forEach((o) => (o.selected = false));
+  pickValues(el, picks);
+}

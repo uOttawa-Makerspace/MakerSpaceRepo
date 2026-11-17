@@ -1,0 +1,49 @@
+import { Controller } from "@hotwired/stimulus";
+
+// The print failed form of the printer usage log. A Notify failed button fills
+// it with the user and printer of its row. Picking a printer while no user is
+// picked fills in the user of that printer's last session.
+export default class extends Controller {
+  static targets = ["user", "printer", "notes"];
+
+  connect() {
+    this.lastUsers = {};
+    fetch("/printers/last_user_assigned_to_printer", {
+      headers: { Accept: "application/json" },
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((json) => (this.lastUsers = json))
+      .catch((error) =>
+        console.error("Could not load the last user of each printer", error),
+      );
+  }
+
+  // A Notify failed button: its row's user and printer, and empty notes. The
+  // button's data attributes are read as text.
+  fill(event) {
+    const { username, printerNumber } = event.currentTarget.dataset;
+    const { userTarget, printerTarget, notesTarget } = /** @type {any} */ (
+      this
+    );
+    const users = userTarget.tomselect;
+    users.clearOptions();
+    users.addOption({ id: username, name: username });
+    users.setValue(username);
+    printerTarget.tomselect.setValue(printerNumber);
+    notesTarget.value = "";
+  }
+
+  // The user of the picked printer's last session, unless a user is picked.
+  fillLastUser() {
+    const { userTarget, printerTarget } = /** @type {any} */ (this);
+    const users = userTarget.tomselect;
+    const last = this.lastUsers[printerTarget.value];
+    if (users.getValue() || !last?.username) return;
+    users.addOption({ id: last.username, name: last.name });
+    users.refreshOptions();
+    users.setValue(last.username);
+  }
+}

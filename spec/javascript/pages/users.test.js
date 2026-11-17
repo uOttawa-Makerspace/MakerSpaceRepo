@@ -228,7 +228,7 @@ describe("show and hide controls", () => {
 });
 
 describe("program select", () => {
-  // src/settings.js, which every page loads before this script, builds the
+  // The program-picker controller (on the form's student fieldset) builds the
   // program picker and narrows it to the chosen faculty.
   it("builds no picker of its own for the program select", () => {
     load(`${BASE}

@@ -73,7 +73,6 @@
 1	app/javascript/entrypoints/key_transactions.js	TS2339	Property 'flatpickr' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/keys.js	TS2339	Property 'src' does not exist on type 'Element'.
 2	app/javascript/entrypoints/keys.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
-1	app/javascript/entrypoints/keys.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
 1	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'API_1484_11' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'API' does not exist on type 'Window & typeof globalThis'.
 5	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'dataset' does not exist on type 'Element'.
@@ -88,8 +87,8 @@
 1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/locker_rentals.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/lockers.js	TS2339	Property 'checked' does not exist on type 'Element'.
-3	app/javascript/entrypoints/lockers.js	TS2339	Property 'disabled' does not exist on type 'Element'.
-6	app/javascript/entrypoints/lockers.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
+2	app/javascript/entrypoints/lockers.js	TS2339	Property 'disabled' does not exist on type 'Element'.
+3	app/javascript/entrypoints/lockers.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
 1	app/javascript/entrypoints/lockers.js	TS2339	Property 'value' does not exist on type 'Element'.
 1	app/javascript/entrypoints/lockers.js	TS2550	Property 'difference' does not exist on type 'Set<string>'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2025' or later.
 1	app/javascript/entrypoints/lockers.js	TS2550	Property 'intersection' does not exist on type 'Set<any>'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2025' or later.
@@ -118,7 +117,6 @@
 1	app/javascript/entrypoints/repositories.js	TS2339	Property 'hidePass' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/repositories.js	TS2339	Property 'showPass' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/repositories.js	TS2339	Property 'togglePass' does not exist on type 'Window & typeof globalThis'.
-1	app/javascript/entrypoints/repositories.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
@@ -130,11 +128,6 @@
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'href' does not exist on type 'HTMLElement'.
 2	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'nextElementSibling' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
-1	app/javascript/entrypoints/staff_printers_updates.js	TS2304	Cannot find name 'populateMessageModal'.
-1	app/javascript/entrypoints/staff_printers_updates.js	TS2339	Property 'populateMessageModal' does not exist on type 'Window & typeof globalThis'.
-2	app/javascript/entrypoints/staff_printers_updates.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/staff_printers_updates.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
-1	app/javascript/entrypoints/staff_printers.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
 2	app/javascript/entrypoints/tap_box_console.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 2	app/javascript/entrypoints/users.js	TS2339	Property 'checked' does not exist on type 'Element'.
 2	app/javascript/entrypoints/users.js	TS2339	Property 'click' does not exist on type 'Element'.
@@ -156,7 +149,6 @@
 1	app/javascript/entrypoints/volunteer_task_requests.js	TS2345	Argument of type 'Location' is not assignable to parameter of type 'string | URL'.
 1	app/javascript/entrypoints/volunteer_tasks.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 2	app/javascript/entrypoints/volunteers.js	TS2304	Cannot find name 'flatpickr'.
-2	app/javascript/entrypoints/volunteers.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
 2	app/javascript/src/accordion-load.js	TS2339	Property 'id' does not exist on type 'EventTarget'.
 6	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'Element'.
 4	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'HTMLElement'.
@@ -195,8 +187,6 @@
 1	app/javascript/src/manage_calendar_events.js	TS2345	Argument of type 'HTMLElement' is not assignable to parameter of type 'string | TomInput'.
 1	app/javascript/src/photo_gallery.js	TS2339	Property 'src' does not exist on type 'HTMLElement'.
 1	app/javascript/src/photo_gallery.js	TS2345	Argument of type '(itemData: SlideData, index: number) => { src: any; width: string; height: string; }' is not assignable to parameter of type '(itemData: SlideData, index: number) => SlideData'.
-1	app/javascript/src/settings.js	TS2345	Argument of type 'HTMLElement' is not assignable to parameter of type 'string | TomInput'.
-4	app/javascript/src/settings.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
 1	app/javascript/src/sorting.js	TS2339	Property 'findSession' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/src/sorting.js	TS2339	Property 'selectAll' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/src/sorting.js	TS2339	Property 'sortTable' does not exist on type 'Window & typeof globalThis'.

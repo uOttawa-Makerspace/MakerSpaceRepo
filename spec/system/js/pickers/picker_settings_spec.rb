@@ -121,4 +121,82 @@ RSpec.describe "Picker settings", type: :system, skip_bullet: true do
     expect_pickers(repository_path(user_username: owner.username, id: repository.id),
                    "repo_owner_owner_username" => user_search("Search by Username..."))
   end
+
+  describe "on the second half of the pages" do
+    include_context "with lockers on"
+
+    it "builds the pickers of the admin key, volunteer and locker pages with their own settings" do
+      space = create(:space)
+      key = create(:key, :regular_key_type, :unknown_status, number: 5, space: space)
+      create(:locker, specifier: "101", locker_size: size_small, audience: "general")
+      create(:volunteer_task)
+      log_in_as(admin)
+
+      expect_pickers(new_admin_key_path, "supervisor-select" => name_search("placeholder" => "Choose Supervisor..."),
+                                         "space-select" => name_search("placeholder" => "Choose Space..."))
+      expect_pickers(edit_admin_key_path(key), "space-select" => name_search)
+      expect_pickers(new_event_volunteers_path, "user_select" => defaults(
+        "labelField" => "name", "load" => "function", "maxOptions" => 5, "placeholder" => "Type to search volunteer...",
+        "searchField" => ["name"], "searchOnKeyUp" => true, "searchPlaceholder" => "Choose User...", "valueField" => "id"
+      ))
+      several = { "hideSelected" => true, "maxItems" => nil, "plugins" => ["remove_button"], "sortField" => [{ "field" => "text" }] }
+      expect_pickers(new_volunteer_task_path,
+                     "task_certifications" => defaults(several),
+                     "staff_id" => defaults("placeholder" => "Choose staff lead...", "sortField" => [{ "field" => "text" }]),
+                     "volunteer_id" => defaults(several.merge("placeholder" => "Choose volunteer (optional)...")))
+      expect_pickers(volunteer_tasks_path,
+                     "spaceFilter" => defaults("allowEmptyOption" => true, "create" => false, "placeholder" => "Filter Space"),
+                     "categoryFilter" => defaults("allowEmptyOption" => true, "create" => false, "placeholder" => "Filter Category"),
+                     "certFilter" => defaults("create" => false, "hideSelected" => true, "maxItems" => nil,
+                                              "placeholder" => "Filter by Certifications...", "plugins" => ["remove_button"]))
+      expect(page.evaluate_script("document.getElementById('spaceFilter').tomselect.settings.controlInput")).to be_nil
+      expect_pickers(settings_profile_path, "user_program" => defaults(
+        "maxOptions" => nil, "placeholder" => "Choose…", "searchOnKeyUp" => true
+      ))
+      visit lockers_path
+      states = page.evaluate_script(<<~JS)
+        Array.from(document.querySelectorAll("select.locker-variant-select"))
+          .map((s) => [s.disabled, Boolean(s.tomselect), Boolean(s.tomselect && s.tomselect.isDisabled)])
+      JS
+      expect(states).to all(satisfy { |disabled, picker, picker_disabled| picker && picker_disabled == disabled })
+      expect(states.map(&:first)).to include(true)
+    end
+
+    it "builds the pickers of the repository and locker request pages with their own settings" do
+      owner = create(:user, :regular_user)
+      repository = create(:repository, owner: owner, user_id: owner.id)
+      create(:locker, specifier: "A1", locker_size: size_small, audience: "general")
+      log_in_as(owner)
+
+      tags = { "hideSelected" => true, "maxItems" => 5, "placeholder" => "Select a category...", "plugins" => ["remove_button"] }
+      expect_pickers(new_repository_path(user_username: owner.username),
+                     "owner_select" => defaults(
+                       "hideSelected" => true, "labelField" => "username", "load" => "function", "maxItems" => nil,
+                       "maxOptions" => 5, "openOnFocus" => false, "placeholder" => "Search by Username...",
+                       "searchField" => ["username"], "searchOnKeyUp" => true, "searchPlaceholder" => "Add Owner...",
+                       "valueField" => "id"
+                     ),
+                     "repository_categories" => defaults(tags),
+                     "repository_equipments" => defaults(tags.merge("create" => true)),
+                     "repository_project_proposal_id" => defaults("placeholder" => "No project linked", "plugins" => ["clear_button"]))
+      by_username = defaults("labelField" => "username", "maxOptions" => nil, "placeholder" => "Search by Username...",
+                             "searchField" => ["username"], "searchOnKeyUp" => true, "valueField" => "id")
+      expect_pickers(repository_path(user_username: owner.username, id: repository.id),
+                     "search_users_remove" => by_username, "search_users_transfer" => by_username,
+                     "search_project_proposals" => defaults("placeholder" => "Search for a project proposal..."))
+      expect_pickers(new_locker_rental_path, "locker_rental_preferred_locker_id" => defaults("placeholder" => ""))
+    end
+
+    it "builds the certification jump of the volunteer stats page and the program picker of the sign-up form" do
+      log_in_as(create(:user, :volunteer_with_volunteer_program))
+      expect_pickers(my_stats_volunteers_path, "training-search-select" => defaults(
+        "allowEmptyOption" => true, "create" => false,
+        "placeholder" => "Search certification (e.g. Mill, 3D Printer, Laser)..."
+      ))
+      Capybara.reset_sessions!
+      expect_pickers(new_user_path, "user_program" => defaults(
+        "maxOptions" => nil, "placeholder" => "Choose your Program...", "searchOnKeyUp" => true
+      ))
+    end
+  end
 end
