@@ -22,6 +22,8 @@ export default class extends TypedController {
       subtree: true,
       attributeFilter: ["connected"],
     });
+    // A subscription confirmed before the controller attached gave no record.
+    if (this.element.querySelector("[connected]")) this.refresh();
   }
 
   disconnect() {

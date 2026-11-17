@@ -14,9 +14,9 @@ let application;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // A page with a live stream source, as turbo_stream_from renders it.
-async function boot() {
+async function boot(sourceAttributes = "") {
   document.body.innerHTML = `<div data-controller="stream-refresh" data-stream-refresh-url-value="/tables">
-    <turbo-cable-stream-source channel="Turbo::StreamsChannel"></turbo-cable-stream-source>
+    <turbo-cable-stream-source channel="Turbo::StreamsChannel" ${sourceAttributes}></turbo-cable-stream-source>
   </div>`;
   application = Application.start();
   application.register("stream-refresh", StreamRefresh);
@@ -52,6 +52,31 @@ describe("stream-refresh", () => {
       headers: { Accept: "text/vnd.turbo-stream.html" },
     });
     expect(rendered).toEqual(["<turbo-stream></turbo-stream>"]);
+  });
+
+  it("loads the update once when the subscription was confirmed before the controller attached", async () => {
+    const fetch = stubFetch(update);
+    await boot("connected");
+    await settle();
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(rendered).toEqual(["<turbo-stream></turbo-stream>"]);
+  });
+
+  it("loads the update once per connection when the first was confirmed before the controller attached", async () => {
+    const fetch = stubFetch(update);
+    const source = await boot("connected");
+    await settle();
+    await settle();
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    source.removeAttribute("connected");
+    await settle();
+    source.setAttribute("connected", "");
+    await settle();
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(rendered).toHaveLength(2);
   });
 
   it("loads it again when the subscription is confirmed again, and not when it is lost", async () => {
