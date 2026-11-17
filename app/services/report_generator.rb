@@ -5,7 +5,8 @@ class ReportGenerator
 
   # What a sheet or title says for a session that has no space.
   UNKNOWN_SPACE = "Unknown"
-  # What a cell says for a session whose training or instructor is missing.
+  # What a cell says for a session whose training or instructor is missing,
+  # or for a user with no gender.
   UNKNOWN = "Unknown"
   # The header of the student number column, which follows every column the
   # user tables have always had. Those columns keep their order and headers
@@ -118,13 +119,19 @@ class ReportGenerator
     visit_counts_table(sheet, "Identity", visits.group_by { |visit| User.identity_label(visit["identity"]) })
     sheet.add_row # spacing
     table_header(sheet, %w[Gender Count])
-    visits.group_by { |visit| visit["gender"] }.sort.each do |gender, counts|
+    visits.group_by { |visit| gender_label(visit["gender"]) }.sort.each do |gender, counts|
       sheet.add_row [gender, counts.uniq.count], types: LABEL_ROW
     end
     sheet.add_row # spacing
     visit_counts_table(sheet, "Faculty", visits.group_by { |visit| User.faculty_label(visit.faculty) })
   end
   private_class_method :visitor_breakdowns
+
+  # A gender as the report tables list it: a missing one as Unknown.
+  def self.gender_label(gender)
+    gender || UNKNOWN
+  end
+  private_class_method :gender_label
 
   # A table of distinct users and total visits for each group of visits.
   def self.visit_counts_table(sheet, label, groups)
@@ -422,7 +429,7 @@ class ReportGenerator
 
     sheet.add_row
     title(sheet, "Gender")
-    push_hash(sheet, users.group(:gender).count.sort)
+    push_hash(sheet, labelled_counts(users.group(:gender).count) { |gender| gender_label(gender) }.sort)
   end
   private_class_method :new_users_demographics
 

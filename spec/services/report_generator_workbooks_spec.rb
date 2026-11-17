@@ -126,6 +126,18 @@ RSpec.describe ReportGenerator do
       expect(b[5].drop(1).map(&:first)).to contain_exactly("None", nil)
     end
 
+    it "counts visitors with a missing gender as Unknown, after the stored genders" do
+      gamma = create(:space, name: "Gamma")
+      %w[Nora Nils].each do |name|
+        user = student("#{name} Nogender", gender: "Male")
+        user.update_columns(gender: nil)
+        create(:lab_session, space: gamma, user: user, created_at: march_10)
+      end
+      book = grid(described_class.generate_visitors_report(from, to))
+      expect(blocks(book["Gamma"])[3]).to eq([%w[Gender Count], ["Unknown", 2]])
+      expect(blocks(book["Report"])[3]).to eq([%w[Gender Count], ["Female", 1], ["Male", 2], ["Other", 1], ["Unknown", 2]])
+    end
+
     it "a space sheet repeats the tables for that space only" do
       b = blocks(sheets["Beta"])
       expect(b[1]).to eq([["Report for Beta"]])
@@ -435,6 +447,12 @@ RSpec.describe ReportGenerator do
       expect(book["Demographics"]).to include(["None", 1])
       expect(book["Report"].find { |row| row.first == "Ivy Unknown" }[4]).to be_nil
       expect(book["Report"].find { |row| row.first == "Bea Blank" }[4]).to be_blank
+    end
+
+    it "Demographics: counts users with a missing gender as Unknown, after the stored genders" do
+      student("Nora Nogender").update_columns(gender: nil)
+      rows = grid(described_class.generate_new_users_report(from, to))["Demographics"]
+      expect(blocks(rows).last).to eq([["Gender"], ["Female", 1], ["Male", 2], ["Other", 1], ["Unknown", 1]])
     end
 
     it "includes soft-deleted users and excludes users outside the range" do
