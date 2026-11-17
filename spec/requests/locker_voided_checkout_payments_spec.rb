@@ -322,8 +322,61 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
       end
 
       expect(rental.checkout_link).to be_nil
+      expect(rental.checkout_state).to eq(:processing)
       expect(fake.deleted_ids).to eq(["gid://shopify/DraftOrder/32"])
       expect(PaymentCheckout.where(reference: rental, provider_id: nil).pluck(:status)).to eq(%w[void])
+    end
+
+    it "the renter whose payment was held while the draft was being made sees it being processed" do
+      rental.payment_checkouts.update_all(status: "paid")
+      fake.on_query = lambda do |query, _|
+        create(:locker_payment, :held, locker_rental: rental, hold_reason: "not_activatable") if query.include?("draftOrderCreate")
+      end
+
+      page_for(rental.rented_by)
+      expect(response.body).to include("locker-payment-processing")
+      expect(response.body).not_to include(fake.invoice_url)
+    end
+
+    %w[refunded dismissed].each do |resolution|
+      it "serves a pay link again, from a new claim and draft, once staff have #{resolution} the held payment" do
+        rental.rented_by.deactivate!
+        payment = pay(rental, id: 7015)
+        rental.rented_by.reload.reactivate!
+        log_in!(staff)
+        patch locker_rental_locker_payment_path(rental, payment), params: { resolution: resolution }
+        expect(payment.reload.status).to eq(resolution)
+
+        page_for(rental.rented_by)
+        expect(response.body).to include(fake.invoice_url)
+        expect(fake.created_ids).to eq(["gid://shopify/DraftOrder/32"])
+        expect(PaymentCheckout.where(reference: rental).order(:id).pluck(:provider_id, :status))
+          .to eq([[old_id, "paid"], ["gid://shopify/DraftOrder/32", "open"]])
+      end
+    end
+
+    # Pinned as it is: the newer open draft is hidden from the page while the old draft's payment is held, but Shopify
+    # still lets it be paid until the rental leaves awaiting payment. Paying it is the rental's own payment: applied
+    # once, and the earlier one stays held for staff to refund.
+    it "a newer open draft paid while an old voided draft's payment is held is applied once; the old one stays held" do
+      newer = "gid://shopify/DraftOrder/34"
+      PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: "gid://shopify/DraftOrder/30",
+                              status: :void, term: rental.owned_until.to_date)
+      held = pay(rental, id: 7016, draft: "gid://shopify/DraftOrder/30")
+      expect(held).to have_attributes(status: "held", hold_reason: "checkout_void")
+      LockerRental.transaction do
+        rental.update_column(:shopify_draft_order_id, newer)
+        rental.open_checkout_record(newer)
+      end
+      expect(rental.reload.checkout_link).to be_nil # hidden while the payment is held
+
+      applied = pay(rental, id: 7017, draft: newer)
+      expect(applied).to have_attributes(status: "applied", hold_reason: nil, shopify_draft_order_id: newer)
+      expect(held.reload).to have_attributes(status: "held", hold_reason: "checkout_void")
+      expect(rental.reload).to have_attributes(state: "active", paid_at: be_present)
+      expect(checkout(rental, newer).status).to eq("paid")
+      expect(LockerPayment.where(locker_rental: rental).pluck(:status).sort).to eq(%w[applied held])
+      expect(PaymentLedgerEntry.where(provider_ref: %w[7016 7017]).count).to eq(2)
     end
   end
 

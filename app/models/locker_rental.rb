@@ -777,10 +777,17 @@ class LockerRental < ApplicationRecord
   # eligible renter.
   def serve_open_checkout
     gid = open_checkout_draft_id
-    return nil unless gid && await_payment? && renter_eligible?(lock: false)
+    return no_open_checkout_link unless gid && await_payment? && renter_eligible?(lock: false)
 
     link = served_link(gid)
     link == :gone ? nil : link
+  end
+
+  # No link to serve: a payment for the rental held meanwhile (the draft was refused under the lock) says the payment
+  # is being processed; anything else leaves the state as it is.
+  def no_open_checkout_link
+    @checkout_state = :processing if holds_paid_payment?
+    nil
   end
 
   def report_checkout_failure(error, step)
