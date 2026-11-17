@@ -131,7 +131,7 @@ RSpec.describe Rfid, type: :model do
     let!(:reader_b) { create(:pi_reader, space: space_b) }
     let(:owner) { create(:user, :regular_user) }
     let!(:card) { create(:rfid, user: owner, mac_address: "aa:aa:aa:aa:aa:aa") }
-    let(:actor) { create(:user, :staff, space: space_a) }
+    let(:actor) { create(:user, :staff, :assigned_to_space, space: space_a) }
 
     it "unlinks the card and re-homes it to the first reader of the actor's assigned space" do
       expect(Rfid.unlink_from_user!(owner, actor: actor)).to eq(1)
@@ -199,7 +199,7 @@ RSpec.describe Rfid, type: :model do
     let(:space) { create(:space) }
     let!(:reader) { create(:pi_reader, space: space) }
     let(:owner) { create(:user, :regular_user) }
-    let(:actor) { create(:user, :staff, space: space) }
+    let(:actor) { create(:user, :staff, :assigned_to_space, space: space) }
     let!(:card) { create(:rfid, user: owner, mac_address: "aa:aa:aa:aa:aa:aa") }
 
     it "unlinks and re-homes only the given card" do

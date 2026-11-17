@@ -15,7 +15,7 @@ RSpec.describe "Staff calendar under Turbo navigation", type: :system do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:space) { create(:space, name: "Calendar Lab") }
-  let!(:staff) { create(:user, :staff, space_id: space.id) }
+  let!(:staff) { create(:user, :staff, :assigned_to_space, space_id: space.id) }
 
   before do
     create(:event, space: space, title: "Team sync", event_type: "meeting",
