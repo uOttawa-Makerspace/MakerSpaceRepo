@@ -148,6 +148,17 @@ RSpec.describe Event, type: :model do
       expect(event.reload.display_title).to eq("Meeting for Alex One")
     end
 
+    it "leaves a missing course or language out of a training title, and marks a draft unless asked not to" do
+      event = create(:event, :training, space: space, created_by: creator, training: create(:training, name_en: "Laser 101"),
+                                        course_name: create(:course_name, name: "GNG1103"), language: nil, draft: true)
+      create(:event_assignment, event: event, user: create(:user, :staff, name: "Alex One"))
+      event.reload
+      expect(event.display_title).to eq("✎ Laser 101 (GNG1103) for Alex One")
+      expect(event.display_title(include_draft_indicator: false)).to eq("Laser 101 (GNG1103) for Alex One")
+      event.update_columns(course_name_id: nil, language: "French")
+      expect(event.reload.display_title(include_draft_indicator: false)).to eq("Laser 101 (French) for Alex One")
+    end
+
     it "leaves out an assignment whose user is gone from a training title" do
       event = create(:event, :training, space: space, created_by: creator, title: "Training",
                                         training: create(:training, name_en: "Laser 101"), language: nil, course_name: nil)
