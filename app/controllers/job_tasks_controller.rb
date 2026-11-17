@@ -197,7 +197,11 @@ class JobTasksController < SessionsController
       break
     end
 
-    return unless service_group_id && custom_service_name.present?
+    unless service_group_id && custom_service_name.present?
+      # A custom choice without a name keeps the task's current service.
+      params[:job_task][:job_service_id] = @job_task.job_service_id.to_s
+      return
+    end
 
     custom_service = @job_order.job_services.find_or_initialize_by(
       user_created: true,
