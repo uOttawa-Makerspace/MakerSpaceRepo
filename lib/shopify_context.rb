@@ -51,8 +51,8 @@ module ShopifyContext
 
   # The production store's myshopify.com subdomain (the store's public admin name, not a secret).
   PRODUCTION_SHOP = "uottawa-makerspace"
-  # The environments that may contact the production store.
-  PRODUCTION_SHOP_ENVS = %w[production].freeze
+  # The environments that may contact the production store. Staging shares it until it has a store of its own.
+  PRODUCTION_SHOP_ENVS = %w[production staging].freeze
 
   # At most one failure report per kind per 10 minutes per process; every failure is still logged.
   # A kind is the error class plus, for MissingConfig, the sorted missing key names and, for

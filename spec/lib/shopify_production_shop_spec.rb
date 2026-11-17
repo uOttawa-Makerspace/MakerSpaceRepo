@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# Only production may talk to the production Shopify store. Every Shopify call builds its client through
+# Only production and staging may talk to the production Shopify store. Every Shopify call builds its client through
 # Payments::ShopifyAdapter.admin_client, which refuses the production shop in any other environment before a
 # request is sent. WebMock answers every myshopify.com request, so "not requested" proves nothing left the process.
 RSpec.describe "Shopify calls and the production store", :shopify_context do
@@ -35,27 +35,29 @@ RSpec.describe "Shopify calls and the production store", :shopify_context do
 
   def checkout_status = Payments::ShopifyAdapter.new.checkout_status(gid)
 
-  context "in production" do
-    before { as_env("production", shop_config(production_shop)) }
+  %w[production staging].each do |env|
+    context "in #{env}" do
+      before { as_env(env, shop_config(production_shop)) }
 
-    it "calls the production store" do
-      stub = stub_request(:post, "https://uottawa-makerspace.myshopify.com/admin/api/2026-10/graphql.json")
-             .to_return(status: 200, body: gone, headers: ShopifyHttpHelpers::JSON_HEADERS)
-      expect(checkout_status).to eq(:gone)
-      expect(stub).to have_been_requested.once
-    end
+      it "calls the production store" do
+        stub = stub_request(:post, "https://uottawa-makerspace.myshopify.com/admin/api/2026-10/graphql.json")
+               .to_return(status: 200, body: gone, headers: ShopifyHttpHelpers::JSON_HEADERS)
+        expect(checkout_status).to eq(:gone)
+        expect(stub).to have_been_requested.once
+      end
 
-    it "reads the homepage collections from the production store" do
-      stub = stub_request(:post, %r{\Ahttps://uottawa-makerspace\.myshopify\.com/admin/api/})
-             .with(body: /collections\(first: 8\)/)
-             .to_return(status: 200, body: { data: { collections: { nodes: [{ "handle" => "kits" }] } } }.to_json,
-                        headers: ShopifyHttpHelpers::JSON_HEADERS)
-      expect(Payments::ShopifyCatalog.makerstore_collections).to eq([{ "handle" => "kits" }])
-      expect(stub).to have_been_requested.once
+      it "reads the homepage collections from the production store" do
+        stub = stub_request(:post, %r{\Ahttps://uottawa-makerspace\.myshopify\.com/admin/api/})
+               .with(body: /collections\(first: 8\)/)
+               .to_return(status: 200, body: { data: { collections: { nodes: [{ "handle" => "kits" }] } } }.to_json,
+                          headers: ShopifyHttpHelpers::JSON_HEADERS)
+        expect(Payments::ShopifyCatalog.makerstore_collections).to eq([{ "handle" => "kits" }])
+        expect(stub).to have_been_requested.once
+      end
     end
   end
 
-  %w[development staging test].each do |env|
+  %w[development test].each do |env|
     context "in #{env} with the production shop" do
       before { as_env(env, shop_config(production_shop)) }
 
