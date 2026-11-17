@@ -86,9 +86,11 @@ class Staff::MyCalendarController < StaffAreaController
     within?(event, start_date, end_date) ? [format_event(event)] : []
   end
 
-  # The assignments (and the staff behind them) of the events that are about to be formatted.
+  # The assignments (and the staff behind them) of the events that are about to be formatted, and the training and
+  # course their titles name.
   def preload_assignments(events)
     ActiveRecord::Associations::Preloader.new(records: events, associations: { event_assignments: :user }).call
+    Event.preload_title_trainings(events)
   end
 
   # Each staff member's colour in the requested space, read once per request.
@@ -97,20 +99,11 @@ class Staff::MyCalendarController < StaffAreaController
   end
 
   def format_event(event, start_time = event.start_time, end_time = event.end_time)
-    { id: "event-#{event.id}", title: feed_title(event), start: start_time.iso8601, end: end_time.iso8601,
+    { id: "event-#{event.id}", title: event.display_title, start: start_time.iso8601, end: end_time.iso8601,
       allDay: CalendarTime.all_day?(start_time, end_time),
       extendedProps: { name: event.event_type.capitalize, draft: event.draft, description: event.description,
                        eventType: event.event_type,
                        hasCurrentUser: event.event_assignments.any? { |assignment| assignment.user.id == current_user.id },
                        background: event.my_calendar_background(space_colors) } }
-  end
-
-  # The stored title, or for a type-titled event with assignees "<type> for <assignees>"; a training names its
-  # training, course and language instead of the type. The feed holds no drafts, so no title is marked as one.
-  def feed_title(event)
-    return event.title.to_s unless event.titled_by_assignees?
-
-    subject = event.event_type == 'training' ? "#{event.training.name} (#{event.course_name.name} - #{event.language})" : event.event_type.capitalize
-    "#{subject} for #{event.event_assignments.map { |assignment| assignment.user.name }.join(', ')}"
   end
 end
