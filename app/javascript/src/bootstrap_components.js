@@ -22,8 +22,10 @@ import ScrollBarHelper from "bootstrap/js/src/util/scrollbar.js";
 // at once and without the events asking to close them (a dialog may ask
 // whether to drop its changes). A dialog or panel closed this way sends its
 // hidden event, so the page's own handlers empty its form as on any close,
-// and the page scrolls again. What else the page shows (an open collapse, the
-// active tab, the carousel's slide) stays as it is.
+// and the page scrolls again. A toast still shown is hidden and sends its
+// hidden event too, so a toast the page removes once hidden is removed. What
+// else the page shows (an open collapse, the active tab, the carousel's slide)
+// stays as it is.
 //
 // A dialog or side panel may still be fading in or out, and Bootstrap would
 // go on with it after the dispose and fail. Bootstrap ends a fade on the
@@ -47,6 +49,11 @@ const hiddenEvent = ([Component]) => `hidden${Component.EVENT_KEY}`;
 
 const closeMenu = (menu) => menu.hide();
 const stopSliding = (carousel) => carousel.pause();
+const hideToast = (toast, element) => {
+  if (!toast.isShown()) return;
+  element.classList.remove("show");
+  element.dispatchEvent(new Event(hiddenEvent([Toast]), { bubbles: true }));
+};
 
 const DIALOGS = [
   [Modal, ".modal"],
@@ -58,7 +65,7 @@ const COMPONENTS = [
   [Dropdown, '[data-bs-toggle="dropdown"]', closeMenu],
   [Collapse, ".collapse"],
   [Tab, '[role="tab"]'],
-  [Toast, ".toast"],
+  [Toast, ".toast", hideToast],
   [Carousel, ".carousel", stopSliding],
   ...DIALOGS,
 ];

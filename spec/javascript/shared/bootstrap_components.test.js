@@ -233,6 +233,28 @@ describe("disposeBootstrapComponents", () => {
     expect(toast.classList.contains("show")).toBe(false);
   });
 
+  it("hides a shown toast and says so, so a toast removed once hidden is removed", () => {
+    vi.useFakeTimers();
+    const toast = add('<div class="toast fade"></div>');
+    toast.addEventListener("hidden.bs.toast", () => toast.remove());
+    Toast.getOrCreateInstance(toast, { autohide: false }).show();
+    vi.runAllTimers();
+    expect(toast.classList.contains("show")).toBe(true);
+    disposeBootstrapComponents();
+    expect(toast.isConnected).toBe(false);
+    expect(Toast.getInstance(toast)).toBeNull();
+  });
+
+  it("says nothing of a toast already hidden", () => {
+    const toast = add('<div class="toast"></div>');
+    Toast.getOrCreateInstance(toast);
+    const hidden = vi.fn();
+    toast.addEventListener("hidden.bs.toast", hidden);
+    disposeBootstrapComponents();
+    expect(hidden).not.toHaveBeenCalled();
+    expect(Toast.getInstance(toast)).toBeNull();
+  });
+
   it("stops a sliding carousel and keeps its slide", () => {
     vi.useFakeTimers();
     const carousel = add(`
