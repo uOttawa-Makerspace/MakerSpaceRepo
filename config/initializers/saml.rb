@@ -26,22 +26,7 @@ SamlIdp.configure do |config|
         "https://fr.wiki.makerepo.com/saml/module.php/saml/sp/metadata.php/wiki.makerepo.com",
       response_hosts: %w[fr.wiki.makerepo.com]
     },
-    "rooms.makerepo.com" => {
-      metadata_url: "https://rooms.makerepo.com/users/auth/saml/metadata",
-      response_hosts: %w[rooms.makerepo.com]
-    },
-    "print.makerepo.com" => {
-      metadata_url: "https://print.makerepo.com/saml/metadata",
-      response_hosts: %w[print.makerepo.com localhost]
-    },
-    "wiki-server.makerepo.com" => {
-      metadata_url: "https://makerepo.com/saml/wiki_metadata",
-      response_hosts: %w[wiki-server.makerepo.com localhost],
-      # Only staff and admins may sign in; anyone else is refused before an
-      # assertion is built (SamlIdpController#auth).
-      staff_only: true
-    },
-    
+
     "wikijs.makerepo.com" => {
       metadata_url: "https://wikijs.makerepo.com/login/saml/metadata",
       response_hosts: %w[wikijs.makerepo.com],

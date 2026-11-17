@@ -373,6 +373,12 @@ Pages show uploaded photos and avatars through Active Storage variants (`app/mod
 
 The release changes every variant's settings, so every variant is made again the first time a page asks for it after the deploy. That is a one-time CPU and storage cost in `web` (variants are made inside the request that first serves them), spread over the first views of each page; the first view of a photo-heavy page is slower. The variants of the previous release stay in storage, unused, together with their `active_storage_variant_records` rows. The image's libvips (Alpine `vips` 8.18) saves WebP and loads GIF; it has no HEIC loader, and HEIC uploads are served as uploaded.
 
+### Deploy step: retired single sign-on sites
+
+The release that removes the rooms (`rooms.makerepo.com`), print (`print.makerepo.com`) and wiki server (`wiki-server.makerepo.com`) entries from the SAML service providers in `config/initializers/saml.rb` needs no manual step. Those sites are retired; a sign-in or logout request from one of them is now refused with 403, like a request from any unknown site. `GET /saml/wiki_metadata`, which served the wiki server's metadata from `config/saml/wiki_metadata.xml` or `public/assets/metadata.xml`, is gone, so neither file is read any more; a copy left on the host does no harm and can be removed by hand. The staff-only refusal page used only by the wiki server is gone too. The wikis, the language wikis and the Wiki.js sites are unchanged.
+
+The rake task `update_wiki_users:run` (`lib/tasks/wiki_cron.rake`) still calls `https://wiki-server.makerepo.com/graphql`. Nothing schedules it: it is not in `config/recurring.yml`, and it was already commented out of the old cron schedule. It is kept until the maintainers decide whether it belongs to another service on that host.
+
 ### Audit of paid Shopify orders the app did not record
 
 `bin/rails "shop_orders:audit_unapplied[2025-09-01]"` is a read-only check, run by hand. The date is optional (default `2025-09-01`, from the start of that day in the app's time zone). It lists the Shopify orders whose payment is paid or partially refunded, processed since that date, and, for each tracked kind an order is for (read with the same tag and line-item rules as the webhook inbox), looks for the app's record. References come from the order's own `makerepo` metafields, the same lookup the inbox makes for a delivery that names no draft order; each printed line says where its reference came from.

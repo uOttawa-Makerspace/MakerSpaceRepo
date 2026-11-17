@@ -14,15 +14,6 @@ class SamlIdpController < ApplicationController
   # else (SP metadata getter, DB, network) is a server failure and must surface.
   MALFORMED_REQUEST_ERRORS = SamlSignatureGuard::PARSE_ERRORS
 
-  # The wiki-server SP's metadata. No copy of it exists in the repository or its
-  # history, so placing it at config/saml/wiki_metadata.xml is a deploy step. The
-  # old precompile-dir path (git-ignored, hand-placed) is still read as a fallback
-  # so existing deploys keep working.
-  WIKI_METADATA_PATHS = [
-    Rails.root.join("config/saml/wiki_metadata.xml"),
-    Rails.root.join("public/assets/metadata.xml")
-  ].freeze
-
   before_action :enforce_saml_request, only: %i[login auth]
 
   # Password guesses over SAML draw on the SAME budget as
@@ -45,23 +36,11 @@ class SamlIdpController < ApplicationController
     render xml: SamlIdp::MetadataBuilder.new(metadata_configuration).signed
   end
 
-  def wiki_metadata
-    path = WIKI_METADATA_PATHS.find(&:file?)
-    if path.nil?
-      Rails.logger.error("SAML wiki metadata not found; looked in #{WIKI_METADATA_PATHS.join(', ')}")
-      return head :not_found
-    end
-
-    render xml: path.read
-  end
-
   def auth
     @current_user = user_for_submit
 
     if @current_user.nil?
       render template: "saml/login"
-    elsif refused_by_staff_only_sp?
-      render template: "saml/staff_only"
     else
       @saml_response = encode_response @current_user
       @saml_response_destination = saml_request.response_url
@@ -106,14 +85,6 @@ class SamlIdpController < ApplicationController
       @error_message = "Invalid request"
       nil
     end
-  end
-
-  # A service provider marked staff_only in config/initializers/saml.rb never
-  # receives an assertion for a user who is not staff or admin. A LogoutRequest is
-  # never refused: its LogoutResponse carries no assertion, and answering it ends
-  # the MakerRepo session (single sign-out).
-  def refused_by_staff_only_sp?
-    saml_request.authn_request? && saml_request.service_provider.attributes[:staff_only] && !@current_user.staff?
   end
 
   # The one verdict every caller of the gem's validation sees (validate_saml_request,
