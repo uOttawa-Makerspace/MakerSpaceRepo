@@ -81,10 +81,10 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      // Clear inputs when custom is selected
+      // A custom choice clears the other groups' custom names, keeping its own
       if (radio.value === "custom") {
         document.querySelectorAll(".service-name-field").forEach((field) => {
-          if (field.dataset.serviceGroupId !== serviceGroup) {
+          if (field.dataset.serviceGroup !== serviceGroup) {
             field.value = "";
           }
         });

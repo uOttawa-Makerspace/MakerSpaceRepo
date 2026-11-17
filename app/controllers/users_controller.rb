@@ -334,56 +334,21 @@ class UsersController < SessionsController
   private :sees_private_repos?
 
   def show
-    # A deleted account's profile is shown to admins only (like its badges).
-    @repo_user =
-      if @user.admin?
-        User.unscoped.find_by_username params[:username]
-      else
-        User.find_by_username params[:username]
-      end
-
-    raise ActiveRecord::RecordNotFound if @repo_user.nil?
-
+    @repo_user = find_profile_user
     @programs = @repo_user.programs.pluck(:program_type)
-
-    # Get repositories owned by user
-    repo_scope = @repo_user.repositories.with_card_data.where(make_id: nil).order(created_at: :desc)
-    repo_scope = repo_scope.public_repos unless sees_private_repos?(@repo_user)
-    @pagy, @repositories = pagy(repo_scope, limit: 18)
-
+    # The repositories the user owns, then the makes of other repositories.
+    @pagy, @repositories = pagy(profile_repositories.where(make_id: nil), limit: 18)
     @acclaim_data = @repo_user.certifications_with_training
-    
-    makes_scope = @repo_user.repositories.with_card_data.where.not(make_id: nil).order(created_at: :desc)
-    makes_scope = makes_scope.public_repos unless sees_private_repos?(@repo_user)
-    @pagy_makes, @makes = pagy(makes_scope, page_key: 'page_makes', limit: 18)
-
+    @pagy_makes, @makes = pagy(profile_repositories.where.not(make_id: nil), page_key: 'page_makes', limit: 18)
     @joined_projects = joined_projects_of(@repo_user)
     @certifications = @repo_user.certifications.highest_level
     @skills = Skill.includes(trainings: %i[proficient_projects learning_modules])
-    if @user.key_certification.nil? && @user.eql?(@repo_user) &&
-         (
-           @user.staff? ||
-             @user.programs.pluck(:program_type).include?(Program::TEAMS)
-         )
-      key_cert = @user.build_key_certification
-      key_cert.save
-    end
-
+    @user.ensure_key_certification if @user.eql?(@repo_user)
     load_private_profile_sections
 
     respond_to do |format|
       format.html
-      format.json do
-        if @user.staff? || @user.admin? || @repo_user == @user
-          render json: {
-                   user: @repo_user.as_json(include: :rfid),
-                   programs: @programs.as_json,
-                   certifications: @certifications.as_json(include: :training, except: :share_token)
-                 }
-        else
-          head :unauthorized
-        end
-      end
+      format.json { render_profile_json }
     end
   end
 
@@ -406,6 +371,29 @@ class UsersController < SessionsController
     return user.project_joins unless params[:show] == 'projects_assigned'
 
     user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }])
+  end
+
+  # A deleted account's profile is shown to admins only (like its badges).
+  def find_profile_user
+    users = @user.admin? ? User.unscoped : User
+    users.find_by_username(params[:username]) || raise(ActiveRecord::RecordNotFound)
+  end
+
+  # The profile user's repositories, newest first; private ones only for a viewer who may see them.
+  def profile_repositories
+    repositories = @repo_user.repositories.with_card_data.order(created_at: :desc)
+    sees_private_repos?(@repo_user) ? repositories : repositories.public_repos
+  end
+
+  # The profile as JSON, for the profile owner, staff and admins only.
+  def render_profile_json
+    return head(:unauthorized) unless @repo_user.profile_json_visible_to?(@user)
+
+    render json: {
+             user: @repo_user.as_json(include: :rfid),
+             programs: @programs.as_json,
+             certifications: @certifications.as_json(include: :training, except: :share_token)
+           }
   end
 
   # Each private section is loaded only for a viewer who may see it.

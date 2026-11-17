@@ -162,6 +162,8 @@ en:
         course_not_added: "The course was not added."
         course_not_removed: "The course was not removed."
         course_not_renamed: "The course was not renamed."
+        equipment_not_added: "The equipment was not added."
+        equipment_not_renamed: "The equipment was not renamed."
         message_not_updated: "The message was not updated."
         message_missing: "Please enter a message."
         repository_not_updated: "The featured status of the project was not changed."

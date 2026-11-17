@@ -183,10 +183,6 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(Comment.count).to eq(0)
     end
 
-    it "to_csv serializes rows" do
-      expect(Repository.to_csv([%w[a b], [1, 2]])).to eq("a,b\n1,2\n")
-    end
-
     it "lists six license options" do
       expect(Repository.license_options.size).to eq(6)
     end

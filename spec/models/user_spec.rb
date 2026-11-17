@@ -1365,6 +1365,23 @@ RSpec.describe User, type: :model do
       expect(owner.key_certification_visible_to?(owner)).to be(true)
       expect(owner.key_certification_visible_to?(other)).to be(false)
     end
+
+    it "shows the profile JSON to the owner, staff and admins" do
+      expect([guest, other].map { |v| owner.profile_json_visible_to?(v) }).to all(be(false))
+      expect([owner, staff, admin].map { |v| owner.profile_json_visible_to?(v) }).to all(be(true))
+    end
+  end
+
+  describe "#ensure_key_certification" do
+    it "makes one empty key certification for staff and Teams members, and none for others" do
+      staff = create(:user, :staff)
+      teams = create(:user, :regular_user).tap { |u| u.programs.create!(program_type: Program::TEAMS) }
+      regular = create(:user, :regular_user)
+      [staff, teams, regular].each(&:ensure_key_certification)
+      staff.reload.ensure_key_certification
+      expect(KeyCertification.where(user_id: [staff.id, teams.id, regular.id]).group(:user_id).count)
+        .to eq(staff.id => 1, teams.id => 1)
+    end
   end
 
   describe "progress in a training" do

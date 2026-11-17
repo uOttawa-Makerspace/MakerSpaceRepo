@@ -145,6 +145,31 @@ RSpec.describe Membership, type: :model do
       expect(m.start_date).to eq(base_end)
       expect(m.end_date).to eq(Time.zone.at(base_end) + 120.days)
     end
+
+    it "adds a second paid membership of the same tier, ending later, for an order paid by email" do
+      first = Membership.grant!(user, tier)
+      second = Membership.grant!(user, tier)
+      expect(second).to be_persisted
+      expect(second.end_date).to be > first.end_date
+      expect(user.memberships.paid.where(membership_tier: tier).count).to eq(2)
+    end
+  end
+
+  describe "a second paid Shopify membership of the same tier" do
+    def pay_checkout(draft_id)
+      pending = Membership.claim_pending(user, tier.id)
+      pending.update_columns(shopify_draft_order_id: draft_id)
+      pending.mark_paid_if_pending
+      pending.reload
+    end
+
+    it "is paid and stacked after the first" do
+      first = pay_checkout("gid://shopify/DraftOrder/1")
+      second = pay_checkout("gid://shopify/DraftOrder/2")
+      expect([first, second]).to all(be_paid)
+      expect(second.start_date).to eq(first.end_date)
+      expect(user.memberships.paid.where(membership_tier: tier).count).to eq(2)
+    end
   end
 
   describe ".active scope and #active?" do

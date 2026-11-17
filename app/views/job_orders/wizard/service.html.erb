@@ -117,15 +117,7 @@
                   data-bs-parent="#serviceGroupsAccordion">
                 <div class="accordion-body text-start">
                   <% if sg.text_field_true? %>
-                    <div class="form-check mb-2">
-                      <%= f.radio_button :job_service_id, 'custom', 
-                          class: 'form-check-input service-radio', 
-                          id: "custom_service_radio_#{sg.id}",
-                          data: { service_group: sg.id } %>
-                      <%= f.label :job_service_id, t('job_orders.wizard.step_2.enter_custom_settings'), 
-                          value: 'custom', class: 'form-check-label', for: "custom_service_radio_#{sg.id}" %>
-                      <%= text_field_tag "job_service_name_#{sg.id}", @job_task.job_service&.user_created? ? @job_task.job_service.name : nil, class: 'form-control mt-2 service-name-field', data: { service_group: sg.id } %>
-                    </div>
+                    <%= render "job_orders/wizard/custom_service_option", f: f, service_group: sg, custom_service: @job_task.custom_service_in(sg) %>
                   <% else %>
                     <% sg.job_services.not_user_created.not_deleted.order(created_at: :asc).each do |service| %>
                       <div class="form-check mb-2">
@@ -142,15 +134,7 @@
                     <% end %>
 
                     <% if sg.text_field_option? %>
-                      <div class="form-check mb-2">
-                        <%= f.radio_button :job_service_id, 'custom', 
-                            class: 'form-check-input service-radio', 
-                            id: "custom_service_radio_#{sg.id}",
-                            data: { service_group: sg.id } %>
-                        <%= f.label :job_service_id, t('job_orders.wizard.step_2.enter_custom_settings'), 
-                            value: 'custom', class: 'form-check-label', for: "custom_service_radio_#{sg.id}" %>
-                        <%= text_field_tag "job_service_name_#{sg.id}", @job_task.job_service&.user_created? ? @job_task.job_service.name : nil, class: 'form-control mt-2 service-name-field', data: { service_group: sg.id } %>
-                      </div>
+                      <%= render "job_orders/wizard/custom_service_option", f: f, service_group: sg, custom_service: @job_task.custom_service_in(sg) %>
                     <% end %>
                   <% end %>
                 </div>

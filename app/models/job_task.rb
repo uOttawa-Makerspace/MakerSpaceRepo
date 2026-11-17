@@ -110,6 +110,12 @@ class JobTask < ApplicationRecord
     [id, job_type_id, job_service_id, service_names[job_service_id], *parts]
   end
 
+  # The task's custom (user-created) service when it is in service_group, else nil. The wizard selects and names the
+  # custom choice of that group only.
+  def custom_service_in(service_group)
+    job_service if job_service&.user_created? && job_service.job_service_group_id == service_group.id
+  end
+
   private
 
   # The blob ids of the task's user files and of its staff files, each sorted.

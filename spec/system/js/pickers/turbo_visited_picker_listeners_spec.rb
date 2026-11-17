@@ -22,18 +22,13 @@ RSpec.describe "Picker listeners over Turbo visits", type: :system, skip_bullet:
     end
   end
 
-  def turbo_visit(path)
-    page.execute_script("Turbo.visit(arguments[0])", path)
-    expect(page).to have_current_path(path)
-  end
-
   def expect_steady_listeners(path, away, ids)
     expect_live_pickers(ids)
     first_count = document_mousedown_listeners
     5.times do
-      turbo_visit(away)
+      turbo_visit_and_wait(away)
       expect(page).to have_no_css("##{ids.first}", visible: :all)
-      turbo_visit(path)
+      turbo_visit_and_wait(path)
       expect_live_pickers(ids)
     end
     expect(document_mousedown_listeners).to eq(first_count)

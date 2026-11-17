@@ -707,16 +707,34 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       expect(events.first["color"]).to eq("#FFA500")
     end
 
-    it "plays Space Blocked for non-owner viewers of blocking bookings (admins too)" do
+    it "shows regular users someone else's private blocking booking as Space Blocked" do
       feed_booking(name: "Hold", description: "D", public: false,
                    blocking: true)
       events = feed
       expect(events.first["title"]).to eq("Space Blocked")
       # blocking titles keep the blocking color even for the viewer
       expect(events.first["color"]).to eq("#ABABABFF")
-      # (controller:195): (!admin || owner!=viewer) is TRUE for admins
-      # viewing someone else's block, so they also only see "Space Blocked".
-      expect(feed(user: admin_viewer).first["title"]).to eq("Space Blocked")
+    end
+
+    it "shows staff someone else's private blocking booking as Space Blocked" do
+      feed_booking(name: "Hold", description: "D", public: false,
+                   blocking: true)
+      staff_viewer = create(:user, :staff, booking_approval: true)
+      expect(feed(user: staff_viewer).first)
+        .to include("title" => "Space Blocked", "color" => "#ABABABFF", "viewable" => true)
+    end
+
+    it "shows admins the name, description and owner of someone else's private blocking booking" do
+      feed_booking(name: "Hold", description: "D", public: false,
+                   blocking: true)
+      expect(feed(user: admin_viewer).first)
+        .to include("title" => "Hold - D - #{owner.name}", "color" => "#ABABABFF")
+    end
+
+    it "shows an admin their own private blocking booking without the owner name" do
+      feed_booking(name: "Hold", description: "D", public: false,
+                   blocking: true, user: admin_viewer)
+      expect(feed(user: admin_viewer).first["title"]).to eq("Hold - D")
     end
 
     it "answers an empty list without a room param" do
@@ -759,10 +777,15 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
                               "Live - D - #{live_owner.name}"])
       end
 
-      it "keeps the Space Blocked title and colour for a blocking one" do
+      it "shows admins a blocking one with its details, no owner and the blocking colour" do
         ownerless.update_columns(blocking: true)
         event = feed(user: admin_viewer).first
-        expect(event).to include("title" => "Space Blocked", "color" => "#ABABABFF")
+        expect(event).to include("title" => "Imported - D", "color" => "#ABABABFF")
+      end
+
+      it "keeps the Space Blocked title for a blocking one shown to a regular viewer" do
+        ownerless.update_columns(blocking: true)
+        expect(feed.first).to include("title" => "Space Blocked", "color" => "#ABABABFF")
       end
     end
   end

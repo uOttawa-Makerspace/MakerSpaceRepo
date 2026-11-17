@@ -25,15 +25,10 @@ class LabSession < ApplicationRecord
   scope :newest_first, -> { order(id: :desc) }
 
   # { the visitor's shown faculty (see User#shown_faculty) => number of visits }, in one query. A
-  # visit with no user counts as unknown.
+  # visit with no user counts as unknown. In alphabetical order of the faculty, a missing one last.
   def self.count_by_shown_faculty
-    left_joins(user: :uoeng_profile)
-      .group(Arel.sql("CASE WHEN users.id IS NULL THEN 'unknown' ELSE #{User.shown_faculty_sql} END"))
-      .count
-  end
-
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
+    faculty = Arel::Nodes::Case.new.when(User.arel_table[:id].eq(nil)).then("unknown").else(User.shown_faculty_sql)
+    left_joins(user: :uoeng_profile).group(faculty).order(faculty).count
   end
 
   def sign_out

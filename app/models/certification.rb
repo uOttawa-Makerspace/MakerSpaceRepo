@@ -106,10 +106,6 @@ class Certification < ApplicationRecord
     end
   end
 
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
-  end
-
   # Active certifications a user holds for a training at a level, whichever way
   # they were earned (a training session or a proficient project).
   def self.held_by(user_id, training_id, level)

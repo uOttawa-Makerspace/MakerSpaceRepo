@@ -75,8 +75,7 @@ class SubSpaceBooking < ApplicationRecord
   end
 
   # Changes the status of a saved booking without running validations (a booking that no longer passes
-  # some rule can still be approved or declined). Like the two methods below, it sets updated_at, which
-  # is how bookings:reconcile_statuses tells a status the app changed from one an old status row holds.
+  # some rule can still be approved or declined). Like the two methods below, it sets updated_at.
   def change_status!(status)
     update_columns(booking_status_id: status.id, updated_at: Time.current)
   end
@@ -319,6 +318,17 @@ class SubSpaceBooking < ApplicationRecord
     return unless start_time.present? && end_time.present? && start_time >= end_time
 
     errors.add(:end_time, :before_start)
+  end
+
+  # Whether the user may see the booking's name and description: everyone for a public booking, admins for
+  # any booking, and the owner for their own booking unless it blocks the room.
+  def details_visible_to?(user)
+    public || user.admin? || (!blocking && owned_by?(user))
+  end
+
+  # Whether the user owns the booking. A booking with no owner belongs to nobody, guests included.
+  def owned_by?(user)
+    user_id.present? && user_id == user.id
   end
 
   def self.color_legend
