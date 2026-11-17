@@ -2,8 +2,9 @@ class Event < ApplicationRecord
   include Reschedulable
   # The longest span a calendar feed answers in one request (the staff calendar and the shifts API).
   MAX_FEED_RANGE = 100.days
-  # The feed colour of an assignee with no colour in the space, and of an event nobody is assigned to.
+  # The colour of an assignee with no colour in the space, and of an event nobody is assigned to, in each calendar.
   UNASSIGNED_COLOR = "#bbb"
+  MY_CALENDAR_UNASSIGNED_COLOR = "#3788d8"
 
   # Whether a feed range is longer than the limit. An hour of slack lets a range counted in local days across a
   # clock change (an hour longer in seconds) through.
@@ -120,8 +121,16 @@ class Event < ApplicationRecord
     GoogleCalendar::PendingChange.ask_removal(event_id, google_event_id, calendar_id).enqueue
   end
 
-  # Equal stripes in each assignee's colour (fallback for an assignee with no colour in staff_colors); a draft is
-  # faded.
+  # The event as My Calendar colours it: the feed's stripes, but plain blue when nobody is assigned.
+  def my_calendar_background(staff_colors)
+    return MY_CALENDAR_UNASSIGNED_COLOR if event_assignments.empty?
+
+    feed_background(staff_colors, fallback: MY_CALENDAR_UNASSIGNED_COLOR)
+  end
+
+  private
+
+  # Equal stripes in each assignee's colour (fallback for a missing one); a draft is faded.
   def feed_background(staff_colors, fallback: UNASSIGNED_COLOR)
     colors = event_assignments.map { |assignment| staff_colors[assignment.user_id] || fallback }
     colors = [fallback] if colors.empty?
@@ -129,8 +138,6 @@ class Event < ApplicationRecord
     stops = colors.map.with_index { |color, i| "#{color} #{width * i}%, #{color} #{width * (i + 1)}%" }
     "linear-gradient(to right, #{stops.join(', ')});#{' opacity: 0.8;' if draft}"
   end
-
-  private
 
   # "<subject> for <assignees>": the subject is the type, or for a training its name, course and language.
   def assignees_title

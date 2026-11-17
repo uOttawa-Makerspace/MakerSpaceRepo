@@ -1,9 +1,6 @@
 class Staff::MyCalendarController < StaffAreaController
   layout "staff_area"
 
-  # The colour of an event nobody is assigned to, and of an assignee with no colour in the space.
-  UNASSIGNED_BLUE = '#3788d8'
-
   def index
     @spaces = Space.all.where(
       id: StaffSpace.where(user_id: current_user.id).pluck(:space_id)
@@ -100,21 +97,12 @@ class Staff::MyCalendarController < StaffAreaController
   end
 
   def format_event(event, start_time = event.start_time, end_time = event.end_time)
-    {
-      id: "event-#{event.id}",
-      title: feed_title(event),
-      start: start_time.iso8601,
-      end: end_time.iso8601,
+    { id: "event-#{event.id}", title: feed_title(event), start: start_time.iso8601, end: end_time.iso8601,
       allDay: CalendarTime.all_day?(start_time, end_time),
-      extendedProps: {
-        name: event.event_type.capitalize,
-        draft: event.draft,
-        description: event.description,
-        eventType: event.event_type,
-        hasCurrentUser: event.event_assignments.any? { |assignment| assignment.user.id == current_user.id },
-        background: event.event_assignments.empty? ? UNASSIGNED_BLUE : event.feed_background(space_colors, fallback: UNASSIGNED_BLUE)
-      }
-    }
+      extendedProps: { name: event.event_type.capitalize, draft: event.draft, description: event.description,
+                       eventType: event.event_type,
+                       hasCurrentUser: event.event_assignments.any? { |assignment| assignment.user.id == current_user.id },
+                       background: event.my_calendar_background(space_colors) } }
   end
 
   # The stored title, or for a type-titled event with assignees "<type> for <assignees>"; a training names its
