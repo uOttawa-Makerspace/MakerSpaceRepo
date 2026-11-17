@@ -446,13 +446,8 @@ class RepositoriesController < SessionsController
 
     @repository.equipments.destroy_all
     names = names.compact_blank.first(5)
-    add_missing_equipment_options(names)
+    EquipmentOption.add_missing(names)
     names.each { |name| Equipment.create(name: name, repository_id: @repository.id) }
-  end
-
-  # Each name gets an equipment option (matched exactly, case and spaces included) unless one already exists.
-  def add_missing_equipment_options(names)
-    (names.uniq - EquipmentOption.where(name: names).pluck(:name)).each { |name| EquipmentOption.create(name: name) }
   end
 
   # The new or edited repository is validated and saved first; categories and equipment are replaced only once it
