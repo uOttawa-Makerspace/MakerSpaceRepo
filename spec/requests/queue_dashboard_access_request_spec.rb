@@ -46,6 +46,42 @@ RSpec.describe "Queue dashboard access", type: :request do
     expect(response).to redirect_to("/")
   end
 
+  describe "a staff member's retry or discard of a failed job" do
+    # The queue tables are built in the example's transaction, as above.
+    before { ActiveRecord::Migration.suppress_messages { load Rails.root.join("db/queue_schema.rb") } }
+
+    let(:application_id) { MissionControl::Jobs.applications.first.id }
+    let!(:failed_job) do
+      arguments = { "job_class" => "CardTapJob", "job_id" => "abc-123", "queue_name" => "default", "arguments" => [],
+                    "executions" => 1 }
+      id = SolidQueue::Job.insert_all!([{ class_name: "CardTapJob", queue_name: "default", active_job_id: "abc-123",
+                                          arguments: arguments }]).first["id"]
+      SolidQueue::FailedExecution.create!(job_id: id, error: { exception_class: "RuntimeError", message: "boom" })
+      SolidQueue::Job.find(id)
+    end
+
+    %w[discard retry].each do |action|
+      it "refuses the #{action} and keeps the job failed" do
+        sign_in_as(:staff)
+
+        post "/solid_queue/applications/#{application_id}/jobs/#{failed_job.active_job_id}/#{action}"
+
+        expect(response).to redirect_to("/")
+        expect(SolidQueue::Job.where(id: failed_job.id)).to exist
+        expect(SolidQueue::FailedExecution.where(job_id: failed_job.id)).to exist
+        expect(SolidQueue::ReadyExecution.where(job_id: failed_job.id)).not_to exist
+      end
+    end
+
+    it "lets an admin discard it (the same request, so the refusal above is the staff check)" do
+      sign_in_as(:admin)
+
+      post "/solid_queue/applications/#{application_id}/jobs/#{failed_job.active_job_id}/discard"
+
+      expect(SolidQueue::Job.where(id: failed_job.id)).not_to exist
+    end
+  end
+
   describe "admin area navigation" do
     it "links admins to the background jobs dashboard" do
       sign_in_as(:admin)
