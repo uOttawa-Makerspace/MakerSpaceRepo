@@ -12,10 +12,10 @@ import {
 import ScrollBarHelper from "bootstrap/js/src/util/scrollbar.js";
 
 // Bootstrap keeps every component it builds (hints, menus, dialogs, side
-// panels, collapses, tabs, toasts and carousels) in a list of its own until the component is disposed, and the list
-// holds the component's element: a component left behind keeps its whole page
-// in memory for the rest of the visit. The components of a page are disposed
-// when Turbo leaves it.
+// panels, collapses, tabs, toasts and carousels) in a list of its own until
+// the component is disposed, and the list holds the component's element: a
+// component left behind keeps its whole page in memory for the rest of the
+// visit. The components of a page are disposed when Turbo leaves it.
 //
 // A page may be left with a menu, dialog or side panel open. Turbo keeps a
 // copy of the page to show again on the way back, so these are closed first,
@@ -42,6 +42,9 @@ const OPEN_OFFCANVAS = PANELS.flatMap((panel) =>
   ["show", "showing", "hiding"].map((state) => `${panel}.${state}`),
 ).join(", ");
 
+// The event Bootstrap sends once a component of this kind is hidden.
+const hiddenEvent = ([Component]) => `hidden${Component.EVENT_KEY}`;
+
 const closeMenu = (menu) => menu.hide();
 const stopSliding = (carousel) => carousel.pause();
 
@@ -59,8 +62,13 @@ const COMPONENTS = [
   [Carousel, ".carousel", stopSliding],
   ...DIALOGS,
 ];
-const STEP_FADES =
-  '.collapsing, .toast.showing, .carousel-item.active, [role="tab"], .tab-pane';
+// The elements a one-step fade runs on, per kind.
+const STEP_FADES = [
+  ".collapsing", // Collapse, opening or closing
+  ".toast.showing", // Toast, showing or hiding
+  ".carousel-item.active", // Carousel, the slide being left
+  '[role="tab"], .tab-pane', // Tab, the tabs and their panes
+].join(", ");
 
 // The elements of the page that carry a component of this kind, with it.
 const built = ([Component, selector]) =>
@@ -92,7 +100,7 @@ const hideAtOnce = (element) => {
 };
 
 const closeOpen = (kind) => {
-  const hidden = `hidden${kind[0].EVENT_KEY}`;
+  const hidden = hiddenEvent(kind);
   built(kind).forEach(([, element]) => {
     if (!element.classList.contains("show")) return;
     hideAtOnce(element);
