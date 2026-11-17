@@ -55,4 +55,21 @@ RSpec.describe "Calendar dialogs on a page restored from the Turbo cache", type:
     expect_closed_and_unlocked("#unavailabilityModal")
     expect(find_by_id("title", visible: :all).value).to eq("")
   end
+
+  it "leaves no booking dialog or backdrop over the booking page", :booking_clock do
+    %i[pending approved rejected].each { |status| create(:booking_status, status) }
+    subspace = create(:sub_space, space: space, name: "Laser Room", approval_required: false)
+    user = create(:user, :regular_user, booking_approval: true)
+    path = sub_space_booking_index_path(room: subspace.id, start: "2027-03-16")
+    log_in_as(user, to: path)
+    expect(page).to have_css("#booked-calendar .fc-view")
+    find(".fc-book-button").click
+    expect(page).to have_css("#bookModal.show", visible: :all)
+    expect(page).to have_css("#book-modal-backdrop", visible: :all)
+
+    leave_and_restore(path)
+
+    expect(page).to have_css("#booked-calendar .fc-view")
+    expect_closed_and_unlocked("#bookModal")
+  end
 end

@@ -136,7 +136,8 @@ export default class extends AccessorController {
     this.element.ownerDocument.body.append(this.backdrop);
   }
 
-  // Closing empties the form and clears what it showed.
+  // Closing empties the form and clears what it showed. The page closes it
+  // too before Turbo keeps a copy of the page (turbo:before-cache).
   close() {
     this.element.style.display = "none";
     this.element.classList.remove("show");
