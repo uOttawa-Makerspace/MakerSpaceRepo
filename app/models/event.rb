@@ -54,10 +54,10 @@ class Event < ApplicationRecord
     [published, failed]
   end
 
-  # Loads, in one query for the list, the training of each event whose display_title names it.
+  # Loads, in one query each for the list, the training and course of each event whose display_title names them.
   def self.preload_title_trainings(events)
     titled = events.select { |event| event.event_type == 'training' && event.titled_by_assignees? }
-    ActiveRecord::Associations::Preloader.new(records: titled, associations: :training).call
+    ActiveRecord::Associations::Preloader.new(records: titled, associations: [:training, :course_name]).call
   end
 
   # Whether display_title names the assignees (and, for a training, the training) instead of the stored title: the

@@ -248,8 +248,29 @@ RSpec.describe "Staff my calendar", type: :request do
         assign(event, alex)
         expect(titles).to eq(["Laser 101 (GNG1103 - English) for Alex One"])
         expect(titles(window.merge(locale: "fr"))).to eq(["Laser 101 (GNG1103 - English) for Alex One"])
+      end
+
+      it "leaves a missing or blank language out of a training title, as the admin calendar does" do
+        training = create(:training, name_en: "Laser 101")
+        event = create(:event, :training, space: space, training: training, course_name: create(:course_name, name: "GNG1103"), **at)
+        assign(event, alex)
         event.update_column(:language, nil)
-        expect(titles).to eq(["Laser 101 (GNG1103 - ) for Alex One"])
+        expect(titles).to eq(["Laser 101 (GNG1103) for Alex One"])
+        event.update_column(:language, "")
+        expect(titles).to eq(["Laser 101 (GNG1103) for Alex One"])
+      end
+
+      it "still answers when a training event's course or training is missing, titling it as the admin calendar does" do
+        training = create(:training, name_en: "Laser 101")
+        no_course = create(:event, :training, space: space, training: training, **at)
+        no_training = create(:event, :training, space: space, training: training, course_name: create(:course_name, name: "GNG1103"), **at)
+        [no_course, no_training].each { |event| assign(event, alex) }
+        no_course.update_column(:course_name_id, nil)
+        no_training.update_column(:training_id, nil)
+        get feed, params: window
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body.map { |e| e["title"] })
+          .to contain_exactly("Laser 101 (English) for Alex One", "Training (GNG1103 - English) for Alex One")
       end
 
       it "sends an empty title for an event stored without one" do
