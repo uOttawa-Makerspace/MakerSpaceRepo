@@ -33,13 +33,14 @@ class StaffDashboardController < StaffAreaController
           .includes(certifications: { training_session: :training })
         with_membership = Membership.active.where(user_id: signed_in_user_ids).reorder(nil).distinct.pluck(:user_id)
         with_sheet = WalkInSafetySheet.where(user_id: signed_in_user_ids).distinct.pluck(:user_id)
+        cc_balances = User.cc_balances(signed_in_user_ids)
 
         render json: {
           space: @space.as_json,
           space_users:
             users_with_certs
               .map do |u|
-                u.serializable_hash.merge({
+                u.serializable_hash({ cc_balance: cc_balances[u.id] }).merge({
                   "certifications" => u.certifications.map do |c|
                     {
                       id: c.id,

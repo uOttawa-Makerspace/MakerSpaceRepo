@@ -403,12 +403,11 @@ RSpec.describe User, type: :model do
       end
     end
 
-    context "#update_wallet" do
-      it "should update wallet to a 100" do
+    context "#get_total_cc" do
+      it "should return 100" do
         user = create(:user, :regular_user)
         create(:cc_money, :hundred, user_id: user.id)
-        user.update_wallet
-        expect(user.wallet).to eq(100)
+        expect(user.get_total_cc).to eq(100)
       end
     end
 

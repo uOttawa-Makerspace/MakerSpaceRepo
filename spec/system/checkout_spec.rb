@@ -80,7 +80,7 @@ RSpec.describe "Checkout", type: :system do
         expect(page).to have_text("Completed")
         expect(page).to have_css("tbody tr td:last-child", text: "40")
       end
-      expect(user.reload.wallet).to eq(60)
+      expect(user.reload.get_total_cc).to eq(60)
       expect(user.cc_moneys.order(:id).last.cc).to eq(-40)
       visit carts_path
       expect(page).to have_text("There are no items in your shopping cart.")

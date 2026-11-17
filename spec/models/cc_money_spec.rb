@@ -137,11 +137,12 @@ RSpec.describe CcMoney, type: :model do
       ActiveRecord::Base.transaction(&block)
     end
 
-    it "stores -amount, refreshes the cached wallet and returns the row" do
+    it "stores -amount and returns the row, leaving the users.wallet column as it was" do
       CcMoney.create!(user: user, cc: 100)
       payment = in_caller_transaction { CcMoney.debit!(user, 30) }
       expect(payment.cc).to eq(-30)
-      expect(user.reload.wallet).to eq(70)
+      expect(user.reload.get_total_cc).to eq(70)
+      expect(user.wallet).to eq(1000)
     end
 
     it "writes a 0 row for 0 (free items) and passes order/proficient_project through" do
@@ -194,7 +195,7 @@ RSpec.describe CcMoney, type: :model do
         CcMoney.debit!(user, 2)
       end
       expect(user.cc_moneys.order(:id).pluck(:cc)).to eq([10, -1, -2])
-      expect(user.reload.wallet).to eq(7)
+      expect(user.reload.get_total_cc).to eq(7)
     end
 
     it "debits inside a released requires_new block and after a rolled-back one hold the lock and stay correct" do
@@ -208,7 +209,7 @@ RSpec.describe CcMoney, type: :model do
         CcMoney.debit!(user, 3)
       end
       expect(user.cc_moneys.order(:id).pluck(:cc)).to eq([10, -1, -3])
-      expect(user.reload.wallet).to eq(6)
+      expect(user.reload.get_total_cc).to eq(6)
     end
 
     it "lock_wallet!/debit! inside a caller transaction leave its lock_timeout unchanged (no session setting)" do
@@ -221,15 +222,15 @@ RSpec.describe CcMoney, type: :model do
       end
     end
 
-    it "debit_all! checks the TOTAL once, writes every row and refreshes the cached wallet once" do
+    it "debit_all! checks the TOTAL once, writes every row and no users row" do
       CcMoney.create!(user: user, cc: 30)
       sqls = sql_during do
         in_caller_transaction { CcMoney.debit_all!(user, [[10, {}], [15, {}]]) }
       end
       expect(user.cc_moneys.order(:id).pluck(:cc)).to eq([30, -10, -15])
-      expect(user.reload.wallet).to eq(5)
+      expect(user.reload.get_total_cc).to eq(5)
       expect(sqls.count { |q| q.include?('SUM("cc_moneys"."cc")') }).to eq(1)
-      expect(sqls.count { |q| q.start_with?('UPDATE "users"') }).to eq(1)
+      expect(sqls.count { |q| q.start_with?('UPDATE "users"') }).to eq(0)
       expect(user_locks(sqls)).to eq(1)
     end
 
@@ -298,25 +299,13 @@ RSpec.describe CcMoney, type: :model do
     end
   end
 
-  describe "wallet (User#update_wallet / #get_total_cc)" do
-    it "caches the sum of all cc_moneys in users.wallet only when update_wallet is called" do
+  describe "balance (User#get_total_cc)" do
+    it "is the sum of all cc_moneys; the stored users.wallet column keeps its value" do
       user.update_column(:wallet, 0)
       CcMoney.create!(user: user, cc: 40)
       CcMoney.create!(user: user, cc: -15)
       expect(user.get_total_cc).to eq(25)
       expect(user.reload.wallet).to eq(0)
-      user.update_wallet
-      expect(user.reload.wallet).to eq(25)
-    end
-
-    it "refreshes the cache even for a user that fails validation (legacy data), and no-ops for a guest" do
-      CcMoney.create!(user: user, cc: 40)
-      user.update_column(:wallet, 0)
-      user.update_column(:name, "") # now invalid (name presence)
-      expect(user.reload).not_to be_valid
-      user.update_wallet
-      expect(user.reload.wallet).to eq(40)
-      expect { User.new.update_wallet }.not_to raise_error
     end
 
     it "ignores the linked flag and other users' rows" do

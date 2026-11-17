@@ -264,7 +264,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       order.update!(order_status: order_status!("Completed"))
       expect { post orders_path }.not_to change { order.cc_moneys.count }
       expect(order.reload.order_items.count).to eq(1)
-      expect(user.reload.wallet).to eq(100)
+      expect(user.reload.get_total_cc).to eq(100)
     end
 
     it "does not adopt a NULL-user (orphan) session order" do
@@ -727,7 +727,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(order.cc_moneys.pluck(:user_id).uniq).to eq([user.id])
       expect(order.cc_moneys.map(&:proficient_project_id).sort)
         .to eq(order.order_items.map(&:proficient_project_id).sort)
-      expect(user.reload.wallet).to eq(65)
+      expect(user.reload.get_total_cc).to eq(65)
       expect(user.cc_moneys.sum(:cc)).to eq(65)
     end
 
@@ -747,7 +747,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       add_to_cart(pp_with_cc(10))
       post orders_path
       expect(flash[:notice]).to eq("Your Order was successfully processed.")
-      expect(user.reload.wallet).to eq(0)
+      expect(user.reload.get_total_cc).to eq(0)
     end
 
     it "rejects when the wallet is short: alert, nothing debited, order stays in progress" do
@@ -759,13 +759,14 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(user.orders.last.order_status.name).to eq("In progress")
     end
 
-    it "refreshes the stored wallet from cc_moneys before comparing (stale column is ignored)" do
+    it "decides on the cc_moneys balance; the stale users.wallet column is neither used nor written" do
       CcMoney.create!(user: user, cc: 30)
       user.update_column(:wallet, 0)
       add_to_cart(pp_with_cc(10))
       post orders_path
       expect(flash[:notice]).to eq("Your Order was successfully processed.")
-      expect(user.reload.wallet).to eq(20)
+      expect(user.reload.get_total_cc).to eq(20)
+      expect(user.wallet).to eq(0)
     end
 
     it "uses the price captured when the item was added, not the project's current price" do
@@ -775,7 +776,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       pp.update!(cc: 90)
       post orders_path
       expect(user.orders.last.total).to eq(10)
-      expect(user.reload.wallet).to eq(90)
+      expect(user.reload.get_total_cc).to eq(90)
     end
 
     it "is NOT affected by owned coupon codes (they do not enter checkout math)" do
@@ -784,7 +785,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       add_to_cart(pp_with_cc(40))
       post orders_path
       expect(user.orders.last.total).to eq(40)
-      expect(user.reload.wallet).to eq(60)
+      expect(user.reload.get_total_cc).to eq(60)
     end
 
     it "refuses to check out an empty cart: alert, no order, no debit" do
@@ -846,7 +847,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(response).to redirect_to(orders_path)
       expect(flash[:notice]).to eq("Your Order was successfully processed.")
       expect(user.orders.last.order_status.name).to eq("Completed")
-      expect(user.reload.wallet).to eq(40)
+      expect(user.reload.get_total_cc).to eq(40)
       expect(ProjectKit.where(user_id: user.id, proficient_project_id: pp.id).count).to eq(1)
       expect(Rails.error).to have_received(:report)
         .with(an_instance_of(Net::SMTPFatalError), hash_including(context: { user_id: user.id, proficient_project_id: pp.id }))
@@ -867,7 +868,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       post orders_path
       expect { post orders_path }.to change(CcMoney, :count).by(0).and change(Order, :count).by(0)
       expect(flash[:alert]).to eq("Your cart is empty.")
-      expect(user.reload.wallet).to eq(40)
+      expect(user.reload.get_total_cc).to eq(40)
     end
 
     it "an order neither in progress nor completed is an error: no success flash, nothing debited, cart session kept" do
@@ -883,7 +884,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(flash[:notice]).not_to eq("Your Order was successfully processed.")
       expect(session[:order_id]).to eq(order.id)
       expect(CcMoney.where(order_id: order.id)).to be_empty
-      expect(user.reload.wallet).to eq(50)
+      expect(user.reload.get_total_cc).to eq(50)
     end
 
     {
@@ -936,7 +937,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       end
       post orders_path
       expect(flash[:alert]).to eq("Your order could not be saved, so nothing was charged. Something is off")
-      expect(user.reload.wallet).to eq(50)
+      expect(user.reload.get_total_cc).to eq(50)
     end
 
     it "a legacy negative price snapshot in the cart rolls the checkout back with the reference code, nothing debited" do
@@ -950,7 +951,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(flash[:alert]).to start_with("Something unexpected went wrong on our side.")
       expect(order.reload.order_status.name).to eq("In progress")
       expect(CcMoney.where(order_id: order.id)).to be_empty
-      expect(user.reload.wallet).to eq(50)
+      expect(user.reload.get_total_cc).to eq(50)
     end
 
     it "an item that can no longer be bought (fails validation) refuses the checkout with a message; nothing charged" do
@@ -1015,7 +1016,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
         add_to_cart(pp_with_cc(5))
         post orders_path
         expect(flash[:notice]).to eq("Your Order was successfully processed.")
-        expect(u.reload.wallet).to eq(15)
+        expect(u.reload.get_total_cc).to eq(15)
       end
     end
   end
@@ -1108,7 +1109,6 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       o = cart_for(other, 10)
       o.update!(order_status: order_status!("Completed"))
       CcMoney.create!(user: other, cc: -10, order: o)
-      other.update_wallet
       o
     end
 
@@ -1131,7 +1131,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(response).to redirect_to(orders_path)
       expect(flash[:notice]).to eq("The order was deleted and its CCs were given back to the user.")
       expect(other.cc_moneys.sum(:cc)).to eq(0)
-      expect(other.reload.wallet).to eq(0)
+      expect(other.reload.wallet).to eq(1000) # the stored column is not written
     end
 
     it "404s for an unknown order id" do

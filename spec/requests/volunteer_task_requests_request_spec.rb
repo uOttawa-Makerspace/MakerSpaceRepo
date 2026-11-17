@@ -283,7 +283,8 @@ RSpec.describe "Volunteer task requests (HTTP contract)", type: :request do
 
         money = CcMoney.last
         expect([money.user_id, money.volunteer_task_id, money.cc]).to eq([volunteer.id, task.id, 12])
-        expect(volunteer.reload.wallet).to eq(12)
+        expect(volunteer.reload.get_total_cc).to eq(12)
+        expect(volunteer.wallet).to eq(1000) # the stored column is not written
         hour = VolunteerHour.last
         expect([hour.user_id, hour.volunteer_task_id, hour.total_time, hour.approval]).to eq([volunteer.id, task.id, 3.5, true])
 
@@ -321,7 +322,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)", type: :request do
       it "awards CC money and hours only once when approved twice" do
         approve!("true")
         expect { approve!("true") }.not_to change { [CcMoney.count, VolunteerHour.count, vol_deliveries.size] }
-        expect(volunteer.reload.wallet).to eq(12)
+        expect(volunteer.reload.get_total_cc).to eq(12)
         expect(flash[:notice]).to eq("Task request was already approved")
         expect(response).to redirect_to(volunteer_task_requests_path)
         expect(vol_deliveries.size).to eq(1)
@@ -333,7 +334,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)", type: :request do
         approve!("false")
         expect { approve!("true") }.not_to change { [CcMoney.count, VolunteerHour.count] }
         expect(req.reload.approval).to be(true)
-        expect(volunteer.reload.wallet).to eq(12)
+        expect(volunteer.reload.get_total_cc).to eq(12)
         expect(volunteer.get_total_hours).to eq(3.5)
       end
 
