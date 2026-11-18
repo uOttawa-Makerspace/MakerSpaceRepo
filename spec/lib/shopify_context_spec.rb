@@ -235,7 +235,7 @@ RSpec.describe ShopifyContext, :shopify_context do
 
     it "throttles each failure kind separately" do
       expect(described_class.ensure_setup!).to be(false)
-      allow(Rails.application.credentials).to receive(:dig).with(:test, :shopify).and_call_original
+      allow(Rails.application.credentials).to receive(:dig).with(:test, :shopify).and_return(ShopifyHttpHelpers::FAKE_SHOPIFY_CONFIG)
       blank_context!
       allow(ShopifyAPI::Context).to receive(:setup).and_raise(ShopifyAPI::Errors::UnsupportedVersionError, "nope")
       expect(described_class.ensure_setup!).to be(false)
