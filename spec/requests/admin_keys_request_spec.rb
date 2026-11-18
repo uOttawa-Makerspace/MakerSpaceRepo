@@ -274,6 +274,28 @@ RSpec.describe "Admin keys", type: :request do
       expect(key.reload).to have_attributes(status: "inventory", user_id: nil, supervisor_id: nil)
     end
 
+    it "refuses a deposit above 999.99 or below zero with a message, saving nothing" do
+      params = { key: { user_id: holder.id, supervisor_id: supervisor.id }, deposit_amount: "1000.00" }
+      expect { patch admin_key_assign_key_path(key), params: params }.not_to change(KeyTransaction, :count)
+      expect(response).to redirect_to(admin_keys_path)
+      expect(flash[:alert]).to eq("The key was not assigned. Deposit amount can be at most $999.99")
+      expect(key.reload).to have_attributes(status: "inventory", user_id: nil, supervisor_id: nil)
+
+      patch admin_key_assign_key_path(key), params: params.merge(deposit_amount: "1000.00", locale: "fr")
+      expect(flash[:alert]).to eq("La clé n'a pas été attribuée. Montant du dépôt ne peut pas dépasser 999,99 $")
+
+      expect { patch admin_key_assign_key_path(key), params: params.merge(deposit_amount: "-0.01", locale: "en") }
+        .not_to change(KeyTransaction, :count)
+      expect(flash[:alert]).to eq("The key was not assigned. Deposit amount cannot be negative")
+    end
+
+    it "records a deposit of exactly 999.99" do
+      expect {
+        patch admin_key_assign_key_path(key), params: { key: { user_id: holder.id, supervisor_id: supervisor.id }, deposit_amount: "999.99" }
+      }.to change(KeyTransaction, :count).by(1)
+      expect(key.get_latest_key_transaction.deposit_amount).to eq(BigDecimal("999.99"))
+    end
+
     it "refuses with a message when a key in inventory still has an open transaction" do
       KeyTransaction.create!(key: key, user: holder, deposit_amount: 5)
       expect {

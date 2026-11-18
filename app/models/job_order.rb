@@ -704,8 +704,7 @@ class JobOrder < ApplicationRecord
       quote = task.job_task_quote
       next 0 if quote.nil?
 
-      quote.price + ((quote.service_price || 0) * (quote.service_quantity || 0)) +
-        quote.job_task_quote_options.sum { |opt| opt.price || 0 }
+      quote.total + quote.job_task_quote_options.sum { |opt| opt.price || 0 }
     end
     tasks_total + snapshot.line_items.sum { |li| li.price || 0 }
   end
