@@ -74,6 +74,28 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     expect { run }.not_to(change { [rental.reload.attributes, payment.reload.attributes, PaymentCheckout.count, PaymentLedgerEntry.count] })
   end
 
+  describe "an open checkout of the stored draft of a rental its data does not settle" do
+    def open_stored(rental, number)
+      gid = "gid://shopify/DraftOrder/#{number}"
+      rental.update_column(:shopify_draft_order_id, gid)
+      PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :open)
+    end
+
+    it "is reported for an active rental without a paid_at, a cancelled one and one in review, and nothing changes" do
+      active = open_stored(create(:locker_rental, :active), 60)
+      cancelled = open_stored(create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) }, 61)
+      reviewing = open_stored(create(:locker_rental), 62)
+
+      expect { run }.not_to(change { PaymentCheckout.order(:id).map(&:attributes) })
+      expect(reported).to eq("open_checkout_not_awaiting" => [active.id, cancelled.id, reviewing.id])
+    end
+
+    it "is not reported while the rental awaits payment" do
+      open_stored(create(:locker_rental, :await_payment), 63)
+      expect(run).to be_empty
+    end
+  end
+
   describe "a claim that never got a draft" do
     include ActiveSupport::Testing::TimeHelpers
 
@@ -136,20 +158,20 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     let(:gid) { "gid://shopify/DraftOrder/30" }
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, gid) } }
 
-    { paid: "paid", open: "open", gone: "void" }.each do |answer, status|
-      it "is recorded #{status} when Shopify answers #{answer}" do
+    { paid: ["paid", nil], open: ["void", "pending"], gone: ["void", nil] }.each do |answer, (status, cleanup)|
+      it "is recorded #{status}#{' and queued for removal' if cleanup} when Shopify answers #{answer}" do
         allow(adapter).to receive(:checkout_status).with(gid).and_return(answer)
         rental
         expect(run).to be_empty
-        expect(PaymentCheckout.where(reference: rental).pluck(:provider_id, :status, :term))
-          .to eq([[gid, status, rental.owned_until.to_date]])
+        expect(PaymentCheckout.where(reference: rental).pluck(:provider_id, :status, :term, :cleanup_status))
+          .to eq([[gid, status, rental.owned_until.to_date, cleanup]])
         expect(rental.reload.shopify_draft_order_id).to eq(gid)
         expect { run }.not_to change(PaymentCheckout, :count) # recorded: not asked again
         expect(adapter).to have_received(:checkout_status).once
       end
     end
 
-    it "is recorded open after voiding the rental's other open checkout, and the run goes on to the next rental" do
+    it "is recorded void and queued after voiding the rental's other open checkout, and the run goes on to the next rental" do
       allow(adapter).to receive(:checkout_status).with(gid).and_return(:open)
       stray = PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: "gid://shopify/DraftOrder/35")
       later = create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/36") }
@@ -157,7 +179,7 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
 
       expect { run }.not_to raise_error
       expect(PaymentCheckout.where(reference: rental).order(:id).pluck(:provider_id, :status, :cleanup_status))
-        .to eq([[stray.provider_id, "void", "pending"], [gid, "open", nil]])
+        .to eq([[stray.provider_id, "void", "pending"], [gid, "void", "pending"]])
       expect(PaymentCheckout.where(reference: later).pluck(:status)).to eq(%w[paid])
       expect(reported).to eq("open_checkout_not_stored" => [stray.id])
     end
