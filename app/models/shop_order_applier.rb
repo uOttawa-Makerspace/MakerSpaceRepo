@@ -65,7 +65,7 @@ class ShopOrderApplier
 
   # Whether the webhook stores `event`: a payment some handler applies, or the cancellation of an order for any product
   # the app tracks. A cancellation no handler acts on is recorded only: applying its row changes nothing but the row
-  # (status applied, topic orders/cancelled). Its payload is kept until it has been acted on (purge_payloads!).
+  # (status applied, topic orders/cancelled).
   def self.stores?(event)
     event.cancelled ? event.kinds.any? : handlers_for(event).any?
   end
