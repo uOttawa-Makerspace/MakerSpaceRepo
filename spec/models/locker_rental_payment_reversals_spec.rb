@@ -28,6 +28,17 @@ RSpec.describe LockerRental::PaymentReversals, type: :model do
       expect(PaymentLedgerEntry.reversal.count).to eq(1)
     end
 
+    it "keeps the void time when staff later refund the held payment, and writes no second reversal" do
+      payment = create(:locker_payment, :held, locker_rental: create(:locker_rental, :active))
+      payment.reverse_voided!
+      staff = create(:user, :staff)
+      travel_back
+      travel_to(now + 1.day) # a day after the void
+      expect(payment.resolve!("refunded", by: staff)).to be(true)
+      expect(payment.reload).to have_attributes(status: "refunded", reversed_at: now)
+      expect(PaymentLedgerEntry.reversal.count).to eq(1)
+    end
+
     it "does nothing to a payment staff already refunded" do
       payment = create(:locker_payment, :held, locker_rental: create(:locker_rental, :active))
       payment.resolve!("refunded", by: create(:user, :staff))
