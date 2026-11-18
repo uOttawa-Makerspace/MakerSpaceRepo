@@ -1,4 +1,6 @@
 class Question < ApplicationRecord
+  include Translatable
+
   belongs_to :user, optional: true
   has_and_belongs_to_many :trainings
   has_many :exam_questions, dependent: :nullify
@@ -19,6 +21,9 @@ class Question < ApplicationRecord
   end
 
   accepts_nested_attributes_for :answers
+
+  # The question as members read it: French on French pages when set, English otherwise.
+  translates :description, prefix: "localized_", bare_en: true
 
   # Rules of the admin question form, checked when a question is created or edited there.
   with_options on: :question_form do

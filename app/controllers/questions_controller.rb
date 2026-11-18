@@ -96,6 +96,7 @@ class QuestionsController < AdminAreaController
   def question_params
     params.require(:question).permit(
       :description,
+      :description_fr,
       :level,
       images: [],
       training_ids: [],
