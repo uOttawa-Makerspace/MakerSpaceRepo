@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_200300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -345,6 +345,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
     t.index ["space_id", "start_time", "end_time"], name: "idx_events_on_space_and_times"
     t.index ["training_id"], name: "index_events_on_training_id"
     t.index ["updated_by_id"], name: "index_events_on_updated_by_id"
+    t.check_constraint "event_type::text = ANY (ARRAY['shift'::character varying, 'training'::character varying, 'meeting'::character varying, 'other'::character varying, 'unavailability'::character varying]::text[])", name: "events_event_type_check"
   end
 
   create_table "exam_questions", id: :serial, force: :cascade do |t|
@@ -955,6 +956,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
     t.time "wednesday_closing"
     t.time "wednesday_opening"
     t.index ["contact_info_id"], name: "index_opening_hours_on_contact_info_id"
+    t.check_constraint "closed_all_week = ANY (ARRAY[0, 1, 2])", name: "opening_hours_closed_all_week_check"
+    t.check_constraint "friday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_friday_closed_all_day_check"
+    t.check_constraint "monday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_monday_closed_all_day_check"
+    t.check_constraint "saturday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_saturday_closed_all_day_check"
+    t.check_constraint "sunday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_sunday_closed_all_day_check"
+    t.check_constraint "thursday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_thursday_closed_all_day_check"
+    t.check_constraint "tuesday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_tuesday_closed_all_day_check"
+    t.check_constraint "wednesday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_wednesday_closed_all_day_check"
   end
 
   create_table "order_items", id: :serial, force: :cascade do |t|
@@ -1179,6 +1188,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
     t.integer "user_id"
     t.index ["user_id", "program_type"], name: "index_programs_on_user_id_and_program_type", unique: true
     t.index ["user_id"], name: "index_programs_on_user_id"
+    t.check_constraint "program_type::text = ANY (ARRAY['Volunteer Program'::character varying, 'Development Program'::character varying, 'Teams Program'::character varying]::text[])", name: "programs_program_type_check"
   end
 
   create_table "project_joins", id: :serial, force: :cascade do |t|
@@ -1479,6 +1489,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
     t.bigint "staff_availability_id"
     t.datetime "start_at"
     t.index ["staff_availability_id"], name: "index_staff_availability_exceptions_on_staff_availability_id"
+    t.check_constraint "covers = ANY (ARRAY[0, 1])", name: "staff_availability_exceptions_covers_check"
   end
 
   create_table "staff_external_unavailabilities", force: :cascade do |t|
@@ -1499,6 +1510,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
     t.datetime "updated_at", null: false
     t.index ["space_id"], name: "index_staff_needed_calendars_on_space_id"
     t.index ["space_id"], name: "index_unique_open_hours_per_space", unique: true, where: "((role)::text = 'open_hours'::text)"
+    t.check_constraint "role::text = ANY (ARRAY[''::character varying, 'open_hours'::character varying]::text[])", name: "staff_needed_calendars_role_check"
   end
 
   create_table "staff_spaces", force: :cascade do |t|
@@ -1856,6 +1868,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
     t.index ["volunteer_task_id"], name: "index_volunteer_task_joins_on_volunteer_task_id"
     t.index ["volunteer_task_id", "state"], name: "index_volunteer_task_joins_on_volunteer_task_id_and_state"
     t.check_constraint "state::text = ANY (ARRAY['joined'::character varying, 'completed'::character varying, 'left'::character varying, 'removed'::character varying]::text[])", name: "volunteer_task_joins_state_check"
+    t.check_constraint "user_type::text = ANY (ARRAY['Volunteer'::character varying, 'Staff'::character varying, 'Admin'::character varying, 'Regular_user'::character varying]::text[])", name: "volunteer_task_joins_user_type_check"
   end
 
   create_table "volunteer_task_requests", id: :serial, force: :cascade do |t|
@@ -1882,6 +1895,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
     t.integer "user_id"
     t.index ["space_id"], name: "index_volunteer_tasks_on_space_id"
     t.index ["user_id"], name: "index_volunteer_tasks_on_user_id"
+    t.check_constraint "status::text = ANY (ARRAY['open'::character varying, 'completed'::character varying]::text[])", name: "volunteer_tasks_status_check"
   end
 
   create_table "walk_in_safety_sheets", force: :cascade do |t|
