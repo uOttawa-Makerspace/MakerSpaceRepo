@@ -1,5 +1,10 @@
 class JobOption < ApplicationRecord
   include SoftDelete
+  include Translatable
+
+  # localized_name / localized_description: French on French pages, English otherwise or when blank.
+  # Shopify draft order lines keep the English name (JobOrder#task_quote_lines).
+  translates :name, :description, prefix: "localized_", bare_en: true
 
   has_and_belongs_to_many :job_types
   validates :name, presence: true, uniqueness: true

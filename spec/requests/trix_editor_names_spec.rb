@@ -22,10 +22,11 @@ RSpec.describe "Rich text editor names", type: :request do
 
   before { log_in!(admin) }
 
+  # The job type form has an English and a French comments editor.
   it "names the editors of the admin forms" do
     JobOrderMessage.create!(name: "processed", message: "Done")
-    editors_on(new_admin_job_type_path, 1)
-    editors_on(edit_admin_job_type_path(create(:job_type)), 1)
+    editors_on(new_admin_job_type_path, 2)
+    editors_on(edit_admin_job_type_path(create(:job_type)), 2)
     editors_on(new_admin_key_path, 1)
     editors_on(edit_admin_key_path(create(:key, space: create(:space))), 1)
     editors_on(new_admin_contact_info_path, 4)

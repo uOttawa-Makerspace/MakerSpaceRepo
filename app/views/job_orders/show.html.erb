@@ -79,10 +79,10 @@
                   <div class="ms-4 mt-2">
                     <div class="d-flex align-items-center mb-1">
                       <i class="fa fa-cog me-2 text-muted"></i>
-                      <span class="fw-medium"><%= task.job_type.name %></span>
+                      <span class="fw-medium"><%= task.job_type.localized_name %></span>
                       <% if task.job_service.present? %>
                         <span class="text-muted mx-2">-</span>
-                        <span><%= task.job_service.name %> (<%= task.job_service.job_service_group.name %>)</span>
+                        <span><%= task.job_service.localized_name %> (<%= task.job_service.job_service_group.localized_name %>)</span>
                       <% end %>
                     </div>
 
@@ -90,7 +90,7 @@
                       <div class="d-flex align-items-start flex-wrap">
                         <span class="fw-medium me-1"><%= t("job_orders.order.options") %>:</span>
                         <% task.job_options.each_with_index do |option, opt_index| %>
-                          <span class="badge <%= option.is_job_wide ? "bg-info" : "bg-secondary" %> me-1 mb-1"><%= option.name %></span>
+                          <span class="badge <%= option.is_job_wide ? "bg-info" : "bg-secondary" %> me-1 mb-1"><%= option.localized_name %></span>
                         <% end %>
                       </div>
                     <% end %>

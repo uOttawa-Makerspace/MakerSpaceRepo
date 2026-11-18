@@ -1,0 +1,12 @@
+<div class="row">
+  <% columns.each do |attribute, text, required| %>
+    <div class="col-lg-6 mb-3">
+      <%= label_for(attribute, text) %>
+      <% if trix? %>
+        <div class="text-start"><%= input_for(attribute, required) %></div>
+      <% else %>
+        <%= input_for(attribute, required) %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

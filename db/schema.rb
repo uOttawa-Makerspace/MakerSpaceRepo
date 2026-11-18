@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_171500) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_171600) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -436,10 +436,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_171500) do
   create_table "job_options", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "description"
+    t.text "description_fr"
     t.decimal "fee", precision: 10, scale: 2, null: false
     t.boolean "is_deleted", default: false, null: false
     t.boolean "is_job_wide", default: false, null: false
     t.string "name", null: false
+    t.string "name_fr"
     t.boolean "need_files", default: false, null: false
     t.datetime "updated_at", null: false
   end
@@ -512,10 +514,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_171500) do
   create_table "job_service_groups", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "description"
+    t.text "description_fr"
     t.boolean "is_deleted", default: false, null: false
     t.bigint "job_type_id", null: false
     t.boolean "multiple", default: false
     t.string "name", null: false
+    t.string "name_fr"
     t.integer "text_field", default: 0
     t.datetime "updated_at", null: false
     t.index ["job_type_id"], name: "index_job_service_groups_on_job_type_id"
@@ -524,12 +528,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_171500) do
   create_table "job_services", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "description"
+    t.text "description_fr"
     t.decimal "external_price", precision: 10, scale: 2
     t.decimal "internal_price", precision: 10, scale: 2
     t.boolean "is_deleted", default: false, null: false
     t.bigint "job_order_id"
     t.bigint "job_service_group_id", null: false
     t.string "name", null: false
+    t.string "name_fr"
     t.boolean "required", default: false, null: false
     t.string "unit"
     t.datetime "updated_at", null: false
@@ -617,13 +623,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_171500) do
 
   create_table "job_types", force: :cascade do |t|
     t.text "comments"
+    t.text "comments_fr"
     t.datetime "created_at", null: false
     t.text "description"
+    t.text "description_fr"
     t.text "file_description"
+    t.text "file_description_fr"
     t.string "file_label", default: "File"
     t.boolean "is_deleted", default: false, null: false
     t.boolean "multiple_files", default: false, null: false
     t.string "name", null: false
+    t.string "name_fr"
     t.decimal "service_fee", precision: 10, scale: 2
     t.datetime "updated_at", null: false
   end

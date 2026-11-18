@@ -29,7 +29,9 @@ class Admin::JobServicesController < AdminAreaController
   def job_service_params
     params.require(:job_service).permit(
       :name,
+      :name_fr,
       :description,
+      :description_fr,
       :unit,
       :required,
       :internal_price,
