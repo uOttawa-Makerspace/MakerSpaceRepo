@@ -258,6 +258,7 @@ fr:
         proficient_project:
           attributes:
             base:
+              training_requirement_levels_missing: "Chaque formation requise doit avoir un niveau."
               restrict_dependent_destroy:
                 has_many: "Ce projet a des séances et ne peut pas être supprimé."
             title:

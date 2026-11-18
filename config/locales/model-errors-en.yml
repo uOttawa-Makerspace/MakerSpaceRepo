@@ -258,6 +258,7 @@ en:
         proficient_project:
           attributes:
             base:
+              training_requirement_levels_missing: "Each required training needs a level."
               restrict_dependent_destroy:
                 has_many: "This project has sessions and cannot be deleted."
             title:
