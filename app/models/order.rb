@@ -2,25 +2,40 @@
 
 class Order < ApplicationRecord
   include DisplayUser
-  IN_PROGRESS = "In progress"
-  COMPLETED = "Completed"
+  # The status shown on the orders page, and the name of the matching order_statuses row.
+  STATUS_NAMES = { "in_progress" => "In progress", "completed" => "Completed" }.freeze
   # The order-row lock shared by checkout and every cart change.
   CART_LOCK_MODE = User::GUARD_LOCK_MODE
   before_validation :set_order_status, on: :create
 
   belongs_to :user, optional: true
   display_user_for :user
+  # The order_statuses row matching `status`, still written next to it (Order#status=) so that code reading
+  # order_status_id sees the same status. The app reads `status` only.
   belongs_to :order_status, optional: true
+  # In progress (an open cart; a new order starts so, the column default) or completed (checked out).
+  enum :status, { in_progress: "in_progress", completed: "completed" }, validate: true
 
   has_many :order_items, dependent: :destroy
   has_many :proficient_projects, through: :order_items
   has_many :cc_moneys, dependent: :destroy
 
-  scope :completed,
-        -> { joins(:order_status).where(order_statuses: { name: "Completed" }) }
+  # Sets the status and, in the same write, order_status_id to the matching order_statuses row.
+  def status=(value)
+    super
+    self.order_status = matching_order_status
+  end
 
-  def completed?
-    order_status.name == "Completed"
+  def status_name = STATUS_NAMES.fetch(status)
+
+  # The orders whose order_statuses row names another status than `status` (none while every write goes
+  # through Order#status=; code from before the status column wrote only order_status_id). Read by
+  # `rake orders:status_check`.
+  def self.status_mismatched
+    left_joins(:order_status).where(<<~SQL.squish)
+      order_statuses.name IS DISTINCT FROM
+        (CASE orders.status WHEN 'in_progress' THEN 'In progress' WHEN 'completed' THEN 'Completed' END)
+    SQL
   end
 
   # What each cart item's validation and charge read: loaded once for the whole cart.
@@ -32,11 +47,6 @@ class Order < ApplicationRecord
 
     ActiveRecord::Associations::Preloader.new(records: [self], associations: { order_items: CART_ITEM_PRELOADS }).call
     order_items.to_a
-  end
-
-  # An open cart (In progress, or not saved yet): the only kind of order that is priced live.
-  def in_progress?
-    new_record? || order_status&.name == IN_PROGRESS
   end
 
   # THE pricing of a cart, the one definition behind the cart display, the checkout pre-check
@@ -87,7 +97,7 @@ class Order < ApplicationRecord
 
     self.class.own_transaction("Order#change_items!") do
       cart = self.class.lock(CART_LOCK_MODE).find(id)
-      raise CartClosed.new(cart) unless cart.order_status&.name == IN_PROGRESS
+      raise CartClosed.new(cart) unless cart.in_progress?
 
       yield cart
     end
@@ -101,7 +111,6 @@ class Order < ApplicationRecord
   # status re-checked under it. Returns [outcome, order, kit_project_ids]:
   #   :completed          completed and paid now
   #   :already_completed  a concurrent submit of the same cart completed it (nothing debited)
-  #   :not_open           any other status: an error, nothing written
   #   :invalid_items      an item can no longer be bought (checkout_lines nil): nothing written
   #   :invalid            the order did not save (nothing written)
   # Raises CcMoney::InsufficientBalance (or CcMoney::InvalidAmount for a negative price
@@ -121,7 +130,7 @@ class Order < ApplicationRecord
       order.user = payer
       order[:subtotal] = total # the only writer of orders.subtotal: the amount charged
       order.total = total
-      order.order_status = OrderStatus.find_by(name: COMPLETED)
+      order.status = :completed
       next [:invalid, order, []] unless order.save
 
       CcMoney.debit_all!(payer, lines.map do |item, amount|
@@ -137,20 +146,23 @@ class Order < ApplicationRecord
   end
 
   # Why a (locked) cart cannot be checked out, or nil: :already_completed (a concurrent submit of
-  # the same cart completed it), :not_open (any other status) or :empty (nothing to buy).
+  # the same cart completed it) or :empty (nothing to buy).
   def self.checkout_blocker(order)
-    if order.persisted?
-      status = order.order_status&.name
-      return :already_completed if status == COMPLETED
-      return :not_open unless status == IN_PROGRESS
-    end
+    return :already_completed if order.completed?
+
     :empty if order.cart_items.empty?
   end
   private_class_method :checkout_blocker
 
   private
 
+  # A new order gets the order_statuses row of its status (in_progress unless it was given another).
   def set_order_status
-    self.order_status ||= OrderStatus.find_by(name: "In progress")
+    self.order_status = matching_order_status
+  end
+
+  def matching_order_status
+    name = STATUS_NAMES[status]
+    name && OrderStatus.find_by(name: name)
   end
 end

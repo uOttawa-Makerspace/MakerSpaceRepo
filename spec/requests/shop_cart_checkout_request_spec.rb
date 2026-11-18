@@ -93,7 +93,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
     it "ignores a trailing COMPLETED order and starts a fresh empty cart" do
       done = cart_for(user, 10)
-      done.update!(order_status: order_status!("Completed"))
+      done.update!(status: :completed)
       shop_log_in!(user)
       get carts_path
       expect(response).to have_http_status(:ok)
@@ -261,7 +261,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       credit_cc!(user, 100)
       add_to_cart(pp_with_cc(10))
       order = user.orders.last
-      order.update!(order_status: order_status!("Completed"))
+      order.update!(status: :completed)
       expect { post orders_path }.not_to change { order.cc_moneys.count }
       expect(order.reload.order_items.count).to eq(1)
       expect(user.reload.get_total_cc).to eq(100)
@@ -309,7 +309,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     def close_cart_before_the_lock
       completed = OrderStatus.find_by!(name: "Completed")
       allow_any_instance_of(Order).to receive(:change_items!).and_wrap_original do |m, *args, &block|
-        m.receiver.update_column(:order_status_id, completed.id)
+        m.receiver.update_columns(status: "completed", order_status_id: completed.id)
         m.call(*args, &block)
       end
     end
@@ -871,22 +871,6 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(user.reload.get_total_cc).to eq(40)
     end
 
-    it "an order neither in progress nor completed is an error: no success flash, nothing debited, cart session kept" do
-      credit_cc!(user, 50)
-      add_to_cart(pp_with_cc(10))
-      order = user.orders.last
-      allow(Order).to receive(:checkout!).and_wrap_original do |original, _order, payer|
-        order.update_column(:order_status_id, OrderStatus.find_or_create_by!(name: "Cancelled").id)
-        original.call(order.reload, payer)
-      end
-      post orders_path
-      expect(flash[:alert]).to eq("This cart was already checked out or can no longer be changed. Nothing was charged. Check your orders, or start a new cart.")
-      expect(flash[:notice]).not_to eq("Your Order was successfully processed.")
-      expect(session[:order_id]).to eq(order.id)
-      expect(CcMoney.where(order_id: order.id)).to be_empty
-      expect(user.reload.get_total_cc).to eq(50)
-    end
-
     {
       ActiveRecord::RecordNotFound => "An item in your cart was removed while you were checking out. Nothing was charged. Review your cart and try again.",
       ActiveRecord::LockWaitTimeout => "The shop is busy right now. Nothing was charged. Please try again in a moment.",
@@ -1026,7 +1010,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
   describe "GET /orders" do
     def completed_for(owner, cc = 10)
       o = cart_for(owner, cc)
-      o.update!(order_status: order_status!("Completed"))
+      o.update!(status: :completed)
       o
     end
 
@@ -1107,7 +1091,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
   describe "DELETE /orders/:id" do
     let!(:order) do
       o = cart_for(other, 10)
-      o.update!(order_status: order_status!("Completed"))
+      o.update!(status: :completed)
       CcMoney.create!(user: other, cc: -10, order: o)
       o
     end

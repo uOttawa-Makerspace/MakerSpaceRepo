@@ -200,7 +200,6 @@ en:
       checkout_busy: "The shop is busy right now. Nothing was charged. Please try again in a moment."
       checkout_item_removed: "An item in your cart was removed while you were checking out. Nothing was charged. Review your cart and try again."
       checkout_not_saved: "Your order could not be saved, so nothing was charged."
-      checkout_cart_closed: "This cart was already checked out or can no longer be changed. Nothing was charged. Check your orders, or start a new cart."
       cart_closed: "This cart was just checked out; it can no longer be changed."
       cart_busy: "Your cart is being updated elsewhere; please try again."
       item_already_ordered: "You have already ordered this item"

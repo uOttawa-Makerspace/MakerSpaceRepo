@@ -42,7 +42,7 @@
                   </td>
                   <td><p><%= order.created_at.strftime('%Y/%m/%d') %></p></td>
                   <td><p><%= order.subtotal %></p></td>
-                  <td><p><%= order.order_status.name %></p></td>
+                  <td><p><%= order.status_name %></p></td>
                   <td><p><%= order.total %></p></td>
                 </tr>
               <% end %>
@@ -97,7 +97,7 @@
                   </td>
                   <td><p><%= order.created_at.strftime('%Y/%m/%d') %></p></td>
                   <td><p><%= order.in_progress? ? "Open" : order.subtotal %></p></td>
-                  <td><p><%= order.order_status.name %></p></td>
+                  <td><p><%= order.status_name %></p></td>
                   <td><p><%= order.total %></p></td>
                   <td>
                     <%= button_to 'Delete', order, method: :delete, **confirmation_options(t('confirmations.orders.delete')), class: 'btn btn-danger' %>
