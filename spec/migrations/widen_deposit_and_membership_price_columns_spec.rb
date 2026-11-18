@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
-require Rails.root.join("db/migrate/20261117200000_widen_deposit_and_membership_price_columns")
+require Rails.root.join("db/migrate/20261117210000_widen_deposit_and_membership_price_columns")
 
 # PostgreSQL schema changes are transactional, so every example (the column types, the archive schema and the
 # record tables) is rolled back, and the test database keeps the schema it had before. The test database is built
