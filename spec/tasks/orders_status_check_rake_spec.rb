@@ -18,7 +18,7 @@ RSpec.describe "orders:status_check" do
   it "says so when every order agrees, after each writer" do
     Order.create!(user: user)
     Order.create!(user: user, status: :completed)
-    Order.create!(user: user).completed!
+    Order.create!(user: user).update!(status: :completed)
 
     expect { run }.to output(/no shop order has an order_status_id that disagrees/).to_stdout
   end

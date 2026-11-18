@@ -179,8 +179,15 @@ RSpec.describe Order, type: :model do
       order.update!(status: :in_progress)
       expect(agreement(order)).to eq(["in_progress", "In progress", "In progress"])
 
-      order.completed!
+      order.update!(status: :completed)
       expect(agreement(order)).to eq(["completed", "Completed", "Completed"])
+    end
+
+    it "leaves order_status_id alone on a save that does not change the status" do
+      order = Order.create!(user: user)
+      order.update_column(:order_status_id, OrderStatus.find_by!(name: "Completed").id)
+      order.reload.update!(total: 3)
+      expect(order.reload.order_status.name).to eq("Completed")
     end
 
     it "takes the status, not a given row, for a new order" do
@@ -197,11 +204,50 @@ RSpec.describe Order, type: :model do
       expect(agreement(order)).to eq(["completed", "Completed", "Completed"])
     end
 
-    it "refuses another status with a validation error and no row" do
+    it "refuses another status with a validation error, writing no row" do
       order = Order.new(user: user, status: "cancelled")
-      expect(order).not_to be_valid
+      expect(order.save).to be(false)
       expect(order.errors[:status]).to be_present
       expect(order.order_status).to be_nil
+      expect(order.status_name).to be_nil
+    end
+
+    # Old code (an old container after the migration, or a code rollback) completes an order by writing only
+    # order_status_id, leaving status in_progress.
+    describe "when old code completed the order (status stale)" do
+      let!(:stale) do
+        order = Order.create!(user: user)
+        add_item(order, 10)
+        order.update_column(:order_status_id, OrderStatus.find_by!(name: "Completed").id)
+        order.reload
+      end
+
+      it "is completed, not an open cart, in every reader" do
+        expect(stale).to be_completed
+        expect(stale).not_to be_in_progress
+        expect(Order.completed).to contain_exactly(stale)
+        expect(OrderItem.completed_order.map(&:order_id)).to eq([stale.id])
+        expect(user.open_cart).to be_nil
+        expect(stale.subtotal).to eq(stale[:subtotal])
+      end
+
+      it "is refused as already completed at checkout: nothing debited" do
+        CcMoney.create!(user: user, cc: 50)
+        expect(Order.checkout!(stale, user).first).to eq(:already_completed)
+        expect(CcMoney.where(order_id: stale.id)).to be_empty
+        expect(stale.reload.status).to eq("in_progress")
+      end
+
+      it "refuses item changes as a closed cart" do
+        expect { stale.change_items! { raise "not reached" } }.to raise_error(Order::CartClosed)
+      end
+    end
+
+    it "is completed when only status says so (row missing)" do
+      order = Order.create!(user: user, status: :completed)
+      order.update_column(:order_status_id, nil)
+      expect(order.reload).to be_completed
+      expect(Order.completed).to contain_exactly(order)
     end
 
     it "is held by the database to in_progress or completed" do

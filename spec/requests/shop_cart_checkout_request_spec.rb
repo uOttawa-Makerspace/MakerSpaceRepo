@@ -267,6 +267,18 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(user.reload.get_total_cc).to eq(100)
     end
 
+    it "does not serve or charge a session order that old code completed (order_status_id only)" do
+      credit_cc!(user, 100)
+      add_to_cart(pp_with_cc(10))
+      order = user.orders.last
+      order.update_column(:order_status_id, OrderStatus.find_by!(name: "Completed").id)
+      expect { post orders_path }.not_to change(CcMoney, :count)
+      expect(order.reload.status).to eq("in_progress")
+      expect(user.reload.get_total_cc).to eq(100)
+      get carts_path
+      expect(response.body).not_to include(order.order_items.first.proficient_project.title)
+    end
+
     it "does not adopt a NULL-user (orphan) session order" do
       add_to_cart(pp_with_cc(10))
       order = user.orders.last

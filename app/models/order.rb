@@ -6,36 +6,43 @@ class Order < ApplicationRecord
   STATUS_NAMES = { "in_progress" => "In progress", "completed" => "Completed" }.freeze
   # The order-row lock shared by checkout and every cart change.
   CART_LOCK_MODE = User::GUARD_LOCK_MODE
-  before_validation :set_order_status, on: :create
+  before_save :set_order_status
 
   belongs_to :user, optional: true
   display_user_for :user
-  # The order_statuses row matching `status`, still written next to it (Order#status=) so that code reading
-  # order_status_id sees the same status. The app reads `status` only.
+  # The order_statuses row matching `status`, still written next to it (set_order_status) so that code reading
+  # order_status_id sees the same status.
   belongs_to :order_status, optional: true
-  # In progress (an open cart; a new order starts so, the column default) or completed (checked out).
-  enum :status, { in_progress: "in_progress", completed: "completed" }, validate: true
+  # in_progress (an open cart; a new order starts so, the column default) or completed (checked out). The
+  # predicates and the scope below also read order_status_id: see completed?.
+  enum :status, { in_progress: "in_progress", completed: "completed" }, validate: true, scopes: false,
+                                                                         instance_methods: false
 
   has_many :order_items, dependent: :destroy
   has_many :proficient_projects, through: :order_items
   has_many :cc_moneys, dependent: :destroy
 
-  # Sets the status and, in the same write, order_status_id to the matching order_statuses row.
-  def status=(value)
-    super
-    self.order_status = matching_order_status
-  end
+  # Completed when either column says so. Code from before the status column (an old container still running
+  # after the migration, or a code rollback) completes an order by writing only order_status_id; such an order is
+  # never served as an open cart or checked out again. Reads order_status first, so a list that preloads it
+  # makes no query per order.
+  def completed? = order_status&.name == STATUS_NAMES["completed"] || status == "completed"
 
-  def status_name = STATUS_NAMES.fetch(status)
+  def in_progress? = !completed?
 
-  # The orders whose order_statuses row names another status than `status` (none while every write goes
-  # through Order#status=; code from before the status column wrote only order_status_id). Read by
-  # `rake orders:status_check`.
+  scope :completed, lambda {
+    where(status: "completed").or(where(order_status_id: OrderStatus.where(name: STATUS_NAMES["completed"]).select(:id)))
+  }
+
+  def status_name = STATUS_NAMES[status]
+
+  # The orders whose order_statuses row names another status than `status`, or none (none while every write
+  # goes through set_order_status). Read by `rake orders:status_check`.
   def self.status_mismatched
-    left_joins(:order_status).where(<<~SQL.squish)
-      order_statuses.name IS DISTINCT FROM
-        (CASE orders.status WHEN 'in_progress' THEN 'In progress' WHEN 'completed' THEN 'Completed' END)
-    SQL
+    agreeing = STATUS_NAMES.map do |status, name|
+      left_joins(:order_status).where(status: status, order_statuses: { name: name })
+    end
+    left_joins(:order_status).where.not(id: agreeing.reduce(:or).select(:id))
   end
 
   # What each cart item's validation and charge read: loaded once for the whole cart.
@@ -156,13 +163,13 @@ class Order < ApplicationRecord
 
   private
 
-  # A new order gets the order_statuses row of its status (in_progress unless it was given another).
+  # The one writer of order_status_id: a new order, or a save that changes the status, gets the order_statuses
+  # row of its status (looked up only when the row in hand is another). A save that leaves the status alone
+  # leaves order_status_id alone. Runs after validation, so the status is one of the two.
   def set_order_status
-    self.order_status = matching_order_status
-  end
+    return unless new_record? || will_save_change_to_status?
 
-  def matching_order_status
-    name = STATUS_NAMES[status]
-    name && OrderStatus.find_by(name: name)
+    name = STATUS_NAMES.fetch(status)
+    self.order_status = OrderStatus.find_by(name: name) unless order_status&.name == name
   end
 end
