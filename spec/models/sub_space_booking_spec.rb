@@ -135,6 +135,21 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
       end
     end
 
+    it "leaves the recorded status reconciliations as they are when a status changes" do
+      ActiveRecord::Base.connection.execute(<<~SQL.squish)
+        INSERT INTO booking_status_reconciliations (sub_space_booking_id, was_booking_status_id, now_booking_status_id, created_at)
+        VALUES (#{booking.id}, #{@pending_status.id}, #{@approved_status.id}, now())
+      SQL
+      recorded = -> { ActiveRecord::Base.connection.select_rows("SELECT * FROM booking_status_reconciliations") }
+      before = recorded.call
+
+      booking.change_status!(@approved_status)
+      described_class.find(booking.id).change_status!(@pending_status)
+      described_class.find(booking.id).decline_if_pending!
+
+      expect(recorded.call).to eq(before)
+    end
+
     describe ".change_status_of!" do
       it "changes the listed bookings and no others, and writes no old status rows" do
         listed = create_list(:sub_space_booking, 2)
