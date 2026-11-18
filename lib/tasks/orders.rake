@@ -2,12 +2,13 @@
 
 namespace :orders do
   desc "List shop orders whose order_status_id disagrees with their status column (read only): " \
-       "rake orders:status_check; copy the order_status_id value into status, recording each change in " \
-       "archive.order_status_settlements: rake orders:status_check[apply]"
+       "rake orders:status_check; settle as completed each order either column says is completed, recording each " \
+       "change in archive.order_status_settlements (never reopens one): rake orders:status_check[apply]"
   task :status_check, [:mode] => :environment do |_task, args|
     if args[:mode] == "apply"
-      Order.settle_mismatched_statuses!.each do |id, old, to|
-        puts "order #{id}: status #{old} -> #{to} (recorded in archive.order_status_settlements)"
+      Order.settle_mismatched_statuses!.each do |id, old_status, old_row_id|
+        puts "order #{id}: status #{old_status}, order_status_id #{old_row_id.inspect} -> completed " \
+             "(recorded in archive.order_status_settlements)"
       end
     end
 

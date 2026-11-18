@@ -53,4 +53,18 @@ RSpec.describe "Orders page status column", type: :request do
     expect(statuses).to contain_exactly("Completed", "In progress")
     expect(all_rows.map { |cells| cells[3] }).to contain_exactly("Open", "20.0")
   end
+
+  it "shows an order old code completed (order_status_id only) as Completed, in both lists" do
+    stale = create(:order, user: admin, subtotal: 15, total: 15)
+    stale.update_column(:order_status_id, OrderStatus.find_by!(name: "Completed").id)
+    shop_log_in!(admin)
+
+    get orders_path
+
+    tables = Nokogiri::HTML(response.body).css("table")
+    mine = tables.first.css("tbody tr").map { |row| row.css("td").map { |td| td.text.strip } }
+    all = tables.last.css("tbody tr").map { |row| row.css("td").map { |td| td.text.strip } }
+    expect(mine.map { |cells| [cells[2], cells[3]] }).to eq([["15.0", "Completed"]])
+    expect(all.map { |cells| [cells[3], cells[4]] }).to eq([["15.0", "Completed"]])
+  end
 end

@@ -34,7 +34,8 @@ class Order < ApplicationRecord
     where(status: "completed").or(where(order_status_id: OrderStatus.where(name: STATUS_NAMES["completed"]).select(:id)))
   }
 
-  def status_name = STATUS_NAMES[status]
+  # "Completed" for an order either column says is completed (see completed?), else the name of its status.
+  def status_name = completed? ? STATUS_NAMES["completed"] : STATUS_NAMES[status]
 
   # The orders whose order_statuses row names another status than `status`, or none (none while every write
   # goes through set_order_status). Read by `rake orders:status_check`.
@@ -45,24 +46,26 @@ class Order < ApplicationRecord
     left_joins(:order_status).where.not(id: agreeing.reduce(:or).select(:id))
   end
 
-  # Copies the order_statuses value into `status` for each mismatched order whose row names one of the two
-  # statuses, recording first, for each, the id, the old and the new status in archive.order_status_settlements.
-  # Orders without such a row are left as they are. Returns the settled [id, old status, new status]; a second
-  # run settles nothing.
+  # Settles, towards completed only, each mismatched order that either column says is completed: sets status to
+  # completed and order_status_id to the Completed row, recording first, for each, the id and both old values in
+  # archive.order_status_settlements. Never reopens an order; any other mismatch (in_progress with no row) is left
+  # as it is. Returns the settled [id, old status, old order_status_id]; a second run settles nothing.
   def self.settle_mismatched_statuses!
     transaction do
-      settled = status_mismatched.lock("FOR UPDATE OF orders").pluck(:id, :status, "order_statuses.name")
-                                 .filter_map { |id, old, name| (to = STATUS_NAMES.key(name)) && [id, old, to] }
-      settled.each { |id, old, to| record_settlement(id, old, to) }
-      settled.each { |id, _, to| where(id: id).update_all(status: to) }
+      settled = status_mismatched.merge(completed).order(:id).lock("FOR UPDATE OF orders")
+                                 .pluck(:id, :status, :order_status_id)
+      settled.each { |row| record_settlement(*row) }
+      completed_row_id = OrderStatus.find_by!(name: STATUS_NAMES["completed"]).id
+      where(id: settled.map(&:first)).update_all(status: "completed", order_status_id: completed_row_id)
       settled
     end
   end
 
-  def self.record_settlement(id, old, to)
+  def self.record_settlement(id, old_status, old_order_status_id)
     connection.execute(sanitize_sql_array([
-      "INSERT INTO archive.order_status_settlements (order_id, previous_status, new_status) VALUES (?, ?, ?)",
-      id, old, to
+      "INSERT INTO archive.order_status_settlements (order_id, previous_status, previous_order_status_id, new_status) " \
+      "VALUES (?, ?, ?, 'completed')",
+      id, old_status, old_order_status_id
     ]))
   end
   private_class_method :record_settlement

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# The record of each shop order whose `status` `rake orders:status_check[apply]` copied from its order_statuses row:
-# archive.order_status_settlements (order id, the status before and after, when). The task writes the record row
+# The record of each shop order `rake orders:status_check[apply]` settled as completed: archive.order_status_settlements
+# (order id, the status and order_status_id before, the new status, when). The task writes the record row
 # before it changes the order, in the same transaction, so every change it made can be undone from the table.
 # Adds a table and changes no existing row. The order id is a plain column with no foreign key, so the record
 # outlives an order deleted later.
@@ -20,6 +20,7 @@ class CreateOrderStatusSettlements < ActiveRecord::Migration[8.1]
         id bigserial PRIMARY KEY,
         order_id bigint NOT NULL,
         previous_status varchar NOT NULL,
+        previous_order_status_id integer,
         new_status varchar NOT NULL,
         settled_at timestamp(6) NOT NULL DEFAULT now()
       )

@@ -229,6 +229,7 @@ RSpec.describe Order, type: :model do
         expect(OrderItem.completed_order.map(&:order_id)).to eq([stale.id])
         expect(user.open_cart).to be_nil
         expect(stale.subtotal).to eq(stale[:subtotal])
+        expect(stale.status_name).to eq("Completed")
       end
 
       it "is refused as already completed at checkout: nothing debited" do
