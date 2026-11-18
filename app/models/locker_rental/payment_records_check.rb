@@ -19,8 +19,10 @@ class LockerRental
     # A claim gets its draft within the request that made it, or on the renter's next look at the pay link; one still
     # without a draft after this long is reported (stale_claim).
     STALE_CLAIM_AGE = 1.day
-    # Shopify's answer => the status recorded; a payable draft (open) is voided and queued for removal.
-    RECORDED_STATUS = { paid: 'paid', open: 'void', gone: 'void' }.freeze
+    # Shopify's answer => the status recorded for a draft found paid or gone.
+    RECORDED_STATUS = { paid: 'paid', gone: 'void' }.freeze
+    # Shopify's answer for a draft still payable: recorded void, with the draft queued for removal.
+    VOID_WHEN_PAYABLE = :open
     REFERENCE_TYPE = LockerRental.polymorphic_name
     PROVIDER = CheckoutRecords::PROVIDER
     SETTLED = CheckoutRecords::DRAFT_STATUS_SETTLED_SQL
@@ -45,6 +47,14 @@ class LockerRental
       'checkout_status_differs' => <<~SQL.squish,
         SELECT c.id FROM locker_rentals JOIN payment_checkouts c ON #{CHECKOUT_OF_STORED_DRAFT}
         WHERE #{SETTLED} AND c.status <> CASE locker_rentals.state WHEN 'await_payment' THEN 'open' ELSE 'paid' END
+        ORDER BY c.id
+      SQL
+      # checkout ids: the stored draft's checkout is open while the rental's data does not settle it (the rental does
+      # not await payment and is not active with a paid_at), so the draft is still payable; written by the records
+      # check before it voided such drafts. Reported only: voiding these rows is left to the maintainers.
+      'open_checkout_not_awaiting' => <<~SQL.squish,
+        SELECT c.id FROM locker_rentals JOIN payment_checkouts c ON #{CHECKOUT_OF_STORED_DRAFT}
+        WHERE c.status = 'open' AND NOT #{SETTLED}
         ORDER BY c.id
       SQL
       # checkout ids: an open checkout of a draft its rental does not store (or of a rental that is gone)
@@ -118,7 +128,7 @@ class LockerRental
     def record_unrecorded_checkouts
       LockerRental.with_unrecorded_draft_status.order(:id).pluck(:id, :shopify_draft_order_id).reject do |rental_id, gid|
         answer = @adapter.checkout_status(gid)
-        RECORDED_STATUS.key?(answer) && record_checkout(rental_id, gid, answer)
+        (answer == VOID_WHEN_PAYABLE || RECORDED_STATUS.key?(answer)) && record_checkout(rental_id, gid, answer)
       end.map(&:first)
     end
 
@@ -130,9 +140,10 @@ class LockerRental
       LockerRental.transaction do
         rental = LockerRental.with_unrecorded_draft_status.lock.find_by(id: rental_id, shopify_draft_order_id: gid)
         next true unless rental
-        next rental.void_unrecorded_payable_draft(gid) if answer == :open
+        next rental.void_unrecorded_payable_draft(gid) if answer == VOID_WHEN_PAYABLE
 
-        LockerRental.insert_checkout_record(rental_id, gid, status: RECORDED_STATUS.fetch(answer), term: rental.owned_until&.to_date)
+        LockerRental.insert_checkout_record(rental_id, gid, status: RECORDED_STATUS.fetch(answer),
+                                                            term: rental.owned_until&.to_date)
       end
     end
 

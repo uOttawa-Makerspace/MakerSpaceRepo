@@ -74,6 +74,28 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     expect { run }.not_to(change { [rental.reload.attributes, payment.reload.attributes, PaymentCheckout.count, PaymentLedgerEntry.count] })
   end
 
+  describe "an open checkout of the stored draft of a rental its data does not settle" do
+    def open_stored(rental, number)
+      gid = "gid://shopify/DraftOrder/#{number}"
+      rental.update_column(:shopify_draft_order_id, gid)
+      PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :open)
+    end
+
+    it "is reported for an active rental without a paid_at, a cancelled one and one in review, and nothing changes" do
+      active = open_stored(create(:locker_rental, :active), 60)
+      cancelled = open_stored(create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) }, 61)
+      reviewing = open_stored(create(:locker_rental), 62)
+
+      expect { run }.not_to(change { PaymentCheckout.order(:id).map(&:attributes) })
+      expect(reported).to eq("open_checkout_not_awaiting" => [active.id, cancelled.id, reviewing.id])
+    end
+
+    it "is not reported while the rental awaits payment" do
+      open_stored(create(:locker_rental, :await_payment), 63)
+      expect(run).to be_empty
+    end
+  end
+
   describe "a claim that never got a draft" do
     include ActiveSupport::Testing::TimeHelpers
 
