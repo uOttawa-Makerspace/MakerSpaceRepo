@@ -78,11 +78,13 @@ RSpec.describe Membership, type: :model do
     end
 
     it "does not stack after pending, revoked or expired memberships" do
-      create(:membership, user: user, membership_tier: tier, status: "pending", end_date: 10.days.from_now)
-      create(:membership, user: user, membership_tier: tier, status: "revoked", end_date: 10.days.from_now)
-      create(:membership, user: user, membership_tier: tier, status: "paid", end_date: 1.day.ago)
-      m = Membership.create!(user: user, membership_tier: tier, status: "paid")
-      expect(m.start_date).to be_within(5.seconds).of(Time.current)
+      freeze_time do
+        create(:membership, user: user, membership_tier: tier, status: "pending", end_date: 10.days.from_now)
+        create(:membership, user: user, membership_tier: tier, status: "revoked", end_date: 10.days.from_now)
+        create(:membership, user: user, membership_tier: tier, status: "paid", end_date: 1.day.ago)
+        m = Membership.create!(user: user, membership_tier: tier, status: "paid")
+        expect(m.start_date).to eq(Time.current)
+      end
     end
 
     it "keeps explicitly given dates" do
@@ -196,10 +198,12 @@ RSpec.describe Membership, type: :model do
 
   describe ".calculate_end_date" do
     it "is now without an active membership, else the latest active end_date" do
-      expect(Membership.calculate_end_date(user)).to be_within(5.seconds).of(Time.current)
-      e = 7.days.from_now.change(usec: 0)
-      create(:membership, user: user, membership_tier: tier, status: "paid", end_date: e)
-      expect(Membership.calculate_end_date(user)).to be_within(1.second).of(e)
+      freeze_time do
+        expect(Membership.calculate_end_date(user)).to eq(Time.current)
+        e = 7.days.from_now.change(usec: 0)
+        create(:membership, user: user, membership_tier: tier, status: "paid", end_date: e)
+        expect(Membership.calculate_end_date(user)).to be_within(1.second).of(e)
+      end
     end
   end
 
