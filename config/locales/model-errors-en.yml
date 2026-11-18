@@ -10,6 +10,8 @@ en:
               semester_incomplete: "Choose both a season and a year, or neither."
             project_type:
               inclusion: "must be one of the project types the form offers"
+            client_type:
+              inclusion: "must be one of the client types the form offers"
         proficient_project_session:
           holds_certification: "This session holds a certification, so it cannot be deleted."
         key_request:

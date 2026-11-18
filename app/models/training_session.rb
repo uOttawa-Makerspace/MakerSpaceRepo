@@ -21,8 +21,9 @@ class TrainingSession < ApplicationRecord
   validates :space, presence: true
   validate :is_staff
   validate :locked_fields_unchanged, on: :session_edit
+  # The level is one of `levels` on every write (the staff edit form sends one too).
+  validate :level_allowed
   # Rules for a session a trainer opens (web form and /api/v1); see `open_by`.
-  validate :level_allowed, on: :session_opening
   validate :training_offered_in_space, on: :session_opening
   validates :course, length: { maximum: 255 }, on: :session_opening
   before_save :check_course
@@ -85,8 +86,8 @@ class TrainingSession < ApplicationRecord
     errors.add(:user, :must_be_staff) unless user&.staff?
   end
 
-  # Saves a new session with the rules for opening one: the level is one of `levels` and the training is
-  # offered in the space (they are not checked on other writes, which also handle older sessions).
+  # Saves a new session with the rules for opening one: the training is offered in the space and the course
+  # is at most 255 characters (they are not checked on other writes, which also handle older sessions).
   # Returns false, saving nothing, when `actor` may not name the session's instructor.
   def open_by(actor)
     return false unless instructor_assignable_by?(actor)

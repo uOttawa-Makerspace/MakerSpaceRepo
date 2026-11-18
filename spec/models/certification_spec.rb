@@ -367,7 +367,7 @@ RSpec.describe Certification, type: :model do
 
     it "highest_level drops a training whose levels are all unknown" do
       odd = create(:training_session, training: training, level: "Beginner")
-      odd.update_column(:level, "Expert")
+      odd.update_column(:level, nil)
       create(:certification, user: user, training_session: odd, training: training, level: "Beginner")
       expect(user.certifications.highest_level).to eq([])
     end

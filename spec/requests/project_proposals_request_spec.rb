@@ -20,7 +20,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
 
   def proposal_params(**over)
     { project_proposal: { title: "New Idea", description: "d", username: "Ann", email: "ann@example.com",
-                          client: "ACME", client_type: "individual", client_interest: "Low",
+                          client: "ACME", client_type: "Individual / Individuel", client_interest: "Low",
                           client_background: "none", supervisor_background: "none",
                           equipments: "n/a", project_cost: 10 }.merge(over) }
   end
@@ -434,6 +434,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect { post project_proposals_path, params: proposal_params(project_type: "Other") }.not_to change(ProjectProposal, :count)
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to include("Project type must be one of the project types the form offers")
+    end
+
+    it "refuses a client type the form does not offer with a message and creates nothing" do
+      expect { post project_proposals_path, params: proposal_params(client_type: "individual") }.not_to change(ProjectProposal, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Client type must be one of the client types the form offers")
     end
 
     it "checks the captcha for a guest and creates nothing when it fails" do

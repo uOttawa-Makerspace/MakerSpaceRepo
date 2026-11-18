@@ -45,6 +45,9 @@ class ProjectProposal < ApplicationRecord
   # The types the form offers. A proposal sent without a type keeps none.
   PROJECT_TYPES = ["General", "Spécifique au client / Client Specific", "N/A | S/O"].freeze
   validates :project_type, inclusion: { in: PROJECT_TYPES }, allow_nil: true
+  # The client types the form offers. A proposal sent without one keeps none.
+  CLIENT_TYPES = ["Organization / Organisation", "Individual / Individuel"].freeze
+  validates :client_type, inclusion: { in: CLIENT_TYPES }, allow_nil: true
 
   scope :approved, -> { where(approved: :approved) }
   scope :not_approved, -> { where(approved: :not_approved) }
