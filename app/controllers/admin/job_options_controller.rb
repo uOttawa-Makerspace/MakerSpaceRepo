@@ -29,7 +29,9 @@ class Admin::JobOptionsController < AdminAreaController
   def job_option_params
     params.require(:job_option).permit(
       :name,
+      :name_fr,
       :description,
+      :description_fr,
       :need_files,
       :fee,
       :is_job_wide,

@@ -29,7 +29,9 @@ class Admin::JobServiceGroupsController < AdminAreaController
   def job_service_group_params
     params.require(:job_service_group).permit(
       :name,
+      :name_fr,
       :description,
+      :description_fr,
       :text_field,
       :multiple,
       :job_type_id

@@ -434,6 +434,15 @@ RSpec.describe JobOrder, type: :model do
         expect(lines.map { |l| l[:originalUnitPriceWithCurrency][:currencyCode] }.uniq).to eq(["CAD"])
       end
 
+      it "titles option lines with the English option name whatever the page language" do
+        task = quoted_task!("Task #1", price: 20, service_price: 0, service_quantity: 0)
+        polish = JobOption.create!(name: "Polish", name_fr: "Polissage", fee: 1)
+        task.job_task_quote.job_task_quote_options.create!(job_option: polish, price: 4)
+
+        titles = I18n.with_locale(:fr) { order.reload.send(:shopify_draft_order_line_items).map { |l| l[:title] } }
+        expect(titles).to eq(["Task #1 Service Fee", "Task #1 Polish", "Line Items Total"])
+      end
+
       it "skips tasks without a quote" do
         order.job_tasks.create!(title: "Unquoted")
         expect(order.send(:shopify_draft_order_line_items).map { |l| l[:title] }).to eq(["Line Items Total"])

@@ -104,9 +104,9 @@
                         aria-controls="collapse-<%= sg.id %>"
                         data-service-group="<%= sg.id %>">
                   <div>
-                    <strong><%= sg.name %></strong>
-                    <% if sg.description.present? %>
-                      <p class="text-muted small mt-1 mb-0"><%= sg.description %></p>
+                    <strong><%= sg.localized_name %></strong>
+                    <% if sg.localized_description.present? %>
+                      <p class="text-muted small mt-1 mb-0"><%= sg.localized_description %></p>
                     <% end %>
                   </div>
                 </button>
@@ -127,8 +127,8 @@
                             data: { service_group: sg.id } %>
                         <%= f.label :job_service_id, job_service_label(service, @user), 
                             value: service.id, class: "form-check-label", for: "service_#{service.id}" %>
-                        <% if service.description.present? %>
-                          <p class="text-muted small mb-1"><%= service.description %></p>
+                        <% if service.localized_description.present? %>
+                          <p class="text-muted small mb-1"><%= service.localized_description %></p>
                         <% end %>
                       </div>
                     <% end %>
@@ -144,11 +144,11 @@
         </div>
       <% end %>
 
-      <% if @job_type.comments.present? %>
+      <% if @job_type.localized_comments.present? %>
         <div class="form-group col-lg-6 mx-auto">
           <br>
           <div class="alert alert-warning">
-            <i class="fa fa-warning"></i> <%= sanitize @job_type.comments %>
+            <i class="fa fa-warning"></i> <%= sanitize @job_type.localized_comments %>
           </div>
         </div>
       <% end %>

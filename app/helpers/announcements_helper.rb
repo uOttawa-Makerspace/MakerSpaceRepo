@@ -3,9 +3,10 @@
 module AnnouncementsHelper
   # The announcements bar (partials/_announcements) for the current visitor:
   # [[group, announcement_id, description], ...] in display order, group being
-  # :admins, :staff, :all_users, :all_visitors or :volunteers. Cached per user;
-  # the key carries the user's roles, today's date (the active scope depends on
-  # it) and the collection cache version (newest updated_at and count, so a
+  # :admins, :staff, :all_users, :all_visitors or :volunteers, description being
+  # the text in the page language (Announcement#localized_description). Cached per
+  # user; the key carries the page language, the user's roles, today's date (the
+  # active scope depends on it) and the collection cache version (newest updated_at and count, so a
   # deletion counts) of the announcements and of the user's dismissals, so a new,
   # edited, deleted or dismissed announcement shows at once. A hit costs those two
   # aggregate queries, which holds only while cache_key_with_version is called on an
@@ -16,12 +17,14 @@ module AnnouncementsHelper
     user = current_user
     admin, staff, volunteer = role_flag(:admin?), role_flag(:staff?), role_flag(:volunteer?)
     dismissed = AnnouncementDismiss.where(user_id: user.id)
-    key = ["announcements-bar/v3", user.id || "guest", admin, staff, volunteer, signed_in?, Time.zone.today,
-           Announcement.all.cache_key_with_version, dismissed.cache_key_with_version]
+    key = ["announcements-bar/v4", I18n.locale, user.id || "guest", admin, staff, volunteer, signed_in?,
+           Time.zone.today, Announcement.all.cache_key_with_version, dismissed.cache_key_with_version]
     Rails.cache.fetch(key, expires_in: 10.minutes) do
       visible = Announcement.active.where.not(id: dismissed.select(:announcement_id))
       announcement_groups(visible, admin:, staff:, volunteer:).flat_map do |group, scope|
-        scope.order(:id).pluck(:id, :description).map { |id, text| [group, id, text] }
+        scope.order(:id).select(:id, :description, :description_fr).map do |announcement|
+          [group, announcement.id, announcement.localized_description]
+        end
       end
     end
   end

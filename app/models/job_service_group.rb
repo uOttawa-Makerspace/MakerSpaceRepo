@@ -1,5 +1,9 @@
 class JobServiceGroup < ApplicationRecord
   include SoftDelete
+  include Translatable
+
+  # localized_name / localized_description: French on French pages, English otherwise or when blank.
+  translates :name, :description, prefix: "localized_", bare_en: true
 
   belongs_to :job_type, optional: true
   has_many :job_order

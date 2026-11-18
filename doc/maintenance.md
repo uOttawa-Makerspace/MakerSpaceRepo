@@ -366,6 +366,12 @@ Migrations `20261117200000` to `20261117200400` (`AddValueChecksTo...Columns`) a
 
 Before adding anything, each migration counts the rows of all its columns that hold another value. If there are any it stops, changing nothing, and lists `<table>.<column>: <value> (<count>)` for each; settle those rows with the maintainers, then deploy again. Each check is added `NOT VALID` and then validated, with lock waits capped at 5 seconds (`SET LOCAL lock_timeout = '5s'`). `web` runs them on boot; no manual step. On the 2026-11-14 backup no row is outside any list, and the five migrations take under a second together. Rolling one back only drops its checks.
 
+### Deploy step: French text for admin-entered content
+
+Migration `20261117171500` adds the nullable column `announcements.description_fr` (no default, no backfill) and changes no row. Until an admin types a French text, French pages show the English one. Rolling back refuses while any announcement has a non-blank French text, naming the count; export those texts first.
+
+Migration `20261117171600` adds nullable French columns to the job order catalogue: `job_types.name_fr`, `description_fr`, `comments_fr`; `job_service_groups`, `job_services` and `job_options` `name_fr` and `description_fr` (no default, no backfill, no row changed). French pages show the English text until a French one is entered on the catalogue admin forms. Shopify draft order lines keep the English option names. Rolling back refuses while any catalogue row has a non-blank French value, naming the tables and counts.
+
 ### Deploy step: Shopify cancelled-order webhook
 
 The release that adds `POST /custom_webhooks/orders_cancelled` needs one manual step after the deploy: in the Shopify admin (Settings, Notifications, Webhooks), create a webhook for the event **Order cancellation** (topic `orders/cancelled`), format JSON, with the URL `https://makerepo.com/custom_webhooks/orders_cancelled` on the production store and `https://staging.makerepo.com/custom_webhooks/orders_cancelled` on the staging one, next to the existing `orders/paid` and `orders/fulfilled` webhooks. It is signed with the same webhook secret, so no credential changes. Until it is registered the endpoint simply receives nothing.

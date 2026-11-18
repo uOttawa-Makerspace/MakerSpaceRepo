@@ -3,9 +3,9 @@
 require "rails_helper"
 
 # The job order pages a customer sees (pay, quote approval and its confirmation, invoice, order list, order page,
-# wizard steps) and the task messages follow the chosen language, amounts and dates included. Names entered by
-# staff (job types, services, options) and task titles are data and stay as entered. Page text is squished, so a
-# French no-break space reads as a plain space there.
+# wizard steps) and the task messages follow the chosen language, amounts and dates included. Task titles are
+# data and stay as entered; catalogue names with no French text (as here) read in English, see
+# job_catalogue_french_request_spec.rb. Page text is squished, so a French no-break space reads as a plain space there.
 RSpec.describe "Job order customer pages in English and French", type: :request do
   let(:owner) { create(:user, :regular_user, name: "Owner Person") }
   let(:staff) { create(:user, :staff) }

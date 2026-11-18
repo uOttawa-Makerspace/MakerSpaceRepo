@@ -33,7 +33,11 @@ class Admin::JobTypesController < AdminAreaController
   def job_type_params
     params.require(:job_type).permit(
       :name,
+      :name_fr,
+      :description,
+      :description_fr,
       :comments,
+      :comments_fr,
       :service_fee,
       :multiple_files
     )
