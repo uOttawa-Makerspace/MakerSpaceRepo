@@ -87,4 +87,13 @@ RSpec.describe TranslatedFieldsComponent, type: :component do
     build = -> { described_class.new(form: nil, attribute: :name, label: "Name", field: :select) }
     expect(&build).to raise_error(ArgumentError)
   end
+
+  it "names the English field by an aria-label and leaves out its label when given aria_label" do
+    render_fields(aria_label: "Name")
+
+    expect(page).to have_css("input#job_option_name[aria-label='Name']")
+    expect(page).to have_no_css("label[for=job_option_name]")
+    expect(page).to have_field("Name in French (optional)", with: "Polissage")
+    expect(page).to have_no_css("input#job_option_name_fr[aria-label]")
+  end
 end

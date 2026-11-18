@@ -47,7 +47,7 @@ class ExamsController < SessionsController
     if @exam.status == Exam::STATUS[:not_started] && @exam.user.eql?(current_user)
       @exam.update(status: Exam::STATUS[:incomplete])
     end
-    @questions = @exam.questions.includes(images_attachments: :blob, answers: :rich_text_description)
+    @questions = @exam.questions.includes(images_attachments: :blob, answers: Answer::TEXTS)
     @responses = @exam.responses_by_question_id
   end
 

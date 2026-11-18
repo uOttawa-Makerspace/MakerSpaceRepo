@@ -1,5 +1,5 @@
 <div class=" text-start word-break">
-  <h2><b><%= question.description %></b></h2>
+  <h2><b><%= question.localized_description %></b></h2>
 </div>
 
 <div class="text-center col-12 justified-gallery">
@@ -18,7 +18,7 @@
   <div class="form-check">
     <input name="<%= question.id %>" type="radio" class="answers form-check-input" id=<%= a.id %> value=<%= a.id %> onclick="examResponse(<%= @exam.id %>, <%= a.id %>)"<%= " disabled" unless @exam.user.eql?(current_user) %>>
     <label class="form-check-label d-block" for="<%= a.id %>">
-    <%= a.description %>
+    <%= a.localized_description %>
     </label>
     </div>
   <% end %>

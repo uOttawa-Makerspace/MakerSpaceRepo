@@ -56,6 +56,7 @@
                     <div class="invalid-feedback"><%= t('volunteer_area.tasks.form.title_missing') %></div>
                   </div>
                 </div>
+                <%= render 'french_field', f:, attribute: :title, field: :text_field, label: t('volunteer_area.tasks.form.title') %>
 
                 <!-- Category -->
                 <div class="col-12 col-sm-6">
@@ -91,6 +92,7 @@
                   <%= f.text_area :description, rows: 5, placeholder: t('volunteer_area.tasks.form.description_placeholder_new'), class: 'form-control', required: true %>
                   <div class="invalid-feedback"><%= t('volunteer_area.tasks.form.description_missing') %></div>
                 </div>
+                <%= render 'french_field', f:, attribute: :description, field: :text_area, options: { rows: 5 }, label: t('volunteer_area.tasks.form.description') %>
               </div>
             </div>
           </div>

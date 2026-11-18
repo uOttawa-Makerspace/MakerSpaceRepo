@@ -369,7 +369,7 @@
                           <i class="fa-solid fa-list-check small"></i>
                         </div>
                         <div>
-                          <%= link_to vtr.volunteer_task.title.capitalize, volunteer_task_path(vtr.volunteer_task.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
+                          <%= link_to vtr.volunteer_task.localized_title.capitalize, volunteer_task_path(vtr.volunteer_task.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                           <span class="text-body-secondary small"><%= task_category_name(vtr.volunteer_task.category) %></span>
                         </div>
                       </div>
