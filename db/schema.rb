@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_230200) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -590,7 +590,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_230200) do
   create_table "job_task_quotes", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "job_task_id", null: false
-    t.decimal "price", precision: 10, scale: 2
+    t.decimal "price", precision: 10, scale: 2, null: false
     t.decimal "service_price", precision: 10, scale: 2
     t.decimal "service_quantity", precision: 10, scale: 4, default: "1.0"
     t.datetime "updated_at", null: false
