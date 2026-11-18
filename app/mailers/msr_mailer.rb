@@ -314,7 +314,7 @@ class MsrMailer < ApplicationMailer
     email_staff = (staff ? staff.email : "volunteer@makerepo.com")
     mail(
       to: email_staff,
-      subject: subject_for(email_staff, task: @volunteer_task.title.capitalize)
+      subject: subject_for(email_staff, task: @volunteer_task.localized_title(recipient_locale(email_staff)).capitalize)
     )
   end
 
@@ -334,7 +334,7 @@ class MsrMailer < ApplicationMailer
     email_volunteer = volunteer.email
     mail(
       to: email_volunteer,
-      subject: subject_for(email_volunteer, task: @volunteer_task.title.capitalize)
+      subject: subject_for(email_volunteer, task: @volunteer_task.localized_title(recipient_locale(email_volunteer)).capitalize)
     )
   end
 
@@ -345,7 +345,7 @@ class MsrMailer < ApplicationMailer
     email_volunteer = volunteer.email
     mail(
       to: email_volunteer,
-      subject: subject_for(email_volunteer, task: @volunteer_task.title.capitalize),
+      subject: subject_for(email_volunteer, task: @volunteer_task.localized_title(recipient_locale(email_volunteer)).capitalize),
       bcc: @email_staff
     )
   end
@@ -358,7 +358,7 @@ class MsrMailer < ApplicationMailer
     email_volunteer = volunteer_task_request.user.email
     mail(
       to: email_volunteer,
-      subject: subject_for(email_volunteer, task: @volunteer_task.title.capitalize)
+      subject: subject_for(email_volunteer, task: @volunteer_task.localized_title(recipient_locale(email_volunteer)).capitalize)
     )
   end
 

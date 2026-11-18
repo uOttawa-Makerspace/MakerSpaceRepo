@@ -121,15 +121,16 @@ class StaticPagesController < SessionsController
     @user_tracks = track_progress_entries(user)
   end
 
+  # Title (in the page's language) and id of the user's five most recently changed open tasks.
   def open_task_entries(user)
     user
       .volunteer_task_joins
       .joined
-      .joins(:volunteer_task)
+      .includes(:volunteer_task)
       .where(volunteer_tasks: { status: 'open' })
       .order(updated_at: :desc)
       .limit(5)
-      .pluck('volunteer_tasks.title', :volunteer_task_id)
+      .map { |join| [join.volunteer_task.localized_title, join.volunteer_task_id] }
   end
 
   def skill_entries(user)

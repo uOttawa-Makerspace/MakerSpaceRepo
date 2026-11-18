@@ -1,7 +1,13 @@
 # frozen_string_literal: true
 
 class VolunteerTask < ApplicationRecord
+  include Translatable
+
   class EditRefused < StandardError; end
+
+  # The title and description as volunteers read them: French on French pages and in French mail
+  # when set, English otherwise.
+  translates :title, :description, prefix: "localized_", bare_en: true
 
   belongs_to :user, optional: true
   belongs_to :space, optional: true

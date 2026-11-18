@@ -211,7 +211,9 @@ class VolunteerTasksController < SessionsController
   def volunteer_task_params
     params.require(:volunteer_task).permit(
       :title,
+      :title_fr,
       :description,
+      :description_fr,
       :status,
       :space_id,
       :joins,

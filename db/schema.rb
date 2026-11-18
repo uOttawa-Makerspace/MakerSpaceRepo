@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_230100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_230200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1869,11 +1869,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_230100) do
     t.integer "cc", default: 0
     t.datetime "created_at", precision: nil, null: false
     t.text "description", default: ""
+    t.text "description_fr"
     t.decimal "hours", precision: 5, scale: 2, default: "0.0"
     t.integer "joins", default: 1
     t.integer "space_id"
     t.string "status", default: "open"
     t.string "title", default: ""
+    t.string "title_fr"
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
     t.index ["space_id"], name: "index_volunteer_tasks_on_space_id"
