@@ -352,6 +352,14 @@ On the 2026-11-14 backup it archives 403 rows (350 `user_files`, 53 `staff_files
 
 Reversible: rolling back inserts every archived row back into `active_storage_attachments` with its own id and drops the record table. It stops, restoring nothing, when an archived row's job order or blob no longer exists, naming the counts; no row is skipped. Roll this migration back before `20261116200000`, whose rollback drops the archive schema.
 
+### Deploy step: wider deposit and membership price columns
+
+Migration `20261117200000` (`WidenDepositAndMembershipPriceColumns`) runs after `20261116200000` and uses its `archive` schema. It changes `key_transactions.deposit_amount` from `numeric(5,2)` and `membership_tiers.internal_price` and `external_price` from `numeric(8,2)` to `numeric(10,2)`, the type every other stored dollar amount uses. The columns keep their names, defaults and `NOT NULL`, so no page, form or Shopify payload changes. Widening keeps two decimals, so no value changes; the migration checks it before and after. Before the change it copies every row's old value, with its row id, to `archive.key_transaction_deposit_amounts` and `archive.membership_tier_prices` (with `archived_at`). It bounds its lock waits (`SET LOCAL lock_timeout = '5s'`) like the migrations above. `web` runs it on boot; no manual step.
+
+On the 2026-11-14 backup it records 233 deposits (largest 20.00) and 4 tiers (largest 100.00), and every value is the same before and after, and after a rollback. Verify afterwards (read only): `SELECT count(*) FROM archive.key_transaction_deposit_amounts;` equals `SELECT count(*) FROM key_transactions;` as of the deploy, and `SELECT count(*) FROM archive.key_transaction_deposit_amounts a JOIN key_transactions t ON t.id = a.key_transaction_id WHERE a.deposit_amount IS DISTINCT FROM t.deposit_amount;` is 0 unless a deposit was edited since.
+
+Reversible: rolling back puts the old types back and drops the two record tables. Every value fits the old type exactly, so each row keeps the value it holds. It stops, changing nothing, when a value written since does not fit the old type (a deposit of 1000.00 or more, a tier price of 1000000.00 or more), naming the count. Roll it back before `20261116200000`, whose rollback drops the archive schema.
+
 ### Deploy step: Shopify cancelled-order webhook
 
 The release that adds `POST /custom_webhooks/orders_cancelled` needs one manual step after the deploy: in the Shopify admin (Settings, Notifications, Webhooks), create a webhook for the event **Order cancellation** (topic `orders/cancelled`), format JSON, with the URL `https://makerepo.com/custom_webhooks/orders_cancelled` on the production store and `https://staging.makerepo.com/custom_webhooks/orders_cancelled` on the staging one, next to the existing `orders/paid` and `orders/fulfilled` webhooks. It is signed with the same webhook secret, so no credential changes. Until it is registered the endpoint simply receives nothing.

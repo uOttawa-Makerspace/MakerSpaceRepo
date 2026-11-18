@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -672,7 +672,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
 
   create_table "key_transactions", force: :cascade do |t|
     t.datetime "created_at", null: false
-    t.decimal "deposit_amount", precision: 5, scale: 2
+    t.decimal "deposit_amount", precision: 10, scale: 2
     t.date "deposit_return_date"
     t.bigint "key_id"
     t.date "return_date"
@@ -877,9 +877,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
   create_table "membership_tiers", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "duration", null: false
-    t.decimal "external_price", precision: 8, scale: 2, default: "0.0", null: false
+    t.decimal "external_price", precision: 10, scale: 2, default: "0.0", null: false
     t.boolean "hidden", default: false, null: false
-    t.decimal "internal_price", precision: 8, scale: 2, default: "0.0", null: false
+    t.decimal "internal_price", precision: 10, scale: 2, default: "0.0", null: false
     t.string "title_en", null: false
     t.string "title_fr", null: false
     t.datetime "updated_at", null: false
