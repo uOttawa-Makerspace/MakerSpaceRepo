@@ -122,10 +122,12 @@ class LockerPayment < ApplicationRecord
   def reverse_voided!
     transaction do
       now = Time.current
-      reversed = self.class.where(id: id, reversed_at: nil).update_all(reversed_at: now, updated_at: now) == 1
-      reload if reversed
-      record_reversal_in_ledger if reversed
-      reversed
+      claimed = self.class.where(id: id, reversed_at: nil).update_all(reversed_at: now, updated_at: now) == 1
+      return false unless claimed
+
+      reload
+      record_reversal_in_ledger
+      true
     end
   end
 

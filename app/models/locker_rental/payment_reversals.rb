@@ -42,13 +42,14 @@ class LockerRental
     # The move is refused like any staff move would be (the validations of awaiting payment); the rental is then
     # reloaded, unchanged.
     def return_to_payment
-      update!(state: :await_payment)
-      void_unpayable_checkouts
-      Reversal.new(:returned, nil)
-    rescue ActiveRecord::RecordInvalid
-      detail = errors.full_messages.to_sentence
-      reload
-      Reversal.new(:not_returnable, detail)
+      if update(state: :await_payment)
+        void_unpayable_checkouts
+        Reversal.new(:returned, nil)
+      else
+        detail = errors.full_messages.to_sentence
+        reload
+        Reversal.new(:not_returnable, detail)
+      end
     end
   end
 end
