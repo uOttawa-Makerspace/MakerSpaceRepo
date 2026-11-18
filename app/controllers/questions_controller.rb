@@ -49,7 +49,7 @@ class QuestionsController < AdminAreaController
   end
 
   def show
-    @question.preload_answer_texts
+    @question.preload_answer_texts(:rich_text_description)
   end
 
   def edit
@@ -100,7 +100,7 @@ class QuestionsController < AdminAreaController
       :level,
       images: [],
       training_ids: [],
-      answers_attributes: %i[id description correct]
+      answers_attributes: %i[id description description_fr correct]
     )
   end
 

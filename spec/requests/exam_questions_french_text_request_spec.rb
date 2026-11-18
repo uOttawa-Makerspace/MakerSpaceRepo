@@ -37,6 +37,22 @@ RSpec.describe "Exam question text by language", type: :request do
     field["aria-label"] || doc.at_css("label[for='#{field['id']}']").text.strip
   end
 
+  # The answer editors of a question form: id, accessible name, placeholder, class and required flag,
+  # either the English ones (answers_attributes_N_description) or the French ones (..._description_fr).
+  def answer_editors(english:)
+    editors(english:).map { |e| [e["id"], e["aria-label"], e["placeholder"], e["class"], e["required"]] }
+  end
+
+  # The text each answer editor starts with (its hidden input).
+  def answer_inputs(english:)
+    editors(english:).map { |e| doc.at_css("input##{e['input']}")["value"] }
+  end
+
+  def editors(english:)
+    pattern = english ? /\Aquestion_answers_attributes_\d+_description\z/ : /\Aquestion_answers_attributes_\d+_description_fr\z/
+    doc.css("trix-editor").select { |e| e["id"].match?(pattern) }
+  end
+
   def answer_all(correct:)
     fixture[:questions].each do |q|
       answer = correct ? q[:correct] : q[:wrongs].first
@@ -123,6 +139,38 @@ RSpec.describe "Exam question text by language", type: :request do
       expect(accessible_name(field)).to eq("Description")
     end
 
+    it "keeps the English answer editors on the edit form" do
+      get edit_question_path(question)
+
+      expect(answer_editors(english: true)).to eq(
+        [["question_answers_attributes_0_description", "Answer 1", "Write the answers here...", "form-control h-auto border-success", "required"],
+         *(1..3).map do |i|
+           ["question_answers_attributes_#{i}_description", "Answer #{i + 1}", "Write the answers here...", "form-control h-auto border-danger", "required"]
+         end]
+      )
+      expect(answer_inputs(english: true)).to eq([first[:correct], *first[:wrongs]].map(&:description).map(&:to_trix_html))
+    end
+
+    it "keeps the English answer editors on the new form" do
+      get new_question_path
+
+      expect(answer_editors(english: true)).to eq(
+        (0..3).map do |i|
+          ["question_answers_attributes_#{i}_description", "Answer #{i + 1}", "Answer #{i + 1}: Write the answer description here...",
+           "form-control h-auto #{i.zero? ? 'border-success' : 'border-danger'}", "required"]
+        end
+      )
+    end
+
+    it "saves the English answers from the edit form, keeping their ids and which one is correct" do
+      ids = [first[:correct], *first[:wrongs]].map(&:id)
+      answers = ids.each_with_index.to_h { |id, i| [i.to_s, { id: id.to_s, description: "<div>choice #{i}</div>" }] }
+      patch question_path(question), params: { question: { description: "Changed?", answers_attributes: answers } }
+
+      expect(question.answers.order(:id).map { |a| [a.id, a.correct, a.description.to_plain_text] })
+        .to eq(ids.each_with_index.map { |id, i| [id, i.zero?, "choice #{i}"] })
+    end
+
     it "saves the English and French question text from the new form, French being optional" do
       answers = { "0" => { description: "a" }, "1" => { description: "b" } }
       post questions_path, params: { question: { description: "Cut?", description_fr: "Couper?", level: "Beginner",
@@ -183,6 +231,101 @@ RSpec.describe "Exam question text by language", type: :request do
         get exam_path(exam, locale: "fr")
         expect(question_texts.first).to eq("Which tool cuts acrylic?")
       end
+    end
+  end
+
+  describe "French answer text" do
+    let(:french) { { first[:correct] => "<div>La scie</div>", first[:wrongs].first => "<div>La perceuse</div>" } }
+
+    before do
+      french.each { |answer, text| answer.update!(description_fr: text) }
+      log_in!(student)
+    end
+
+    # The answer choices of the first question, keyed by answer id.
+    def first_choices = choices.to_h { |id, _value, text| [id.to_i, text] }.slice(*[first[:correct], *first[:wrongs]].map(&:id))
+
+    it "shows the French answers on a French exam page, the English text where none is set, with the same ids" do
+      get exam_path(exam, locale: "fr")
+
+      expect(first_choices).to eq(first[:correct].id => "La scie", first[:wrongs][0].id => "La perceuse",
+                                  first[:wrongs][1].id => "wrong 1", first[:wrongs][2].id => "wrong 2")
+      expect(choices.map(&:first)).to match_array(english_choices.map(&:first))
+    end
+
+    it "shows the English answers on an English exam page" do
+      get exam_path(exam, locale: "en")
+
+      expect(choices).to match_array(english_choices)
+    end
+
+    it "shows the French answers on a question already answered" do
+      post exam_responses_path(format: :js), params: { exam_id: exam.id, answer_id: first[:wrongs].first.id }
+      get exam_path(exam, locale: "fr")
+
+      expect(first_choices).to include(first[:correct].id => "La scie", first[:wrongs][0].id => "La perceuse")
+    end
+
+    it "shows the English answer when the French rich text is empty" do
+      first[:correct].update!(description_fr: "")
+      get exam_path(exam, locale: "fr")
+
+      expect(first_choices[first[:correct].id]).to eq(first[:correct].description.to_plain_text)
+    end
+
+    it "grades by the answer chosen, whatever the language" do
+      fixture[:questions].each do |q|
+        post exam_responses_path(format: :js, locale: "fr"), params: { exam_id: exam.id, answer_id: q[:correct].id }
+      end
+      perform_enqueued_jobs { post finish_exam_exams_path(exam_id: exam.id, locale: "fr") }
+
+      expect(exam.reload).to have_attributes(status: Exam::STATUS[:passed], score: 100)
+      expect(ExamResponse.where(exam_question: exam.exam_questions).pluck(:answer_id, :correct))
+        .to match_array(fixture[:questions].map { |q| [q[:correct].id, true] })
+    end
+  end
+
+  describe "French answer fields" do
+    let(:admin) { create(:user, :admin, space: create(:space)) }
+
+    before { log_in!(admin) }
+
+    it "offers an optional French editor beside each English answer on the edit form, filled with the French text" do
+      first[:correct].update!(description_fr: "<div>La scie</div>")
+      get edit_question_path(question, locale: "fr")
+
+      expect(answer_editors(english: false)).to eq(
+        (0..3).map do |i|
+          ["question_answers_attributes_#{i}_description_fr", "Réponse #{i + 1} en français (facultatif)", nil, "form-control h-auto mt-2", nil]
+        end
+      )
+      expect(answer_inputs(english: false).first).to include("La scie")
+    end
+
+    it "offers an optional French editor beside each answer on the new form" do
+      get new_question_path
+
+      expect(answer_editors(english: false).map(&:second)).to eq((1..4).map { |i| "Answer #{i} in French (optional)" })
+    end
+
+    it "saves the English and French answers from the edit form, French being optional" do
+      ids = [first[:correct], *first[:wrongs]].map(&:id)
+      answers = ids.each_with_index.to_h do |id, i|
+        [i.to_s, { id: id.to_s, description: "<div>choice #{i}</div>", description_fr: i.zero? ? "<div>choix 0</div>" : "" }]
+      end
+      patch question_path(question), params: { question: { answers_attributes: answers } }
+
+      expect(question.answers.order(:id).map { |a| [a.id, a.correct, a.description.to_plain_text, a.description_fr.to_plain_text] })
+        .to eq(ids.each_with_index.map { |id, i| [id, i.zero?, "choice #{i}", i.zero? ? "choix 0" : ""] })
+    end
+
+    it "saves the French answers from the new form" do
+      answers = { "0" => { description: "a", description_fr: "<div>a fr</div>" }, "1" => { description: "b", description_fr: "" } }
+      post questions_path, params: { question: { description: "Cut?", level: "Beginner", training_ids: [fixture[:training].id.to_s],
+                                                 answers_attributes: answers } }
+
+      expect(Question.order(:id).last.answers.order(:id).map { |a| [a.correct, a.description.to_plain_text, a.description_fr.to_plain_text] })
+        .to eq([[true, "a", "a fr"], [false, "b", ""]])
     end
   end
 end

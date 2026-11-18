@@ -79,11 +79,12 @@ RSpec.describe Question, type: :model do
       queries
     end
 
+    # One query per language: the English and the French answer texts.
     it "loads the answer texts together and their embedded files together" do
       fresh = Question.find(question.id)
       attributes = answers_attributes_for(question)
       queries = selects_while { fresh.update_from_form(description: "Changed?", answers_attributes: attributes) }
-      expect(queries.grep(/FROM "action_text_rich_texts"/).size).to eq(1)
+      expect(queries.grep(/FROM "action_text_rich_texts"/).size).to eq(2)
       expect(queries.grep(/FROM "active_storage_attachments".*"record_type" = \$1/m).size).to eq(1)
     end
 
@@ -91,7 +92,7 @@ RSpec.describe Question, type: :model do
       fresh = Question.find(question.id)
       attributes = answers_attributes_for(question).tap { |a| a["1"][:description] = "" }
       queries = selects_while { fresh.update_from_form(answers_attributes: attributes) }
-      expect(queries.grep(/FROM "action_text_rich_texts"/).size).to eq(1)
+      expect(queries.grep(/FROM "action_text_rich_texts"/).size).to eq(2)
       expect(queries.grep(/SELECT "active_storage_attachments"\.\*/)).to be_empty
     end
 

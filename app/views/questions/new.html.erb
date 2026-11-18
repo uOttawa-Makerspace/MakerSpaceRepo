@@ -45,6 +45,7 @@
               <% i = 1 %>
               <%= f.fields_for :answers do |af| %>
                 <%= af.rich_text_area :description, placeholder: t('questions.new.answer_placeholder', number: i), class: "form-control h-auto #{return_answer_border_color(af.object)}", required: true, aria: { label: t('common.names.answer_number', number: i) } %>
+                <%= af.rich_text_area :description_fr, class: 'form-control h-auto mt-2', aria: { label: t('admin_pages.common.in_french', label: t('common.names.answer_number', number: i)) } %>
                 <div class="invalid-feedback"><%= t('questions.form.provide_answers') %></div>
                 <br />
                 <% i += 1 %>

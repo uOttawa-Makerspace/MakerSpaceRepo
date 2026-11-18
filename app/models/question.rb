@@ -62,9 +62,10 @@ class Question < ApplicationRecord
     end
   end
 
-  # Loads the stored answers with their texts together, so reading each text costs no query of its own.
-  def preload_answer_texts
-    ActiveRecord::Associations::Preloader.new(records: [self], associations: { answers: :rich_text_description }).call
+  # Loads the stored answers with their texts together, so reading each text costs no query of its own:
+  # both languages by default (the form), or the ones given (the admin show page reads English only).
+  def preload_answer_texts(texts = Answer::TEXTS)
+    ActiveRecord::Associations::Preloader.new(records: [self], associations: { answers: texts }).call
   end
 
   private
@@ -77,7 +78,7 @@ class Question < ApplicationRecord
 
   # Saving checks each changed text for embedded files, so they are loaded together before the save.
   def preload_answer_embeds
-    texts = answers.target.filter_map(&:rich_text_description)
+    texts = answers.target.flat_map { |answer| Answer::TEXTS.map { |text| answer.public_send(text) } }.compact
     ActiveRecord::Associations::Preloader.new(records: texts, associations: :embeds_attachments).call
   end
 

@@ -18,7 +18,7 @@
   <div class="form-check">
     <input name="<%= question.id %>" type="radio" class="answers form-check-input" id=<%= a.id %> value=<%= a.id %> onclick="examResponse(<%= @exam.id %>, <%= a.id %>)"<%= " disabled" unless @exam.user.eql?(current_user) %>>
     <label class="form-check-label d-block" for="<%= a.id %>">
-    <%= a.description %>
+    <%= a.localized_description %>
     </label>
     </div>
   <% end %>
