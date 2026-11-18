@@ -25,6 +25,20 @@ RSpec.describe TranslatedFieldsComponent, type: :component do
     expect(page).to have_field("Name en français (facultatif)", with: "Polissage")
   end
 
+  it "gives the English field its placeholder and validation message, and the French one neither" do
+    render_fields(required: true, placeholder: "Write it here", invalid_feedback: "Please write it")
+
+    expect(page.find_field("Name")[:placeholder]).to eq("Write it here")
+    expect(page.find_field("Name in French (optional)")[:placeholder]).to be_nil
+    expect(page).to have_css(".invalid-feedback", count: 1, text: "Please write it")
+  end
+
+  it "renders no validation message when none is given" do
+    render_fields
+
+    expect(page).to have_no_css(".invalid-feedback")
+  end
+
   it "renders text areas" do
     render_fields(field: :text_area)
 
@@ -38,6 +52,7 @@ RSpec.describe TranslatedFieldsComponent, type: :component do
     expect(page).to have_css("trix-editor[aria-labelledby='job_option_name_label']")
     expect(page).to have_css("trix-editor[aria-labelledby='job_option_name_fr_label']")
     expect(page).to have_css("label#job_option_name_fr_label", text: "Name in French (optional)")
+    expect(page).to have_no_css("trix-editor[required], trix-editor[placeholder]")
   end
 
   it "refuses an unknown kind of field" do
