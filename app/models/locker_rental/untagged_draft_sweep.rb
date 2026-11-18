@@ -61,8 +61,8 @@ class LockerRental
     end
 
     def orphan_count(drafts, _context)
-      backed = LockerRental.await_payment.where(shopify_draft_order_id: drafts.map(&:first)).pluck(:shopify_draft_order_id)
-      drafts.count { |gid, _| backed.exclude?(gid) }
+      stored = LockerRental.where(shopify_draft_order_id: drafts.map(&:first)).pluck(:shopify_draft_order_id, :state)
+      drafts.count { |gid, _| !backed_by?(stored, gid) }
     end
 
     def reconcile_draft(gid, _gid, may_delete:, context:)
@@ -95,8 +95,13 @@ class LockerRental
       Outcome.done(:listed)
     end
 
-    # Whether a rental awaiting payment stores the draft `gid`; `rentals` is LockerRental, or LockerRental.lock to lock
-    # every rental that stores it.
-    def backed?(rentals, gid) = rentals.where(shopify_draft_order_id: gid).pluck(:state).include?("await_payment")
+    # Whether a rental storing the draft `gid` backs it (LockerRental.backs_draft?: it awaits payment); `rentals` is
+    # LockerRental, or LockerRental.lock to lock every rental that stores it.
+    def backed?(rentals, gid) = backed_by?(rentals.where(shopify_draft_order_id: gid).pluck(:shopify_draft_order_id, :state), gid)
+
+    # Whether any [stored draft id, state] row backs the draft `gid`.
+    def backed_by?(rows, gid)
+      rows.any? { |stored_gid, state| LockerRental.backs_draft?(gid, state: state, stored_gid: stored_gid) }
+    end
   end
 end
