@@ -7,13 +7,19 @@
       <div class="col-lg-12">
         <%= form_for @announcement, url: { controller: 'announcements', action: 'create' }, html: { id: 'volunteerForm', class: 'needs-validation', novalidate: 'novalidate' } do |f| %>
           <div class="row">
-            <div class="col-md-12">
+            <div class="col-lg-6">
               <div class="mb-3 text-center">
                 <%= f.label :description, 'Announcement', class: 'form-label' %>
                 <%= f.text_area :description, placeholder: 'Write your announcement here', class: 'form-control', required: true %>
                 <div class="invalid-feedback">
                   Please write your announcement
                 </div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="mb-3 text-center">
+                <%= f.label :description_fr, 'Announcement in French (optional)', class: 'form-label' %>
+                <%= f.text_area :description_fr, placeholder: 'Write the French text here', class: 'form-control' %>
               </div>
             </div>
             <div class="mx-auto col-md-12 text-center">
