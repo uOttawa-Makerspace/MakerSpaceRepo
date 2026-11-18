@@ -19,19 +19,6 @@ class BookingStatus < ApplicationRecord
   # refused by its validation, or by the database's NOT NULL when written without validations).
   def status = STATUSES[name]
 
-  # The booking status the row with this id stands for, or nil (no id, no such row, or a row that is none of the
-  # three). Read for every booking a page shows, so the ids are kept in memory: rows are never renamed or reused,
-  # and an id not yet known reloads the map once.
-  def self.status_for_id(id)
-    return if id.nil?
-
-    @statuses_by_id = statuses_by_id unless @statuses_by_id&.key?(id)
-    @statuses_by_id[id]
-  end
-
-  def self.statuses_by_id = pluck(:id, :name).to_h { |id, name| [id, STATUSES[name]] }
-  private_class_method :statuses_by_id
-
   # The ids of the rows standing for these booking statuses, as a subquery.
   def self.ids_for(*statuses) = where(name: STATUSES.invert.values_at(*statuses)).select(:id)
 end

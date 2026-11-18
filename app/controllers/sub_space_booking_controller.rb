@@ -25,7 +25,7 @@ class SubSpaceBookingController < SessionsController
       SubSpaceBooking
         .where(user_id: current_user.id)
         .joins(:user)
-        .includes(:sub_space)
+        .includes(:sub_space, :booking_status)
         .order(start_time: :desc)
 
     load_admin_queues if current_user.admin?
@@ -731,9 +731,18 @@ class SubSpaceBookingController < SessionsController
                  .and(SubSpaceBooking.approved.or(SubSpaceBooking.pending))
                  .order(:start_time, :id)
                  .to_a
-    ActiveRecord::Associations::Preloader.new(records: bookings.select { |booking| owner_shown?(booking) },
-                                              associations: :display_user).call
+    preload(bookings.select { |booking| owner_shown?(booking) }, :display_user)
+    preload(bookings.reject { |booking| shown_as_blocked?(booking) }, :booking_status)
     bookings
+  end
+
+  def preload(records, association)
+    ActiveRecord::Associations::Preloader.new(records: records, associations: association).call
+  end
+
+  # A blocking booking whose details the viewer may not see: its feed entry reads no status.
+  def shown_as_blocked?(booking)
+    booking.blocking && !booking.details_visible_to?(@user)
   end
 
   def feed_event(booking)

@@ -25,24 +25,6 @@ RSpec.describe BookingStatus, type: :model do
     expect(described_class.new(name: "Other").status).to be_nil
   end
 
-  it "names the booking status of a row by id, and nothing for no id, an unknown id or another row" do
-    other = described_class.create!(name: "Other")
-
-    expect(described_class.status_for_id(@approved.id)).to eq("approved")
-    expect(described_class.status_for_id(@declined.id)).to eq("declined")
-    expect(described_class.status_for_id(other.id)).to be_nil
-    expect(described_class.status_for_id(nil)).to be_nil
-    expect(described_class.status_for_id(-1)).to be_nil
-  end
-
-  it "keeps the ids in memory and reads a row added since" do
-    described_class.status_for_id(@approved.id)
-    later = described_class.create!(name: "Later")
-
-    expect(count_queries { described_class.status_for_id(@pending.id) }).to eq(0)
-    expect(described_class.status_for_id(later.id)).to be_nil
-  end
-
   it "gives the ids of the rows standing for booking statuses" do
     expect(described_class.where(id: described_class.ids_for("approved", "declined")).pluck(:id))
       .to contain_exactly(@approved.id, @declined.id)

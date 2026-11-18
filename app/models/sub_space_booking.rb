@@ -77,10 +77,7 @@ class SubSpaceBooking < ApplicationRecord
   # - approved against declined is a conflict: the row's status is read (the older code that wrote it is the
   #   only writer that can make them differ), and `bookings:status_check` lists it for a person to settle.
   def self.current_status(status, row_status)
-    return status if row_status.nil?
-    return row_status if status.nil? || status == "pending"
-
-    row_status == "pending" ? status : row_status
+    [row_status, status].find { |value| value && value != "pending" } || row_status || status
   end
 
   # The same rule in SQL, for the lists, the feed and the claiming updates. A row is "undecided" when the
@@ -93,7 +90,8 @@ class SubSpaceBooking < ApplicationRecord
   scope :approved, -> { row_in("approved").or(where(status: "approved").and(row_undecided)) }
   scope :declined, -> { row_in("declined").or(where(status: "declined").and(row_undecided)) }
 
-  def current_status = self.class.current_status(status, BookingStatus.status_for_id(booking_status_id))
+  # Reads the booking_status association: lists that call it for many bookings preload it.
+  def current_status = self.class.current_status(status, booking_status&.status)
 
   def pending? = current_status == "pending"
   def approved? = current_status == "approved"

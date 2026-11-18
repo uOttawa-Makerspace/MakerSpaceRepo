@@ -17,9 +17,9 @@ class SubSpaceBooking::StatusCheck
   # [[booking id, status, status of its booking_statuses row, :settle | :kept | :conflict], ...] by id, for every
   # booking whose row stands for one of the three statuses and disagrees with `status`. Reads only.
   def self.mismatches(scope = SubSpaceBooking.all)
-    scope.where.not(booking_status_id: nil).order(:id).pluck(:id, :status, :booking_status_id)
-         .filter_map do |id, status, booking_status_id|
-           row_status = BookingStatus.status_for_id(booking_status_id)
+    scope.joins(:booking_status).order(:id).pluck(:id, :status, "booking_statuses.name")
+         .filter_map do |id, status, name|
+           row_status = BookingStatus::STATUSES[name]
            [id, status, row_status, outcome(status, row_status)] if row_status && row_status != status
          end
   end
