@@ -2168,7 +2168,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
       SELECT users.id AS user_id,
           CASE
               WHEN ((moves.n = 0) OR (users.year_of_study_entered IS NULL) OR ((users.year_of_study_entered)::text = 'Alumni'::text)) THEN users.year_of_study_entered
-              WHEN (((entered.year >= (1)::numeric) AND (entered.year <= (7)::numeric)) AND ((entered.year + (moves.n)::numeric) <= (8)::numeric)) THEN (((entered.year + (moves.n)::numeric))::text)::character varying
+              WHEN ((entered.year >= (1)::numeric) AND (entered.year <= (7)::numeric) AND ((entered.year + (moves.n)::numeric) <= (8)::numeric)) THEN (((entered.year + (moves.n)::numeric))::text)::character varying
               ELSE 'Alumni'::character varying
           END AS year_of_study,
       users.year_of_study_entered,
@@ -2179,7 +2179,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
               ((now() AT TIME ZONE 'America/New_York'::text))::date AS today) here)
        CROSS JOIN LATERAL ( SELECT
                   CASE
-                      WHEN ((users.identity)::text = ANY ((ARRAY['grad'::character varying, 'undergrad'::character varying, 'international_grad'::character varying, 'international_undergrad'::character varying])::text[])) THEN GREATEST(0, ((((EXTRACT(year FROM here.today))::integer -
+                      WHEN ((users.identity)::text = ANY (ARRAY[('grad'::character varying)::text, ('undergrad'::character varying)::text, ('international_grad'::character varying)::text, ('international_undergrad'::character varying)::text])) THEN GREATEST(0, ((((EXTRACT(year FROM here.today))::integer -
                       CASE
                           WHEN (EXTRACT(month FROM here.created) > EXTRACT(month FROM here.today)) THEN 1
                           ELSE 0
