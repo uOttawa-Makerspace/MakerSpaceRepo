@@ -8,8 +8,8 @@
         <%= form_for @announcement, url: { controller: 'announcements', action: 'create' }, html: { id: 'volunteerForm', class: 'needs-validation', novalidate: 'novalidate' } do |f| %>
           <div class="row">
             <div class="col-md-12 text-center">
-              <%= render TranslatedFieldsComponent.new(form: f, attribute: :description, label: 'Announcement', field: :text_area,
-                                                       required: true, placeholder: 'Write your announcement here', invalid_feedback: 'Please write your announcement') %>
+              <%= render TranslatedFieldsComponent.new(form: f, attribute: :description, label: t('admin_pages.announcements.label'), field: :text_area,
+                                                       required: true, placeholder: t('admin_pages.announcements.placeholder'), invalid_feedback: t('admin_pages.announcements.write_announcement')) %>
             </div>
             <div class="mx-auto col-md-12 text-center">
               <b>Select to what public you want this to appear</b> <br />

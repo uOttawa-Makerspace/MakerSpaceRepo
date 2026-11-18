@@ -65,6 +65,18 @@ RSpec.describe "Announcements in English and French", type: :request do
       expect(response.body).to include("Atelier ce soir")
     end
 
+    it "labels the announcement text in French on the French staff forms" do
+      announcement = create(:announcement, public_goal: "volunteer")
+
+      [new_announcement_path, edit_announcement_path(announcement)].each do |path|
+        get path, params: { locale: "fr" }
+        html = Nokogiri::HTML(response.body)
+        expect(html.at_css("label[for='announcement_description']").text).to eq("Annonce")
+        expect(html.at_css("label[for='announcement_description_fr']").text).to eq("Annonce en français (facultatif)")
+        expect(html.at_css("[name='announcement[description]']")["placeholder"]).to eq("Écrivez votre annonce ici")
+      end
+    end
+
     it "saves both texts from the admin form" do
       post admin_announcements_path, params: { announcement: fields.merge(description_fr: "Atelier ce soir") }
 
