@@ -45,6 +45,28 @@ class Order < ApplicationRecord
     left_joins(:order_status).where.not(id: agreeing.reduce(:or).select(:id))
   end
 
+  # Copies the order_statuses value into `status` for each mismatched order whose row names one of the two
+  # statuses, recording first, for each, the id, the old and the new status in archive.order_status_settlements.
+  # Orders without such a row are left as they are. Returns the settled [id, old status, new status]; a second
+  # run settles nothing.
+  def self.settle_mismatched_statuses!
+    transaction do
+      settled = status_mismatched.lock("FOR UPDATE OF orders").pluck(:id, :status, "order_statuses.name")
+                                 .filter_map { |id, old, name| (to = STATUS_NAMES.key(name)) && [id, old, to] }
+      settled.each { |id, old, to| record_settlement(id, old, to) }
+      settled.each { |id, _, to| where(id: id).update_all(status: to) }
+      settled
+    end
+  end
+
+  def self.record_settlement(id, old, to)
+    connection.execute(sanitize_sql_array([
+      "INSERT INTO archive.order_status_settlements (order_id, previous_status, new_status) VALUES (?, ?, ?)",
+      id, old, to
+    ]))
+  end
+  private_class_method :record_settlement
+
   # What each cart item's validation and charge read: loaded once for the whole cart.
   CART_ITEM_PRELOADS = [:proficient_project, { files_attachments: :blob }].freeze
 
