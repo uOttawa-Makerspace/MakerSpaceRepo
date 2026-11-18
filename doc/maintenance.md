@@ -356,7 +356,7 @@ Reversible: rolling back inserts every archived row back into `active_storage_at
 
 Migration `20261117171500` adds the nullable column `announcements.description_fr` (no default, no backfill) and changes no row. Until an admin types a French text, French pages show the English one. Rolling back refuses while any announcement has a non-blank French text, naming the count; export those texts first.
 
-Migration `20261117171600` adds nullable French columns to the job order catalogue: `job_types.name_fr`, `description_fr`, `comments_fr`, `file_description_fr`; `job_service_groups`, `job_services` and `job_options` `name_fr` and `description_fr` (no default, no backfill, no row changed). French pages show the English text until a French one is entered on the catalogue admin forms. Shopify draft order lines keep the English option names. Rolling back refuses while any catalogue row has a non-blank French value, naming the tables and counts.
+Migration `20261117171600` adds nullable French columns to the job order catalogue: `job_types.name_fr`, `description_fr`, `comments_fr`; `job_service_groups`, `job_services` and `job_options` `name_fr` and `description_fr` (no default, no backfill, no row changed). French pages show the English text until a French one is entered on the catalogue admin forms. Shopify draft order lines keep the English option names. Rolling back refuses while any catalogue row has a non-blank French value, naming the tables and counts.
 
 ### Deploy step: Shopify cancelled-order webhook
 

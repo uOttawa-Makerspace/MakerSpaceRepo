@@ -628,7 +628,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_171600) do
     t.text "description"
     t.text "description_fr"
     t.text "file_description"
-    t.text "file_description_fr"
     t.string "file_label", default: "File"
     t.boolean "is_deleted", default: false, null: false
     t.boolean "multiple_files", default: false, null: false

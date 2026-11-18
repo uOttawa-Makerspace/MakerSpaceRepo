@@ -35,6 +35,7 @@ class Admin::JobTypesController < AdminAreaController
       :name,
       :name_fr,
       :description,
+      :description_fr,
       :comments,
       :comments_fr,
       :service_fee,

@@ -6,7 +6,7 @@
 # value shows the English one.
 class AddFrenchTextToJobCatalogue < ActiveRecord::Migration[8.1]
   COLUMNS = {
-    job_types: { name_fr: :string, description_fr: :text, comments_fr: :text, file_description_fr: :text },
+    job_types: { name_fr: :string, description_fr: :text, comments_fr: :text },
     job_service_groups: { name_fr: :string, description_fr: :text },
     job_services: { name_fr: :string, description_fr: :text },
     job_options: { name_fr: :string, description_fr: :text }

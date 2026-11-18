@@ -21,7 +21,7 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
 
   def french_texts = {
     job_type: { name_fr: "Impression 3D", description_fr: "Imprimer un fichier",
-                comments_fr: "<b>Apportez votre filament</b>", file_description_fr: "Téléversez un fichier STL" },
+                comments_fr: "<b>Apportez votre filament</b>" },
     group: { name_fr: "Matériaux", description_fr: "Avec quoi imprimer" },
     service: { name_fr: "Plastique PLA", description_fr: "Plastique simple" },
     option: { name_fr: "Polissage", description_fr: "<i>Fini lisse</i>" }
@@ -62,7 +62,7 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
 
   def french_wizard = [
     "Impression 3D", "Imprimer un fichier", "Matériaux", "Avec quoi imprimer", "Plastique PLA (15,5 $/g)",
-    "Plastique simple", "Apportez votre filament", "Téléversez un fichier STL", "Polissage (5,00 $)", "Fini lisse"
+    "Plastique simple", "Apportez votre filament", "Upload an STL file", "Polissage (5,00 $)", "Fini lisse"
   ]
 
   def wizard_text(params = {})
@@ -190,7 +190,7 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
     before { session_login!(admin) }
 
     {
-      "job type" => [:new_admin_job_type_path, :edit_admin_job_type_path, :job_type, %w[name comments]],
+      "job type" => [:new_admin_job_type_path, :edit_admin_job_type_path, :job_type, %w[name description comments]],
       "service group" => [:new_admin_job_service_group_path, :edit_admin_job_service_group_path, :group,
         %w[name description]],
       "service" => [:new_admin_job_service_path, :edit_admin_job_service_path, :service, %w[name description]],
@@ -225,11 +225,16 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
     end
 
     it "saves the job type description typed on the form" do
-      post admin_job_types_path, params: { job_type: { name: "Laser Engrave", description: "Engrave wood", service_fee: 3 } }
+      post admin_job_types_path,
+           params: { job_type: { name: "Laser Engrave", description: "Engrave wood", service_fee: 3 } }
       expect(JobType.find_by!(name: "Laser Engrave").description).to eq("Engrave wood")
 
       patch admin_job_type_path(job_type), params: { job_type: { description: "Print any file" } }
       expect(job_type.reload.description).to eq("Print any file")
+
+      patch admin_job_type_path(job_type), params: { job_type: { description_fr: "Imprimer n'importe quel fichier" } }
+      expect(job_type.reload)
+        .to have_attributes(description: "Print any file", description_fr: "Imprimer n'importe quel fichier")
     end
 
     it "saves the English and French service group texts" do

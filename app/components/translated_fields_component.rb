@@ -10,7 +10,8 @@
 class TranslatedFieldsComponent < ViewComponent::Base
   FIELDS = %i[text_field text_area trix_editor].freeze
 
-  def initialize(form:, attribute:, label:, field: :text_field, required: false, placeholder: nil, invalid_feedback: nil)
+  def initialize(form:, attribute:, label:, field: :text_field, required: false, placeholder: nil,
+                 invalid_feedback: nil)
     raise ArgumentError, "unknown field #{field.inspect}" unless FIELDS.include?(field)
 
     super()

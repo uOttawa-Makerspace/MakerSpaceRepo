@@ -21,7 +21,7 @@ RSpec.describe AddFrenchTextToJobCatalogue do
   it "adds nullable French columns with the type of their English twin and no default" do
     expect(french_columns).to contain_exactly(
       [:job_types, "name_fr", "character varying", true, nil], [:job_types, "description_fr", "text", true, nil],
-      [:job_types, "comments_fr", "text", true, nil], [:job_types, "file_description_fr", "text", true, nil],
+      [:job_types, "comments_fr", "text", true, nil],
       [:job_service_groups, "name_fr", "character varying", true, nil],
       [:job_service_groups, "description_fr", "text", true, nil],
       [:job_services, "name_fr", "character varying", true, nil], [:job_services, "description_fr", "text", true, nil],
@@ -40,7 +40,7 @@ RSpec.describe AddFrenchTextToJobCatalogue do
       migrate(:up)
       models.each(&:reset_column_information)
     end
-    expect(french_columns.size).to eq(10)
+    expect(french_columns.size).to eq(9)
   end
 
   it "refuses to roll back while a catalogue row has a French value, naming the tables and changing nothing" do
@@ -49,7 +49,7 @@ RSpec.describe AddFrenchTextToJobCatalogue do
 
     expect { migrate(:down) }
       .to raise_error(described_class::FrenchTextRecorded, /job_service_groups 1, job_options 1; export them/)
-    expect(french_columns.size).to eq(10)
+    expect(french_columns.size).to eq(9)
     expect(JobOption.last.name_fr).to eq("Polissage")
   end
 end

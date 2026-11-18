@@ -18,7 +18,7 @@
 
       <div class="col-lg-6 mx-auto">
         <div class="custom-file">
-          <p><%= @job_type.localized_file_description %></p>
+          <p><%= @job_type.file_description %></p>
 
           <%= f.label :user_files, @job_task.user_files.attached? ? t('job_orders.wizard.step_2.upload_additional_files_here') : t('job_orders.wizard.step_2.upload_files_here') %>.
           <% if @job_type.multiple_files %>

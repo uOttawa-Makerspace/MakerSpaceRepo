@@ -17,9 +17,8 @@
         <%= render TranslatedFieldsComponent.new(form: f, attribute: :name, label: t('admin_pages.job_settings.job_type_name'), required: true) %>
       </div>
 
-      <div class="col-lg-6 text-center mx-auto mb-3">
-        <%= f.label :description, t('admin_pages.job_settings.job_type_description') %>
-        <%= f.text_field :description, class: 'form-control' %>
+      <div class="col-lg-10 mx-auto">
+        <%= render TranslatedFieldsComponent.new(form: f, attribute: :description, label: t('admin_pages.job_settings.job_type_description')) %>
       </div>
 
       <div class="col-lg-10 mx-auto">
