@@ -1,5 +1,6 @@
 class JobOption < ApplicationRecord
   include SoftDelete
+  include CopiesOnEdit
 
   has_and_belongs_to_many :job_types
   validates :name, presence: true, uniqueness: true

@@ -220,7 +220,7 @@ class JobTasksController < SessionsController
     custom_service = @job_task.renamable_custom_service_in(service_group_id) ||
                      JobService.new(user_created: true, job_service_group_id: service_group_id, job_order_id: @job_order.id)
     custom_service.name = name
-    custom_service.save! # JobService#update (SoftDelete) keeps a deleted copy; a custom name is saved in place
+    custom_service.save! # JobService#update (CopiesOnEdit) keeps a deleted copy; a custom name is saved in place
     custom_service
   end
 
