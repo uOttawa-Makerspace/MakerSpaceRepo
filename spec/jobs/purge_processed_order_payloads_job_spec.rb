@@ -21,12 +21,14 @@ RSpec.describe PurgeProcessedOrderPayloadsJob, type: :job do
     expect(order.status).to eq("applied")
   end
 
-  it "keeps the payload of a recorded cancellation, however old: nothing has acted on it yet" do
+  it "blanks a cancellation like any other applied order, whether or not anything acted on it" do
     old = now - 1.year
-    cancelled = stored(1, status: "applied", applied_at: old, topic: "orders/cancelled")
-    paid = stored(1, status: "applied", applied_at: old)
-    expect(run).to eq(1)
-    expect([cancelled.reload.payload, paid.reload.payload]).to eq([body, {}])
+    reversed = stored(1, status: "applied", applied_at: old, topic: "orders/cancelled")
+    recorded = stored(2, status: "applied", applied_at: old, topic: "orders/cancelled")
+    create(:locker_payment, shopify_order_id: "1", reversed_at: old)
+    expect(run).to eq(2)
+    expect([reversed.reload.payload, recorded.reload.payload]).to eq([{}, {}])
+    expect(recorded).to have_attributes(status: "applied", topic: "orders/cancelled")
   end
 
   it "leaves an applied order inside the retention alone" do

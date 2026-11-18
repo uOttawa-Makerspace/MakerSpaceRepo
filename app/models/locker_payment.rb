@@ -4,8 +4,9 @@
 # (applied | held | refunded | dismissed). A held payment is one that could not be applied to the
 # rental (see HOLD_REASONS); it stays held until staff settle it (the rental is assigned active, or
 # they mark it refunded or dismissed). Never deleted. Created only through LockerRental#record_payment.
-# Each one also has a payment entry in the payments ledger (ledger_entry), inserted with it, and a refunded one a
-# reversal entry (reversed_at), written beside these columns, which stay what every decision reads.
+# Each one also has a payment entry in the payments ledger (ledger_entry), inserted with it, and a refunded one, or a
+# cash payment Shopify voided (#reverse_voided!), a reversal entry, written with reversed_at. A held payment that was
+# voided no longer counts as the renter having paid (LockerRental::HeldPayments).
 class LockerPayment < ApplicationRecord
   belongs_to :locker_rental
   belongs_to :resolved_by, class_name: "User", optional: true
@@ -102,7 +103,7 @@ class LockerPayment < ApplicationRecord
 
   # Staff decision on a held payment. One conditional UPDATE, so it cannot race with the payment being
   # settled by an assignment (whichever commits first wins, the other returns false). A refund also sets
-  # reversed_at and writes the reversal of the payment's ledger entry, in the same transaction.
+  # reversed_at (unless the payment was already reversed) and writes the reversal of the payment's ledger entry, in the same transaction.
   def resolve!(resolution, by:, note: nil)
     raise ArgumentError, "unknown resolution #{resolution.inspect}" unless RESOLUTIONS.include?(resolution.to_s)
 
@@ -111,6 +112,22 @@ class LockerPayment < ApplicationRecord
       reload if changed
       record_reversal_in_ledger if changed && refunded?
       changed
+    end
+  end
+
+  # Shopify voided this payment (a cash order cancelled while its payment was still pending): it is reversed, once.
+  # One conditional UPDATE claims it (reversed_at), and the reversal of its ledger entry is written in the same
+  # transaction. The status stays as it was: it still says how the payment was applied or decided. True when reversed
+  # here; false when it already was (refunded, or a replayed cancellation).
+  def reverse_voided!
+    transaction do
+      now = Time.current
+      claimed = self.class.where(id: id, reversed_at: nil).update_all(reversed_at: now, updated_at: now) == 1
+      return false unless claimed
+
+      reload
+      record_reversal_in_ledger
+      true
     end
   end
 
@@ -133,8 +150,11 @@ class LockerPayment < ApplicationRecord
     now = Time.current
     columns = { status: resolution, resolved_at: now, resolved_by_id: by.id, updated_at: now,
                 resolution_note: note.to_s.delete("\u0000").strip.first(NOTE_MAX_LENGTH).presence }
-    resolution == "refunded" ? columns.merge(reversed_at: now) : columns
+    resolution == "refunded" ? columns.merge(reversed_at: first_reversal_time(now)) : columns
   end
+
+  # reversed_at keeps the time the payment was first reversed (a cash payment Shopify voided before the refund).
+  def first_reversal_time(now) = Arel.sql(self.class.sanitize_sql_array(["COALESCE(reversed_at, ?)", now]))
 
   def link_ledger_entry(entry)
     linked = self.class.where(id: id, ledger_entry_id: nil)

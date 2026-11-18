@@ -322,6 +322,9 @@ end
                                             <% elsif payment.hold_reason %>
                                                 <div class="small text-muted"><%= t('lockers.held_payments.was_held', reason: t("lockers.held_payments.past_reasons.#{payment.hold_reason}")) %></div>
                                             <% end %>
+                                            <% if payment.reversed_at && !payment.refunded? %>
+                                                <div class="small text-muted"><%= t('lockers.held_payments.voided_at') %> <%= l(payment.reversed_at, format: :rental_time) %></div>
+                                            <% end %>
                                             <% if payment.resolved_at && !payment.applied? %>
                                                 <div class="small text-muted"><%= t('lockers.held_payments.resolved_at') %>: <%= l(payment.resolved_at, format: :rental_time) %><%= " - #{payment.resolution_note}" if payment.resolution_note.present? %></div>
                                             <% end %>

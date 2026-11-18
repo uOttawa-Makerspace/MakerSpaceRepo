@@ -1589,6 +1589,17 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       expect(response.body).to include(I18n.t("lockers.unpaid"))
     end
 
+    it "shows staff when a payment was voided in Shopify, and not on a refunded one" do
+      voided = hold!(rental, id: "v-1").tap(&:reverse_voided!)
+      refunded = hold!(rental, id: "r-1").tap { |p| p.resolve!("refunded", by: staff) }
+      log_in!(staff)
+      get locker_rental_path(rental)
+      label = I18n.t("lockers.held_payments.voided_at")
+      expect(response.body.scan(label).size).to eq(1)
+      expect(response.body).to include("#{label} #{I18n.l(voided.reload.reversed_at, format: :rental_time)}")
+      expect(refunded.reload.reversed_at).to be_present
+    end
+
     it "keeps showing the hold reason and resolution of a resolved payment as history" do
       payment = hold!(rental)
       payment.resolve!("refunded", by: staff, note: "done in Shopify")

@@ -1,0 +1,16 @@
+<% content_for :preheader do %>
+  <%= t(".preheader", id: @locker_rental.id) %>
+<% end %>
+
+<% content_for :why_received do %>
+  <%= t(".why_received") %>
+<% end %>
+
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
+  <%= t(".body", order: @locker_payment.shopify_order_id) %>
+</p>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
+  <%= t(".outcomes.#{@outcome}") %>
+</p>
+<br />
+<a href="<%= locker_rental_url(@locker_rental) %>" target="_blank"><%= t(".view_rental") %></a>

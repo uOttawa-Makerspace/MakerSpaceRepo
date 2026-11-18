@@ -29,8 +29,11 @@ class LockerRental
     end
 
     # Whether a payment that paid for the rental itself is held (RENTER_PAID_HOLD_REASONS): the one rule behind
-    # refusing a move into awaiting payment and refusing a new pay link.
-    def payment_held? = locker_payments.held.where(hold_reason: RENTER_PAID_HOLD_REASONS).exists?
+    # refusing a move into awaiting payment and refusing a new pay link. A held payment Shopify has since voided
+    # (reversed_at, LockerPayment#reverse_voided!) paid nothing, so it does not count; staff still dismiss it.
+    def payment_held?
+      locker_payments.held.where(hold_reason: RENTER_PAID_HOLD_REASONS, reversed_at: nil).exists?
+    end
 
     # Staff assigned this rental active: ONE of its held payments (the oldest that this can cure) is now the
     # applied payment. Any other held payment stays held on purpose: a second charge for the same rental is a
@@ -38,8 +41,10 @@ class LockerRental
     # Returns the number of payments applied (0 or 1).
     def settle_held_payments!(by: nil)
       # Oldest first; one lost to a concurrent refund/dismiss (mark_applied! is a conditional UPDATE) is skipped
-      # and the next curable one is tried. At most one is ever applied.
-      locker_payments.held.where(hold_reason: SETTLEABLE_HOLD_REASONS).order(:paid_at, :id).each do |payment|
+      # and the next curable one is tried. At most one is ever applied. One Shopify has voided paid nothing and is never
+      # applied.
+      curable = locker_payments.held.where(hold_reason: SETTLEABLE_HOLD_REASONS, reversed_at: nil)
+      curable.order(:paid_at, :id).each do |payment|
         return 1 if payment.mark_applied!(by: by)
       end
       0

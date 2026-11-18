@@ -35,12 +35,22 @@ class ShopOrderApplier
     # amount = the locker line only (nil when it cannot be told); order_total = the whole order. A malformed
     # or out-of-range figure is stored as nil and never fails the order; record_payment reports it (ids only)
     # after its commit, and only when the payment row is really new, so a replayed delivery does not report it again.
+    # A new cash payment of an order whose voided cancellation was applied first (it found no payment to reverse then)
+    # is reversed now, the way the cancellation would have (LockerCancellationHandler#reverse).
     def record_payment(rental)
       problems = []
       amounts = money(rental, problems)
-      rental.record_payment(shopify_order_id: plan.id, paid_at: plan.event.paid_at, **amounts,
-                            currency: hook["currency"].presence&.to_s&.first(8), malformed_amounts: problems,
-                            draft_gid: paid_draft_gid)
+      payment = rental.record_payment(shopify_order_id: plan.id, paid_at: plan.event.paid_at, **amounts,
+                                      currency: hook["currency"].presence&.to_s&.first(8), malformed_amounts: problems,
+                                      draft_gid: paid_draft_gid)
+      reverse_if_voided_first(payment)
+    end
+
+    def reverse_if_voided_first(payment)
+      return unless payment && plan.event.cash
+      return unless ProcessedOrder.voided_cancellation_applied?(provider: PROVIDER, order_id: plan.id)
+
+      LockerCancellationHandler.new(applier, plan).reverse(payment)
     end
 
     # The draft order the order was paid through, when the payload names it (draft_order_id); nil otherwise.
