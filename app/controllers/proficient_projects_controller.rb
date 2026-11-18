@@ -309,6 +309,8 @@ class ProficientProjectsController < DevelopmentProgramsController
   rescue Photo::Refused => e
     @photo_refusal = "#{I18n.t('errors.shop.projects.photos_refused_on_create')} #{e.message}"
     :refused
+  rescue ActiveRecord::RecordInvalid => e
+    refuse_training_requirement(e.record)
   end
 
   def create_training_requirements
@@ -336,6 +338,15 @@ class ProficientProjectsController < DevelopmentProgramsController
   rescue Photo::Refused => e
     @photo_refusal = "#{I18n.t('errors.shop.projects.photos_refused_on_update')} #{e.message}"
     :refused
+  rescue ActiveRecord::RecordInvalid => e
+    refuse_training_requirement(e.record)
+  end
+
+  # A training requirement the form could not have sent (a level it does not offer) rolls the whole save back;
+  # its errors are shown with the project's.
+  def refuse_training_requirement(requirement)
+    @proficient_project.errors.merge!(requirement.errors)
+    :invalid
   end
 
   def create_files

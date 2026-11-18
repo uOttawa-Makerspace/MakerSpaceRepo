@@ -42,6 +42,9 @@ fr:
         shortcut_name: Lien abrégé
       proficient_project:
         title: Titre
+        level: Niveau
+      training_requirement:
+        level: Niveau
       repository:
         title: Titre
         password: Mot de passe

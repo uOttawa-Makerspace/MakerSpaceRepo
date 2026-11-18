@@ -257,6 +257,12 @@ fr:
             title:
               blank: "Un titre est requis."
               taken: "Ce titre existe déjà"
+            level:
+              inclusion: "doit être l'un des niveaux proposés par le formulaire"
+        training_requirement:
+          attributes:
+            level:
+              inclusion: "doit être l'un des niveaux proposés par le formulaire"
         photo:
           attributes:
             image:

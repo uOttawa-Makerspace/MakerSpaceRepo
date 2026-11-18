@@ -34,6 +34,8 @@ class ProficientProject < ApplicationRecord
   before_validation :capitalize_title, if: :will_save_change_to_title?
   validates :title, presence: true
   validates :title, uniqueness: { case_sensitive: false }, if: :will_save_change_to_title?
+  # The levels the project form offers; a project saved without a level keeps none.
+  validates :level, inclusion: { in: TrainingSession.return_levels }, allow_nil: true
 
   # The English title and description stay in title / description; title_fr / description_fr are
   # optional, and localized_title / localized_description fall back to English when the French is blank.
@@ -64,9 +66,9 @@ class ProficientProject < ApplicationRecord
     end
   end
 
-  # link a training to a project
+  # Links a training to the project. Raises ActiveRecord::RecordInvalid for a level the form does not offer.
   def create_training_requirements(training_requirements_id, training_requirements_level)
-    training_requirements.create(training: Training.find(training_requirements_id), level: training_requirements_level)
+    training_requirements.create!(training: Training.find(training_requirements_id), level: training_requirements_level)
   end
 
   # Make the project's requirements match the submitted (training, level) pairs:

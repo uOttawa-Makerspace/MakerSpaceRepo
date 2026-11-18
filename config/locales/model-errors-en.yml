@@ -257,6 +257,12 @@ en:
             title:
               blank: "A title is required."
               taken: "Title already exists"
+            level:
+              inclusion: "must be one of the levels the form offers"
+        training_requirement:
+          attributes:
+            level:
+              inclusion: "must be one of the levels the form offers"
         photo:
           attributes:
             image:
