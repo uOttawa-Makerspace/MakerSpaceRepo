@@ -6,10 +6,9 @@ class OrdersController < DevelopmentProgramsController
   before_action :check_permission, only: :destroy
 
   def index
-    completed_status = OrderStatus.find_by(name: "Completed")
     # Listed orders show their stored subtotal (Order#subtotal of a completed order): no per-row
     # pricing. Status, items and projects are loaded with the page.
-    user_orders_scope = current_user.orders.where(order_status: completed_status)
+    user_orders_scope = current_user.orders.completed
                                     .includes(:order_status, order_items: :proficient_project)
                                     .order(created_at: :desc)
     
@@ -80,7 +79,6 @@ class OrdersController < DevelopmentProgramsController
     when :completed, :already_completed then nil
     when :invalid_items then t_shop(:cart_item_unavailable)
     when :empty then t_shop(:cart_empty)
-    when :not_open then t_shop(:checkout_cart_closed)
     else checkout_not_saved_message(order) # :invalid
     end
   end

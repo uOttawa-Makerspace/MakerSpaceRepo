@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1002,11 +1002,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_110000) do
   create_table "orders", id: :serial, force: :cascade do |t|
     t.datetime "created_at", precision: nil, null: false
     t.integer "order_status_id"
+    t.string "status", default: "in_progress", null: false
     t.decimal "subtotal", precision: 12, scale: 3
     t.decimal "total", precision: 12, scale: 3
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
     t.index ["user_id"], name: "index_orders_on_user_id"
+    t.check_constraint "status::text = ANY (ARRAY['in_progress'::character varying, 'completed'::character varying]::text[])", name: "orders_status_check"
   end
 
   create_table "payment_checkout_backfills", primary_key: "payment_checkout_id", id: :bigint, default: nil, force: :cascade do |t|

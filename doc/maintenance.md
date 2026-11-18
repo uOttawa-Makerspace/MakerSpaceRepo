@@ -180,6 +180,21 @@ The release that adds `sub_space_bookings.booking_status_id` copies each booking
 
 The `booking_status_reconciliations` table the migration created stays; the app never writes or deletes its rows. Rolling the migration back refuses while that table has rows (export the table, for example with `COPY ... TO`, and clear it first); with no rows it drops the new column and the record table. The old status table is untouched.
 
+### Deploy step: shop order status column
+
+The release that adds `orders.status` (migration `20261118120000`) copies each shop order's status from its `order_statuses` row into the new string column (`in_progress` or `completed`, NOT NULL, default `in_progress`, check `orders_status_check`). Nothing is moved: `orders.order_status_id`, its foreign key and the `order_statuses` table stay, and the app keeps writing `order_status_id` next to `status`, so rolling the code back to the previous release still reads the right status. The same release adds the record table `archive.order_status_settlements` (migration `20261118120100`; not in `db/schema.rb`, which lists only the public schema). `web` runs the migrations on boot.
+
+Code from before the release writes only `order_status_id`. That happens in the old `web` container until compose replaces it, and again whenever the code is rolled back while the column is in place: a checkout then leaves `status` at `in_progress`. The app treats an order as completed when either column says so, so such an order is never served as an open cart or charged twice, but `status` stays stale until it is settled.
+
+1. Before merging, read only on production: `Order.left_joins(:order_status).group("order_statuses.name").count` must list only "In progress" and "Completed" (the 2026-11-14 backup: 35 and 185, no order without a status). Otherwise the migration stops, changing nothing, and names the other statuses with their counts; settle those orders with the maintainers first.
+2. Deploy as usual.
+3. After the deploy, run the read-only check: `docker compose -f docker-compose.production.yml exec web bin/rails orders:status_check`. It prints "no shop order has an order_status_id that disagrees with its status", or lists each order that disagrees and exits non-zero, changing nothing.
+4. If it lists orders, and the owner approves, run `docker compose -f docker-compose.production.yml exec web bin/rails "orders:status_check[apply]"`. It settles towards completed only: each listed order that either column says is completed gets `status` `completed` and the "Completed" `order_statuses` row, after its id, old `status`, old `order_status_id` and the time are recorded in `archive.order_status_settlements`, in one transaction; it prints each change. It never reopens an order. Any other mismatch (an order in progress with no `order_statuses` row) is left as it is and still listed; settle it by hand with the maintainers. Running it again changes nothing more.
+
+**After a code rollback, and after redeploying this release on top of one:** repeat steps 3 and 4 (check, then apply when the owner approves). To undo a settlement, set each order's `status` and `order_status_id` back to `previous_status` and `previous_order_status_id` from `archive.order_status_settlements`.
+
+Rolling back the migrations: `20261118120100` drops the record table only while it is empty, and otherwise stops, changing nothing (export the rows first). `20261118120000` drops only the new column and its check; it refuses, changing nothing, while any order's `status` differs from its `order_statuses` row.
+
 ### Repeat rules stored in Toronto time
 
 From this release the calendars write the start of a repeat rule (`events.recurrence_rule`, `staff_unavailabilities.recurrence_rule`) as Toronto wall-clock time (`DTSTART;TZID=America/Toronto:20270310T100000`) instead of a UTC stamp (`DTSTART:20270310T150000Z`). The app reads both forms the same way. Older releases cannot read the Toronto form, so rolling the code back past this release after rules have been saved needs those rules turned back into the UTC form first.

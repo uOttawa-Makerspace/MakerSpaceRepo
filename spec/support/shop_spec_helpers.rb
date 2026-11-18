@@ -139,10 +139,6 @@ module ShopSpecHelpers
     CcMoney.create!(user: user, cc: amount)
   end
 
-  def order_status!(name)
-    OrderStatus.find_by!(name: name)
-  end
-
   # An in-progress order owned by `user` holding one item per cc value.
   def cart_for(user, *ccs, quantity: 1)
     order = Order.create!(user: user)

@@ -200,7 +200,6 @@ fr:
       checkout_busy: "La boutique est occupée en ce moment. Rien n'a été débité. Veuillez réessayer dans un instant."
       checkout_item_removed: "Un article de votre panier a été retiré pendant le paiement. Rien n'a été débité. Vérifiez votre panier et réessayez."
       checkout_not_saved: "Votre commande n'a pas pu être enregistrée; rien n'a été débité."
-      checkout_cart_closed: "Ce panier a déjà été payé ou ne peut plus être modifié. Rien n'a été débité. Consultez vos commandes ou commencez un nouveau panier."
       cart_closed: "Ce panier vient d'être payé; il ne peut plus être modifié."
       cart_busy: "Votre panier est en cours de modification ailleurs; veuillez réessayer."
       item_already_ordered: "Vous avez déjà commandé cet article"
