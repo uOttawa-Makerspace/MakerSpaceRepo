@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_230200) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1260,7 +1260,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_230200) do
     t.index ["user_id"], name: "index_project_proposals_on_user_id"
     t.index ["year", "season"], name: "index_project_proposals_on_year_and_season"
     t.check_constraint "approved = ANY (ARRAY[0, 1])", name: "project_proposals_approved_check"
-    t.check_constraint "project_type::text = ANY (ARRAY['General'::character varying, 'Spécifique au client / Client Specific'::character varying, 'N/A | S/O'::character varying, 'Client Specific'::character varying]::text[])", name: "project_proposals_project_type_check"
+    t.check_constraint "project_type::text = ANY (ARRAY['General'::character varying, 'Spécifique au client / Client Specific'::character varying, 'N/A | S/O'::character varying]::text[])", name: "project_proposals_project_type_check"
     t.check_constraint "season = ANY (ARRAY[0, 1, 2])", name: "project_proposals_season_check"
   end
 
