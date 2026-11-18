@@ -174,4 +174,25 @@ RSpec.describe ProjectProposal, type: :model do
       end
     end
   end
+
+  describe "project_type values" do
+    # The values the database check on project_proposals.project_type allows.
+    it "accepts every value the database allows, legacy ones included, and none" do
+      ["General", "Spécifique au client / Client Specific", "N/A | S/O", "Client Specific", nil].each do |value|
+        record = build(:project_proposal, project_type: value)
+        record.valid?
+        expect(record.errors[:project_type]).to be_empty, "expected #{value.inspect} to be accepted"
+      end
+    end
+
+    it "refuses any other value with a message in English and French" do
+      record = build(:project_proposal, project_type: "Other")
+      expect(record).not_to be_valid
+      expect(record.errors.full_messages_for(:project_type)).to eq(["Project type must be one of the project types the form offers"])
+      I18n.with_locale(:fr) do
+        record.valid?
+        expect(record.errors.full_messages_for(:project_type)).to eq(["Type de projet doit être l'un des types de projet proposés par le formulaire"])
+      end
+    end
+  end
 end

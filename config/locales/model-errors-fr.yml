@@ -8,6 +8,8 @@ fr:
           attributes:
             base:
               semester_incomplete: "Choisissez à la fois une saison et une année, ou aucune des deux."
+            project_type:
+              inclusion: "doit être l'un des types de projet proposés par le formulaire"
         proficient_project_session:
           holds_certification: "Cette séance détient une certification et ne peut donc pas être supprimée."
         key_request:

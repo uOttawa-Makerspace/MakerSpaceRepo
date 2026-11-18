@@ -42,6 +42,11 @@ class ProjectProposal < ApplicationRecord
   enum :approved, { not_approved: 0, approved: 1 }, scopes: false
   enum :season, { fall: 0, summer: 1, winter: 2 }
 
+  # The types the form offers, and 'Client Specific', which older proposals hold. A proposal sent without a type
+  # keeps none.
+  PROJECT_TYPES = ["General", "Spécifique au client / Client Specific", "N/A | S/O", "Client Specific"].freeze
+  validates :project_type, inclusion: { in: PROJECT_TYPES }, allow_nil: true
+
   scope :approved, -> { where(approved: :approved) }
   scope :not_approved, -> { where(approved: :not_approved) }
   scope :for_year, ->(year) { where(year:) }

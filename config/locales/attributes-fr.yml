@@ -45,6 +45,8 @@ fr:
         level: Niveau
       training_requirement:
         level: Niveau
+      project_proposal:
+        project_type: Type de projet
       repository:
         title: Titre
         password: Mot de passe
