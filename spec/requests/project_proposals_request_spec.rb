@@ -757,12 +757,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
 
   describe "PATCH update" do
     it "refuses a project type the form does not offer with a message and keeps the stored one" do
-      pending.update_column(:project_type, "Client Specific")
+      pending.update_column(:project_type, "N/A | S/O")
       content_login!(owner)
       patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed", project_type: "Other" } }
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to include("Project type must be one of the project types the form offers")
-      expect(pending.reload).to have_attributes(title: "Pending One", project_type: "Client Specific")
+      expect(pending.reload).to have_attributes(title: "Pending One", project_type: "N/A | S/O")
     end
 
     it "refuses an edit whose form photos field has an unreadable image, and saves nothing" do

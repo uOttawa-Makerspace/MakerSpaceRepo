@@ -177,12 +177,16 @@ RSpec.describe ProjectProposal, type: :model do
 
   describe "project_type values" do
     # The values the database check on project_proposals.project_type allows.
-    it "accepts every value the database allows, legacy ones included, and none" do
-      ["General", "Spécifique au client / Client Specific", "N/A | S/O", "Client Specific", nil].each do |value|
+    it "accepts every value the database allows, and none" do
+      ["General", "Spécifique au client / Client Specific", "N/A | S/O", nil].each do |value|
         record = build(:project_proposal, project_type: value)
         record.valid?
         expect(record.errors[:project_type]).to be_empty, "expected #{value.inspect} to be accepted"
       end
+    end
+
+    it "refuses the English-only Client Specific label, which the check no longer allows" do
+      expect(build(:project_proposal, project_type: "Client Specific")).not_to be_valid
     end
 
     it "refuses any other value with a message in English and French" do
