@@ -47,6 +47,7 @@ fr:
         level: Niveau
       project_proposal:
         project_type: Type de projet
+        client_type: Type de client
       volunteer_task_join:
         user_type: Type d'utilisateur
       repository:

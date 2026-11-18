@@ -199,4 +199,25 @@ RSpec.describe ProjectProposal, type: :model do
       end
     end
   end
+
+  describe "client_type values" do
+    # The values the form offers, which the database check on project_proposals.client_type allows.
+    it "accepts every client type the form offers, and none" do
+      ["Organization / Organisation", "Individual / Individuel", nil].each do |value|
+        record = build(:project_proposal, client_type: value)
+        record.valid?
+        expect(record.errors[:client_type]).to be_empty, "expected #{value.inspect} to be accepted"
+      end
+    end
+
+    it "refuses any other value with a message in English and French" do
+      record = build(:project_proposal, client_type: "individual")
+      expect(record).not_to be_valid
+      expect(record.errors.full_messages_for(:client_type)).to eq(["Client type must be one of the client types the form offers"])
+      I18n.with_locale(:fr) do
+        record.valid?
+        expect(record.errors.full_messages_for(:client_type)).to eq(["Type de client doit être l'un des types de client proposés par le formulaire"])
+      end
+    end
+  end
 end

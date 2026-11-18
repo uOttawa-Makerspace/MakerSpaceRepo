@@ -10,7 +10,7 @@ FactoryBot.define do
     email { Faker::Internet.email }
     client { Faker::Name.name }
     area { "{}" }
-    client_type { "individual" }
+    client_type { "Individual / Individuel" }
     client_interest { "Low" }
     client_background { "None" }
     supervisor_background { "None" }
