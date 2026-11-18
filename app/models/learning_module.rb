@@ -1,6 +1,7 @@
 class LearningModule < ApplicationRecord
   include Filterable
   include SniffedUploadValidation
+  include Translatable
   belongs_to :training, optional: true
 
   # these are conflicting with models with the same name, remove those first
@@ -90,6 +91,10 @@ class LearningModule < ApplicationRecord
   SCORM_STALL_AFTER = 15.minutes
 
   has_many :learning_module_tracks, dependent: :destroy
+
+  # The English title and description stay in title / description; title_fr / description_fr are
+  # optional, and localized_title / localized_description fall back to English when the French is blank.
+  translates :title, :description, prefix: 'localized_', bare_en: true
 
   validates :title, presence: true
   validate :uniqueness
@@ -207,13 +212,12 @@ class LearningModule < ApplicationRecord
       joins(:training).where(trainings: { name: value })
     elsif attribute == 'search'
       sanitized = sanitize_sql_like(value)
+      # Matches the English or the French title and description.
       where(
-        'LOWER(title) LIKE LOWER(?) OR
-        LOWER(level) LIKE LOWER(?) OR
-        LOWER(description) LIKE LOWER(?)',
-        "%#{sanitized}%",
-        "%#{sanitized}%",
-        "%#{sanitized}%"
+        'LOWER(title) LIKE LOWER(:term) OR LOWER(title_fr) LIKE LOWER(:term) OR
+        LOWER(level) LIKE LOWER(:term) OR
+        LOWER(description) LIKE LOWER(:term) OR LOWER(description_fr) LIKE LOWER(:term)',
+        term: "%#{sanitized}%"
       )
     else
       self

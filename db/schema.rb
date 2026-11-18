@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_220100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -769,6 +769,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_210000) do
   create_table "learning_modules", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "description"
+    t.text "description_fr"
     t.string "level", default: "Beginner"
     t.integer "order"
     t.string "scorm_entry_point"
@@ -777,6 +778,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_210000) do
     t.string "shortcut_name"
     t.string "subskill"
     t.string "title"
+    t.string "title_fr"
     t.integer "training_id"
     t.datetime "updated_at", null: false
     t.datetime "scorm_status_changed_at"
@@ -1178,11 +1180,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_210000) do
     t.integer "cc", default: 0
     t.datetime "created_at", precision: nil, null: false
     t.text "description"
+    t.text "description_fr"
     t.bigint "drop_off_location_id"
     t.boolean "has_project_kit"
     t.boolean "is_virtual", default: false
     t.string "level", default: "Beginner"
     t.string "title"
+    t.string "title_fr"
     t.integer "training_id"
     t.datetime "updated_at", precision: nil, null: false
     t.index ["drop_off_location_id"], name: "index_proficient_projects_on_drop_off_location_id"

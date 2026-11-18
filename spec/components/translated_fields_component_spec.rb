@@ -55,6 +55,34 @@ RSpec.describe TranslatedFieldsComponent, type: :component do
     expect(page).to have_no_css("trix-editor[required], trix-editor[placeholder]")
   end
 
+  it "gives the English field and its label an id of the form's own, leaving the French field the builder's" do
+    render_fields(id: "option_title")
+
+    expect(page).to have_css("label[for=option_title]", text: "Name")
+    expect(page).to have_css("input#option_title[name='job_option[name]']")
+    expect(page).to have_css("input#job_option_name_fr[name='job_option[name_fr]']")
+  end
+
+  it "names a rich text editor with an id of the form's own by its label" do
+    render_fields(field: :trix_editor, id: "option_editor")
+
+    expect(page).to have_css("trix-editor#option_editor[aria-labelledby='job_option_name_label']")
+    expect(page).to have_css("label#job_option_name_label[for=option_editor]")
+  end
+
+  it "wraps only the English label in the required marker when asked" do
+    render_fields(marked_required: true)
+
+    expect(page).to have_css(".required > label", count: 1, text: "Name")
+    expect(page).to have_css("label", text: "Name in French (optional)")
+  end
+
+  it "renders no required marker by default" do
+    render_fields
+
+    expect(page).to have_no_css(".required")
+  end
+
   it "refuses an unknown kind of field" do
     build = -> { described_class.new(form: nil, attribute: :name, label: "Name", field: :select) }
     expect(&build).to raise_error(ArgumentError)

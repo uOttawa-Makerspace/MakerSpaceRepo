@@ -4,7 +4,7 @@
         <h4 class="btn disabled pp-status-button"><%= @order_item.status %></h4>
     </div>
 <% end %>
-<h1 class="text-center mb-3"><%= @proficient_project.title %></h1>
+<h1 class="text-center mb-3"><%= @proficient_project.localized_title %></h1>
 <div class="row row-cols-auto justify-content-around mb-3">
     <% training = @proficient_project.training %>
     <% if training.present? %>
@@ -63,7 +63,7 @@
         <div class="row">
             <div class="col-lg-12">
                 <div class="jumbotron card bg-body-tertiary text-center text-wrap">
-                    <%= sanitize @proficient_project.description %>
+                    <%= sanitize @proficient_project.localized_description %>
                 </div>
                 <div id="show-photo">
                     <% if @photos.present? && @photos.first %>
@@ -110,7 +110,7 @@
 <% if @valid_urls.present? %>
     <div class="col-lg-12">
         <% @valid_urls.each do |url| %>
-            <iframe width="100%" height="600px" title="<%= t('common.names.wiki_resource_frame', title: @proficient_project.title) %>" src="<%= url %>" loading="lazy"></iframe>
+            <iframe width="100%" height="600px" title="<%= t('common.names.wiki_resource_frame', title: @proficient_project.localized_title) %>" src="<%= url %>" loading="lazy"></iframe>
         <% end %>
     </div>
 <% end %>
@@ -156,7 +156,7 @@
                 </a>
                 <div>
                     <a href="<%= proficient_project_path(project_required.id) %>">
-                        <h6 class="pt-3 fw-bold text-center"><strong><%= project_required.title %></strong></h6></a>
+                        <h6 class="pt-3 fw-bold text-center"><strong><%= project_required.localized_title %></strong></h6></a>
                     <p><%= project_required.level %></p>
                 </div>
             </div>
@@ -181,7 +181,7 @@
                 </a>
                 <div>
                     <a href="<%= proficient_project_path(inverse_required_project.id) %>">
-                        <h6 class="pt-3 fw-bold text-center"><strong><%= inverse_required_project.title %></strong></h6>
+                        <h6 class="pt-3 fw-bold text-center"><strong><%= inverse_required_project.localized_title %></strong></h6>
                     </a>
                     <p><%= inverse_required_project.level %></p>
                 </div>

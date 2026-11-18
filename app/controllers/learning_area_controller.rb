@@ -308,7 +308,9 @@ class LearningAreaController < DevelopmentProgramsController
   def learning_module_params
     params.require(:learning_module).permit(
       :title,
+      :title_fr,
       :description,
+      :description_fr,
       :shortcut_name,
       :training_id,
       :level,

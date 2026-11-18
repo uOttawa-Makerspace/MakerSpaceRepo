@@ -380,6 +380,10 @@ On the 2026-11-14 backup it records 233 deposits (largest 20.00) and 4 tiers (la
 
 Reversible: rolling back puts the old types back and drops the two record tables. Every value fits the old type exactly, so each row keeps the value it holds. It stops, changing nothing, when a value written since does not fit the old type (a deposit of 1000.00 or more, a tier price of 1000000.00 or more), naming the count. Roll it back before `20261116200000`, whose rollback drops the archive schema.
 
+Migration `20261117220000` adds the nullable columns `learning_modules.title_fr` and `description_fr` (no default, no backfill, no row changed). French pages show the English module text until an admin enters a French one on the module form. Rolling back refuses while any module has a non-blank French value, naming the count.
+
+Migration `20261117220100` adds the nullable columns `proficient_projects.title_fr` and `description_fr` (no default, no backfill, no row changed). French pages and the mails of members who saved French show the English project text until an admin enters a French one on the project form; staff pages and reports keep the English title. Rolling back refuses while any project has a non-blank French value, naming the count.
+
 ### Deploy step: Shopify cancelled-order webhook
 
 The release that adds `POST /custom_webhooks/orders_cancelled` needs one manual step after the deploy: in the Shopify admin (Settings, Notifications, Webhooks), create a webhook for the event **Order cancellation** (topic `orders/cancelled`), format JSON, with the URL `https://makerepo.com/custom_webhooks/orders_cancelled` on the production store and `https://staging.makerepo.com/custom_webhooks/orders_cancelled` on the staging one, next to the existing `orders/paid` and `orders/fulfilled` webhooks. It is signed with the same webhook secret, so no credential changes. Until it is registered the endpoint simply receives nothing.
