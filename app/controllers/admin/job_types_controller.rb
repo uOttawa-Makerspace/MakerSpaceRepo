@@ -34,6 +34,7 @@ class Admin::JobTypesController < AdminAreaController
     params.require(:job_type).permit(
       :name,
       :name_fr,
+      :description,
       :comments,
       :comments_fr,
       :service_fee,

@@ -224,6 +224,14 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
       expect(job_type.reload).to have_attributes(name: "3D Print", name_fr: "Impression 3D")
     end
 
+    it "saves the job type description typed on the form" do
+      post admin_job_types_path, params: { job_type: { name: "Laser Engrave", description: "Engrave wood", service_fee: 3 } }
+      expect(JobType.find_by!(name: "Laser Engrave").description).to eq("Engrave wood")
+
+      patch admin_job_type_path(job_type), params: { job_type: { description: "Print any file" } }
+      expect(job_type.reload.description).to eq("Print any file")
+    end
+
     it "saves the English and French service group texts" do
       post admin_job_service_groups_path, params: { job_service_group: {
         name: "Colours", name_fr: "Couleurs", description: "Pick one", description_fr: "Choisissez-en une",
