@@ -16,8 +16,8 @@ class Key < ApplicationRecord
 
   enum :status,
        %i[unknown inventory held lost broken unrecoverable],
-       prefix: true
-  enum :key_type, %i[regular sub_master keycard], prefix: true
+       prefix: true, validate: { allow_nil: true }
+  enum :key_type, %i[regular sub_master keycard], prefix: true, validate: { allow_nil: true }
 
   validates :user,
             presence: true,

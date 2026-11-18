@@ -517,6 +517,14 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(ProjectProposal.find_by(title: "New Idea").approved).to be_nil
     end
 
+    it "refuses a season outside the list from an admin with a message and creates nothing" do
+      content_sign_in_as(:admin)
+      expect { post project_proposals_path, params: proposal_params(season: "spring", year: 2024) }
+        .not_to change(ProjectProposal, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Season Selection is not valid.")
+    end
+
     it "only admins can set season and year" do
       post project_proposals_path, params: proposal_params(season: "fall", year: 2024)
       expect(ProjectProposal.find_by(title: "New Idea").attributes.values_at("season", "year")).to eq([nil, nil])
