@@ -53,38 +53,56 @@ describe("quote modal total", () => {
   const product = (qty, price) =>
     `<div id="quote-modal"><div class="card"><input class="service-qty" value="${qty}">` +
     `<input class="service-price" value="${price}"></div><span id="quote-total-value"></span></div>`;
+  // Each amount rounded half away from zero to the cent, as the saved quote
+  // rounds it; a float sum rounded by toFixed would show 2.67, 1.00, 78.70 and
+  // 21.97 for the first four.
   const cases = [
-    ["2.675", single("2.675"), 2.675],
-    ["1.005", single("1.005"), 1.005],
-    ["1.5 x 1.785", product("1.5", "1.785"), 1.5 * 1.785],
-    ["0", single("0"), 0],
-    ["-3.335", single("-3.335"), -3.335],
-    ["1234.5", single("1234.5"), 1234.5],
-    ["1e400", single("1e400"), Infinity],
+    ["2.675", single("2.675"), "2.68"],
+    ["1.005", single("1.005"), "1.01"],
+    ["148.5 x 0.53", product("148.5", "0.53"), "78.71"],
+    ["146.5 x 0.15", product("146.5", "0.15"), "21.98"],
+    ["1.5 x 1.785 (the price saved as 1.79)", product("1.5", "1.785"), "2.69"],
+    ["0", single("0"), "0.00"],
+    ["-3.335", single("-3.335"), "-3.34"],
+    ["1234.5", single("1234.5"), "1234.50"],
+    ["1e400", single("1e400"), "Infinity"],
   ];
 
   it.each(cases)(
-    "rounds %s like toFixed on an English page",
-    async (_name, body, value) => {
-      expect((await openModal("en", body)).textContent).toBe(value.toFixed(2));
+    "rounds %s to the cent on an English page",
+    async (_name, body, text) => {
+      expect((await openModal("en", body)).textContent).toBe(text);
     },
   );
 
   it.each(cases)(
-    "rounds %s like toFixed on a French page, with a comma",
-    async (_name, body, value) => {
+    "rounds %s to the cent on a French page, with a comma",
+    async (_name, body, text) => {
       expect((await openModal("fr", body)).textContent).toBe(
-        value.toFixed(2).replace(".", ","),
+        text.replace(".", ","),
       );
     },
   );
 
-  it("keeps the rounding of a half cent the same in both languages", async () => {
-    expect((await openModal("en", single("2.675"))).textContent).toBe("2.67");
-    expect((await openModal("fr", single("1.005"))).textContent).toBe("1,00");
-    expect((await openModal("fr", single("1234.5"))).textContent).toBe(
-      "1234,50",
-    );
+  it("adds a half-cent parts fee to cents exactly, like the saved total", async () => {
+    const body =
+      `<div id="quote-modal"><div class="card"><input class="base-fee" value="10.1">` +
+      `<input class="service-qty" value="146.5"><input class="service-price" value="0.15">` +
+      `<input class="option-price" value="0.1"><input class="option-price" value="0.2"></div>` +
+      `<div class="line-item"><input class="line-item-price" value="4.35"></div>` +
+      `<span id="quote-total-value"></span></div>`;
+    expect((await openModal("en", body)).textContent).toBe("36.73");
+  });
+
+  it("writes a typed amount back to the cent, half up, when the field loses focus", async () => {
+    await openModal("en");
+    const price = document.querySelector(".line-item-price");
+    price.value = "1.005";
+    price.dispatchEvent(new Event("blur"));
+    expect(price.value).toBe("1.01");
+    price.value = "";
+    price.dispatchEvent(new Event("blur"));
+    expect(price.value).toBe("");
   });
 
   it("recomputes the total in French as a price is typed", async () => {
