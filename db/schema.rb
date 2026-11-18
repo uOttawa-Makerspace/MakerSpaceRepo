@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1554,6 +1554,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index ["user_id"], name: "index_staff_unavailabilities_on_user_id"
+  end
+
+  create_table "sub_space_booking_status_settlements", force: :cascade do |t|
+    t.string "new_status", null: false
+    t.string "old_status", null: false
+    t.datetime "settled_at", null: false
+    t.bigint "sub_space_booking_id", null: false
+    t.index ["sub_space_booking_id"], name: "index_status_settlements_on_sub_space_booking_id"
   end
 
   create_table "sub_space_booking_statuses", force: :cascade do |t|
