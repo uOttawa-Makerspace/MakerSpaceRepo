@@ -251,6 +251,42 @@ RSpec.describe "Shopify order routing", type: :request do
       expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
     end
 
+    it "a cancellation applied before its cash delivery is retried, and reverses the payment once that is applied" do
+      signed_orders_fulfilled(locker_order(financial_status: "pending")) # stored, its job not run yet
+      fulfilled = ProcessedOrder.find_by!(provider_ref: "7001/fulfilled")
+      deliver("orders/cancelled", cancelled_order)
+      cancellation = ProcessedOrder.find_by!(provider_ref: "7001/cancelled")
+      expect(cancellation).to have_attributes(status: "received", attempts: 1,
+                                              last_error: start_with("ShopOrderApplier::CashPaymentNotApplied"))
+      expect([LockerPayment.count, PaymentLedgerEntry.reversal.count]).to eq([0, 0])
+
+      perform_enqueued_jobs(only: ApplicationMailer.delivery_job) do
+        ShopOrderApplier.new(fulfilled).call
+        ShopOrderApplier.new(cancellation.reload).call
+      end
+      expect(cancellation.reload.status).to eq("applied")
+      expect(rental.reload).to be_await_payment
+      expect(LockerPayment.sole.reversed_at).to eq(now)
+      expect(PaymentLedgerEntry.reversal.count).to eq(1)
+      expect(staff_notices.size).to eq(1)
+    end
+
+    it "a cash delivery that recorded no payment (unknown rental): its cancellation is recorded only" do
+      unknown = locker_order(financial_status: "pending", metafields: [field("locker_db_reference", 999_999)])
+      deliver("orders/fulfilled", unknown)
+      @reports.clear
+      deliver("orders/cancelled", unknown.merge(financial_status: "voided"))
+      expect(stored_rows.last).to eq(row("7001/cancelled", topic: "orders/cancelled"))
+      expect([LockerPayment.count, PaymentLedgerEntry.count, ActionMailer::Base.deliveries, @reports]).to eq([0, 0, [], []])
+    end
+
+    it "a cancellation applied after its cash delivery reverses at once" do
+      paid_in_cash
+      deliver("orders/cancelled", cancelled_order)
+      expect(ProcessedOrder.find_by!(provider_ref: "7001/cancelled")).to have_attributes(status: "applied", attempts: 1)
+      expect(PaymentLedgerEntry.reversal.count).to eq(1)
+    end
+
     it "a replayed cancellation reverses once and mails once" do
       paid_in_cash
       deliver("orders/cancelled", cancelled_order)

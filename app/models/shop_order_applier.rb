@@ -30,6 +30,9 @@ class ShopOrderApplier
   class LockerReversalKept < StandardError; end
   # A cash locker order cancelled while Shopify did not void its payment: nothing is reversed, staff reconcile it.
   class LockerCashOrderNotVoided < StandardError; end
+  # Raised to retry a cancelled cash locker order whose cash delivery (orders/fulfilled) is stored but not applied yet:
+  # its payment is not recorded, so there is nothing to reverse until it is.
+  class CashPaymentNotApplied < StandardError; end
 
   PROVIDER = "shopify"
 

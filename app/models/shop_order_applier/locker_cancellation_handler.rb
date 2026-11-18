@@ -11,24 +11,30 @@ class ShopOrderApplier
   # Only cash payments are reversed: the cancellation of an order paid by card, or of one with no locker payment, is
   # recorded only (refunds stay with staff). A cash order cancelled without its payment voided is refused for staff to
   # reconcile. The payment is found by the order id, so Shopify is never asked, and a replayed cancellation finds the
-  # payment reversed and does nothing more.
+  # payment reversed and does nothing more. A cancellation that arrives while the order's cash delivery is stored but not
+  # applied yet raises CashPaymentNotApplied, so it is retried like any failed attempt (ApplyProcessedOrderJob) and
+  # reverses the payment once that delivery has recorded it.
   class LockerCancellationHandler < Handler
     def self.kind = "locker"
 
     def self.applies_to?(event) = event.cancelled && event.kinds.include?(kind)
 
     def call
+      fulfilled = cash_delivery
+      return unless fulfilled
+      raise CashPaymentNotApplied, "cash delivery of order #{plan.id} is not applied yet" unless fulfilled.applied?
+
       payment = LockerPayment.find_by(shopify_order_id: plan.id)
-      return unless payment && paid_in_cash?
+      return unless payment
 
       hook["financial_status"] == "voided" ? reverse(payment) : refuse_not_voided(payment)
     end
 
     private
 
-    # The order's cash payment delivery (orders/fulfilled) was stored.
-    def paid_in_cash?
-      ProcessedOrder.exists?(provider: PROVIDER, provider_ref: ProcessedOrder.ref_for(plan.id, "orders/fulfilled"))
+    # The order's stored cash payment delivery (orders/fulfilled), or nil when it was paid otherwise.
+    def cash_delivery
+      ProcessedOrder.find_by(provider: PROVIDER, provider_ref: ProcessedOrder.ref_for(plan.id, "orders/fulfilled"))
     end
 
     def reverse(payment)
