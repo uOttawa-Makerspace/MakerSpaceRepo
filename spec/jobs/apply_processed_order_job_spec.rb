@@ -64,9 +64,10 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
   end
 
   # ---------------------------------------------- metafield lookup over real HTTP
-  # Real Shopify orders/paid payloads carry no inline `metafields` and a numeric
+  # Real Shopify orders/paid payloads carry no inline `metafields` and no
   # `draft_order_id`; the controller then asks Shopify (NodeMetafields query) for
-  # the draft order's metafields. Only the HTTP endpoint is stubbed here;
+  # the order's metafields (by its admin_graphql_api_id; a payload that names a
+  # draft_order_id has the draft asked instead). Only the HTTP endpoint is stubbed here;
   # `draft_order_metafields` and the GraphQL client run for real.
   describe "draft order metafield lookup (draft_order_metafields not stubbed)" do
     let!(:pending) { create(:membership, user: user, membership_tier: tier, status: "pending") }
@@ -117,7 +118,7 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
       stub_shopify_graphql("query NodeMetafields", metafields_response(
         { "namespace" => "makerepo", "key" => "locker_db_reference", "value" => pending.id.to_s }
       ))
-      expect { hook(real_payload(draft_order_id: 1)) }.not_to change { Membership.pluck(:id, :status).sort }
+      expect { hook(real_payload(admin_graphql_api_id: "gid://shopify/Order/1")) }.not_to change { Membership.pluck(:id, :status).sort }
     end
   end
 
@@ -130,7 +131,7 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
       { # the locker reference is inline; the membership one needs the Shopify lookup, which cannot run
         id: 820_982_911_946_154_508,
         tags: [membership_tag, LockerRental.draft_order_operating_tag],
-        draft_order_id: 42,
+        admin_graphql_api_id: "gid://shopify/Order/820982911946154508",
         line_items: [{ title: "1 Day Membership", quantity: 3, product_id: cc_product_id }],
         customer: { email: user.email },
         metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }]
@@ -596,7 +597,8 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
 
     describe "the metafield lookup" do
       let(:membership_order) do
-        { tags: [membership_tag], line_items: [{ title: "1 Day Membership", quantity: 1 }], draft_order_id: 99,
+        { tags: [membership_tag], line_items: [{ title: "1 Day Membership", quantity: 1 }],
+          admin_graphql_api_id: "gid://shopify/Order/99",
           customer: { email: user.email } }
       end
 
@@ -717,7 +719,7 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
 
       it "reports one refusal for a locker-only order, not a locker order without a reference" do
         lookup_answers(double(query: graphql_error("ACCESS_DENIED")))
-        hook(id: 7422, tags: [LockerRental.draft_order_operating_tag], draft_order_id: 99, line_items: [{ title: "Locker", quantity: 1 }])
+        hook(id: 7422, tags: [LockerRental.draft_order_operating_tag], admin_graphql_api_id: "gid://shopify/Order/7422", line_items: [{ title: "Locker", quantity: 1 }])
 
         expect(reports.size).to eq(1)
         error, opts = reports.first
@@ -727,7 +729,7 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
 
       it "still reports a locker order that really carries no reference when nothing was refused" do
         lookup_answers(double(query: double(code: 200, body: { "data" => { "node" => nil } })))
-        hook(id: 7423, tags: [LockerRental.draft_order_operating_tag], draft_order_id: 99, line_items: [{ title: "Locker", quantity: 1 }])
+        hook(id: 7423, tags: [LockerRental.draft_order_operating_tag], admin_graphql_api_id: "gid://shopify/Order/7423", line_items: [{ title: "Locker", quantity: 1 }])
 
         expect(reports.map(&:first)).to contain_exactly(an_instance_of(ShopOrderApplier::LockerOrderWithoutReference))
       end

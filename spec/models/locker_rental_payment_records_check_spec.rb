@@ -154,6 +154,42 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     end
   end
 
+  describe "a payment whose order's checkout tag names no checkout record of the rental with a draft" do
+    let(:prefix) { Payments::ShopifyAdapter.checkout_tag_prefix }
+
+    def tagged_order!(order_id, tags, topic: "orders/paid")
+      ProcessedOrder.create!(provider: "shopify", provider_ref: ProcessedOrder.ref_for(order_id, topic), topic: topic,
+                             status: "applied", payload: { "id" => order_id.to_i, "tags" => tags })
+    end
+
+    def own_checkout(rental) = PaymentCheckout.find_by!(reference: rental)
+
+    it "is reported for the tags Shopify sends as a string or an array, and not for the rental's own checkout" do
+      other = paid_rental("50")
+      unrecorded = paid_rental("51").locker_payments.first
+      tagged_order!("51", "#{LockerRental.draft_order_operating_tag}, locker_rental:1, #{prefix}#{own_checkout(other).id}")
+      cash = paid_rental("52").locker_payments.first
+      tagged_order!("52", ["#{prefix}987654321987654321987"], topic: "orders/fulfilled")
+      own = paid_rental("53")
+      tagged_order!("53", " #{prefix}#{own_checkout(own).id} ,other")
+      claim = paid_rental("54").locker_payments.first
+      claim_id = PaymentCheckout.create!(reference: claim.locker_rental, provider: "shopify", status: :void).id
+      tagged_order!("54", "#{prefix}#{claim_id}") # a checkout without a draft: nothing was paid through it
+
+      run
+      expect(reported).to eq("paid_draft_without_checkout" => [unrecorded.id, cash.id, claim.id])
+    end
+
+    it "is not reported for another environment's checkout tag, or tags with no checkout tag, or none" do
+      paid_rental("55").then { tagged_order!("55", "makerepo_checkout_999999, makerepo_other_checkout_999999") }
+      paid_rental("56").then { tagged_order!("56", "#{prefix}x, #{prefix}, x#{prefix}999999") }
+      paid_rental("57").then { tagged_order!("57", nil) }
+      paid_rental("58").then { tagged_order!("58", 7) }
+      paid_rental("59").then { tagged_order!("59", []) }
+      expect(run).to be_empty
+    end
+  end
+
   describe "a stored draft the rental's data does not settle" do
     let(:gid) { "gid://shopify/DraftOrder/30" }
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, gid) } }

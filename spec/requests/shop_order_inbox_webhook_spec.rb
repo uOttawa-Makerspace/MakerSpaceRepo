@@ -51,7 +51,7 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request do
     it "never calls Shopify and applies nothing" do
       pending = create(:membership, user: user, membership_tier: tier, status: "pending")
       expect_any_instance_of(ShopOrderApplier).not_to receive(:draft_order_metafields)
-      signed_orders_paid(membership_order.merge(draft_order_id: 5, customer: { email: user.email }))
+      signed_orders_paid(membership_order.merge(admin_graphql_api_id: "gid://shopify/Order/5", customer: { email: user.email }))
       expect([pending.reload.status, Membership.count, CcMoney.count]).to eq(["pending", 1, 0])
     end
 

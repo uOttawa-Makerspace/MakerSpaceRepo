@@ -57,6 +57,12 @@ class LockerRental
     # The Shopify id of the rental's open checkout's draft; nil when it has none, or only a claim with no draft yet.
     def open_checkout_draft_id = open_checkout&.provider_id
 
+    # The Shopify id of the draft of this rental's checkout record `checkout_id`; nil when the rental has no such
+    # checkout, or only a claim with no draft yet.
+    def checkout_draft_id_of(checkout_id)
+      payment_checkouts.where(provider: PROVIDER, id: checkout_id).pick(:provider_id)
+    end
+
     # Voids open checkouts and, in the same statement, queues the removal of the draft of each one that has a draft
     # (LockerRental::VoidedDraftCleanup): nobody may be asked to pay it any more, but Shopify still holds it.
     VOID_AND_QUEUE_CLEANUP_SQL = <<~SQL.squish
