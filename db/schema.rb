@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_200100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_200200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -377,6 +377,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200100) do
     t.integer "user_id"
     t.index ["training_session_id"], name: "index_exams_on_training_session_id"
     t.index ["user_id"], name: "index_exams_on_user_id"
+    t.check_constraint "status::text = ANY (ARRAY['not started'::character varying, 'incomplete'::character varying, 'passed'::character varying, 'failed'::character varying]::text[])", name: "exams_status_check"
   end
 
   create_table "faqs", force: :cascade do |t|
@@ -770,6 +771,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200100) do
     t.string "scorm_error"
     t.index ["shortcut_name"], name: "index_learning_modules_on_shortcut_name", unique: true
     t.index ["training_id"], name: "index_learning_modules_on_training_id"
+    t.check_constraint "level::text = ANY (ARRAY['General'::character varying, 'Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "learning_modules_level_check"
+    t.check_constraint "scorm_status = ANY (ARRAY[0, 1, 2, 3])", name: "learning_modules_scorm_status_check"
   end
 
   create_table "likes", id: :serial, force: :cascade do |t|
@@ -1148,6 +1151,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200100) do
     t.index ["certification_id"], name: "index_proficient_project_sessions_on_certification_id"
     t.index ["proficient_project_id"], name: "index_proficient_project_sessions_on_proficient_project_id"
     t.index ["user_id"], name: "index_proficient_project_sessions_on_user_id"
+    t.check_constraint "level::text = ANY (ARRAY['Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "proficient_project_sessions_level_check"
   end
 
   create_table "proficient_projects", id: :serial, force: :cascade do |t|
@@ -1164,6 +1168,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200100) do
     t.index ["drop_off_location_id"], name: "index_proficient_projects_on_drop_off_location_id"
     t.index ["training_id"], name: "index_proficient_projects_on_training_id"
     t.check_constraint "cc >= 0", name: "proficient_projects_cc_non_negative"
+    t.check_constraint "level::text = ANY (ARRAY['General'::character varying, 'Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "proficient_projects_level_check"
   end
 
   create_table "programs", id: :serial, force: :cascade do |t|
@@ -1252,6 +1257,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200100) do
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
     t.index ["user_id"], name: "index_questions_on_user_id"
+    t.check_constraint "level::text = ANY (ARRAY['Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "questions_level_check"
   end
 
   create_table "questions_trainings", id: false, force: :cascade do |t|
@@ -1615,6 +1621,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200100) do
     t.datetime "updated_at", null: false
     t.index ["proficient_project_id"], name: "index_training_requirements_on_proficient_project_id"
     t.index ["training_id"], name: "index_training_requirements_on_training_id"
+    t.check_constraint "level::text = ANY (ARRAY['General'::character varying, 'Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "training_requirements_level_check"
   end
 
   create_table "training_sessions", id: :serial, force: :cascade do |t|
