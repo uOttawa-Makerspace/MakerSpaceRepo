@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -75,6 +75,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
     t.index ["user_id"], name: "index_announcements_on_user_id"
+    t.check_constraint "public_goal::text = ANY (ARRAY['volunteer'::character varying, 'regular_user'::character varying, 'staff'::character varying, 'admin'::character varying, 'all'::character varying]::text[])", name: "announcements_public_goal_check"
   end
 
   create_table "answers", id: :serial, force: :cascade do |t|
@@ -753,6 +754,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.bigint "user_id"
     t.index ["learning_module_id"], name: "index_learning_module_tracks_on_learning_module_id"
     t.index ["user_id", "learning_module_id"], name: "index_learning_module_tracks_on_user_and_learning_module", unique: true
+    t.check_constraint "status::text = ANY (ARRAY['In progress'::character varying, 'Completed'::character varying]::text[])", name: "learning_module_tracks_status_check"
   end
 
   create_table "learning_module_tracks_merged", force: :cascade do |t|
@@ -1262,6 +1264,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.index ["user_id"], name: "index_project_proposals_on_user_id"
     t.index ["year", "season"], name: "index_project_proposals_on_year_and_season"
     t.check_constraint "approved = ANY (ARRAY[0, 1])", name: "project_proposals_approved_check"
+    t.check_constraint "client_type::text = ANY (ARRAY['Organization / Organisation'::character varying, 'Individual / Individuel'::character varying]::text[])", name: "project_proposals_client_type_check"
     t.check_constraint "project_type::text = ANY (ARRAY['General'::character varying, 'Spécifique au client / Client Specific'::character varying, 'N/A | S/O'::character varying]::text[])", name: "project_proposals_project_type_check"
     t.check_constraint "season = ANY (ARRAY[0, 1, 2])", name: "project_proposals_season_check"
   end
@@ -1375,6 +1378,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.index ["user_id"], name: "index_repositories_on_user_id"
     t.check_constraint "hidden_reason = ANY (ARRAY[0, 1, 2])", name: "repositories_hidden_reason_check"
     t.check_constraint "hidden_reason IS NULL OR deleted IS TRUE", name: "repositories_hidden_reason_only_when_hidden"
+    t.check_constraint "share_type::text = ANY (ARRAY['public'::character varying, 'private'::character varying]::text[])", name: "repositories_share_type_check"
   end
 
   create_table "repositories_users", id: false, force: :cascade do |t|
@@ -1682,6 +1686,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.index ["space_id"], name: "index_training_sessions_on_space_id"
     t.index ["training_id"], name: "index_training_sessions_on_training_id"
     t.index ["user_id"], name: "index_training_sessions_on_user_id"
+    t.check_constraint "level::text = ANY (ARRAY['Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "training_sessions_level_check"
   end
 
   create_table "training_sessions_users", id: false, force: :cascade do |t|
