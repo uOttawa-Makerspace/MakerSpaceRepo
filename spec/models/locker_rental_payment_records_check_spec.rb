@@ -136,20 +136,20 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     let(:gid) { "gid://shopify/DraftOrder/30" }
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, gid) } }
 
-    { paid: "paid", open: "open", gone: "void" }.each do |answer, status|
-      it "is recorded #{status} when Shopify answers #{answer}" do
+    { paid: ["paid", nil], open: ["void", "pending"], gone: ["void", nil] }.each do |answer, (status, cleanup)|
+      it "is recorded #{status}#{' and queued for removal' if cleanup} when Shopify answers #{answer}" do
         allow(adapter).to receive(:checkout_status).with(gid).and_return(answer)
         rental
         expect(run).to be_empty
-        expect(PaymentCheckout.where(reference: rental).pluck(:provider_id, :status, :term))
-          .to eq([[gid, status, rental.owned_until.to_date]])
+        expect(PaymentCheckout.where(reference: rental).pluck(:provider_id, :status, :term, :cleanup_status))
+          .to eq([[gid, status, rental.owned_until.to_date, cleanup]])
         expect(rental.reload.shopify_draft_order_id).to eq(gid)
         expect { run }.not_to change(PaymentCheckout, :count) # recorded: not asked again
         expect(adapter).to have_received(:checkout_status).once
       end
     end
 
-    it "is recorded open after voiding the rental's other open checkout, and the run goes on to the next rental" do
+    it "is recorded void and queued after voiding the rental's other open checkout, and the run goes on to the next rental" do
       allow(adapter).to receive(:checkout_status).with(gid).and_return(:open)
       stray = PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: "gid://shopify/DraftOrder/35")
       later = create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/36") }
@@ -157,7 +157,7 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
 
       expect { run }.not_to raise_error
       expect(PaymentCheckout.where(reference: rental).order(:id).pluck(:provider_id, :status, :cleanup_status))
-        .to eq([[stray.provider_id, "void", "pending"], [gid, "open", nil]])
+        .to eq([[stray.provider_id, "void", "pending"], [gid, "void", "pending"]])
       expect(PaymentCheckout.where(reference: later).pluck(:status)).to eq(%w[paid])
       expect(reported).to eq("open_checkout_not_stored" => [stray.id])
     end

@@ -8,7 +8,8 @@ namespace :lockers do
     puts "Done! Notified #{count} expired rental(s)."
   end
 
-  desc 'List the open locker drafts made before drafts carried a rental marker that no rental stores (changes nothing); ' \
+  desc 'List the open locker drafts made before drafts carried a rental marker that no rental awaiting payment stores ' \
+       '(changes nothing); ' \
        'rake lockers:untagged_drafts[apply] closes them after the list is approved. Exit 1 while any is unresolved, 2 skipped'
   task :untagged_drafts, [:mode] => :environment do |_task, args|
     abort 'usage: rake lockers:untagged_drafts[apply]  (no argument only lists)' unless [nil, '', 'apply'].include?(args[:mode])

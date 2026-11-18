@@ -7,9 +7,10 @@ class LockerRental
   #
   # It changes nothing, with one exception: a stored draft whose status the rental's own data does not settle (any
   # rental with a draft that is neither awaiting payment nor active with a paid_at) and that has no checkout record
-  # yet is looked up at Shopify through the adapter. Its checkout is recorded only for a clear answer (paid, open, or
-  # gone: void), under the rental's row lock and only while the rental still stores that draft; any other answer is
-  # reported.
+  # yet is looked up at Shopify through the adapter. Its checkout is recorded only for a clear answer, under the
+  # rental's row lock and only while the rental still stores that draft: paid; gone (void); or still payable (void,
+  # with the draft queued for removal by LockerRental::VoidedDraftCleanup, since such a rental does not await
+  # payment). Any other answer is reported.
   class PaymentRecordsCheck
     # Raised only to be reported: the old columns and the new records differ.
     class Difference < StandardError; end
@@ -18,7 +19,8 @@ class LockerRental
     # A claim gets its draft within the request that made it, or on the renter's next look at the pay link; one still
     # without a draft after this long is reported (stale_claim).
     STALE_CLAIM_AGE = 1.day
-    RECORDED_STATUS = { paid: 'paid', open: 'open', gone: 'void' }.freeze
+    # Shopify's answer => the status recorded; a payable draft (open) is voided and queued for removal.
+    RECORDED_STATUS = { paid: 'paid', open: 'void', gone: 'void' }.freeze
     REFERENCE_TYPE = LockerRental.polymorphic_name
     PROVIDER = CheckoutRecords::PROVIDER
     SETTLED = CheckoutRecords::DRAFT_STATUS_SETTLED_SQL
@@ -115,22 +117,22 @@ class LockerRental
     # The rental ids whose draft could not be recorded.
     def record_unrecorded_checkouts
       LockerRental.with_unrecorded_draft_status.order(:id).pluck(:id, :shopify_draft_order_id).reject do |rental_id, gid|
-        status = RECORDED_STATUS[@adapter.checkout_status(gid)]
-        status && record_checkout(rental_id, gid, status)
+        answer = @adapter.checkout_status(gid)
+        RECORDED_STATUS.key?(answer) && record_checkout(rental_id, gid, answer)
       end.map(&:first)
     end
 
     # Under the row lock, only while the rental still stores `gid` without a checkout record and its data still does
-    # not settle it (a rental changed since is looked at again next run). An open checkout is recorded the way a
-    # stored draft opens one (#open_checkout_record: any other open checkout of the rental is voided first, one open
-    # checkout per rental). True when recorded or no longer due.
-    def record_checkout(rental_id, gid, status)
+    # not settle it (a rental changed since is looked at again next run; one recorded is not asked again). A payable
+    # draft is recorded void and queued for removal (LockerRental#void_unrecorded_payable_draft). True when recorded
+    # or no longer due.
+    def record_checkout(rental_id, gid, answer)
       LockerRental.transaction do
         rental = LockerRental.with_unrecorded_draft_status.lock.find_by(id: rental_id, shopify_draft_order_id: gid)
         next true unless rental
-        next rental.open_checkout_record(gid) if status == 'open'
+        next rental.void_unrecorded_payable_draft(gid) if answer == :open
 
-        LockerRental.insert_checkout_record(rental_id, gid, status: status, term: rental.owned_until&.to_date)
+        LockerRental.insert_checkout_record(rental_id, gid, status: RECORDED_STATUS.fetch(answer), term: rental.owned_until&.to_date)
       end
     end
 

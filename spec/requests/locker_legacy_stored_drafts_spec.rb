@@ -26,18 +26,64 @@ RSpec.describe "Legacy stored locker drafts of rentals not awaiting payment", ty
 
   def untagged_sweep(apply: false) = LockerRental::UntaggedDraftSweep.run(apply: apply).last
 
+  { "an active rental with no payment time" => :active, "a cancelled rental" => :cancelled }.each do |label, state|
+    describe label do
+      let!(:rental) do
+        rental = create(:locker_rental, :active)
+        rental.update!(state: :cancelled) if state == :cancelled
+        stored(rental)
+      end
+
+      it "is recorded void by the records check, keeps its stored id, and the voided-draft cleanup removes the draft" do
+        LockerPaymentRecordsCheckJob.perform_now
+        expect(checkout(rental)).to have_attributes(status: "void", cleanup_status: "pending", cleanup_queued_at: Time.current,
+                                                    term: rental.owned_until&.to_date)
+        expect(rental.reload.shopify_draft_order_id).to eq(old_id)
+        expect(fake.deleted_ids).to be_empty # nothing is removed inside the check's transaction
+
+        LockerVoidedDraftCleanupJob.perform_now
+        expect(fake.deleted_ids).to eq([old_id])
+        expect(checkout(rental).reload).to have_attributes(status: "void", cleanup_status: "deleted")
+      end
+    end
+  end
+
   describe "an active rental with no payment time" do
     let!(:rental) { stored(create(:locker_rental, :active)) }
 
-    it "is recorded open by the records check, never queued, and kept by the untagged sweep" do
-      LockerPaymentRecordsCheckJob.perform_now
-      expect(checkout(rental)).to have_attributes(status: "open", cleanup_status: nil)
+    it "is recorded and queued once when the records check and the cleanup run twice" do
+      2.times { LockerPaymentRecordsCheckJob.perform_now }
+      expect(PaymentCheckout.where(reference: rental).pluck(:provider_id, :status, :cleanup_status)).to eq([[old_id, "void", "pending"]])
+      expect(fake.calls.count { |c| c[:query].include?("getDraftOrder") }).to eq(1) # recorded: not asked again
 
-      travel 2.days
       LockerVoidedDraftCleanupJob.perform_now
-      expect(checkout(rental).reload).to have_attributes(status: "open", cleanup_status: nil)
+      travel 1.hour # past the cleanup lease
+      LockerVoidedDraftCleanupJob.perform_now
+      LockerPaymentRecordsCheckJob.perform_now
+      expect(fake.deleted_ids).to eq([old_id])
+      expect(PaymentCheckout.where(reference: rental).pluck(:status, :cleanup_status)).to eq([%w[void deleted]])
+    end
+
+    it "is listed and closed by the untagged sweep even before the records check, and the rental keeps its stored id" do
+      expect(untagged_sweep.listed).to eq([old_id])
+      expect(untagged_sweep(apply: true).closed).to eq([old_id])
+      expect(fake.deleted_ids).to eq([old_id])
+      expect(rental.reload.shopify_draft_order_id).to eq(old_id)
+    end
+  end
+
+  describe "a rental awaiting payment" do
+    let!(:rental) { stored(create(:locker_rental, :await_payment)) }
+
+    it "is not asked of Shopify or queued by the records check, and the untagged sweep keeps its draft" do
+      LockerPaymentRecordsCheckJob.perform_now
+      expect(checkout(rental)).to be_nil
       expect(untagged_sweep.listed).to be_empty
+      expect(untagged_sweep(apply: true).closed).to be_empty
+      LockerVoidedDraftCleanupJob.perform_now
+      expect(fake.calls.count { |c| c[:query].include?("getDraftOrder") }).to eq(0)
       expect(fake.deleted_ids).to be_empty
+      expect(rental.reload.shopify_draft_order_id).to eq(old_id)
     end
   end
 end

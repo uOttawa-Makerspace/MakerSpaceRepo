@@ -43,11 +43,12 @@ class LockerRental
                        .where('payment_checkouts.provider_id = locker_rentals.shopify_draft_order_id')
       end
 
-      # Inserts a checkout record unless the provider id already has one (ON CONFLICT DO NOTHING). True when inserted.
-      def insert_checkout_record(rental_id, gid, status:, term:)
+      # Inserts a checkout record unless the provider id already has one (ON CONFLICT DO NOTHING); `cleanup` holds
+      # the cleanup columns of a void record whose draft is queued for removal. True when inserted.
+      def insert_checkout_record(rental_id, gid, status:, term:, **cleanup)
         PaymentCheckout.insert(
           { reference_type: polymorphic_name, reference_id: rental_id, provider: PROVIDER, provider_id: gid,
-            status: status, term: term },
+            status: status, term: term, **cleanup },
           unique_by: PROVIDER_ID_INDEX
         ).rows.any?
       end
@@ -80,6 +81,18 @@ class LockerRental
     def open_checkout_record(gid)
       void_queueing_cleanup(payment_checkouts.open.where('provider_id IS DISTINCT FROM ?', gid))
       self.class.insert_checkout_record(id, gid, status: 'open', term: checkout_term)
+    end
+
+    # The stored draft `gid`, which no checkout record names yet (stored before checkout records were written), is
+    # still payable at Shopify while the rental does not await payment (active, cancelled, back in review). Nobody may
+    # be asked to pay it any more, so it is recorded the way leaving awaiting payment leaves a checkout
+    # (#void_unpayable_checkouts): void, with its draft queued for removal (LockerRental::VoidedDraftCleanup), and any
+    # open checkout the rental still has is voided the same way. The stored id is kept. Call it under the row lock.
+    # True when recorded.
+    def void_unrecorded_payable_draft(gid)
+      void_queueing_cleanup(payment_checkouts.open)
+      self.class.insert_checkout_record(id, gid, status: 'void', term: checkout_term,
+                                                 cleanup_status: 'pending', cleanup_queued_at: Time.current)
     end
 
     # Shopify deleted the draft `gid`, or no longer has it: its open checkout is void.

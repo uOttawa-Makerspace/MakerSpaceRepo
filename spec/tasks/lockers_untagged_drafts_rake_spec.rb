@@ -47,7 +47,7 @@ RSpec.describe "lockers:untagged_drafts" do
                             node("gid://shopify/DraftOrder/5", status: "COMPLETED")]]
   end
 
-  it "only lists the untagged drafts no rental stores by default, and changes nothing" do
+  it "only lists the untagged drafts no rental awaiting payment stores by default, and changes nothing" do
     out, _err, status = run_task
 
     expect(out).to include("would close: #{orphan}")
@@ -65,6 +65,33 @@ RSpec.describe "lockers:untagged_drafts" do
     expect(out).to include("closed: #{orphan}")
     expect(status).to be_nil
     expect(rental.reload.shopify_draft_order_id).to eq(stored)
+  end
+
+  it "lists and closes an untagged draft stored only by rentals that no longer await payment, keeping their stored ids" do
+    active = create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, orphan) }
+    cancelled = create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) }
+    cancelled.update_column(:shopify_draft_order_id, stored) # also stored by the rental awaiting payment: kept
+
+    out, = run_task
+    expect(out).to include("would close: #{orphan}")
+    expect(out).not_to include(stored)
+
+    task.reenable
+    out, = run_task("apply")
+    expect(shopify.deleted_ids).to eq([orphan])
+    expect(out).to include("closed: #{orphan}")
+    expect([active.reload.shopify_draft_order_id, cancelled.reload.shopify_draft_order_id]).to eq([orphan, stored])
+  end
+
+  it "keeps a draft a rental awaiting payment came to store after the listing was read" do
+    other = create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, orphan) }
+    late = create(:locker_rental, :await_payment)
+    shopify.on_query = ->(q, _v) { late.update_column(:shopify_draft_order_id, orphan) if q.include?("shopifyOpenDrafts") }
+    out, = run_task("apply")
+
+    expect(shopify.deleted_ids).to be_empty
+    expect(out).not_to include("closed:")
+    expect([late.reload.shopify_draft_order_id, other.reload.shopify_draft_order_id]).to eq([orphan, orphan])
   end
 
   it "keeps a draft a rental came to store after the listing was read" do
