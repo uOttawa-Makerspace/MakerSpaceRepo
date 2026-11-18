@@ -77,7 +77,7 @@ RSpec.describe ReportGenerator do
     let(:instructor) { create(:user, :staff).tap { |user| user.update_columns(name: "-303") } }
     let(:session) do
       create(:training_session, space: space, training: training, user: instructor, course: "-304",
-                                level: "-305", created_at: march_10)
+                                level: "Beginner", created_at: march_10)
     end
     let(:learner) { person(name: formula, email: "-306", student_id: "0307") }
 
@@ -86,9 +86,9 @@ RSpec.describe ReportGenerator do
       create(:certification, user: learner, training_session: session, training: training, created_at: march_10)
     end
 
-    it "trainings: the training, level, course, instructor and space" do
+    it "trainings: the training, course, instructor and space" do
       expect(text_cells(described_class.generate_trainings_report(from, to)))
-        .to include("-302", "-305", "-304", "-303", "-301")
+        .to include("-302", "-304", "-303", "-301")
     end
 
     it "certifications: the training and the course" do

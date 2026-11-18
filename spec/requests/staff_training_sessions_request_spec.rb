@@ -299,6 +299,12 @@ RSpec.describe "Staff training sessions", type: :request do
         expect(record.reload.training_id).to eq(training.id)
       end
 
+      it "refuses a level the form does not offer with a message and keeps the level" do
+        patch staff_training_session_path(record), params: { changed_params: { level: "Expert" } }
+        expect(flash[:alert]).to eq("The training session was not updated. Level must be one of Beginner, Intermediate, Advanced")
+        expect(record.reload.level).to eq("Beginner")
+      end
+
       context "when the session already awarded certifications" do
         let!(:awarded) do
           create(:training_session_with_certifications, user: trainer, training: training, space: space, level: "Beginner")

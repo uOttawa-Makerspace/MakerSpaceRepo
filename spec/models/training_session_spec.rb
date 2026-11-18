@@ -219,8 +219,12 @@ RSpec.describe TrainingSession, type: :model do
       end
     end
 
-    it "does not validate the level vocabulary" do
-      expect(build(:training_session, level: "Wizard")).to be_valid
+    it "refuses a level outside the vocabulary on every write, with a message" do
+      session = build(:training_session, level: "Wizard")
+      expect(session).not_to be_valid
+      expect(session.errors.full_messages_for(:level)).to eq(["Level must be one of Beginner, Intermediate, Advanced"])
+      expect(session.valid?(:session_edit)).to be(false)
+      expect(build(:training_session, level: "General")).not_to be_valid
     end
 
     it "by_status completed / not_completed follows the certifications" do
