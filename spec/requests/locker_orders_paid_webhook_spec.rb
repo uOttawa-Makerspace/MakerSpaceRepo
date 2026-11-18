@@ -276,8 +276,8 @@ RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request do
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
-  # Real Shopify payloads carry a numeric draft_order_id and no inline metafields;
-  # the controller queries Shopify for them. Only the HTTP endpoint is stubbed:
+  # Real Shopify payloads carry no draft_order_id and no inline metafields;
+  # the controller queries Shopify for them (the draft, when a payload names one). Only the HTTP endpoint is stubbed:
   # draft_order_metafields and the GraphQL client run for real.
   describe "draft order metafield lookup over HTTP (draft_order_metafields not stubbed)" do
     let!(:rental) { create(:locker_rental, :await_payment) }
@@ -325,14 +325,14 @@ RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request do
         { "namespace" => "makerepo", "key" => "membership_db_reference", "value" => bystander.id.to_s },
         { "namespace" => "makerepo", "key" => "locker_db_reference", "value" => rental.id.to_s }
       ))
-      deliver_paid({ id: 7, tags: [tag], draft_order_id: 5 })
+      deliver_paid({ id: 7, tags: "x, #{tag}", admin_graphql_api_id: "gid://shopify/Order/7" })
       expect(rental.reload.state).to eq("active")
       expect(bystander.reload.state).to eq("await_payment")
     end
 
     it "does nothing when Shopify returns no locker_db_reference" do
       stub_shopify_graphql("query NodeMetafields", metafields_response)
-      deliver_paid({ tags: [tag], draft_order_id: 1 })
+      deliver_paid({ tags: "x, #{tag}", admin_graphql_api_id: "gid://shopify/Order/1" })
       expect(response).to have_http_status(:ok)
       expect(LockerRental.where(state: "active")).to be_empty
     end

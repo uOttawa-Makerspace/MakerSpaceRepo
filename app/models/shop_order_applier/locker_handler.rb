@@ -42,7 +42,7 @@ class ShopOrderApplier
       amounts = money(rental, problems)
       payment = rental.record_payment(shopify_order_id: plan.id, paid_at: plan.event.paid_at, **amounts,
                                       currency: hook["currency"].presence&.to_s&.first(8), malformed_amounts: problems,
-                                      draft_gid: paid_draft_gid)
+                                      draft_gid: paid_draft_gid(rental))
       reverse_if_voided_first(payment)
     end
 
@@ -53,8 +53,19 @@ class ShopOrderApplier
       LockerCancellationHandler.new(applier, plan).reverse(payment)
     end
 
-    # The draft order the order was paid through, when the payload names it (draft_order_id); nil otherwise.
-    def paid_draft_gid
+    # The draft order the order was paid through: the draft of the rental's checkout that the order's checkout tag
+    # names (an order made from a draft carries the draft's tags, and the order body Shopify sends names no draft),
+    # else the draft the payload names (draft_order_id); nil when neither names one of them.
+    def paid_draft_gid(rental) = tagged_checkout_draft_gid(rental) || named_draft_gid
+
+    # The checkout tag is read from this environment's tags only (Payments::ShopifyAdapter::Order). The handler runs
+    # only for an event that names a locker reference (Handler.applies_to?).
+    def tagged_checkout_draft_gid(rental)
+      checkout_id = plan.event.references.find { |ref| ref.kind == self.class.kind }.checkout_id
+      checkout_id && rental.checkout_draft_id_of(checkout_id)
+    end
+
+    def named_draft_gid
       id = hook["draft_order_id"].to_s
       "gid://shopify/DraftOrder/#{id}" if id.match?(/\A\d+\z/)
     end

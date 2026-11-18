@@ -338,10 +338,14 @@ RSpec.describe "Shopify order routing", type: :request do
         rental.update_column(:shopify_draft_order_id, gid)
         rental.open_checkout_record(gid)
       end
-      deliver("orders/fulfilled", locker_order(financial_status: "pending", draft_order_id: 555))
+      # the draft's tags, its checkout tag among them, as Shopify copies them onto the order
+      tags = "#{locker_tag}, locker_rental:#{rental.id}, " \
+             "#{Payments::ShopifyAdapter.checkout_tag(PaymentCheckout.find_by!(provider_id: gid).id)}"
+      deliver("orders/fulfilled", locker_order(financial_status: "pending", tags: tags))
       expect(PaymentCheckout.find_by!(provider_id: gid).status).to eq("paid")
+      expect(LockerPayment.find_by!(shopify_order_id: "7001").shopify_draft_order_id).to eq(gid)
 
-      deliver("orders/cancelled", cancelled_order(draft_order_id: 555))
+      deliver("orders/cancelled", cancelled_order(tags: tags))
       expect(rental.reload).to have_attributes(state: "await_payment", shopify_draft_order_id: nil)
       expect(PaymentCheckout.find_by!(provider_id: gid).status).to eq("paid")
       expect(fake.calls.map { |c| c[:variables]&.dig(:id) || c[:variables]&.dig(:input, :id) }).to all(eq(gid))
@@ -398,7 +402,7 @@ RSpec.describe "Shopify order routing", type: :request do
 
     it "never asks Shopify for the record a cancellation names" do
       expect_any_instance_of(ShopOrderApplier).not_to receive(:draft_order_metafields)
-      deliver("orders/cancelled", cancelled_order(metafields: nil, draft_order_id: 3))
+      deliver("orders/cancelled", cancelled_order(metafields: nil, admin_graphql_api_id: "gid://shopify/Order/7001"))
       expect(stored_rows).to eq([row("7001/cancelled", topic: "orders/cancelled")])
     end
 
@@ -454,7 +458,7 @@ RSpec.describe "Shopify order routing", type: :request do
     it "locker rental, found by the Shopify lookup: applied" do
       allow_any_instance_of(ShopOrderApplier).to receive(:draft_order_metafields)
         .and_return([{ "key" => "locker_db_reference", "value" => rental.id.to_s }])
-      deliver("orders/paid", locker_order(metafields: nil, draft_order_id: 3))
+      deliver("orders/paid", locker_order(metafields: nil, admin_graphql_api_id: "gid://shopify/Order/7001"))
       expect(stored_rows).to eq([row(7001)])
       expect(rental.reload).to be_active
     end

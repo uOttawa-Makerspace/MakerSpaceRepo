@@ -37,14 +37,27 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     rental.reload
   end
 
-  def pay(rental, id:, draft: old_id)
-    params = { id: id, tags: [tag], total_price: "20.00", currency: "CAD",
+  # The order body Shopify sends for an order made from the draft `draft` (nil: an order made from no draft of the
+  # rental): the draft's tags, its checkout tag among them, as a comma-separated string, and no draft_order_id.
+  # `named_by: :draft_order_id` sends the draft's id instead of its tags, as an older order body did.
+  def pay(rental, id:, draft: old_id, named_by: :tags)
+    extra = draft && named_by == :draft_order_id ? { draft_order_id: draft.split("/").last.to_i } : {}
+    pay_with_tags(rental, id: id, tags: order_tags(rental, (draft if named_by == :tags)), **extra)
+  end
+
+  def pay_with_tags(rental, id:, tags:, **extra)
+    params = { id: id, tags: tags, total_price: "20.00", currency: "CAD", financial_status: "paid",
+               source_name: "shopify_draft_order", admin_graphql_api_id: "gid://shopify/Order/#{id}",
                line_items: [{ title: "TEST locker on #{Rails.env} environment.", price: "20.00", quantity: 1 }],
-               metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }] }
-    params[:draft_order_id] = draft.split("/").last.to_i if draft
+               metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }], **extra }
     perform_enqueued_jobs(only: ApplyProcessedOrderJob) { signed_orders_paid(params) }
     expect(response).to have_http_status(:ok)
     LockerPayment.find_by!(shopify_order_id: id.to_s)
+  end
+
+  def order_tags(rental, draft)
+    checkout_tag = draft && Payments::ShopifyAdapter.checkout_tag(checkout(rental, draft).id)
+    [tag, "locker_rental:#{rental.id}", checkout_tag].compact.join(", ")
   end
 
   def checkout(rental, gid = old_id) = PaymentCheckout.find_by!(reference: rental, provider_id: gid)
@@ -87,7 +100,49 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
       expect(payment.reload.status).to eq("refunded")
     end
 
-    it "an order that names no draft (a payload without draft_order_id) cannot be told apart, and is applied as before" do
+    it "an order body that names its draft by draft_order_id instead of the checkout tag is held the same way" do
+      payment = pay(rental, id: 7018, named_by: :draft_order_id)
+      expect(payment).to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: old_id)
+      expect(rental.reload).to have_attributes(state: "await_payment", paid_at: nil)
+      expect(checkout(rental)).to have_attributes(status: "paid", cleanup_status: "paid")
+    end
+
+    it "holds a cash payment (orders/fulfilled) through the voided checkout the same way" do
+      params = { id: 7022, tags: order_tags(rental, old_id), total_price: "20.00", currency: "CAD",
+                 financial_status: "pending", source_name: "shopify_draft_order",
+                 fulfillments: [{ created_at: Time.current.iso8601 }],
+                 line_items: [{ title: "TEST locker on #{Rails.env} environment.", price: "20.00", quantity: 1 }],
+                 metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }] }
+      perform_enqueued_jobs(only: ApplyProcessedOrderJob) { signed_orders_fulfilled(params) }
+
+      expect(LockerPayment.find_by!(shopify_order_id: "7022"))
+        .to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: old_id)
+      expect(rental.reload.state).to eq("await_payment")
+    end
+
+    it "reads the checkout tag from tags sent as an array too" do
+      payment = pay_with_tags(rental, id: 7020, tags: [" #{tag} ", Payments::ShopifyAdapter.checkout_tag(checkout(rental).id)])
+      expect(payment).to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: old_id)
+    end
+
+    {
+      "another environment's checkout tag" => ->(id) { "makerepo_checkout_#{id}, makerepo_staging_checkout_#{id}" },
+      "two different checkout tags" => lambda { |id|
+        "#{Payments::ShopifyAdapter.checkout_tag(id)}, #{Payments::ShopifyAdapter.checkout_tag(id + 1)}"
+      },
+      "the checkout tag of another rental's checkout" => lambda { |_id|
+        other = with_draft(create(:locker_rental, :await_payment), "gid://shopify/DraftOrder/35")
+        Payments::ShopifyAdapter.checkout_tag(checkout(other, "gid://shopify/DraftOrder/35").id)
+      }
+    }.each do |label, checkout_tags|
+      it "does not take #{label} as the order's checkout, and applies the payment as before" do
+        payment = pay_with_tags(rental, id: 7021, tags: "#{tag}, #{instance_exec(checkout(rental).id, &checkout_tags)}")
+        expect(payment).to have_attributes(status: "applied", shopify_draft_order_id: nil)
+        expect(rental.reload.state).to eq("active")
+      end
+    end
+
+    it "an order that names neither its checkout nor its draft cannot be told apart, and is applied as before" do
       params = { id: 7011, tags: "#{tag}, other", total_price: "20.00", currency: "CAD", financial_status: "paid",
                  admin_graphql_api_id: "gid://shopify/Order/7011",
                  line_items: [{ title: "TEST locker on #{Rails.env} environment.", price: "20.00", quantity: 1 }],

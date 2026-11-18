@@ -33,6 +33,19 @@ class LockerRental
       AND c.provider_id = locker_rentals.shopify_draft_order_id
     SQL
 
+    # The checkout ids named by this environment's checkout tags among the tags of the stored order (alias po), whether
+    # Shopify sent the tags as a comma-separated string or as an array (as Payments::ShopifyAdapter.tag_list reads
+    # them). The prefix is made of the environment name only.
+    CHECKOUT_TAG = "^#{Payments::ShopifyAdapter.checkout_tag_prefix}([0-9]+)$".freeze
+    ORDER_CHECKOUT_TAG_IDS = <<~SQL.squish
+      SELECT substring(btrim(t.tag) FROM '#{CHECKOUT_TAG}')::numeric AS checkout_id
+      FROM unnest(CASE jsonb_typeof(po.payload->'tags')
+                    WHEN 'string' THEN string_to_array(po.payload->>'tags', ',')
+                    WHEN 'array' THEN ARRAY(SELECT jsonb_array_elements_text(po.payload->'tags'))
+                  END) AS t(tag)
+      WHERE btrim(t.tag) ~ '#{CHECKOUT_TAG}'
+    SQL
+
     # check name => the query of the ids that differ
     CHECKS = {
       # rental ids: a stored draft the rental's data settles, without a checkout record
@@ -64,18 +77,25 @@ class LockerRental
           AND locker_rentals.shopify_draft_order_id IS DISTINCT FROM c.provider_id
         ORDER BY c.id
       SQL
-      # locker payment ids: an applied payment whose stored order names the draft it was paid through, and the rental
-      # has no checkout record of that draft, so no checkout was paid by it (the rental's open checkout, if any, stays
-      # open). Only while the order's payload is kept (PurgeProcessedOrderPayloadsJob blanks it later).
+      # locker payment ids: an applied payment whose stored order names the checkout it was paid through (its checkout
+      # tag) or the draft (draft_order_id), and the rental has no checkout record with a draft of what it names, so no
+      # checkout was paid by it (the rental's open checkout, if any, stays open). Only while the order's payload is kept
+      # (PurgeProcessedOrderPayloadsJob blanks it later).
       'paid_draft_without_checkout' => <<~SQL.squish,
         SELECT DISTINCT lp.id FROM locker_payments lp
         JOIN processed_orders po ON po.provider = '#{PROVIDER}'
           AND po.provider_ref IN (lp.shopify_order_id, lp.shopify_order_id || '/fulfilled')
-        WHERE lp.status = 'applied' AND po.payload->>'draft_order_id' ~ '^[0-9]+$'
-          AND NOT EXISTS (
+        WHERE lp.status = 'applied' AND (
+          (po.payload->>'draft_order_id' ~ '^[0-9]+$' AND NOT EXISTS (
             SELECT 1 FROM payment_checkouts c
             WHERE c.reference_type = '#{REFERENCE_TYPE}' AND c.reference_id = lp.locker_rental_id
-              AND c.provider = '#{PROVIDER}' AND c.provider_id = 'gid://shopify/DraftOrder/' || (po.payload->>'draft_order_id'))
+              AND c.provider = '#{PROVIDER}' AND c.provider_id = 'gid://shopify/DraftOrder/' || (po.payload->>'draft_order_id')))
+          OR EXISTS (
+            SELECT 1 FROM (#{ORDER_CHECKOUT_TAG_IDS}) tagged
+            WHERE NOT EXISTS (
+              SELECT 1 FROM payment_checkouts c
+              WHERE c.id = tagged.checkout_id AND c.reference_type = '#{REFERENCE_TYPE}'
+                AND c.reference_id = lp.locker_rental_id AND c.provider = '#{PROVIDER}' AND c.provider_id IS NOT NULL)))
         ORDER BY lp.id
       SQL
       # locker payment ids: no ledger entry

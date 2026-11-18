@@ -27,6 +27,13 @@ RSpec.describe "Locker payment records", type: :request do
       metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }] }.merge(extra)
   end
 
+  # The tags of an order made from the rental's draft `gid`, as Shopify sends them: the draft's tags, its checkout tag
+  # among them, as one comma-separated string (the order body names no draft_order_id).
+  def draft_tags(rental, gid)
+    checkout = PaymentCheckout.find_by!(reference: rental, provider_id: gid)
+    "#{tag}, locker_rental:#{rental.id}, #{Payments::ShopifyAdapter.checkout_tag(checkout.id)}"
+  end
+
   def deliver(topic, params)
     travel_to(frozen) do
       perform_enqueued_jobs(only: [ApplyProcessedOrderJob, ApplicationMailer.delivery_job]) do
@@ -90,11 +97,11 @@ RSpec.describe "Locker payment records", type: :request do
       expect(payment.ledger_entry_id).to be_present
     end
 
-    it "holds a payment through a voided checkout's draft, and pays that checkout, never the newer open one" do
+    it "holds a payment through a voided checkout's draft, named by its checkout tag, and pays that checkout, never the newer open one" do
       rental = with_draft(create(:locker_rental, :await_payment), "gid://shopify/DraftOrder/9002")
       PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: "gid://shopify/DraftOrder/9001",
                               status: :void, term: rental.owned_until.to_date) # last term's, voided at the new term
-      deliver(:paid, payload(rental, id: 5015, draft_order_id: 9001))
+      deliver(:paid, payload(rental, id: 5015, tags: draft_tags(rental, "gid://shopify/DraftOrder/9001")))
 
       expect(rental.reload.state).to eq("await_payment")
       expect(LockerPayment.find_by!(shopify_order_id: "5015"))
@@ -103,9 +110,9 @@ RSpec.describe "Locker payment records", type: :request do
         .to contain_exactly(["gid://shopify/DraftOrder/9002", "open"], ["gid://shopify/DraftOrder/9001", "paid"])
     end
 
-    it "pays the checkout of the draft the order names when that is the open one" do
+    it "pays the checkout the order's checkout tag names when that is the open one" do
       rental = with_draft(create(:locker_rental, :await_payment))
-      deliver(:paid, payload(rental, id: 5016, draft_order_id: 9001))
+      deliver(:paid, payload(rental, id: 5016, tags: draft_tags(rental, rental.shopify_draft_order_id)))
 
       expect(checkouts(rental).map(&:third)).to eq(%w[paid])
     end
