@@ -75,6 +75,7 @@ SELECT lower(name), array_agg(id) FROM spaces GROUP BY 1 HAVING count(*)>1;
 SELECT count(*) FROM space_manager_joins WHERE user_id IS NULL OR space_id IS NULL;
 SELECT job_task_quote_id, job_option_id FROM job_task_quote_options GROUP BY 1,2 HAVING count(*)>1;
 SELECT b.id FROM sub_space_bookings b WHERE (SELECT count(*) FROM sub_space_booking_statuses s WHERE s.sub_space_booking_id = b.id) <> 1 OR NOT EXISTS (SELECT 1 FROM sub_space_booking_statuses s WHERE s.id = b.sub_space_booking_status_id AND s.sub_space_booking_id = b.id AND s.booking_status_id IS NOT NULL);  -- bookings without exactly one status row linked both ways
+SELECT b.id, s.name FROM sub_space_bookings b LEFT JOIN booking_statuses s ON s.id = b.booking_status_id WHERE s.name IS NULL OR s.name NOT IN ('Pending', 'Approved', 'Declined');  -- bookings the status column cannot be copied for
 SELECT max(version) FROM schema_migrations;      -- expected to be 20261106200000; confirm before the merge
 ```
 
@@ -91,6 +92,7 @@ SELECT max(version) FROM schema_migrations;      -- expected to be 2026110620000
 - [ ] Create a training session and change space from the staff app.
 - [ ] Check that the cache database was created and is used (see "Deploy step: own cache database").
 - [ ] Send a help request and check that the team mail arrives and the GitHub issue opens; `Help.unfinished.count` is 0 a few minutes later (see "Help requests").
+- [ ] Once only the new `web` and `worker` run, run `bin/rails bookings:status_check` in `web`, and settle any booking it lists with `[apply]` (see "Deploy step: booking status as a string").
 
 ### Rollback limits
 
@@ -100,6 +102,8 @@ Redeploying the previous image does not undo the migrations, and once some new d
 - the repeat-rule migration has run: older code cannot read the Toronto form of a rule (see "Repeat rules stored in Toronto time");
 - a volunteer has left a task, or staff removed someone, with the new code: the join state and its actor exist nowhere else, and older code does not keep the state up to date (see "Deploy step: volunteer task join state");
 - a booking access request has been declined or revoked: older code reads only `approved`, so it shows those requests as pending again (see "Deploy step: booking access request status").
+
+The booking status column is not such a limit: older code reads `booking_status_id`, which this release keeps up to date. It cannot create bookings while the `status` column exists (NOT NULL), so roll back only briefly, and run `bookings:status_check` (and `[apply]` if it lists any) once the new code is back (see "Deploy step: booking status as a string").
 
 Rolling a migration back by hand (`db:migrate:down`) is possible for most of them, but several refuse once the new data exists, as their sections say, and a `change` migration that adds columns or tables drops their data on the way down. Export the data first.
 
@@ -178,6 +182,17 @@ The release that adds `sub_space_bookings.booking_status_id` copies each booking
 2. After the deploy, a one-off task (`bookings:reconcile_statuses`) copied over any status the old code wrote to the old status table. It was run exactly once, in the 2026-11-15 release, and changed no bookings. It and its undo task (`bookings:restore_reconciled_statuses`) were then removed, because running it again would copy stale statuses from the old table over newer ones. Nothing needs to be run for this step any more.
 
 The `booking_status_reconciliations` table the migration created stays; the app never writes or deletes its rows. Rolling the migration back refuses while that table has rows (export the table, for example with `COPY ... TO`, and clear it first); with no rows it drops the new column and the record table. The old status table is untouched.
+
+### Deploy step: booking status as a string
+
+The release that adds `sub_space_bookings.status` (migrations `20261118130000` and `20261118130100`) needs no manual step before the deploy; `web` runs them on boot. The first stops, changing nothing, if a booking has no `booking_status_id` or one whose `booking_statuses` row is not Pending, Approved or Declined, and lists those bookings with the name it found (the query under "Before merging to master" lists them in advance). Otherwise it adds the column, copies `pending`, `approved` or `declined` from each booking's status row in one statement, makes the column NOT NULL and adds the check `sub_space_bookings_status_check` (counted first; it stops with the values if a row holds another one). The second creates `sub_space_booking_status_settlements`, the record of the settle task below. Nothing is moved: `booking_status_id`, its foreign key, `booking_statuses`, `sub_space_booking_statuses` and `booking_status_reconciliations` stay, and every status change writes `booking_status_id` beside `status`. While the two disagree, every page, the calendar feed and every decision (approve, decline, bulk changes, who may edit) read one rule: a decision wins over pending (approved or declined in either column beats pending in the other), so nothing moves a decided booking back to pending or decides it twice; approved against declined is a conflict, read from the status row and left for a person to settle. The booking JSON of `get_sub_space_booking` gains a `status` key and keeps `booking_status_id`. Rehearsed on a copy of a recent backup: 4,348 bookings (1,101 pending, 3,218 approved, 29 declined), every row equal to its status row, `down` restored the table exactly, and a settle of one simulated stale row recorded and changed only that row.
+
+Old code writes only `booking_status_id`: the old containers until compose has replaced them, and any older image put back after a rollback. A booking it creates is refused by the NOT NULL (the user sees an error and can book again); a status it changes leaves `status` behind, which the rule above already reads correctly for a decision over pending. So:
+
+1. After the deploy, once `docker compose -f docker-compose.production.yml ps` shows only the new `web` and `worker`, run `docker compose -f docker-compose.production.yml exec web bin/rails bookings:status_check`. It only reads: it lists each booking whose `status` disagrees with its status row, with what `[apply]` would do (`settle`, `kept` or `conflict`), and the count, and changes nothing.
+2. If it lists any, run `bin/rails "bookings:status_check[apply]"` the same way. It never moves a booking backwards. `settle` (status pending, row approved or declined): `status` takes the row's decision; each change is recorded (booking, old and new status, time) in `sub_space_booking_status_settlements` before the booking row changes, in one transaction with the rows locked; `updated_at` is left alone. `kept` (status approved or declined, row pending): `status` holds the later decision and is what the app reads; nothing changes. `conflict` (approved against declined): nothing changes; decide with the maintainers which stands and set both columns by hand (`status` and the matching `booking_status_id`). It calls no outside service and is safe to run again. To put a settled status back, read the record: `SELECT sub_space_booking_id, old_status, new_status, settled_at FROM sub_space_booking_status_settlements ORDER BY id;`.
+
+Rollback: an older image keeps working, because `booking_status_id` was kept up to date; while it runs, `status` can fall behind again. Before deploying this release again, or a later one, run step 1 and, if needed, step 2 once the new code is up. Rolling the migrations back by hand is rarely needed: `bin/rails db:migrate:down VERSION=20261118130100` refuses while the record table has rows (export it, for example with `COPY ... TO`, and clear it first), and `VERSION=20261118130000` then drops only the check and the `status` column.
 
 ### Repeat rules stored in Toronto time
 
