@@ -179,6 +179,16 @@ The release that adds `sub_space_bookings.booking_status_id` copies each booking
 
 The `booking_status_reconciliations` table the migration created stays; the app never writes or deletes its rows. Rolling the migration back refuses while that table has rows (export the table, for example with `COPY ... TO`, and clear it first); with no rows it drops the new column and the record table. The old status table is untouched.
 
+### Deploy step: shop order status column
+
+The release that adds `orders.status` (migration `20261118120000`) copies each shop order's status from its `order_statuses` row into the new string column (`in_progress` or `completed`, NOT NULL, default `in_progress`, check `orders_status_check`). Nothing is moved: `orders.order_status_id`, its foreign key and the `order_statuses` table stay, and the app keeps writing `order_status_id` next to `status`, so rolling the code back to the previous release still reads the right status. `web` runs the migration on boot.
+
+1. Before merging, read only on production: `Order.left_joins(:order_status).group("order_statuses.name").count` must list only "In progress" and "Completed" (the 2026-11-14 backup: 35 and 185, no order without a status). Otherwise the migration stops, changing nothing, and names the other statuses with their counts; settle those orders with the maintainers first.
+2. Deploy as usual. Old code still running in the old `web` container until compose replaces it writes only `order_status_id`, so a checkout in that window would leave `status` at `in_progress`.
+3. After the deploy, run `docker exec makerrepo-web-1 bin/rails orders:status_check`. It changes nothing; it prints "no shop order has an order_status_id that disagrees with its status", or lists each order that disagrees and exits non-zero. Settle any listed order with the maintainers before the next release.
+
+Rolling the migration back drops only the new column and its check; it refuses, changing nothing, while any order's `status` differs from its `order_statuses` row.
+
 ### Repeat rules stored in Toronto time
 
 From this release the calendars write the start of a repeat rule (`events.recurrence_rule`, `staff_unavailabilities.recurrence_rule`) as Toronto wall-clock time (`DTSTART;TZID=America/Toronto:20270310T100000`) instead of a UTC stamp (`DTSTART:20270310T150000Z`). The app reads both forms the same way. Older releases cannot read the Toronto form, so rolling the code back past this release after rules have been saved needs those rules turned back into the UTC form first.
