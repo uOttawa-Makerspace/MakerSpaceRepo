@@ -150,6 +150,18 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
       expect(VolunteerTaskJoin.last.attributes.values_at("user_id", "user_type")).to eq([staff.id, "Staff"])
     end
 
+    it "refuses a user with no role with a message and creates nothing, whether the role is blank or missing" do
+      staff = create(:user, :staff)
+      roleless = create(:user, :regular_user)
+      vol_login!(staff)
+      ["", nil].each do |role|
+        roleless.update_column(:role, role)
+        expect { join!(join_params(user_id: roleless.id)) }.not_to change(VolunteerTaskJoin, :count)
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("User type cannot be set: the user has no role")
+      end
+    end
+
     it "500s when staff names a nonexistent user" do
       vol_login!(create(:user, :staff))
       expect { join!(join_params(user_id: 999_999)) }.not_to change(VolunteerTaskJoin, :count)

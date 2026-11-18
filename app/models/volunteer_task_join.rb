@@ -11,6 +11,11 @@ class VolunteerTaskJoin < ApplicationRecord
 
   ENDINGS = %w[completed left removed].freeze
 
+  # The user's role, capitalised. A user with no role has none, which the user_type validation refuses.
+  USER_TYPES = %w[Volunteer Staff Admin Regular_user].freeze
+
+  def self.user_type_for(user) = user.role.to_s.capitalize
+
   # joined: on the task now. The other three are the endings: the task's request was approved (completed),
   # the volunteer removed themselves (left) or staff removed them (removed). Not named active: the active
   # column already gives active?.
@@ -18,6 +23,7 @@ class VolunteerTaskJoin < ApplicationRecord
 
   # A user is joined to a task at most once at a time. Ended joins (completed, left, removed) are history
   # and do not count, so a user who left can join again.
+  validates :user_type, inclusion: { in: USER_TYPES }, allow_nil: true
   validates :user_id, uniqueness: { scope: :volunteer_task_id, conditions: -> { joined } }, if: :joined?
 
   # Ends a joined row once, with who ended it and when. `active` is kept in step with the state (false once

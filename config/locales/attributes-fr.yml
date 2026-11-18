@@ -47,6 +47,8 @@ fr:
         level: Niveau
       project_proposal:
         project_type: Type de projet
+      volunteer_task_join:
+        user_type: Type d'utilisateur
       repository:
         title: Titre
         password: Mot de passe

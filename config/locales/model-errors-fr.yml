@@ -246,6 +246,8 @@ fr:
           already_requested: "Vous avez déjà demandé l'accès."
         volunteer_task_join:
           attributes:
+            user_type:
+              inclusion: "ne peut pas être défini : l'utilisateur n'a pas de rôle"
             user_id:
               taken: "est déjà sur cette tâche"
         learning_module:
