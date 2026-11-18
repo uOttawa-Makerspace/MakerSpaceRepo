@@ -40,7 +40,11 @@ class ProjectProposal < ApplicationRecord
   # The scopes are written out below: the generated negative scope for "approved" would clash with the
   # "not_approved" value and Rails warns about it at every boot.
   enum :approved, { not_approved: 0, approved: 1 }, scopes: false
-  enum :season, { fall: 0, summer: 1, winter: 2 }
+  enum :season, { fall: 0, summer: 1, winter: 2 }, validate: { allow_nil: true }
+
+  # The types the form offers. A proposal sent without a type keeps none.
+  PROJECT_TYPES = ["General", "Spécifique au client / Client Specific", "N/A | S/O"].freeze
+  validates :project_type, inclusion: { in: PROJECT_TYPES }, allow_nil: true
 
   scope :approved, -> { where(approved: :approved) }
   scope :not_approved, -> { where(approved: :not_approved) }

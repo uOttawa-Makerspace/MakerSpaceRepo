@@ -85,6 +85,14 @@ RSpec.describe "Admin keys", type: :request do
       end
     end
 
+    it "refuses a status or key type outside the list with a message and creates nothing" do
+      [{ status: "bogus" }, { key_type: "bogus" }].each do |bad|
+        expect { post admin_keys_path, params: { key: key_attrs(bad) } }.not_to change(Key, :count)
+        expect(response).to redirect_to(new_admin_key_path)
+        expect(flash[:alert]).to include("Selection is not valid.")
+      end
+    end
+
     it "creates a key" do
       expect { post admin_keys_path, params: { key: key_attrs } }.to change(Key, :count).by(1)
       expect(response).to redirect_to(admin_keys_path)

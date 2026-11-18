@@ -166,6 +166,31 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         expect(ProficientProject.where(title: "Cool widget").count).to eq(1)
       end
 
+      it "refuses a level the form does not offer with a message and creates nothing" do
+        expect { post proficient_projects_path, params: project_params(level: "Expert") }.not_to change(ProficientProject, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq("The project could not be created: Level must be one of the levels the form offers")
+      end
+
+      it "refuses a training requirement level the form does not offer and creates neither the project nor the requirement" do
+        t2 = create(:training)
+        expect do
+          post proficient_projects_path,
+               params: project_params.merge(training_requirements_id: [t2.id], training_requirements_level: ["Expert"])
+        end.not_to change { [ProficientProject.count, TrainingRequirement.count] }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq("The project could not be created: Level must be one of the levels the form offers")
+      end
+
+      it "refuses required trainings sent without their levels with a message and creates nothing" do
+        t2 = create(:training)
+        expect do
+          post proficient_projects_path, params: project_params.merge(training_requirements_id: [t2.id])
+        end.not_to change { [ProficientProject.count, TrainingRequirement.count] }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq("The project could not be created: Each required training needs a level.")
+      end
+
       it "creates training requirements from parallel arrays" do
         t2 = create(:training)
         post proficient_projects_path,
@@ -258,6 +283,13 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         expect(project.cc).to eq(42)
         expect(response).to redirect_to(proficient_project_path(project.id))
         expect(flash[:notice]).to eq("Proficient Project successfully updated.")
+      end
+
+      it "refuses a level the form does not offer with a message and keeps the stored one" do
+        patch proficient_project_path(project), params: project_params(level: "Expert")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq("The changes could not be saved: Level must be one of the levels the form offers")
+        expect(project.reload.level).to eq("Beginner")
       end
 
       it "re-renders edit with 422 on a blank title" do
@@ -374,6 +406,25 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
                 )
           expect(project.reload.training_requirements.pluck(:id)).to include(existing.id)
           expect(requirement_pairs).to contain_exactly([existing.training_id, existing.level], [t2.id, "Advanced"])
+        end
+
+        it "refuses a requirement level the form does not offer with a message and keeps the stored set" do
+          patch proficient_project_path(project),
+                params: project_params(title: "Renamed").merge(training_requirements_id: [t2.id],
+                                                               training_requirements_level: ["Expert"])
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(flash[:alert]).to eq("The changes could not be saved: Level must be one of the levels the form offers")
+          expect(requirement_pairs).to eq([[existing.training_id, existing.level]])
+          expect(project.title).to eq("Cool widget")
+        end
+
+        it "refuses required trainings sent without their levels with a message and keeps the stored set" do
+          patch proficient_project_path(project),
+                params: project_params(title: "Renamed").merge(training_requirements_id: [t2.id])
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(flash[:alert]).to eq("The changes could not be saved: Each required training needs a level.")
+          expect(requirement_pairs).to eq([[existing.training_id, existing.level]])
+          expect(project.title).to eq("Cool widget")
         end
 
         it "saves nothing, requirements included, when the edit fails validation" do

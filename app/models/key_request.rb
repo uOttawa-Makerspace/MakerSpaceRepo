@@ -5,7 +5,7 @@ class KeyRequest < ApplicationRecord
   belongs_to :space, optional: true
   display_user_for :user, :supervisor
 
-  enum :user_status, %i[student professor staff], prefix: true
+  enum :user_status, %i[student professor staff], prefix: true, validate: { allow_nil: true }
   # New statuses are appended: the stored integers 0 to 2 must not change.
   enum :status, %i[in_progress waiting_for_approval approved denied], prefix: true
 

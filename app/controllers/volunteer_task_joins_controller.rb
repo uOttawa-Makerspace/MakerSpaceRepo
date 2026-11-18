@@ -19,7 +19,7 @@ class VolunteerTaskJoinsController < SessionsController
         else
           current_user.id
         end
-      volunteer_join.user_type = volunteer_join.user.role.capitalize
+      volunteer_join.user_type = VolunteerTaskJoin.user_type_for(volunteer_join.user)
       if volunteer_join.save
         flash[:notice] = I18n.t("volunteer_area.flash.join_added")
         notify_joined(volunteer_task, volunteer_join)

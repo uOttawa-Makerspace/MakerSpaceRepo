@@ -430,6 +430,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(flash[:notice]).to eq("Project proposal was successfully created.")
     end
 
+    it "refuses a project type the form does not offer with a message and creates nothing" do
+      expect { post project_proposals_path, params: proposal_params(project_type: "Other") }.not_to change(ProjectProposal, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Project type must be one of the project types the form offers")
+    end
+
     it "checks the captcha for a guest and creates nothing when it fails" do
       allow(TurnstileHelper).to receive(:verification_enabled?).and_return(true)
       siteverify = stub_request(:post, TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT)
@@ -509,6 +515,14 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     it "ignores approved sent as the numeric string '1' instead of 500ing" do
       expect { post project_proposals_path, params: proposal_params(approved: 1) }.to change(ProjectProposal, :count).by(1)
       expect(ProjectProposal.find_by(title: "New Idea").approved).to be_nil
+    end
+
+    it "refuses a season outside the list from an admin with a message and creates nothing" do
+      content_sign_in_as(:admin)
+      expect { post project_proposals_path, params: proposal_params(season: "spring", year: 2024) }
+        .not_to change(ProjectProposal, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Season Selection is not valid.")
     end
 
     it "only admins can set season and year" do
@@ -750,6 +764,15 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
   end
 
   describe "PATCH update" do
+    it "refuses a project type the form does not offer with a message and keeps the stored one" do
+      pending.update_column(:project_type, "N/A | S/O")
+      content_login!(owner)
+      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed", project_type: "Other" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Project type must be one of the project types the form offers")
+      expect(pending.reload).to have_attributes(title: "Pending One", project_type: "N/A | S/O")
+    end
+
     it "refuses an edit whose form photos field has an unreadable image, and saves nothing" do
       content_login!(owner)
       junk = content_named_upload("x.png", content: "junk", type: "image/png")

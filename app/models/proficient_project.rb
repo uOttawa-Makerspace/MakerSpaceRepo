@@ -34,6 +34,8 @@ class ProficientProject < ApplicationRecord
   before_validation :capitalize_title, if: :will_save_change_to_title?
   validates :title, presence: true
   validates :title, uniqueness: { case_sensitive: false }, if: :will_save_change_to_title?
+  # The levels the project form offers; a project saved without a level keeps none.
+  validates :level, inclusion: { in: TrainingSession.return_levels }, allow_nil: true
 
   # The English title and description stay in title / description; title_fr / description_fr are
   # optional, and localized_title / localized_description fall back to English when the French is blank.
@@ -64,15 +66,26 @@ class ProficientProject < ApplicationRecord
     end
   end
 
-  # link a training to a project
+  # Pairs each submitted training id with the level sent beside it. Lists of different lengths (a training
+  # sent without its level) leave a message on the project and raise ActiveRecord::RecordInvalid.
+  def training_requirement_pairs(training_ids, levels)
+    ids = Array(training_ids)
+    levels = Array(levels)
+    return ids.zip(levels) if ids.size == levels.size
+
+    errors.add(:base, :training_requirement_levels_missing)
+    raise ActiveRecord::RecordInvalid, self
+  end
+
+  # Links a training to the project. Raises ActiveRecord::RecordInvalid for a level the form does not offer.
   def create_training_requirements(training_requirements_id, training_requirements_level)
-    training_requirements.create(training: Training.find(training_requirements_id), level: training_requirements_level)
+    training_requirements.create!(training: Training.find(training_requirements_id), level: training_requirements_level)
   end
 
   # Make the project's requirements match the submitted (training, level) pairs:
   # rows no longer listed are removed, missing ones are added, matching rows stay as they are.
   def replace_training_requirements(training_ids, levels)
-    wanted = Array(training_ids).zip(Array(levels)).map { |id, level| [id.to_i, level] }.uniq
+    wanted = training_requirement_pairs(training_ids, levels).map { |id, level| [id.to_i, level] }.uniq
     transaction do
       training_requirements.reject { |r| wanted.include?([r.training_id, r.level]) }.each(&:destroy)
       kept = training_requirements.reload.map { |r| [r.training_id, r.level] }

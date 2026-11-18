@@ -57,6 +57,16 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)", type: :request do
       expect(response.body.index("Aardvark Office")).to be < response.body.index("Front Desk")
     end
 
+    it "refuses an opening-hours day state outside the list with a message and changes nothing" do
+      hours = create(:opening_hour, contact_info: info)
+      patch admin_contact_info_path(info), params: { contact_info: { opening_hours_attributes: [
+        { id: hours.id, target_en: "Staff", target_fr: "Personnel", sunday_closed_all_day: "bogus" }
+      ] } }
+      expect(response).to redirect_to(admin_contact_infos_path)
+      expect(flash[:alert]).to include("Selection is not valid.")
+      expect(hours.reload.sunday_closed_all_day).to eq(hours.sunday_closed_all_day)
+    end
+
     it "new renders" do
       get new_admin_contact_info_path
       expect(response).to have_http_status(:ok)

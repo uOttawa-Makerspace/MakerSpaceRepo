@@ -8,6 +8,8 @@ en:
           attributes:
             base:
               semester_incomplete: "Choose both a season and a year, or neither."
+            project_type:
+              inclusion: "must be one of the project types the form offers"
         proficient_project_session:
           holds_certification: "This session holds a certification, so it cannot be deleted."
         key_request:
@@ -168,6 +170,8 @@ en:
           attributes:
             start_time:
               before_end_time: "must be before the end time"
+            event_type:
+              inclusion: "must be one of the types the calendar offers"
             recurrence_rule:
               weekly_needs_days: "must include days of the week when using weekly frequency"
         staff_external_unavailability:
@@ -242,6 +246,8 @@ en:
           already_requested: "You have already requested access."
         volunteer_task_join:
           attributes:
+            user_type:
+              inclusion: "cannot be set: the user has no role"
             user_id:
               taken: "is already on this task"
         learning_module:
@@ -252,11 +258,18 @@ en:
         proficient_project:
           attributes:
             base:
+              training_requirement_levels_missing: "Each required training needs a level."
               restrict_dependent_destroy:
                 has_many: "This project has sessions and cannot be deleted."
             title:
               blank: "A title is required."
               taken: "Title already exists"
+            level:
+              inclusion: "must be one of the levels the form offers"
+        training_requirement:
+          attributes:
+            level:
+              inclusion: "must be one of the levels the form offers"
         photo:
           attributes:
             image:

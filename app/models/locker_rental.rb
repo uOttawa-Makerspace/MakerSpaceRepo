@@ -53,7 +53,7 @@ class LockerRental < ApplicationRecord
   # not really work making a whole concern for one enum
   enum :requested_as,
        { staff: 'staff', student: 'student', general: 'general' },
-       prefix: true
+       prefix: true, validate: { allow_nil: true }
 
   # specifier is a string, call #squish on it
   normalizes :specifier, with: ->(specifier) { specifier.squish }

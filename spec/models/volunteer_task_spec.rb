@@ -187,3 +187,15 @@ RSpec.describe VolunteerTask, "#remove_user", type: :model do
     expect(task.errors.full_messages).to eq(["The user to remove is not on this task."])
   end
 end
+
+RSpec.describe VolunteerTask, "#update_from_form with a staff member who has no role", type: :model do
+  it "refuses the edit with a message and adds no join" do
+    task = create(:volunteer_task)
+    roleless = create(:user, :regular_user)
+    roleless.update_column(:role, "")
+    expect(task.update_from_form({}, by: create(:user, :staff), joins: { add_staff: [roleless.id] })).to be(false)
+    expect(task.errors[:base]).to eq(["User type cannot be set: the user has no role"])
+    expect(task.volunteer_task_joins.reload).to be_empty
+  end
+end
+

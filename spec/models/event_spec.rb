@@ -348,3 +348,30 @@ RSpec.describe Event, ".types_in", type: :model do
     expect(described_class.types_in(space.id)).to eq(%w[meeting shift])
   end
 end
+
+RSpec.describe Event, "event_type values", type: :model do
+  # The values the database check on events.event_type allows.
+  it "accepts every value the database allows" do
+    ["shift", "training", "meeting", "other", "unavailability"].each do |value|
+      record = build(:event, event_type: value)
+      record.valid?
+      expect(record.errors[:event_type]).to be_empty, "expected #{value.inspect} to be accepted"
+    end
+  end
+
+  it "reports a blank type as required only" do
+    record = build(:event, event_type: "")
+    expect(record).not_to be_valid
+    expect(record.errors.details[:event_type]).to eq([{ error: :blank }])
+  end
+
+  it "refuses any other value with a message in English and French" do
+    record = build(:event, event_type: "party")
+    expect(record).not_to be_valid
+    expect(record.errors.full_messages_for(:event_type)).to eq(["Event type must be one of the types the calendar offers"])
+    I18n.with_locale(:fr) do
+      record.valid?
+      expect(record.errors.full_messages_for(:event_type)).to eq(["Type d'événement doit être l'un des types proposés par le calendrier"])
+    end
+  end
+end

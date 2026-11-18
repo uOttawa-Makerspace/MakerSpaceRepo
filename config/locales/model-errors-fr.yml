@@ -8,6 +8,8 @@ fr:
           attributes:
             base:
               semester_incomplete: "Choisissez à la fois une saison et une année, ou aucune des deux."
+            project_type:
+              inclusion: "doit être l'un des types de projet proposés par le formulaire"
         proficient_project_session:
           holds_certification: "Cette séance détient une certification et ne peut donc pas être supprimée."
         key_request:
@@ -168,6 +170,8 @@ fr:
           attributes:
             start_time:
               before_end_time: "doit être antérieure à l'heure de fin"
+            event_type:
+              inclusion: "doit être l'un des types proposés par le calendrier"
             recurrence_rule:
               weekly_needs_days: "doit inclure des jours de la semaine lorsque la fréquence est hebdomadaire"
         staff_external_unavailability:
@@ -242,6 +246,8 @@ fr:
           already_requested: "Vous avez déjà demandé l'accès."
         volunteer_task_join:
           attributes:
+            user_type:
+              inclusion: "ne peut pas être défini : l'utilisateur n'a pas de rôle"
             user_id:
               taken: "est déjà sur cette tâche"
         learning_module:
@@ -252,11 +258,18 @@ fr:
         proficient_project:
           attributes:
             base:
+              training_requirement_levels_missing: "Chaque formation requise doit avoir un niveau."
               restrict_dependent_destroy:
                 has_many: "Ce projet a des séances et ne peut pas être supprimé."
             title:
               blank: "Un titre est requis."
               taken: "Ce titre existe déjà"
+            level:
+              inclusion: "doit être l'un des niveaux proposés par le formulaire"
+        training_requirement:
+          attributes:
+            level:
+              inclusion: "doit être l'un des niveaux proposés par le formulaire"
         photo:
           attributes:
             image:

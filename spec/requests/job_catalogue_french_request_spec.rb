@@ -237,6 +237,16 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
         .to have_attributes(description: "Print any file", description_fr: "Imprimer n'importe quel fichier")
     end
 
+    it "refuses a text field setting outside the list with a message and creates nothing" do
+      expect do
+        post admin_job_service_groups_path, params: { job_service_group: {
+          name: "Odd", job_type_id: job_type.id, text_field: "bogus"
+        } }
+      end.not_to change(JobServiceGroup, :count)
+      expect(response).to redirect_to(settings_job_orders_path)
+      expect(flash[:alert]).to include("Selection is not valid.")
+    end
+
     it "saves the English and French service group texts" do
       post admin_job_service_groups_path, params: { job_service_group: {
         name: "Colours", name_fr: "Couleurs", description: "Pick one", description_fr: "Choisissez-en une",

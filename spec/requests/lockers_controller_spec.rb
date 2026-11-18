@@ -118,6 +118,15 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    it "POST create refuses an audience outside the list with a message and creates nothing" do
+      size = create(:locker_size)
+      expect do
+        post lockers_path, params: { locker: { specifier: "C-9", locker_size_id: size.id, audience: "bogus" } }
+      end.not_to change(Locker, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Audience Selection is not valid.")
+    end
+
     it "POST create makes a locker, flashes and redirects to it" do
       size = create(:locker_size)
       expect do

@@ -309,12 +309,13 @@ class ProficientProjectsController < DevelopmentProgramsController
   rescue Photo::Refused => e
     @photo_refusal = "#{I18n.t('errors.shop.projects.photos_refused_on_create')} #{e.message}"
     :refused
+  rescue ActiveRecord::RecordInvalid => e
+    refuse_training_requirement(e.record)
   end
 
   def create_training_requirements
-    Array(params[:training_requirements_id]).each_with_index do |t, i|
-      @proficient_project.create_training_requirements(t, params[:training_requirements_level][i])
-    end
+    pairs = @proficient_project.training_requirement_pairs(params[:training_requirements_id], params[:training_requirements_level])
+    pairs.each { |training_id, level| @proficient_project.create_training_requirements(training_id, level) }
   end
 
   def create_photos
@@ -336,6 +337,15 @@ class ProficientProjectsController < DevelopmentProgramsController
   rescue Photo::Refused => e
     @photo_refusal = "#{I18n.t('errors.shop.projects.photos_refused_on_update')} #{e.message}"
     :refused
+  rescue ActiveRecord::RecordInvalid => e
+    refuse_training_requirement(e.record)
+  end
+
+  # Training requirements the form could not have sent (a level it does not offer, or no level) roll the whole
+  # save back; the refused record's errors are shown with the project's.
+  def refuse_training_requirement(refused)
+    @proficient_project.errors.merge!(refused.errors) unless refused.equal?(@proficient_project)
+    :invalid
   end
 
   def create_files

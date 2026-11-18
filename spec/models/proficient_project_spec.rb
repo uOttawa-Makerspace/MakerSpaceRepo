@@ -252,4 +252,41 @@ RSpec.describe ProficientProject, type: :model do
       end
     end
   end
+
+  describe "level values" do
+    # The values the database check on proficient_projects.level allows.
+    it "accepts every value the database allows, and none" do
+      ["General", "Beginner", "Intermediate", "Advanced", nil].each do |value|
+        record = build(:proficient_project, level: value)
+        record.valid?
+        expect(record.errors[:level]).to be_empty, "expected #{value.inspect} to be accepted"
+      end
+    end
+
+    it "refuses any other value with a message in English and French" do
+      record = build(:proficient_project, level: "Expert")
+      expect(record).not_to be_valid
+      expect(record.errors.full_messages_for(:level)).to eq(["Level must be one of the levels the form offers"])
+      I18n.with_locale(:fr) do
+        record.valid?
+        expect(record.errors.full_messages_for(:level)).to eq(["Niveau doit être l'un des niveaux proposés par le formulaire"])
+      end
+    end
+  end
+end
+
+RSpec.describe ProficientProject, "#training_requirement_pairs", type: :model do
+  it "pairs each training id with the level sent beside it" do
+    expect(build(:proficient_project).training_requirement_pairs(%w[3 4], %w[Beginner Advanced]))
+      .to eq([%w[3 Beginner], %w[4 Advanced]])
+  end
+
+  it "refuses trainings sent without their levels with a message in English and French" do
+    project = build(:proficient_project)
+    expect { project.training_requirement_pairs(%w[3], nil) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(project.errors[:base]).to eq(["Each required training needs a level."])
+    I18n.with_locale(:fr) do
+      expect(project.errors.full_messages).to eq(["Chaque formation requise doit avoir un niveau."])
+    end
+  end
 end
