@@ -100,6 +100,7 @@ en:
         already_paid: "This rental was already active and paid for: refund the duplicate."
         checkout_void: "This payment was made through a pay link that had been withdrawn (the rental left awaiting payment or started a new term), so it was not applied. Refund the payment, or dismiss it with a note."
       was_held: "Was held: %{reason}"
+      voided_at: "Voided in Shopify (order cancelled), reversed on"
       past_reasons:
         renter_ineligible: "renter deactivated or deleted"
         rental_cancelled: "rental cancelled"
@@ -495,6 +496,7 @@ fr:
         already_paid: "Cette location était déjà active et payée : remboursez le doublon."
         checkout_void: "Ce paiement a été fait par un lien de paiement qui avait été retiré (la location n'était plus en attente de paiement ou une nouvelle session avait commencé); il n'a donc pas été appliqué. Remboursez le paiement, ou écartez-le avec une note."
       was_held: "Était retenu : %{reason}"
+      voided_at: "Annulé dans Shopify (commande annulée), contrepassé le"
       past_reasons:
         renter_ineligible: "compte du locataire désactivé ou supprimé"
         rental_cancelled: "location annulée"

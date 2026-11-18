@@ -77,12 +77,13 @@ class LockerRental
            OR e.amount IS DISTINCT FROM lp.amount
         ORDER BY lp.id
       SQL
-      # locker payment ids: refunded without a reversal entry or reversed_at, or one of those without the refund
+      # locker payment ids: reversed (reversed_at: refunded, or voided by Shopify) without a reversal entry, a reversal
+      # entry without reversed_at, or refunded without reversed_at
       'reversal_differs' => <<~SQL.squish
         SELECT lp.id FROM locker_payments lp
-        WHERE (lp.status = 'refunded') <> (lp.reversed_at IS NOT NULL)
-           OR (lp.status = 'refunded') <> EXISTS (
+        WHERE (lp.reversed_at IS NOT NULL) <> EXISTS (
                 SELECT 1 FROM payment_ledger_entries v WHERE v.reversed_entry_id = lp.ledger_entry_id)
+           OR (lp.status = 'refunded' AND lp.reversed_at IS NULL)
         ORDER BY lp.id
       SQL
     }.freeze

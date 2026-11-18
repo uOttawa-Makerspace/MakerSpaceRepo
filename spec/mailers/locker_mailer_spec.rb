@@ -248,4 +248,30 @@ RSpec.describe LockerMailer, type: :mailer do
       expect(Nokogiri::HTML(mail.body.encoded).text.squish).to include("View the request here.")
     end
   end
+
+  describe "payment_voided (to staff)" do
+    let(:active) { create(:locker_rental, :active) }
+    let(:payment) { create(:locker_payment, locker_rental: active, shopify_order_id: "7001") }
+
+    def voided(rental, outcome) = described_class.with(locker_rental: rental, locker_payment: payment, outcome: outcome).payment_voided
+
+    it "tells the team of the rental's kind of request what happened to the rental, for every outcome" do
+      %w[returned payment_not_applied rental_not_active later_payment not_returnable].each do |outcome|
+        text = Nokogiri::HTML(voided(active, outcome).body.encoded).text.squish
+        expect(text).to include("7001", I18n.t("locker_mailer.payment_voided.outcomes.#{outcome}", locale: :en)), outcome
+      end
+      mail = voided(active, "returned")
+      expect([mail.to, mail.subject]).to eq([["ceed@uottawa.ca"], "Cash payment voided for locker rental #{active.id}"])
+      active.update_columns(requested_as: "student")
+      expect(voided(LockerRental.find(active.id), "returned").to).to eq(["makerlab@uottawa.ca"])
+    end
+
+    it "still goes when the renter is deactivated, and is delivered from its queued job" do
+      active.rented_by.deactivate!
+      ActionMailer::Base.deliveries.clear
+      voided(LockerRental.find(active.id), "not_returnable").deliver_later
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["ceed@uottawa.ca"]])
+    end
+  end
 end

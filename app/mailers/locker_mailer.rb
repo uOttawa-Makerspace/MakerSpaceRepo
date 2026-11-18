@@ -7,11 +7,15 @@ class LockerMailer < ApplicationMailer
   end
 
   def locker_requested
-    if @locker_rental.requested_as_student?
-      staff_mail('makerlab@uottawa.ca', 'subject_student')
-    else
-      staff_mail('ceed@uottawa.ca', 'subject')
-    end
+    staff_mail(@locker_rental.requested_as_student? ? 'subject_student' : 'subject')
+  end
+
+  # Sent to staff when Shopify voided a cash payment of the rental (its order was cancelled): whether the rental went
+  # back to awaiting payment, or why it was kept as it is (params[:outcome], LockerRental::PaymentReversals::Reversal).
+  def payment_voided
+    @locker_payment = params[:locker_payment]
+    @outcome = params[:outcome]
+    staff_mail('subject', id: @locker_rental.id)
   end
 
   def locker_assigned
@@ -54,8 +58,11 @@ class LockerMailer < ApplicationMailer
     mail(to: @user.email, subject: subject_for(@user.email, subject_key, **values))
   end
 
-  # Mail to staff (locker_requested) is not the renter's.
-  def staff_mail(address, subject_key)
-    mail(to: address, subject: subject_for(address, subject_key))
+  # Mail to staff (locker_requested, payment_voided) is not the renter's: it goes to the team that handles the rental's
+  # kind of request.
+  def staff_mail(subject_key, **values)
+    mail(to: staff_address, subject: subject_for(staff_address, subject_key, **values))
   end
+
+  def staff_address = @locker_rental.requested_as_student? ? 'makerlab@uottawa.ca' : 'ceed@uottawa.ca'
 end

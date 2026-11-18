@@ -9,6 +9,7 @@ class LockerRental < ApplicationRecord
   include ShopifyConcern
   include CheckoutRecords
   include HeldPayments
+  include PaymentReversals
 
   # Associated when assigned
   belongs_to :locker, optional: true

@@ -215,17 +215,30 @@ RSpec.describe "Shopify order routing", type: :request do
       expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
     end
 
-    it "locker rental paid in cash: records the cancellation, the payment and the rental stay as they are" do
+    def paid_in_cash
       deliver("orders/fulfilled", locker_order(financial_status: "pending"))
       ActionMailer::Base.deliveries.clear
-      before = locker_state
+      @reports.clear
+      LockerPayment.find_by!(shopify_order_id: "7001")
+    end
+
+    def staff_notices = ActionMailer::Base.deliveries.select { |m| m.subject.include?("Cash payment voided") }
+
+    def ledger_rows = PaymentLedgerEntry.order(:id).pluck(:kind, :provider_ref, :reversed_entry_id)
+
+    it "locker rental paid in cash: reverses the payment, sends the rental back to payment and mails the renter and staff" do
+      payment = paid_in_cash
       deliver("orders/cancelled", cancelled_order)
       expect(stored_rows).to eq([row("7001/fulfilled", topic: "orders/fulfilled"),
                                  row("7001/cancelled", topic: "orders/cancelled")])
-      expect(rental.reload).to be_active
-      expect(locker_state).to eq(before)
-      expect(LockerPayment.where(locker_rental: rental).pluck(:shopify_order_id, :status)).to eq([%w[7001 applied]])
-      expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
+      expect(rental.reload).to have_attributes(state: "await_payment", owned_until: be_present)
+      expect(payment.reload).to have_attributes(status: "applied", reversed_at: now)
+      expect(ledger_rows).to eq([["payment", "7001", nil], ["reversal", "7001", payment.ledger_entry_id]])
+      expect(ActionMailer::Base.deliveries.map(&:to)).to contain_exactly([rental.rented_by.email], ["ceed@uottawa.ca"])
+      expect(ActionMailer::Base.deliveries.map(&:subject))
+        .to include(I18n.t("locker_mailer.locker_checkout.subject", specifier: rental.locker.specifier))
+      expect(staff_notices.sole.body.encoded).to include("7001", "back to awaiting payment")
+      expect(@reports).to be_empty
     end
 
     it "locker rental paid by card: records the cancellation, the payment and the rental stay as they are" do
@@ -238,27 +251,84 @@ RSpec.describe "Shopify order routing", type: :request do
       expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
     end
 
-    it "a cash payment held for a cancelled rental: records the cancellation, the payment stays held" do
-      rental.update!(state: :cancelled)
-      deliver("orders/fulfilled", locker_order(financial_status: "pending"))
-      ActionMailer::Base.deliveries.clear
-      @reports.clear
-      before = locker_state
+    it "a replayed cancellation reverses once and mails once" do
+      paid_in_cash
       deliver("orders/cancelled", cancelled_order)
-      expect(stored_rows.last).to eq(row("7001/cancelled", topic: "orders/cancelled"))
-      expect(locker_state).to eq(before)
-      expect(LockerPayment.pluck(:status, :hold_reason)).to eq([%w[held rental_cancelled]])
-      expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
+      deliver("orders/cancelled", cancelled_order)
+      expect(ProcessedOrder.where(topic: "orders/cancelled").count).to eq(1)
+      expect(PaymentLedgerEntry.reversal.count).to eq(1)
+      expect(ActionMailer::Base.deliveries.size).to eq(2)
     end
 
-    it "a cash order cancelled without its payment voided: records the cancellation, nothing else changes" do
-      deliver("orders/fulfilled", locker_order(financial_status: "pending"))
+    it "a stored order applied again reverses nothing more" do
+      paid_in_cash
+      deliver("orders/cancelled", cancelled_order)
       ActionMailer::Base.deliveries.clear
+      order = ProcessedOrder.find_by!(provider_ref: "7001/cancelled")
+      order.update_columns(status: "received")
+      perform_enqueued_jobs { ShopOrderApplier.new(order).call }
+      expect(order.reload.status).to eq("applied")
+      expect([PaymentLedgerEntry.reversal.count, rental.reload.state]).to eq([1, "await_payment"])
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "the stored paid draft is forgotten after the commit, so the renter's next pay link is a new checkout" do
+      fake = stub_shopify_admin!.tap { |f| f.draft_status = "COMPLETED" }
+      gid = "gid://shopify/DraftOrder/555"
+      rental.transaction do
+        rental.update_column(:shopify_draft_order_id, gid)
+        rental.open_checkout_record(gid)
+      end
+      deliver("orders/fulfilled", locker_order(financial_status: "pending", draft_order_id: 555))
+      expect(PaymentCheckout.find_by!(provider_id: gid).status).to eq("paid")
+
+      deliver("orders/cancelled", cancelled_order(draft_order_id: 555))
+      expect(rental.reload).to have_attributes(state: "await_payment", shopify_draft_order_id: nil)
+      expect(PaymentCheckout.find_by!(provider_id: gid).status).to eq("paid")
+      expect(fake.calls.map { |c| c[:variables]&.dig(:id) || c[:variables]&.dig(:input, :id) }).to all(eq(gid))
+      expect(LockerRental::PaymentRecordsCheck.run(adapter: Payments::ShopifyAdapter.new)).to be_empty
+    end
+
+    it "a held payment for the rental keeps it active: the reversal is written, refused on the order, reported and staff told" do
+      payment = paid_in_cash
+      held = create(:locker_payment, :held, locker_rental: rental, hold_reason: "checkout_void")
+      deliver("orders/cancelled", cancelled_order)
+      expect(rental.reload).to be_active
+      expect(payment.reload.reversed_at).to eq(now)
+      expect(held.reload).to have_attributes(status: "held", reversed_at: nil)
+      expect(PaymentLedgerEntry.reversal.pluck(:reversed_entry_id)).to eq([payment.ledger_entry_id])
+      note = ProcessedOrder.find_by!(provider_ref: "7001/cancelled").last_error
+      expect(note).to start_with("refused: locker payment #{payment.id} reversed, rental #{rental.id} kept: not_returnable: ")
+      expect(note).to include("State cannot be set to awaiting payment")
+      expect(ProcessedOrder.refused.pluck(:provider_ref)).to eq(["7001/cancelled"])
+      expect(@reports).to eq(["ShopOrderApplier::LockerReversalKept"])
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["ceed@uottawa.ca"]])
+      expect(staff_notices.sole.body.encoded).to include("could not be sent back to awaiting payment")
+    end
+
+    it "a cash payment held for a cancelled rental: reversed, still held for staff, the rental stays cancelled" do
+      rental.update!(state: :cancelled)
+      payment = paid_in_cash
+      deliver("orders/cancelled", cancelled_order)
+      expect(rental.reload).to be_cancelled
+      expect(payment.reload).to have_attributes(status: "held", hold_reason: "rental_cancelled", reversed_at: now)
+      expect(PaymentLedgerEntry.reversal.count).to eq(1)
+      expect(ProcessedOrder.find_by!(provider_ref: "7001/cancelled").last_error)
+        .to eq("refused: locker payment #{payment.id} reversed, rental #{rental.id} kept: payment_not_applied")
+      expect(@reports).to eq(["ShopOrderApplier::LockerReversalKept"])
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["ceed@uottawa.ca"]])
+      expect(staff_notices.sole.body.encoded).to include("never applied")
+    end
+
+    it "a cash order cancelled without its payment voided: refused and reported, nothing else changes" do
+      payment = paid_in_cash
       before = locker_state
       deliver("orders/cancelled", cancelled_order(financial_status: "pending"))
-      expect(stored_rows.last).to eq(row("7001/cancelled", topic: "orders/cancelled"))
+      expect(ProcessedOrder.find_by!(provider_ref: "7001/cancelled").last_error)
+        .to eq("refused: locker payment #{payment.id} not reversed: cancelled order is pending")
       expect(locker_state).to eq(before)
-      expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
+      expect(@reports).to eq(["ShopOrderApplier::LockerCashOrderNotVoided"])
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
 
     it "a duplicate delivery: stored once, recorded once" do

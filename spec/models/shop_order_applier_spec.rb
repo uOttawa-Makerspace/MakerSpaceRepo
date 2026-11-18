@@ -28,8 +28,11 @@ RSpec.describe ShopOrderApplier do
       expect(described_class.handlers_for(event("membership", cash: true))).to eq([])
     end
 
-    it "has no handler for a cancellation, whatever it names" do
-      expect(described_class.handlers_for(event("locker", "membership", "cc_money", cancelled: true))).to eq([])
+    it "has only the locker cancellation handler for a cancellation, and none for any other product" do
+      expect(described_class.handlers_for(event("locker", "membership", "cc_money", cancelled: true)))
+        .to eq([described_class::LockerCancellationHandler])
+      expect(described_class.handlers_for(event("membership", "cc_money", "job_order", cancelled: true))).to eq([])
+      expect(described_class::LockerCancellationHandler.kind).to eq("locker")
     end
 
     it "has a handler for every kind but job orders" do

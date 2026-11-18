@@ -35,6 +35,7 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     refunded = paid_rental("3").tap { |r| r.update!(state: :cancelled) }.locker_payments.first
     LockerPayment.where(id: refunded.id).update_all(status: "held", hold_reason: "rental_cancelled", resolved_at: nil)
     refunded.reload.resolve!("refunded", by: create(:user, :staff))
+    paid_rental("4").locker_payments.first.reverse_voided! # a cash payment Shopify voided: reversed, still applied
 
     expect(run).to be_empty
     expect(reports).to be_empty
@@ -49,6 +50,7 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     unlinked = paid_rental("13").locker_payments.first.tap { |p| p.update_column(:ledger_entry_id, nil) }
     other_amount = paid_rental("14").locker_payments.first.tap { |p| p.update_column(:amount, BigDecimal("9.00")) }
     not_reversed = paid_rental("15").locker_payments.first.tap { |p| p.update_columns(status: "refunded") }
+    no_entry = paid_rental("16").locker_payments.first.tap { |p| p.update_columns(reversed_at: Time.current) }
 
     run
 
@@ -58,7 +60,7 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
       "open_checkout_not_stored" => [stray.id],
       "ledger_entry_missing" => [unlinked.id],
       "ledger_entry_differs" => [other_amount.id],
-      "reversal_differs" => [not_reversed.id]
+      "reversal_differs" => [not_reversed.id, no_entry.id]
     )
     error, opts = reports.first
     expect(error).to be_a(described_class::Difference)

@@ -258,17 +258,27 @@ class ProcessedOrder < ApplicationRecord
     rows.map(&:first)
   end
 
+  # The rows whose payload may be blanked: any order but a cancellation, and a cancellation once its order's locker
+  # payment has been reversed (ShopOrderApplier::LockerCancellationHandler, or a staff refund). Any other cancellation
+  # (recorded before reversals were applied, a card or unvoided payment, no locker payment, a membership, CC Money or
+  # job order) is recorded only, so the event must still be readable from the row.
+  PURGEABLE_SQL = <<~SQL.squish
+    processed_orders.topic <> 'orders/cancelled' OR EXISTS (
+      SELECT 1 FROM locker_payments lp
+      WHERE lp.shopify_order_id = split_part(processed_orders.provider_ref, '/', 1) AND lp.reversed_at IS NOT NULL
+    )
+  SQL
+
   # Blanks (payload = '{}') the payload of every order applied more than PAYLOAD_RETENTION ago, in batches of BATCH
   # rows, one UPDATE per batch. The row stays: it is the idempotency key, so a resent order is still skipped. Received
   # and failed orders are never touched (staff re-run a failed one from its payload), and a row already blank is
-  # skipped, so a second run changes nothing. Cancellations (topic orders/cancelled) keep their payload: they are
-  # recorded and nothing has acted on them yet, so the event must still be readable from the row. Returns the number
-  # of rows blanked.
+  # skipped, so a second run changes nothing. A cancellation (topic orders/cancelled) keeps its payload until it has
+  # been acted on (PURGEABLE_SQL). Returns the number of rows blanked.
   def self.purge_payloads!(now: Time.current)
     total = 0
     loop do
       ids = where(status: "applied", applied_at: ...(now - PAYLOAD_RETENTION))
-            .where.not(payload: {}).where.not(topic: "orders/cancelled").order(:id).limit(BATCH).pluck(:id)
+            .where.not(payload: {}).where(PURGEABLE_SQL).order(:id).limit(BATCH).pluck(:id)
       return total if ids.empty?
 
       total += where(id: ids, status: "applied").update_all(payload: {}, updated_at: now)

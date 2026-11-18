@@ -29,6 +29,16 @@ RSpec.describe PurgeProcessedOrderPayloadsJob, type: :job do
     expect([cancelled.reload.payload, paid.reload.payload]).to eq([body, {}])
   end
 
+  it "blanks a cancellation once its order's locker payment is reversed, and keeps one whose payment is not" do
+    old = now - 1.year
+    reversed = stored(1, status: "applied", applied_at: old, topic: "orders/cancelled")
+    unreversed = stored(2, status: "applied", applied_at: old, topic: "orders/cancelled")
+    create(:locker_payment, shopify_order_id: "1", reversed_at: old)
+    create(:locker_payment, shopify_order_id: "2")
+    expect(run).to eq(1)
+    expect([reversed.reload.payload, unreversed.reload.payload]).to eq([{}, body])
+  end
+
   it "leaves an applied order inside the retention alone" do
     order = stored(1, status: "applied", applied_at: now - ProcessedOrder::PAYLOAD_RETENTION + 1.minute)
     expect(run).to eq(0)

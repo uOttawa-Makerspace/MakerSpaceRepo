@@ -4,8 +4,9 @@
 # (applied | held | refunded | dismissed). A held payment is one that could not be applied to the
 # rental (see HOLD_REASONS); it stays held until staff settle it (the rental is assigned active, or
 # they mark it refunded or dismissed). Never deleted. Created only through LockerRental#record_payment.
-# Each one also has a payment entry in the payments ledger (ledger_entry), inserted with it, and a refunded one a
-# reversal entry (reversed_at), written beside these columns, which stay what every decision reads.
+# Each one also has a payment entry in the payments ledger (ledger_entry), inserted with it, and a refunded one, or a
+# cash payment Shopify voided (#reverse_voided!), a reversal entry, written with reversed_at. A held payment that was
+# voided no longer counts as the renter having paid (LockerRental::HeldPayments).
 class LockerPayment < ApplicationRecord
   belongs_to :locker_rental
   belongs_to :resolved_by, class_name: "User", optional: true
@@ -111,6 +112,20 @@ class LockerPayment < ApplicationRecord
       reload if changed
       record_reversal_in_ledger if changed && refunded?
       changed
+    end
+  end
+
+  # Shopify voided this payment (a cash order cancelled while its payment was still pending): it is reversed, once.
+  # One conditional UPDATE claims it (reversed_at), and the reversal of its ledger entry is written in the same
+  # transaction. The status stays as it was: it still says how the payment was applied or decided. True when reversed
+  # here; false when it already was (refunded, or a replayed cancellation).
+  def reverse_voided!
+    transaction do
+      now = Time.current
+      reversed = self.class.where(id: id, reversed_at: nil).update_all(reversed_at: now, updated_at: now) == 1
+      reload if reversed
+      record_reversal_in_ledger if reversed
+      reversed
     end
   end
 
