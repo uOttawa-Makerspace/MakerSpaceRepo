@@ -134,7 +134,10 @@ class ShopOrderApplier
              handlers: self.class.handlers_for(event), metafields: {})
   end
 
+  # The units of one order (its paid, fulfilled and cancelled rows) are applied one at a time
+  # (ProcessedOrder.lock_order!), so a cash delivery and its cancellation always see each other's committed result.
   def apply(plan)
+    ProcessedOrder.lock_order!(provider: PROVIDER, order_id: plan.id)
     log_cancellation(plan) if plan.event.cancelled
     report_lookup_rejection(plan)
     plan.handlers.each { |handler| handler.new(self, plan).call }
