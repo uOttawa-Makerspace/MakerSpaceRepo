@@ -6,13 +6,20 @@ class SubSpaceBooking < ApplicationRecord
   belongs_to :approved_by, class_name: "User", optional: true
   belongs_to :sub_space
   belongs_to :recurring_booking, optional: true
-  # A new booking must be saved with a status (see save_with_status!). Optional on the association
-  # because the column may still be empty on rows older than the status column.
+  # The state of a booking is stored twice while older code may still run: `status`, and booking_status_id
+  # (the matching booking_statuses row, which older rows and the audit tables reference). Every writer goes
+  # through booking_status=, which sets both. Lists and the calendar feed read `status`; every decision
+  # (the predicates and scopes below) reads current_status. A new booking must be saved with both (see
+  # save_with_status!). Optional on the association because the id may still be empty on rows older than
+  # the status id column. The enum allows nil only so valid_without_status? can check a new booking before
+  # its status is chosen; the column is NOT NULL.
   belongs_to :booking_status, optional: true
-  validates :booking_status, presence: true, on: :create
+  validates :booking_status, :status, presence: true, on: :create
+  enum :status, { pending: "pending", approved: "approved", declined: "declined" },
+       validate: { allow_nil: true }, instance_methods: false, scopes: false
   # The old status row, kept only for deleting a booking: the row's foreign key must be cleared before
   # the booking goes, and its `dependent: :destroy` is what refuses a plain destroy. Nothing writes the
-  # row any more, so a booking made since has none; the state of a booking is booking_status_id.
+  # row any more, so a booking made since has none; the state of a booking is status.
   has_one :sub_space_booking_status,
           dependent: :destroy
   validates :name, presence: true
@@ -60,55 +67,91 @@ class SubSpaceBooking < ApplicationRecord
                 start_time, end_time)
         }
 
-  scope :pending, -> { where(booking_status_id: BookingStatus.pending.id) }
-  scope :approved, -> { where(booking_status_id: BookingStatus.approved.id) }
-  scope :declined, -> { where(booking_status_id: BookingStatus.declined.id) }
+  # The status of a booking while it is stored twice: `status`, and the status of its booking_statuses row
+  # (`row_status`; nil without a row, or for a row that is none of the three). Code from before the status
+  # column (an old container during a deploy, or an image put back after a rollback) writes only the row, so
+  # the two can disagree. The rule, read by every page, the feed and every decision:
+  # - when they agree, or one is missing, that status;
+  # - a decision wins over pending (approved or declined in either column beats pending in the other), so
+  #   nothing moves a decided booking back to pending;
+  # - approved against declined is a conflict: the row's status is read (the older code that wrote it is the
+  #   only writer that can make them differ), and `bookings:status_check` lists it for a person to settle.
+  def self.current_status(status, row_status)
+    [row_status, status].find { |value| value && value != "pending" } || row_status || status
+  end
 
-  def pending? = booking_status_id == BookingStatus.pending.id
-  def approved? = booking_status_id == BookingStatus.approved.id
-  def declined? = booking_status_id == BookingStatus.declined.id
+  # The same rule in SQL, for the lists, the feed and the claiming updates. A row is "undecided" when the
+  # booking has none, or it is pending or none of the three.
+  scope :row_in, ->(*statuses) { where(booking_status_id: BookingStatus.ids_for(*statuses)) }
+  scope :row_undecided, lambda {
+    where(booking_status_id: nil).or(where.not(booking_status_id: BookingStatus.ids_for("approved", "declined")))
+  }
+  scope :pending, -> { where(status: "pending").and(row_undecided) }
+  scope :approved, -> { row_in("approved").or(where(status: "approved").and(row_undecided)) }
+  scope :declined, -> { row_in("declined").or(where(status: "declined").and(row_undecided)) }
 
-  # Saves a new booking with its first status.
-  def save_with_status!(status)
-    self.booking_status_id = status.id
+  # Reads the booking_status association: lists that call it for many bookings preload it.
+  def current_status = self.class.current_status(status, booking_status&.status)
+
+  def pending? = current_status == "pending"
+  def approved? = current_status == "approved"
+  def declined? = current_status == "declined"
+
+  # Sets the booking_statuses row and the status it stands for together (nil clears both): the one place a
+  # status is written. The writers below that skip validations copy both attributes from here.
+  def booking_status=(booking_status)
+    super
+    self.status = booking_status&.status
+  end
+
+  # Saves a new booking with its first status (a booking_statuses row).
+  def save_with_status!(booking_status)
+    self.booking_status = booking_status
     save!
   end
 
   # Changes the status of a saved booking without running validations (a booking that no longer passes
   # some rule can still be approved or declined). Like the two methods below, it sets updated_at.
-  def change_status!(status)
-    update_columns(booking_status_id: status.id, updated_at: Time.current)
+  def change_status!(booking_status)
+    self.booking_status = booking_status
+    update_columns(**status_attributes, updated_at: Time.current)
   end
 
   # Approves the booking if it is still pending and says whether this call did it, so only one of two
   # simultaneous approvals goes on to mail the owner. It writes only the status and approval columns
   # (no validations), so a past pending booking can still be approved.
   def approve_if_pending!(by:)
-    claimed = self.class.pending.where(id: id).update_all(
-      booking_status_id: BookingStatus.approved.id, **approval_stamp(by), updated_at: Time.current
-    )
-    return false if claimed.zero?
-
-    reload
-    true
+    claim_pending(BookingStatus.approved, **approval_stamp(by))
   end
 
   # Declines the booking if it is still pending and says whether this call did it, so only one of two
   # simultaneous declines goes on to mail the owner. It also clears any earlier approval stamp, and
   # writes without validations like approve_if_pending!.
   def decline_if_pending!
-    claimed = self.class.pending.where(id: id).update_all(
-      booking_status_id: BookingStatus.declined.id, approved_at: nil, approved_by_id: nil, updated_at: Time.current
-    )
-    return false if claimed.zero?
+    claim_pending(BookingStatus.declined, approved_at: nil, approved_by_id: nil)
+  end
+
+  # Moves a booking that is still pending (as decisions read it) to the status in one update, with the other
+  # columns given, and says whether this call did it. A booking another request changed first is left as
+  # stored, and so is this record.
+  def claim_pending(booking_status, **columns)
+    self.booking_status = booking_status
+    claimed = self.class.pending.where(id: id).update_all(**status_attributes, **columns, updated_at: Time.current)
+    if claimed.zero?
+      restore_attributes(%i[status booking_status_id])
+      return false
+    end
 
     reload
     true
   end
 
+  def status_attributes = { status: status, booking_status_id: booking_status_id }
+  private :claim_pending, :status_attributes
+
   # Gives every booking of the list the status, each through change_status!.
-  def self.change_status_of!(bookings, status)
-    transaction { bookings.each { |booking| booking.change_status!(status) } }
+  def self.change_status_of!(bookings, booking_status)
+    transaction { bookings.each { |booking| booking.change_status!(booking_status) } }
   end
 
   # Checks everything except the status, for a new booking whose status is chosen after the checks.
@@ -283,7 +326,7 @@ class SubSpaceBooking < ApplicationRecord
   # approved). Sets only the booking's own attributes; the caller saves it.
   def apply_initial_state(by:)
     admin = by.admin?
-    self.booking_status_id = initial_status(booked_by_admin: admin).id
+    self.booking_status = initial_status(booked_by_admin: admin)
     self.public = sub_space.default_public
     assign_attributes(approval_stamp(by)) if admin
   end

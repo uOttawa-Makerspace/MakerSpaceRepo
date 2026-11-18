@@ -1067,7 +1067,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       # another request approves the row after this one has loaded it
       allow(SubSpaceBooking).to receive(:find).and_wrap_original do |original, *args|
         loaded = original.call(*args)
-        SubSpaceBooking.where(id: loaded.id).update_all(booking_status_id: @approved_status.id)
+        SubSpaceBooking.find_by(id: loaded.id).change_status!(@approved_status)
         loaded
       end
 
@@ -1185,6 +1185,23 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
           params: { sub_space_booking_ids: [b.id], bulk_status: "wibble" }
       expect(flash[:alert]).to eq(I18n.t("errors.bookings.bulk_status_invalid"))
       expect(status_name(b)).to eq("Pending")
+    end
+
+    # Older code (an old container during a deploy, or after a rollback) writes only the status id.
+    it "approve and bulk approve skip a booking whose status row says it is no longer pending" do
+      log_in!(create(:user, :staff, booking_approval: true))
+      b = booking_by(create(:user, :regular_user, booking_approval: true))
+      b.update_columns(booking_status_id: @declined_status.id)
+
+      perform_enqueued_jobs do
+        put sub_space_booking_approve_path(sub_space_booking_id: b.id)
+        put bulk_approve_decline_sub_space_booking_index_path,
+            params: { sub_space_booking_ids: [b.id], bulk_status: "approve" }
+      end
+
+      expect(SubSpaceBooking.where(id: b.id).pick(:status, :booking_status_id)).to eq(["pending", @declined_status.id])
+      expect(flash[:alert]).to be_present
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
 
     it "bulk_approve_decline names the missing choice in French" do

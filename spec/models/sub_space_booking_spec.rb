@@ -135,6 +135,128 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
       end
     end
 
+    describe "status and status id written together" do
+      def columns(record)
+        described_class.where(id: record.id).pick(:status, :booking_status_id)
+      end
+
+      it "keeps both on save_with_status!, change_status!, change_status_of!, approve and decline" do
+        new_booking = build(:sub_space_booking, booking_status: nil)
+        expect(new_booking.status).to be_nil
+        new_booking.save_with_status!(@approved_status)
+        expect(columns(new_booking)).to eq(["approved", @approved_status.id])
+
+        booking.change_status!(@declined_status)
+        expect(columns(booking)).to eq(["declined", @declined_status.id])
+        described_class.change_status_of!([booking], @pending_status)
+        expect(columns(booking)).to eq(["pending", @pending_status.id])
+
+        expect(described_class.find(booking.id).approve_if_pending!(by: create(:user, :admin))).to be(true)
+        expect(columns(booking)).to eq(["approved", @approved_status.id])
+        booking.change_status!(@pending_status)
+        expect(described_class.find(booking.id).decline_if_pending!).to be(true)
+        expect(columns(booking)).to eq(["declined", @declined_status.id])
+      end
+
+      it "sets the status when the status row is assigned, and clears both with nil" do
+        made = described_class.new(booking_status: @declined_status)
+        expect(made.status).to eq("declined")
+        made.booking_status = nil
+        expect([made.status, made.booking_status_id]).to eq([nil, nil])
+      end
+
+      it "reads the state from status alone" do
+        booking.update_columns(status: "approved", booking_status_id: nil)
+        expect(described_class.find(booking.id)).to be_approved
+        expect(described_class.approved).to contain_exactly(booking)
+        expect(described_class.pending).to be_empty
+      end
+
+      it "refuses a new booking whose status row stands for no status" do
+        ghost = BookingStatus.create!(name: "Ghost")
+        new_booking = build(:sub_space_booking, booking_status: nil)
+
+        expect { new_booking.save_with_status!(ghost) }.to raise_error(ActiveRecord::RecordInvalid, /Status/)
+        expect(described_class.count).to eq(0)
+      end
+
+      it "refuses a status outside the three" do
+        new_booking = build(:sub_space_booking)
+        new_booking.status = "cancelled"
+        expect(new_booking).not_to be_valid
+        expect(new_booking.errors[:status]).to be_present
+        expect { booking.update_column(:status, "cancelled") }.to raise_error(ActiveRecord::StatementInvalid)
+      end
+    end
+
+    describe "while status and status id disagree (older code wrote only the id)" do
+      let(:admin) { create(:user, :admin) }
+
+      def stale(status:, id_status:)
+        booking.update_columns(status: status, booking_status_id: id_status&.id)
+        described_class.find(booking.id)
+      end
+
+      # status column, status row (nil: no row) => the status every page and decision reads
+      let(:rule) do
+        {
+        %w[pending pending] => "pending", %w[approved approved] => "approved", %w[declined declined] => "declined",
+        ["pending", nil] => "pending", ["approved", nil] => "approved", ["declined", nil] => "declined",
+        %w[pending approved] => "approved", %w[pending declined] => "declined",
+        %w[approved pending] => "approved", %w[declined pending] => "declined",
+        %w[approved declined] => "declined", %w[declined approved] => "approved"
+        }
+      end
+
+      it "lets a decision win over pending, reads the row in an approved-declined conflict, in Ruby and in SQL" do
+        rows = { "pending" => @pending_status, "approved" => @approved_status, "declined" => @declined_status }
+        rule.each do |(status, row), expected|
+          record = stale(status: status, id_status: rows[row])
+          scopes = %w[pending approved declined].select { |name| described_class.public_send(name).exists?(booking.id) }
+
+          expect([record.current_status, scopes]).to eq([expected, [expected]]), "#{status} / #{row.inspect}"
+        end
+      end
+
+      it "does not approve or decline a booking the status row says is no longer pending" do
+        expect(stale(status: "pending", id_status: @approved_status).approve_if_pending!(by: admin)).to be(false)
+        record = described_class.find(booking.id)
+        expect(record.decline_if_pending!).to be(false)
+        expect(record.status).to eq("pending")
+        expect(described_class.where(id: booking.id).pick(:status, :booking_status_id)).to eq(["pending", @approved_status.id])
+      end
+
+      it "does not move a booking whose status holds a decision back by its pending row" do
+        record = stale(status: "declined", id_status: @pending_status)
+
+        expect(record.approve_if_pending!(by: admin)).to be(false)
+        expect(described_class.where(id: booking.id).pick(:status, :booking_status_id)).to eq(["declined", @pending_status.id])
+      end
+
+      it "reads status when the status row stands for no status" do
+        ghost = BookingStatus.create!(name: "Ghost")
+        booking.update_columns(status: "declined", booking_status_id: ghost.id)
+
+        expect(described_class.find(booking.id)).to be_declined
+        expect(described_class.declined).to contain_exactly(booking)
+      end
+    end
+
+    it "leaves the recorded status reconciliations as they are when a status changes" do
+      ActiveRecord::Base.connection.execute(<<~SQL.squish)
+        INSERT INTO booking_status_reconciliations (sub_space_booking_id, was_booking_status_id, now_booking_status_id, created_at)
+        VALUES (#{booking.id}, #{@pending_status.id}, #{@approved_status.id}, now())
+      SQL
+      recorded = -> { ActiveRecord::Base.connection.select_rows("SELECT * FROM booking_status_reconciliations") }
+      before = recorded.call
+
+      booking.change_status!(@approved_status)
+      described_class.find(booking.id).change_status!(@pending_status)
+      described_class.find(booking.id).decline_if_pending!
+
+      expect(recorded.call).to eq(before)
+    end
+
     describe ".change_status_of!" do
       it "changes the listed bookings and no others, and writes no old status rows" do
         listed = create_list(:sub_space_booking, 2)
