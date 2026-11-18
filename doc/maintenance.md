@@ -181,13 +181,18 @@ The `booking_status_reconciliations` table the migration created stays; the app 
 
 ### Deploy step: shop order status column
 
-The release that adds `orders.status` (migration `20261118120000`) copies each shop order's status from its `order_statuses` row into the new string column (`in_progress` or `completed`, NOT NULL, default `in_progress`, check `orders_status_check`). Nothing is moved: `orders.order_status_id`, its foreign key and the `order_statuses` table stay, and the app keeps writing `order_status_id` next to `status`, so rolling the code back to the previous release still reads the right status. `web` runs the migration on boot.
+The release that adds `orders.status` (migration `20261118120000`) copies each shop order's status from its `order_statuses` row into the new string column (`in_progress` or `completed`, NOT NULL, default `in_progress`, check `orders_status_check`). Nothing is moved: `orders.order_status_id`, its foreign key and the `order_statuses` table stay, and the app keeps writing `order_status_id` next to `status`, so rolling the code back to the previous release still reads the right status. The same release adds the record table `archive.order_status_settlements` (migration `20261118120100`; not in `db/schema.rb`, which lists only the public schema). `web` runs the migrations on boot.
+
+Code from before the release writes only `order_status_id`. That happens in the old `web` container until compose replaces it, and again whenever the code is rolled back while the column is in place: a checkout then leaves `status` at `in_progress`. The app treats an order as completed when either column says so, so such an order is never served as an open cart or charged twice, but `status` stays stale until it is settled.
 
 1. Before merging, read only on production: `Order.left_joins(:order_status).group("order_statuses.name").count` must list only "In progress" and "Completed" (the 2026-11-14 backup: 35 and 185, no order without a status). Otherwise the migration stops, changing nothing, and names the other statuses with their counts; settle those orders with the maintainers first.
-2. Deploy as usual. Old code still running in the old `web` container until compose replaces it writes only `order_status_id`, so a checkout in that window would leave `status` at `in_progress`.
-3. After the deploy, run `docker exec makerrepo-web-1 bin/rails orders:status_check`. It changes nothing; it prints "no shop order has an order_status_id that disagrees with its status", or lists each order that disagrees and exits non-zero. Settle any listed order with the maintainers before the next release.
+2. Deploy as usual.
+3. After the deploy, run the read-only check: `docker compose -f docker-compose.production.yml exec web bin/rails orders:status_check`. It prints "no shop order has an order_status_id that disagrees with its status", or lists each order that disagrees and exits non-zero, changing nothing.
+4. If it lists orders, and the owner approves, run `docker compose -f docker-compose.production.yml exec web bin/rails "orders:status_check[apply]"`. For each listed order whose `order_statuses` row is "In progress" or "Completed" it first records the order id, the old and the new status and the time in `archive.order_status_settlements`, then copies the row's value into `status`, in one transaction; it prints each change. An order with no `order_statuses` row is left as it is and still listed (settle it by hand with the maintainers). Running it again changes nothing more.
 
-Rolling the migration back drops only the new column and its check; it refuses, changing nothing, while any order's `status` differs from its `order_statuses` row.
+**After a code rollback, and after redeploying this release on top of one:** repeat steps 3 and 4 (check, then apply when the owner approves). To undo a settlement, set each order's `status` back to `previous_status` from `archive.order_status_settlements`.
+
+Rolling back the migrations: `20261118120100` drops the record table only while it is empty, and otherwise stops, changing nothing (export the rows first). `20261118120000` drops only the new column and its check; it refuses, changing nothing, while any order's `status` differs from its `order_statuses` row.
 
 ### Repeat rules stored in Toronto time
 
