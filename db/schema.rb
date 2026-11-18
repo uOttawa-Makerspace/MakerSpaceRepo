@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_200100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -467,6 +467,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200000) do
     t.index ["job_order_id"], name: "index_job_order_statuses_on_job_order_id"
     t.index ["job_status_id"], name: "index_job_order_statuses_on_job_status_id"
     t.index ["user_id"], name: "index_job_order_statuses_on_user_id"
+    t.check_constraint "reason::text = ANY (ARRAY['owner_change'::character varying, 'invoice_mismatch'::character varying]::text[])", name: "job_order_statuses_reason_check"
   end
 
   create_table "job_orders", force: :cascade do |t|
@@ -518,6 +519,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200000) do
     t.integer "text_field", default: 0
     t.datetime "updated_at", null: false
     t.index ["job_type_id"], name: "index_job_service_groups_on_job_type_id"
+    t.check_constraint "text_field = ANY (ARRAY[0, 1, 2])", name: "job_service_groups_text_field_check"
   end
 
   create_table "job_services", force: :cascade do |t|
@@ -843,6 +845,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200000) do
     t.index ["locker_id"], name: "index_locker_rentals_on_locker_id_reserved", unique: true, where: "((state)::text = ANY ((ARRAY['await_payment'::character varying, 'active'::character varying])::text[]))"
     t.index ["preferred_locker_id"], name: "index_locker_rentals_on_preferred_locker_id"
     t.index ["rented_by_id"], name: "index_locker_rentals_on_rented_by_id"
+    t.check_constraint "requested_as::text = ANY (ARRAY['staff'::character varying, 'student'::character varying, 'general'::character varying]::text[])", name: "locker_rentals_requested_as_check"
+    t.check_constraint "state::text = ANY (ARRAY['reviewing'::character varying, 'await_payment'::character varying, 'active'::character varying, 'cancelled'::character varying]::text[])", name: "locker_rentals_state_check"
   end
 
   create_table "locker_sizes", force: :cascade do |t|
@@ -863,6 +867,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200000) do
     t.datetime "updated_at", null: false
     t.index ["locker_size_id"], name: "index_lockers_on_locker_size_id"
     t.index ["specifier"], name: "index_lockers_on_specifier"
+    t.check_constraint "audience::text = ANY (ARRAY['general'::character varying, 'staff'::character varying, 'gng'::character varying]::text[])", name: "lockers_audience_check"
   end
 
   create_table "membership_duplicate_closures", force: :cascade do |t|
@@ -960,6 +965,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200000) do
     t.decimal "unit_price", precision: 12, scale: 3
     t.datetime "updated_at", precision: nil, null: false
     t.text "user_comments", default: ""
+    t.check_constraint "status::text = ANY (ARRAY['In progress'::character varying, 'Waiting for approval'::character varying, 'Awarded'::character varying, 'Revoked'::character varying]::text[])", name: "order_items_status_check"
   end
 
   create_table "order_statuses", id: :serial, force: :cascade do |t|
