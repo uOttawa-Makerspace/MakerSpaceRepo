@@ -2,10 +2,10 @@
 
 require "rails_helper"
 
-# Editing a service, an option or a service group on the job order settings page keeps the old row: it is marked
-# deleted and renamed "<name> (copy <unix time>)", and the edit is saved as a new row. Tasks, task options and quotes
-# keep pointing at the old row, so an order made before the edit keeps the prices it was made with. Deleting one of
-# these rows only marks it deleted.
+# Editing a service or an option on the job order settings page keeps the old row: it is marked deleted and renamed
+# "<name> (copy <unix time>)", and the edit is saved as a new row. Tasks, task options and quotes keep pointing at the
+# old row, so an order made before the edit keeps the prices it was made with. Editing a service group changes the
+# group itself. Deleting any of these rows only marks it deleted.
 RSpec.describe "Admin job settings versions", type: :request do
   let(:job_type) { create(:job_type) }
   let(:group) { create(:job_service_group, job_type: job_type, name: "PLA") }
@@ -74,29 +74,82 @@ RSpec.describe "Admin job settings versions", type: :request do
   end
 
   describe "editing a service group" do
-    it "keeps the old group, renamed and deleted, and saves the edit as a new group when it has no services" do
+    it "changes the group in place when it has no services" do
       group
       expect do
-        patch admin_job_service_group_path(group), params: { job_service_group: { name: "PLA+" } }
-      end.to change(JobServiceGroup, :count).by(1)
+        patch admin_job_service_group_path(group), params: { job_service_group: { name: "PLA+", description: "Plus" } }
+      end.not_to change(JobServiceGroup, :count)
 
-      expect(flash[:notice]).to be_present
-      expect(group.reload).to have_attributes(name: "PLA (copy #{now.to_i})", is_deleted: true)
-      expect(JobServiceGroup.order(:id).last).to have_attributes(name: "PLA+", job_type_id: job_type.id, is_deleted: false)
+      expect(response).to redirect_to(settings_job_orders_path)
+      expect(flash[:notice]).to eq("The Service Group has been updated")
+      expect(group.reload).to have_attributes(name: "PLA+", description: "Plus", job_type_id: job_type.id, is_deleted: false)
     end
 
-    # The copy step for a group's services does not run: the edit fails and nothing is saved.
-    it "fails and changes nothing when the group has services" do
+    it "changes the group in place and keeps its services and the tasks that use them" do
       service = create(:job_service, job_service_group: group, name: "PLA white")
       task.update_columns(job_service_id: service.id)
 
       expect do
-        patch admin_job_service_group_path(group), params: { job_service_group: { name: "PLA+" } }
+        patch admin_job_service_group_path(group), params: { job_service_group: { name: "PLA+", multiple: "1" } }
       end.not_to(change { [JobServiceGroup.count, JobService.count] })
 
-      expect(response).to have_http_status(:internal_server_error)
-      expect(group.reload).to have_attributes(name: "PLA", is_deleted: false)
+      expect(response).to redirect_to(settings_job_orders_path)
+      expect(group.reload).to have_attributes(name: "PLA+", multiple: true, is_deleted: false)
       expect(service.reload).to have_attributes(name: "PLA white", job_service_group_id: group.id, is_deleted: false)
+      expect(task.reload.job_service).to eq(service)
+      expect(task.job_service.job_service_group).to eq(group)
+    end
+
+    it "keeps the group unchanged when the new name is blank" do
+      group
+      patch admin_job_service_group_path(group), params: { job_service_group: { name: "" } }
+
+      expect(response).to redirect_to(settings_job_orders_path)
+      expect(group.reload).to have_attributes(name: "PLA", is_deleted: false)
+    end
+
+    describe "moving a group to another job type" do
+      let(:other_type) { create(:job_type) }
+      let!(:service) { create(:job_service, job_service_group: group, name: "PLA white") }
+
+      it "refuses the move and saves nothing while a task uses one of the group's services" do
+        task.update_columns(job_service_id: service.id)
+
+        patch admin_job_service_group_path(group), params: { job_service_group: { name: "PLA+", job_type_id: other_type.id } }
+
+        expect(response).to redirect_to(settings_job_orders_path)
+        expect(flash[:alert]).to eq("The service group was not updated. Job type cannot change while tasks use this " \
+                                    "group's services. Create a new group for the other job type instead.")
+        expect(group.reload).to have_attributes(name: "PLA", job_type_id: job_type.id)
+      end
+
+      it "moves the group when no task uses its services" do
+        patch admin_job_service_group_path(group), params: { job_service_group: { job_type_id: other_type.id } }
+
+        expect(flash[:notice]).to eq("The Service Group has been updated")
+        expect(group.reload.job_type_id).to eq(other_type.id)
+        expect(service.reload.job_service_group_id).to eq(group.id)
+      end
+
+      it "still saves other edits of a group a task uses" do
+        task.update_columns(job_service_id: service.id)
+
+        patch admin_job_service_group_path(group),
+              params: { job_service_group: { name: "PLA+", description: "Plus", job_type_id: job_type.id } }
+
+        expect(flash[:notice]).to eq("The Service Group has been updated")
+        expect(group.reload).to have_attributes(name: "PLA+", description: "Plus", job_type_id: job_type.id)
+      end
+
+      it "gives the refusal in French" do
+        task.update_columns(job_service_id: service.id)
+        group.job_type_id = other_type.id
+
+        I18n.with_locale(:fr) { group.valid? }
+        expect(I18n.with_locale(:fr) { group.errors.full_messages })
+          .to eq(["Type de commande ne peut pas changer tant que des tâches utilisent les services de ce groupe. " \
+                  "Créez plutôt un nouveau groupe pour l'autre type de commande."])
+      end
     end
 
     it "only marks the group deleted on a delete" do
