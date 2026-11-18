@@ -352,6 +352,20 @@ On the 2026-11-14 backup it archives 403 rows (350 `user_files`, 53 `staff_files
 
 Reversible: rolling back inserts every archived row back into `active_storage_attachments` with its own id and drops the record table. It stops, restoring nothing, when an archived row's job order or blob no longer exists, naming the counts; no row is skipped. Roll this migration back before `20261116200000`, whose rollback drops the archive schema.
 
+### Deploy step: allowed values for status and level columns
+
+Migrations `20261117200000` to `20261117200400` (`AddValueChecksTo...Columns`) add a database check to 39 string and integer columns that hold a fixed set of values, so a value the app does not write is refused by the database. They change no row. Each check is named `<table>_<column>_check` and allows exactly the values the code writes, plus the older values rows still hold: NULL everywhere the column was nullable, a blank `users.role` (the model accepts it), `General` on project and training-requirement levels, `Client Specific` on `project_proposals.project_type` and `Regular_user` on `volunteer_task_joins.user_type`. The lists are in each migration's `CHECKS`.
+
+| Migration        | Columns                                                                                                                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `20261117200000` | `memberships.status`, `users.role`, `keys.status`, `keys.key_type`, `key_requests.status`, `key_requests.user_status`                                                                                                  |
+| `20261117200100` | `locker_rentals.state`, `locker_rentals.requested_as`, `lockers.audience`, `order_items.status`, `job_order_statuses.reason`, `job_service_groups.text_field`                                                          |
+| `20261117200200` | `proficient_projects.level`, `training_requirements.level`, `proficient_project_sessions.level`, `questions.level`, `learning_modules.level`, `learning_modules.scorm_status`, `exams.status`                          |
+| `20261117200300` | `volunteer_tasks.status`, `volunteer_task_joins.user_type`, `programs.program_type`, `events.event_type`, `staff_needed_calendars.role`, `staff_availability_exceptions.covers`, the eight `opening_hours` day columns |
+| `20261117200400` | `repositories.hidden_reason`, `project_proposals.project_type`, `project_proposals.approved`, `project_proposals.season`, `team_memberships.role`, `helps.source`                                                      |
+
+Before adding anything, each migration counts the rows of all its columns that hold another value. If there are any it stops, changing nothing, and lists `<table>.<column>: <value> (<count>)` for each; settle those rows with the maintainers, then deploy again. Each check is added `NOT VALID` and then validated, with lock waits capped at 5 seconds (`SET LOCAL lock_timeout = '5s'`). `web` runs them on boot; no manual step. On the 2026-11-14 backup no row is outside any list, and the five migrations take under a second together. Rolling one back only drops its checks.
+
 ### Deploy step: Shopify cancelled-order webhook
 
 The release that adds `POST /custom_webhooks/orders_cancelled` needs one manual step after the deploy: in the Shopify admin (Settings, Notifications, Webhooks), create a webhook for the event **Order cancellation** (topic `orders/cancelled`), format JSON, with the URL `https://makerepo.com/custom_webhooks/orders_cancelled` on the production store and `https://staging.makerepo.com/custom_webhooks/orders_cancelled` on the staging one, next to the existing `orders/paid` and `orders/fulfilled` webhooks. It is signed with the same webhook secret, so no credential changes. Until it is registered the endpoint simply receives nothing.

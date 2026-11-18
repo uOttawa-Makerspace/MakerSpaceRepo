@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_200400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -345,6 +345,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["space_id", "start_time", "end_time"], name: "idx_events_on_space_and_times"
     t.index ["training_id"], name: "index_events_on_training_id"
     t.index ["updated_by_id"], name: "index_events_on_updated_by_id"
+    t.check_constraint "event_type::text = ANY (ARRAY['shift'::character varying, 'training'::character varying, 'meeting'::character varying, 'other'::character varying, 'unavailability'::character varying]::text[])", name: "events_event_type_check"
   end
 
   create_table "exam_questions", id: :serial, force: :cascade do |t|
@@ -377,6 +378,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.integer "user_id"
     t.index ["training_session_id"], name: "index_exams_on_training_session_id"
     t.index ["user_id"], name: "index_exams_on_user_id"
+    t.check_constraint "status::text = ANY (ARRAY['not started'::character varying, 'incomplete'::character varying, 'passed'::character varying, 'failed'::character varying]::text[])", name: "exams_status_check"
   end
 
   create_table "faqs", force: :cascade do |t|
@@ -430,6 +432,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index ["user_id"], name: "index_helps_on_user_id"
+    t.check_constraint "source::text = ANY (ARRAY['help_page'::character varying, 'app'::character varying]::text[])", name: "helps_source_check"
   end
 
   create_table "job_options", force: :cascade do |t|
@@ -467,6 +470,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["job_order_id"], name: "index_job_order_statuses_on_job_order_id"
     t.index ["job_status_id"], name: "index_job_order_statuses_on_job_status_id"
     t.index ["user_id"], name: "index_job_order_statuses_on_user_id"
+    t.check_constraint "reason::text = ANY (ARRAY['owner_change'::character varying, 'invoice_mismatch'::character varying]::text[])", name: "job_order_statuses_reason_check"
   end
 
   create_table "job_orders", force: :cascade do |t|
@@ -518,6 +522,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.integer "text_field", default: 0
     t.datetime "updated_at", null: false
     t.index ["job_type_id"], name: "index_job_service_groups_on_job_type_id"
+    t.check_constraint "text_field = ANY (ARRAY[0, 1, 2])", name: "job_service_groups_text_field_check"
   end
 
   create_table "job_services", force: :cascade do |t|
@@ -668,6 +673,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["space_id"], name: "index_key_requests_on_space_id"
     t.index ["supervisor_id"], name: "index_key_requests_on_supervisor_id"
     t.index ["user_id"], name: "index_key_requests_on_user_id"
+    t.check_constraint "status = ANY (ARRAY[0, 1, 2, 3])", name: "key_requests_status_check"
+    t.check_constraint "user_status = ANY (ARRAY[0, 1, 2])", name: "key_requests_user_status_check"
   end
 
   create_table "key_transactions", force: :cascade do |t|
@@ -697,6 +704,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["space_id"], name: "index_keys_on_space_id"
     t.index ["supervisor_id"], name: "index_keys_on_supervisor_id"
     t.index ["user_id"], name: "index_keys_on_user_id"
+    t.check_constraint "key_type = ANY (ARRAY[0, 1, 2])", name: "keys_key_type_check"
+    t.check_constraint "status = ANY (ARRAY[0, 1, 2, 3, 4, 5])", name: "keys_status_check"
   end
 
   create_table "lab_sessions", id: :serial, force: :cascade do |t|
@@ -764,6 +773,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.string "scorm_error"
     t.index ["shortcut_name"], name: "index_learning_modules_on_shortcut_name", unique: true
     t.index ["training_id"], name: "index_learning_modules_on_training_id"
+    t.check_constraint "level::text = ANY (ARRAY['General'::character varying, 'Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "learning_modules_level_check"
+    t.check_constraint "scorm_status = ANY (ARRAY[0, 1, 2, 3])", name: "learning_modules_scorm_status_check"
   end
 
   create_table "likes", id: :serial, force: :cascade do |t|
@@ -839,6 +850,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["locker_id"], name: "index_locker_rentals_on_locker_id_reserved", unique: true, where: "((state)::text = ANY ((ARRAY['await_payment'::character varying, 'active'::character varying])::text[]))"
     t.index ["preferred_locker_id"], name: "index_locker_rentals_on_preferred_locker_id"
     t.index ["rented_by_id"], name: "index_locker_rentals_on_rented_by_id"
+    t.check_constraint "requested_as::text = ANY (ARRAY['staff'::character varying, 'student'::character varying, 'general'::character varying]::text[])", name: "locker_rentals_requested_as_check"
+    t.check_constraint "state::text = ANY (ARRAY['reviewing'::character varying, 'await_payment'::character varying, 'active'::character varying, 'cancelled'::character varying]::text[])", name: "locker_rentals_state_check"
   end
 
   create_table "locker_sizes", force: :cascade do |t|
@@ -859,6 +872,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.datetime "updated_at", null: false
     t.index ["locker_size_id"], name: "index_lockers_on_locker_size_id"
     t.index ["specifier"], name: "index_lockers_on_specifier"
+    t.check_constraint "audience::text = ANY (ARRAY['general'::character varying, 'staff'::character varying, 'gng'::character varying]::text[])", name: "lockers_audience_check"
   end
 
   create_table "membership_duplicate_closures", force: :cascade do |t|
@@ -898,6 +912,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["user_id", "membership_tier_id"], name: "index_memberships_on_pending_user_and_tier", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["user_id", "membership_tier_id", "end_date"], name: "index_memberships_on_paid_grant_user_tier_and_end", unique: true, where: "(((status)::text = 'paid'::text) AND (shopify_draft_order_id IS NULL))"
     t.index ["user_id"], name: "index_memberships_on_user_id"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'paid'::character varying, 'failed'::character varying, 'expired'::character varying, 'revoked'::character varying]::text[])", name: "memberships_status_check"
   end
 
   create_table "nullified_references", force: :cascade do |t|
@@ -942,6 +957,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.time "wednesday_closing"
     t.time "wednesday_opening"
     t.index ["contact_info_id"], name: "index_opening_hours_on_contact_info_id"
+    t.check_constraint "closed_all_week = ANY (ARRAY[0, 1, 2])", name: "opening_hours_closed_all_week_check"
+    t.check_constraint "friday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_friday_closed_all_day_check"
+    t.check_constraint "monday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_monday_closed_all_day_check"
+    t.check_constraint "saturday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_saturday_closed_all_day_check"
+    t.check_constraint "sunday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_sunday_closed_all_day_check"
+    t.check_constraint "thursday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_thursday_closed_all_day_check"
+    t.check_constraint "tuesday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_tuesday_closed_all_day_check"
+    t.check_constraint "wednesday_closed_all_day = ANY (ARRAY[0, 1, 2])", name: "opening_hours_wednesday_closed_all_day_check"
   end
 
   create_table "order_items", id: :serial, force: :cascade do |t|
@@ -955,6 +978,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.decimal "unit_price", precision: 12, scale: 3
     t.datetime "updated_at", precision: nil, null: false
     t.text "user_comments", default: ""
+    t.check_constraint "status::text = ANY (ARRAY['In progress'::character varying, 'Waiting for approval'::character varying, 'Awarded'::character varying, 'Revoked'::character varying]::text[])", name: "order_items_status_check"
   end
 
   create_table "order_statuses", id: :serial, force: :cascade do |t|
@@ -1137,6 +1161,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["certification_id"], name: "index_proficient_project_sessions_on_certification_id"
     t.index ["proficient_project_id"], name: "index_proficient_project_sessions_on_proficient_project_id"
     t.index ["user_id"], name: "index_proficient_project_sessions_on_user_id"
+    t.check_constraint "level::text = ANY (ARRAY['Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "proficient_project_sessions_level_check"
   end
 
   create_table "proficient_projects", id: :serial, force: :cascade do |t|
@@ -1153,6 +1178,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["drop_off_location_id"], name: "index_proficient_projects_on_drop_off_location_id"
     t.index ["training_id"], name: "index_proficient_projects_on_training_id"
     t.check_constraint "cc >= 0", name: "proficient_projects_cc_non_negative"
+    t.check_constraint "level::text = ANY (ARRAY['General'::character varying, 'Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "proficient_projects_level_check"
   end
 
   create_table "programs", id: :serial, force: :cascade do |t|
@@ -1163,6 +1189,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.integer "user_id"
     t.index ["user_id", "program_type"], name: "index_programs_on_user_id_and_program_type", unique: true
     t.index ["user_id"], name: "index_programs_on_user_id"
+    t.check_constraint "program_type::text = ANY (ARRAY['Volunteer Program'::character varying, 'Development Program'::character varying, 'Teams Program'::character varying]::text[])", name: "programs_program_type_check"
   end
 
   create_table "project_joins", id: :serial, force: :cascade do |t|
@@ -1218,6 +1245,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["title"], name: "index_project_proposals_on_title", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id"], name: "index_project_proposals_on_user_id"
     t.index ["year", "season"], name: "index_project_proposals_on_year_and_season"
+    t.check_constraint "approved = ANY (ARRAY[0, 1])", name: "project_proposals_approved_check"
+    t.check_constraint "project_type::text = ANY (ARRAY['General'::character varying, 'Spécifique au client / Client Specific'::character varying, 'N/A | S/O'::character varying, 'Client Specific'::character varying]::text[])", name: "project_proposals_project_type_check"
+    t.check_constraint "season = ANY (ARRAY[0, 1, 2])", name: "project_proposals_season_check"
   end
 
   create_table "project_requirements", id: :serial, force: :cascade do |t|
@@ -1241,6 +1271,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
     t.index ["user_id"], name: "index_questions_on_user_id"
+    t.check_constraint "level::text = ANY (ARRAY['Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "questions_level_check"
   end
 
   create_table "questions_trainings", id: false, force: :cascade do |t|
@@ -1325,6 +1356,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["title"], name: "index_repositories_on_title", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id", "title"], name: "index_repositories_on_user_id_and_title", unique: true
     t.index ["user_id"], name: "index_repositories_on_user_id"
+    t.check_constraint "hidden_reason = ANY (ARRAY[0, 1, 2])", name: "repositories_hidden_reason_check"
     t.check_constraint "hidden_reason IS NULL OR deleted IS TRUE", name: "repositories_hidden_reason_only_when_hidden"
   end
 
@@ -1462,6 +1494,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.bigint "staff_availability_id"
     t.datetime "start_at"
     t.index ["staff_availability_id"], name: "index_staff_availability_exceptions_on_staff_availability_id"
+    t.check_constraint "covers = ANY (ARRAY[0, 1])", name: "staff_availability_exceptions_covers_check"
   end
 
   create_table "staff_external_unavailabilities", force: :cascade do |t|
@@ -1482,6 +1515,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.datetime "updated_at", null: false
     t.index ["space_id"], name: "index_staff_needed_calendars_on_space_id"
     t.index ["space_id"], name: "index_unique_open_hours_per_space", unique: true, where: "((role)::text = 'open_hours'::text)"
+    t.check_constraint "role::text = ANY (ARRAY[''::character varying, 'open_hours'::character varying]::text[])", name: "staff_needed_calendars_role_check"
   end
 
   create_table "staff_spaces", force: :cascade do |t|
@@ -1580,6 +1614,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.bigint "user_id"
     t.index ["team_id"], name: "index_team_memberships_on_team_id"
     t.index ["user_id"], name: "index_team_memberships_on_user_id"
+    t.check_constraint "role = ANY (ARRAY[0, 1, 2])", name: "team_memberships_role_check"
   end
 
   create_table "teams", force: :cascade do |t|
@@ -1604,6 +1639,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.datetime "updated_at", null: false
     t.index ["proficient_project_id"], name: "index_training_requirements_on_proficient_project_id"
     t.index ["training_id"], name: "index_training_requirements_on_training_id"
+    t.check_constraint "level::text = ANY (ARRAY['General'::character varying, 'Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "training_requirements_level_check"
   end
 
   create_table "training_sessions", id: :serial, force: :cascade do |t|
@@ -1764,6 +1800,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["space_id"], name: "index_users_on_space_id"
     t.index ["username"], name: "index_users_on_username", opclass: :gin_trgm_ops, using: :gin
     t.check_constraint "locale::text = ANY (ARRAY['en'::character varying, 'fr'::character varying]::text[])", name: "users_locale_supported"
+    t.check_constraint "role::text = ANY (ARRAY['regular_user'::character varying, 'admin'::character varying, 'staff'::character varying, 'volunteer'::character varying, ''::character varying]::text[])", name: "users_role_check"
     t.check_constraint "year_of_study_set_by::text = ANY (ARRAY['entered'::character varying, 'backfill_last_run'::character varying, 'backfill_marked_inactive'::character varying]::text[])", name: "users_year_of_study_set_by_known"
   end
 
@@ -1837,6 +1874,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["volunteer_task_id"], name: "index_volunteer_task_joins_on_volunteer_task_id"
     t.index ["volunteer_task_id", "state"], name: "index_volunteer_task_joins_on_volunteer_task_id_and_state"
     t.check_constraint "state::text = ANY (ARRAY['joined'::character varying, 'completed'::character varying, 'left'::character varying, 'removed'::character varying]::text[])", name: "volunteer_task_joins_state_check"
+    t.check_constraint "user_type::text = ANY (ARRAY['Volunteer'::character varying, 'Staff'::character varying, 'Admin'::character varying, 'Regular_user'::character varying]::text[])", name: "volunteer_task_joins_user_type_check"
   end
 
   create_table "volunteer_task_requests", id: :serial, force: :cascade do |t|
@@ -1863,6 +1901,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.integer "user_id"
     t.index ["space_id"], name: "index_volunteer_tasks_on_space_id"
     t.index ["user_id"], name: "index_volunteer_tasks_on_user_id"
+    t.check_constraint "status::text = ANY (ARRAY['open'::character varying, 'completed'::character varying]::text[])", name: "volunteer_tasks_status_check"
   end
 
   create_table "walk_in_safety_sheets", force: :cascade do |t|
