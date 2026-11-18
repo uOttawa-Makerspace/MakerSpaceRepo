@@ -108,6 +108,50 @@ RSpec.describe "Admin job settings versions", type: :request do
       expect(group.reload).to have_attributes(name: "PLA", is_deleted: false)
     end
 
+    describe "moving a group to another job type" do
+      let(:other_type) { create(:job_type) }
+      let!(:service) { create(:job_service, job_service_group: group, name: "PLA white") }
+
+      it "refuses the move and saves nothing while a task uses one of the group's services" do
+        task.update_columns(job_service_id: service.id)
+
+        patch admin_job_service_group_path(group), params: { job_service_group: { name: "PLA+", job_type_id: other_type.id } }
+
+        expect(response).to redirect_to(settings_job_orders_path)
+        expect(flash[:alert]).to eq("The service group was not updated. Job type cannot change while tasks use this " \
+                                    "group's services. Create a new group for the other job type instead.")
+        expect(group.reload).to have_attributes(name: "PLA", job_type_id: job_type.id)
+      end
+
+      it "moves the group when no task uses its services" do
+        patch admin_job_service_group_path(group), params: { job_service_group: { job_type_id: other_type.id } }
+
+        expect(flash[:notice]).to eq("The Service Group has been updated")
+        expect(group.reload.job_type_id).to eq(other_type.id)
+        expect(service.reload.job_service_group_id).to eq(group.id)
+      end
+
+      it "still saves other edits of a group a task uses" do
+        task.update_columns(job_service_id: service.id)
+
+        patch admin_job_service_group_path(group),
+              params: { job_service_group: { name: "PLA+", description: "Plus", job_type_id: job_type.id } }
+
+        expect(flash[:notice]).to eq("The Service Group has been updated")
+        expect(group.reload).to have_attributes(name: "PLA+", description: "Plus", job_type_id: job_type.id)
+      end
+
+      it "gives the refusal in French" do
+        task.update_columns(job_service_id: service.id)
+        group.job_type_id = other_type.id
+
+        I18n.with_locale(:fr) { group.valid? }
+        expect(I18n.with_locale(:fr) { group.errors.full_messages })
+          .to eq(["Type de commande ne peut pas changer tant que des tâches utilisent les services de ce groupe. " \
+                  "Créez plutôt un nouveau groupe pour l'autre type de commande."])
+      end
+    end
+
     it "only marks the group deleted on a delete" do
       group
       expect { delete admin_job_service_group_path(group) }.not_to change(JobServiceGroup, :count)

@@ -192,6 +192,10 @@ fr:
               not_valid: "n'est pas valide"
             order:
               not_a_valid_order: "n'est pas une commande valide."
+        job_service_group:
+          attributes:
+            job_type_id:
+              used_by_tasks: "ne peut pas changer tant que des tâches utilisent les services de ce groupe. Créez plutôt un nouveau groupe pour l'autre type de commande."
         job_task:
           attributes:
             job_service:
