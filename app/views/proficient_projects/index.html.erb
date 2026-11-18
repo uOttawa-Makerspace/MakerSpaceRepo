@@ -63,7 +63,7 @@
                                     style="background-image: url(<%= url_for(image_at_size(pp.photos.first.image, :project_card)) %>);"
                                     data-action="click->launch-modal#openModal" 
                                     data-id="<%= pp.id %>" 
-                                    data-title="<%= pp.title %>"
+                                    data-title="<%= pp.localized_title %>"
                                     data-name="proficient-project"
                                     data-url="/proficient_projects/<%= pp.id %>/proficient_project_modal/">
                                   </div>
@@ -73,7 +73,7 @@
                               <b class="float-end pt-2  text-info"><%= pp.cc.nil? || pp.cc.eql?(0) ? sanitize("<b class='text-success'>FREE</b>") : "#{pp.cc} Ccs" %></b>
                               <br />
                               <br />
-                              <h6 class="fw-bold text-center"><strong><%= pp.title %></strong></h6>
+                              <h6 class="fw-bold text-center"><strong><%= pp.localized_title %></strong></h6>
                               <p><%= pp.level %></p>
                             </div>
                           </div>

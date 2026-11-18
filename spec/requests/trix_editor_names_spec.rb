@@ -34,13 +34,13 @@ RSpec.describe "Rich text editor names", type: :request do
     editors_on(admin_settings_path, 2)
   end
 
-  # The learning module form has an English and a French description editor.
+  # The learning module and proficient project forms have an English and a French description editor.
   it "names the editors of the FAQ, printer issue and project forms" do
     editors_on(new_faq_path, 2)
     editors_on(edit_faq_path(create(:faq)), 2)
     editors_on(new_printer_issue_path, 1)
-    editors_on(new_proficient_project_path, 1)
-    editors_on(edit_proficient_project_path(create(:proficient_project)), 1)
+    editors_on(new_proficient_project_path, 2)
+    editors_on(edit_proficient_project_path(create(:proficient_project)), 2)
     editors_on(new_learning_area_path, 2)
     editors_on(new_project_proposal_path, 5)
     editors_on(new_repository_path(user_username: admin.username), 1)

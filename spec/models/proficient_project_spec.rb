@@ -159,6 +159,22 @@ RSpec.describe ProficientProject, type: :model do
           ProficientProject.filter_by_attribute("search", "Intermediate").count
         ).to eq(1)
       end
+
+      it "matches the French title and description in a search too" do
+        by_title = create(:proficient_project, title: "Coaster", title_fr: "Sous-verre")
+        by_description = create(:proficient_project, title: "Tag", description_fr: "<p>Gravure fine</p>")
+
+        expect(ProficientProject.filter_by_attribute("search", "sous-verre")).to eq([by_title])
+        expect(ProficientProject.filter_by_attribute("search", "gravure")).to eq([by_description])
+      end
+
+      it "reads the title and description in the requested language, English when the French is blank" do
+        pp = create(:proficient_project, title: "Coaster", title_fr: "Sous-verre", description: "<p>Cut</p>",
+                                         description_fr: "")
+
+        expect([pp.localized_title(:fr), pp.localized_title(:en)]).to eq(%w[Sous-verre Coaster])
+        expect(pp.localized_description(:fr)).to eq("<p>Cut</p>")
+      end
     end
 
     describe "#delete_all_badge_requirements" do

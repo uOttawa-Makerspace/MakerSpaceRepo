@@ -360,6 +360,8 @@ Migration `20261117171600` adds nullable French columns to the job order catalog
 
 Migration `20261117220000` adds the nullable columns `learning_modules.title_fr` and `description_fr` (no default, no backfill, no row changed). French pages show the English module text until an admin enters a French one on the module form. Rolling back refuses while any module has a non-blank French value, naming the count.
 
+Migration `20261117220100` adds the nullable columns `proficient_projects.title_fr` and `description_fr` (no default, no backfill, no row changed). French pages and the mails of members who saved French show the English project text until an admin enters a French one on the project form; staff pages and reports keep the English title. Rolling back refuses while any project has a non-blank French value, naming the count.
+
 ### Deploy step: Shopify cancelled-order webhook
 
 The release that adds `POST /custom_webhooks/orders_cancelled` needs one manual step after the deploy: in the Shopify admin (Settings, Notifications, Webhooks), create a webhook for the event **Order cancellation** (topic `orders/cancelled`), format JSON, with the URL `https://makerepo.com/custom_webhooks/orders_cancelled` on the production store and `https://staging.makerepo.com/custom_webhooks/orders_cancelled` on the staging one, next to the existing `orders/paid` and `orders/fulfilled` webhooks. It is signed with the same webhook secret, so no credential changes. Until it is registered the endpoint simply receives nothing.

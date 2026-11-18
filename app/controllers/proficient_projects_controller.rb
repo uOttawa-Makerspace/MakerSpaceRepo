@@ -229,7 +229,9 @@ class ProficientProjectsController < DevelopmentProgramsController
   def proficient_project_params
     params.require(:proficient_project).permit(
       :title,
+      :title_fr,
       :description,
+      :description_fr,
       :training_id,
       :level,
       :cc,
