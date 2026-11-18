@@ -5,18 +5,20 @@
 # The English field keeps its label, required flag, placeholder and validation message; the French
 # one is never required. A form that already names its English field by an id of its own passes it
 # as `id:`, and `marked_required: true` wraps the English label in the form's `.required` marker.
+# A form whose English field has no visible label passes `aria_label:`: the English label is left
+# out and the field is named by that aria-label instead.
 #
 #   <%= render TranslatedFieldsComponent.new(form: f, attribute: :name, label: "Name", required: true) %>
 #   <%= render TranslatedFieldsComponent.new(form: f, attribute: :comments, label: "Comments", field: :trix_editor) %>
 class TranslatedFieldsComponent < ViewComponent::Base
   FIELDS = %i[text_field text_area trix_editor].freeze
 
-  # english_input_options: required, placeholder and id of the English field.
+  # english_input_options: required, placeholder, id and aria_label of the English field.
   def initialize(form:, attribute:, label:, field: :text_field, invalid_feedback: nil, marked_required: false,
                  **english_input_options)
     raise ArgumentError, "unknown field #{field.inspect}" unless FIELDS.include?(field)
 
-    english_input_options.assert_valid_keys(:required, :placeholder, :id)
+    english_input_options.assert_valid_keys(:required, :placeholder, :id, :aria_label)
 
     super()
     @form = form
@@ -39,6 +41,8 @@ class TranslatedFieldsComponent < ViewComponent::Base
   def english_input = input_for(attribute, **@english_input_options)
 
   def english_label
+    return if @english_input_options[:aria_label]
+
     english = label_for(attribute, label, id: @english_input_options[:id])
     @marked_required ? tag.div(english, class: "required") : english
   end
@@ -51,8 +55,8 @@ class TranslatedFieldsComponent < ViewComponent::Base
   end
 
   # Tag helpers leave out a false `required` and a nil `placeholder`.
-  def input_for(name, required: false, placeholder: nil, id: nil)
-    options = { class: "form-control", required: required, placeholder: placeholder, id: id }.compact
+  def input_for(name, required: false, placeholder: nil, id: nil, aria_label: nil)
+    options = { class: "form-control", required: required, placeholder: placeholder, id: id, "aria-label": aria_label }.compact
     return tag.div(form.trix_editor(name, **options, style: "height: auto!important;"), class: "text-start") if trix?
 
     form.public_send(field, name, options)

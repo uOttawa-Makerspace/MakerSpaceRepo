@@ -129,14 +129,16 @@ RSpec.describe "Exam question text by language", type: :request do
       expect(accessible_name(field)).to eq("Description")
     end
 
-    it "keeps the English description field on the new form" do
+    it "keeps the English description field on the new form, named by its aria-label with no visible label" do
       get new_question_path
 
       field = doc.at_css("textarea#question_description")
       expect(field.attributes.transform_values(&:value))
-        .to include("name" => "question[description]", "required" => "required", "class" => "form-control",
-                    "placeholder" => "Write your question here...")
-      expect(accessible_name(field)).to eq("Description")
+        .to eq("name" => "question[description]", "id" => "question_description", "required" => "required", "class" => "form-control",
+               "placeholder" => "Write your question here...", "aria-label" => "Description")
+      expect(doc.at_css("label[for=question_description]")).to be_nil
+      feedback = field.next_element
+      expect([feedback.name, feedback["class"], feedback.text.strip]).to eq(["div", "invalid-feedback", "Please provide the question description."])
     end
 
     it "keeps the English answer editors on the edit form" do
