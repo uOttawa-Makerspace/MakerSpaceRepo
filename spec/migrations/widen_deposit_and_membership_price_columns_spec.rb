@@ -49,6 +49,13 @@ RSpec.describe WidenDepositAndMembershipPriceColumns do
     create(:key_transaction, key: key, user: create(:user, :staff), deposit_amount: amount)
   end
 
+  # A deposit the column holds but the model refuses (KeyTransaction allows 0 to 999.99), written in SQL.
+  def stored_deposit!(amount)
+    transaction = deposit!(0)
+    connection.execute("UPDATE key_transactions SET deposit_amount = #{amount} WHERE id = #{transaction.id}")
+    transaction
+  end
+
   def archive_exists?(table) = connection.select_value("SELECT to_regclass('archive.#{table}')::text").present?
 
   let!(:deposits_before) do
@@ -86,11 +93,11 @@ RSpec.describe WidenDepositAndMembershipPriceColumns do
       expect(type_of("archive.membership_tier_prices", :external_price)).to eq("numeric(8,2)")
     end
 
-    it "lets a deposit of 1000.00 or more and a tier price of 1000000.00 or more be stored" do
+    it "lets the column hold a deposit of 1000.00 or more and a tier price of 1000000.00 or more" do
       migrate(:up)
       [KeyTransaction, MembershipTier].each(&:reset_column_information)
 
-      expect(deposit!(1234.56).reload.deposit_amount).to eq(BigDecimal("1234.56"))
+      expect(stored_deposit!(1234.56).reload.deposit_amount).to eq(BigDecimal("1234.56"))
       tier = create(:membership_tier, external_price: 1_234_567.89)
       expect(tier.reload.external_price).to eq(BigDecimal("1234567.89"))
     end
@@ -112,7 +119,7 @@ RSpec.describe WidenDepositAndMembershipPriceColumns do
     it "stops with the count, changing nothing, when a deposit written since does not fit numeric(5,2)" do
       migrate(:up)
       KeyTransaction.reset_column_information
-      deposit!(1000)
+      stored_deposit!(1000)
 
       expect { migrate(:down) }
         .to raise_error(/1 value\(s\) of key_transactions.deposit_amount do not fit numeric\(5,2\)/)

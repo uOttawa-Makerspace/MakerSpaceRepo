@@ -24,6 +24,11 @@ fr:
           student_number_and_emergency_contact_required: "le numéro d'étudiant et le contact d'urgence sont requis"
           rules_not_accepted: "Vous devez accepter toutes les règles et politiques"
           question_required: "La question %{question_number} est requise"
+        key_transaction:
+          attributes:
+            deposit_amount:
+              greater_than_or_equal_to: "ne peut pas être négatif"
+              less_than_or_equal_to: "ne peut pas dépasser 999,99 $"
         key:
           attributes:
             user:
