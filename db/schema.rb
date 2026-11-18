@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -668,6 +668,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["space_id"], name: "index_key_requests_on_space_id"
     t.index ["supervisor_id"], name: "index_key_requests_on_supervisor_id"
     t.index ["user_id"], name: "index_key_requests_on_user_id"
+    t.check_constraint "status = ANY (ARRAY[0, 1, 2, 3])", name: "key_requests_status_check"
+    t.check_constraint "user_status = ANY (ARRAY[0, 1, 2])", name: "key_requests_user_status_check"
   end
 
   create_table "key_transactions", force: :cascade do |t|
@@ -697,6 +699,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["space_id"], name: "index_keys_on_space_id"
     t.index ["supervisor_id"], name: "index_keys_on_supervisor_id"
     t.index ["user_id"], name: "index_keys_on_user_id"
+    t.check_constraint "key_type = ANY (ARRAY[0, 1, 2])", name: "keys_key_type_check"
+    t.check_constraint "status = ANY (ARRAY[0, 1, 2, 3, 4, 5])", name: "keys_status_check"
   end
 
   create_table "lab_sessions", id: :serial, force: :cascade do |t|
@@ -898,6 +902,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["user_id", "membership_tier_id"], name: "index_memberships_on_pending_user_and_tier", unique: true, where: "((status)::text = 'pending'::text)"
     t.index ["user_id", "membership_tier_id", "end_date"], name: "index_memberships_on_paid_grant_user_tier_and_end", unique: true, where: "(((status)::text = 'paid'::text) AND (shopify_draft_order_id IS NULL))"
     t.index ["user_id"], name: "index_memberships_on_user_id"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'paid'::character varying, 'failed'::character varying, 'expired'::character varying, 'revoked'::character varying]::text[])", name: "memberships_status_check"
   end
 
   create_table "nullified_references", force: :cascade do |t|
@@ -1764,6 +1769,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_150000) do
     t.index ["space_id"], name: "index_users_on_space_id"
     t.index ["username"], name: "index_users_on_username", opclass: :gin_trgm_ops, using: :gin
     t.check_constraint "locale::text = ANY (ARRAY['en'::character varying, 'fr'::character varying]::text[])", name: "users_locale_supported"
+    t.check_constraint "role::text = ANY (ARRAY['regular_user'::character varying, 'admin'::character varying, 'staff'::character varying, 'volunteer'::character varying, ''::character varying]::text[])", name: "users_role_check"
     t.check_constraint "year_of_study_set_by::text = ANY (ARRAY['entered'::character varying, 'backfill_last_run'::character varying, 'backfill_marked_inactive'::character varying]::text[])", name: "users_year_of_study_set_by_known"
   end
 
