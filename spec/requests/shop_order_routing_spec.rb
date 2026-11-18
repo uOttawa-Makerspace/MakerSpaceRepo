@@ -228,6 +228,39 @@ RSpec.describe "Shopify order routing", type: :request do
       expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
     end
 
+    it "locker rental paid by card: records the cancellation, the payment and the rental stay as they are" do
+      deliver("orders/paid", locker_order)
+      ActionMailer::Base.deliveries.clear
+      before = locker_state
+      deliver("orders/cancelled", cancelled_order(financial_status: "refunded"))
+      expect(stored_rows).to eq([row(7001), row("7001/cancelled", topic: "orders/cancelled")])
+      expect(locker_state).to eq(before)
+      expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
+    end
+
+    it "a cash payment held for a cancelled rental: records the cancellation, the payment stays held" do
+      rental.update!(state: :cancelled)
+      deliver("orders/fulfilled", locker_order(financial_status: "pending"))
+      ActionMailer::Base.deliveries.clear
+      @reports.clear
+      before = locker_state
+      deliver("orders/cancelled", cancelled_order)
+      expect(stored_rows.last).to eq(row("7001/cancelled", topic: "orders/cancelled"))
+      expect(locker_state).to eq(before)
+      expect(LockerPayment.pluck(:status, :hold_reason)).to eq([%w[held rental_cancelled]])
+      expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
+    end
+
+    it "a cash order cancelled without its payment voided: records the cancellation, nothing else changes" do
+      deliver("orders/fulfilled", locker_order(financial_status: "pending"))
+      ActionMailer::Base.deliveries.clear
+      before = locker_state
+      deliver("orders/cancelled", cancelled_order(financial_status: "pending"))
+      expect(stored_rows.last).to eq(row("7001/cancelled", topic: "orders/cancelled"))
+      expect(locker_state).to eq(before)
+      expect([ActionMailer::Base.deliveries, @reports]).to eq([[], []])
+    end
+
     it "a duplicate delivery: stored once, recorded once" do
       deliver("orders/cancelled", cancelled_order)
       deliver("orders/cancelled", cancelled_order)
