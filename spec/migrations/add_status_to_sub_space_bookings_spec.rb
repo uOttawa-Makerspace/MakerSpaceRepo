@@ -44,6 +44,7 @@ RSpec.describe AddStatusToSubSpaceBookings, :booking_clock do
     statuses = connection.select_rows("SELECT id, status FROM sub_space_bookings ORDER BY id").to_h
     expect(statuses.values_at(*bookings.map(&:id))).to eq(%w[pending approved declined])
     expect(column.null).to be(false)
+    expect(column.default).to eq("pending")
     expect(connection.check_constraints(:sub_space_bookings).map(&:name)).to include("sub_space_bookings_status_check")
   end
 
@@ -86,6 +87,27 @@ RSpec.describe AddStatusToSubSpaceBookings, :booking_clock do
     expect(rows).to eq(before)
   end
 
+  it "refuses to go down while a booking's status differs from its status row, and changes nothing" do
+    old_shape_bookings
+    migrate(:up)
+    booking = SubSpaceBooking.order(:id).first
+    connection.execute("UPDATE sub_space_bookings SET status = 'declined' WHERE id = #{booking.id}")
+
+    expect { migrate(:down) }.to raise_error(ActiveRecord::IrreversibleMigration, /1 booking\(s\).*nothing was changed/)
+    expect(column).to be_present
+    expect(connection.select_value("SELECT status FROM sub_space_bookings WHERE id = #{booking.id}")).to eq("declined")
+  end
+
+  it "lets a booking written without a status take the default, pending" do
+    booking = create(:sub_space_booking)
+    connection.execute(<<~SQL.squish)
+      INSERT INTO sub_space_bookings (name, description, start_time, end_time, sub_space_id, booking_status_id, created_at, updated_at)
+      VALUES ('Old code', 'D', now(), now() + interval '1 hour', #{booking.sub_space_id}, #{booking.booking_status_id}, now(), now())
+    SQL
+
+    expect(SubSpaceBooking.find_by(name: "Old code").status).to eq("pending")
+  end
+
   it "makes the database refuse a status outside the three" do
     booking = create(:sub_space_booking)
 
@@ -103,7 +125,7 @@ RSpec.describe AddStatusToSubSpaceBookings, :booking_clock do
       bookings = old_shape_bookings
       connection.execute("UPDATE sub_space_bookings SET booking_status_id = NULL WHERE id = #{bookings[0].id}")
 
-      expect { migrate(:up) }.to raise_error(/1 booking\(s\).*#{bookings[0].id} \(nil\).*nothing was changed/)
+      expect { migrate(:up) }.to raise_error(ActiveRecord::MigrationError, /nothing was changed.*\(no status\) \(1\)/)
       expect(column).to be_nil
     end
 
@@ -112,7 +134,7 @@ RSpec.describe AddStatusToSubSpaceBookings, :booking_clock do
       other = BookingStatus.create!(name: "Cancelled")
       connection.execute("UPDATE sub_space_bookings SET booking_status_id = #{other.id} WHERE id = #{bookings[1].id}")
 
-      expect { migrate(:up) }.to raise_error(/#{bookings[1].id} \("Cancelled"\).*nothing was changed/)
+      expect { migrate(:up) }.to raise_error(ActiveRecord::MigrationError, /nothing was changed.*Cancelled \(1\)/)
       expect(column).to be_nil
     end
   end

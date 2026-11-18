@@ -1,56 +1,78 @@
 # frozen_string_literal: true
 
-require Rails.root.join("lib/value_check_guard")
-
-# Adds `sub_space_bookings.status` (pending, approved or declined), copied from each booking's status row in
-# `booking_statuses`. Nothing is moved: `booking_status_id`, its foreign key, `booking_statuses`,
-# `sub_space_booking_statuses` and `booking_status_reconciliations` stay as they are, and the app keeps writing
-# `booking_status_id` beside the new column.
+# Bookings keep their status in a string column, `sub_space_bookings.status` ('pending', 'approved' or 'declined',
+# NOT NULL, default 'pending', held by the check `sub_space_bookings_status_check`), copied from the
+# `booking_statuses` row each booking points at (Pending -> pending, Approved -> approved, Declined -> declined).
+# Nothing is moved: `booking_status_id`, its foreign key, `booking_statuses`, `sub_space_booking_statuses` and
+# `booking_status_reconciliations` stay as they are, and the app keeps writing `booking_status_id` beside `status`.
+# The default lets code from before this column (an old container, or a rollback) still create bookings; the app
+# reads such a booking by its status row (SubSpaceBooking.current_status).
 #
-# Before adding anything it stops, changing nothing, if a booking has no status id or a status whose name is not
-# Pending, Approved or Declined, and lists those bookings. Then it adds the column, copies every row, makes the
-# column NOT NULL and adds the check `sub_space_bookings_status_check` (counted first by ValueCheckGuard). `down`
-# drops only the check and the new column, which restores the table exactly.
+# up counts first: if any booking has no status id, or points at a row other than the three, it stops with the
+# counts and names and changes nothing.
+#
+# down drops only the new column and its check. It stops, changing nothing, while any booking's status differs
+# from what its status row says, since that status would exist nowhere else.
 class AddStatusToSubSpaceBookings < ActiveRecord::Migration[8.1]
-  include ValueCheckGuard
-
   # The booking_statuses name each status is copied from (kept here, not read from the app, so the migration
   # runs the same whatever the app code becomes).
-  STATUSES = { "Pending" => "pending", "Approved" => "approved", "Declined" => "declined" }.freeze
-  CHECKS = { sub_space_bookings: { status: STATUSES.values } }.freeze
+  STATUS_BY_NAME = { "Pending" => "pending", "Approved" => "approved", "Declined" => "declined" }.freeze
+  CHECK = "sub_space_bookings_status_check"
 
   def up
     execute "SET LOCAL lock_timeout = '5s'"
-    raise_on_unmapped_bookings
-    add_column :sub_space_bookings, :status, :string
+    refuse_unmapped_bookings
+    add_column :sub_space_bookings, :status, :string, null: false, default: "pending"
     execute <<~SQL.squish
-      UPDATE sub_space_bookings b SET status = #{status_case('s.name')}
-      FROM booking_statuses s WHERE s.id = b.booking_status_id
+      UPDATE sub_space_bookings SET status = (CASE booking_statuses.name #{name_cases} END) FROM booking_statuses
+      WHERE booking_statuses.id = sub_space_bookings.booking_status_id AND booking_statuses.name <> 'Pending'
     SQL
-    change_column_null :sub_space_bookings, :status, false
-    add_value_checks(CHECKS)
+    add_check_constraint :sub_space_bookings, "status IN (#{quoted_statuses})", name: CHECK, validate: false
+    validate_check_constraint :sub_space_bookings, name: CHECK
   end
 
   def down
-    remove_value_checks(CHECKS)
+    execute "SET LOCAL lock_timeout = '5s'"
+    refuse_disagreeing_bookings
+    remove_check_constraint :sub_space_bookings, name: CHECK
     remove_column :sub_space_bookings, :status
   end
 
   private
 
-  def status_case(expression)
-    "CASE #{expression} #{STATUSES.map { |name, status| "WHEN #{quote(name)} THEN #{quote(status)}" }.join(' ')} END"
-  end
-
-  def raise_on_unmapped_bookings
+  def refuse_unmapped_bookings
     rows = select_rows(<<~SQL.squish)
-      SELECT b.id, s.name FROM sub_space_bookings b LEFT JOIN booking_statuses s ON s.id = b.booking_status_id
-      WHERE #{status_case('s.name')} IS NULL ORDER BY b.id
+      SELECT COALESCE(booking_statuses.name, '(no status)'), count(*) FROM sub_space_bookings
+      LEFT JOIN booking_statuses ON booking_statuses.id = sub_space_bookings.booking_status_id
+      WHERE booking_statuses.name IS NULL OR booking_statuses.name NOT IN (#{quoted_names})
+      GROUP BY 1 ORDER BY 1
     SQL
     return if rows.empty?
 
-    listed = rows.map { |id, name| "#{id} (#{name.inspect})" }.join(", ")
-    raise "Cannot copy booking statuses: #{rows.size} booking(s) have no status or one other than " \
-          "Pending, Approved or Declined (#{listed}); nothing was changed"
+    raise ActiveRecord::MigrationError,
+          "Some bookings have a status other than Pending, Approved or Declined, so nothing was changed. Settle " \
+          "them with the maintainers, then run the migration again: " \
+          "#{rows.map { |name, count| "#{name} (#{count})" }.join(', ')}"
+  end
+
+  def refuse_disagreeing_bookings
+    count = select_value(<<~SQL.squish).to_i
+      SELECT count(*) FROM sub_space_bookings
+      LEFT JOIN booking_statuses ON booking_statuses.id = sub_space_bookings.booking_status_id
+      WHERE sub_space_bookings.status IS DISTINCT FROM (CASE booking_statuses.name #{name_cases} END)
+    SQL
+    return if count.zero?
+
+    raise ActiveRecord::IrreversibleMigration,
+          "Not going down: #{count} booking(s) have a status that differs from their booking_status_id, and that " \
+          "status exists nowhere else. Settle them first (bin/rails bookings:status_check); nothing was changed."
+  end
+
+  def quoted_names = STATUS_BY_NAME.keys.map { |name| connection.quote(name) }.join(", ")
+
+  def quoted_statuses = STATUS_BY_NAME.values.map { |status| connection.quote(status) }.join(", ")
+
+  def name_cases
+    STATUS_BY_NAME.map { |name, status| "WHEN #{connection.quote(name)} THEN #{connection.quote(status)}" }.join(" ")
   end
 end

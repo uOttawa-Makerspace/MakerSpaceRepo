@@ -1586,7 +1586,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.boolean "public", default: false
     t.bigint "recurring_booking_id"
     t.datetime "start_time", precision: nil
-    t.string "status", null: false
+    t.string "status", default: "pending", null: false
     t.bigint "sub_space_booking_status_id"
     t.bigint "sub_space_id"
     t.datetime "updated_at", null: false
