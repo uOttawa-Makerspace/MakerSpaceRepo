@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_150100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -197,7 +197,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.datetime "created_at", precision: nil, null: false
     t.string "demotion_reason"
     t.bigint "demotion_staff_id"
-    t.string "level"
+    t.string "level", null: false
     t.integer "training_session_id"
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
@@ -206,6 +206,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.index ["share_token"], name: "index_certifications_on_share_token", unique: true
     t.index ["training_session_id"], name: "index_certifications_on_training_session_id"
     t.index ["user_id"], name: "index_certifications_on_user_id"
+    t.check_constraint "level::text = ANY (ARRAY['Beginner'::character varying, 'Intermediate'::character varying, 'Advanced'::character varying]::text[])", name: "certifications_level_check"
   end
 
   create_table "chat_messages", force: :cascade do |t|
@@ -1773,6 +1774,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_18_130100) do
     t.index ["staff_id"], name: "index_user_booking_approvals_on_staff_id"
     t.index ["status"], name: "index_user_booking_approvals_on_status"
     t.index ["user_id"], name: "index_user_booking_approvals_on_user_id"
+    t.check_constraint "identity::text = ANY (ARRAY['JMTS'::character varying, 'Staff'::character varying, 'GNG'::character varying, 'Other'::character varying]::text[])", name: "user_booking_approvals_identity_check"
     t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'declined'::character varying, 'revoked'::character varying]::text[])", name: "user_booking_approvals_status_check"
   end
 

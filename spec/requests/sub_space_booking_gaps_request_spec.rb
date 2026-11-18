@@ -1068,11 +1068,11 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it "bulk_approve_access rewrites an invalid identity to 'Other'" do
+    it "bulk_approve_access rewrites a missing identity to 'Other'" do
       applicant = create(:user, :regular_user, booking_approval: false)
       uba = UserBookingApproval.create!(user: applicant, identity: "Other", approved: false,
                                         comments: "c", date: Date.new(2027, 1, 1))
-      uba.update_column(:identity, "Legacy")
+      uba.update_column(:identity, nil)
       put bulk_approve_access_sub_space_booking_index_path, params: { user_booking_approval_ids: [uba.id] }
 
       expect(uba.reload.identity).to eq("Other")

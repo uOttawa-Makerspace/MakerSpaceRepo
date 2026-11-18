@@ -432,6 +432,17 @@ On the 2026-11-14 backup it relabels 22 proposals and changes no other row or co
 
 Reversible: rolling back puts the older check back, gives each recorded proposal its old value and drops the record table. It stops, changing nothing, when a recorded proposal holds another type since (it was edited), naming the count, so no later edit is overwritten. Roll it back before `20261116200000`, whose rollback drops the archive schema.
 
+### Deploy step: certification levels and booking access identities
+
+Two migrations run after `20261116200000` (they use the `archive` schema). They give older rows a value the app allows, record what they changed, and then add a value check like the ones above (named `<table>_<column>_check`, added through the same guard, lock waits capped at 5 seconds). `web` runs them on boot; no manual step.
+
+- `20261118150000` (`GiveUnleveledCertificationsTheBeginnerLevel`): certifications with no level (the model requires one; the profile showed them as Newbie and they did not count as the Beginner certification of their training) get `Beginner`, the level of the training session each came from. It copies each one's id and old level to `archive.certification_levels` (with `archived_at`), sets the level (`updated_at` is not changed), makes `certifications.level` NOT NULL and adds `certifications_level_check` (`Beginner`, `Intermediate`, `Advanced`).
+- `20261118150100` (`RelabelRegularBookingApprovalIdentity`): booking access requests with the retired identity `Regular` get `Other`, the identity approving such a request already gives it. It copies each one's id and old identity to `archive.user_booking_approval_identities` (with `archived_at`), sets the identity (`updated_at` is not changed) and adds `user_booking_approvals_identity_check` (`JMTS`, `Staff`, `GNG`, `Other`). Requests with no identity stay as they are: the app allows that for requests saved before identities were required.
+
+On the 2026-11-18 backup they relabel 16 certifications (8 active) and 25 requests (all approved) and change no other row or column; 37 requests keep no identity. Verify afterwards (read only): `SELECT count(*) FROM archive.certification_levels;` (16), `SELECT count(*) FROM certifications WHERE level IS NULL;` (0), `SELECT count(*) FROM archive.user_booking_approval_identities;` (25) and `SELECT count(*) FROM user_booking_approvals WHERE identity = 'Regular';` (0).
+
+Reversible: rolling either back drops its check (and the NOT NULL), gives each recorded row its old value and drops the record table. It stops, changing nothing, when a recorded row holds another value since (it was edited), naming the count, so no later edit is overwritten. Roll them back before `20261116200000`, whose rollback drops the archive schema.
+
 ### Deploy step: French text for admin-entered content
 
 Migration `20261117171500` adds the nullable column `announcements.description_fr` (no default, no backfill) and changes no row. Until an admin types a French text, French pages show the English one. Rolling back refuses while any announcement has a non-blank French text, naming the count; export those texts first.

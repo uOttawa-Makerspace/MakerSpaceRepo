@@ -125,7 +125,7 @@ RSpec.describe "users:merge_duplicates" do
     requested = UserBookingApproval.create!(user: duplicate, identity: "GNG", comments: "c", date: Date.today)
     approved = UserBookingApproval.create!(user: create(:user), staff: duplicate, identity: "Other", status: "approved",
                                            comments: "c", date: Date.today)
-    approved.update_columns(identity: "")
+    approved.update_columns(identity: nil)
 
     merge
 
