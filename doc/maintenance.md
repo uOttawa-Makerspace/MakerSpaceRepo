@@ -74,6 +74,7 @@ SELECT count(*) FROM printer_sessions WHERE printer_id IS NULL;
 SELECT lower(name), array_agg(id) FROM spaces GROUP BY 1 HAVING count(*)>1;
 SELECT count(*) FROM space_manager_joins WHERE user_id IS NULL OR space_id IS NULL;
 SELECT job_task_quote_id, job_option_id FROM job_task_quote_options GROUP BY 1,2 HAVING count(*)>1;
+SELECT count(*) FROM job_task_quotes WHERE price IS NULL;
 SELECT b.id FROM sub_space_bookings b WHERE (SELECT count(*) FROM sub_space_booking_statuses s WHERE s.sub_space_booking_id = b.id) <> 1 OR NOT EXISTS (SELECT 1 FROM sub_space_booking_statuses s WHERE s.id = b.sub_space_booking_status_id AND s.sub_space_booking_id = b.id AND s.booking_status_id IS NOT NULL);  -- bookings without exactly one status row linked both ways
 SELECT max(version) FROM schema_migrations;      -- expected to be 20261106200000; confirm before the merge
 ```
@@ -389,6 +390,10 @@ Migration `20261117230000` adds the nullable column `questions.description_fr` (
 Migration `20261117230100` changes no table: a French answer text is an Action Text row named `description_fr` for the answer. Rolling back refuses while any answer has a French text with content, naming the count, and otherwise changes nothing.
 
 Migration `20261117230200` adds the nullable columns `volunteer_tasks.title_fr` and `description_fr` (no default, unlike the English columns, no backfill, no row changed). Volunteer pages and the task mails of members who saved French show the English task text until staff enter a French one on the task form; staff pages keep the English title. Rolling back refuses while any task has a non-blank French value, naming the count.
+
+### Deploy step: every job task quote has a price
+
+Migration `20261118100000` (`RequirePriceOnJobTaskQuotes`) makes `job_task_quotes.price` `NOT NULL`; the model already requires a price. It first counts quotes without a price and, if there are any, stops, changing nothing, naming the count; settle those quotes with the maintainers, then deploy again. It adds a check `NOT VALID`, validates it, sets the column `NOT NULL` and drops the check, each step with lock waits capped at 5 seconds (`SET LOCAL lock_timeout = '5s'`), so a stopped run can be started again. No row changes. `web` runs it on boot; no manual step. On the 2026-11-14 backup no quote of 473 lacks a price, and the rows are identical before, after and after a rollback. Rolling back makes the column nullable again and changes no row.
 
 ### Deploy step: Shopify cancelled-order webhook
 
