@@ -168,6 +168,8 @@ fr:
           attributes:
             start_time:
               before_end_time: "doit être antérieure à l'heure de fin"
+            event_type:
+              inclusion: "doit être l'un des types proposés par le calendrier"
             recurrence_rule:
               weekly_needs_days: "doit inclure des jours de la semaine lorsque la fréquence est hebdomadaire"
         staff_external_unavailability:

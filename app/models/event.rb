@@ -25,7 +25,11 @@ class Event < ApplicationRecord
   belongs_to :training, optional: true
   belongs_to :course_name, optional: true
 
+  # The types the admin calendar offers.
+  TYPES = %w[shift training meeting other unavailability].freeze
+
   validates :start_time, :end_time, :created_by_id, :space_id, :event_type, presence: true
+  validates :event_type, inclusion: { in: TYPES }, allow_blank: true
   
   # Only require a training if event_type is 'training' AND it's not a draft
   validates :training_id, presence: true, if: -> { event_type == 'training' && !draft? }

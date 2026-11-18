@@ -312,6 +312,30 @@ RSpec.describe "Admin events contract", type: :request do
     expect(event.reload).to have_attributes(created_by_id: creator.id, updated_by_id: admin.id)
   end
 
+  it "create POST refuses an event type the calendar does not offer with a message and creates nothing" do
+    log_in!(admin)
+    expect do
+      post admin_events_path, params: {
+        event: { event_type: "party", title: "Party", space_id: space.id,
+                 utc_start_time: "2027-04-01 10:00", utc_end_time: "2027-04-01 11:00" }
+      }
+    end.not_to change(Event, :count)
+    expect(response).to redirect_to(admin_calendar_index_path)
+    expect(flash[:alert]).to eq("Failed to create event: Event type must be one of the types the calendar offers")
+  end
+
+  it "update PATCH refuses an event type the calendar does not offer with a message and keeps the stored one" do
+    event = create(:event, space: space, title: "Keep-me", event_type: "meeting", created_by: admin)
+    log_in!(admin)
+    patch admin_event_path(event), params: {
+      event: { event_type: "party", title: "Party", space_id: space.id,
+               utc_start_time: "2027-04-01 10:00", utc_end_time: "2027-04-01 11:00" }
+    }
+    expect(response).to redirect_to(admin_calendar_index_path)
+    expect(flash[:alert]).to eq("Failed to update event: Event type must be one of the types the calendar offers")
+    expect(event.reload).to have_attributes(event_type: "meeting", title: "Keep-me")
+  end
+
   it "create POST leaves the last editor empty" do
     log_in!(admin)
     post admin_events_path, params: {
