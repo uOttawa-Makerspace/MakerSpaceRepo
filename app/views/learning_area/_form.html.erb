@@ -2,14 +2,14 @@
     url: { controller: 'learning_area', action: @learning_module.persisted? ? 'update' : 'create' },
     class: 'useTurbo',
     data: { controller: 'learning-module-form' } do |f| %>
-    <%= render TranslatedFieldsComponent.new(form: f, attribute: :title, label: t('learning_area.form.title'),
+    <%= render TranslatedFieldsComponent.new(form: f, attribute: :title, label: t('learning_area.form.title'), id: 'repository_title',
                                              placeholder: t('learning_area.form.title_placeholder')) %>
 
     <div class="form-text mb-1">
         <%= t('learning_area.form.wiki_hint_html') %>
     </div>
     <%= render TranslatedFieldsComponent.new(form: f, attribute: :description, label: t('common.names.description'),
-                                             field: :trix_editor,
+                                             field: :trix_editor, id: 'redactor',
                                              placeholder: t('learning_area.form.description_placeholder')) %>
 
     <%= f.label :shortcut_name, t('learning_area.form.shortcut'), class: 'form-label' %>

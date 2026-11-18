@@ -139,8 +139,8 @@ RSpec.describe "Learning area in French", type: :request do
 
       doc = Nokogiri::HTML(response.body)
       expect(doc.at_css("h1").text).to eq("Nouveau module d'apprentissage")
-      expect(doc.at_css("label[for=learning_module_title]").text).to eq("Titre")
-      expect(doc.at_css("#learning_module_title")["placeholder"]).to eq("Titre du module d'apprentissage…")
+      expect(doc.at_css("label[for=repository_title]").text).to eq("Titre")
+      expect(doc.at_css("#repository_title")["placeholder"]).to eq("Titre du module d'apprentissage…")
       expect(doc.at_css("#learning_module_shortcut_name")["title"]).to eq("Lettres, chiffres et traits de soulignement seulement")
       expect(doc.css("#learning_module_level option").map { |o| [o.text, o["value"]] })
         .to eq([%w[Général general], %w[Débutant beginner], %w[Intermédiaire intermediate], %w[Avancé advanced]])

@@ -124,6 +124,18 @@ RSpec.describe "Learning module title and description by language", type: :reque
       end
     end
 
+    it "keeps the English fields' ids, labels and placeholders" do
+      get new_learning_area_path
+
+      expect(doc.at_css("label[for=repository_title]").text).to eq("Title")
+      expect(doc.at_css("input#repository_title[name='learning_module[title]']")["placeholder"])
+        .to eq("Title of the learning module…")
+      editor = doc.at_css("trix-editor#redactor")
+      expect(editor["aria-labelledby"]).to eq("learning_module_description_label")
+      expect(doc.at_css("label#learning_module_description_label[for=redactor]").text).to eq("Description")
+      expect(doc.at_css("input[type=hidden]##{editor['input']}")["name"]).to eq("learning_module[description]")
+    end
+
     it "saves both languages from the new form" do
       post learning_area_index_path,
            params: { learning_module: fields.merge(title_fr: "Gravure", description_fr: "<p>Graver</p>") }

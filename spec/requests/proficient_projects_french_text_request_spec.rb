@@ -198,6 +198,25 @@ RSpec.describe "Proficient project title and description by language", type: :re
       end
     end
 
+    it "keeps the English fields' ids and the required marker of the new form" do
+      get new_proficient_project_path
+
+      expect(doc.at_css(".required > label[for=repository_title]").text).to eq("Title")
+      expect(doc.at_css("input#repository_title[name='proficient_project[title]']")["required"]).to be_nil
+      expect(doc.at_css(".required > label#proficient_project_description_label[for=redactor]")).to be_present
+      expect(doc.at_css("trix-editor#redactor")["aria-labelledby"]).to eq("proficient_project_description_label")
+      expect(doc.css(".required > label").map(&:text)).not_to include(a_string_including("in French"))
+    end
+
+    it "keeps the English fields' ids and required flags on the edit form" do
+      get edit_proficient_project_path(project)
+
+      expect(doc.at_css("label[for=repository_title]").text).to eq("Title")
+      expect(doc.at_css("input#repository_title")["required"]).to be_present
+      expect(doc.at_css("trix-editor#redactor")["required"]).to be_present
+      expect(doc.at_css(".required > label[for=repository_title], .required > label[for=redactor]")).to be_nil
+    end
+
     it "saves both languages from the new form, and a project with no French text" do
       post proficient_projects_path,
            params: { proficient_project: fields.merge(title_fr: "Étiquette gravée", description_fr: "<p>Graver</p>") }

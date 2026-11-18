@@ -21,7 +21,7 @@ RSpec.describe "Learning module form", type: :system do
 
   it "creates a module without a photo when the new form is reached through a Turbo visit" do
     open_new_form_through_turbo
-    fill_in "learning_module_title", with: "Turbo module"
+    fill_in "repository_title", with: "Turbo module"
     click_button "Create Learning Module"
 
     expect_flash("Learning Module has been successfully created.")
@@ -54,7 +54,7 @@ RSpec.describe "Learning module form", type: :system do
 
   it "restores the save button when the page is restored from the history" do
     open_new_form_through_turbo
-    fill_in "learning_module_title", with: "History module"
+    fill_in "repository_title", with: "History module"
     click_button "Create Learning Module"
     expect_flash("Learning Module has been successfully created.")
 

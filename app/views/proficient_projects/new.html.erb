@@ -6,11 +6,13 @@
       <div class="col-lg-12">
         <%= form_for @proficient_project, url: { controller: 'proficient_projects', action: 'create' }, html: { multipart: true } do |f| %>
           <div class="mb-3">
-            <%= render TranslatedFieldsComponent.new(form: f, attribute: :title, label: 'Title',
+            <%= render TranslatedFieldsComponent.new(form: f, attribute: :title, label: 'Title', id: 'repository_title',
+                                                     marked_required: true,
                                                      placeholder: 'Title of the proficient project...') %>
 
             <%= render TranslatedFieldsComponent.new(form: f, attribute: :description, label: 'Description (You can now input a wiki.makerepo.com link and the page will be displayed)',
-                                                     field: :trix_editor, placeholder: 'Description of the proficient project...') %>
+                                                     field: :trix_editor, id: 'redactor', marked_required: true,
+                                                     placeholder: 'Description of the proficient project...') %>
 
             <div class="required"><%= f.label :training_id, 'Category', for: 'training_id_field', class: 'form-label' %></div>
             <%= f.select(:training_id, @training_categories, {}, { class: 'form-control form-select mb-5', id: 'training_id_field', aria: { label: t('common.names.category') } }) %>
