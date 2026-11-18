@@ -2,7 +2,7 @@
     <% if learning_module.photos.any? %>
         <div class="bg-dark" style="height: 320px;">
             <%= image_tag image_at_size(learning_module.photos.first, :card),
-                          alt: learning_module.title,
+                          alt: learning_module.localized_title,
                           class: 'card-img-top',
                           style: 'width: 100%; height: 320px; object-fit: cover;',
                           loading: 'lazy' %>
@@ -39,7 +39,7 @@
 </div>
 
 <div class="mb-3">
-    <%= sanitize learning_module.description %>
+    <%= sanitize learning_module.localized_description %>
 </div>
 
 <% if learning_module.videos.any? %>
@@ -84,7 +84,7 @@
 <% if learning_module.extract_valid_urls.present? %>
     <div class="border-top">
         <% learning_module.extract_valid_urls.each do |url| %>
-            <iframe width="100%" height="600px" src="<%= url %>" title="<%= learning_module.title %>" class="d-block border-0"></iframe>
+            <iframe width="100%" height="600px" src="<%= url %>" title="<%= learning_module.localized_title %>" class="d-block border-0"></iframe>
         <% end %>
     </div>
 <% end %>

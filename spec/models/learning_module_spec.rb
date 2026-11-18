@@ -281,6 +281,22 @@ RSpec.describe LearningModule, type: :model do
       expect { lm.destroy }.to change(LearningModuleTrack, :count).by(-1)
     end
 
+    it "search filter matches the French title and description too" do
+      by_title = create(:learning_module, title: "Cutting", title_fr: "Découpe")
+      by_description = create(:learning_module, title: "Engraving", description_fr: "<p>Gravure fine</p>")
+      create(:learning_module, title: "Other thing")
+
+      expect(LearningModule.filter_by_attribute("search", "découpe")).to eq([by_title])
+      expect(LearningModule.filter_by_attribute("search", "gravure")).to eq([by_description])
+    end
+
+    it "reads the title and description in the requested language, English when the French is blank" do
+      lm = create(:learning_module, title: "Cutting", title_fr: "Découpe", description: "<p>Cut</p>", description_fr: " ")
+
+      expect([lm.localized_title(:fr), lm.localized_title(:en)]).to eq(%w[Découpe Cutting])
+      expect(lm.localized_description(:fr)).to eq("<p>Cut</p>")
+    end
+
     it "search filter escapes LIKE wildcards" do
       create(:learning_module, title: "100% pure")
       create(:learning_module, title: "Other thing")
