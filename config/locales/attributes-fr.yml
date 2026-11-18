@@ -132,6 +132,7 @@ fr:
       sub_space_booking:
         sub_space: Sous-espace
         booking_status: Statut de la réservation
+        status: Statut
         name: Nom
         description: Description
         start_time: Heure de début
