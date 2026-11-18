@@ -73,7 +73,12 @@ RSpec.describe "Revoking a project badge", type: :request do
     end
 
     it "tells the admin when the certification cannot be saved, and revokes nothing" do
-      cert.update_column(:level, "Bogus")
+      # The database holds every certification to a level the model accepts, so the certification is made to fail
+      # its validation here instead.
+      allow_any_instance_of(Certification).to receive(:valid?) do |record, *|
+        record.errors.add(:level, :inclusion)
+        false
+      end
       revoke(item)
       expect(response).to redirect_to(admin_index_path)
       expect(flash[:alert]).to start_with("The badge could not be revoked:")
