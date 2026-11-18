@@ -1395,16 +1395,17 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
       expect(feed(admin).first["title"]).to eq("AdminOwn - D")
     end
 
-    it "lists the other bookings of the room when one booking has no status" do
+    it "lists a booking by its status, also when its status id is empty" do
       fine = feed_booking(name: "Fine", description: "D")
-      broken = feed_booking(name: "Broken", description: "D",
-                            start_time: DateTime.parse("2027-04-04 10:00"),
-                            end_time: DateTime.parse("2027-04-04 11:00"))
-      broken.update_column(:booking_status_id, nil)
+      no_id = feed_booking(name: "NoId", description: "D",
+                           start_time: DateTime.parse("2027-04-04 10:00"),
+                           end_time: DateTime.parse("2027-04-04 11:00"))
+      no_id.update_column(:booking_status_id, nil)
       log_in!(user)
       get bookings_sub_space_booking_index_path, params: { room: subspace.id }
       expect(response).to have_http_status(:ok)
-      expect(JSON.parse(response.body).map { |event| event["id"] }).to eq(["booking_#{fine.id}_#{subspace.id}"])
+      expect(JSON.parse(response.body).map { |event| event["id"] })
+        .to eq(["booking_#{fine.id}_#{subspace.id}", "booking_#{no_id.id}_#{subspace.id}"])
     end
   end
 end

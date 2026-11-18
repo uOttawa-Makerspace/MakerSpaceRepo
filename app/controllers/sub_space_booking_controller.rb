@@ -689,14 +689,14 @@ class SubSpaceBookingController < SessionsController
   def load_admin_queues
     @current_time = Time.now
 
-    @pagy_pending, @pending_bookings = current_bookings(BookingStatus.pending.id, page_key: "pending_page")
+    @pagy_pending, @pending_bookings = current_bookings(SubSpaceBooking.pending, page_key: "pending_page")
     load_recurring_bookings_for_page(@pending_bookings)
 
-    @pagy_approved, @approved_bookings = current_bookings(BookingStatus.approved.id, page_key: "approved_page")
-    @pagy_declined, @declined_bookings = current_bookings(BookingStatus.declined.id, page_key: "declined_page")
-    @pagy_old_pending, @old_pending_bookings = old_bookings(BookingStatus.pending.id, page_key: "old_pending_page")
-    @pagy_old_approved, @old_approved_bookings = old_bookings(BookingStatus.approved.id, page_key: "old_approved_page")
-    @pagy_old_declined, @old_declined_bookings = old_bookings(BookingStatus.declined.id, page_key: "old_declined_page")
+    @pagy_approved, @approved_bookings = current_bookings(SubSpaceBooking.approved, page_key: "approved_page")
+    @pagy_declined, @declined_bookings = current_bookings(SubSpaceBooking.declined, page_key: "declined_page")
+    @pagy_old_pending, @old_pending_bookings = old_bookings(SubSpaceBooking.pending, page_key: "old_pending_page")
+    @pagy_old_approved, @old_approved_bookings = old_bookings(SubSpaceBooking.approved, page_key: "old_approved_page")
+    @pagy_old_declined, @old_declined_bookings = old_bookings(SubSpaceBooking.declined, page_key: "old_declined_page")
     @pending_access_requests = UserBookingApproval.pending.from_active_accounts.includes(:user).to_a
   end
 
@@ -722,13 +722,13 @@ class SubSpaceBookingController < SessionsController
   end
 
   # The pending and approved bookings of the room, which are the ones the
-  # calendar shows. A booking without a status is neither, so it is not listed.
+  # calendar shows.
   # Bookings with no owner or a deleted owner are listed too: they still hold the room.
   # Owners are loaded, in one query, only for the entries whose title names them.
   def feed_bookings
     bookings = SubSpaceBooking
                  .where(sub_space_id: params[:room])
-                 .where(booking_status_id: [BookingStatus.approved.id, BookingStatus.pending.id])
+                 .and(SubSpaceBooking.approved.or(SubSpaceBooking.pending))
                  .order(:start_time, :id)
                  .to_a
     ActiveRecord::Associations::Preloader.new(records: bookings.select { |booking| owner_shown?(booking) },
@@ -769,9 +769,9 @@ class SubSpaceBookingController < SessionsController
     @user.admin? && !booking.owned_by?(@user)
   end
 
-  def current_bookings(booking_status_id, page_key: "pending_page")
-    scope = SubSpaceBooking
-              .where(booking_status_id: booking_status_id)
+  # The bookings of one status (a SubSpaceBooking status scope) that have not ended yet.
+  def current_bookings(in_status, page_key: "pending_page")
+    scope = in_status
               .where("sub_space_bookings.end_time > ?", @current_time)
               .includes(:display_user, sub_space: :space)
               .order(start_time: :asc)
@@ -779,9 +779,9 @@ class SubSpaceBookingController < SessionsController
     pagy(scope, page_key: page_key, limit: 15)
   end
 
-  def old_bookings(booking_status_id, page_key: "old_approved_page")
-    scope = SubSpaceBooking
-              .where(booking_status_id: booking_status_id)
+  # The bookings of one status (a SubSpaceBooking status scope) that have ended.
+  def old_bookings(in_status, page_key: "old_approved_page")
+    scope = in_status
               .where("sub_space_bookings.end_time < ?", @current_time)
               .includes(:display_user, sub_space: :space)
               .order(start_time: :desc)

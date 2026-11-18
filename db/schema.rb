@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_230200) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_18_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1578,6 +1578,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_230200) do
     t.boolean "public", default: false
     t.bigint "recurring_booking_id"
     t.datetime "start_time", precision: nil
+    t.string "status", null: false
     t.bigint "sub_space_booking_status_id"
     t.bigint "sub_space_id"
     t.datetime "updated_at", null: false
@@ -1589,6 +1590,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_230200) do
     t.index ["sub_space_booking_status_id"], name: "index_sub_space_bookings_on_sub_space_booking_status_id"
     t.index ["sub_space_id"], name: "index_sub_space_bookings_on_sub_space_id"
     t.index ["user_id"], name: "index_sub_space_bookings_on_user_id"
+    t.check_constraint "status::text = ANY (ARRAY['pending'::character varying, 'approved'::character varying, 'declined'::character varying]::text[])", name: "sub_space_bookings_status_check"
   end
 
   create_table "sub_spaces", force: :cascade do |t|

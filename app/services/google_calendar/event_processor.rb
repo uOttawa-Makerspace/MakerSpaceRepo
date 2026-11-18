@@ -57,7 +57,7 @@ module GoogleCalendar
       # A mirror of an event that already exists in Google, so the past-date
       # rule for bookings made in the app does not apply.
       booking.allow_past_start = true
-      if booking.booking_status_id.present?
+      if booking.status.present?
         booking.save!
       else
         booking.save_with_status!(BookingStatus.approved)

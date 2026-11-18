@@ -259,6 +259,7 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
           expect(response).to have_http_status(:ok)
           expect(response.parsed_body.keys).to match_array(SubSpaceBooking.column_names)
           expect(response.parsed_body["booking_status_id"]).to eq(booking.booking_status_id)
+          expect(response.parsed_body["status"]).to eq("pending")
         end
 
         it "users returns the matching people as a JSON list" do
