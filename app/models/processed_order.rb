@@ -62,6 +62,12 @@ class ProcessedOrder < ApplicationRecord
   # The provider_ref of an order's delivery of `topic`.
   def self.ref_for(order_id, topic) = "#{order_id}#{REF_SUFFIXES[topic]}"
 
+  # Whether the voided cancellation (orders/cancelled, financial_status voided) of order `order_id` is stored and applied.
+  def self.voided_cancellation_applied?(provider:, order_id:)
+    where(provider: provider, provider_ref: ref_for(order_id, "orders/cancelled"), status: "applied")
+      .where("payload->>'financial_status' = 'voided'").exists?
+  end
+
   # Stores the delivery with INSERT ... ON CONFLICT DO NOTHING and returns [row, inserted]: the new row, or the
   # row a first delivery stored (inserted false), whatever its status.
   def self.receive!(provider:, order_id:, topic:, payload:, name: nil)

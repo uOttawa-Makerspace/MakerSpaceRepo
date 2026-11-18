@@ -13,7 +13,8 @@ class ShopOrderApplier
   # reconcile. The payment is found by the order id, so Shopify is never asked, and a replayed cancellation finds the
   # payment reversed and does nothing more. A cancellation that arrives while the order's cash delivery is stored but not
   # applied yet raises CashPaymentNotApplied, so it is retried like any failed attempt (ApplyProcessedOrderJob) and
-  # reverses the payment once that delivery has recorded it.
+  # reverses the payment once that delivery has recorded it. A cancellation applied before that delivery was even stored
+  # finds nothing; the delivery reverses its payment when it records it (LockerHandler, through #reverse).
   class LockerCancellationHandler < Handler
     def self.kind = "locker"
 
@@ -30,13 +31,8 @@ class ShopOrderApplier
       hook["financial_status"] == "voided" ? reverse(payment) : refuse_not_voided(payment)
     end
 
-    private
-
-    # The order's stored cash payment delivery (orders/fulfilled), or nil when it was paid otherwise.
-    def cash_delivery
-      ProcessedOrder.find_by(provider: PROVIDER, provider_ref: ProcessedOrder.ref_for(plan.id, "orders/fulfilled"))
-    end
-
+    # Reverses the voided cash payment `payment` of this order, sends the mails and syncs the draft after the commit, or
+    # refuses and reports a rental kept as it is. Also called by LockerHandler for a cancellation applied first.
     def reverse(payment)
       rental = payment.locker_rental
       reversal = rental.reverse_voided_payment(payment)
@@ -44,6 +40,13 @@ class ShopOrderApplier
 
       reversal.returned? ? send_back_to_payment(rental) : keep(payment, reversal)
       notify_staff(rental, payment, reversal.outcome)
+    end
+
+    private
+
+    # The order's stored cash payment delivery (orders/fulfilled), or nil when it was paid otherwise.
+    def cash_delivery
+      ProcessedOrder.find_by(provider: PROVIDER, provider_ref: ProcessedOrder.ref_for(plan.id, "orders/fulfilled"))
     end
 
     def send_back_to_payment(rental)

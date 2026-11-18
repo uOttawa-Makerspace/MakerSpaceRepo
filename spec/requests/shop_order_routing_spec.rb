@@ -280,6 +280,29 @@ RSpec.describe "Shopify order routing", type: :request do
       expect([LockerPayment.count, PaymentLedgerEntry.count, ActionMailer::Base.deliveries, @reports]).to eq([0, 0, [], []])
     end
 
+    it "a voided cancellation applied before its cash delivery is stored: the delivery reverses its payment" do
+      deliver("orders/cancelled", cancelled_order)
+      expect(ProcessedOrder.find_by!(provider_ref: "7001/cancelled").status).to eq("applied")
+      deliver("orders/fulfilled", locker_order(financial_status: "pending"))
+      deliver("orders/fulfilled", locker_order(financial_status: "pending")) # a redelivery stores nothing more
+      expect(stored_rows).to eq([row("7001/cancelled", topic: "orders/cancelled"),
+                                 row("7001/fulfilled", topic: "orders/fulfilled")])
+      payment = LockerPayment.sole
+      expect(payment).to have_attributes(status: "applied", reversed_at: now)
+      expect(PaymentLedgerEntry.reversal.pluck(:reversed_entry_id)).to eq([payment.ledger_entry_id])
+      expect(rental.reload).to be_await_payment
+      expect(staff_notices.size).to eq(1)
+      expect(ActionMailer::Base.deliveries.map(&:subject))
+        .to include(I18n.t("locker_mailer.locker_checkout.subject", specifier: rental.locker.specifier))
+      expect(@reports).to be_empty
+    end
+
+    it "a cancellation that did not void the payment, applied first: the later cash payment stays applied" do
+      deliver("orders/cancelled", cancelled_order(financial_status: "pending"))
+      deliver("orders/fulfilled", locker_order(financial_status: "pending"))
+      expect([LockerPayment.sole.reversed_at, PaymentLedgerEntry.reversal.count, rental.reload.state]).to eq([nil, 0, "active"])
+    end
+
     it "a cancellation applied after its cash delivery reverses at once" do
       paid_in_cash
       deliver("orders/cancelled", cancelled_order)
