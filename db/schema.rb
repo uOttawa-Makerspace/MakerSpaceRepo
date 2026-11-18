@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_200300) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_17_200400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -432,6 +432,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200300) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index ["user_id"], name: "index_helps_on_user_id"
+    t.check_constraint "source::text = ANY (ARRAY['help_page'::character varying, 'app'::character varying]::text[])", name: "helps_source_check"
   end
 
   create_table "job_options", force: :cascade do |t|
@@ -1244,6 +1245,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200300) do
     t.index ["title"], name: "index_project_proposals_on_title", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id"], name: "index_project_proposals_on_user_id"
     t.index ["year", "season"], name: "index_project_proposals_on_year_and_season"
+    t.check_constraint "approved = ANY (ARRAY[0, 1])", name: "project_proposals_approved_check"
+    t.check_constraint "project_type::text = ANY (ARRAY['General'::character varying, 'Spécifique au client / Client Specific'::character varying, 'N/A | S/O'::character varying, 'Client Specific'::character varying]::text[])", name: "project_proposals_project_type_check"
+    t.check_constraint "season = ANY (ARRAY[0, 1, 2])", name: "project_proposals_season_check"
   end
 
   create_table "project_requirements", id: :serial, force: :cascade do |t|
@@ -1352,6 +1356,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200300) do
     t.index ["title"], name: "index_repositories_on_title", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id", "title"], name: "index_repositories_on_user_id_and_title", unique: true
     t.index ["user_id"], name: "index_repositories_on_user_id"
+    t.check_constraint "hidden_reason = ANY (ARRAY[0, 1, 2])", name: "repositories_hidden_reason_check"
     t.check_constraint "hidden_reason IS NULL OR deleted IS TRUE", name: "repositories_hidden_reason_only_when_hidden"
   end
 
@@ -1609,6 +1614,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_200300) do
     t.bigint "user_id"
     t.index ["team_id"], name: "index_team_memberships_on_team_id"
     t.index ["user_id"], name: "index_team_memberships_on_user_id"
+    t.check_constraint "role = ANY (ARRAY[0, 1, 2])", name: "team_memberships_role_check"
   end
 
   create_table "teams", force: :cascade do |t|
