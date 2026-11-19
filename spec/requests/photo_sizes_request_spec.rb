@@ -136,6 +136,19 @@ RSpec.describe "Photo sizes", type: :request do
     expect(slides).to eq(attachments.map { |attachment| attachment.blob.signed_id })
   end
 
+  it "lists a proposal's stored photos in upload order on its edit form" do
+    proposal = create(:project_proposal, user: viewer)
+    2.times { proposal.photos.attach(content_png_upload) }
+    attachments = proposal.photos_attachments.order(:id).to_a
+    move_attachment_behind_the_others(attachments.first)
+
+    get edit_project_proposal_path(proposal)
+
+    previews = page.css(".file-upload-item-preview img").map { |img| img["src"] }
+    expect(previews.size).to eq(2)
+    previews.zip(attachments).each { |src, attachment| expect(blob_url?(src, attachment.blob)).to be(true) }
+  end
+
   describe "proficient projects" do
     let(:project) { create(:proficient_project) }
     let!(:photos) { create_list(:photo, 2, proficient_project: project) }
@@ -249,6 +262,36 @@ RSpec.describe "Photo sizes", type: :request do
       expect(variant_of(page.at_css("img.card-img-top[alt='Photo module']")["src"]).last).to eq(uploaded.first)
       thumbnails = page.css("img[alt='#{I18n.t('common.names.gallery_photo')}']")
       expect(thumbnails.map { |img| variant_of(img["src"]).last }).to eq(uploaded)
+    end
+
+    def form_previews
+      page.css("img[alt='#{I18n.t('common.names.existing_photo')}']").map { |img| img["src"] }
+    end
+
+    it "lists the stored photos in upload order on the edit form" do
+      attachments = learning_module.photos_attachments.order(:id).to_a
+      move_attachment_behind_the_others(attachments.first)
+
+      get edit_learning_area_path(learning_module)
+
+      expect(form_previews.size).to eq(2)
+      form_previews.zip(attachments).each { |src, attachment| expect(blob_url?(src, attachment.blob)).to be(true) }
+    end
+
+    it "lists the stored photos in upload order, then the ones sent, when an edit is refused" do
+      attachments = learning_module.photos_attachments.order(:id).to_a
+      move_attachment_behind_the_others(attachments.first)
+      added = ActiveStorage::Blob.create_and_upload!(io: File.open(content_png_upload.path), filename: "added.png",
+                                                      content_type: "image/png")
+
+      patch learning_area_path(learning_module), params: {
+        learning_module: { title: "", photos: attachments.map { |a| a.blob.signed_id } + [added.signed_id] }
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expected = attachments.map(&:blob) + [added]
+      expect(form_previews.size).to eq(3)
+      form_previews.zip(expected).each { |src, blob| expect(blob_url?(src, blob)).to be(true) }
     end
 
     it "shows the module's header photo at card size and its gallery as thumbnails" do

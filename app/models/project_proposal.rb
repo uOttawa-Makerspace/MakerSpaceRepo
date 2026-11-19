@@ -184,9 +184,11 @@ class ProjectProposal < ApplicationRecord
   end
 
   # The photos in upload order (by attachment id). Sorts the attachments already loaded when they
-  # were preloaded, so a page that preloads them adds no query.
+  # were preloaded, so a page that preloads them adds no query. Photos not saved yet (a refused
+  # form shown again) follow in the order they were sent.
   def photos_in_upload_order
-    photos_attachments.sort_by(&:id)
+    stored, added = photos.attachments.partition(&:persisted?)
+    stored.sort_by(&:id) + added
   end
 
   private
