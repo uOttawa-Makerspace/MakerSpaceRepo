@@ -20,7 +20,7 @@
     <% @joined_projects.each do |joined_project| %>
         <% project_proposal = joined_project.project_proposal %>
         <div class="repository-container">
-            <div class="repo-display-wrapper" <%= "style=background-image:url('#{url_for(image_at_size(project_proposal.photos.first, :repo_display_wrapper)) if project_proposal.photos.attached?}')" %> >
+            <div class="repo-display-wrapper" <%= "style=background-image:url('#{url_for(image_at_size(project_proposal.photos_in_upload_order.first, :repo_display_wrapper)) if project_proposal.photos.attached?}')" %> >
                 <%= link_to '', project_proposal_path(project_proposal), class: 'link' %>
             </div>
             <div class="repo-info">
