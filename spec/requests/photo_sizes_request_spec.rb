@@ -130,6 +130,34 @@ RSpec.describe "Photo sizes", type: :request do
       end
     end
 
+    it "shows the first uploaded photo as the main one and the thumbnails in upload order" do
+      move_row_behind_the_others(photos.first)
+
+      get proficient_project_path(project)
+
+      main = page.at_css("#show-photo img")
+      expect(variant_of(main["src"]).last).to eq(photos.first.image.blob.signed_id)
+      thumbnails = page.css("#photo-slide img").map { |thumbnail| variant_of(thumbnail["src"]).last }
+      expect(thumbnails).to eq(photos.map { |photo| photo.image.blob.signed_id })
+    end
+
+    it "shows each project's first uploaded photo on the list" do
+      move_row_behind_the_others(photos.first)
+
+      get proficient_projects_path
+
+      src = background_url(page.at_css(".projects-image"))
+      expect(variant_of(src).last).to eq(photos.first.image.blob.signed_id)
+    end
+
+    # Moving a photo to another project and back rewrites its row (and its index entry) behind
+    # the other photos in the table, so a read without an explicit order returns it last.
+    def move_row_behind_the_others(photo)
+      owner = photo.proficient_project_id
+      photo.update_columns(proficient_project_id: create(:proficient_project).id)
+      photo.update_columns(proficient_project_id: owner)
+    end
+
     it "shows required and following projects at card size" do
       required = create(:proficient_project)
       required_photo = create(:photo, proficient_project: required)
