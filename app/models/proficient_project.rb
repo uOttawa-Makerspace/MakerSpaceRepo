@@ -7,7 +7,8 @@ class ProficientProject < ApplicationRecord
   # Each session holds the certification it awarded, so a project with sessions cannot be deleted.
   has_many :proficient_project_sessions, dependent: :restrict_with_error
   belongs_to :training, optional: true
-  has_many :photos, dependent: :destroy
+  # In upload order: the first photo is the main one on the project page and its card.
+  has_many :photos, -> { order(:id) }, dependent: :destroy, inverse_of: :proficient_project
   has_many :repo_files, dependent: :destroy
   has_many :videos, dependent: :destroy
   has_many :project_requirements, dependent: :destroy

@@ -183,6 +183,14 @@ class ProjectProposal < ApplicationRecord
     end
   end
 
+  # The photos in upload order (by attachment id). Sorts the attachments already loaded when they
+  # were preloaded, so a page that preloads them adds no query. Photos not saved yet (a refused
+  # form shown again) follow in the order they were sent.
+  def photos_in_upload_order
+    stored, added = photos.attachments.partition(&:persisted?)
+    stored.sort_by(&:id) + added
+  end
+
   private
 
   # A semester is a season and a year together. Proposals saved before this rule may hold only one of

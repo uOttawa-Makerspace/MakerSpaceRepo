@@ -144,7 +144,7 @@
                  data-file-upload-sortable
                  class="file-upload-preview-pane">
                 <%= hidden_field_tag "project_proposal[photos][]", "" %>
-                <% @project_proposal.photos.each do |photo| %>
+                <% @project_proposal.photos_in_upload_order.each do |photo| %>
                     <div class="file-upload-item-preview">
                         <%= hidden_field_tag "project_proposal[photos][]", photo.signed_id %>
                         <%= image_tag photo, alt: '' %>

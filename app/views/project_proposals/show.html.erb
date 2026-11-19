@@ -2,7 +2,7 @@
 
 <section class="row">
     <section class="col-lg-8 order-lg-first order-last">
-        <% photos = @project_proposal.photos.to_a %>
+        <% photos = @project_proposal.photos_in_upload_order %>
         <% has_youtube = @project_proposal.youtube_link.present? %>
         <% has_media = has_youtube || photos.any? %>
         <% total_slides = photos.size + (has_youtube ? 1 : 0) %>

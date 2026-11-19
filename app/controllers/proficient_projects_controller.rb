@@ -393,7 +393,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   # stored file after the surrounding transaction has committed, so a failed save keeps the files.
   def update_photos
     create_photos
-    @proficient_project.photos.where(id: ticked_ids("deleteimages")).find_each(&:destroy)
+    @proficient_project.photos.unscope(:order).where(id: ticked_ids("deleteimages")).find_each(&:destroy)
   end
 
   def update_files
