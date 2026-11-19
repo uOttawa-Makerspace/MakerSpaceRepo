@@ -63,6 +63,7 @@ group :development, :test do
   gem "factory_bot_rails"
   gem "i18n-tasks", "1.2.1", require: false
   gem "faker", "~> 3.1"
+  gem "flay", "2.14.4", require: false
   gem "listen", "~> 3.7"
   gem "rspec-json_expectations"
   gem "rspec-rails", "~> 8.0"

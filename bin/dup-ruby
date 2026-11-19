@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+# Reports duplicated Ruby code with flay. Report only: it is not a CI gate.
+#
+#   bin/dup-ruby                  scan app and lib
+#   bin/dup-ruby -d app/models    any flay options and paths (-d shows diffs,
+#                                 -s a score per file, -m sets the mass threshold)
+set -e
+cd "$(dirname "$0")/.."
+
+paths=""
+for arg in "$@"; do
+  case "$arg" in
+    -*) ;;
+    *) paths="yes" ;;
+  esac
+done
+
+if [ -z "$paths" ]; then
+  set -- "$@" app lib
+fi
+
+exec bundle exec flay "$@"

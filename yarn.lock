@@ -1657,6 +1657,60 @@ js-yaml@^3.13.1:
     argparse "^1.0.7"
     esprima "^4.0.0"
 
+jscpd-darwin-arm64@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd-darwin-arm64/-/jscpd-darwin-arm64-5.4.2.tgz#35b3bcd00c1f6e026d0f44918aa23f1675909e8c"
+  integrity sha512-EGoPYQZqESW2kJfxKZrUYsYWhzq2Irk6sBQQWZ7VPAGj2wwk3n8HtDP2FnJOiHWZtSz55I8zQWldzIrD55B5Vw==
+
+jscpd-darwin-x64@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd-darwin-x64/-/jscpd-darwin-x64-5.4.2.tgz#07030a49049a5b33a77cbd7becfae4611d0f60e3"
+  integrity sha512-/bz/rgoahqeK0p5r+KjeTTS59d7bZpMxD7hQ4CaQ0qKZWBZIyu7hRdExzJ7/KrCEJ5cmRogvXX1jhFqldYLNXw==
+
+jscpd-linux-arm64-gnu@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd-linux-arm64-gnu/-/jscpd-linux-arm64-gnu-5.4.2.tgz#0fe1c074b365ebe4af9f60fdbe7e2a06bafe85f7"
+  integrity sha512-YW/eX+mOYZmT/A3QEARYmJQoVQNV/cfecKCobNXZcD3mE57drpKHmJnvuL9uS85z0cUKWGCM57JVkVz6Y9oxxw==
+
+jscpd-linux-arm64-musl@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd-linux-arm64-musl/-/jscpd-linux-arm64-musl-5.4.2.tgz#2b19101ce95898d0cb7ef3f3a839d9de65e9be9f"
+  integrity sha512-jOLTO8YVRz65NaeYNeXoIf13yOPWhbM61xKXpv51DXQ2BXce6XfgPaJVeDCOM5s+8mt6aDtq0BZ8zptNeqGuIw==
+
+jscpd-linux-x64-gnu@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd-linux-x64-gnu/-/jscpd-linux-x64-gnu-5.4.2.tgz#a0bfd2e753ac64fb59c754f708066dc67b600e3c"
+  integrity sha512-eAmKLxx+pIOEX4lZ342CCCjL5bvf+a3gdmaaVHXiGIx2Zr3zKkF32YkfuN2sCvCui5I/wnely80XsRvVVFO47Q==
+
+jscpd-linux-x64-musl@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd-linux-x64-musl/-/jscpd-linux-x64-musl-5.4.2.tgz#77b2f986d8fd84ee35394a6190811595a66b3ed8"
+  integrity sha512-ers9YFscD6DrmhyjBDXo/L+yBKcclHdWTFLMulYVGLcoGRKfBFhmK08MI3ajN/GMmCpJu7rkDYKL3egdfE8OIw==
+
+jscpd-windows-arm64-msvc@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd-windows-arm64-msvc/-/jscpd-windows-arm64-msvc-5.4.2.tgz#d0738ea58a2619ec646eee4f10894fa2396bbfe7"
+  integrity sha512-kOhVw4cVhN8T9jr3OVThB3pPpbff0ITHTwpJ/+4EGzMkbf0y6QtPpHDzRgiHJj7u1FSTBXTI6VhPhDUhT/os1g==
+
+jscpd-windows-x64-msvc@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd-windows-x64-msvc/-/jscpd-windows-x64-msvc-5.4.2.tgz#bb55dfa6bdb82af2b2fe672610fd5a2ea68dfd73"
+  integrity sha512-BuR5DCV7F/G5ukMEIzCrz43ea5C0t0ALcP7v+opOWefoi4aiQYCEmtoRwfXMM/zjOmNYmvJBDDfeH05U9uuzEg==
+
+jscpd@5.4.2:
+  version "5.4.2"
+  resolved "https://registry.yarnpkg.com/jscpd/-/jscpd-5.4.2.tgz#79b6c6e801751c40e6d4c4e5ad604b2af8648904"
+  integrity sha512-bxZ1ObA4NyWBcM7Zh+QoGrdcMovbCxrDofFaLo2Lwgk/Axe/e45VYu8EM+mpPx2CpU/QGCoktONRnaRZl8Yq2w==
+  optionalDependencies:
+    jscpd-darwin-arm64 "5.4.2"
+    jscpd-darwin-x64 "5.4.2"
+    jscpd-linux-arm64-gnu "5.4.2"
+    jscpd-linux-arm64-musl "5.4.2"
+    jscpd-linux-x64-gnu "5.4.2"
+    jscpd-linux-x64-musl "5.4.2"
+    jscpd-windows-arm64-msvc "5.4.2"
+    jscpd-windows-x64-msvc "5.4.2"
+
 jsesc@^3.0.2:
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/jsesc/-/jsesc-3.1.0.tgz#74d335a234f67ed19907fdadfac7ccf9d409825d"
