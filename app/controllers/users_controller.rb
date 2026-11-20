@@ -57,10 +57,11 @@ class UsersController < SessionsController
   # The new account keeps the language the sign-up page was shown in (always a supported one, see RequestLocale),
   # so its confirmation and welcome mails are written in it.
   def create
-    @new_user = User.new(user_params.merge(locale: I18n.locale.to_s))
-    hash_sign_up_password if @new_user.valid?
+    @new_user = User.new(user_params.except(:password).merge(locale: I18n.locale.to_s))
+    @new_user.choose_password(user_params[:password])
 
     if !verify_turnstile
+      @new_user.validate
       flash[:alert] = 'Captcha error, try again.'
       respond_to do |format|
         format.html { render :new, status: :unprocessable_content }
@@ -447,20 +448,11 @@ class UsersController < SessionsController
     end
   end
 
-  # The visitor is answered as for a real sign-up, and the same password hashing is done so the
-  # answer takes as long. Nothing is saved; the owner of a live account is told by mail.
+  # The visitor is answered as for a real sign-up (the password was hashed all the same, so the answer
+  # takes as long). Nothing is saved; the owner of a live account is told by mail.
   def answer_taken_email_sign_up
-    hash_sign_up_password
     notify_existing_account_of_sign_up(@new_user.email)
     sign_up_accepted_response
-  end
-
-  # The password is hashed once per request, whichever way the sign-up goes.
-  def hash_sign_up_password
-    return if @sign_up_password_hashed
-
-    @new_user.pword = params[:user][:password]
-    @sign_up_password_hashed = true
   end
 
   def create_account_or_show_errors

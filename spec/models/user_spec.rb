@@ -97,7 +97,9 @@ RSpec.describe User, type: :model do
 
     context "password" do
       it { should_not allow_value("abc").for(:password) }
-      it { should allow_value("aJ2^6amjseHvD#FtV").for(:password) }
+      # The column holds only a bcrypt hash: even a strong plaintext is refused.
+      it { should_not allow_value("aJ2^6amjseHvD#FtV").for(:password).with_message("is not stored as a hash") }
+      it { should allow_value(TEST_USER_PASSWORD_HASH).for(:password) }
       it { should validate_presence_of(:password) }
     end
 
@@ -959,6 +961,52 @@ RSpec.describe User, type: :model do
       expect(u.password).to start_with("$2")
       expect(u.password_confirmation.to_s).to eq(u.password.to_s)
       expect(u.authenticate_password("BrandNewPw1!")).to be(true)
+    end
+
+    it "never saves a password that is not a bcrypt hash, on create or on update" do
+      plain = "Xk3#vbN9!qLw"
+      newcomer = build(:user, :regular_user, password: plain, password_confirmation: plain)
+      expect(newcomer.save).to be(false)
+      expect(newcomer.errors[:password]).to include("is not stored as a hash")
+
+      u.password = plain
+      u.password_confirmation = plain
+      expect(u.save).to be(false)
+      expect(u.reload.password).to eq(TEST_USER_PASSWORD_HASH)
+    end
+
+    it "saves other changes to an account whose stored password predates this check" do
+      u.update_columns(password: "not-a-hash")
+      expect(u.reload.update(name: "Renamed Person")).to be(true)
+    end
+
+    describe "#choose_password" do
+      let(:newcomer) { build(:user, :regular_user, password: nil) }
+
+      it "keeps only the hash of the password and accepts a matching confirmation" do
+        newcomer.password_confirmation = "Xk3#vbN9!qLw"
+        newcomer.choose_password("Xk3#vbN9!qLw")
+
+        expect(BCrypt::Password.valid_hash?(newcomer.password)).to be(true)
+        expect(newcomer.save).to be(true)
+        expect(newcomer.reload.authenticate_password("Xk3#vbN9!qLw")).to be(true)
+      end
+
+      it "reports a confirmation that does not match" do
+        newcomer.password_confirmation = "Xk3#vbN9!qLwx"
+        newcomer.choose_password("Xk3#vbN9!qLw")
+
+        expect(newcomer).not_to be_valid
+        expect(newcomer.errors[:password_confirmation]).to eq(["Passwords do not match."])
+      end
+
+      it "leaves a blank password blank, so it is reported as missing" do
+        newcomer.choose_password("")
+
+        expect(newcomer.password).to be_nil
+        expect(newcomer).not_to be_valid
+        expect(newcomer.errors[:password]).to include("This field is required.")
+      end
     end
 
     it "record_failed_attempt! increments and locks at the 5th failure, emailing the unlock link" do
