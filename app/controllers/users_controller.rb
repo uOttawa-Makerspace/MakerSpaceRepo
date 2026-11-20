@@ -67,10 +67,10 @@ class UsersController < SessionsController
         format.html { render :new, status: :unprocessable_content }
         format.json { render json: {errors: 'captcha failure'}, status: :unprocessable_content }
       end 
-    elsif @new_user.only_email_taken?
-      answer_taken_email_sign_up
     else
-      create_account_or_show_errors
+      answer_sign_up
+      # Once a sign-up has submitted a domain, the provider-typo hint trusts it for the day.
+      EmailValidator.note_sign_up_domain(@new_user.email)
     end
   end
 
@@ -446,6 +446,10 @@ class UsersController < SessionsController
       format.html { redirect_to root_path, alert: message }
       format.json { render json: { error: message }, status: :forbidden }
     end
+  end
+
+  def answer_sign_up
+    @new_user.only_email_taken? ? answer_taken_email_sign_up : create_account_or_show_errors
   end
 
   # The visitor is answered as for a real sign-up (the password was hashed all the same, so the answer

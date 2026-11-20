@@ -67,6 +67,13 @@ RSpec.describe "Sign-up password storage", type: :request do
     expect_stored_as_hash(created_account(near_typo_email))
   end
 
+  it "does not let a sign-up that failed the captcha make the domain trusted" do
+    allow_any_instance_of(UsersController).to receive(:verify_turnstile).and_return(false)
+    2.times { sign_up(near_typo_email) }
+
+    expect(Rails.cache.read("email_domain_hotmail.ca")).to be_nil
+  end
+
   it "shows the field errors along with the captcha error" do
     allow_any_instance_of(UsersController).to receive(:verify_turnstile).and_return(false)
     attrs = FactoryBot.attributes_for(:user, :regular_user, username: "Admin", password: password)
