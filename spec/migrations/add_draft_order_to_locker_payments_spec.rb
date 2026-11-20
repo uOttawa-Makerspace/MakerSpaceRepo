@@ -11,8 +11,6 @@ RSpec.describe AddDraftOrderToLockerPayments do
 
   before { migrate(:down) }
 
-  after { LockerPayment.reset_column_information }
-
   def migrate(direction)
     ActiveRecord::Migration.suppress_messages { described_class.new.migrate(direction) }
     LockerPayment.reset_column_information

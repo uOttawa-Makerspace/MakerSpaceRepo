@@ -18,8 +18,6 @@ RSpec.describe WidenDepositAndMembershipPriceColumns do
     [KeyTransaction, MembershipTier].each(&:reset_column_information)
   end
 
-  after { [KeyTransaction, MembershipTier].each(&:reset_column_information) }
-
   def migrate(direction)
     ActiveRecord::Migration.suppress_messages { migration.public_send(direction) }
   end
