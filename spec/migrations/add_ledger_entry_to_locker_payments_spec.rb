@@ -27,8 +27,6 @@ RSpec.describe AddLedgerEntryToLockerPayments do
     migrate(:down)
   end
 
-  after { LockerPayment.reset_column_information }
-
   it "adds the two empty columns, keeping every row and the hold-reason check as they were" do
     before_rows = rows
     hold_check = connection.check_constraints(:locker_payments).find { |c| c.name == "locker_payments_hold_reason_check" }.expression

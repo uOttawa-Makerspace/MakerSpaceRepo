@@ -2,17 +2,11 @@ require "rails_helper"
 require Rails.root.join("db/migrate/20261113110000_change_memberships_status_default_to_pending")
 
 # DDL is transactional in the test database, so each example puts the old default back first and the rollback
-# restores the real schema afterwards. Membership caches its columns, so it rereads them after each change: the
-# examples see the default they set, and later specs see the real one again.
+# restores the real schema afterwards.
 RSpec.describe ChangeMembershipsStatusDefaultToPending do
   let(:connection) { ActiveRecord::Base.connection }
 
-  before do
-    connection.change_column_default(:memberships, :status, "paid")
-    Membership.reset_column_information
-  end
-
-  after { Membership.reset_column_information }
+  before { connection.change_column_default(:memberships, :status, "paid") }
 
   def migrate(direction = :up)
     ActiveRecord::Migration.suppress_messages { described_class.new.migrate(direction) }

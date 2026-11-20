@@ -19,8 +19,6 @@ RSpec.describe ArchiveUnusedLegacyTables do
 
   before { create_legacy_archived_tables! }
 
-  after { CcMoney.reset_column_information }
-
   def migrate(direction)
     ActiveRecord::Migration.suppress_messages { described_class.new.public_send(direction) }
     CcMoney.reset_column_information

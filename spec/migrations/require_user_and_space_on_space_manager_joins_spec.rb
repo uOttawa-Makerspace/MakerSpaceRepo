@@ -15,8 +15,6 @@ RSpec.describe RequireUserAndSpaceOnSpaceManagerJoins do
     SpaceManagerJoin.reset_column_information
   end
 
-  after { SpaceManagerJoin.reset_column_information }
-
   def migrate(direction = :up)
     ActiveRecord::Migration.suppress_messages { described_class.new.migrate(direction) }
   end
