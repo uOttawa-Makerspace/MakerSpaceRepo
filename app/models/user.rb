@@ -252,6 +252,8 @@ class User < ApplicationRecord
   # A password set through pword= is stored as its hash, so the rules above skip it: they run on the plaintext
   # pword= was given instead.
   validate :pword_plaintext_strength, if: :own_password_hash_changing?
+  # Only a bcrypt hash is ever stored. A stored value that predates this check does not block saving other fields.
+  validate :password_stored_as_hash, if: -> { password_changed? && password.present? }
 
   validates :gender,
             presence: true,
@@ -791,6 +793,10 @@ class User < ApplicationRecord
     candidate.errors[:password].each { |message| errors.add(:password, message) }
   end
 
+  def password_stored_as_hash
+    errors.add(:password, "is not stored as a hash") unless BCrypt::Password.valid_hash?(password)
+  end
+
   # Problems with a candidate plaintext password (strength rules only; no other
   # validation of the user runs). Leaves the plaintext assigned, like update would.
   def plaintext_password_problems(plain)
@@ -906,6 +912,17 @@ class User < ApplicationRecord
 
   def email_held_by_any_account?
     User.unscoped.exists?(["lower(email) = ?", email.to_s.strip.downcase])
+  end
+
+  # Sets a password typed in a form, where password_confirmation holds what was typed again. Only the hash is
+  # kept; a confirmation that does not match stays as typed so the confirmation check reports it. A blank password
+  # is left unset, so it is reported as missing.
+  def choose_password(plain)
+    return if plain.blank?
+
+    typed_again = password_confirmation
+    self.pword = plain
+    self.password_confirmation = typed_again unless typed_again.nil? || typed_again == plain
   end
 
   def pword=(new_password)

@@ -29,6 +29,18 @@ class EmailValidator < ActiveModel::EachValidator
 
   CHECK_DOMAINS = %w[gmail.com yahoo.com hotmail.com outlook.com uottawa.ca].freeze
 
+  # Counts a sign-up that submitted this address's domain (kept for a day). Called by the sign-up itself, never by
+  # validation, so validating gives the same answer however often it runs.
+  def self.note_sign_up_domain(address)
+    domain = address.to_s.split("@").last
+    return if domain.blank?
+
+    key = domain_key(domain)
+    Rails.cache.write(key, Rails.cache.read(key).to_i + 1, expires_in: 1.day)
+  end
+
+  def self.domain_key(domain) = "email_domain_#{domain}"
+
   def validate_each(record, attribute, value)
     return if value.blank?
 
@@ -41,14 +53,11 @@ class EmailValidator < ActiveModel::EachValidator
 
   private
 
-  # A domain seen twice before is trusted; otherwise one within 1 to 3 edits of a
+  # A domain an earlier sign-up today submitted is trusted; otherwise one within 1 to 3 edits of a
   # well-known provider is reported as a probable typo.
   def suggest_known_domain(record, attribute, domain)
-    seen = Rails.cache.read("email_domain_#{domain}")
-    return if seen && seen > 1
-    Rails.cache.write("email_domain_#{domain}", seen.to_i + 1, expires_in: 1.day)
+    return if CHECK_DOMAINS.include?(domain) || Rails.cache.read(self.class.domain_key(domain)).to_i.positive?
 
-    return if CHECK_DOMAINS.include?(domain)
     correct_domain = CHECK_DOMAINS.find { |known| levenshtein_distance(domain, known).between?(1, 3) }
     record.errors.add(attribute, "Check your email domain. Did you mean #{correct_domain}?") if correct_domain
   end
