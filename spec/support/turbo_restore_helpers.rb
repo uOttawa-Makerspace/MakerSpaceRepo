@@ -28,6 +28,17 @@ module TurboRestoreHelpers
     expect(page).to have_current_path(path)
   end
 
+  # Goes back, or forward, in the browser history and waits until Turbo has
+  # shown that page again and the page scripts have run over it. Until then
+  # the page being left is still on screen under the new URL.
+  def go_back_and_wait
+    visit_with_turbo_and_wait("back") { page.go_back }
+  end
+
+  def go_forward_and_wait
+    visit_with_turbo_and_wait("forward") { page.go_forward }
+  end
+
   private
 
   # Marks the next turbo:load as the given step, runs the visit and waits for

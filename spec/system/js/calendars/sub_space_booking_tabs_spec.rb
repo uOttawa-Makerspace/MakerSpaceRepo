@@ -100,18 +100,17 @@ RSpec.describe "Sub-space booking: tabs", :booking_clock, type: :system do
     it "opens the tab the address names on Back and Forward, not the tab left open" do
       find("#booking-tab-btn").click
       expect_open("booking-tab")
-      turbo_visit("#{booking_path}&pending_page=1")
-      expect(page).to have_current_path(/pending_page=1/)
+      turbo_visit_and_wait("#{booking_path}&pending_page=1")
       expect_open("booking-admin-tab")
       find("#booking-calendar-tab-btn").click
       expect_open("booking-calendar-tab")
 
-      page.go_back
+      go_back_and_wait
       expect(page).to have_no_current_path(/pending_page/)
       expect_open("booking-calendar-tab")
       expect_click_fades_in
 
-      page.go_forward
+      go_forward_and_wait
       expect(page).to have_current_path(/pending_page=1/)
       expect_open("booking-admin-tab")
     end
