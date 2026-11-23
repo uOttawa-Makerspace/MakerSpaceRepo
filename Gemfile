@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 source "https://rubygems.org"
-ruby "4.0.6"
+ruby file: ".ruby-version"
 
 gem "rails", "~> 8.1"
 
@@ -63,7 +63,7 @@ group :development, :test do
   gem "factory_bot_rails"
   gem "i18n-tasks", "1.2.1", require: false
   gem "faker", "~> 3.1"
-  gem "flay", "2.14.4", require: false
+  gem "flay", "2.14.5", require: false
   gem "listen", "~> 3.7"
   gem "rspec-json_expectations"
   gem "rspec-rails", "~> 8.0"
