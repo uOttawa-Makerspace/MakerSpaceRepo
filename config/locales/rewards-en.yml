@@ -19,21 +19,15 @@ en:
       what:
         title: "What Are CEED Credits?"
         # %{store_link} = link to the MakerStore
-        body_html: "CEED Credits (CCs) are CEED's way of recognizing and rewarding participation in the maker community. Any involvement, whether by completing trainings, helping peers, or taking part in events, earns CCs that can be redeemed for discounts at the %{store_link}."
+        body_html: "CEED Credits (CCs) are CEED's way of recognizing and rewarding participation in our community. Whether by helping peers, volunteering, or taking part in events, earning CC points can get you discounts at our %{store_link}."
       earn:
         title: "How to Earn CCs"
-        training:
-          title: "Complete Training"
-          body: "Finish training modules and certifications for CEED equipment."
         events:
           title: "Attend Events"
           body: "Participate in CEED workshops, events, and community activities."
         volunteer:
           title: "Volunteer & Contribute"
           body: "Help during events, mentor other students, or contribute to community projects."
-        qr_codes:
-          title: "Scan CC Codes"
-          body: "Scan QR codes distributed at CEED events to instantly add CCs to your account."
         projects:
           title: "Share Projects"
           body: "Upload and share your maker projects on MakerRepo."
@@ -44,7 +38,7 @@ en:
         title: "How to Redeem CCs"
         step1:
           title: "Earn CCs"
-          body: "Any involvement earns CCs."
+          body: "Participate in our activities and volunteer with us."
         step2:
           title: "Choose a Reward"
           # %{redemption_link} = link to the redemption page, text from link_text

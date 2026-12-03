@@ -19,21 +19,15 @@ fr:
       what:
         title: "Que sont les Crédits du CGEC?"
         # %{store_link} = link to the MakerStore
-        body_html: "Les Crédits du CGEC (CC) sont la façon dont le CGEC reconnaît votre participation à la communauté des makers. Tout engagement, que ce soit de compléter des formations, d'aider vos pairs ou de participer à des événements, vous attribue des CC pouvant être échangés contre des rabais au %{store_link}."
+        body_html: "Les Crédits du CGEC (CC) sont la façon dont le CGEC reconnaît votre participation à notre communauté. Que ce soit d'aider vos pairs, de faire du bénévolat ou de participer à des événements, les CC que vous gagnerez peuvent être échangés contre des rabais à notre %{store_link}."
       earn:
         title: "Comment gagner des CC?"
-        training:
-          title: "Complétez des formations"
-          body: "Finissez des formations et gagnez des certificats de l'appareillage CGEC."
         events:
           title: "Participez à des événements"
           body: "Participez à des ateliers CGEC, à des événements et à des activités de notre communauté."
         volunteer:
           title: "Effectuez du bénévolat et contribuez à la communauté"
           body: "Aidez durant les événements, faites du mentorat ou contribuez aux projets de la communauté."
-        qr_codes:
-          title: "Scannez les codes QR pour des CC"
-          body: "Scannez les codes QR étant distribués durant les événements du CGEC pour gagner des CC instantanément."
         projects:
           title: "Partagez vos projets"
           body: "Téléversez vos projets Maker sur la plateforme MakerRepo."
@@ -44,21 +38,21 @@ fr:
         title: "Comment échanger vos CC?"
         step1:
           title: "Gagnez des CC"
-          body: "Tout engagement vous attribue des CC."
+          body: "Participez à nos activités et faites du bénévolat avec nous."
         step2:
           title: "Choisissez votre récompense"
           # %{redemption_link} = link to the redemption page, text from link_text
-          body_html: "Visitez la %{redemption_link} et choisissez un rabais."
+          body_html: "Visitez la %{redemption_link} et choisissez votre forfait."
           link_text: "page d'échange"
         step3:
           title: "Obtenez votre code"
-          body: "Vos CC sont soustraits et vous recevez un code correspondant à votre rabais."
+          body: "Vos CC sont soustraits et vous recevez votre code unique correspondant à votre forfait."
         step4:
           title: "Magasinez"
           # %{store_link} = link to the MakerStore
-          body_html: "Utilisez le code à la caisse dans le %{store_link}."
+          body_html: "Utilisez le code lors de votre paiement à notre boutique en ligne %{store_link}."
       activity:
-        title: "Votre activité CC récente"
+        title: "Vos transactions de CC récentes"
         date: "Date"
         # %{amount} = signed number of CCs, for example +5 or -3
         amount: "%{amount} CC"
@@ -74,7 +68,7 @@ fr:
         discount:
           question: "Où puis-je utiliser le rabais associé à mon code?"
           # %{store_link} = link to the MakerStore, %{codes_link} = link to the discount codes page
-          answer_html: "Les codes de rabais peuvent être utilisés à la caisse dans le %{store_link}. Copiez le code de la %{codes_link} et collez-le à la caisse."
+          answer_html: "Les codes de rabais peuvent être utilisés à notre boutique en ligne %{store_link}. Copiez le code de la %{codes_link} et collez-le dans la section « code de réduction ou carte-cadeau » lors de votre paiement à la caisse."
           codes_link_text: "page des codes de rabais"
         contact:
           question: "J'ai d'autres questions. Qui puis-je contacter?"
