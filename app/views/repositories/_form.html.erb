@@ -7,11 +7,15 @@
         <%= f.text_field :title, class: 'form-control', required: true %>
         <div class="form-text"><%= t('repository.title_msg') %></div>
     </div>
-    <div class="mb-3">
+    <div class="mb-3" data-controller="required-field">
         <%= f.trix_label :description, class: 'form-label' %>
         <div>
-            <%= f.trix_editor :description, class: 'form-control', style: 'height: auto!important;', required: true %>
+            <%= f.trix_editor :description, class: 'form-control', style: 'height: auto!important;', required: true,
+                              aria: { describedby: 'repository_description_error' },
+                              data: { action: 'invalid->required-field#show trix-change->required-field#refresh' } %>
         </div>
+        <div id="repository_description_error" class="form-text text-danger" role="alert" hidden
+             data-required-field-target="message"><%= t('repository.desc_required') %></div>
     </div>
 
     <%# ════════════════════════════════════════════════════════ %>

@@ -44,6 +44,7 @@ fr:
         title: Titre
       repository:
         title: Titre
+        description: Description
         password: Mot de passe
         photos: Photos
       key_certification:

@@ -457,7 +457,7 @@ class RepositoriesController < SessionsController
   def save_with_categories_and_equipments
     Repository.transaction do
       attributes = repository_params.except(:categories, :equipments).merge(password_attributes)
-      next false unless @repository.update_with_categories(attributes, repository_params[:categories])
+      next false unless @repository.update_with_categories(attributes, repository_params[:categories], context: :form)
 
       @repository.store_id_slug!
       replace_equipments(repository_params[:equipments])
