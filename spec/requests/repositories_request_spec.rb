@@ -530,6 +530,14 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
+    it "rejects an empty description with 422" do
+      content_login!(stranger)
+      expect do
+        post repositories_path(stranger.username), params: valid_params(description: "")
+      end.not_to change(Repository, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
     it "rejects a gallery photo over the size limit with 422" do
       content_login!(stranger)
       p = valid_params(title: "BigPic")
@@ -807,6 +815,25 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
             params: update_params.deep_merge(repository: { categories: %w[New], equipments: [] })
       expect(repo.reload.categories.pluck(:name)).to eq(["New"])
       expect(repo.equipments).to be_empty
+    end
+
+    it "refuses an empty description with the form error and keeps what is stored" do
+      content_login!(owner)
+      patch repository_path(owner.username, repo.slug), params: update_params.deep_merge(repository: { description: "" })
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq("The project was not updated. Description Project description is required.")
+      expect(repo.reload.title).to eq("Laser Lamp")
+      expect(repo.description).to be_present
+    end
+
+    it "asks an older repository without a description for one before an edit saves" do
+      repo.update_column(:description, "")
+      content_login!(owner)
+      patch repository_path(owner.username, repo.slug), params: { repository: { share_type: "public", title: "Renamed" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(repo.reload.title).to eq("Laser Lamp")
+      patch repository_path(owner.username, repo.slug), params: update_params
+      expect(repo.reload.title).to eq("Renamed")
     end
 
     it "keeps categories and equipment when the update is refused" do
