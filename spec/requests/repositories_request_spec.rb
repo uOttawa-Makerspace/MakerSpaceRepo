@@ -1074,6 +1074,78 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
+  describe "Delete button on the show page" do
+    let(:admin_delete_action) { delete_repository_admin_users_path(id: repo.id) }
+
+    def delete_forms(action)
+      Nokogiri::HTML(response.body).css("form[action='#{action}']").select do |form|
+        form.at_css("input[name='_method'][value='delete']") && form.at_css("button")&.text&.strip == "Delete"
+      end
+    end
+
+    it "shows the owner a Delete button that asks for confirmation and deletes through the repository address" do
+      content_login!(owner)
+      get repo_path
+      forms = delete_forms(repo_path)
+      expect(forms.size).to eq(1)
+      expect(forms.first.at_css("button")["data-confirmation-message-value"]).to eq('Delete the repository "Laser Lamp"?')
+      expect(delete_forms(admin_delete_action)).to be_empty
+    end
+
+    it "deletes the repository from the button's address and keeps the row" do
+      content_login!(owner)
+      get repo_path
+      action = delete_forms(repo_path).first["action"]
+      expect { delete action }.to change(Repository, :count).by(-1).and not_change(Repository.unscoped, :count)
+      expect(Repository.unscoped.find(repo.id)).to have_attributes(deleted: true, hidden_reason: "user_deleted")
+      expect(response).to redirect_to(user_path(owner.username))
+      expect(flash[:notice]).to eq("Repository has been successfully deleted.")
+    end
+
+    it "does not show a member who is not the owner a Delete button, and refuses their delete" do
+      member = create(:user, :regular_user)
+      repo.users << member
+      content_login!(member)
+      get repo_path
+      expect(delete_forms(repo_path)).to be_empty
+      expect(delete_forms(admin_delete_action)).to be_empty
+      delete repo_path
+      expect(flash[:alert]).to eq("You are not allowed to perform this action!")
+      get repo_path
+      expect(response).to have_http_status(:ok)
+      expect(Repository.unscoped.find(repo.id).deleted).to be(false)
+    end
+
+    it "does not show a regular user a Delete button" do
+      content_login!(stranger)
+      get repo_path
+      expect(delete_forms(repo_path)).to be_empty
+      expect(delete_forms(admin_delete_action)).to be_empty
+    end
+
+    it "does not show a guest a Delete button" do
+      get repo_path
+      expect(delete_forms(repo_path)).to be_empty
+      expect(delete_forms(admin_delete_action)).to be_empty
+    end
+
+    it "shows an admin only the admin Delete button" do
+      content_sign_in_as(:admin)
+      get repo_path
+      expect(delete_forms(admin_delete_action).size).to eq(1)
+      expect(delete_forms(repo_path)).to be_empty
+    end
+
+    it "shows an admin who owns the repository one Delete button, the admin one" do
+      admin = create(:user, :admin)
+      own = create(:repository, owner: admin, title: "Admin Lamp", users: [admin])
+      content_login!(admin)
+      get repo_path(own)
+      expect(delete_forms(delete_repository_admin_users_path(id: own.id)).size).to eq(1)
+      expect(delete_forms(repo_path(own))).to be_empty
+    end
+  end
+
   describe "POST add_like" do
     it "sends a guest to login" do
       expect { post add_like_repository_path(owner.username, repo.slug) }.not_to change(Like, :count)
