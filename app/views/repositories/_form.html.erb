@@ -1,5 +1,6 @@
 <%# NOTE: The route for this isn't a proper nested route so specifying url is important %>
-<%= form_with model: @repository, url: {controller: 'repositories', action: @repository.persisted? ? :update : :create} do |f| %>
+<%= form_with model: @repository, url: {controller: 'repositories', action: @repository.persisted? ? :update : :create},
+              data: { controller: 'repository-drop', action: 'dragover->repository-drop#allow drop->repository-drop#drop' } do |f| %>
     <%= text_field_tag :username_dont_autofill, {}, { hidden: true } %>
     <div class="mb-3 required">
         <%= f.label :title, t('repository.title'), class: 'form-label' %>
@@ -16,6 +17,7 @@
     <%# ════════════════════════════════════════════════════════ %>
     <%# PROJECT FILES — drag-and-drop upload, no reordering    %>
     <%# ════════════════════════════════════════════════════════ %>
+    <p class="text-danger" role="status" hidden data-repository-drop-target="hint"><%= t('repository.drop_hint') %></p>
     <%= label_tag :repository_repo_files_attributes, t('repository.proj_files'), class: 'form-label mb-2' %>
     <div class="mb-3 file-upload-drop-zone">
         <div class="input-group">
@@ -25,7 +27,8 @@
                                    file_upload_helper: true,
                                    file_upload_prefix: 'repository[repo_files_attributes]',
                                    file_upload_preview_selector: '[data-file-upload-file-preview]',
-                                   file_upload_suffix: 'file'
+                                   file_upload_suffix: 'file',
+                                   repository_drop_target: 'files'
                                },
                                class: 'form-control',
                                aria: { label: t('common.names.project_files') } %>
@@ -70,7 +73,8 @@
                                        file_upload_prefix: 'repository[photos_attributes]',
                                        file_upload_preview_selector: '[data-file-upload-repo-preview]',
                                        file_upload_limit: 5,
-                                       file_upload_suffix: 'image'
+                                       file_upload_suffix: 'image',
+                                       repository_drop_target: 'photos'
                                    },
                                    accept: Photo::ALLOWED_CONTENT_TYPES.join(','),
                                    class: 'form-control',
