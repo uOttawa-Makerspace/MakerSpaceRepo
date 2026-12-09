@@ -88,6 +88,11 @@
                 <%= button_to t('repository.del'), delete_repository_admin_users_path(id: @repository.id), method: :delete,
                               class: 'btn btn-danger', **confirmation_options(t('confirmations.repositories.delete', title: @repository.title)) %>
             </div>
+        <% elsif @repository.owned_by?(@user) %>
+            <div class="d-flex justify-content-end">
+                <%= button_to t('repository.del'), repository_path(@repository.user_username, @repository.slug), method: :delete,
+                              class: 'btn btn-danger', **confirmation_options(t('confirmations.repositories.delete', title: @repository.title)) %>
+            </div>
         <% end %>
         <hr />
 
