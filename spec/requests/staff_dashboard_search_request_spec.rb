@@ -4,7 +4,9 @@ require "rails_helper"
 
 # The React staff app's global search sends GET /staff_dashboard/search?query=...
 # with Accept: application/json and an Authorization: Bearer token (no cookie session).
-RSpec.describe "Staff dashboard search", type: :request do
+RSpec.describe "Staff dashboard search",
+  type: :request,
+  mutant_expression: ["StaffDashboardController*", "StaffDashboardController#search"] do
   let!(:space) { create(:space) }
   let(:staff) { create(:user, :staff, space: space) }
   let!(:target) { create(:user, :regular_user, name: "Zelda Findable") }

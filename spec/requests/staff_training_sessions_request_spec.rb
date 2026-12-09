@@ -8,7 +8,7 @@ require "rails_helper"
 # sent to new_staff_training_session_path with "Can't access training session").
 # Spaces/scheduling belongs to chunk 14.
 
-RSpec.describe "Staff training sessions", type: :request do
+RSpec.describe "Staff training sessions", type: :request, mutant_expression: "Staff::TrainingSessionsController*" do
   let(:space) { create(:space) }
   let(:training) { create(:training, spaces: [space]) }
   # The trainer is assigned to the space; admins are assigned nowhere and may work in any space.
@@ -21,7 +21,7 @@ RSpec.describe "Staff training sessions", type: :request do
       training_session: { space_id: space.id }, training_session_users: [student.id] }.merge(overrides)
   end
 
-  describe "new form for staff not assigned to any space" do
+  describe "new form for staff not assigned to any space", mutant_expression: "Staff::TrainingSessionsController#new" do
     it "shows the form for their saved space" do
       loner = create(:user, :staff)
       loner.update_columns(space_id: space.id)
@@ -32,7 +32,18 @@ RSpec.describe "Staff training sessions", type: :request do
     end
   end
 
-  describe "role matrix" do
+  describe "role matrix",
+    mutant_expression: [
+      "Staff::TrainingSessionsController#index",
+      "Staff::TrainingSessionsController#new",
+      "Staff::TrainingSessionsController#create",
+      "Staff::TrainingSessionsController#show",
+      "Staff::TrainingSessionsController#update",
+      "Staff::TrainingSessionsController#certify_trainees",
+      "Staff::TrainingSessionsController#revoke_certification",
+      "Staff::TrainingSessionsController#destroy",
+      "Staff::TrainingSessionsController#training_report",
+    ] do
     let(:calls) do
       {
         index: -> { get staff_training_sessions_path },
@@ -82,7 +93,7 @@ RSpec.describe "Staff training sessions", type: :request do
   describe "as the trainer" do
     before { log_in!(trainer) }
 
-    describe "GET index" do
+    describe "GET index", mutant_expression: "Staff::TrainingSessionsController#index" do
       it "lists only my sessions (html) and exposes them as JSON with nested data" do
         create(:training_session, user: create(:user, :staff))
         get staff_training_sessions_path
@@ -101,7 +112,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "GET new" do
+    describe "GET new", mutant_expression: "Staff::TrainingSessionsController#new" do
       it "renders the form" do
         get new_staff_training_session_path
         expect(response).to have_http_status(:ok)
@@ -115,7 +126,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "POST create" do
+    describe "POST create", mutant_expression: "Staff::TrainingSessionsController#create" do
       it "creates a session owned by the current staff member with the enrolled users and redirects to it" do
         expect { post staff_training_sessions_path, params: create_params }.to change(TrainingSession, :count).by(1)
         created = TrainingSession.unscoped.order(:id).last
@@ -198,7 +209,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "GET show" do
+    describe "GET show", mutant_expression: "Staff::TrainingSessionsController#show" do
       it "renders the session" do
         record.users << student
         get staff_training_session_path(record)
@@ -227,7 +238,8 @@ RSpec.describe "Staff training sessions", type: :request do
 
       # finishing an expired exam is blocked and nothing grades
       # it, so staff must be able to resend it or the trainee is locked out.
-      describe "Resend Exam" do
+      describe "Resend Exam",
+        mutant_expression: ["Staff::TrainingSessionsController#show", "ExamsController#create_for_single_user"] do
         let(:resend_path) do
           create_for_single_user_exams_path(training_session_id: record.id, user_id: student.id)
         end
@@ -283,7 +295,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "PATCH update" do
+    describe "PATCH update", mutant_expression: "Staff::TrainingSessionsController#update" do
       it "updates level/course and enrols added users by username (deduplicated)" do
         patch staff_training_session_path(record),
               params: { changed_params: { level: "Advanced" }, added_users: [student.username, student.username] }
@@ -407,7 +419,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "POST certify_trainees" do
+    describe "POST certify_trainees", mutant_expression: "Staff::TrainingSessionsController#certify_trainees" do
       let(:second) { create(:user, :regular_user) }
 
       before { record.users << [student, second] }
@@ -492,7 +504,8 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "DELETE revoke_certification" do
+    describe "DELETE revoke_certification",
+      mutant_expression: "Staff::TrainingSessionsController#revoke_certification" do
       # the certification is looked up through the URL's session, so another session's certification is a 404
       it "does not delete a certification that belongs to another trainer's session" do
         foreign_session = create(:training_session, user: create(:user, :staff))
@@ -526,7 +539,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "DELETE destroy" do
+    describe "DELETE destroy", mutant_expression: "Staff::TrainingSessionsController#destroy" do
       let(:refusal_en) do
         "The training session was not deleted. " \
           "This training session has awarded certifications or has exams, so it cannot be deleted."
@@ -586,7 +599,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "GET training_report" do
+    describe "GET training_report", mutant_expression: "Staff::TrainingSessionsController#training_report" do
       # the action serves only .xlsx (the dead format.html branch was removed); any other format is a 406
       it "answers 406 for the html report (xlsx only)" do
         get training_report_staff_training_session_path(record)
@@ -609,7 +622,13 @@ RSpec.describe "Staff training sessions", type: :request do
     end
   end
 
-  describe "as admin" do
+  describe "as admin",
+    mutant_expression: [
+      "Staff::TrainingSessionsController#show",
+      "Staff::TrainingSessionsController#update",
+      "Staff::TrainingSessionsController#destroy",
+      "Staff::TrainingSessionsController#create",
+    ] do
     before { log_in!(create(:user, :admin)) }
 
     it "can open, update and delete another trainer's session" do

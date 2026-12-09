@@ -9,7 +9,7 @@ require "rails_helper"
 # travel_to goes BEFORE login: sessions expire (session[:expires_at]) relative to
 # the clock at login time.
 
-RSpec.describe "Staff my calendar", type: :request do
+RSpec.describe "Staff my calendar", type: :request, mutant_expression: "Staff::MyCalendarController*" do
   include SpacesSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -17,7 +17,7 @@ RSpec.describe "Staff my calendar", type: :request do
   let(:feed) { "/staff/my_calendar/json/#{space.id}" }
   let(:window) { { start: "2027-03-07T00:00:00-05:00", end: "2027-03-21T00:00:00-04:00" } }
 
-  describe "auth" do
+  describe "auth", mutant_expression: ["Staff::MyCalendarController#index", "Staff::MyCalendarController#json"] do
     let(:calls) do
       { index: -> { get staff_my_calendar_index_path }, json: -> { get feed } }
     end
@@ -35,7 +35,7 @@ RSpec.describe "Staff my calendar", type: :request do
     end
   end
 
-  describe "index" do
+  describe "index", mutant_expression: "Staff::MyCalendarController#index" do
     it "lists only the spaces the staff member is assigned to, preselecting their own space" do
       mine = create(:space, name: "Mine")
       create(:space, name: "NotMine")
@@ -74,7 +74,7 @@ RSpec.describe "Staff my calendar", type: :request do
     end
   end
 
-  describe "json feed" do
+  describe "json feed", mutant_expression: "Staff::MyCalendarController#json" do
     around { |ex| travel_to(Time.zone.local(2027, 3, 12, 12)) { ex.run } }
 
     let!(:staff) { sign_in_as(:staff).tap { |user| create(:staff_space, user: user, space: space) } }
@@ -336,7 +336,7 @@ RSpec.describe "Staff my calendar", type: :request do
   end
 
   # rules stored before validation existed must not pin a worker.
-  describe "a stored sub-daily recurrence rule" do
+  describe "a stored sub-daily recurrence rule", mutant_expression: "Staff::MyCalendarController#json" do
     before { create(:staff_space, user: sign_in_as(:staff), space: space) }
 
     def stored_event(rule, title: "Legacy")

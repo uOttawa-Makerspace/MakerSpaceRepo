@@ -12,7 +12,9 @@ require "rails_helper"
 # expiration date for STAFF to read. The signed-in/out tables and
 # GET /staff_dashboard.json `membership_status` also only display the state.
 # Nothing in this repo denies entry (the door/reader firmware only reads `success`).
-RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
+RSpec.describe "RFID tap and membership state (not enforced)",
+  type: :request,
+  mutant_expression: ["RfidController*", "CardTapJob*", "StaffDashboardController*"] do
   include ActiveJob::TestHelper
   include_context "with test cable adapter"
 
@@ -56,7 +58,7 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
     end
   end
 
-  context "no membership at all" do
+  context "no membership at all", mutant_expression: "RfidController#card_number" do
     include_examples "signs in anyway, flagging the state only to staff", false
 
     it "has no expiration date in the modal" do
@@ -64,7 +66,7 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
     end
   end
 
-  context "an expired paid membership (lapsed)" do
+  context "an expired paid membership (lapsed)", mutant_expression: "RfidController#card_number" do
     before { create(:membership, user: owner, membership_tier: tier, status: "paid", start_date: 60.days.ago, end_date: 1.day.ago) }
 
     include_examples "signs in anyway, flagging the state only to staff", false
@@ -74,19 +76,19 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
     end
   end
 
-  context "a pending (unpaid) membership" do
+  context "a pending (unpaid) membership", mutant_expression: "RfidController#card_number" do
     before { create(:membership, user: owner, membership_tier: tier, status: "pending") }
 
     include_examples "signs in anyway, flagging the state only to staff", false
   end
 
-  context "a revoked membership with time left" do
+  context "a revoked membership with time left", mutant_expression: "RfidController#card_number" do
     before { create(:membership, user: owner, membership_tier: tier, status: "revoked") }
 
     include_examples "signs in anyway, flagging the state only to staff", false
   end
 
-  context "an active paid membership" do
+  context "an active paid membership", mutant_expression: "RfidController#card_number" do
     let(:ends) { 10.days.from_now.change(usec: 0) }
 
     before { create(:membership, user: owner, membership_tier: tier, status: "paid", end_date: ends) }
@@ -111,7 +113,7 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
     expect(LabSession.active.pluck(:user_id)).to match_array([lapsed.id, owner.id])
   end
 
-  describe "staff dashboard JSON" do
+  describe "staff dashboard JSON", mutant_expression: "StaffDashboardController#index" do
     it "reports membership_status false for a signed-in user with a lapsed membership, without removing them" do
       create(:membership, user: owner, membership_tier: tier, status: "paid", start_date: 60.days.ago, end_date: 1.day.ago)
       active_user = create(:user, :regular_user)

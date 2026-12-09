@@ -6,7 +6,9 @@ require "rails_helper"
 # React app (MakerRepoApp, rows 6, 19, 20, 21 of the frontend API inventory)
 # calls them: PUT add_users?added_users=:username, PUT remove_users?dropped_users[]=:username,
 # GET search?query=, PUT change_space?space_id=. Plus the not-signed-in / unknown-user edges.
-RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
+RSpec.describe "Staff dashboard sign in/out (JSON contract)",
+  type: :request,
+  mutant_expression: "StaffDashboardController*" do
   include StaffDashboardSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -15,7 +17,8 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
   let!(:staff) { sign_in_as(:staff, space: space) }
   let(:visitor) { create(:user, :regular_user) }
 
-  describe "PUT /staff_dashboard/add_users (sign_in_users)" do
+  describe "PUT /staff_dashboard/add_users (sign_in_users)",
+    mutant_expression: "StaffDashboardController#sign_in_users" do
     it "answers the JS response (the dashboard tables) for format js" do
       target = create(:user, :regular_user)
       put "/staff_dashboard/add_users", params: { added_users: [target.username] }, as: :js, xhr: true
@@ -98,7 +101,8 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
     end
   end
 
-  describe "PUT /staff_dashboard/remove_users (sign_out_users)" do
+  describe "PUT /staff_dashboard/remove_users (sign_out_users)",
+    mutant_expression: "StaffDashboardController#sign_out_users" do
     it "ends the active session now and answers {status: ok}" do
       session_row = sign_in_session(visitor, space)
       freeze_time do
@@ -238,7 +242,7 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
     end
   end
 
-  describe "GET /staff_dashboard/search" do
+  describe "GET /staff_dashboard/search", mutant_expression: "StaffDashboardController#search" do
     it "answers an array of users carrying name, username and email" do
       target = create(:user, :regular_user, name: "Zelda Findable")
 
@@ -290,7 +294,7 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
     end
   end
 
-  describe "PUT /staff_dashboard/change_space" do
+  describe "PUT /staff_dashboard/change_space", mutant_expression: "StaffDashboardController#change_space" do
     before { StaffSpace.create!(user: staff, space: other_space) }
 
     it "moves the staff member to the space and answers {status: ok}" do

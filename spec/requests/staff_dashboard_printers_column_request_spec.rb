@@ -6,7 +6,15 @@ require "rails_helper"
 # each signed-in row lists the printers that user has in use. Every response that renders
 # the signed-in rows (the page, the refresh_tables JSON, the sign-in and sign-out JS
 # responses and the live broadcast) shows the same printers. Other spaces have no column.
-RSpec.describe "Staff dashboard printers column", type: :request do
+RSpec.describe "Staff dashboard printers column",
+  type: :request,
+  mutant_expression: [
+    "StaffDashboardController*",
+    "StaffDashboardController#index",
+    "StaffDashboardController#refresh_tables",
+    "StaffDashboardController#sign_in_users",
+    "StaffDashboardController#sign_out_users",
+  ] do
   include StaffDashboardSpecHelpers
   include_context "with test cable adapter"
 

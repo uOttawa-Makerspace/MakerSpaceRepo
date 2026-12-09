@@ -5,7 +5,9 @@ require "rails_helper"
 # StaffSpacesController#bulk_add_users (StaffAreaController: staff or admin).
 # Guests go to /login?back_to=…; regular users to root with an alert.
 
-RSpec.describe "StaffSpaces", type: :request do
+RSpec.describe "StaffSpaces",
+  type: :request,
+  mutant_expression: ["StaffSpacesController*", "StaffSpacesController#bulk_add_users"] do
   include SpacesSpecHelpers
 
   let!(:space_a) { create(:space) }
