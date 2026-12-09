@@ -13,6 +13,9 @@ environment_variables:
   # Bullet raises on N+1 and unused eager loading only under CI=1, as in CI
   CI: "1"
 jobs: 2
+# every worker process uses its own test database
+hooks:
+  - config/mutant_hooks.rb
 mutation:
   timeout: 20.0
 # A subject such as Repository#hide! runs the example groups whose description
