@@ -60,7 +60,9 @@ FactoryBot.define do
       role { "admin" }
     end
 
-    # Staff work only in the spaces they are assigned to, so a staff user created with a space is assigned to it.
+    # A staff user created with a space is assigned to it, as the calendar specs need. Staff may work in any space
+    # and production has staff with a saved space and no assignment (create(:user, role: "staff", space:) builds
+    # one): specs about where staff may work use that shape, see staff_without_space_assignment_request_spec.rb.
     trait :staff do
       role { "staff" }
 
