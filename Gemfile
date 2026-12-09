@@ -65,6 +65,8 @@ group :development, :test do
   gem "faker", "~> 3.1"
   gem "flay", "2.14.5", require: false
   gem "listen", "~> 3.7"
+  gem "mutant", "0.17.1", require: false
+  gem "mutant-rspec", "0.17.1", require: false
   gem "rspec-json_expectations"
   gem "rspec-rails", "~> 8.0"
   gem "ruby_audit", require: false
