@@ -37,7 +37,9 @@ FileUtils.rm_f(json)
 # The command line splits --mutate on commas, which breaks brace globs, so the
 # files go into a generated copy of the config as a list.
 FileUtils.mkdir_p(File.dirname(json))
-config = JSON.parse(File.read(File.join(ROOT, "stryker.config.json"))).merge("mutate" => files)
+config = JSON.parse(File.read(File.join(ROOT, "stryker.config.json")))
+# keep the exclusions of the base config (files Vite must read as written)
+config["mutate"] = files + config["mutate"].grep(/\A!/)
 config.delete("$schema")
 config_path = File.join(ROOT, "tmp/stryker/config.json")
 File.write(config_path, JSON.pretty_generate(config))
