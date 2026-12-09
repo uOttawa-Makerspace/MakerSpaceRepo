@@ -442,6 +442,26 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(order.job_tasks.sole.job_type).to be_nil
       expect(response).to redirect_to(edit_job_order_job_task_path(order, order.job_tasks.sole, step: 1))
     end
+
+    it "offers Ready to Make and starts an order when the job types are exactly the ones production holds" do
+      http_login!(owner)
+      seed_job_statuses!
+      JobType.delete_all
+      seed_job_types!
+      expect(JobType.order(:name).pluck(:name)).to eq(
+        ["3D Print", "Design Services", "Fabrication or manufacturing services", "Laser Cut", "PCB milling"]
+      )
+
+      get new_job_orders_path
+      page = Nokogiri::HTML(response.body)
+      expect(page.text).to include(I18n.t("job_orders.new.ready_to_make.title"))
+      expect(page.css("form input[name=redirect_step]").map { |input| input["value"] }).to eq(%w[1 2])
+
+      post job_orders_path, params: { job_order: { job_type_id: "" }, redirect_step: 1 }
+      order = JobOrder.order(:id).last
+      expect(response).to redirect_to(edit_job_order_job_task_path(order, order.job_tasks.sole, step: 1))
+      expect(order.job_type).to be_nil
+    end
   end
 
   # ------------------------------------------------------- GET landing
