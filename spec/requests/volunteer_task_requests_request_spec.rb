@@ -5,7 +5,9 @@ require "rails_helper"
 # Chunk 13: VolunteerTaskRequestsController. The listings need staff or volunteer-program
 # membership, create_request the same plus an active join, update_approval staff; the listing scope differs for staff. Approval creates CC money and an approved
 # VolunteerHour and emails the requester.
-RSpec.describe "Volunteer task requests (HTTP contract)", type: :request do
+RSpec.describe "Volunteer task requests (HTTP contract)",
+  type: :request,
+  mutant_expression: "VolunteerTaskRequestsController*" do
   let(:task) { create(:volunteer_task, title: "tour guide", cc: 12, hours: 3.5) }
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let(:other_volunteer) { create(:user, :volunteer_with_volunteer_program) }
@@ -16,7 +18,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)", type: :request do
     controller.instance_variable_get(name)
   end
 
-  describe "GET /volunteer_task_requests (index)" do
+  describe "GET /volunteer_task_requests (index)", mutant_expression: "VolunteerTaskRequestsController#index" do
     it "guest: redirects to login" do
       get volunteer_task_requests_path
       expect(response).to redirect_to(login_path(back_to: "/volunteer_task_requests"))
@@ -78,7 +80,11 @@ RSpec.describe "Volunteer task requests (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET search_pending / search_processed (partials)" do
+  describe "GET search_pending / search_processed (partials)",
+    mutant_expression: [
+      "VolunteerTaskRequestsController#search_pending",
+      "VolunteerTaskRequestsController#search_processed",
+    ] do
     it "renders the pending partial scoped to the user and the processed partial likewise" do
       create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: task)
       create(:volunteer_task_request, :approved, user: volunteer, volunteer_task: task)
@@ -108,7 +114,8 @@ RSpec.describe "Volunteer task requests (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /volunteer_task_requests/create_request" do
+  describe "POST /volunteer_task_requests/create_request",
+    mutant_expression: "VolunteerTaskRequestsController#create_request" do
     def assign!(user, to: task)
       create(:volunteer_task_join, :active, volunteer_task: to, user: user)
     end
@@ -253,7 +260,8 @@ RSpec.describe "Volunteer task requests (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /volunteer_task_requests/update_approval" do
+  describe "PUT /volunteer_task_requests/update_approval",
+    mutant_expression: "VolunteerTaskRequestsController#update_approval" do
     let!(:req) { create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: task) }
 
     def approve!(approval, id: req.id)

@@ -8,7 +8,7 @@ require "rails_helper"
 # Gates: grant_access (all actions); `edit` adds owner-or-staff; the two staff
 # pages and `update_approval` add staff-only. `edit`, `update` and `destroy` add
 # owner-or-staff (owners only while the hour is unprocessed on update).
-RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
+RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_expression: "VolunteerHoursController*" do
   include ActiveSupport::Testing::TimeHelpers
   let(:task) { create(:volunteer_task, title: "booth") }
   let(:owner) { create(:user, :volunteer_with_volunteer_program) }
@@ -24,7 +24,13 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
   ALLOWED = %i[volunteer inactive staff admin].freeze
   DENIED = %i[regular role_only].freeze
 
-  describe "grant_access matrix" do
+  describe "grant_access matrix",
+    mutant_expression: [
+      "VolunteerHoursController#index",
+      "VolunteerHoursController#create",
+      "VolunteerHoursController#update_approval",
+      "VolunteerHoursController#destroy",
+    ] do
     DENIED.each do |role|
       it "#{role}: index redirects to root with an alert" do
         vol_sign_in_as(role)
@@ -88,7 +94,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteer_hours (index)" do
+  describe "GET /volunteer_hours (index)", mutant_expression: "VolunteerHoursController#index" do
     it "lists only the signed-in user's hours and totals approved ones" do
       make_hour(approval: true, total_time: 2)
       make_hour(approval: true, total_time: 1.5)
@@ -108,7 +114,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteer_hours/new" do
+  describe "GET /volunteer_hours/new", mutant_expression: "VolunteerHoursController#new" do
     it "renders the tracking form for a volunteer" do
       vol_login!(owner)
       get new_volunteer_hour_path
@@ -155,7 +161,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /volunteer_hours (create)" do
+  describe "POST /volunteer_hours (create)", mutant_expression: "VolunteerHoursController#create" do
     before do
       create(:volunteer_task_join, :active, user: owner, volunteer_task: task)
       vol_login!(owner)
@@ -305,7 +311,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteer_hours/:id/edit" do
+  describe "GET /volunteer_hours/:id/edit", mutant_expression: "VolunteerHoursController#edit" do
     it "renders for the owner" do
       hour = make_hour(total_time: 2.5)
       vol_login!(owner)
@@ -375,7 +381,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /volunteer_hours/:id (update)" do
+  describe "PATCH /volunteer_hours/:id (update)", mutant_expression: "VolunteerHoursController#update" do
     # only the owner (while unprocessed) or staff may update an hour
     it "refuses another volunteer changing someone else's hour" do
       hour = make_hour(approval: false, total_time: 1)
@@ -538,7 +544,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /volunteer_hours/:id" do
+  describe "DELETE /volunteer_hours/:id", mutant_expression: "VolunteerHoursController#destroy" do
     it "lets the owner delete an unprocessed hour" do
       hour = make_hour
       vol_login!(owner)
@@ -586,7 +592,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /volunteer_hours/update_approval" do
+  describe "PUT /volunteer_hours/update_approval", mutant_expression: "VolunteerHoursController#update_approval" do
     # update_approval is staff/admin only
     it "refuses a volunteer approving their own hour" do
       hour = make_hour(total_time: 8)
@@ -645,7 +651,11 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request do
     end
   end
 
-  describe "staff pages" do
+  describe "staff pages",
+    mutant_expression: [
+      "VolunteerHoursController#volunteer_hour_requests",
+      "VolunteerHoursController#volunteer_hour_per_user",
+    ] do
     %i[volunteer inactive].each do |role|
       it "#{role}: volunteer_hour_requests and volunteer_hour_per_user redirect to their hours with an alert" do
         vol_sign_in_as(role)

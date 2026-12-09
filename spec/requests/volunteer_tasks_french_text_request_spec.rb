@@ -6,7 +6,9 @@ require "rails_helper"
 # pages and in English mail, the French text on French pages and in French mail, and the English
 # text again when the French one is blank. Staff pages keep the English title. The task forms save
 # both; French is optional.
-RSpec.describe "Volunteer task title and description by language", type: :request do
+RSpec.describe "Volunteer task title and description by language",
+  type: :request,
+  mutant_expression: ["VolunteerTasksController*", "VolunteersController*"] do
   include VolunteerSpecHelpers
 
   let(:space) { create(:space) }
@@ -162,7 +164,7 @@ RSpec.describe "Volunteer task title and description by language", type: :reques
     end
   end
 
-  describe "task forms" do
+  describe "task forms", mutant_expression: ["VolunteerTasksController#create", "VolunteerTasksController#update"] do
     before { vol_login!(staff) }
 
     def doc = Nokogiri::HTML(response.body)

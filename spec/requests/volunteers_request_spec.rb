@@ -11,14 +11,14 @@ require "rails_helper"
 #   emails, populate_users, volunteer_list, new_event, create_event, delete_event
 #                               staff/admin only (`grant_access_list`)
 # Google Calendar is never reached: ShadowingHour.create_event/delete_event are stubbed (creation runs in a queued job).
-RSpec.describe "Volunteers (HTTP contract)", type: :request do
+RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: "VolunteersController*" do
   HUBSPOT_URL = "https://5oe8xl.share-na3.hsforms.com/20slW0brbQJCsdeEck-8vuQ"
 
   def ivar(name)
     controller.instance_variable_get(name)
   end
 
-  describe "GET /volunteers (index)" do
+  describe "GET /volunteers (index)", mutant_expression: "VolunteersController#index" do
     %i[guest regular role_only volunteer staff admin].each do |role|
       it "#{role}: renders" do
         vol_sign_in_as(role)
@@ -28,7 +28,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "join buttons" do
+  describe "join buttons", mutant_expression: "VolunteersController#index" do
     # The action redirects cross-origin to HubSpot; a Turbo-fetched form would fail CORS, so Turbo is off for it.
     it "submits the join forms as plain (non-Turbo) POSTs" do
       vol_sign_in_as(:regular)
@@ -42,7 +42,12 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "volunteer-area gate (grant_access)" do
+  describe "volunteer-area gate (grant_access)",
+    mutant_expression: [
+      "VolunteersController#my_stats",
+      "VolunteersController#calendar",
+      "VolunteersController#shadowing_shifts",
+    ] do
     { my_stats: :my_stats_volunteers_path, calendar: :calendar_volunteers_path,
       shadowing_shifts: :shadowing_shifts_volunteers_path }.each do |action, helper|
       it "guest: #{action} redirects to login" do
@@ -69,7 +74,12 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "staff-only gate (grant_access_list)" do
+  describe "staff-only gate (grant_access_list)",
+    mutant_expression: [
+      "VolunteersController#emails",
+      "VolunteersController#volunteer_list",
+      "VolunteersController#new_event",
+    ] do
     { emails: :emails_volunteers_path, populate_users: :populate_users_volunteers_path, volunteer_list: :volunteer_list_volunteers_path, new_event: :new_event_volunteers_path,
       create_event: :create_event_volunteers_path, delete_event: :delete_event_volunteers_path }.each do |action, helper|
       it "guest: #{action} redirects to login" do
@@ -101,7 +111,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteers/volunteer_list" do
+  describe "GET /volunteers/volunteer_list", mutant_expression: "VolunteersController#volunteer_list" do
     it "splits volunteers by the program's active flag, ordered by name" do
       active_b = create(:user, :volunteer_with_volunteer_program, name: "Bea")
       active_a = create(:user, :volunteer_with_volunteer_program, name: "Abe")
@@ -114,7 +124,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteers/volunteer_list active tasks" do
+  describe "GET /volunteers/volunteer_list active tasks", mutant_expression: "VolunteersController#volunteer_list" do
     it "shows the title of a task an active volunteer has joined" do
       volunteer = create(:user, :volunteer_with_volunteer_program, name: "Abe")
       create(:volunteer_task_join, :active, volunteer_task: create(:volunteer_task, title: "Current chore"), user: volunteer)
@@ -127,7 +137,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteers/volunteer_list previous tasks" do
+  describe "GET /volunteers/volunteer_list previous tasks", mutant_expression: "VolunteersController#volunteer_list" do
     it "lists each task once, however many times the volunteer joined and left it" do
       volunteer = create(:user, :unactive_volunteer_with_volunteer_program, name: "Abe")
       task = create(:volunteer_task, title: "Repeat chore")
@@ -143,7 +153,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteers/emails" do
+  describe "GET /volunteers/emails", mutant_expression: "VolunteersController#emails" do
     it "lists volunteer emails: all, active and inactive" do
       a = create(:user, :volunteer_with_volunteer_program)
       i = create(:user, :unactive_volunteer_with_volunteer_program)
@@ -169,7 +179,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteers/populate_users" do
+  describe "GET /volunteers/populate_users", mutant_expression: "VolunteersController#populate_users" do
     it "returns volunteers as JSON, filtered case-insensitively by name" do
       match = create(:user, :volunteer_with_volunteer_program, name: "Marta Query")
       create(:user, :volunteer_with_volunteer_program, name: "Someone Else")
@@ -223,7 +233,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "join_volunteer_program (POST only)" do
+  describe "join_volunteer_program (POST only)", mutant_expression: "VolunteersController#join_volunteer_program" do
     %i[post].each do |verb|
       it "#{verb}: guest is sent to login with back_to" do
         send(verb, join_volunteer_program_volunteers_path)
@@ -292,7 +302,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteers/transcript" do
+  describe "GET /volunteers/transcript", mutant_expression: "VolunteersController#transcript" do
     it "sends a guest to login with an alert" do
       get transcript_volunteers_path
       expect(response).to redirect_to(login_path)
@@ -355,7 +365,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteers/my_stats" do
+  describe "GET /volunteers/my_stats", mutant_expression: "VolunteersController#my_stats" do
     it "paginates the user's approved processed requests" do
       user = create(:user, :volunteer_with_volunteer_program)
       create_list(:volunteer_task_request, 2, :approved, user: user)
@@ -393,7 +403,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
     let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
     let(:event) { double("event", id: "evt-123", status: "confirmed") }
 
-    describe "GET shadowing_shifts" do
+    describe "GET shadowing_shifts", mutant_expression: "VolunteersController#shadowing_shifts" do
       it "shows the user's own future shifts and every future shift" do
         mine = ShadowingHour.create!(user: volunteer, space: makerspace, start_time: 1.day.from_now, end_time: 2.days.from_now, event_id: "a")
         theirs = ShadowingHour.create!(user: staff, space: makerspace, start_time: 1.day.from_now, end_time: 2.days.from_now, event_id: "b")
@@ -405,7 +415,8 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
       end
     end
 
-    describe "GET shadowing_shifts with a stored shift missing its start time" do
+    describe "GET shadowing_shifts with a stored shift missing its start time",
+      mutant_expression: "VolunteersController#shadowing_shifts" do
       it "renders the page and leaves that shift out of both lists" do
         whole = ShadowingHour.create!(user: staff, space: makerspace, start_time: 1.day.from_now, end_time: 2.days.from_now, event_id: "a")
         broken = ShadowingHour.create!(user: staff, space: makerspace, start_time: 1.day.from_now, end_time: 2.days.from_now, event_id: "b")
@@ -418,7 +429,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
       end
     end
 
-    describe "POST create_event" do
+    describe "POST create_event", mutant_expression: "VolunteersController#create_event" do
       let(:params) do
         { space: "makerspace", datepicker_start: "2030-05-06 09:00", datepicker_end: "2030-05-06 11:30", user_id: volunteer.id }
       end
@@ -538,7 +549,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request do
       end
     end
 
-    describe "DELETE delete_event" do
+    describe "DELETE delete_event", mutant_expression: "VolunteersController#delete_event" do
       let!(:shift) { ShadowingHour.create!(user: volunteer, space: makerspace, start_time: 1.day.from_now, end_time: 2.days.from_now, event_id: "evt-9") }
 
       before { vol_login!(staff) }

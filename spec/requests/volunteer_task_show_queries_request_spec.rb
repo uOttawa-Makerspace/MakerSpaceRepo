@@ -5,7 +5,9 @@ require "rails_helper"
 # A volunteer task's page does not depend on how many badges the viewer holds: the number of queries stays the same
 # from two badges to five, and a badge earned through a proficient project (which has no training session) is shown
 # like any other. The counts start at two badges: with one, the query cache can hide a repeated read.
-RSpec.describe "Volunteer task page: queries", type: :request do
+RSpec.describe "Volunteer task page: queries",
+  type: :request,
+  mutant_expression: ["VolunteerTasksController*", "VolunteerTasksController#show"] do
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let(:task) { create(:volunteer_task, title: "Setup crew", space: create(:space)) }
 

@@ -4,7 +4,9 @@ require "rails_helper"
 
 # Chunk 13: VolunteerTaskJoinsController. It inherits only SessionsController:
 # `create` needs sign-in plus staff or volunteer-program membership; `remove` needs sign-in plus owner or staff.
-RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
+RSpec.describe "Volunteer task joins (HTTP contract)",
+  type: :request,
+  mutant_expression: "VolunteerTaskJoinsController*" do
   let(:task) { create(:volunteer_task, title: "open house", joins: 1) }
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let(:other_volunteer) { create(:user, :volunteer_with_volunteer_program) }
@@ -19,7 +21,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
     perform_enqueued_jobs { post volunteer_task_joins_path, params: params, headers: headers }
   end
 
-  describe "POST /volunteer_task_joins (join)" do
+  describe "POST /volunteer_task_joins (join)", mutant_expression: "VolunteerTaskJoinsController#create" do
     it "joins a volunteer, redirects back with a notice and sends two emails" do
       vol_login!(volunteer)
       expect { join!(join_params, headers: { "HTTP_REFERER" => volunteer_task_url(task) }) }
@@ -194,7 +196,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
     end
   end
 
-  describe "notification recipient" do
+  describe "notification recipient", mutant_expression: "VolunteerTaskJoinsController#create" do
     it "ignores staff whose join was removed" do
       gone = create(:user, :staff)
       current = create(:user, :staff)
@@ -206,7 +208,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /volunteer_task_joins/remove" do
+  describe "POST /volunteer_task_joins/remove", mutant_expression: "VolunteerTaskJoinsController#remove" do
     let!(:join) { create(:volunteer_task_join, :active, volunteer_task: task, user: volunteer) }
     let(:remove_params) { { volunteer_task_join: { user_id: volunteer.id, volunteer_task_id: task.id } } }
 
