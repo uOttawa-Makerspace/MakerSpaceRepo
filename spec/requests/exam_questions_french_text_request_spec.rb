@@ -66,6 +66,19 @@ RSpec.describe "Exam question text by language", type: :request do
     end
   end
 
+  # A question whose wrong answers are stored in the reverse of their id order, so the database returns them
+  # out of the order they were added in (ids 1, 2, 3 come back as 3, 2, 1).
+  def question_stored_out_of_id_order
+    create(:question, level: "Beginner").tap do |q|
+      Answer.create!(question: q, correct: true, description: "right", description_fr: "<div>juste</div>")
+      top = Answer.maximum(:id)
+      [3, 2, 1].each do |n|
+        Answer.create!(id: top + n, question: q, correct: false, description: "wrong #{n}", description_fr: "<div>faux #{n}</div>")
+      end
+      expect(Question.find(q.id).answers.map(&:description).map(&:to_plain_text)).to eq(["right", "wrong 3", "wrong 2", "wrong 1"])
+    end
+  end
+
   before { question.update!(description: "Which tool cuts acrylic?") }
 
   describe "English text" do
@@ -151,6 +164,15 @@ RSpec.describe "Exam question text by language", type: :request do
          end]
       )
       expect(answer_inputs(english: true)).to eq([first[:correct], *first[:wrongs]].map(&:description).map(&:to_trix_html))
+    end
+
+    it "lists the wrong answers on the edit form in the order they were added, whatever order the database returns" do
+      reordered = question_stored_out_of_id_order
+
+      get edit_question_path(reordered, n_answers: 6)
+
+      expect(answer_inputs(english: true).map { |html| Nokogiri::HTML(html).text.strip })
+        .to eq(["right", "wrong 1", "wrong 2", "wrong 3", "", ""])
     end
 
     it "keeps the English answer editors on the new form" do
@@ -302,6 +324,12 @@ RSpec.describe "Exam question text by language", type: :request do
         end
       )
       expect(answer_inputs(english: false).first).to include("La scie")
+    end
+
+    it "lists the French editors in the same order as the English ones, the wrong answers in the order they were added" do
+      get edit_question_path(question_stored_out_of_id_order, locale: "fr")
+
+      expect(answer_inputs(english: false).map { |html| Nokogiri::HTML(html).text.strip }).to eq(["juste", "faux 1", "faux 2", "faux 3"])
     end
 
     it "offers an optional French editor beside each answer on the new form" do

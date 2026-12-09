@@ -116,6 +116,20 @@ RSpec.describe Question, type: :model do
     end
   end
 
+  describe "#answers_in_form_order" do
+    it "lists the correct answer first, then the saved answers by id, then the unsaved ones" do
+      question = create(:question, level: "Beginner")
+      wrong_first = Answer.create!(question:, correct: false, description: "Wrong first")
+      correct = Answer.create!(question:, correct: true, description: "Right")
+      top = Answer.maximum(:id)
+      later = [2, 1].map { |n| Answer.create!(id: top + n, question:, correct: false, description: "Wrong #{n}") }.reverse
+      fresh = Question.find(question.id)
+      blank = fresh.answers.build(correct: false)
+
+      expect(fresh.answers_in_form_order).to eq([correct, wrong_first, *later, blank])
+    end
+  end
+
   describe "answer count in the question form" do
     def question_with(count, correct_first: true)
       build(:question, level: "Beginner").tap do |q|

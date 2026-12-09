@@ -62,7 +62,7 @@ class QuestionsController < AdminAreaController
       flash[:notice] = I18n.t("questions.flash.answer_added")
     end
 
-    @answers = @question.answers.sort_by { |a| a.correct ? 0 : 1 }
+    @answers = @question.answers_in_form_order
   end
 
   def remove_answer
