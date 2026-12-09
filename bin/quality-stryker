@@ -34,8 +34,14 @@ abort "usage: bin/quality-stryker FILE_OR_GLOB... | --since REF" if files.empty?
 
 json = File.join(ROOT, "tmp/stryker/mutation.json")
 FileUtils.rm_f(json)
-cmd = ["node_modules/.bin/stryker", "run", "stryker.config.json"]
-files.each { |file| cmd += ["--mutate", file] }
+# The command line splits --mutate on commas, which breaks brace globs, so the
+# files go into a generated copy of the config as a list.
+FileUtils.mkdir_p(File.dirname(json))
+config = JSON.parse(File.read(File.join(ROOT, "stryker.config.json"))).merge("mutate" => files)
+config.delete("$schema")
+config_path = File.join(ROOT, "tmp/stryker/config.json")
+File.write(config_path, JSON.pretty_generate(config))
+cmd = ["node_modules/.bin/stryker", "run", config_path]
 cmd += ["--concurrency", ENV.fetch("STRYKER_CONCURRENCY", "2")]
 system(*cmd, chdir: ROOT)
 abort "quality-stryker: stryker produced no report" unless File.exist?(json)
