@@ -6,7 +6,14 @@ require "rails_helper"
 # cart, their orders and kits, and the mails they receive: the English text on English pages and
 # mails, the French text on French ones, and the English text again when the French one is blank.
 # Staff pages keep the English title. The admin forms save both; French is optional.
-RSpec.describe "Proficient project title and description by language", type: :request do
+RSpec.describe "Proficient project title and description by language", type: :request,
+  mutant_expression: [
+    "ProficientProjectsController*",
+    "CartsController*",
+    "OrdersController*",
+    "ProjectKitsController*",
+    "OrderItemsController*",
+  ] do
   include ActiveJob::TestHelper
 
   let(:skill) { create(:skill, name: "Technical") }
@@ -80,7 +87,7 @@ RSpec.describe "Proficient project title and description by language", type: :re
     end
   end
 
-  describe "English text" do
+  describe "English text", mutant_expression: ["OrderItemsController#create", "OrderItemsController#update"] do
     include_examples "the English text", "en"
     include_examples "the English text", "fr"
 
@@ -181,7 +188,13 @@ RSpec.describe "Proficient project title and description by language", type: :re
     end
   end
 
-  describe "the admin forms" do
+  describe "the admin forms",
+    mutant_expression: [
+      "ProficientProjectsController#new",
+      "ProficientProjectsController#edit",
+      "ProficientProjectsController#create",
+      "ProficientProjectsController#update",
+    ] do
     let(:fields) do
       { title: "Engraved tag", description: "<p>Engrave</p>", training_id: training.id, level: "Beginner", cc: 0,
         has_project_kit: false, is_virtual: false }

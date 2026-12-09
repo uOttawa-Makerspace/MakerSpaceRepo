@@ -11,7 +11,8 @@ require "rails_helper"
 #   staff or admin  requests approve_project revoke_project (others -> development_programs_path + alert)
 #   show            ordered/in-progress/awarded buyer, staff or admin
 #   complete_project, modals, badge text: signed in only
-RSpec.describe "Proficient projects (HTTP contract)", type: :request do
+RSpec.describe "Proficient projects (HTTP contract)", type: :request,
+  mutant_expression: "ProficientProjectsController*" do
   include ContentSpecHelpers
 
   let(:training) { create(:training, skill: create(:skill, name: "Technical")) }
@@ -46,7 +47,8 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET index / show" do
+  describe "GET index / show",
+    mutant_expression: ["ProficientProjectsController#index", "ProficientProjectsController#show"] do
     it "renders the index for any signed-in user, no program needed" do
       content_sign_in_as(:regular)
       get proficient_projects_path
@@ -140,7 +142,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       expect(response.body).not_to include("Cc Points")
     end
 
-    describe "create" do
+    describe "create", mutant_expression: "ProficientProjectsController#create" do
       before { content_sign_in_as(:admin) }
 
       it "persists, capitalizes the title (before_save) and redirects to the project" do
@@ -274,7 +276,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       end
     end
 
-    describe "update" do
+    describe "update", mutant_expression: "ProficientProjectsController#update" do
       before { content_sign_in_as(:admin) }
 
       it "updates attributes, capitalizes, redirects with a notice" do
@@ -384,7 +386,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         expect(ActiveStorage::Attachment.exists?(video_id)).to be(false)
       end
 
-      describe "training requirements" do
+      describe "training requirements", mutant_expression: "ProficientProjectsController#update" do
         let(:t2) { create(:training) }
         let!(:existing) { create(:training_requirement, :"3d_printing", proficient_project: project) }
 
@@ -446,7 +448,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       end
     end
 
-    describe "destroy" do
+    describe "destroy", mutant_expression: "ProficientProjectsController#destroy" do
       before { content_sign_in_as(:admin) }
 
       it "hard-deletes with dependents (photos, requirements, kits, order items) and redirects" do
@@ -487,7 +489,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET requests (staff queue)" do
+  describe "GET requests (staff queue)", mutant_expression: "ProficientProjectsController#requests" do
     it "redirects a regular user to the development programs page with an alert" do
       content_sign_in_as(:regular)
       get requests_proficient_projects_path
@@ -539,7 +541,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT complete_project" do
+  describe "PUT complete_project", mutant_expression: "ProficientProjectsController#complete_project" do
     it "moves the buyer's item to Waiting for approval and emails admin + user" do
       oi = order_item_for(buyer)
       content_login!(buyer)
@@ -661,7 +663,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST approve_project" do
+  describe "POST approve_project", mutant_expression: "ProficientProjectsController#approve_project" do
     let!(:oi) { order_item_for(buyer, status: "Waiting for approval") }
 
     it "refuses a regular user and the buyer themself" do
@@ -786,7 +788,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST revoke_project" do
+  describe "POST revoke_project", mutant_expression: "ProficientProjectsController#revoke_project" do
     let!(:oi) { order_item_for(buyer, status: "Waiting for approval") }
 
     it "refuses a regular user and the item's own buyer, changing and emailing nothing" do

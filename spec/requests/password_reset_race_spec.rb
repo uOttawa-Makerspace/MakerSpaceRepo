@@ -5,7 +5,8 @@ require "rails_helper"
 # The reset race against a REAL second connection that commits a new password between
 # this request's token lookup and its write. The request's query cache must not answer
 # the re-check after the failed compare-and-set.
-RSpec.describe "Password reset race with a committed password change", type: :request do
+RSpec.describe "Password reset race with a committed password change", type: :request,
+  mutant_expression: "UsersController*" do
   self.use_transactional_tests = false
 
   let!(:user) { create(:user, :regular_user) }

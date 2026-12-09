@@ -6,7 +6,7 @@ require "rails_helper"
 # show each proposal's categories, in the order they were added. The categories are loaded once for each list, so
 # the number of queries does not grow with the proposals. The counts start at two proposals: with one, the query
 # cache can hide a repeated read.
-RSpec.describe "Project proposal lists: categories", type: :request do
+RSpec.describe "Project proposal lists: categories", type: :request, mutant_expression: "ProjectProposalsController*" do
   include ContentSpecHelpers
 
   let(:member) { create(:user, :regular_user) }

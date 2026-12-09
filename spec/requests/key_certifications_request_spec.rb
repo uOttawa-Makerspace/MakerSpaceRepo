@@ -7,7 +7,7 @@ require "rails_helper"
 # when the key certification belongs to the current user: for anyone else
 # (admins included) they silently do nothing.
 
-RSpec.describe "Key certifications", type: :request do
+RSpec.describe "Key certifications", type: :request, mutant_expression: "KeyCertificationsController*" do
   let(:owner) { create(:user, :staff) }
   let!(:key_cert) { create(:key_certification, user_id: owner.id) }
   let(:pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }
@@ -65,7 +65,7 @@ RSpec.describe "Key certifications", type: :request do
     expect(response).to redirect_to(user_path(member.username))
   end
 
-  describe "PATCH update" do
+  describe "PATCH update", mutant_expression: "KeyCertificationsController#update" do
     it "attaches the PDF for the owner (html redirects back, json answers a message)" do
       log_in!(owner)
       patch key_certification_path(key_cert), params: { pdf_file_1: pdf }, headers: { "HTTP_REFERER" => "http://www.example.com/x" }
@@ -100,7 +100,7 @@ RSpec.describe "Key certifications", type: :request do
     end
   end
 
-  describe "DELETE destroy_pdf" do
+  describe "DELETE destroy_pdf", mutant_expression: "KeyCertificationsController#destroy_pdf" do
     before do
       key_cert.pdf_file_3.attach(io: File.open(Rails.root.join("spec/support/assets/RepoFile1.pdf")), filename: "a.pdf", content_type: "application/pdf")
     end

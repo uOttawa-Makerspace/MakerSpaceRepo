@@ -6,7 +6,7 @@ require "rails_helper"
 # so `grant_access` = signed_in applies first, then `staff_admin_access` for
 # new/create/destroy/mark_delivered/populate_kit_users). index is open to
 # any signed-in user. (The older controller spec covers the happy paths.)
-RSpec.describe "Project kits (HTTP contract)", type: :request do
+RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression: "ProjectKitsController*" do
   include ContentSpecHelpers
 
   let(:recipient) { create(:user, :volunteer_with_dev_program) }
@@ -26,7 +26,7 @@ RSpec.describe "Project kits (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET index" do
+  describe "GET index", mutant_expression: "ProjectKitsController#index" do
     it "shows a regular user only their own kits" do
       mine = create(:project_kit, user: create(:user, :regular_user), proficient_project: project)
       content_login!(mine.user)
@@ -131,7 +131,7 @@ RSpec.describe "Project kits (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET populate_kit_users" do
+  describe "GET populate_kit_users", mutant_expression: "ProjectKitsController#populate_kit_users" do
     it "lists the matching users to staff, with id, name and username only" do
       target = create(:user, :regular_user, name: "Kitty Searchable")
       content_sign_in_as(:staff)

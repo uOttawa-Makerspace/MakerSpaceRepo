@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Revoking an awarded project badge from the admin screen also deactivates the certification the
 # approval granted (a soft demotion: the row stays), and approving the item again restores it.
-RSpec.describe "Revoking a project badge", type: :request do
+RSpec.describe "Revoking a project badge", type: :request, mutant_expression: "OrderItemsController*" do
   include ContentSpecHelpers
 
   let(:training) { create(:training, skill: create(:skill, name: "Technical")) }
@@ -26,7 +26,7 @@ RSpec.describe "Revoking a project badge", type: :request do
     post order_item_revoke_path(order_item)
   end
 
-  context "as an admin, after the item was approved" do
+  context "as an admin, after the item was approved", mutant_expression: "OrderItemsController#revoke" do
     let!(:admin) { content_sign_in_as(:admin) }
     let(:cert) { certifications.first }
 
@@ -87,7 +87,7 @@ RSpec.describe "Revoking a project badge", type: :request do
     end
   end
 
-  context "with two items for the same user and project" do
+  context "with two items for the same user and project", mutant_expression: "OrderItemsController#revoke" do
     before { content_sign_in_as(:admin) }
 
     it "keeps the badge while another awarded item backs it, then deactivates it with the last revoke" do
@@ -113,7 +113,7 @@ RSpec.describe "Revoking a project badge", type: :request do
     end
   end
 
-  context "with approved projects that share a training and level" do
+  context "with approved projects that share a training and level", mutant_expression: "OrderItemsController#revoke" do
     let(:other_project) { create(:proficient_project, training: training, level: project.level, title: "Other widget") }
     let(:other) do
       create(:order_item, order: create(:order, :completed, user_id: buyer.id), proficient_project: other_project,
@@ -145,7 +145,8 @@ RSpec.describe "Revoking a project badge", type: :request do
     end
   end
 
-  context "when the user holds a certification from a training session" do
+  context "when the user holds a certification from a training session",
+    mutant_expression: "OrderItemsController#revoke" do
     before { content_sign_in_as(:admin) }
 
     it "never deactivates it by revoking a project" do

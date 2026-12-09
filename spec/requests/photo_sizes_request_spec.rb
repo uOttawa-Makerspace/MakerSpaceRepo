@@ -5,7 +5,15 @@ require "rails_helper"
 # Project and gallery photos are served at the size they are shown: cards,
 # headers and thumbnails use variants made from the upload, and a gallery's
 # thumbnails still open the upload itself in the lightbox.
-RSpec.describe "Photo sizes", type: :request do
+RSpec.describe "Photo sizes", type: :request,
+  mutant_expression: [
+    "UsersController*",
+    "SearchController*",
+    "ProjectProposalsController*",
+    "ProficientProjectsController*",
+    "VolunteerTasksController*",
+    "LearningAreaController*",
+  ] do
   include ContentSpecHelpers
 
   let(:viewer) { create(:user, :admin) }
@@ -58,7 +66,13 @@ RSpec.describe "Photo sizes", type: :request do
     attachment.update_columns(record_id: owner)
   end
 
-  describe "repository cards" do
+  describe "repository cards",
+    mutant_expression: [
+      "UsersController#likes",
+      "SearchController#equipment",
+      "SearchController#category",
+      "UsersController#show",
+    ] do
     let(:repository) { create(:repository, title: "Card photo") }
     let(:blob) { repository.photos.first.image.blob }
     let(:card_size) { [900, 900] }
@@ -149,7 +163,8 @@ RSpec.describe "Photo sizes", type: :request do
     previews.zip(attachments).each { |src, attachment| expect(blob_url?(src, attachment.blob)).to be(true) }
   end
 
-  describe "proficient projects" do
+  describe "proficient projects",
+    mutant_expression: ["ProficientProjectsController#index", "ProficientProjectsController#show"] do
     let(:project) { create(:proficient_project) }
     let!(:photos) { create_list(:photo, 2, proficient_project: project) }
     let(:card_size) { [720, 540] }
@@ -233,7 +248,13 @@ RSpec.describe "Photo sizes", type: :request do
     expect(thumbnail["loading"]).to eq("lazy")
   end
 
-  describe "learning modules" do
+  describe "learning modules",
+    mutant_expression: [
+      "LearningAreaController#index",
+      "LearningAreaController#show",
+      "LearningAreaController#edit",
+      "LearningAreaController#update",
+    ] do
     let(:learning_module) do
       create(:learning_module, title: "Photo module").tap do |lm|
         2.times { lm.photos.attach(content_png_upload) }
@@ -305,7 +326,7 @@ RSpec.describe "Photo sizes", type: :request do
     end
   end
 
-  describe "picture types" do
+  describe "picture types", mutant_expression: ["ProficientProjectsController#show", "LearningAreaController#index"] do
     let(:project) { create(:proficient_project) }
 
     it "serves a gallery thumbnail as WebP within its box, keeping the picture's shape" do

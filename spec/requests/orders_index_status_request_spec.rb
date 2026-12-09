@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The orders page as shoppers and admins see it: the status column, which orders are listed, and the
 # open cart shown as "Open" in the admin list.
-RSpec.describe "Orders page status column", type: :request do
+RSpec.describe "Orders page status column", type: :request, mutant_expression: "OrdersController*" do
   let(:shopper) { create(:user, :volunteer_with_dev_program) }
   let(:admin) { create(:user, :admin) }
 
