@@ -79,4 +79,7 @@ Rails.application.configure do
 
   config.hosts.clear  # Disables host checking for ngrok to work
   config.active_job.queue_adapter = :async
+
+  # Development has the production GitHub app's credentials: help requests get a fixed issue number, GitHub is not called.
+  config.x.github_issues.offline = true
 end

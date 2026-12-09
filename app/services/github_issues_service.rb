@@ -3,8 +3,8 @@ class GithubIssuesService
 
   # Send an issue and return the issue number
   def create_issue(reporter:, title:, body:)
-    return {number: "111"} if Rails.env.test? || Rails.env.development?
-    
+    return offline_issue if offline?
+
     # Hardcoded lol
     repo = 'uOttawa-Makerspace/CEED-Issues'
 
@@ -68,6 +68,17 @@ class GithubIssuesService
   end
 
   private
+
+  # Development holds the production GitHub app's credentials, so it never calls GitHub: it answers with a fixed
+  # number (config.x.github_issues.offline, set in config/environments/development.rb). Every other environment,
+  # test included, builds the real client; specs stub api.github.com.
+  def offline?
+    Rails.configuration.x.github_issues.offline
+  end
+
+  def offline_issue
+    {number: "111"}
+  end
 
   # Seconds to open a connection to GitHub and to wait for each answer, for the token and the issue calls; Octokit's
   # own headers are kept. A new hash for each client: Octokit adds its middleware to the hash it is given.

@@ -20,4 +20,36 @@ RSpec.describe GithubIssuesService do
     second = described_class.new.client
     expect(first.connection_options).not_to be(second.connection_options)
   end
+
+  describe "#create_issue" do
+    let(:issue_url) { "https://api.github.com/repos/uOttawa-Makerspace/CEED-Issues/issues" }
+
+    def create_issue = described_class.new.create_issue(reporter: "Pat", title: "Title", body: "Text")
+
+    it "opens the issue through the GitHub API and returns it" do
+      stub_request(:post, issue_url).to_return(status: 201, body: { number: 9 }.to_json, headers: { "Content-Type" => "application/json" })
+
+      expect(create_issue[:number]).to eq(9)
+      expect(WebMock).to(have_requested(:post, issue_url).with do |req|
+        JSON.parse(req.body).values_at("title", "labels") == ["Title", %w[bug-report user-submitted]]
+      end)
+    end
+
+    it "answers false when GitHub refuses the issue" do
+      stub_request(:post, issue_url).to_return(status: 500, body: "{}", headers: { "Content-Type" => "application/json" })
+
+      expect(create_issue).to be(false)
+    end
+
+    it "answers a fixed number and calls nothing while the app is offline, as in development" do
+      options = Rails.configuration.x.github_issues
+      begin
+        options.offline = true
+        expect(create_issue).to eq(number: "111")
+      ensure
+        options.offline = nil
+      end
+      expect(WebMock).not_to have_requested(:post, /api\.github\.com/)
+    end
+  end
 end
