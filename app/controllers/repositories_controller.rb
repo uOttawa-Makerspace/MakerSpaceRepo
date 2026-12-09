@@ -478,9 +478,10 @@ class RepositoriesController < SessionsController
   end
 
   # The names a refused form sent for a multiple select, so the form shown again keeps them; nil when the
-  # request did not send the field (a first visit to the form).
+  # request did not send the field (a first visit to the form, or an address whose `repository` is not a form).
   def submitted_names(field)
-    names = params.dig(:repository, field)
+    form = params[:repository]
+    names = form[field] if form.is_a?(ActionController::Parameters)
     Array(names).compact_blank unless names.nil?
   end
   helper_method :submitted_names

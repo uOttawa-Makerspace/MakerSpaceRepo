@@ -14,7 +14,8 @@ RSpec.describe "Refused repository create", type: :system, skip_bullet: true do
     wait_for_app_js
   end
 
-  it "shows why the create was refused and keeps the title and description" do
+  # The browser logs the 422 response of the refused create.
+  it "shows why the create was refused and keeps the title and description", js_errors: :allow do
     fill_in "repository_title", with: "Dup"
     find("trix-editor").click.send_keys("My build notes")
     attach_file "repository_photos", image

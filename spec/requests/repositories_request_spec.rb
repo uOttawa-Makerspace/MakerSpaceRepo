@@ -431,6 +431,14 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
+    it "renders the new and edit forms when the address carries a plain repository value" do
+      content_login!(owner)
+      get new_repository_path(owner.username), params: { repository: "x" }
+      expect(response).to have_http_status(:ok)
+      get edit_repository_path(owner.username, repo.slug), params: { repository: "x" }
+      expect(response).to have_http_status(:ok)
+    end
+
     it "renders the new form for a given project proposal with the proposal fixed and no proposal list" do
       proposal = create(:project_proposal, :approved)
       content_login!(stranger)
