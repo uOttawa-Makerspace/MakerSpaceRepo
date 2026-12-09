@@ -32,6 +32,14 @@ RSpec.describe Categorizable, type: :model do
       expect(repository.categories.pluck(:name)).to eq(["Old"])
     end
 
+    it "adds the validations of the given context to the update ones" do
+      repository.update_column(:description, "")
+      expect(repository.update_with_categories({ title: "Renamed" }, %w[New], context: :form)).to be(false)
+      expect(repository.errors[:description]).to eq(["Project description is required."])
+      expect(repository.reload.title).to eq("Laser Lamp")
+      expect(repository.update_with_categories({ title: "Renamed" }, %w[New])).to be(true)
+    end
+
     it "rolls the edit back when a category cannot be stored" do
       allow_any_instance_of(Category).to receive(:save!).and_raise(ActiveRecord::RecordInvalid)
       expect { repository.update_with_categories({ title: "Renamed" }, %w[New]) }.to raise_error(ActiveRecord::RecordInvalid)

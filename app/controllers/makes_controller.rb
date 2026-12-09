@@ -30,14 +30,13 @@ class MakesController < SessionsController
       @user.increment!(:reputation, 15)
     else
       flash.now[:alert] = validation_message(@make, 'errors.makes.not_created')
-      @repo = @repository
+      @repo = @make
       render :new
     end
   end
 
   def new
-    @make = @repository
-    @repo = @repository
+    @repo = Repository.new
   end
 
   private

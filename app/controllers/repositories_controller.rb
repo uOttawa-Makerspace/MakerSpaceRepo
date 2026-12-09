@@ -144,6 +144,7 @@ class RepositoriesController < SessionsController
     else
       @project_proposals =
         ProjectProposal.approved.order(title: :asc).pluck(:title, :id)
+      flash.now[:alert] = validation_message(@repository, "errors.repositories.not_created")
       render "new", status: :unprocessable_content
     end
   end
@@ -279,9 +280,7 @@ class RepositoriesController < SessionsController
     elsif !repository.users.include?(member)
       flash[:alert] = "This user is not a member of this repository."
     elsif repository.users.length == 1
-      flash[
-        :alert
-      ] = "You cannot remove the last person in this repository. Please go to your profile page if you want to delete this repository."
+      flash[:alert] = I18n.t("repository.last_member_alert")
     elsif member.id == repository.user_id
       flash[:alert] = "You cannot remove the current owner of this repository."
     else
@@ -457,7 +456,7 @@ class RepositoriesController < SessionsController
   def save_with_categories_and_equipments
     Repository.transaction do
       attributes = repository_params.except(:categories, :equipments).merge(password_attributes)
-      next false unless @repository.update_with_categories(attributes, repository_params[:categories])
+      next false unless @repository.update_with_categories(attributes, repository_params[:categories], context: :form)
 
       @repository.store_id_slug!
       replace_equipments(repository_params[:equipments])
@@ -475,6 +474,15 @@ class RepositoriesController < SessionsController
       {}
     end
   end
+
+  # The names a refused form sent for a multiple select, so the form shown again keeps them; nil when the
+  # request did not send the field (a first visit to the form, or an address whose `repository` is not a form).
+  def submitted_names(field)
+    form = params[:repository]
+    names = form[field] if form.is_a?(ActionController::Parameters)
+    Array(names).compact_blank unless names.nil?
+  end
+  helper_method :submitted_names
 
   # Other members named on the new repository form; unknown ids are skipped.
   def extra_owners

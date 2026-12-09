@@ -260,6 +260,8 @@ en:
             title:
               blank: "Project title is required."
               taken: "Project title is already in use."
+            description:
+              blank: "Project description is required."
             password:
               blank: "Password is required for private projects"
             photos:
