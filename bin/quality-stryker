@@ -18,7 +18,7 @@ require "open3"
 ROOT = File.expand_path("..", __dir__)
 
 def changed_files(ref)
-  out, status = Open3.capture2("git", "diff", "--name-only", "--diff-filter=AM", "#{ref}...HEAD", "--", "app/javascript",
+  out, status = Open3.capture2("git", "diff", "--name-only", "--diff-filter=AMR", "#{ref}...HEAD", "--", "app/javascript",
                                chdir: ROOT)
   abort "quality-stryker: git diff against #{ref} failed" unless status.success?
   out.split("\n").grep(/\.js\z/).grep_v(/\.min\.js\z/)
@@ -34,7 +34,8 @@ abort "usage: bin/quality-stryker FILE_OR_GLOB... | --since REF" if files.empty?
 
 json = File.join(ROOT, "tmp/stryker/mutation.json")
 FileUtils.rm_f(json)
-cmd = ["node_modules/.bin/stryker", "run", "stryker.config.json", "--mutate", files.join(",")]
+cmd = ["node_modules/.bin/stryker", "run", "stryker.config.json"]
+files.each { |file| cmd += ["--mutate", file] }
 cmd += ["--concurrency", ENV.fetch("STRYKER_CONCURRENCY", "2")]
 system(*cmd, chdir: ROOT)
 abort "quality-stryker: stryker produced no report" unless File.exist?(json)
