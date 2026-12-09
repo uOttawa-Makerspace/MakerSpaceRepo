@@ -26,12 +26,22 @@ function clearCachedTomSelect(el) {
   restoreTabIndex(el);
 }
 
+// TomSelect filters its list for the typed text 300 ms after the typing by
+// default, and that late filtering opens the list and takes the focus back,
+// even after an option was picked and another field chosen meanwhile. The list
+// is filtered as the text is typed instead (a server search keeps its own
+// delay, loadThrottle).
+const FILTER_AS_TYPED = { refreshThrottle: 0 };
+
 // A TomSelect for the select, with its texts in the page's language, in place
 // of any copy of an earlier one a cache restore left beside it.
 export function newTomSelect(el, options) {
   clearCachedTomSelect(el);
   rememberTabIndex(el);
-  return new TomSelect(el, tomSelectOptions(el, options));
+  return new TomSelect(
+    el,
+    tomSelectOptions(el, { ...FILTER_AS_TYPED, ...options }),
+  );
 }
 
 // The select's TomSelect: the one an earlier load of the same page gave it, or
