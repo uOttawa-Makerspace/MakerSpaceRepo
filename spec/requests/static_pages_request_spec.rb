@@ -13,7 +13,7 @@ require "rails_helper"
 # timeout, garbage JSON, wrong shape) logs and yields [] so the page still
 # renders. spec/support/webmock.rb installs happy-path empty stubs; the
 # examples below re-stub them to exercise each failure mode.
-RSpec.describe "Static pages", type: :request do
+RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesController*" do
   let(:simpli_url) { %r{\Ahttps://simpli\.events/api/organizer/} }
   let(:shopify_url) { %r{\Ahttps://[^/]+\.myshopify\.com/admin/api/} }
 
@@ -33,7 +33,7 @@ RSpec.describe "Static pages", type: :request do
     { "name" => name, "startTime" => start_ms }
   end
 
-  describe "GET / (homepage) integration failure modes" do
+  describe "GET / (homepage) integration failure modes", mutant_expression: "StaticPagesController#home" do
     context "Simpli.events" do
       it "lists upcoming events from the API (sorted, max 5, past ones dropped)" do
         events = [
@@ -296,7 +296,7 @@ RSpec.describe "Static pages", type: :request do
     controller.instance_variable_get(:@makerstore_links)
   end
 
-  describe "GET / (homepage) content" do
+  describe "GET / (homepage) content", mutant_expression: "StaticPagesController#home" do
     it "renders for a guest with the public sections and no user widgets" do
       get root_path
       expect(response).to have_http_status(:ok)
@@ -610,7 +610,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "GET /hours (saved opening hours)" do
+  describe "GET /hours (saved opening hours)", mutant_expression: "StaticPagesController#hours" do
     let!(:contact) { create(:contact_info, name: "Main Lab", show_hours: true) }
 
     before do
@@ -677,7 +677,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "GET /hours.json" do
+  describe "GET /hours.json", mutant_expression: "StaticPagesController#hours" do
     it "is an empty list while no contact info is flagged show_hours" do
       create(:contact_info, name: "Unlisted", show_hours: false)
       get hours_path(format: :json)
@@ -696,7 +696,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "GET /open_hours (JSON from ICS feeds)" do
+  describe "GET /open_hours (JSON from ICS feeds)", mutant_expression: "StaticPagesController#open_hours" do
     it "returns [] when no open_hours calendars exist" do
       get open_hours_path
       expect(response).to have_http_status(:ok)
@@ -906,7 +906,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "POST /join_team_program" do
+  describe "POST /join_team_program", mutant_expression: "StaticPagesController#join_team_program" do
     it "asks a guest to sign in and creates nothing" do
       expect { post join_team_program_path }.not_to change(Program, :count)
       expect(response).to redirect_to(root_path)
@@ -929,7 +929,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "POST /reset_password (forgot password form)" do
+  describe "POST /reset_password (forgot password form)", mutant_expression: "StaticPagesController#reset_password" do
     it "emails a reset link to an existing account (delivered outcome)" do
       user = create(:user, :regular_user)
       deliveries.clear
@@ -963,7 +963,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "POST /report_repository/:repository_id" do
+  describe "POST /report_repository/:repository_id", mutant_expression: "StaticPagesController#report_repository" do
     let(:repo) { create(:repository) }
 
     it "asks a guest to log in and sends nothing" do
@@ -1018,7 +1018,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "recently opened list on the homepage" do
+  describe "recently opened list on the homepage", mutant_expression: "StaticPagesController#home" do
     it "shows only links that are paths on this site and renders the page for a tampered cookie" do
       sign_in_as(:regular)
       cookie = {

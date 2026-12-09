@@ -8,7 +8,9 @@ require "rails_helper"
 # X-Shopify-Access-Token header, GraphQL operation (name + shape) and variables.
 # The stubbed RESPONSE drives the code path (the invoice URL is what the user is
 # sent to).
-RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request do
+RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)",
+  type: :request,
+  mutant_expression: ["Payments::ShopifyAdapter*", "Payments::ShopifyCatalog*", "MembershipsController*"] do
   let(:invoice_url) { "https://shop.example.test/invoices/http-1" }
   let(:draft_id) { "gid://shopify/DraftOrder/7001" }
 
@@ -24,7 +26,7 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request 
     expect(ShopifyAPI::Context.active_session.shop).to eq("fake-shop.myshopify.com")
   end
 
-  describe "membership draft order (POST /memberships)" do
+  describe "membership draft order (POST /memberships)", mutant_expression: "MembershipsController#create" do
     let(:user) { create(:user, :regular_user) }
     let!(:tier) do
       create(:membership_tier, title_en: "1 Semester Membership", title_fr: "Adhesion 1 semestre",
@@ -85,7 +87,7 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request 
     end
   end
 
-  describe "locker draft order (LockerRental#checkout_link)" do
+  describe "locker draft order (LockerRental#checkout_link)", mutant_expression: "LockerRental#checkout_link" do
     let(:size) { create(:locker_size, shopify_gid: "gid://shopify/ProductVariant/55") }
     let(:locker) { create(:locker, locker_size: size) }
     let!(:rental) { create(:locker_rental, :await_payment, locker: locker) }
@@ -155,7 +157,7 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request 
     end
   end
 
-  describe "job-order payment link (JobOrder#checkout_link)" do
+  describe "job-order payment link (JobOrder#checkout_link)", mutant_expression: "JobOrder#checkout_link" do
     include JobOrderSpecHelpers
 
     before { seed_job_types! }
@@ -197,7 +199,8 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request 
   end
 
   # The reads other than the draft orders: the exact query text (SHA-256 of what is sent today) and variables.
-  describe "the catalogue, metafield and draft listing reads" do
+  describe "the catalogue, metafield and draft listing reads",
+    mutant_expression: ["Payments::ShopifyCatalog*", "Payments::ShopifyAdapter*"] do
     def sent(seen) = seen.map { |call| [Digest::SHA256.hexdigest(call[:body]["query"]), call[:body]["variables"]] }
 
     it "reads the locker product (LockerOption.locker_product_info) with the product query" do
@@ -243,7 +246,7 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)", type: :request 
   end
 
   # The draft order calls: the exact query text (SHA-256 of what is sent) and variables.
-  describe "the draft order calls" do
+  describe "the draft order calls", mutant_expression: "Payments::ShopifyAdapter*" do
     def sent(seen) = seen.map { |call| [Digest::SHA256.hexdigest(call[:body]["query"]), call[:body]["variables"]] }
 
     let(:adapter) { Payments::ShopifyAdapter.new }

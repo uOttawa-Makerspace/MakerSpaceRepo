@@ -9,7 +9,7 @@ require "rails_helper"
 # no answer is marked (the new-question form has no flag) the first one is stored
 # as correct. A question must end up with exactly one correct answer.
 
-RSpec.describe "Questions (admin question bank)", type: :request do
+RSpec.describe "Questions (admin question bank)", type: :request, mutant_expression: "QuestionsController*" do
   let(:space) { create(:space) }
   let(:training) { create(:training, spaces: [space]) }
   let(:admin) { create(:user, :admin, space: space) }
@@ -26,7 +26,18 @@ RSpec.describe "Questions (admin question bank)", type: :request do
                                         "1" => { description: "second", correct: "true" } } }.merge(overrides) }
   end
 
-  describe "role matrix" do
+  describe "role matrix",
+    mutant_expression: [
+      "QuestionsController#index",
+      "QuestionsController#new",
+      "QuestionsController#show",
+      "QuestionsController#edit",
+      "QuestionsController#create",
+      "QuestionsController#update",
+      "QuestionsController#destroy",
+      "QuestionsController#remove_answer",
+      "QuestionsController#delete_individually",
+    ] do
     let(:requests) do
       {
         index: -> { get questions_path },
@@ -53,7 +64,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "GET /questions (index)" do
+  describe "GET /questions (index)", mutant_expression: "QuestionsController#index" do
     before { log_in!(admin) }
 
     it "lists the questions of trainings available in the admin's space" do
@@ -101,7 +112,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "GET /questions/new" do
+  describe "GET /questions/new", mutant_expression: "QuestionsController#new" do
     before { log_in!(admin) }
 
     it "builds 4 blank answers by default" do
@@ -116,7 +127,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "GET /questions/:id (show)" do
+  describe "GET /questions/:id (show)", mutant_expression: "QuestionsController#show" do
     it "renders the question and marks the correct answer to the admin" do
       log_in!(admin)
       get question_path(question)
@@ -143,7 +154,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "POST /questions (create)" do
+  describe "POST /questions (create)", mutant_expression: "QuestionsController#create" do
     before { log_in!(admin) }
 
     it "creates the question owned by the admin with its trainings and answers, then redirects with a notice" do
@@ -230,7 +241,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "GET /questions/:id/edit" do
+  describe "GET /questions/:id/edit", mutant_expression: "QuestionsController#edit" do
     before { log_in!(admin) }
 
     it "lists the answers with the correct one first" do
@@ -291,7 +302,8 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "DELETE /questions/:id/answers/:answer_id (remove_answer)" do
+  describe "DELETE /questions/:id/answers/:answer_id (remove_answer)",
+    mutant_expression: "QuestionsController#remove_answer" do
     before { log_in!(admin) }
 
     # removal is a DELETE scoped to the question's own answers
@@ -327,7 +339,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "PATCH /questions/:id (update)" do
+  describe "PATCH /questions/:id (update)", mutant_expression: "QuestionsController#update" do
     before { log_in!(admin) }
 
     it "updates the description and replaces the training links, redirecting with a notice" do
@@ -404,7 +416,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "DELETE /questions/:id" do
+  describe "DELETE /questions/:id", mutant_expression: "QuestionsController#destroy" do
     before { log_in!(admin) }
 
     it "deletes the question and its answers" do
@@ -422,7 +434,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "DELETE /questions/delete_individually" do
+  describe "DELETE /questions/delete_individually", mutant_expression: "QuestionsController#delete_individually" do
     before { log_in!(admin) }
 
     it "purges the image and redirects to the edit page with a notice" do

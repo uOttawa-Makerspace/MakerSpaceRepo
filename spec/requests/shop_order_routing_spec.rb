@@ -6,7 +6,9 @@ require "rails_helper"
 # ApplyProcessedOrderJob then does with it, for each product a payment can be for (locker rental, membership, job
 # order, shop order with the CC Money product), and of a cancelled order. Each example compares the whole stored row and the effects, in the
 # order they happen.
-RSpec.describe "Shopify order routing", type: :request do
+RSpec.describe "Shopify order routing",
+  type: :request,
+  mutant_expression: ["CustomWebhooksController*", "ApplyProcessedOrderJob*"] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 

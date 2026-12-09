@@ -10,7 +10,9 @@ require "rails_helper"
 # then grant_access_admin (non-admin -> "/" with an alert). Server-side
 # validation: Video validates the attached blobs' declared content type
 # (video/mp4, avi, mov, quicktime), no size cap.
-RSpec.describe "Videos and direct uploads (HTTP contract)", type: :request do
+RSpec.describe "Videos and direct uploads (HTTP contract)",
+  type: :request,
+  mutant_expression: ["VideosController*", "StockFileGuard*"] do
   include ContentSpecHelpers
 
   let!(:project) { create(:proficient_project, title: "Video project") }
@@ -34,7 +36,13 @@ RSpec.describe "Videos and direct uploads (HTTP contract)", type: :request do
     { video: { proficient_project_id: project.id, video: blobs.map(&:signed_id) }.merge(over) }
   end
 
-  describe "gates" do
+  describe "gates",
+    mutant_expression: [
+      "VideosController#index",
+      "VideosController#new",
+      "VideosController#create",
+      "VideosController#destroy",
+    ] do
     it "sends a guest to login on every action" do
       get videos_path
       expect(response).to redirect_to(login_path(back_to: "/videos"))
@@ -183,7 +191,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)", type: :request do
     end
   end
 
-  describe "ActiveStorage direct uploads endpoint (authenticated stock controller)" do
+  describe "ActiveStorage direct uploads endpoint (authenticated stock controller)",
+    mutant_expression: "StockFileGuard*" do
     let(:payload) do
       { blob: { filename: "x.bin", content_type: "application/x-msdownload", byte_size: 4,
                 checksum: OpenSSL::Digest::MD5.base64digest("abcd") } }
@@ -376,7 +385,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)", type: :request do
     end
   end
 
-  describe "order item submission files (proficient_projects/show direct upload)" do
+  describe "order item submission files (proficient_projects/show direct upload)",
+    mutant_expression: "ProficientProjectsController#complete_project" do
     let(:buyer) { create(:user, :volunteer_with_dev_program) }
 
     it "validates declared content type on the order item: an executable is refused, a pdf accepted" do
