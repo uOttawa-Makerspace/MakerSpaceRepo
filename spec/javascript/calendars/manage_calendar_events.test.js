@@ -121,6 +121,13 @@ describe("loading", () => {
     fire($("eventModal"), "show.bs.modal");
     expect(optionNames()).toEqual(["Ada", "Bob"]);
   });
+
+  it("filters the staff picker as the text is typed, so a late filter cannot take the focus back", async () => {
+    await load();
+    fire($("eventModal"), "show.bs.modal");
+    expect(tomInstances[0].config.refreshThrottle).toBe(0);
+    expect(tomInstances[0].config.plugins).toContain("remove_button");
+  });
 });
 
 describe("a page restored from the Turbo cache", () => {
