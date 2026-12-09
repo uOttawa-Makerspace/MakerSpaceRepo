@@ -4,7 +4,7 @@ require "rails_helper"
 
 # A quote with a price that is negative or not a number is refused with a message and writes nothing; it never
 # answers with a server error.
-RSpec.describe "Job order quote input", type: :request do
+RSpec.describe "Job order quote input", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
 

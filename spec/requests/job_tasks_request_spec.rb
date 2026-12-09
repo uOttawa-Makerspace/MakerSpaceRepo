@@ -12,7 +12,7 @@ require "rails_helper"
 #   GET/PATCH/PUT/DELETE /job_orders/:job_order_id/task/:id.
 # * Rails 8.1 test env maps app errors to a 500 (debug page) and
 #   ActiveRecord::RecordNotFound to a 404 — both are pinned as-is.
-RSpec.describe "JobTasks (HTTP contract)", type: :request do
+RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "JobTasksController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -40,7 +40,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- POST create
 
-  describe "POST /job_orders/:job_order_id/task (create)" do
+  describe "POST /job_orders/:job_order_id/task (create)", mutant_expression: "JobTasksController#create" do
     it "appends the next numbered task for the signed-in owner and redirects to wizard step 1" do
       order = order_with_task!
       session_login!(owner)
@@ -129,7 +129,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- GET edit
 
-  describe "GET /job_orders/:job_order_id/task/:id/edit" do
+  describe "GET /job_orders/:job_order_id/task/:id/edit", mutant_expression: "JobTasksController#edit" do
     it "renders wizard step 1 (order type) for the owner" do
       order = order_with_task!
       task = order.job_tasks.first
@@ -260,7 +260,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- PATCH update
 
-  describe "PATCH /job_orders/:job_order_id/task/:id (update)" do
+  describe "PATCH /job_orders/:job_order_id/task/:id (update)", mutant_expression: "JobTasksController#update" do
     # The owner gate is the FIRST thing in the action: only the order owner or
     # an admin may update; everyone else is told the order "hasn't been found"
     # and redirected to the client index.
@@ -611,7 +611,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
   # destroy requires sign-in and owner/admin. (No Draft-only
   # state guard: owner edits/deletes after submit are intended; after the quote they send
   # the order back to staff and after payment they are refused.)
-  describe "DELETE /job_orders/:job_order_id/task/:id (destroy)" do
+  describe "DELETE /job_orders/:job_order_id/task/:id (destroy)", mutant_expression: "JobTasksController#destroy" do
     it "lets the owner delete and redirects back to the order page with the flash" do
       order = order_with_task!
       task = order.job_tasks.first

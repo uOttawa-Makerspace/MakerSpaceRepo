@@ -8,7 +8,7 @@ require "rails_helper"
 # option names), cannot change it. The quote is loaded once per request (one
 # query per table, no N+1) and reused for the fingerprint, the draft and the
 # total.
-RSpec.describe "Job order quote fingerprint", type: :request do
+RSpec.describe "Job order quote fingerprint", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/invoice" } }
 

@@ -5,7 +5,8 @@ require "rails_helper"
 # A task with a service line (a job service) must have a service price before its
 # quote is sent, reminded, approved or paid. A price of 0 is a price (a free service); a blank one is refused with a
 # message naming the task, and no amount, status, mail or Shopify call changes.
-RSpec.describe "Job order quotes with a missing service price", type: :request do
+RSpec.describe "Job order quotes with a missing service price", type: :request,
+  mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/invoice" } }
@@ -39,7 +40,7 @@ RSpec.describe "Job order quotes with a missing service price", type: :request d
       "task_#{task.id}_service_price" => service_price }
   end
 
-  describe "PATCH quote (staff)" do
+  describe "PATCH quote (staff)", mutant_expression: "JobOrdersController#quote" do
     before { session_login!(staff) }
 
     it "refuses a blank service price, naming the task, and changes nothing" do
@@ -88,7 +89,7 @@ RSpec.describe "Job order quotes with a missing service price", type: :request d
     end
   end
 
-  describe "PATCH resend_quote_email (staff)" do
+  describe "PATCH resend_quote_email (staff)", mutant_expression: "JobOrdersController#resend_quote_email" do
     it "refuses a quote whose service price is missing, and sends nothing" do
       order = order_at!(:user_approval, service_price: nil)
       session_login!(staff)
@@ -109,7 +110,8 @@ RSpec.describe "Job order quotes with a missing service price", type: :request d
     end
   end
 
-  describe "the customer's approval" do
+  describe "the customer's approval",
+    mutant_expression: ["JobOrdersController#user_magic_approval_confirmation", "JobOrdersController#user_approval"] do
     it "is refused through the magic link while the service price is missing" do
       order = order_at!(:user_approval, service_price: nil)
 
@@ -137,7 +139,7 @@ RSpec.describe "Job order quotes with a missing service price", type: :request d
     end
   end
 
-  describe "marking the order completed (the payment-link mail)" do
+  describe "marking the order completed (the payment-link mail)", mutant_expression: "JobOrdersController#processed" do
     it "is refused while the service price is missing" do
       order = order_at!(:being_processed, service_price: nil)
       session_login!(staff)
@@ -150,7 +152,7 @@ RSpec.describe "Job order quotes with a missing service price", type: :request d
     end
   end
 
-  describe "GET pay" do
+  describe "GET pay", mutant_expression: "JobOrdersController#pay" do
     it "creates no payment link while the service price is missing" do
       order = order_at!(:completed, service_price: nil)
 

@@ -5,7 +5,7 @@ require "rails_helper"
 # What the staff quote form stores: each task's price, service quantity and price, option prices and staff files,
 # the order's line items and the staff comment. Every stored row and amount is asserted exactly, for each
 # combination of present, blank and invalid values.
-RSpec.describe "Job order quote params", type: :request do
+RSpec.describe "Job order quote params", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
 
@@ -62,7 +62,7 @@ RSpec.describe "Job order quote params", type: :request do
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
-  describe "task price, service quantity and service price" do
+  describe "task price, service quantity and service price", mutant_expression: "JobOrdersController#quote" do
     it "stores all three as given, rounded to the column scale" do
       quote("job_task_quote_price_#{task.id}" => "12.345", "task_#{task.id}_service_qty" => "1.23456",
             "task_#{task.id}_service_price" => "2.5")
@@ -183,7 +183,7 @@ RSpec.describe "Job order quote params", type: :request do
     end
   end
 
-  describe "option prices" do
+  describe "option prices", mutant_expression: "JobOrdersController#quote" do
     let(:options) { create_list(:job_option, 3).sort_by(&:id) }
 
     before { options.each { |o| task.job_task_options.create!(job_option: o) } }
@@ -233,7 +233,7 @@ RSpec.describe "Job order quote params", type: :request do
     end
   end
 
-  describe "staff files" do
+  describe "staff files", mutant_expression: "JobOrdersController#quote" do
     it "attaches each uploaded staff file to its task" do
       quote("job_task_quote_price_#{task.id}" => "10",
             "task_#{task.id}_staff_files" => [FilesTestHelper.stl, FilesTestHelper.pdf])
@@ -255,7 +255,7 @@ RSpec.describe "Job order quote params", type: :request do
     end
   end
 
-  describe "line items" do
+  describe "line items", mutant_expression: "JobOrdersController#quote" do
     before do
       order.job_quote_line_items.create!(description: "Old", price: 9)
     end
@@ -302,7 +302,7 @@ RSpec.describe "Job order quote params", type: :request do
     end
   end
 
-  describe "staff comments" do
+  describe "staff comments", mutant_expression: "JobOrdersController#quote" do
     before { order.update!(staff_comments: "Before") }
 
     it "stores a staff comment that is a non-blank string" do

@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The printable invoice lists the quote's lines and a total. Both come from the same quote rows, and a paid
 # order's quote cannot be changed afterwards, so the listed lines always add up to the total shown.
-RSpec.describe "Job order invoice", type: :request do
+RSpec.describe "Job order invoice", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
 
@@ -46,7 +46,7 @@ RSpec.describe "Job order invoice", type: :request do
     expect(shown_total(response.body)).to eq(BigDecimal("58.5"))
   end
 
-  describe "the date" do
+  describe "the date", mutant_expression: "JobOrdersController#invoice" do
     it "is the day of the order's latest status" do
       order = add_quoted_tasks!(make_job_order!(owner: owner, status_key: :paid))
       order.job_order_statuses.last.update!(created_at: Time.zone.local(2026, 5, 6, 12))

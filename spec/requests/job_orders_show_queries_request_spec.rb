@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The order page reads the order's status history once: the timeline, the current status and the status row the
 # staff forms carry all come from that one read, however long the history and whoever is viewing.
-RSpec.describe "Job order show page: status queries", type: :request do
+RSpec.describe "Job order show page: status queries", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:admin) { create(:user, :admin) }
 

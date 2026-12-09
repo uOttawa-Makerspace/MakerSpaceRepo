@@ -6,7 +6,7 @@ require "rails_helper"
 # processed, resend_quote_email and the magic-link approval pages.
 # Mail is asserted by delivered outcome (recipient + subject).
 
-RSpec.describe "JobOrders workflow", type: :request do
+RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -47,7 +47,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- quote
 
-  describe "PATCH quote" do
+  describe "PATCH quote", mutant_expression: "JobOrdersController#quote" do
     let!(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
 
@@ -255,7 +255,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- comments
 
-  describe "PATCH comments" do
+  describe "PATCH comments", mutant_expression: "JobOrdersController#comments" do
     let!(:order) { order_with_task! }
 
     it "lets the admin role save staff comments" do
@@ -297,7 +297,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- processed
 
-  describe "PATCH processed" do
+  describe "PATCH processed", mutant_expression: "JobOrdersController#processed" do
     let!(:order) { order_with_task!(status_key: :being_processed) }
     let(:task) { order.job_tasks.first }
 
@@ -384,7 +384,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- resend_quote_email
 
-  describe "PATCH resend_quote_email" do
+  describe "PATCH resend_quote_email", mutant_expression: "JobOrdersController#resend_quote_email" do
     # a reminder is only sent while the customer has a live quote
     # (USER_APPROVAL / SENT_REMINDER); a Draft order gets no reminder row, no mail
     # and its link does not open the approval page.
@@ -415,7 +415,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- magic links
 
-  describe "GET user_magic_approval" do
+  describe "GET user_magic_approval", mutant_expression: "JobOrdersController#user_magic_approval" do
     let(:order) { order_with_task!(status_key: :user_approval) }
     let(:expired_flash) { I18n.t("job_orders.alerts.approval_magic_link_expired") }
 
@@ -471,7 +471,8 @@ RSpec.describe "JobOrders workflow", type: :request do
     end
   end
 
-  describe "PATCH user_magic_approval_confirmation" do
+  describe "PATCH user_magic_approval_confirmation",
+    mutant_expression: "JobOrdersController#user_magic_approval_confirmation" do
     let(:order) { order_with_task!(status_key: :user_approval) }
     let(:token) { magic_link_token_for(order) }
 

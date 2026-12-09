@@ -7,7 +7,8 @@ require "rails_helper"
 # task gets a new user-created service, recorded against the order in job_services.job_order_id. The legacy
 # job_orders_services join table is neither read nor written, so a legacy order's join rows rename no other task.
 # The groups mirror the production 3D Print groups: PLA (listed services plus a custom option) and Other (custom only).
-RSpec.describe "Job task custom service", type: :request do
+RSpec.describe "Job task custom service", type: :request,
+  mutant_expression: ["JobTasksController*", "JobOrdersController*"] do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:print_type) { JobType.find_or_create_by!(name: "3D Print") { |t| t.description = "Submit a file to be 3D Printed" } }
@@ -192,7 +193,8 @@ RSpec.describe "Job task custom service", type: :request do
     end
   end
 
-  context "with a group id that is not a group of the task's job type" do
+  context "with a group id that is not a group of the task's job type",
+    mutant_expression: "JobTasksController#update" do
     let(:laser_group) { create(:job_service_group, job_type: JobType.find_or_create_by!(name: "Laser Cut") { |t| t.description = "Laser cutting" }, text_field: :true) }
 
     before { session_login!(owner) }
