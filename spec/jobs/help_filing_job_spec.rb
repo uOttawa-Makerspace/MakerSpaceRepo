@@ -4,6 +4,7 @@ require "rails_helper"
 
 RSpec.describe HelpFilingJob, type: :job do
   include ActiveSupport::Testing::TimeHelpers
+  include_context "with GitHub issues stubbed"
 
   let(:user) { create(:user, :regular_user, name: "Account Owner", email: "owner@example.com") }
 
@@ -115,19 +116,8 @@ RSpec.describe HelpFilingJob, type: :job do
 
   # The issue goes through Octokit to a stubbed api.github.com, as in production: nothing in the service is skipped.
   context "when the issue is opened through the GitHub API" do
-    let(:installation_id) { Rails.application.credentials[:test].github.ceed_issues.installation_id }
-    let!(:token_call) do
-      stub_request(:post, "https://api.github.com/app/installations/#{installation_id}/access_tokens")
-        .to_return(status: 201, body: { token: "installation-token" }.to_json,
-                   headers: { "Content-Type" => "application/json" })
-    end
-    let!(:issue_call) do
-      stub_request(:post, "https://api.github.com/repos/uOttawa-Makerspace/CEED-Issues/issues")
-        .to_return(status: 201, body: { number: 7 }.to_json, headers: { "Content-Type" => "application/json" })
-    end
-
-    def issue_requests = WebMock::RequestRegistry.instance.requested_signatures.hash.keys
-      .select { |signature| signature.uri.to_s.end_with?("/CEED-Issues/issues") }
+    let(:github_issue_number) { 7 }
+    let(:issue_url) { "https://api.github.com/repos/uOttawa-Makerspace/CEED-Issues/issues" }
 
     it "mails the copies, opens the issue once with the request's title and text, and records the number" do
       help = help_request(subject: "Booking does not work", comments: "I cannot book the room")
@@ -138,9 +128,11 @@ RSpec.describe HelpFilingJob, type: :job do
       expect(deliveries.size).to eq(1)
       expect(token_call).to have_been_made.once
       expect(issue_call).to have_been_made.once
-      sent = JSON.parse(issue_requests.sole.body)
-      expect(sent).to include("title" => "Booking does not work", "labels" => %w[bug-report user-submitted])
-      expect(sent["body"]).to include("**Reported by:** Pat Visitor", "I cannot book the room")
+      expect(WebMock).to(have_requested(:post, issue_url).with do |req|
+        sent = JSON.parse(req.body)
+        sent["title"] == "Booking does not work" && sent["labels"] == %w[bug-report user-submitted] &&
+          sent["body"].include?("**Reported by:** Pat Visitor") && sent["body"].include?("I cannot book the room")
+      end)
     end
 
     it "keeps accents, emoji and mentions in the title safe for the public issue" do
@@ -148,7 +140,9 @@ RSpec.describe HelpFilingJob, type: :job do
       perform_enqueued_jobs { described_class.perform_now(help.id) }
 
       expect(help.reload).to have_attributes(gh_issue_number: "7")
-      expect(JSON.parse(issue_requests.sole.body)["title"]).to start_with("Réservation échouée 🙂 @\u200D")
+      expect(WebMock).to(have_requested(:post, issue_url).with do |req|
+        JSON.parse(req.body)["title"].start_with?("Réservation échouée 🙂 @\u200D")
+      end)
     end
 
     it "files each waiting request once from the sweep" do

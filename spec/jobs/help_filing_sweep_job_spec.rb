@@ -4,6 +4,7 @@ require "rails_helper"
 
 RSpec.describe HelpFilingSweepJob, type: :job do
   include ActiveSupport::Testing::TimeHelpers
+  include_context "with GitHub issues stubbed"
 
   def deliveries = ActionMailer::Base.deliveries
 

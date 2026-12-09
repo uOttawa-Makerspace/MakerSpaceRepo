@@ -21,6 +21,10 @@ RSpec.describe GithubIssuesService do
     expect(first.connection_options).not_to be(second.connection_options)
   end
 
+  it "is offline in the test environment's own configuration, so a console or runner never reaches GitHub" do
+    expect(TEST_ENVIRONMENT_GITHUB_OFFLINE).to be(true)
+  end
+
   describe "#create_issue" do
     let(:issue_url) { "https://api.github.com/repos/uOttawa-Makerspace/CEED-Issues/issues" }
 
@@ -42,13 +46,8 @@ RSpec.describe GithubIssuesService do
     end
 
     it "answers a fixed number and calls nothing while the app is offline, as in development" do
-      options = Rails.configuration.x.github_issues
-      begin
-        options.offline = true
-        expect(create_issue).to eq(number: "111")
-      ensure
-        options.offline = nil
-      end
+      Rails.configuration.x.github_issues.offline = true
+      expect(create_issue).to eq(number: "111")
       expect(WebMock).not_to have_requested(:post, /api\.github\.com/)
     end
   end

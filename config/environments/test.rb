@@ -6,6 +6,9 @@ require "active_support/core_ext/integer/time"
 # and recreated between test runs. Don't rely on the data there!
 
 Rails.application.configure do
+  # The test environment holds the production GitHub app's credentials: outside RSpec (a console or runner) no help
+  # request calls GitHub. spec/support/github_stubs.rb turns this off while WebMock guards the network.
+  config.x.github_issues.offline = true
   $n_exams_question = 3
   # Settings specified here will take precedence over those in config/application.rb.
 

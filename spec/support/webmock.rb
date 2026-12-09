@@ -27,15 +27,6 @@ RSpec.configure do |config|
       .to_return(status: 200, body: { events: [] }.to_json,
                  headers: { "Content-Type" => "application/json" })
 
-    # GitHub: the app token and the help request issue (GithubIssuesService builds a real Octokit client in test).
-    # Specs that check the calls stub them again.
-    installation_id = Rails.application.credentials[:test].github.ceed_issues.installation_id
-    stub_request(:post, "https://api.github.com/app/installations/#{installation_id}/access_tokens")
-      .to_return(status: 201, body: { token: "installation-token" }.to_json,
-                 headers: { "Content-Type" => "application/json" })
-    stub_request(:post, "https://api.github.com/repos/uOttawa-Makerspace/CEED-Issues/issues")
-      .to_return(status: 201, body: { number: 111 }.to_json, headers: { "Content-Type" => "application/json" })
-
     # Only the homepage's "collections(first: 8)" query is stubbed; any other
     # Shopify call still raises and must be stubbed by the spec that makes it.
     stub_request(:post, %r{\Ahttps://[^/]+\.myshopify\.com/admin/api/})

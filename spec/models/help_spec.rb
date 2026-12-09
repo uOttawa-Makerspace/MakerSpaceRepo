@@ -1,6 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Help, type: :model do
+  include_context "with GitHub issues stubbed"
   include ActiveSupport::Testing::TimeHelpers
 
   def valid_attrs(**over)

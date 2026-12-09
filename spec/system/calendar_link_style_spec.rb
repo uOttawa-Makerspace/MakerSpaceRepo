@@ -66,4 +66,16 @@ RSpec.describe "Calendar link style", type: :system do
     log_in_as(create(:user, :regular_user, booking_approval: true), to: sub_space_booking_index_path(room: subspace.id, start: "2027-03-16"))
     expect_calendar_links_plain("#booked-calendar")
   end
+
+  # The training session styles underline links in table headers (the sort links of the admin lists); calendars are
+  # excluded from that rule, other tables are not.
+  it "keeps the sort links in table headers outside calendars underlined", js: true, skip_bullet: true do
+    log_in_as(create(:user, :admin), to: admin_users_path)
+    expect(page).to have_css("table th a", minimum: 1)
+    decorations = page.evaluate_script(<<~JS)
+      Array.from(document.querySelectorAll("table th a")).filter(function (a) { return !a.closest(".fc"); })
+        .map(function (a) { return getComputedStyle(a).textDecorationLine; })
+    JS
+    expect(decorations.uniq).to eq(["underline"])
+  end
 end

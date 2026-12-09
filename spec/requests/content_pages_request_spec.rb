@@ -542,6 +542,7 @@ RSpec.describe "Content pages (part 2)", type: :request do
 
   # ------------------------------------------------------------------
   describe "HelpController (support form)" do
+  include_context "with GitHub issues stubbed"
     let(:comments) { "I cannot book the laser cutter room" }
     let(:params) do
       { help: { name: "Pat Visitor", email: "pat@example.test", subject: "Booking does not work", comments: comments } }
