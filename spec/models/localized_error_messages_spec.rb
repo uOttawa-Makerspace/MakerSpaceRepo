@@ -275,7 +275,7 @@ RSpec.describe "Localized model error messages" do
       expect_messages(ProficientProject.new(title: existing.title), :title, "Title already exists", "Ce titre existe déjà")
     end
 
-    it "localizes the repository title, password and photo messages" do
+    it "localizes the repository title, password, photo and description messages" do
       existing = create(:repository)
       expect_messages(Repository.new(title: ""), :title, "Project title is required.", "Le titre du projet est requis.")
       expect_messages(Repository.new(title: existing.title, user_id: existing.user_id), :title,
@@ -283,6 +283,8 @@ RSpec.describe "Localized model error messages" do
       expect_messages(Repository.new(share_type: "private"), :password,
                       "Password is required for private projects", "Un mot de passe est requis pour les projets privés")
       expect_messages(Repository.new, :photos, "Must have between 1 and 10 photos", "Doit avoir entre 1 et 10 photos")
+      expect_messages(Repository.new(description: ""), :description, "Project description is required.",
+                      "La description du projet est requise.", :form)
     end
   end
 
