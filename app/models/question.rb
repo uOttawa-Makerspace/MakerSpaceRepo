@@ -62,6 +62,13 @@ class Question < ApplicationRecord
     end
   end
 
+  # The answers in the order the edit form lists them: the correct one first, then the others in the order they
+  # were added, and answers not saved yet last.
+  def answers_in_form_order
+    saved, unsaved = answers.partition(&:persisted?)
+    saved.sort_by { |answer| [answer.correct ? 0 : 1, answer.id] } + unsaved
+  end
+
   # Loads the stored answers with their texts together, so reading each text costs no query of its own:
   # both languages by default (the form), or the ones given (the admin show page reads English only).
   def preload_answer_texts(texts = Answer::TEXTS)
