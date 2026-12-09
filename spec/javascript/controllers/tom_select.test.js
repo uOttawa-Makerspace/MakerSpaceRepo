@@ -177,6 +177,32 @@ describe("tom-select controller", () => {
   });
 });
 
+describe("a pick made right after typing", () => {
+  const nameList = (id, name) =>
+    select(
+      id,
+      'data-tom-select-preset-value="name-select"',
+      `<option value="">Choose...</option><option value="1">${name}</option>`,
+    );
+
+  it("leaves the picker closed when the next field is chosen", async () => {
+    await mount(nameList("a", "Sam Supervisor") + nameList("b", "Wood Shop"));
+    vi.useFakeTimers();
+    const [first, next] = [$("a").tomselect, $("b").tomselect];
+    first.focus();
+    vi.advanceTimersByTime(0); // the picker opens on focus
+    first.control_input.value = "Sam";
+    first.control_input.dispatchEvent(new Event("input"));
+    first.dropdown_content.querySelector("[data-value='1']").click();
+    next.focus();
+    vi.runAllTimers();
+
+    expect(first.getValue()).toBe("1");
+    expect(first.isOpen).toBe(false);
+    expect(document.activeElement).toBe(next.control_input);
+  });
+});
+
 describe("team captain preset", () => {
   const picker = async (fetchMock) => {
     vi.stubGlobal("fetch", fetchMock);

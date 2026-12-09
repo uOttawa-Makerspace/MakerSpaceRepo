@@ -86,11 +86,10 @@ module JourneyHelpers
   # for the widget, then choose through it, the way a user does.
   # `exact: false` matches the option by part of its rendered text (a list that
   # decorates its entries with sizes or badges).
-  # With `search:` the text is typed first. Tom Select re-renders its list a
-  # moment after the typing (its refresh is throttled), and the re-render moves
-  # the option up a row: a click at the option's old position is silently lost.
-  # So the click waits until the list has been narrowed to entries containing
-  # the typed text.
+  # With `search:` the text is typed first. The list is narrowed as it is typed
+  # (a server search answers later), and the re-render moves the option up a
+  # row: a click at the option's old position is silently lost. So the click
+  # waits until the list has been narrowed to entries containing the typed text.
   # The pick is confirmed on the hidden native select (what the form submits),
   # and the dropdown must be closed before returning: it overlays the form.
   # A picker that closes itself on a pick is left alone; an open one gets

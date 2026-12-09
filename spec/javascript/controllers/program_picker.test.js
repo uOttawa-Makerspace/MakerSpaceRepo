@@ -80,6 +80,7 @@ describe("program picker", () => {
     expect(selects).toHaveLength(1);
     expect(selects[0].el).toBe($("user_program"));
     expect(selects[0].config).toEqual({
+      refreshThrottle: 0,
       maxItems: 1,
       maxOptions: null,
       searchOnKeyUp: true,
