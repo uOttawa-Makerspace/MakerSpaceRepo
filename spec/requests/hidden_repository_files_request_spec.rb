@@ -4,7 +4,12 @@ require "rails_helper"
 
 # Active Storage serves any file to anyone who has its (permanent) URL, so deleting a repository
 # has to stop its files from being served as well.
-RSpec.describe "Files of a deleted repository", type: :request do
+RSpec.describe "Files of a deleted repository",
+  type: :request,
+  mutant_expression: [
+    "HiddenRepositoryBlob*",
+    "BlobOwners*",
+  ] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }

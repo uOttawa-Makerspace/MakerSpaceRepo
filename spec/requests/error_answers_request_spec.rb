@@ -5,7 +5,15 @@ require "rails_helper"
 # The shared answers to a request that fails: the 404 for a missing record, the
 # message naming a missing form field, and the error pages (ErrorsController) that
 # Rails shows through config.exceptions_app for unexpected errors.
-RSpec.describe "Error answers", type: :request do
+RSpec.describe "Error answers",
+  type: :request,
+  mutant_expression: [
+    "RepositoriesController*",
+    "ChatMessagesController*",
+    "StaticPagesController*",
+    "ErrorsController*",
+    "Api::V1::BaseController*",
+  ] do
   let(:json_headers) { { "Accept" => "application/json" } }
 
   def sign_in(user = create(:user, :regular_user))
@@ -25,7 +33,7 @@ RSpec.describe "Error answers", type: :request do
     env_config.merge!(previous)
   end
 
-  describe "a record that does not exist" do
+  describe "a record that does not exist", mutant_expression: "RepositoriesController#show" do
     before { sign_in }
 
     it "answers the translated 404 page" do
@@ -50,7 +58,7 @@ RSpec.describe "Error answers", type: :request do
     end
   end
 
-  describe "a missing form field" do
+  describe "a missing form field", mutant_expression: "ChatMessagesController#create" do
     before { sign_in }
 
     it "redirects home and names the field" do
@@ -181,7 +189,7 @@ RSpec.describe "Error answers", type: :request do
     end
   end
 
-  describe "the API" do
+  describe "the API", mutant_expression: "Api::V1::BaseController#route_not_found" do
     it "adds the reference to the error body" do
       get "/api/v1/nothing-here"
       expect(response).to have_http_status(:not_found)

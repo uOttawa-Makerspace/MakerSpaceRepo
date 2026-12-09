@@ -6,7 +6,12 @@ require "rails_helper"
 # and admin layouts): the list of announcements a user sees is cached per user
 # (AnnouncementsHelper#visible_announcements); the dismiss button_to forms are
 # rendered live, because their CSRF tokens belong to the current session.
-RSpec.describe "Announcements bar caching", type: :request do
+RSpec.describe "Announcements bar caching",
+  type: :request,
+  mutant_expression: [
+    "StaticPagesController*",
+    "SettingsController*",
+  ] do
   let(:password) { "asa32A353#" }
   let(:staff) { create(:user, :staff) }
   let!(:for_all) { create(:announcement, public_goal: "all", description: "Hello everyone") }

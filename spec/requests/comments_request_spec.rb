@@ -6,7 +6,12 @@ require "rails_helper"
 #
 # Gates: `signed_in` on every action; create/vote also run the private-repository
 # password gate; destroy is author-or-admin only.
-RSpec.describe "Comments (HTTP contract)", type: :request do
+RSpec.describe "Comments (HTTP contract)",
+  type: :request,
+  mutant_expression: [
+    "CommentsController*",
+    "RepositoriesController*",
+  ] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -24,7 +29,7 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
          params: { comment_id: comment.id, downvote: downvote }.compact
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "CommentsController#create" do
     it "sends a guest to login and persists nothing" do
       expect { post_comment("hi") }.not_to change(Comment, :count)
       expect(response).to redirect_to(login_path)
@@ -104,7 +109,7 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE destroy" do
+  describe "DELETE destroy", mutant_expression: "CommentsController#destroy" do
     let!(:comment) { create(:comment, repository: repo, user: author, username: author.username) }
 
     it "sends a guest to login and keeps the comment" do
@@ -154,7 +159,7 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST vote" do
+  describe "POST vote", mutant_expression: "CommentsController#vote" do
     let!(:comment) { create(:comment, repository: repo, user: author, username: author.username) }
 
     it "sends a guest to login and records nothing" do
@@ -288,7 +293,7 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
     end
   end
 
-  describe "comments on the repository page" do
+  describe "comments on the repository page", mutant_expression: "RepositoriesController#show" do
     # N+1 pinned
     it "orders by score by default and by recency with comment_filter=newest; 5 per page", skip_bullet: true do
       create(:comment, repository: repo, user: author, content: "LOWCOMMENT", upvote: 0, created_at: 1.day.ago)

@@ -16,7 +16,7 @@ require "rails_helper"
 # (Exam::SCORE_TO_PASS). Unanswered questions count as wrong. A failed exam
 # triggers ONE automatic retake (max 2 exams per user and training session).
 
-RSpec.describe "Exams", type: :request do
+RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", "ExamResponsesController*"] do
   include ActiveJob::TestHelper
 
   let(:fixture) { build_exam_fixture }
@@ -57,7 +57,7 @@ RSpec.describe "Exams", type: :request do
 
   # ------------------------------------------------------------------- index
 
-  describe "GET /exams" do
+  describe "GET /exams", mutant_expression: "ExamsController#index" do
     it "sends a guest to the login page" do
       new_exam
       get exams_path
@@ -125,7 +125,7 @@ RSpec.describe "Exams", type: :request do
 
   # -------------------------------------------------------------------- show
 
-  describe "GET /exams/:id" do
+  describe "GET /exams/:id", mutant_expression: "ExamsController#show" do
     let!(:exam) { new_exam }
 
     it "sends a guest to the sign-in page, remembering the exam" do
@@ -304,7 +304,7 @@ RSpec.describe "Exams", type: :request do
 
   # ----------------------------------------------------------- exam_responses
 
-  describe "POST /exam_responses" do
+  describe "POST /exam_responses", mutant_expression: "ExamResponsesController#create" do
     let!(:exam) { new_exam }
     let(:entry) { fixture[:questions].first }
 
@@ -397,7 +397,7 @@ RSpec.describe "Exams", type: :request do
 
   # -------------------------------------------------------------- finish_exam
 
-  describe "POST /exams/finish_exam: scoring and certification" do
+  describe "POST /exams/finish_exam: scoring and certification", mutant_expression: "ExamsController#finish_exam" do
     let(:fixture) { build_exam_fixture(level: "Intermediate") }
 
     before { log_in!(student) }
@@ -672,7 +672,7 @@ RSpec.describe "Exams", type: :request do
 
   # ------------------------------------------------------ create_from_training
 
-  describe "POST /exams/create_from_training" do
+  describe "POST /exams/create_from_training", mutant_expression: "ExamsController#create_from_training" do
     let(:second_student) { create(:user, :regular_user).tap { |u| session_record.users << u } }
 
     def create_from_training(session = session_record)
@@ -811,7 +811,7 @@ RSpec.describe "Exams", type: :request do
     end
   end
 
-  describe "POST /exams/create_for_single_user" do
+  describe "POST /exams/create_for_single_user", mutant_expression: "ExamsController#create_for_single_user" do
     def create_for_single_user(user, session = session_record)
       post create_for_single_user_exams_path, params: { training_session_id: session.id, user_id: user.id }
     end
@@ -897,7 +897,7 @@ RSpec.describe "Exams", type: :request do
 
   # ----------------------------------------------------------------- destroy
 
-  describe "DELETE /exams/:id" do
+  describe "DELETE /exams/:id", mutant_expression: "ExamsController#destroy" do
     let!(:exam) { new_exam }
 
     # destroy is admin-only (a guest must sign in)

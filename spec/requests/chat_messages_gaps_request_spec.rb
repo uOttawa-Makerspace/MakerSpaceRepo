@@ -6,7 +6,7 @@ require "rails_helper"
 # rules, rendering corners and HTML escaping, all by delivered
 # mail outcome.
 
-RSpec.describe "ChatMessages gaps", type: :request do
+RSpec.describe "ChatMessages gaps", type: :request, mutant_expression: "ChatMessagesController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:other_staff) { create(:user, :staff) }
@@ -30,7 +30,7 @@ RSpec.describe "ChatMessages gaps", type: :request do
     ActionMailer::Base.deliveries
   end
 
-  describe "notification recipients" do
+  describe "notification recipients", mutant_expression: "ChatMessagesController#create" do
     it "mails the owner when staff posts the first message of an order thread" do
       order = active_order!
       session_login!(staff)
@@ -166,7 +166,7 @@ RSpec.describe "ChatMessages gaps", type: :request do
   end
 
   # Replies stay on the order page: no Reply-To, and the sender's address is in no header.
-  describe "ChatMessageMailer headers" do
+  describe "ChatMessageMailer headers", mutant_expression: "ChatMessageMailer*" do
     it "has no reply-to, no respond_to header, and only the one recipient in To" do
       order = active_order!
       message = ChatMessage.create!(job_order: order, sender: staff, message: "hello")
@@ -179,7 +179,7 @@ RSpec.describe "ChatMessages gaps", type: :request do
     end
   end
 
-  describe "rendering" do
+  describe "rendering", mutant_expression: "ChatMessagesController#index" do
     it "renders an empty thread as an empty 200 body" do
       order = active_order!
       session_login!(owner)

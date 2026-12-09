@@ -10,7 +10,7 @@ require "rails_helper"
 #
 # A coupon is claimed once and a user's claims cannot overdraw the wallet:
 # CouponCode.claim! locks the user row then the coupon row in one transaction.
-RSpec.describe "Coupon claim race", type: :request do
+RSpec.describe "Coupon claim race", type: :request, mutant_expression: "DiscountCodesController*" do
   self.use_transactional_tests = false
 
   let(:password) { "asa32A353#" }

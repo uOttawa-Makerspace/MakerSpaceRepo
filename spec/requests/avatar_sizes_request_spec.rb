@@ -5,7 +5,7 @@ require "rails_helper"
 # Avatars are served at the size they are shown, as WebP: a small picture in
 # the page header and a profile-sized picture on the profile page, both made
 # from the upload, never the upload itself.
-RSpec.describe "Avatar sizes", type: :request do
+RSpec.describe "Avatar sizes", type: :request, mutant_expression: "UsersController*" do
   include ContentSpecHelpers
 
   let(:viewer) { create(:user, :regular_user_with_avatar) }

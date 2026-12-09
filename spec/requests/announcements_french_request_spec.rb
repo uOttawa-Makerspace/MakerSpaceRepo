@@ -5,7 +5,13 @@ require "rails_helper"
 # The announcements bar shows an announcement's French text on French pages and its English text
 # otherwise; a blank French text shows the English one. The bar is cached per user, so the cache
 # keeps the two languages apart. The admin and staff forms save both texts; French is optional.
-RSpec.describe "Announcements in English and French", type: :request do
+RSpec.describe "Announcements in English and French",
+  type: :request,
+  mutant_expression: [
+    "StaticPagesController*",
+    "AnnouncementsController*",
+    "Admin::AnnouncementsController*",
+  ] do
   let(:store) { ActiveSupport::Cache::MemoryStore.new }
   let(:admin) { create(:user, :admin) }
 
@@ -19,7 +25,7 @@ RSpec.describe "Announcements in English and French", type: :request do
     Nokogiri::HTML(response.body).css(".alert-dismissible").map { |alert| alert.text.squish }
   end
 
-  describe "the bar" do
+  describe "the bar", mutant_expression: "StaticPagesController#home" do
     it "shows the English text on English pages" do
       create(:announcement, public_goal: "all", description: "Workshop tonight")
 

@@ -7,7 +7,13 @@ require "rails_helper"
 # pattern as coupon_claim_race_spec: thread 1 pauses inside its checkout at the first item's
 # price (OrderItem#total_price, read right before the debit), thread 2 runs its whole request,
 # the main thread waits until thread 2 finished or is blocked on a lock, then thread 1 goes on.
-RSpec.describe "CC wallet races", type: :request do
+RSpec.describe "CC wallet races",
+  type: :request,
+  mutant_expression: [
+    "OrdersController*",
+    "OrderItemsController*",
+    "DiscountCodesController*",
+  ] do
   self.use_transactional_tests = false
 
   let(:password) { "asa32A353#" }
