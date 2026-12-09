@@ -63,7 +63,7 @@ table {
   width: 100%;
 
   th {
-    a {
+    a:not(:is(.fc) a) {
       text-decoration: underline;
       color: inherit;
     }
