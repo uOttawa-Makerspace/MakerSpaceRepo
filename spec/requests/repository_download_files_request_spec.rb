@@ -8,7 +8,7 @@ require "rails_helper"
 # tmp/repository_zips/makerepo_<id>.zip and re-used while newer than
 # repository.updated_at; the controller actions that update or destroy a repository call
 # Repository#clear_zip_cache.
-RSpec.describe "Repository zip download", type: :request do
+RSpec.describe "Repository zip download", type: :request, mutant_expression: "RepositoriesController*" do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }

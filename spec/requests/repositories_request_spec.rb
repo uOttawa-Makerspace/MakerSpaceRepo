@@ -12,7 +12,7 @@ require "rails_helper"
 #
 # There is no GitHub integration in this controller: the `github` / `github_url`
 # columns are only copied by MakesController (see makes_request_spec.rb).
-RSpec.describe "Repositories (HTTP contract)", type: :request do
+RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression: "RepositoriesController*" do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -37,7 +37,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     }
   end
 
-  describe "GET show" do
+  describe "GET show", mutant_expression: "RepositoriesController#show" do
     it "renders a public repository for a guest" do
       get repo_path
       expect(response).to have_http_status(:ok)
@@ -417,7 +417,11 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET new / POST create" do
+  describe "GET new / POST create",
+    mutant_expression: [
+      "RepositoriesController#new",
+      "RepositoriesController#create",
+    ] do
     it "redirects a guest to login for new and create" do
       get new_repository_path(owner.username)
       expect(response).to redirect_to(login_path(back_to: "/#{owner.username}/new"))
@@ -686,7 +690,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET edit" do
+  describe "GET edit", mutant_expression: "RepositoriesController#edit" do
     it "sends a guest to login" do
       get edit_repository_path(owner.username, repo.slug)
       expect(response).to redirect_to(login_path(back_to: "/#{owner.username}/#{repo.slug}/edit"))
@@ -774,7 +778,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH update" do
+  describe "PATCH update", mutant_expression: "RepositoriesController#update" do
     let(:update_params) { { repository: { title: "Renamed", description: "new", share_type: "public" } } }
 
     it "sends a guest to login and changes nothing" do
@@ -1004,7 +1008,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE destroy" do
+  describe "DELETE destroy", mutant_expression: "RepositoriesController#destroy" do
     it "sends a guest to login and keeps the repository" do
       expect { delete repository_path(owner.username, repo.slug) }.not_to change(Repository.unscoped, :count)
     end
@@ -1099,7 +1103,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST add_like" do
+  describe "POST add_like", mutant_expression: "RepositoriesController#add_like" do
     it "sends a guest to login" do
       expect { post add_like_repository_path(owner.username, repo.slug) }.not_to change(Like, :count)
       expect(response).to have_http_status(:found)

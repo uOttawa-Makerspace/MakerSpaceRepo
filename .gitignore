@@ -76,3 +76,6 @@ node_modules
 # Release notes written by CI for the image (never tracked)
 /CHANGELOG.md
 /release-notes.md
+
+# mutant result cache
+/.mutant
