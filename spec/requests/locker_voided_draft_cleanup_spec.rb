@@ -5,7 +5,8 @@ require "rails_helper"
 # When a rental starts a new term, last term's open checkout is voided and its Shopify draft is queued for removal:
 # the request tries once, and the hourly cleanup tries again until Shopify settles it. Shopify is stubbed
 # (FakeShopifyAdmin).
-RSpec.describe "Locker voided draft cleanup", type: :request do
+RSpec.describe "Locker voided draft cleanup", type: :request,
+  mutant_expression: ["LockerRentalsController*", "LockerVoidedDraftCleanupJob*"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:staff) { create(:user, :staff) }

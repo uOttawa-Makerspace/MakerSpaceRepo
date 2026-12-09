@@ -5,7 +5,7 @@ require "rails_helper"
 # Pins every path of POST /locker_rentals as it behaves now: staff and member, free (assigned active) and paid
 # (sent to checkout), a request that already waits, a locker that is taken, an unknown renter and a failed
 # validation. Each example checks the stored rental, the mail delivered, the flash and where the response goes.
-RSpec.describe "LockerRentals create paths", type: :request do
+RSpec.describe "LockerRentals create paths", type: :request, mutant_expression: "LockerRentalsController*" do
   include ApplicationHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -41,7 +41,7 @@ RSpec.describe "LockerRentals create paths", type: :request do
     allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new).and_raise("no Shopify call is expected on create")
   end
 
-  context "as staff" do
+  context "as staff", mutant_expression: "LockerRentalsController#create" do
     before { log_in!(staff) }
 
     it "assigns active (free): decided by staff, ends this semester, mails the renter, says assigned, goes back" do
@@ -120,7 +120,7 @@ RSpec.describe "LockerRentals create paths", type: :request do
     end
   end
 
-  context "as a member" do
+  context "as a member", mutant_expression: "LockerRentalsController#create" do
     before { log_in!(member) }
 
     it "files a reviewing request for themself, ignoring staff fields, and mails staff" do
