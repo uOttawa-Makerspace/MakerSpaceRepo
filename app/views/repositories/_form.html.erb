@@ -114,7 +114,7 @@
         <%= f.label :categories, t('repository.cat') , class: 'form-label' %>
         <%= f.select :categories, options_for_select(
             CategoryOption.show_options.collect(&:name),
-            selected: @repository.categories.collect(&:name)),
+            selected: submitted_names(:categories) || @repository.categories.collect(&:name)),
          { include_blank: t('repository.sel_cat') },
          { multiple: true, class: 'form-control form-select', aria: { label: t('repository.cat') } }
         %>
@@ -123,9 +123,10 @@
 
     <div class="mb-3">
         <%= f.label :equipments, t('repository.equip') , class: 'form-label' %>
+        <% chosen_equipments = submitted_names(:equipments) || @repository.equipments.pluck(:name) %>
         <%= f.select :equipments, options_for_select(
-            (EquipmentOption.show_options.collect(&:name) + @repository.equipments.pluck(:name)).uniq,
-            selected: @repository.equipments.pluck(:name)),
+            (EquipmentOption.show_options.collect(&:name) + chosen_equipments).uniq,
+            selected: chosen_equipments),
          { include_blank: t('repository.sel_cat') },
          { multiple: true, class: 'form-control form-select', aria: { label: t('repository.equip') } }
          %>
@@ -152,7 +153,9 @@
 
     <div class="mb-3">
         <%= label_tag(:owner_select, t('repository.new_owner') , class: 'form-label') %>
-        <%= select_tag(:owner, '', prompt: t('repository.search_user'), class: 'owner_select form-control', id: 'owner_select', aria: { label: t('repository.new_owner') }, multiple: true, autocomplete: false) %>
+        <%# A refused create shows again the other owners it named. %>
+        <% chosen_owners = @repository.new_record? ? @repository.users.to_a - [current_user] : [] %>
+        <%= select_tag(:owner, options_from_collection_for_select(chosen_owners, :id, :username, chosen_owners.map(&:id)), prompt: t('repository.search_user'), class: 'owner_select form-control', id: 'owner_select', aria: { label: t('repository.new_owner') }, multiple: true, autocomplete: false) %>
     </div>
 
     <div class="mb-3">

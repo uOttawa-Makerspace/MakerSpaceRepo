@@ -289,6 +289,7 @@ fr:
       programs_not_updated: "Les programmes n'ont pas été modifiés."
       staff_only: "Vous ne pouvez pas accéder à cette zone."
     repositories:
+      not_created: "Le projet n'a pas été créé."
       not_updated: "Le projet n'a pas été modifié."
       proposal_not_linked: "Le projet n'a pas été lié à la proposition de projet."
       member_not_added: "L'utilisateur n'a pas été ajouté au dépôt."

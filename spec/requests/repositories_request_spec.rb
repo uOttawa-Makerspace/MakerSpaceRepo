@@ -481,6 +481,43 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(stranger.reload.reputation).to eq(0)
     end
 
+    it "shows a message naming the refused field when a create is refused" do
+      content_login!(stranger)
+      post repositories_path(stranger.username), params: valid_params(title: "")
+      expect(response).to have_http_status(:unprocessable_content)
+      alert = Nokogiri::HTML(response.body).at_css("#flash .alert-danger")
+      expect(alert&.text&.squish).to eq("The project was not created. Title Project title is required.")
+    end
+
+    it "shows the message in French to a user who chose French" do
+      stranger.update!(locale: "fr")
+      content_login!(stranger)
+      post repositories_path(stranger.username), params: valid_params(title: "")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to start_with("Le projet n'a pas été créé.")
+    end
+
+    it "keeps what the user entered in the form when a create is refused" do
+      create(:repository, owner: stranger, title: "Dup", users: [stranger])
+      CategoryOption.create!(name: "Robotics")
+      teammate = create(:user, :regular_user)
+      content_login!(stranger)
+      post repositories_path(stranger.username),
+           params: valid_params(title: "Dup", description: "<div>My notes</div>", youtube_link: "https://youtu.be/x",
+                                categories: ["", "Robotics"], equipments: ["", "Laser Cutter"])
+             .merge(owner: [teammate.id])
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("#repository_title")["value"]).to eq("Dup")
+      expect(page.at_css("input[name='repository[description]']")["value"]).to eq("<div>My notes</div>")
+      expect(page.at_css("#repository_youtube_link")["value"]).to eq("https://youtu.be/x")
+      expect(page.at_css("#repository_share_type_public")["checked"]).to eq("checked")
+      expect(page.css("#repository_categories option[selected]").map(&:text)).to eq(["Robotics"])
+      expect(page.css("#repository_equipments option[selected]").map(&:text)).to eq(["Laser Cutter"])
+      expect(page.css("#owner_select option[selected]").map { [it["value"], it.text] })
+        .to eq([[teammate.id.to_s, teammate.username]])
+    end
+
     it "adds extra owners from params[:owner] when they exist (silently skips unknown ids)" do
       content_login!(stranger)
       post repositories_path(owner.username),

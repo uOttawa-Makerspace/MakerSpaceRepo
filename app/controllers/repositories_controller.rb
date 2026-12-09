@@ -144,6 +144,7 @@ class RepositoriesController < SessionsController
     else
       @project_proposals =
         ProjectProposal.approved.order(title: :asc).pluck(:title, :id)
+      flash.now[:alert] = validation_message(@repository, "errors.repositories.not_created")
       render "new", status: :unprocessable_content
     end
   end
@@ -475,6 +476,14 @@ class RepositoriesController < SessionsController
       {}
     end
   end
+
+  # The names a refused form sent for a multiple select, so the form shown again keeps them; nil when the
+  # request did not send the field (a first visit to the form).
+  def submitted_names(field)
+    names = params.dig(:repository, field)
+    Array(names).compact_blank unless names.nil?
+  end
+  helper_method :submitted_names
 
   # Other members named on the new repository form; unknown ids are skipped.
   def extra_owners
