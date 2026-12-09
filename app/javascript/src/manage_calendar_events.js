@@ -149,7 +149,8 @@ onPageLoad("#eventModal", () => {
       rankedStaff = ranked;
       document.getElementById("staff_load_error").classList.add("d-none");
       redrawStaff();
-      staffSelect.dataset.ranked = "true"; // the list shows the latest answer
+      // the list shows the latest answer; the value names what it was asked
+      staffSelect.dataset.ranked = query.toString();
     } catch (error) {
       console.error(error);
       if (ranking !== rankings) return;
