@@ -9,12 +9,16 @@ RSpec.describe "Public repository pages in English and French",
   type: :request,
   mutant_expression: "RepositoriesController*" do
   let(:owner) { create(:user, :regular_user) }
-  let!(:repo) { create(:repository, :create_equipement_and_categories, owner: owner, users: [owner], title: "Laser Lamp", license: "Creative Commons - Attribution") }
+  # fixed text: a random description or comment could itself contain an English word the French page must not show
+  let!(:repo) do
+    create(:repository, :create_equipement_and_categories, owner: owner, users: [owner], title: "Laser Lamp",
+                                                           license: "Creative Commons - Attribution", description: "A desk lamp cut from plywood")
+  end
   let!(:repo_file) do
     RepoFile.create!(repository_id: repo.id, file: Rack::Test::UploadedFile.new(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf"))
   end
   let!(:wearable) { Category.create!(name: "Wearable", repository_id: repo.id) }
-  let!(:comment) { create(:comment, repository: repo, created_at: 3.hours.ago) }
+  let!(:comment) { create(:comment, repository: repo, content: "Nice lamp", created_at: 3.hours.ago) }
 
   def page_text
     Nokogiri::HTML(response.body).at_css("body").text.gsub(/[[:space:]]+/, " ")
