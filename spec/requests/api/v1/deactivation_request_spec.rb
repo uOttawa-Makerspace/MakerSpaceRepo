@@ -2,7 +2,9 @@
 
 require "rails_helper"
 
-RSpec.describe "/api/v1 refresh tokens and deactivation", type: :request do
+RSpec.describe "/api/v1 refresh tokens and deactivation",
+  type: :request,
+  mutant_expression: "Api::V1::SessionsController*" do
   let(:user) { create(:user) }
   let(:headers) { { "CONTENT_TYPE" => "application/json" } }
 
