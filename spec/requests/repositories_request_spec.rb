@@ -1334,11 +1334,23 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(repo.reload.users).to contain_exactly(owner, newbie)
     end
 
+    it "remove_member tells the last member in French to use the Delete button on the repository page" do
+      content_login!(owner)
+      patch remove_member_repositories_path(owner.username, locale: "fr"),
+            params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
+      expect(flash[:alert]).to eq(
+        "Vous ne pouvez pas retirer la dernière personne de ce dépôt. Veuillez utiliser le bouton Supprimer de la page du dépôt si vous voulez supprimer ce dépôt."
+      )
+      expect(repo.reload.users).to contain_exactly(owner)
+    end
+
     it "remove_member protects the last member and the owner, and reports unknown users" do
       content_login!(owner)
       patch remove_member_repositories_path(owner.username),
             params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
-      expect(flash[:alert]).to start_with("You cannot remove the last person")
+      expect(flash[:alert]).to eq(
+        "You cannot remove the last person in this repository. Please use the Delete button on the repository page if you want to delete this repository."
+      )
       repo.users << newbie
       patch remove_member_repositories_path(owner.username),
             params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
