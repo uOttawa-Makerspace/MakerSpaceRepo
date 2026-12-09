@@ -353,7 +353,10 @@ describe("staff options", () => {
     expect($("staff_select").dataset.ranked).toBeUndefined();
     answerLater(answer(ranking));
     await settle();
-    expect($("staff_select").dataset.ranked).toBe("true");
+    const asked = new URLSearchParams($("staff_select").dataset.ranked);
+    // Toronto is four hours behind UTC on that date
+    expect(asked.get("start")).toBe("2027-03-17T14:00:00.000Z");
+    expect(asked.get("end")).toBe("2027-03-17T15:00:00.000Z");
   });
 });
 
