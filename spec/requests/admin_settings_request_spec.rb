@@ -6,7 +6,7 @@ require "rails_helper"
 # a guest goes to the login page, anyone else who is not an admin is redirected to "/" with NO flash). Every action
 # is a mutation of a lookup table (category/area/equipment options, courses,
 # card readers, canned job-order messages, featured repositories).
-RSpec.describe "Admin settings", type: :request do
+RSpec.describe "Admin settings", type: :request, mutant_expression: "Admin::SettingsController*" do
   let(:all_calls) do
     {
       index: -> { get admin_settings_path },

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # POST /admin/uni_programs/import_programs: upload of the programs csv.
-RSpec.describe "Admin uni programs import", type: :request do
+RSpec.describe "Admin uni programs import", type: :request, mutant_expression: "Admin::UniProgramsController*" do
   include SpacesSpecHelpers
 
   let(:header) { "program,level,faculty,department" }
@@ -17,7 +17,7 @@ RSpec.describe "Admin uni programs import", type: :request do
 
   def programs = UniProgram.order(:program).map { |p| [p.program, p.level, p.faculty, p.department] }
 
-  context "as an admin" do
+  context "as an admin", mutant_expression: "Admin::UniProgramsController#import_programs" do
     before do
       sign_in_as(:admin)
       create(:uni_program, program: "Computer Science", level: "Bachelor's", faculty: "Engineering", department: "Non-Engineering")
@@ -175,7 +175,7 @@ RSpec.describe "Admin uni programs import", type: :request do
     end
   end
 
-  describe "retired programs on the index" do
+  describe "retired programs on the index", mutant_expression: "Admin::UniProgramsController#index" do
     before do
       sign_in_as(:admin)
       create(:uni_program, program: "Current Program", faculty: "Engineering")

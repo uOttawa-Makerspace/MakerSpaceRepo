@@ -5,7 +5,7 @@ require "rails_helper"
 # Admin::TeamsController (teams + memberships). Guests go to the login page, other non-admins to "/".
 # Note: there is no destroy route/action for teams.
 
-RSpec.describe "Admin teams", type: :request do
+RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsController*" do
   include SpacesSpecHelpers
 
   let!(:captain) { create(:user, :staff) }
@@ -64,7 +64,7 @@ RSpec.describe "Admin teams", type: :request do
       expect(flash[:alert]).to eq("Could not find team")
     end
 
-    describe "create" do
+    describe "create", mutant_expression: "Admin::TeamsController#create" do
       it "creates the team and makes the chosen user its captain" do
         expect { post admin_teams_path, params: { team: { name: "Beta" }, captain: member.id } }
           .to change(Team, :count).by(1).and change(TeamMembership, :count).by(1)
@@ -86,7 +86,7 @@ RSpec.describe "Admin teams", type: :request do
       end
     end
 
-    describe "update" do
+    describe "update", mutant_expression: "Admin::TeamsController#update" do
       it "renames and hands the captaincy over, demoting the old captain to lead" do
         TeamMembership.create!(team: team, user: member, role: :regular_member)
         patch admin_team_path(team), params: { team: { name: "Alpha2" }, captain: member.id }
@@ -129,7 +129,13 @@ RSpec.describe "Admin teams", type: :request do
       end
     end
 
-    describe "members" do
+    describe "members",
+      mutant_expression: [
+        "Admin::TeamsController#add_member",
+        "Admin::TeamsController#promote_member",
+        "Admin::TeamsController#demote_member",
+        "Admin::TeamsController#remove_member",
+      ] do
       it "adds a member with the given role" do
         patch add_member_admin_team_path(team, member_id: member.id), params: { role: "lead" }
         expect(response).to redirect_to(admin_team_path(team.id))

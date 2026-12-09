@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Admin::DropOffLocationsController. Guests go to the login page, other non-admins to "/".
 
-RSpec.describe "Admin drop-off locations", type: :request do
+RSpec.describe "Admin drop-off locations", type: :request, mutant_expression: "Admin::DropOffLocationsController*" do
   include SpacesSpecHelpers
 
   let!(:location) { create(:drop_off_location, name: "Dock") }

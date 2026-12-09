@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The public data the Design Day app reads. Reading never creates the design day row; saving does.
-RSpec.describe "GET /admin/design_day/data", type: :request do
+RSpec.describe "GET /admin/design_day/data", type: :request, mutant_expression: "Admin::DesignDaysController*" do
   after { DesignDay.unscoped.find_each(&:destroy) }
 
   it "answers the blank default without creating a row when none exists" do

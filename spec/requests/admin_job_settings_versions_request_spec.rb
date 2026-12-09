@@ -6,7 +6,13 @@ require "rails_helper"
 # "<name> (copy <unix time>)", and the edit is saved as a new row. Tasks, task options and quotes keep pointing at the
 # old row, so an order made before the edit keeps the prices it was made with. Editing a service group changes the
 # group itself. Deleting any of these rows only marks it deleted.
-RSpec.describe "Admin job settings versions", type: :request do
+RSpec.describe "Admin job settings versions",
+  type: :request,
+  mutant_expression: [
+    "Admin::JobServicesController*",
+    "Admin::JobOptionsController*",
+    "Admin::JobServiceGroupsController*",
+  ] do
   let(:job_type) { create(:job_type) }
   let(:group) { create(:job_service_group, job_type: job_type, name: "PLA") }
   let(:order) { create(:job_order) }
@@ -18,7 +24,11 @@ RSpec.describe "Admin job settings versions", type: :request do
     travel_to(now)
   end
 
-  describe "editing a service" do
+  describe "editing a service",
+    mutant_expression: [
+      "Admin::JobServicesController#update",
+      "Admin::JobServicesController#destroy",
+    ] do
     let!(:service) { create(:job_service, job_service_group: group, name: "PLA white", internal_price: 10, external_price: 15) }
 
     before { task.update_columns(job_service_id: service.id) }
@@ -43,7 +53,11 @@ RSpec.describe "Admin job settings versions", type: :request do
     end
   end
 
-  describe "editing an option" do
+  describe "editing an option",
+    mutant_expression: [
+      "Admin::JobOptionsController#update",
+      "Admin::JobOptionsController#destroy",
+    ] do
     let!(:option) { create(:job_option, name: "Expedited", fee: 5, job_types: [job_type]) }
     let!(:task_option) { task.job_task_options.create!(job_option: option) }
 
@@ -73,7 +87,11 @@ RSpec.describe "Admin job settings versions", type: :request do
     end
   end
 
-  describe "editing a service group" do
+  describe "editing a service group",
+    mutant_expression: [
+      "Admin::JobServiceGroupsController#update",
+      "Admin::JobServiceGroupsController#destroy",
+    ] do
     it "changes the group in place when it has no services" do
       group
       expect do
@@ -108,7 +126,7 @@ RSpec.describe "Admin job settings versions", type: :request do
       expect(group.reload).to have_attributes(name: "PLA", is_deleted: false)
     end
 
-    describe "moving a group to another job type" do
+    describe "moving a group to another job type", mutant_expression: "Admin::JobServiceGroupsController#update" do
       let(:other_type) { create(:job_type) }
       let!(:service) { create(:job_service, job_service_group: group, name: "PLA white") }
 

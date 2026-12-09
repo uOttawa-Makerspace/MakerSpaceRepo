@@ -21,7 +21,7 @@ require "rails_helper"
 # #generate_spreadsheet (xlsx) supports only 8 of them (no popular_hours, no
 # frequent_visitors).
 
-RSpec.describe "Admin report generator", type: :request do
+RSpec.describe "Admin report generator", type: :request, mutant_expression: "Admin::ReportGeneratorController*" do
   include Chunk18Helpers
 
   REPORT_TYPES = %w[
@@ -76,7 +76,7 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "GET index" do
+  describe "GET index", mutant_expression: "Admin::ReportGeneratorController#index" do
     before { c18_sign_in(:admin) }
 
     it "renders the form with all ten report types and no report when no type is chosen" do
@@ -284,7 +284,7 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "faculty charts on the report page" do
+  describe "faculty charts on the report page", mutant_expression: "Admin::ReportGeneratorController#index" do
     before do
       c18_sign_in(:admin)
       vera = create(:user, :student, faculty: "Arts", created_at: march_10)
@@ -310,7 +310,7 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "identity charts on the report page" do
+  describe "identity charts on the report page", mutant_expression: "Admin::ReportGeneratorController#index" do
     before do
       c18_sign_in(:admin)
       missing = create(:user, :student, created_at: march_10)
@@ -340,7 +340,7 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "POST generate" do
+  describe "POST generate", mutant_expression: "Admin::ReportGeneratorController#generate" do
     before { c18_sign_in(:admin) }
 
     def redirect_query
@@ -468,7 +468,7 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "GET generate_spreadsheet" do
+  describe "GET generate_spreadsheet", mutant_expression: "Admin::ReportGeneratorController#generate_spreadsheet" do
     before { c18_sign_in(:admin) }
 
     def fetch_xlsx(type, params = {})

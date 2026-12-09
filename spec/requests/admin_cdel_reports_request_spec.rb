@@ -8,7 +8,7 @@ require "rails_helper"
 # Gate: AdminAreaController (before_action :current_user, :ensure_admin). Guests
 # get current_user = User.new and are bounced like regular users and staff. The
 # dumps contain PII (name, email, student id) and are admin-only.
-RSpec.describe "Admin CDEL reports", type: :request do
+RSpec.describe "Admin CDEL reports", type: :request, mutant_expression: "Admin::CdelReportsController*" do
   include Chunk18Helpers
 
   let(:march_10) { Time.utc(2026, 3, 10, 15, 0, 0) }
@@ -52,7 +52,7 @@ RSpec.describe "Admin CDEL reports", type: :request do
     end
   end
 
-  describe "GET generate (admin)" do
+  describe "GET generate (admin)", mutant_expression: "Admin::CdelReportsController#generate" do
     before { c18_sign_in(:admin) }
 
     it "visitors: CSV attachment CEED_visitors_dump-<start>-<end>.csv with user, space and sign in/out columns" do

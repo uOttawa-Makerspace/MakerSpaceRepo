@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Admin::TimePeriodsController. Guests go to the login page, other non-admins to "/".
 
-RSpec.describe "Admin time periods", type: :request do
+RSpec.describe "Admin time periods", type: :request, mutant_expression: "Admin::TimePeriodsController*" do
   include SpacesSpecHelpers
 
   let!(:period) { TimePeriod.create!(name: "Fall", start_date: Date.new(2027, 9, 1), end_date: Date.new(2027, 12, 20)) }

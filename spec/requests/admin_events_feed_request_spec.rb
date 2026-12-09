@@ -5,7 +5,7 @@ require "rails_helper"
 # The admin calendar's event feed (GET json) and the publish action, pinned as whole responses: the feed's JSON
 # is compared character for character (key order, number format and all), and publish by what it saved, what it
 # left alone, the messages it answered with and the Google pushes it queued.
-RSpec.describe "Admin events feed and publish", type: :request do
+RSpec.describe "Admin events feed and publish", type: :request, mutant_expression: "Admin::EventsController*" do
   let(:zone) { ActiveSupport::TimeZone["America/Toronto"] }
   let(:space) { create(:space) }
   let(:admin) { create(:user, :admin, booking_approval: true) }
@@ -21,7 +21,7 @@ RSpec.describe "Admin events feed and publish", type: :request do
 
   def pushed_ids = push_jobs.map { |job| job[:args].first }
 
-  describe "GET json" do
+  describe "GET json", mutant_expression: "Admin::EventsController#json" do
     let(:alice) { create(:user, :staff, name: "Alice Shift") }
     let(:bruno) { create(:user, :staff, name: "Bruno Shift") }
     let(:cara) { create(:user, :staff, name: "Cara Train") }
@@ -232,7 +232,7 @@ RSpec.describe "Admin events feed and publish", type: :request do
     expect(row.dig("extendedProps", "background")).to eq("linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);")
   end
 
-  describe "PATCH publish for the shown range" do
+  describe "PATCH publish for the shown range", mutant_expression: "Admin::EventsController#publish" do
     let(:referer) { "http://www.example.com/admin/calendar?space=#{space.id}" }
     let(:range) { { space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02" } }
 
@@ -314,7 +314,7 @@ RSpec.describe "Admin events feed and publish", type: :request do
     end
   end
 
-  describe "PATCH publish for one event" do
+  describe "PATCH publish for one event", mutant_expression: "Admin::EventsController#publish" do
     it "publishes it, records the editor, pushes it and answers the dialog with a stream" do
       event = create(:event, :draft, space: space)
       log_in!(admin)
