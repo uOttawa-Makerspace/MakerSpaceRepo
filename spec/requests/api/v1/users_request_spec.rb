@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/users.md
-RSpec.describe "/api/v1/users", type: :request do
+RSpec.describe "/api/v1/users", type: :request, mutant_expression: "Api::V1::UsersController*" do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
@@ -21,7 +21,7 @@ RSpec.describe "/api/v1/users", type: :request do
 
   PROFILE_USER_KEYS = %w[id username name email faculty program year_of_study identity role avatar_url rfid].freeze
 
-  describe "GET /api/v1/users/:username" do
+  describe "GET /api/v1/users/:username", mutant_expression: "Api::V1::UsersController#show" do
     let!(:training) { create(:training) }
 
     it "401s without a token" do
@@ -187,7 +187,7 @@ RSpec.describe "/api/v1/users", type: :request do
     end
   end
 
-  describe "GET /api/v1/users?query=" do
+  describe "GET /api/v1/users?query=", mutant_expression: "Api::V1::UsersController#index" do
     it "401s without a token and 403s a regular user" do
       api_get "/api/v1/users", params: { query: "ab" }
       expect(response).to have_http_status(:unauthorized)
@@ -278,7 +278,7 @@ RSpec.describe "/api/v1/users", type: :request do
     end
   end
 
-  describe "PATCH /api/v1/users/:id/role" do
+  describe "PATCH /api/v1/users/:id/role", mutant_expression: "Api::V1::UsersController#role" do
     it "401s without a token" do
       api_send :patch, "/api/v1/users/#{target.id}/role", { role: "staff" }
       expect(response).to have_http_status(:unauthorized)
@@ -367,7 +367,7 @@ RSpec.describe "/api/v1/users", type: :request do
     end
   end
 
-  describe "PUT /api/v1/users/:id/programs" do
+  describe "PUT /api/v1/users/:id/programs", mutant_expression: "Api::V1::UsersController#programs" do
     it "401s without a token and 403s a regular user, even for themself" do
       api_send :put, "/api/v1/users/#{target.id}/programs", { development: true, volunteer: true }
       expect(response).to have_http_status(:unauthorized)

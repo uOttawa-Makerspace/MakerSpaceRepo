@@ -3,7 +3,13 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/training_sessions.md
-RSpec.describe "/api/v1 training sessions", type: :request do
+RSpec.describe "/api/v1 training sessions",
+  type: :request,
+  mutant_expression: [
+    "Api::V1::TrainingSessionsController*",
+    "Api::V1::TrainingSessionOptionsController*",
+    "Api::V1::TrainingSessionCertificationsController*",
+  ] do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:space) { create(:space, name: "Alpha Lab") }
   let(:training) { create(:training, spaces: [space]) }
@@ -24,7 +30,7 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     post(path, params: payload.to_json, headers: json_headers.merge(as ? auth(as) : {}).merge(headers))
   end
 
-  describe "GET /api/v1/training_sessions" do
+  describe "GET /api/v1/training_sessions", mutant_expression: "Api::V1::TrainingSessionsController#index" do
     let!(:mine) { create(:training_session, user: staff, training: training, space: space, level: "Beginner", course: "Intro") }
 
     it "401s a guest and 403s a regular user" do
@@ -71,7 +77,8 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     end
   end
 
-  describe "GET /api/v1/training_session_options" do
+  describe "GET /api/v1/training_session_options",
+    mutant_expression: "Api::V1::TrainingSessionOptionsController#show" do
     it "401s a guest and 403s a regular user" do
       api_get "/api/v1/training_session_options?space_id=#{space.id}"
       expect(response).to have_http_status(:unauthorized)
@@ -132,7 +139,7 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     end
   end
 
-  describe "POST /api/v1/training_sessions" do
+  describe "POST /api/v1/training_sessions", mutant_expression: "Api::V1::TrainingSessionsController#create" do
     let(:payload) do
       { space_id: space.id, training_id: training.id, level: "Intermediate", course: "no course",
         user_ids: [student.id.to_s, second.id] }
@@ -321,7 +328,8 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     end
   end
 
-  describe "POST /api/v1/training_sessions/:id/certifications" do
+  describe "POST /api/v1/training_sessions/:id/certifications",
+    mutant_expression: "Api::V1::TrainingSessionCertificationsController#create" do
     let!(:record) { create(:training_session, user: staff, training: training, space: space, level: "Intermediate") }
     let(:path) { "/api/v1/training_sessions/#{record.id}/certifications" }
 

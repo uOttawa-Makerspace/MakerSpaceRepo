@@ -5,7 +5,14 @@ require "rails_helper"
 # A calendar dialog is a Turbo form: it asks for a Turbo Stream. A save gets the flash plus the signal that closes the
 # dialog and fetches the calendar again; a refusal gets the alert inside the dialog, which stays open. Any other
 # request is redirected as before.
-RSpec.describe "Calendar dialog answers", type: :request do
+RSpec.describe "Calendar dialog answers",
+  type: :request,
+  mutant_expression: [
+    "Admin::EventsController*",
+    "Admin::Events::PublicationsController*",
+    "Admin::CalendarController*",
+    "Staff::UnavailabilitiesController*",
+  ] do
   include SpacesSpecHelpers
 
   let(:space) { create(:space) }

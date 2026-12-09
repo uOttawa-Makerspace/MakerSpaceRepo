@@ -8,7 +8,7 @@ require "rails_helper"
 # delete flows under admin auth. Non-admin POST/PATCH/DELETE
 # activities are redirects to / by AdminAreaController#ensure_admin.
 
-RSpec.describe "Admin events contract", type: :request do
+RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admin::EventsController*" do
   let(:space) { create(:space) }
   let(:admin) { create(:user, :admin, booking_approval: true) }
 
@@ -69,7 +69,7 @@ RSpec.describe "Admin events contract", type: :request do
     expect(entry["allDay"]).to be(false)
   end
 
-  describe "json for the range the calendar shows (?start&end)" do
+  describe "json for the range the calendar shows (?start&end)", mutant_expression: "Admin::EventsController#json" do
     let(:zone) { RecurrenceRule::ZONE }
 
     def event!(title, starts, ends, rule = nil)

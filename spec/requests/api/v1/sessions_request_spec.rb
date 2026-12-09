@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "/api/v1/session", type: :request do
+RSpec.describe "/api/v1/session", type: :request, mutant_expression: "Api::V1::SessionsController*" do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:password) { "asa32A353#" }
@@ -23,7 +23,7 @@ RSpec.describe "/api/v1/session", type: :request do
 
   def bearer(token) = { "Authorization" => "Bearer #{token}" }
 
-  describe "POST /api/v1/session" do
+  describe "POST /api/v1/session", mutant_expression: "Api::V1::SessionsController#create" do
     it "201s with a token pair and the allowlisted user" do
       freeze_time do
         login
@@ -174,7 +174,7 @@ RSpec.describe "/api/v1/session", type: :request do
     end
   end
 
-  describe "GET /api/v1/session" do
+  describe "GET /api/v1/session", mutant_expression: "Api::V1::SessionsController#show" do
     let(:access) { ApiAccessToken.issue(user).first }
 
     it "returns the user for a valid access token and issues nothing" do
@@ -214,7 +214,7 @@ RSpec.describe "/api/v1/session", type: :request do
     end
   end
 
-  describe "POST /api/v1/session/refresh" do
+  describe "POST /api/v1/session/refresh", mutant_expression: "Api::V1::SessionsController#refresh" do
     before { login }
 
     let(:first_refresh) { body["refresh_token"] }
@@ -298,7 +298,7 @@ RSpec.describe "/api/v1/session", type: :request do
     end
   end
 
-  describe "DELETE /api/v1/session" do
+  describe "DELETE /api/v1/session", mutant_expression: "Api::V1::SessionsController#destroy" do
     before { login }
 
     it "revokes the family (body token), 204, and is idempotent" do

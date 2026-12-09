@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/shifts.md
-RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request do
+RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request, mutant_expression: "Api::V1::ShiftsController*" do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }

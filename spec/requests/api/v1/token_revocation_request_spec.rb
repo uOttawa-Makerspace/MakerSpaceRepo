@@ -4,7 +4,9 @@ require "rails_helper"
 
 # A token_version bump must end /api/v1 access: the access JWT through `ver`, the
 # refresh tokens by explicit revocation (and their own token_version check).
-RSpec.describe "/api/v1 token revocation on token_version bumps", type: :request do
+RSpec.describe "/api/v1 token revocation on token_version bumps",
+  type: :request,
+  mutant_expression: "Api::V1::SessionsController*" do
   let(:password) { "asa32A353#" }
   let(:user) { create(:user) }
   let(:json_headers) { { "CONTENT_TYPE" => "application/json" } }
@@ -78,7 +80,7 @@ RSpec.describe "/api/v1 token revocation on token_version bumps", type: :request
     expect(response).to have_http_status(:unauthorized)
   end
 
-  describe "User#bump_token_version!" do
+  describe "User#bump_token_version!", mutant_expression: "User#bump_token_version!" do
     it "increments in SQL (a stale instance cannot lower or repeat a version), revokes tokens, closes cables" do
       stale = User.find(user.id)
       User.where(id: user.id).update_all("token_version = token_version + 5")

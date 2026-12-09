@@ -5,7 +5,13 @@ require "rails_helper"
 # The exam pages and the admin question bank read their wording from config/locales/exams.yml:
 # the same page under ?locale=fr is in French, while questions and answers are shown as the
 # admin wrote them. Text is compared with whitespace collapsed, as a browser shows it.
-RSpec.describe "Exam pages in French", type: :request do
+RSpec.describe "Exam pages in French",
+  type: :request,
+  mutant_expression: [
+    "ExamsController*",
+    "ExamResponsesController*",
+    "QuestionsController*",
+  ] do
   include ActiveJob::TestHelper
 
   around { |example| travel_to(Time.zone.local(2026, 3, 4, 15, 7, 0)) { example.run } }

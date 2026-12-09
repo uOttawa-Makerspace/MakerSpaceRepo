@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/contact_infos.md
-RSpec.describe "GET /api/v1/contact_infos", type: :request do
+RSpec.describe "GET /api/v1/contact_infos", type: :request, mutant_expression: "Api::V1::ContactInfosController*" do
   def body = response.parsed_body
 
   let!(:zeta) { create(:contact_info, name: "Zeta Desk", email: "z@example.com", address: "1 Zeta St", phone_number: "613-555-0100", show_hours: true) }

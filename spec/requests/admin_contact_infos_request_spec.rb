@@ -5,7 +5,9 @@ require "rails_helper"
 # Characterization spec for Admin::ContactInfosController (chunk 9 "Identity"):
 # admin-only CRUD, with the odd name-from-space_id behavior on create.
 
-RSpec.describe "Admin::ContactInfos (HTTP contract)", type: :request do
+RSpec.describe "Admin::ContactInfos (HTTP contract)",
+  type: :request,
+  mutant_expression: "Admin::ContactInfosController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }

@@ -5,7 +5,7 @@ require "rails_helper"
 # An error flash set before a redirect is shown on the page the redirect lands
 # on, through the shared layouts/flash partial, with the same danger styling,
 # alert role and close button as an alert, and is not shown again afterwards.
-RSpec.describe "Error flash messages", type: :request do
+RSpec.describe "Error flash messages", type: :request, mutant_expression: "ProficientProjectsController*" do
   include ContentSpecHelpers
 
   let(:not_found) { "That project submission was not found. It may have been removed." }

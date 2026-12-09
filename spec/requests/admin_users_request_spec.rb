@@ -11,7 +11,7 @@ require "rails_helper"
 # a guest to the login page and any other non-admin to "/" with no flash; there are no
 # per-action staff exceptions. Impersonation does not exist in this app.
 
-RSpec.describe "Admin::Users (HTTP contract)", type: :request do
+RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
@@ -397,7 +397,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/:id (update)" do
+  describe "PATCH /admin/users/:id (update)", mutant_expression: "Admin::UsersController#update" do
     before { login!(admin) }
 
     it "updates the permitted profile fields; role and email are not set here" do
@@ -483,7 +483,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/:id/change_email" do
+  describe "PATCH /admin/users/:id/change_email", mutant_expression: "Admin::UsersController#change_email" do
     before do
       login!(admin)
       ActionMailer::Base.deliveries.clear
@@ -534,7 +534,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/set_role" do
+  describe "PATCH /admin/users/set_role", mutant_expression: "Admin::UsersController#set_role" do
     before { login!(admin) }
 
     it "changes roles for several users, redirecting back (html)" do
@@ -663,7 +663,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /admin/users/delete_user (soft delete)" do
+  describe "DELETE /admin/users/delete_user (soft delete)", mutant_expression: "Admin::UsersController#delete_user" do
     before { login!(admin) }
 
     it "refuses an admin who was demoted after the request was authorised" do
@@ -949,7 +949,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/restore_user" do
+  describe "PATCH /admin/users/restore_user", mutant_expression: "Admin::UsersController#restore_user" do
     before { login!(admin) }
 
     it "restores a soft-deleted user and their repositories" do
@@ -1059,7 +1059,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user" do
+  describe "PUT /admin/users/toggle_lock_user", mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     it "locks for 99 years with 5 attempts, then unlocks" do
@@ -1081,7 +1081,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user deciding under the lock" do
+  describe "PUT /admin/users/toggle_lock_user deciding under the lock",
+    mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     it "decides lock vs unlock from the row as it is under the guard, not from the earlier read" do
@@ -1097,7 +1098,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user and token_version" do
+  describe "PUT /admin/users/toggle_lock_user and token_version",
+    mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     it "bumps the target's token_version when locking, not when unlocking" do
@@ -1109,7 +1111,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user on a legacy-invalid user" do
+  describe "PUT /admin/users/toggle_lock_user on a legacy-invalid user",
+    mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     it "locks (token_version bumped, sessions and JWTs dead) and unlocks without validating the row" do
@@ -1143,7 +1146,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user last-admin guard" do
+  describe "PUT /admin/users/toggle_lock_user last-admin guard",
+    mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     # locking cannot remove the last usable admin
@@ -1177,7 +1181,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/rename_user" do
+  describe "PATCH /admin/users/rename_user", mutant_expression: "Admin::UsersController#rename_user" do
     before { login!(admin) }
 
     it "renames" do
@@ -1208,7 +1212,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /admin/users/delete_repository" do
+  describe "DELETE /admin/users/delete_repository", mutant_expression: "Admin::UsersController#delete_repository" do
     before { login!(admin) }
 
     it "hides any repository, keeps its rows, and redirects to root" do
@@ -1248,7 +1252,9 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
   end
 end
 
-RSpec.describe "Admin user changes on a legacy-invalid user", type: :request do
+RSpec.describe "Admin user changes on a legacy-invalid user",
+  type: :request,
+  mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let!(:target) { create(:user, :staff) }
@@ -1299,7 +1305,7 @@ RSpec.describe "Admin user changes on a legacy-invalid user", type: :request do
   end
 end
 
-RSpec.describe "Bulk role change atomicity", type: :request do
+RSpec.describe "Bulk role change atomicity", type: :request, mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
 
@@ -1327,7 +1333,7 @@ RSpec.describe "Bulk role change atomicity", type: :request do
   end
 end
 
-RSpec.describe "Soft delete revokes sessions for good", type: :request do
+RSpec.describe "Soft delete revokes sessions for good", type: :request, mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let!(:target) { create(:user, :regular_user) }

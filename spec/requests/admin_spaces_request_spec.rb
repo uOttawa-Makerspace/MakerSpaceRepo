@@ -7,7 +7,7 @@ require "rails_helper"
 # other non-admin to "/" with no flash. Redirects use redirect_back, so without
 # a Referer they land on root_path.
 
-RSpec.describe "Admin spaces", type: :request do
+RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::SpacesController*" do
   include SpacesSpecHelpers
 
   before { seed_booking_statuses! }
@@ -139,7 +139,7 @@ RSpec.describe "Admin spaces", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    describe "create" do
+    describe "create", mutant_expression: "Admin::SpacesController#create" do
       it "creates a space and redirects back with a notice" do
         expect {
           post admin_spaces_path, params: { space_params: { name: "Beta", max_capacity: 7, keycode: "k1" } }
@@ -213,7 +213,7 @@ RSpec.describe "Admin spaces", type: :request do
         expect(room.reload.name).to eq("Room Z")
       end
 
-      describe "approval toggle" do
+      describe "approval toggle", mutant_expression: "Admin::SpacesController#change_sub_space_approval" do
         it "refuses to switch to automatic without space contact info" do
           put admin_space_change_sub_space_approval_path(space_id: space.id, id: room.id)
           expect(response).to redirect_to(root_path)
@@ -313,7 +313,12 @@ RSpec.describe "Admin spaces", type: :request do
       end
     end
 
-    describe "space attributes" do
+    describe "space attributes",
+      mutant_expression: [
+        "Admin::SpacesController#update_name",
+        "Admin::SpacesController#update_max_capacity",
+        "Admin::SpacesController#update_keycode",
+      ] do
       it "update_name renames and redirects back" do
         post admin_space_update_name_path(space_id: space.id), params: { name: "Gamma" }
         expect(response).to redirect_to(root_path)
@@ -357,7 +362,11 @@ RSpec.describe "Admin spaces", type: :request do
       end
     end
 
-    describe "space managers" do
+    describe "space managers",
+      mutant_expression: [
+        "Admin::SpacesController#add_space_manager",
+        "Admin::SpacesController#remove_space_manager",
+      ] do
       let(:manager) { create(:user, :admin) }
 
       it "adds an admin as manager and redirects to the index" do
@@ -391,7 +400,7 @@ RSpec.describe "Admin spaces", type: :request do
       end
     end
 
-    describe "destroy (two-admin approval)" do
+    describe "destroy (two-admin approval)", mutant_expression: "Admin::SpacesController#destroy" do
       # The route is DELETE /admin/spaces/:space_id/edit but the action reads params[:id].
       def destroy_space(input, id: space.id)
         delete admin_space_destroy_path(space_id: space.id), params: { id: id, admin_input: input }
@@ -453,7 +462,8 @@ RSpec.describe "Admin spaces", type: :request do
       end
     end
 
-    describe "update_staff_needed_calendars" do
+    describe "update_staff_needed_calendars",
+      mutant_expression: "Admin::SpacesController#update_staff_needed_calendars" do
       let(:url) { "https://cal.test/a.ics" }
 
       def save_calendars(space_id: space.id, **extra)

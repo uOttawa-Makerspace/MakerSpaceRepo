@@ -4,7 +4,12 @@ require "rails_helper"
 
 # Every admin action that saves or destroys a published event queues exactly one Google job, after the database
 # work is done. A failed save queues nothing, and Google is never called from the request.
-RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
+RSpec.describe "Admin::EventsController Google Calendar jobs",
+  type: :request,
+  mutant_expression: [
+    "Admin::EventsController*",
+    "Admin::Events::PublicationsController*",
+  ] do
   let(:space) { create(:space) }
   let(:admin) { create(:user, :admin, booking_approval: true) }
   let(:calendar_id) { "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com" }
@@ -37,7 +42,7 @@ RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
     ActiveJob::Base.queue_adapter.enqueued_jobs.select { |job| job[:job] == klass }
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "Admin::EventsController#create" do
     it "queues one push with a Google id already stored, and never inserts into Google from the request" do
       create_events_as_published
       expect { post admin_events_path, params: { event: event_attrs } }.to change(Event, :count).by(1)
@@ -70,7 +75,7 @@ RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
     end
   end
 
-  describe "creating an event end to end" do
+  describe "creating an event end to end", mutant_expression: "Admin::EventsController#create" do
     include ActiveJob::TestHelper
 
     it "inserts the new event into Google exactly once, with the id stored on the row" do
@@ -89,7 +94,7 @@ RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
     end
   end
 
-  describe "PATCH update" do
+  describe "PATCH update", mutant_expression: "Admin::EventsController#update" do
     it "queues one push for a non-recurring update" do
       event = create(:event, space: space, google_event_id: "g1")
       patch admin_event_path(event), params: { event: event_attrs }
@@ -152,7 +157,7 @@ RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
     end
   end
 
-  describe "DELETE delete_with_scope" do
+  describe "DELETE delete_with_scope", mutant_expression: "Admin::EventsController#delete_with_scope" do
     let(:series) do
       create(:event, space: space, recurrence_rule: series_rule, google_event_id: "g1",
                      start_time: Time.utc(2025, 5, 5, 15), end_time: Time.utc(2025, 5, 5, 16))
@@ -213,7 +218,7 @@ RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
     end
   end
 
-  describe "PATCH publish" do
+  describe "PATCH publish", mutant_expression: "Admin::EventsController#publish" do
     it "queues one push when a draft is published" do
       draft = create(:event, :draft, space: space)
       patch publish_admin_events_path, params: { id: draft.id }
@@ -236,7 +241,7 @@ RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
     end
   end
 
-  describe "DELETE publication" do
+  describe "DELETE publication", mutant_expression: "Admin::Events::PublicationsController#destroy" do
     it "makes a published event a draft and queues the removal of its Google copy, once" do
       event = create(:event, space: space, draft: false, google_event_id: "abc123", google_calendar_id: calendar_id)
       delete admin_event_publication_path(event)
@@ -278,7 +283,7 @@ RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
     end
   end
 
-  describe "DELETE delete_drafts" do
+  describe "DELETE delete_drafts", mutant_expression: "Admin::EventsController#delete_drafts" do
     it "queues one removal per destroyed draft that has a Google id", :late_login do
       travel_to(Time.zone.local(2027, 4, 1, 18, 0)) do
         log_in!
@@ -292,7 +297,7 @@ RSpec.describe "Admin::EventsController Google Calendar jobs", type: :request do
     end
   end
 
-  describe "POST copy" do
+  describe "POST copy", mutant_expression: "Admin::EventsController#copy" do
     it "queues nothing: copies are drafts" do
       create(:event, space: space, start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15))
       post copy_admin_events_path, params: { space_id: space.id, source_range: "2027-04-05 to 2027-04-11", target_date: "2027-05-03" }

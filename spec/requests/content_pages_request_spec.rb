@@ -13,7 +13,20 @@ require "rails_helper"
 #   QuickAccessLinksController: check_user (admin only)
 #   SettingsController: signed_in only (any role)
 # Guests get current_user = User.new (never nil).
-RSpec.describe "Content pages (part 2)", type: :request do
+RSpec.describe "Content pages (part 2)",
+  type: :request,
+  mutant_expression: [
+    "AnnouncementsController*",
+    "Admin::AnnouncementsController*",
+    "StaticPagesController*",
+    "FaqsController*",
+    "HelpController*",
+    "GettingStartedController*",
+    "QuickAccessLinksController*",
+    "SettingsController*",
+    "ChangelogController*",
+    "TemplateController*",
+  ] do
   def login_redirect?(path)
     expect(response).to have_http_status(:found)
     expect(CGI.unescape(response.location)).to include("/login?back_to=#{path}")
@@ -373,7 +386,7 @@ RSpec.describe "Content pages (part 2)", type: :request do
       expect(response.body).to include("&lt;script&gt;alert(1)&lt;/script&gt;")
     end
 
-    describe "PUT /announcements/dismiss" do
+    describe "PUT /announcements/dismiss", mutant_expression: "AnnouncementsController#dismiss" do
       let!(:news) { ann!("all", "Everyone news") }
 
       it "persists a dismissal for a signed-in user and hides it for them only" do
@@ -800,7 +813,11 @@ RSpec.describe "Content pages (part 2)", type: :request do
   end
 
   # ------------------------------------------------------------------
-  describe "GettingStartedController" do
+  describe "GettingStartedController",
+    mutant_expression: [
+      "GettingStartedController#setting_up_account",
+      "GettingStartedController#creating_repository",
+    ] do
     it "serves both guides publicly" do
       get getting_started_sua_path
       expect(response).to have_http_status(:ok)
@@ -919,7 +936,7 @@ RSpec.describe "Content pages (part 2)", type: :request do
   end
 
   # ------------------------------------------------------------------
-  describe "ChangelogController" do
+  describe "ChangelogController", mutant_expression: "ChangelogController#index" do
     # CHANGELOG.md is produced by the release pipeline and is not in the repository, so each
     # example stands in a file for it; the missing-file example overrides this.
     before do

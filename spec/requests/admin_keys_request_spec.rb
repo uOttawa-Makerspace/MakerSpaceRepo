@@ -5,7 +5,12 @@ require "rails_helper"
 # who is not an admin is redirected to "/" with no flash. Pins the whole chain:
 # key request (waiting) -> admin approve/deny -> key created -> assigned
 # (KeyTransaction with deposit) -> revoked (return date + deposit return).
-RSpec.describe "Admin keys", type: :request do
+RSpec.describe "Admin keys",
+  type: :request,
+  mutant_expression: [
+    "Admin::KeysController*",
+    "Admin::KeyTransactionsController*",
+  ] do
   let!(:space) { create(:space) }
   let!(:holder) { create(:user, :staff) }
   let!(:supervisor) { create(:user, :admin) }
@@ -225,7 +230,12 @@ RSpec.describe "Admin keys", type: :request do
     end
   end
 
-  describe "assignment, deposit and return chain" do
+  describe "assignment, deposit and return chain",
+    mutant_expression: [
+      "Admin::KeysController#assign",
+      "Admin::KeysController#assign_key",
+      "Admin::KeysController#revoke_key",
+    ] do
     before do
       sign_in_as(:admin)
       # assignment requires the holder's key request to be approved
@@ -384,7 +394,12 @@ RSpec.describe "Admin keys", type: :request do
     end
   end
 
-  describe "key request approval" do
+  describe "key request approval",
+    mutant_expression: [
+      "Admin::KeysController#requests",
+      "Admin::KeysController#approve_key_request",
+      "Admin::KeysController#deny_key_request",
+    ] do
     let!(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: holder, supervisor: supervisor, space: space) }
     before { sign_in_as(:admin) }
 
@@ -538,7 +553,11 @@ RSpec.describe "Admin keys", type: :request do
     end
   end
 
-  describe "assigning a key to a Teams program member" do
+  describe "assigning a key to a Teams program member",
+    mutant_expression: [
+      "Admin::KeysController#assign",
+      "Admin::KeysController#assign_key",
+    ] do
     let!(:teams_member) { create(:user, name: "Tess Teamster") }
     let(:assign_params) { { key: { user_id: teams_member.id, supervisor_id: supervisor.id }, deposit_amount: 0 } }
 

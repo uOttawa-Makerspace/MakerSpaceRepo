@@ -15,7 +15,7 @@ require "rails_helper"
 #   2) when the same sender already posted within the last hour,
 #   and enqueues ChatMessageMailer.new_message for the OTHER participants plus
 #   the hardcoded admin ids 25 and 1607 (absent in a bare test DB).
-RSpec.describe "ChatMessages (HTTP contract)", type: :request do
+RSpec.describe "ChatMessages (HTTP contract)", type: :request, mutant_expression: "ChatMessagesController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:other) { create(:user, :regular_user) }
@@ -34,7 +34,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
   # ------------------------------------------------------------- GET index
 
   # index requires sign-in plus owner/staff/admin of the order.
-  describe "GET /chat_messages (index)" do
+  describe "GET /chat_messages (index)", mutant_expression: "ChatMessagesController#index" do
     it "redirects a GUEST to login and renders nothing" do
       order = active_order!
       ChatMessage.create!(job_order: order, sender: owner, message: "private")
@@ -201,7 +201,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- POST create
 
-  describe "POST /chat_messages (create)" do
+  describe "POST /chat_messages (create)", mutant_expression: "ChatMessagesController#create" do
     it "persists the message for the signed-in sender and answers an empty 204" do
       order = active_order!
       session_login!(owner)

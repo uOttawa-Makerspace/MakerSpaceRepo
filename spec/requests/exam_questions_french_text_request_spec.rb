@@ -5,7 +5,13 @@ require "rails_helper"
 # A question's text as a member reads it in an exam: the English text on English pages, the French
 # text on French pages, and the English text again when the French one is blank. Grading does not
 # depend on the language. The admin question forms save both; French is optional.
-RSpec.describe "Exam question text by language", type: :request do
+RSpec.describe "Exam question text by language",
+  type: :request,
+  mutant_expression: [
+    "ExamsController*",
+    "ExamResponsesController*",
+    "QuestionsController*",
+  ] do
   include ActiveJob::TestHelper
 
   let(:fixture) { build_exam_fixture(question_count: 2) }

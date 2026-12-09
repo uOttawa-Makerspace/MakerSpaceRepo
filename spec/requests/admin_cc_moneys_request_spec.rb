@@ -5,7 +5,13 @@ require "rails_helper"
 # Admin::CcMoneysController (list of unlinked CC money) and Admin::CcMoneyClaimEmailsController
 # (resend of the claim mail). Admin only, like the rest of the admin area.
 
-RSpec.describe "Admin CC money claim email", type: :request do
+RSpec.describe "Admin CC money claim email",
+  type: :request,
+  mutant_expression: [
+    "Admin::CcMoneysController*",
+    "Admin::CcMoneyClaimEmailsController*",
+    "Admin::CcMoneyPurchaseEmailsController*",
+  ] do
   include SpacesSpecHelpers
 
   let!(:unlinked) { create(:cc_money, user: nil, linked: false, cc: 30) }
@@ -157,7 +163,7 @@ RSpec.describe "Admin CC money claim email", type: :request do
     end
   end
 
-  describe "correcting the purchase email" do
+  describe "correcting the purchase email", mutant_expression: "Admin::CcMoneyPurchaseEmailsController#update" do
     let!(:typo_row) { create(:cc_money, user: nil, linked: false, cc: 20, purchaser_email: "typo@example.com") }
     let(:right) { create(:user, :regular_user) }
 
@@ -230,7 +236,7 @@ RSpec.describe "Admin CC money claim email", type: :request do
     end
   end
 
-  describe "CcMoney#unclaimed?" do
+  describe "CcMoney#unclaimed?", mutant_expression: "CcMoney#unclaimed?" do
     it "is true only for an unlinked row" do
       expect(unlinked).to be_unclaimed
       expect(linked).not_to be_unclaimed

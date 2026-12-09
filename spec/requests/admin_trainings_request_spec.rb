@@ -7,7 +7,13 @@ require "rails_helper"
 # All inherit AdminAreaController: a guest goes to the login page; regular
 # users and staff are redirected to "/" with no flash by `ensure_admin`.
 
-RSpec.describe "Admin training area", type: :request do
+RSpec.describe "Admin training area",
+  type: :request,
+  mutant_expression: [
+    "Admin::TrainingsController*",
+    "Admin::TrainingSessionsController*",
+    "Admin::CertificationsController*",
+  ] do
   let(:admin) { create(:user, :admin) }
   let(:space) { create(:space) }
   let(:skill) { create(:skill, name: "Digital") }
@@ -106,7 +112,7 @@ RSpec.describe "Admin training area", type: :request do
         expect(response).to have_http_status(:not_found)
       end
 
-      describe "POST create" do
+      describe "POST create", mutant_expression: "Admin::TrainingsController#create" do
         it "persists the training, stores the skill lists in one clean shape and redirects with a notice" do
           expect { post admin_trainings_path, params: training_params }.to change(Training, :count).by(1)
           expect(response).to redirect_to(admin_trainings_path)
@@ -169,7 +175,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "PATCH update" do
+      describe "PATCH update", mutant_expression: "Admin::TrainingsController#update" do
         it "updates the training and redirects with a notice" do
           patch admin_training_path(training), params: training_params(name_en: "Renamed EN", name_fr: "Renommé")
           expect(response).to redirect_to(admin_trainings_path)
@@ -242,7 +248,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "DELETE destroy" do
+      describe "DELETE destroy", mutant_expression: "Admin::TrainingsController#destroy" do
         it "deletes the training and redirects with a notice" do
           expect { delete admin_training_path(training) }.to change(Training, :count).by(-1)
           expect(response).to redirect_to(admin_trainings_path)
@@ -342,7 +348,7 @@ RSpec.describe "Admin training area", type: :request do
         expect(awarded.reload.user).to eq(trainer)
       end
 
-      describe "GET index" do
+      describe "GET index", mutant_expression: "Admin::TrainingSessionsController#index" do
         it "lists the sessions of the last 30 days by default" do
           old = create(:training_session, user: trainer)
           old.update_columns(created_at: 40.days.ago)
@@ -387,7 +393,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "PATCH update" do
+      describe "PATCH update", mutant_expression: "Admin::TrainingSessionsController#update" do
         it "reassigns the trainer and redirects back with a notice" do
           new_trainer = create(:user, :staff)
           patch admin_training_session_path(session_record),
@@ -423,7 +429,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "DELETE destroy" do
+      describe "DELETE destroy", mutant_expression: "Admin::TrainingSessionsController#destroy" do
         it "keeps a session that has certifications, with the certifications, and says why" do
           cert = create(:certification, training_session: session_record, training: session_record.training)
           expect { delete session_path(session_record) }
@@ -497,7 +503,7 @@ RSpec.describe "Admin training area", type: :request do
         expect(response.body).to include(student.name)
       end
 
-      describe "PATCH update (demote)" do
+      describe "PATCH update (demote)", mutant_expression: "Admin::CertificationsController#update" do
         let(:demote) { { certification: { active: "false", demotion_reason: "Unsafe use" } } }
 
         it "deactivates, records the staff and reason, flags the user and redirects to the user's page" do
@@ -548,7 +554,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "DELETE destroy" do
+      describe "DELETE destroy", mutant_expression: "Admin::CertificationsController#destroy" do
         it "deletes the certification permanently (also an inactive one)" do
           expect { delete admin_certification_path(cert) }.to change { Certification.unscoped.count }.by(-1)
           expect(response).to redirect_to(demotions_admin_certifications_path)
@@ -564,7 +570,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "GET demotions" do
+      describe "GET demotions", mutant_expression: "Admin::CertificationsController#demotions" do
         before do
           patch admin_certification_path(cert), params: { certification: { active: "false", demotion_reason: "Unsafe use" } }
         end
@@ -589,7 +595,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "GET open_modal" do
+      describe "GET open_modal", mutant_expression: "Admin::CertificationsController#open_modal" do
         it "renders the modal JS for a certification" do
           get open_modal_admin_certifications_path(id: cert.id, format: :js), xhr: true
           expect(response).to have_http_status(:ok)

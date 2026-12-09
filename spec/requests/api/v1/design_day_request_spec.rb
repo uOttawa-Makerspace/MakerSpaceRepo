@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/design_day.md
-RSpec.describe "GET /api/v1/design_day", type: :request do
+RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api::V1::DesignDaysController*" do
   let(:allowed) { ["https://designday.makerepo.com", "https://feature-x.design-day-react.pages.dev"] }
   let(:refused) do
     ["https://app.makerepo.com", "http://localhost:5173", "https://abc.makerepo-app.pages.dev",

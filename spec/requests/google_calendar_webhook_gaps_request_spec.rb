@@ -5,7 +5,7 @@ require "rails_helper"
 # Chunk 18: gaps left by spec/requests/google_calendar_request_spec.rb
 # (sync-state / unknown channel / registered / expired / mismatched resource are
 # pinned there). Adds: verbs, CSRF, other resource states, no de-duplication.
-RSpec.describe "Google calendar webhook (gaps)", type: :request do
+RSpec.describe "Google calendar webhook (gaps)", type: :request, mutant_expression: "GoogleCalendarController*" do
   let(:headers) do
     { "X-Goog-Channel-Id" => "chan-g", "X-Goog-Resource-Id" => "res-g", "X-Goog-Resource-State" => "exists",
       "X-Goog-Channel-Token" => GoogleCalendarChannel.token_for("chan-g") }

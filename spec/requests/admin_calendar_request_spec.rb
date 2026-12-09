@@ -16,7 +16,7 @@ require "rails_helper"
 #     422 with an error message when it is not
 #   - ics_to_json route was removed → 404
 
-RSpec.describe "Admin calendar contract", type: :request do
+RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Admin::CalendarController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -90,7 +90,7 @@ RSpec.describe "Admin calendar contract", type: :request do
     expect(response.parsed_body).to eq([])
   end
 
-  describe "GET unavailabilities_json" do
+  describe "GET unavailabilities_json", mutant_expression: "Admin::CalendarController#unavailabilities_json" do
     before do
       log_in!(admin)
     end
@@ -176,7 +176,7 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
   end
 
-  describe "GET imported_calendars_json" do
+  describe "GET imported_calendars_json", mutant_expression: "Admin::CalendarController#imported_calendars_json" do
     it "renders parse results of the space's ICS calendars (empty = [] here)" do
       log_in!(admin)
       get imported_calendars_json_admin_calendar_index_path(id: space.id), params: { start: "2027-03-14", end: "2027-03-21" }
@@ -328,7 +328,11 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
   end
 
-  describe "recurring and external ICS unavailabilities" do
+  describe "recurring and external ICS unavailabilities",
+    mutant_expression: [
+      "Admin::CalendarController#unavailabilities_json",
+      "Admin::CalendarController#imported_calendars_json",
+    ] do
     before do
       log_in!(admin)
       StaffSpace.create!(user: staff, space: space, color: "#000000")
@@ -426,7 +430,11 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
   end
 
-  describe "the feeds for the range the calendar shows (?start&end)" do
+  describe "the feeds for the range the calendar shows (?start&end)",
+    mutant_expression: [
+      "Admin::CalendarController#unavailabilities_json",
+      "Admin::CalendarController#imported_calendars_json",
+    ] do
     include ActiveSupport::Testing::TimeHelpers
 
     let(:zone) { RecurrenceRule::ZONE }
@@ -608,7 +616,11 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
   end
 
-  describe "a blank space id" do
+  describe "a blank space id",
+    mutant_expression: [
+      "Admin::CalendarController#unavailabilities_json",
+      "Admin::CalendarController#imported_calendars_json",
+    ] do
     before { log_in!(admin) }
 
     # the route needs a segment, but a space-only segment is present and blank

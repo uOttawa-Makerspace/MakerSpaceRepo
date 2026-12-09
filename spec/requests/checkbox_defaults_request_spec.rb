@@ -4,7 +4,14 @@ require "rails_helper"
 
 # Checkboxes built with check_box_tag: the submitted value is a plain "1" (or the record id)
 # and a box starts ticked only when the page says so.
-RSpec.describe "Checkbox defaults", type: :request do
+RSpec.describe "Checkbox defaults",
+  type: :request,
+  mutant_expression: [
+    "SearchController*",
+    "HelpController*",
+    "StaffDashboardController*",
+    "Admin::UniProgramsController*",
+  ] do
   include SpacesSpecHelpers
 
   def checkbox(selector)

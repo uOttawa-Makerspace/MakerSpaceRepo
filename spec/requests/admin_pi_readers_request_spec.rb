@@ -2,7 +2,14 @@ require "rails_helper"
 
 # Chunk 15: Admin::PiReadersController#update (AdminAreaController: guests go
 # to the login page, other non-admins to "/" silently, no flash).
-RSpec.describe "Admin pi readers", type: :request do
+RSpec.describe "Admin pi readers",
+  type: :request,
+  mutant_expression: [
+    "Admin::PiReadersController*",
+    "Admin::SpacesController*",
+    "Admin::UsersController*",
+    "UsersController*",
+  ] do
   let(:pi_reader) { create(:pi_reader) }
   let(:space) { create(:space) }
   let(:params) { { id: pi_reader.id, pi_reader_params: { space_id: space.id, pi_location: "Bench 4" } } }
@@ -50,7 +57,7 @@ RSpec.describe "Admin pi readers", type: :request do
   end
 
   # readers do not self-register on their first tap, so admins register them here
-  describe "POST /admin/pi_readers (register a reader)" do
+  describe "POST /admin/pi_readers (register a reader)", mutant_expression: "Admin::PiReadersController#create" do
     let(:create_params) { { pi_reader_params: { pi_mac_address: "aa:bb:cc:00:11:22", space_id: space.id, pi_location: "Door" } } }
 
     %i[guest regular staff volunteer].each do |role|
@@ -141,7 +148,11 @@ RSpec.describe "Admin pi readers", type: :request do
     end
   end
 
-  describe "recently seen unregistered readers on the space edit page" do
+  describe "recently seen unregistered readers on the space edit page",
+    mutant_expression: [
+      "Admin::SpacesController#edit",
+      "Admin::PiReadersController#create",
+    ] do
     it "lists distinct unregistered macs seen in the last 7 days with a one-click register button, and registering works" do
       sign_in_as(:admin)
       TapBoxLog.log_unknown_reader(mac_address: "de:ad:be:ef:00:01")

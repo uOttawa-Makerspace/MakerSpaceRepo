@@ -6,7 +6,16 @@ require "rails_helper"
 # French names and texts on French pages and its English ones otherwise; a blank French value shows
 # the English one. The staff order list keeps the English job type names (its filter matches them),
 # the "Design Services" check reads the English name, and the admin forms save both languages.
-RSpec.describe "Job order catalogue in English and French", type: :request do
+RSpec.describe "Job order catalogue in English and French",
+  type: :request,
+  mutant_expression: [
+    "JobTasksController*",
+    "JobOrdersController*",
+    "Admin::JobTypesController*",
+    "Admin::JobServiceGroupsController*",
+    "Admin::JobServicesController*",
+    "Admin::JobOptionsController*",
+  ] do
   let(:owner) { create(:user, :regular_user) }
   let(:fr) { { locale: "fr" } }
   let(:job_type) { JobType.find_by!(name: "3D Print") }
@@ -73,7 +82,7 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
     end.join(" ")
   end
 
-  describe "customer wizard" do
+  describe "customer wizard", mutant_expression: "JobTasksController#edit" do
     before { session_login!(owner) }
 
     it "shows the English catalogue on English pages" do
@@ -115,7 +124,12 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
     end
   end
 
-  describe "order pages" do
+  describe "order pages",
+    mutant_expression: [
+      "JobOrdersController#show",
+      "JobOrdersController#index",
+      "JobOrdersController#invoice",
+    ] do
     let(:order) { make_job_order!(owner: owner, status_key: :completed) }
 
     before { session_login!(owner) }
@@ -146,7 +160,7 @@ RSpec.describe "Job order catalogue in English and French", type: :request do
     end
   end
 
-  describe "staff pages" do
+  describe "staff pages", mutant_expression: ["JobOrdersController#show", "JobOrdersController#admin"] do
     let(:staff) { create(:user, :staff) }
 
     before do
