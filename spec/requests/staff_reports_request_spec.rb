@@ -7,12 +7,15 @@ require "rails_helper"
 # Staff::TrainingSessionsController#training_report. Both inherit
 # StaffAreaController#ensure_staff (guest -> login with back_to, regular user ->
 # "/" with an alert); training_report adds verify_ownership (owner or admin).
-RSpec.describe "Staff xlsx reports", type: :request do
+RSpec.describe "Staff xlsx reports",
+  type: :request,
+  mutant_expression: ["StaffDashboardController*", "Staff::TrainingSessionsController*"] do
   include Chunk18Helpers
 
   let(:space) { create(:space, name: "Staff Report Space") }
 
-  describe "GET /staff_dashboard/present_users_report" do
+  describe "GET /staff_dashboard/present_users_report",
+    mutant_expression: "StaffDashboardController#present_users_report" do
     before do
       present = create(:user, name: "Present Pat", email: "pat@example.test")
       create(:lab_session, space: space, user: present, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
@@ -78,7 +81,8 @@ RSpec.describe "Staff xlsx reports", type: :request do
     end
   end
 
-  describe "GET /staff/training_sessions/:id/training_report" do
+  describe "GET /staff/training_sessions/:id/training_report",
+    mutant_expression: "Staff::TrainingSessionsController#training_report" do
     let(:owner) { create(:user, :staff) }
     let!(:training_session) do
       create(:training_session, user: owner, space: space, course: "ENG9").tap do |ts|

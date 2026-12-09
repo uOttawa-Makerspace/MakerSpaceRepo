@@ -11,7 +11,7 @@ require "rails_helper"
 #   throttles here (not pinnable without changing config).
 # * Net::HTTP is blocked (ShopSpecHelpers) so no external call can slip through.
 
-RSpec.describe "Sessions (HTTP contract)", type: :request do
+RSpec.describe "Sessions (HTTP contract)", type: :request, mutant_expression: "SessionsController*" do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:password) { "asa32A353#" }
@@ -35,7 +35,7 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     ActionMailer::Base.deliveries
   end
 
-  describe "GET /login" do
+  describe "GET /login", mutant_expression: "SessionsController#login" do
     it "renders the form for a guest" do
       get login_path
       expect(response).to have_http_status(:ok)
@@ -49,7 +49,7 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /login_authentication (success)" do
+  describe "POST /login_authentication (success)", mutant_expression: "SessionsController#login_authentication" do
     it "signs in by username and redirects to root" do
       login!(user)
       expect(response).to redirect_to(root_path)
@@ -109,7 +109,7 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /login_authentication (failure)" do
+  describe "POST /login_authentication (failure)", mutant_expression: "SessionsController#login_authentication" do
     it "unknown user: 422 + the generic message" do
       post login_authentication_path, params: { username_email: "nobody", password: "x" }
       expect(response).to have_http_status(:unprocessable_content)
@@ -200,7 +200,7 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     end
   end
 
-  describe "a failed login while already signed in" do
+  describe "a failed login while already signed in", mutant_expression: "SessionsController#login_authentication" do
     it "re-renders login under the signed-in header and keeps the session" do
       user = create(:user, :regular_user)
       login!(user)
@@ -212,7 +212,8 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     end
   end
 
-  describe "unconfirmed / inactive / soft-deleted accounts" do
+  describe "unconfirmed / inactive / soft-deleted accounts",
+    mutant_expression: ["SessionsController#login_authentication", "SessionsController#check_signed_in"] do
     it "unconfirmed: re-renders login with a resend link, not signed in" do
       u = create(:user, :regular_user_not_confirmed)
       login!(u)
@@ -405,7 +406,7 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /check_signed_in" do
+  describe "GET /check_signed_in", mutant_expression: "SessionsController#check_signed_in" do
     it "guest" do
       get check_signed_in_path
       expect(response).to have_http_status(:ok)
@@ -643,7 +644,7 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /logout" do
+  describe "GET /logout", mutant_expression: "SessionsController#logout" do
     it "clears the session and redirects to root" do
       login!(user)
       get logout_path
@@ -663,7 +664,7 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST and DELETE /logout" do
+  describe "POST and DELETE /logout", mutant_expression: "SessionsController#logout" do
     # the site's own UI logs out with DELETE; POST works too
     %i[post delete].each do |verb|
       it "#{verb.to_s.upcase} clears the session and redirects to root" do
@@ -795,7 +796,7 @@ RSpec.describe "Sessions (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /resend_email_confirmation" do
+  describe "GET /resend_email_confirmation", mutant_expression: "SessionsController#resend_email_confirmation" do
     it "renders for guests" do
       get resend_email_confirmation_path(email: "a@b.c")
       expect(response).to have_http_status(:ok)

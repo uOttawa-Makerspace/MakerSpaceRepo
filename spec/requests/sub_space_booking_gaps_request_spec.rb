@@ -9,7 +9,10 @@ require "rails_helper"
 #
 # All mails are asserted by DELIVERED outcome (recipient + subject).
 
-RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
+RSpec.describe "Sub space booking gaps",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -68,7 +71,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
 
   # ------------------------------------------------------------ create: approval
 
-  describe "POST create approval branches" do
+  describe "POST create approval branches", mutant_expression: "SubSpaceBookingController#create" do
     let(:managed_space) { create(:space, :with_space_managers) }
 
     before { log_in!(user) }
@@ -190,7 +193,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
     end
   end
 
-  describe "POST create mails", :perform_jobs do
+  describe "POST create mails", :perform_jobs, mutant_expression: "SubSpaceBookingController#create" do
     it "a pending booking mails the space managers only" do
       managed = create(:space, :with_space_managers)
       room = create(:sub_space, space: managed, approval_required: true,
@@ -285,7 +288,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
 
   # ------------------------------------------------------------ recurring edges
 
-  describe "POST create recurring edges" do
+  describe "POST create recurring edges", mutant_expression: "SubSpaceBookingController#create" do
     before { log_in!(user) }
 
     def post_series(name:, frequency: "weekly", end_on: "2027-02-17", start_on: "2027-02-03", recurring: true)
@@ -444,7 +447,8 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
 
   # ------------------------------------------------------------ create: limit boundaries
 
-  describe "POST create boundaries (touching intervals, duration cap, weekly quota)" do
+  describe "POST create boundaries (touching intervals, duration cap, weekly quota)",
+    mutant_expression: "SubSpaceBookingController#create" do
     before { log_in!(user) }
 
     # the overlap is exact on half-open intervals [start, end): back-to-back
@@ -522,7 +526,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
 
   # ------------------------------------------------------------ update
 
-  describe "PATCH update conflicts and mass assignment" do
+  describe "PATCH update conflicts and mass assignment", mutant_expression: "SubSpaceBookingController#update" do
     let(:booking) { pending_booking(user) }
 
     before { log_in!(user) }
@@ -794,7 +798,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
 
   # ------------------------------------------------------------ access requests
 
-  describe "request_access routing", :perform_jobs do
+  describe "request_access routing", :perform_jobs, mutant_expression: "SubSpaceBookingController#request_access" do
     let(:applicant) { create(:user, :regular_user, booking_approval: false) }
 
     before do
@@ -866,7 +870,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
     end
   end
 
-  describe "approve_access branches" do
+  describe "approve_access branches", mutant_expression: "SubSpaceBookingController#approve_access" do
     before { log_in!(admin) }
 
     it "approves an existing request by id" do
@@ -912,7 +916,8 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
     end
   end
 
-  describe "approving access requests that are already approved" do
+  describe "approving access requests that are already approved",
+    mutant_expression: ["SubSpaceBookingController#approve_access", "SubSpaceBookingController#bulk_approve_access"] do
     let(:admin) { create(:user, :admin, booking_approval: true) }
     let(:applicant) { create(:user, :regular_user, booking_approval: false) }
 
@@ -946,7 +951,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
     end
   end
 
-  describe "bulk approve access messages" do
+  describe "bulk approve access messages", mutant_expression: "SubSpaceBookingController#bulk_approve_access" do
     let(:admin) { create(:user, :admin, booking_approval: true) }
 
     def request_for(approved:)
@@ -1003,7 +1008,8 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
     end
   end
 
-  describe "bulk approve and decline booking messages" do
+  describe "bulk approve and decline booking messages",
+    mutant_expression: "SubSpaceBookingController#bulk_approve_decline" do
     let(:staff) { create(:user, :staff, booking_approval: true) }
     let(:booker) { create(:user, :regular_user, booking_approval: true) }
 
@@ -1060,7 +1066,8 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
     end
   end
 
-  describe "deny_access / bulk_approve_access branches" do
+  describe "deny_access / bulk_approve_access branches",
+    mutant_expression: ["SubSpaceBookingController#deny_access", "SubSpaceBookingController#bulk_approve_access"] do
     before { log_in!(admin) }
 
     it "deny_access answers 404 for an unknown request id" do
@@ -1126,7 +1133,12 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
 
   # ------------------------------------------------------------ approve emails
 
-  describe "approve / bulk approve mails and state" do
+  describe "approve / bulk approve mails and state",
+    mutant_expression: [
+      "SubSpaceBookingController#approve",
+      "SubSpaceBookingController#decline",
+      "SubSpaceBookingController#bulk_approve_decline",
+    ] do
     let(:staff) { create(:user, :staff, booking_approval: true) }
     let(:booker) { create(:user, :regular_user, booking_approval: true) }
 
@@ -1202,7 +1214,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
 
   # ------------------------------------------------------------ index
 
-  describe "GET index" do
+  describe "GET index", mutant_expression: "SubSpaceBookingController#index" do
     let(:managed) { create(:space, :with_space_managers) }
 
     it "builds the room rules sentence from the sub space settings" do
@@ -1361,7 +1373,7 @@ RSpec.describe "Sub space booking gaps", :booking_clock, type: :request do
 
   # ------------------------------------------------------------ feed corners
 
-  describe "GET bookings feed corners" do
+  describe "GET bookings feed corners", mutant_expression: "SubSpaceBookingController#bookings" do
     let(:owner) { create(:user, :regular_user, booking_approval: true) }
 
     def feed_booking(**attrs)

@@ -5,7 +5,7 @@ require "rails_helper"
 # signed-in others are bounced to root with "You cannot access this area.";
 # guests are sent to login.
 
-RSpec.describe "Require trainings", type: :request do
+RSpec.describe "Require trainings", type: :request, mutant_expression: "RequireTrainingsController*" do
   let(:task) { create(:volunteer_task) }
   let(:training) { create(:training) }
   let(:params) { { require_training: { volunteer_task_id: task.id, training_id: training.id } } }
@@ -34,7 +34,7 @@ RSpec.describe "Require trainings", type: :request do
   end
 
   %i[staff admin].each do |role|
-    context "as #{role}" do
+    context "as #{role}", mutant_expression: "RequireTrainingsController#create" do
       before { sign_in_as(role) }
 
       it "creates the requirement and redirects back with a notice" do
@@ -97,7 +97,8 @@ RSpec.describe "Require trainings", type: :request do
     end
   end
 
-  describe "POST /require_trainings/remove_trainings" do
+  describe "POST /require_trainings/remove_trainings",
+    mutant_expression: "RequireTrainingsController#remove_trainings" do
     let!(:requirement) { RequireTraining.create!(volunteer_task: task, training: training) }
 
     it "deletes the requirement for staff and redirects back with a notice" do

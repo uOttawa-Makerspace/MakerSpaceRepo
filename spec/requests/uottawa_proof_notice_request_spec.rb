@@ -5,7 +5,9 @@ require "rails_helper"
 # An account that kept a uOttawa student, faculty or staff identity from before the proof rule, with no
 # confirmed @uottawa.ca email, sees a notice on its profile settings and on the membership purchase page.
 # The notice says how to confirm one and links to Account Settings, where the email change is.
-RSpec.describe "uOttawa email notice", type: :request do
+RSpec.describe "uOttawa email notice",
+  type: :request,
+  mutant_expression: ["SettingsController*", "MembershipsController*"] do
   let(:notice) { "section[aria-labelledby='uottawa-proof-notice-title']" }
 
   def log_in!(user)

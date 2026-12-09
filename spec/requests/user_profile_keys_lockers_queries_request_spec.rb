@@ -5,7 +5,9 @@ require "rails_helper"
 # A staff member opening a profile sees the keys the user holds and supervises (each by its keycode: the space's
 # for a regular key, its own otherwise) and the user's active locker rentals. The keys' spaces and the rentals'
 # lockers are read once for the page, so the number of queries does not grow with the keys or rentals.
-RSpec.describe "Profile page keys and lockers", type: :request do
+RSpec.describe "Profile page keys and lockers",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   let(:member) { create(:user, :regular_user) }
 
   def keys!(count)

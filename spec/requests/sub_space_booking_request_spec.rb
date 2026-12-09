@@ -15,7 +15,10 @@ require "rails_helper"
 #    pinned via raw SQL (::text) to avoid TZ re-normalization.
 #  - Current behaviour is pinned as it is (see doc/architecture.md §5.3.1 plan).
 
-RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :request do
+RSpec.describe "Sub Space Bookings (HTTP contract)",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -54,7 +57,14 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ------------------------------------------------------- auth gate matrix
 
-  describe "auth gates" do
+  describe "auth gates",
+    mutant_expression: [
+      "SubSpaceBookingController#index",
+      "SubSpaceBookingController#bookings",
+      "SubSpaceBookingController#users",
+      "SubSpaceBookingController#create",
+      "SubSpaceBookingController#request_access",
+    ] do
     it "bounces guests to the login page on index" do
       get sub_space_booking_index_path
       expect(response).to redirect_to(login_path)
@@ -130,7 +140,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # -------------------------------------------------------- create (JSON)
 
-  describe "POST create (json)" do
+  describe "POST create (json)", mutant_expression: "SubSpaceBookingController#create" do
     let(:user) { create(:user, :regular_user, booking_approval: true) }
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
@@ -473,7 +483,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ------------------------------------------------------- recurring bookings
 
-  describe "POST create recurring" do
+  describe "POST create recurring", mutant_expression: "SubSpaceBookingController#create" do
     let(:user) { create(:user, :regular_user, booking_approval: true) }
     let(:subspace) { create(:sub_space) }
 
@@ -612,7 +622,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ----------------------------------------------------------- bookings feed
 
-  describe "GET bookings (calendar JSON contract)" do
+  describe "GET bookings (calendar JSON contract)", mutant_expression: "SubSpaceBookingController#bookings" do
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
     let(:viewer) { create(:user, :regular_user, booking_approval: true) }
@@ -792,7 +802,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ---------------------------------------------------------- edit + update
 
-  describe "edit/update" do
+  describe "edit/update", mutant_expression: ["SubSpaceBookingController#edit", "SubSpaceBookingController#update"] do
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
     let(:owner) { create(:user, :regular_user, booking_approval: true) }
@@ -975,7 +985,13 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ------------------------------------------------ approve / decline / publish
 
-  describe "approve, decline, publish, bulk" do
+  describe "approve, decline, publish, bulk",
+    mutant_expression: [
+      "SubSpaceBookingController#approve",
+      "SubSpaceBookingController#decline",
+      "SubSpaceBookingController#publish",
+      "SubSpaceBookingController#bulk_approve_decline",
+    ] do
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
 
@@ -1216,7 +1232,8 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ----------------------------------------------------------------- delete
 
-  describe "delete + delete_remaining_recurring" do
+  describe "delete + delete_remaining_recurring",
+    mutant_expression: ["SubSpaceBookingController#delete", "SubSpaceBookingController#delete_remaining_recurring"] do
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
 
@@ -1339,7 +1356,15 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ------------------------------------------------ users + get_sub_space_booking + access
 
-  describe "users / get_sub_space_booking / access requests" do
+  describe "users / get_sub_space_booking / access requests",
+    mutant_expression: [
+      "SubSpaceBookingController#users",
+      "SubSpaceBookingController#get_sub_space_booking",
+      "SubSpaceBookingController#request_access",
+      "SubSpaceBookingController#approve_access",
+      "SubSpaceBookingController#deny_access",
+      "SubSpaceBookingController#bulk_approve_access",
+    ] do
     let(:space) { create(:space) }
 
     it "users is refused to regular users" do

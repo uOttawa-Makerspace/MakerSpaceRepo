@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Asking for booking access again when the user already has request rows.
-RSpec.describe "Booking access requests", type: :request do
+RSpec.describe "Booking access requests", type: :request, mutant_expression: "SubSpaceBookingController*" do
   let(:user) { create(:user, :regular_user, booking_approval: false) }
 
   def log_in!(account)
@@ -77,7 +77,7 @@ RSpec.describe "Booking access requests", type: :request do
     expect(response.body).not_to include("Access Pending")
   end
 
-  describe "the access status line" do
+  describe "the access status line", mutant_expression: "SubSpaceBookingController#index" do
     let(:admin) { create(:user, :admin) }
 
     def status_line(locale: nil)
@@ -160,7 +160,7 @@ RSpec.describe "Booking access requests", type: :request do
     end
   end
 
-  describe "approving by user id" do
+  describe "approving by user id", mutant_expression: "SubSpaceBookingController#approve_access" do
     let(:admin) { create(:user, :admin) }
 
     before do
@@ -223,7 +223,13 @@ RSpec.describe "Booking access requests", type: :request do
     end
   end
 
-  describe "declining and revoking" do
+  describe "declining and revoking",
+    mutant_expression: [
+      "SubSpaceBookingController#deny_access",
+      "SubSpaceBookingController#index",
+      "SubSpaceBookingController#approve_access",
+      "SubSpaceBookingController#bulk_approve_access",
+    ] do
     let(:admin) { create(:user, :admin) }
 
     before do

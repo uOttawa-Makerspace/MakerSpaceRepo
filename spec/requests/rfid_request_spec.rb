@@ -4,7 +4,7 @@ require "rails_helper"
 # (JSON {rfid, mac_address}, no credentials, frozen firmware, registered readers
 # only) and the React app (staff session / Bearer JWT with {rfid, space_id}).
 # get_unset_rfids is staff-only.
-RSpec.describe "RFID endpoints", type: :request do
+RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidController*" do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -30,7 +30,8 @@ RSpec.describe "RFID endpoints", type: :request do
     JSON.parse(response.body, symbolize_names: true)
   end
 
-  describe "POST /rfid/card_number as a Pi reader (no credentials, registered mac only)" do
+  describe "POST /rfid/card_number as a Pi reader (no credentials, registered mac only)",
+    mutant_expression: "RfidController#card_number" do
     # a guest taps with a registered reader mac
     it "signs the card owner in for a registered reader" do
       expect { tap_card }.to change { LabSession.where(user: owner, space: space).active.count }.from(0).to(1)
@@ -151,7 +152,8 @@ RSpec.describe "RFID endpoints", type: :request do
     end
   end
 
-  describe "POST /rfid/card_number as the React app (staff session or Bearer JWT with space_id)" do
+  describe "POST /rfid/card_number as the React app (staff session or Bearer JWT with space_id)",
+    mutant_expression: "RfidController#card_number" do
     def tap_as(headers, **params)
       post rfid_card_number_path, params: { rfid: rfid.card_number, space_id: space.id }.merge(params), headers: headers, as: :json
     end
@@ -264,7 +266,7 @@ RSpec.describe "RFID endpoints", type: :request do
     end
   end
 
-  describe "tap in / out persistence" do
+  describe "tap in / out persistence", mutant_expression: "RfidController#card_number" do
     it "persists a LabSession on sign in and logs card_tap, info and sign_in rows" do
       expect { tap_card }.to change(TapBoxLog, :count)
       session_row = LabSession.where(user: owner).last
@@ -384,7 +386,7 @@ RSpec.describe "RFID endpoints", type: :request do
     end
   end
 
-  describe "unknown / unlinked / malformed taps" do
+  describe "unknown / unlinked / malformed taps", mutant_expression: "RfidController#card_number" do
     it "reports a new unknown card on a known reader, creating a temporary Rfid" do
       expect {
         post rfid_card_number_path, params: { rfid: "NEWCARD", mac_address: pi_reader.pi_mac_address }, as: :json
@@ -451,7 +453,7 @@ RSpec.describe "RFID endpoints", type: :request do
   end
 
   # A10 review item 3: unregistered readers leave a bounded trace so an admin can discover their MAC
-  describe "unregistered reader discovery trace" do
+  describe "unregistered reader discovery trace", mutant_expression: "RfidController#card_number" do
     let(:new_mac) { "de:ad:be:ef:00:01" }
 
     def trace_rows = TapBoxLog.where(message: TapBoxLog::UNKNOWN_READER_MESSAGE)
@@ -497,7 +499,7 @@ RSpec.describe "RFID endpoints", type: :request do
     end
   end
 
-  describe "GET /rfid/get_unset_rfids" do
+  describe "GET /rfid/get_unset_rfids", mutant_expression: "RfidController#get_unset_rfids" do
     let!(:unset) { create(:rfid, user: nil, mac_address: pi_reader.pi_mac_address) }
 
     it "sends a guest to the login page" do
@@ -585,7 +587,7 @@ RSpec.describe "RFID endpoints", type: :request do
   end
 
   # test env uses :null_store (never counts), so back the limiter's store with a counter
-  describe "rate limit" do
+  describe "rate limit", mutant_expression: "RfidController#card_number" do
     let(:counts) { Hash.new(0) }
 
     before do

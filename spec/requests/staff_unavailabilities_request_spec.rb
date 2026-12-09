@@ -8,7 +8,7 @@ require "rails_helper"
 # offsets of the same instant. Recurrence rules are stored as an iCal block
 # ("DTSTART:...\nRRULE:...\nEXDATE:...") in UTC.
 
-RSpec.describe "Staff unavailabilities", type: :request do
+RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Staff::UnavailabilitiesController*" do
   include SpacesSpecHelpers
 
   RULE = "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO"
@@ -20,7 +20,16 @@ RSpec.describe "Staff unavailabilities", type: :request do
                               utc_start_time: "2027-03-01T15:00:00Z", utc_end_time: "2027-03-01T16:00:00Z" }.merge(overrides) }
   end
 
-  describe "auth" do
+  describe "auth",
+    mutant_expression: [
+      "Staff::UnavailabilitiesController#index",
+      "Staff::UnavailabilitiesController#json",
+      "Staff::UnavailabilitiesController#create",
+      "Staff::UnavailabilitiesController#update",
+      "Staff::UnavailabilitiesController#destroy",
+      "Staff::UnavailabilitiesController#delete_with_scope",
+      "Staff::UnavailabilitiesController#update_external_unavailabilities",
+    ] do
     let(:owner) { create(:user, :staff) }
     let!(:record) { create(:staff_unavailability, user: owner) }
     let(:calls) do
@@ -67,7 +76,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       expect(response.body).to include("https://x.test/mine.ics")
     end
 
-    describe "create" do
+    describe "create", mutant_expression: "Staff::UnavailabilitiesController#create" do
       it "stores a UTC instant, a default title and stripped description" do
         post staff_unavailabilities_path, params: payload(title: "", description: "<b>bold</b> text")
         expect(response).to redirect_to(staff_unavailabilities_path)
@@ -129,7 +138,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "update" do
+    describe "update", mutant_expression: "Staff::UnavailabilitiesController#update" do
       let!(:record) { create(:staff_unavailability, user: staff, title: "Old", start_time: Time.utc(2027, 3, 1, 15), end_time: Time.utc(2027, 3, 1, 16)) }
 
       it "edits a non-recurring record as a whole when the scope 'this' is posted" do
@@ -287,7 +296,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "destroy" do
+    describe "destroy", mutant_expression: "Staff::UnavailabilitiesController#destroy" do
       it "deletes own record" do
         mine = create(:staff_unavailability, user: staff)
         expect { delete staff_unavailability_path(mine) }.to change(StaffUnavailability, :count).by(-1)
@@ -302,7 +311,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "delete_with_scope" do
+    describe "delete_with_scope", mutant_expression: "Staff::UnavailabilitiesController#delete_with_scope" do
       let!(:series) { create(:staff_unavailability, user: staff, recurrence_rule: RULE, start_time: Time.utc(2027, 3, 1, 15), end_time: Time.utc(2027, 3, 1, 16)) }
 
       it "destroys a non-recurring record whatever the scope" do
@@ -368,7 +377,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "json feed" do
+    describe "json feed", mutant_expression: "Staff::UnavailabilitiesController#json" do
       # The feed sends the occurrences in the range the calendar asks for (?start&end).
       def get_feed(from: Time.current, to: from + 7.days)
         get json_staff_unavailabilities_path, params: { start: from.iso8601, end: to.iso8601 }
@@ -534,7 +543,8 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "update_external_unavailabilities" do
+    describe "update_external_unavailabilities",
+      mutant_expression: "Staff::UnavailabilitiesController#update_external_unavailabilities" do
       it "replaces the user's links and leaves other users' links alone" do
         StaffExternalUnavailability.create!(user: staff, ics_url: "https://old.test/a.ics")
         theirs = StaffExternalUnavailability.create!(user: other, ics_url: "https://other.test/a.ics")
@@ -565,7 +575,13 @@ RSpec.describe "Staff unavailabilities", type: :request do
     end
   end
 
-  context "as admin" do
+  context "as admin",
+    mutant_expression: [
+      "Staff::UnavailabilitiesController#create",
+      "Staff::UnavailabilitiesController#update",
+      "Staff::UnavailabilitiesController#destroy",
+      "Staff::UnavailabilitiesController#json",
+    ] do
     let!(:admin) { sign_in_as(:admin) }
     let(:staffer) { create(:user, :staff) }
 

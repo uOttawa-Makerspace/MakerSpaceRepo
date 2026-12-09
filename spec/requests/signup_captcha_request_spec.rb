@@ -11,7 +11,9 @@ require "rails_helper"
 # stays untouched) and Cloudflare's siteverify endpoint is
 # stubbed with WebMock, so the real verification code (Excon call, JSON parse,
 # rescue) runs.
-RSpec.describe "Signup captcha (Turnstile siteverify)", type: :request do
+RSpec.describe "Signup captcha (Turnstile siteverify)",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#create", "TurnstileHelper*"] do
   let(:password) { "asa32A353#" }
   let(:siteverify) { TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT }
   let(:attrs) { FactoryBot.attributes_for(:user, :regular_user, password: password) }

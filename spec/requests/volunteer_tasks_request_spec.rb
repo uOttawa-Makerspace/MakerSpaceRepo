@@ -7,7 +7,7 @@ require "rails_helper"
 #   new/create/edit/update/destroy   staff or admin only (`VolunteerAreaAccess#staff_access`)
 #   my_tasks                         staff or volunteer-program member (`volunteer_access`)
 #   complete_task (POST)             sign-in + staff or the task's creator
-RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
+RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_expression: "VolunteerTasksController*" do
   include ContentSpecHelpers
 
   let(:space) { create(:space) }
@@ -23,7 +23,8 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     { volunteer_task: { title: "New task", description: "d", space_id: space.id, joins: 3, category: "Events", cc: 5, hours: 1.5 }.merge(overrides) }
   end
 
-  describe "index and show gate" do
+  describe "index and show gate",
+    mutant_expression: ["VolunteerTasksController#index", "VolunteerTasksController#show"] do
     it "guest: index and show redirect to login" do
       get volunteer_tasks_path
       expect(response).to redirect_to(login_path(back_to: "/volunteer_tasks"))
@@ -59,7 +60,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteer_tasks (index partitions)" do
+  describe "GET /volunteer_tasks (index partitions)", mutant_expression: "VolunteerTasksController#index" do
     it "splits open tasks by active Volunteer joins, plus completed tasks" do
       assigned = create(:volunteer_task, title: "assigned")
       create(:volunteer_task_join, :active, volunteer_task: assigned)
@@ -76,7 +77,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "show for staff" do
+  describe "show for staff", mutant_expression: "VolunteerTasksController#show" do
     it "lists joinable volunteers/staff and those already in the task" do
       joined = create(:volunteer_task_join, :active, volunteer_task: task, user: volunteer)
       free_volunteer = create(:user, :volunteer_with_volunteer_program)
@@ -98,7 +99,14 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "staff-only actions: role matrix" do
+  describe "staff-only actions: role matrix",
+    mutant_expression: [
+      "VolunteerTasksController#new",
+      "VolunteerTasksController#create",
+      "VolunteerTasksController#edit",
+      "VolunteerTasksController#update",
+      "VolunteerTasksController#destroy",
+    ] do
     it "guest: new/create/edit/update/destroy redirect to login and change nothing" do
       get new_volunteer_task_path
       expect(response).to redirect_to(login_path(back_to: "/volunteer_tasks/new"))
@@ -142,7 +150,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /volunteer_tasks (create)" do
+  describe "POST /volunteer_tasks (create)", mutant_expression: "VolunteerTasksController#create" do
     before { vol_login!(staff) }
 
     it "creates the task owned by the staff user, redirects with a notice" do
@@ -235,7 +243,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /volunteer_tasks/:id (update)" do
+  describe "PATCH /volunteer_tasks/:id (update)", mutant_expression: "VolunteerTasksController#update" do
     before { vol_login!(staff) }
 
     it "updates attributes, redirects to the list with a notice" do
@@ -509,7 +517,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /volunteer_tasks/:id" do
+  describe "DELETE /volunteer_tasks/:id", mutant_expression: "VolunteerTasksController#destroy" do
     before { vol_login!(staff) }
 
     it "destroys a task with nothing awarded, with its required trainings, joins, requests and pending hours" do
@@ -552,7 +560,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /volunteer_tasks/complete_task" do
+  describe "POST /volunteer_tasks/complete_task", mutant_expression: "VolunteerTasksController#complete_task" do
     # POST only, and only staff/admin or the task's creator may complete a task
     it "is not reachable by GET" do
       vol_login!(staff)
@@ -615,7 +623,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteer_tasks/my_tasks" do
+  describe "GET /volunteer_tasks/my_tasks", mutant_expression: "VolunteerTasksController#my_tasks" do
     it "guest: redirects to login" do
       get my_tasks_volunteer_tasks_path
       expect(response).to redirect_to(login_path(back_to: "/volunteer_tasks/my_tasks"))

@@ -3,7 +3,9 @@
 require "rails_helper"
 
 # The sign-up and profile forms offer active programs only; a user's stored program keeps resolving.
-RSpec.describe "University program pickers", type: :request do
+RSpec.describe "University program pickers",
+  type: :request,
+  mutant_expression: ["UsersController*", "SettingsController*"] do
   include SpacesSpecHelpers
 
   before do

@@ -4,7 +4,10 @@ require "rails_helper"
 
 # The flash messages of the booking pages, answered in the request's language. Each case runs once in English
 # (the wording as it always was) and once in French.
-RSpec.describe "Sub space booking messages by language", :booking_clock, type: :request do
+RSpec.describe "Sub space booking messages by language",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -47,7 +50,7 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
   end
 
-  describe "access requests" do
+  describe "access requests", mutant_expression: "SubSpaceBookingController#request_access" do
     before { log_in!(create(:user, :regular_user, booking_approval: false)) }
 
     both_languages "asks for a reason", :alert,
@@ -68,7 +71,13 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
   end
 
-  describe "access decisions" do
+  describe "access decisions",
+    mutant_expression: [
+      "SubSpaceBookingController#approve_access",
+      "SubSpaceBookingController#deny_access",
+      "SubSpaceBookingController#bulk_approve_access",
+      "SubSpaceBookingController#bulk_approve_decline",
+    ] do
     before { log_in!(admin) }
 
     both_languages "grants access", :notice, "Access granted successfully.", "L'accès a été accordé." do |locale|
@@ -107,7 +116,12 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
   end
 
-  describe "booking decisions" do
+  describe "booking decisions",
+    mutant_expression: [
+      "SubSpaceBookingController#approve",
+      "SubSpaceBookingController#decline",
+      "SubSpaceBookingController#publish",
+    ] do
     before { log_in!(admin) }
 
     both_languages "approves a booking", :notice,
@@ -137,7 +151,14 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
   end
 
-  describe "an owner's bookings" do
+  describe "an owner's bookings",
+    mutant_expression: [
+      "SubSpaceBookingController#create",
+      "SubSpaceBookingController#update",
+      "SubSpaceBookingController#edit",
+      "SubSpaceBookingController#delete",
+      "SubSpaceBookingController#delete_remaining_recurring",
+    ] do
     before { log_in!(owner) }
 
     both_languages "creates a booking", :notice,

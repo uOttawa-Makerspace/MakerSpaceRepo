@@ -6,7 +6,16 @@ require "rails_helper"
 # programs skills pages show each training's standing, badge and recommended hours for the signed-in
 # user. The rendered output is pinned for trainings in every state, and the queries on the progress
 # tables must not grow with the number of trainings listed.
-RSpec.describe "Training standing, badge and recommended hours on the skills pages", type: :request do
+RSpec.describe "Training standing, badge and recommended hours on the skills pages",
+  type: :request,
+  mutant_expression: [
+    "User::TrainingProgress*",
+    "UsersController*",
+    "VolunteersController*",
+    "ProficientProjectsController*",
+    "LearningAreaController*",
+    "DevelopmentProgramsController*",
+  ] do
   include ContentSpecHelpers
 
   HELPER_TABLES = /FROM "(certifications|training_sessions|proficient_projects|learning_modules|order_items)"/

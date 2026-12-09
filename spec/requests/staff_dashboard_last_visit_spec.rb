@@ -5,7 +5,13 @@ require "rails_helper"
 # The staff dashboard tables say when and where a user was last seen. "Latest session" is
 # the user's newest session (highest id) in any space, however the database returns the
 # rows, and every table must name it from the same full set of the user's sessions.
-RSpec.describe "Staff dashboard last visit cells", type: :request do
+RSpec.describe "Staff dashboard last visit cells",
+  type: :request,
+  mutant_expression: [
+    "StaffDashboardController*",
+    "StaffDashboardController#index",
+    "StaffDashboardController#search",
+  ] do
   include StaffDashboardSpecHelpers
 
   let!(:space) { create(:space, name: "Here Lab") }
@@ -93,7 +99,7 @@ RSpec.describe "Staff dashboard last visit cells", type: :request do
     end
   end
 
-  describe "refresh_tables" do
+  describe "refresh_tables", mutant_expression: "StaffDashboardController#refresh_tables" do
     before do
       rewrite_older_session do
         create(:lab_session, user: visitor, space: space, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)

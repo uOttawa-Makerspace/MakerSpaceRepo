@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The queue dashboard (Mission Control Jobs, mounted at /solid_queue) sits behind the admin area's sign-in check:
 # its controllers inherit AdminAreaController, and the dashboard's own HTTP basic password is turned off.
-RSpec.describe "Queue dashboard access", type: :request do
+RSpec.describe "Queue dashboard access", type: :request, mutant_expression: "AdminAreaController*" do
   it "sends a guest to the login page, back to the dashboard afterwards" do
     get "/solid_queue"
 

@@ -7,7 +7,9 @@ require "rails_helper"
 # users/certification/has_membership/expiration_date/is_student/signed_sheet,
 # that the staff dashboard's tap-in modal reads). The latest sign-in is the
 # first of Space#signed_in_users, which is ordered by sign_out_time DESC.
-RSpec.describe "Staff dashboard refresh_tables", type: :request do
+RSpec.describe "Staff dashboard refresh_tables",
+  type: :request,
+  mutant_expression: ["StaffDashboardController*", "StaffDashboardController#refresh_tables"] do
   include StaffDashboardSpecHelpers
 
   # A space that asks for a walk-in safety sheet, so each signed-in row checks it.

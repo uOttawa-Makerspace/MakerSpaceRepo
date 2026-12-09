@@ -5,7 +5,14 @@ require "rails_helper"
 # Logged-out pages read from the locale files: the English page keeps its wording and the same
 # page under ?locale=fr is in French. Text is compared with whitespace collapsed, as a browser
 # shows it.
-RSpec.describe "Public pages in English and French", type: :request do
+RSpec.describe "Public pages in English and French",
+  type: :request,
+  mutant_expression: [
+    "LicensesController*",
+    "GettingStartedController*",
+    "StaticPagesController*",
+    "UsersController*",
+  ] do
   def freedom = "Share — copy and redistribute the material in any medium or format."
   def adapt = "Adapt — remix, transform, and build upon the material for any purpose, even commercially."
   def revoke = "The licensor cannot revoke these freedoms as long as you follow the license terms."
@@ -89,7 +96,11 @@ RSpec.describe "Public pages in English and French", type: :request do
     end
   end
 
-  describe "getting started" do
+  describe "getting started",
+    mutant_expression: [
+      "GettingStartedController#setting_up_account",
+      "GettingStartedController#creating_repository",
+    ] do
     it "keeps the account page's English wording" do
       text = visit(getting_started_sua_path, "en")
       expect(text).to include(
@@ -133,7 +144,7 @@ RSpec.describe "Public pages in English and French", type: :request do
     end
   end
 
-  describe "about and contact" do
+  describe "about and contact", mutant_expression: ["StaticPagesController#about", "StaticPagesController#contact"] do
     it "keeps the English wording" do
       text = visit(about_path, "en")
       expect(text).to include(
@@ -165,7 +176,12 @@ RSpec.describe "Public pages in English and French", type: :request do
     end
   end
 
-  describe "links from emails" do
+  describe "links from emails",
+    mutant_expression: [
+      "UsersController#confirm",
+      "UsersController#unlock_account",
+      "UsersController#resend_confirmation",
+    ] do
     let(:user) { create(:user, :regular_user) }
     let(:confirm_path) { confirm_users_path(token: user.generate_token_for(:email_confirmation)) }
     let(:unlock_path) { unlock_account_users_path(token: user.generate_token_for(:account_unlock)) }

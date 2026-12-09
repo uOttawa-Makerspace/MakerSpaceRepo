@@ -3,7 +3,9 @@
 require "rails_helper"
 
 # A new account keeps the language of the sign-up page, so the confirmation and welcome mails are written in it.
-RSpec.describe "Sign-up language", type: :request do
+RSpec.describe "Sign-up language",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#create", "UsersController#apply_confirmation"] do
   let(:attrs) { FactoryBot.attributes_for(:user, :regular_user, password: "asa32A353#") }
 
   before do

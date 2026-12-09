@@ -7,7 +7,9 @@ require "rails_helper"
 # * CouponCodesController (admin CRUD),
 # * CcMoneysController (wallet page, link/redeem a mailed cc token).
 # Auth is the custom session driven by a real login POST. No external HTTP.
-RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
+RSpec.describe "Shop coupons and cc money (HTTP contract)",
+  type: :request,
+  mutant_expression: ["DiscountCodesController*", "CouponCodesController*", "CcMoneysController*"] do
   let(:user) { create(:user, :regular_user) }
   let(:other) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
@@ -20,8 +22,13 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
 
   # =================================================== discount codes (claim)
 
-  describe "DiscountCodesController" do
-    describe "auth gates" do
+  describe "DiscountCodesController", mutant_expression: "DiscountCodesController*" do
+    describe "auth gates",
+      mutant_expression: [
+        "DiscountCodesController#index",
+        "DiscountCodesController#new",
+        "DiscountCodesController#create",
+      ] do
       it "redirects guests to login on index/new/create" do
         get discount_codes_path
         expect(response).to redirect_to(login_path(back_to: "/discount_codes"))
@@ -33,7 +40,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
       end
     end
 
-    describe "GET /discount_codes" do
+    describe "GET /discount_codes", mutant_expression: "DiscountCodesController#index" do
       it "lists only the coupons the user has claimed" do
         create(:coupon_code, :claimed, user: user, code: "MINE-123", dollar_cost: 5)
         create(:coupon_code, :claimed, user: other, code: "THEIRS-456", dollar_cost: 10)
@@ -64,7 +71,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
       end
     end
 
-    describe "GET /discount_codes/new" do
+    describe "GET /discount_codes/new", mutant_expression: "DiscountCodesController#new" do
       it "offers one card per distinct unclaimed (dollar, cc) pair; claimed ones are hidden" do
         create(:coupon_code, :unclaimed, dollar_cost: 5, cc_cost: 50)
         create(:coupon_code, :unclaimed, dollar_cost: 5, cc_cost: 50)
@@ -103,7 +110,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
       end
     end
 
-    describe "POST /discount_codes" do
+    describe "POST /discount_codes", mutant_expression: "DiscountCodesController#create" do
       before { shop_log_in!(user) }
 
       it "spends cc points, claims the first unclaimed coupon of that dollar value" do
@@ -253,7 +260,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
 
   # ============================================== coupon codes (admin CRUD)
 
-  describe "CouponCodesController" do
+  describe "CouponCodesController", mutant_expression: "CouponCodesController*" do
     let!(:coupon) { create(:coupon_code, :unclaimed, code: "ABC", dollar_cost: 5, cc_cost: 50) }
 
     it "redirects guests to login on every action" do
@@ -409,7 +416,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
 
   # ============================================================= cc moneys
 
-  describe "CcMoneysController" do
+  describe "CcMoneysController", mutant_expression: "CcMoneysController*" do
     let(:verifier) { Rails.application.message_verifier(:cc) }
     let!(:unlinked) { CcMoney.create!(cc: 20, linked: false, purchaser_email: user.email) }
     include ActiveSupport::Testing::TimeHelpers
@@ -419,7 +426,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
     let(:no_purchaser_message) { I18n.t("errors.shop.cc_money.not_purchaser") }
     let(:invalid_message) { "This link is not valid. Open the link from your email again, or contact uottawa.makerepo@gmail.com." }
 
-    describe "GET /rewards" do
+    describe "GET /rewards", mutant_expression: "CcMoneysController#index" do
       it "is public: guests see the explainer and a sign-in prompt, with no balance card" do
         get cc_moneys_path
         expect(response).to have_http_status(:ok)
@@ -498,7 +505,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
       end
     end
 
-    describe "GET /rewards/link_cc_to_user" do
+    describe "GET /rewards/link_cc_to_user", mutant_expression: "CcMoneysController#link_cc_to_user" do
       it "redirects guests to login with the token preserved in back_to" do
         get link_cc_to_user_cc_moneys_path, params: { token: token }
         expect(response).to have_http_status(:found)
@@ -584,7 +591,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)", type: :request do
       end
     end
 
-    describe "POST /rewards/redeem" do
+    describe "POST /rewards/redeem", mutant_expression: "CcMoneysController#redeem" do
       it "does not link on a plain GET (the mailed link only opens the confirm page)" do
         shop_log_in!(user)
         get "/rewards/redeem", params: { token: token }

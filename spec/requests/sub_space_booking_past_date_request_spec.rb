@@ -10,7 +10,10 @@ require "rails_helper"
 #
 # The clock is BookingClock::NOW: Tuesday 2026-12-01 12:00 Toronto (EST).
 # There are no /api/v1 booking endpoints; bookings are made only here.
-RSpec.describe "Sub space booking past-date rule", :booking_clock, type: :request do
+RSpec.describe "Sub space booking past-date rule",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -52,7 +55,7 @@ RSpec.describe "Sub space booking past-date rule", :booking_clock, type: :reques
     booking.reload.booking_status.name
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "SubSpaceBookingController#create" do
     { user: :user, staff: :staff, admin: :admin }.each do |role, account|
       it "refuses a #{role} booking that starts in the past (422, nothing saved, no mail)" do
         log_in!(public_send(account))
@@ -129,7 +132,7 @@ RSpec.describe "Sub space booking past-date rule", :booking_clock, type: :reques
     end
   end
 
-  describe "POST create recurring" do
+  describe "POST create recurring", mutant_expression: "SubSpaceBookingController#create" do
     def post_series(start_on:, end_on:, name: "Series", room: subspace)
       post sub_space_booking_index_path, as: :json,
            params: { sub_space_booking: {
@@ -229,7 +232,7 @@ RSpec.describe "Sub space booking past-date rule", :booking_clock, type: :reques
     end
   end
 
-  describe "PATCH update" do
+  describe "PATCH update", mutant_expression: "SubSpaceBookingController#update" do
     def update_path_for(booking)
       sub_space_booking_update_path(sub_space_booking_id: booking.id)
     end
@@ -368,7 +371,13 @@ RSpec.describe "Sub space booking past-date rule", :booking_clock, type: :reques
 
   # These write only the status and the approval stamp, never the times, so
   # the rule leaves them alone (as before the rule existed).
-  describe "approve / decline of a past pending booking" do
+  describe "approve / decline of a past pending booking",
+    mutant_expression: [
+      "SubSpaceBookingController#approve",
+      "SubSpaceBookingController#decline",
+      "SubSpaceBookingController#bulk_approve_decline",
+      "SubSpaceBookingController#publish",
+    ] do
     let(:past) { booking_of(user, start_time: "2026-11-30 10:00", end_time: "2026-11-30 11:00") }
 
     it "staff approve it" do
@@ -411,7 +420,7 @@ RSpec.describe "Sub space booking past-date rule", :booking_clock, type: :reques
 
   # Review fixes (c21b18c): DST and zoned series, the cap, the truthful
   # partial answer, the transaction, and HTML failures.
-  describe "series and failure handling" do
+  describe "series and failure handling", mutant_expression: "SubSpaceBookingController#create" do
     def post_json_series(start_time:, end_time:, recurring_end:, name:, frequency: "weekly")
       post sub_space_booking_index_path, as: :json,
            params: { sub_space_booking: {
@@ -594,7 +603,7 @@ RSpec.describe "Sub space booking past-date rule", :booking_clock, type: :reques
   end
 
   # Round 3 (c21b18d): update's overlap check and blank times.
-  describe "PATCH update, round 3" do
+  describe "PATCH update, round 3", mutant_expression: "SubSpaceBookingController#update" do
     let(:room_a) { create(:sub_space, space: space) }
     let(:room_b) { create(:sub_space, space: space) }
 

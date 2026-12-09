@@ -15,7 +15,7 @@ require "rails_helper"
 #    for a missing/garbage request, 403 for an unknown issuer / foreign ACS.
 #  * `protect_from_forgery with: :exception` is re-declared here, so CSRF is
 #    enforced for POST /saml/auth without the app-wide legacy JSON exemption.
-RSpec.describe "SAML IdP", type: :request do
+RSpec.describe "SAML IdP", type: :request, mutant_expression: "SamlIdpController*" do
   include Chunk18Helpers
   include SamlAuthnRequestHelper
 
@@ -60,7 +60,7 @@ RSpec.describe "SAML IdP", type: :request do
 
   let(:password) { "asa32A353#" }
 
-  describe "GET /saml/metadata" do
+  describe "GET /saml/metadata", mutant_expression: "SamlIdpController#metadata" do
     it "is public and serves the signed IdP EntityDescriptor as application/xml" do
       get "/saml/metadata"
       expect(response).to have_http_status(:ok)
@@ -140,7 +140,7 @@ RSpec.describe "SAML IdP", type: :request do
     end
   end
 
-  describe "GET /saml/auth (login page)" do
+  describe "GET /saml/auth (login page)", mutant_expression: "SamlIdpController#login" do
     it "shows the sign-in form to a guest and keeps the SAMLRequest in the form action" do
       request_param = authn_request
       get "/saml/auth", params: { SAMLRequest: request_param, RelayState: "rs1" }
@@ -259,7 +259,7 @@ RSpec.describe "SAML IdP", type: :request do
     end
   end
 
-  describe "POST /saml/auth" do
+  describe "POST /saml/auth", mutant_expression: "SamlIdpController#auth" do
     let!(:user) { create(:user, :regular_user, password: BCrypt::Password.create(password)) }
 
     def post_auth(extra = {})

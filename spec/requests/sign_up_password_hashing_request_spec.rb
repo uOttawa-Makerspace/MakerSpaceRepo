@@ -5,7 +5,9 @@ require "rails_helper"
 # Sign-up (POST /new) with a real cache, so the email provider-typo hint and the per-domain sign-up count it reads
 # behave as in production (the test environment uses the null store, where the count never moves). Whatever the
 # hint says, an account that is created stores only a bcrypt hash of the password.
-RSpec.describe "Sign-up password storage", type: :request do
+RSpec.describe "Sign-up password storage",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#create"] do
   let(:password) { "asa32A353#" }
   let(:near_typo_email) { "newcomer#{SecureRandom.hex(3)}@hotmail.ca" }
   let(:typo_hint) { "Did you mean hotmail.com?" }

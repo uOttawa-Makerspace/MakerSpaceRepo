@@ -8,7 +8,9 @@ require "rails_helper"
 # this flow (pinned below). Authentication is the custom session, driven with a
 # real login POST. No external HTTP: nothing here reaches Shopify; a safety net
 # makes any socket attempt raise.
-RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
+RSpec.describe "Shop cart and checkout (HTTP contract)",
+  type: :request,
+  mutant_expression: ["CartsController*", "OrderItemsController*", "OrdersController*"] do
   let(:user) { create(:user, :regular_user) }
   let(:other) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
@@ -30,7 +32,17 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------ auth gates
 
-  describe "auth gates" do
+  describe "auth gates",
+    mutant_expression: [
+      "CartsController#index",
+      "OrderItemsController#create",
+      "OrderItemsController#update",
+      "OrderItemsController#revoke",
+      "OrderItemsController#destroy",
+      "OrdersController#index",
+      "OrdersController#create",
+      "OrdersController#destroy",
+    ] do
     it "redirects guests to login?back_to=... without flash on every cart/order action" do
       pp = pp_with_cc(10)
       item = cart_for(user, 10).order_items.first
@@ -71,7 +83,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------ cart view
 
-  describe "GET /carts" do
+  describe "GET /carts", mutant_expression: "CartsController#index" do
     it "renders an empty cart for a user with no order" do
       shop_log_in!(user)
       get carts_path
@@ -112,7 +124,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # -------------------------------------------------------- add to cart
 
-  describe "POST /order_items" do
+  describe "POST /order_items", mutant_expression: "OrderItemsController#create" do
     before { shop_log_in!(user) }
 
     it "creates the order and item, snapshots the unit price, redirects to the cart" do
@@ -311,7 +323,8 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # Order#change_items! (the cart-change lock). The threaded races of a cart change against a
   # real concurrent checkout are in spec/requests/cc_wallet_race_spec.rb.
-  describe "cart changes refused by Order#change_items!" do
+  describe "cart changes refused by Order#change_items!",
+    mutant_expression: ["OrderItemsController#update", "OrderItemsController#destroy"] do
     before { shop_log_in!(user) }
 
     let(:closed_message) { "This cart was just checked out; it can no longer be changed." }
@@ -526,7 +539,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /carts with an item that can no longer be bought" do
+  describe "GET /carts with an item that can no longer be bought", mutant_expression: "CartsController#index" do
     before { shop_log_in!(user) }
 
     it "shows the item as needing removal (not 0) and no total or Confirm button" do
@@ -546,7 +559,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /order_items/:id" do
+  describe "PATCH /order_items/:id", mutant_expression: "OrderItemsController#update" do
     before { shop_log_in!(user) }
 
     it "re-totals the item when the quantity changes (xhr/js response)" do
@@ -601,7 +614,8 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /order_items/:id and POST /order_items/:order_item_id/revoke" do
+  describe "DELETE /order_items/:id and POST /order_items/:order_item_id/revoke",
+    mutant_expression: ["OrderItemsController#destroy", "OrderItemsController#revoke"] do
     before { shop_log_in!(user) }
 
     # #destroy reads params[:id], which is what the cart's remove button DELETEs
@@ -656,7 +670,12 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # -------------------------------------------------------------- modals
 
-  describe "order item modals" do
+  describe "order item modals",
+    mutant_expression: [
+      "OrderItemsController#order_item_modal",
+      "OrderItemsController#approve_order_item_modal",
+      "OrderItemsController#revoke_order_item_modal",
+    ] do
     let(:item) { cart_for(other, 10).order_items.first }
 
     # the three modals are staff/admin only (403 fragment for signed-in non-staff, including the item's owner); guests still go to login
@@ -717,7 +736,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- checkout
 
-  describe "POST /orders (checkout math)" do
+  describe "POST /orders (checkout math)", mutant_expression: "OrdersController#create" do
     before { shop_log_in!(user) }
 
     # N+1 pinned
@@ -1019,7 +1038,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- order list
 
-  describe "GET /orders" do
+  describe "GET /orders", mutant_expression: "OrdersController#index" do
     def completed_for(owner, cc = 10)
       o = cart_for(owner, cc)
       o.update!(status: :completed)
@@ -1100,7 +1119,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /orders/:id" do
+  describe "DELETE /orders/:id", mutant_expression: "OrdersController#destroy" do
     let!(:order) do
       o = cart_for(other, 10)
       o.update!(status: :completed)

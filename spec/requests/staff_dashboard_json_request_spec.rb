@@ -5,7 +5,13 @@ require "rails_helper"
 # The React staff app (app.makerepo.com) reads GET /staff_dashboard.json for the
 # space dashboard; it uses id, username, name, email, flagged, certifications,
 # signed_safety_sheet and membership_status of each signed-in user.
-RSpec.describe "Staff dashboard JSON", type: :request do
+RSpec.describe "Staff dashboard JSON",
+  type: :request,
+  mutant_expression: [
+    "StaffDashboardController*",
+    "StaffDashboardController#index",
+    "StaffDashboardController#search",
+  ] do
   let!(:space) { create(:space) }
 
   it "lists signed-in users without the password hash or access token" do

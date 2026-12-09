@@ -5,7 +5,9 @@ require "rails_helper"
 # The explore page, a project proposal's linked repositories and a user's liked repositories share the same
 # sort options: newest first by default (also for an unknown or malformed sort), most likes, most makes, or
 # most recently updated.
-RSpec.describe "Repository sort order", type: :request do
+RSpec.describe "Repository sort order",
+  type: :request,
+  mutant_expression: ["RepositorySorting*", "SearchController*", "ProjectProposalsController*", "UsersController*"] do
   let(:owner) { create(:user, :regular_user) }
   let(:proposal) { create(:project_proposal, :approved, user: owner) }
 
@@ -58,7 +60,7 @@ RSpec.describe "Repository sort order", type: :request do
     end
   end
 
-  describe "liked repositories page sort label" do
+  describe "liked repositories page sort label", mutant_expression: "UsersController#likes" do
     def sort_label
       Nokogiri::HTML(response.body).at_css("#sort-dropdown-menu").text.squish
     end

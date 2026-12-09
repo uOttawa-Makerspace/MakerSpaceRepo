@@ -6,7 +6,7 @@ require "rails_helper"
 # a guest. All actions are public. Repository.public_repos limits explore and
 # search to share_type "public"; the owner's username is the only user data in
 # a result card.
-RSpec.describe "Search and explore", type: :request do
+RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchController*" do
   let!(:pub_laser) { create(:repository, title: "Laser Cut Lamp", description: "A lamp") }
   let!(:pub_robot) { create(:repository, title: "Robot Arm", description: "Servo driven") }
   let!(:private_laser) { create(:repository, :private, title: "Laser Secret Prototype", description: "Hidden") }
@@ -15,7 +15,7 @@ RSpec.describe "Search and explore", type: :request do
     controller.instance_variable_get(:@repositories).to_a
   end
 
-  describe "GET /explore" do
+  describe "GET /explore", mutant_expression: "SearchController#explore" do
     it "lists public repositories newest first and never private ones" do
       get explore_path
       expect(response).to have_http_status(:ok)
@@ -66,7 +66,7 @@ RSpec.describe "Search and explore", type: :request do
     end
   end
 
-  describe "GET /search" do
+  describe "GET /search", mutant_expression: "SearchController#search" do
     it "matches by fuzzy title and renders the explore view" do
       get search_path(q: "Laser")
       expect(response).to have_http_status(:ok)
@@ -169,7 +169,8 @@ RSpec.describe "Search and explore", type: :request do
     end
   end
 
-  describe "GET /category/:slug and /equipment/:slug" do
+  describe "GET /category/:slug and /equipment/:slug",
+    mutant_expression: ["SearchController#category", "SearchController#equipment"] do
     # both pages go through Repository.public_repos, like explore and search
     it "lists only public repos filed under a legacy category, never private ones" do
       pub_robot.update_columns(category: "Mobile")
