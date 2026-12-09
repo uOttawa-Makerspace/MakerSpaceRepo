@@ -5,7 +5,8 @@ require "rails_helper"
 # A learning module's title and description as members read them: the English text on English
 # pages, the French text on French pages, and the English text again when the French one is blank.
 # The admin form saves both; French is optional.
-RSpec.describe "Learning module title and description by language", type: :request do
+RSpec.describe "Learning module title and description by language", type: :request,
+  mutant_expression: ["LearningAreaController*", "LearningModuleTrackController*"] do
   let(:skill) { create(:skill, name: "Fabrication") }
   let(:training) { create(:training, name_en: "Laser", skill:) }
   let!(:learning_module) do
@@ -110,7 +111,12 @@ RSpec.describe "Learning module title and description by language", type: :reque
     end
   end
 
-  describe "the admin form" do
+  describe "the admin form",
+    mutant_expression: [
+      "LearningAreaController#new",
+      "LearningAreaController#create",
+      "LearningAreaController#update",
+    ] do
     let(:fields) { { title: "Engraving", description: "<p>Engrave</p>", training_id: training.id, level: "beginner" } }
 
     before { sign_in_as(:admin) }
