@@ -6,7 +6,9 @@ require "rails_helper"
 # their membership history. The photos, badge trainings and membership tiers are loaded once for the whole page, so
 # the number of queries does not grow with the number of repositories, badges or memberships. The counts start at two
 # rows: with a single row, two lists of the same one training read it with the same query, and the second is cached.
-RSpec.describe "Profile page queries", type: :request do
+RSpec.describe "Profile page queries",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   let(:member) { create(:user, :regular_user) }
   let(:skill) { create(:skill) }
 

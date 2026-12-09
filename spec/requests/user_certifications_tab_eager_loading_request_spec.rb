@@ -5,7 +5,9 @@ require "rails_helper"
 # The certifications tab lists the highest certification of each training with its training,
 # trainer and session; with Bullet raising under CI=1 a profile with several trainings that loads
 # these one certification at a time fails.
-RSpec.describe "Profile certifications tab", type: :request do
+RSpec.describe "Profile certifications tab",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   include ContentSpecHelpers
 
   let(:admin) { create(:user, :admin) }

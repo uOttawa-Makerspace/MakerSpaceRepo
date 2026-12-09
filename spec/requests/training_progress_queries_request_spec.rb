@@ -5,7 +5,9 @@ require "rails_helper"
 # The profile skills tab and the volunteer stats page show, for every training, the proficient
 # projects awarded, the learning modules completed and the recommended hours. The queries on those
 # tables must not grow with the number of trainings listed.
-RSpec.describe "Training progress on profile and volunteer stats pages", type: :request do
+RSpec.describe "Training progress on profile and volunteer stats pages",
+  type: :request,
+  mutant_expression: ["User::TrainingProgress*", "UsersController*", "VolunteersController*"] do
   include ContentSpecHelpers
 
   PROGRESS_TABLES = /FROM "(proficient_projects|learning_modules|order_items|learning_module_tracks)"/

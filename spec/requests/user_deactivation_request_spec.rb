@@ -5,7 +5,9 @@ require "rails_helper"
 # Deactivating sets `deactivated_at` and bumps token_version in one UPDATE, so reactivating
 # does not revive anything issued before: cookie session, access JWT, legacy JWT,
 # refresh token.
-RSpec.describe "User#deactivate! / #reactivate!", type: :request do
+RSpec.describe "User#deactivate! / #reactivate!",
+  type: :request,
+  mutant_expression: ["User#deactivate!", "User#reactivate!", "SessionsController*", "Api::V1::SessionsController*"] do
   let(:password) { "asa32A353#" }
   let(:user) { create(:user) }
   let(:json_headers) { { "CONTENT_TYPE" => "application/json" } }

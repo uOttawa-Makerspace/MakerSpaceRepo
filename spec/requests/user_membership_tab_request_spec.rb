@@ -4,7 +4,9 @@ require "rails_helper"
 
 # The admin membership tab on a profile lists the user's paid and revoked memberships. The revoke button is
 # offered on paid memberships, except faculty ones: those are granted and ended by the faculty membership check.
-RSpec.describe "Profile admin membership tab", type: :request do
+RSpec.describe "Profile admin membership tab",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   let(:admin) { create(:user, :admin) }
   let(:member) { create(:user, :regular_user) }
 

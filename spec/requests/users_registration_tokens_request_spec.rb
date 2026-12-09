@@ -12,7 +12,9 @@ require "rails_helper"
 # Turnstile verification short-circuits to true in the test env
 # (`TurnstileHelper#verify_turnstile`), so there is no captcha HTTP call.
 
-RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
+RSpec.describe "User registration and tokens (HTTP contract)",
+  type: :request,
+  mutant_expression: ["UsersController*", "StaticPagesController*"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:password) { "asa32A353#" }
@@ -48,7 +50,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     FactoryBot.attributes_for(:user, :regular_user, password: password).merge(overrides)
   end
 
-  describe "POST /new (registration)" do
+  describe "POST /new (registration)", mutant_expression: "UsersController#create" do
     it "creates an unconfirmed user, emails a confirmation link, redirects with notice" do
       attrs = registration_params
       expect { perform_enqueued_jobs { post users_path, params: { user: attrs } } }.to change(User, :count).by(1)
@@ -294,7 +296,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /new" do
+  describe "GET /new", mutant_expression: "UsersController#new" do
     it "renders for guests" do
       get new_user_path
       expect(response).to have_http_status(:ok)
@@ -308,7 +310,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /resend_confirmation" do
+  describe "POST /resend_confirmation", mutant_expression: "UsersController#send_confirmation" do
     let(:notice) { "If that email belongs to an account that still needs confirming, a confirmation email has been sent." }
 
     it "emails a fresh confirmation link to a known address" do
@@ -405,7 +407,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /confirm" do
+  describe "POST /confirm", mutant_expression: "UsersController#apply_confirmation" do
     let(:unconfirmed) { create(:user, :regular_user_not_confirmed) }
     let(:confirm_token) { unconfirmed.generate_token_for(:email_confirmation) }
 
@@ -507,7 +509,8 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "password reset request (StaticPages#reset_password)" do
+  describe "password reset request (StaticPages#reset_password)",
+    mutant_expression: ["StaticPagesController#forgot_password", "StaticPagesController#reset_password"] do
     it "GET /forgot_password renders" do
       get forgot_password_path
       expect(response).to have_http_status(:ok)
@@ -577,7 +580,8 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "password reset (GET /reset_password_form, PATCH /reset_password_confirmation)" do
+  describe "password reset (GET /reset_password_form, PATCH /reset_password_confirmation)",
+    mutant_expression: ["UsersController#reset_password_form", "UsersController#reset_password_confirmation"] do
     it "renders the form with the token as a hidden field" do
       token = user.generate_token_for(:password_reset)
       get reset_password_form_users_path, params: { token: token }
@@ -923,7 +927,12 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
   # The email change: POST /change_email needs the current password; the emailed link only shows a
   # confirmation page (GET) that does nothing until the signed-in owner of the
   # token submits it (POST); the token dies once the address changes.
-  describe "email change (POST /change_email, GET+POST /confirm_edited_email)" do
+  describe "email change (POST /change_email, GET+POST /confirm_edited_email)",
+    mutant_expression: [
+      "UsersController#change_email",
+      "UsersController#confirm_edited_email",
+      "UsersController#apply_edited_email",
+    ] do
     let(:new_email) { "brand.new@example.com" }
     let(:change_params) { { new_email: new_email, confirm_new_email: new_email, current_password: password } }
 
@@ -1160,7 +1169,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /unlock_account" do
+  describe "POST /unlock_account", mutant_expression: "UsersController#apply_unlock" do
     let(:locked_user) do
       create(:user, :regular_user, locked: true, locked_until: 1.hour.from_now, auth_attempts: 5)
     end
@@ -1230,7 +1239,13 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
 
   # The emailed GET links only show a page with a button; nothing is written or
   # sent until the button's POST.
-  describe "GET confirm pages for emailed links" do
+  describe "GET confirm pages for emailed links",
+    mutant_expression: [
+      "UsersController#confirm",
+      "UsersController#unlock_account",
+      "UsersController#resend_confirmation",
+      "SessionsController#resend_email_confirmation",
+    ] do
     let(:unconfirmed) { create(:user, :regular_user_not_confirmed) }
     let(:locked_user) do
       create(:user, :regular_user, locked: true, locked_until: 1.hour.from_now, auth_attempts: 5)

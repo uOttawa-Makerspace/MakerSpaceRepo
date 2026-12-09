@@ -4,7 +4,9 @@ require "rails_helper"
 
 # The staff app's user JSON (login, check_signed_in, the staff dashboard, the profile) carries a
 # `wallet` key: the user's CC balance (the cc_moneys sum), an integer like the users.wallet column.
-RSpec.describe "User JSON wallet", type: :request do
+RSpec.describe "User JSON wallet",
+  type: :request,
+  mutant_expression: ["SessionsController*", "UsersController*", "StaffDashboardController*"] do
   let(:password) { "asa32A353#" }
   let!(:space) { create(:space) }
   let(:user) { create(:user, :regular_user) }

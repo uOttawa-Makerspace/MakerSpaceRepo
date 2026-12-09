@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Settings pages", type: :request do
+RSpec.describe "Settings pages", type: :request, mutant_expression: "SettingsController*" do
   before do
     block_external_http!
     post login_authentication_path, params: { username_email: create(:user, :regular_user).username, password: "asa32A353#" }

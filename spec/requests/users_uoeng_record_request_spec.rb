@@ -4,7 +4,9 @@ require "rails_helper"
 
 # Staff see the faculty uOEng states on a profile, and the rest of the uOEng record beside the
 # user's own fields.
-RSpec.describe "uOEng record on the profile", type: :request do
+RSpec.describe "uOEng record on the profile",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   let(:staff) { create(:user, :staff) }
   let(:student) { create(:user, :regular_user, identity: "undergrad", faculty: "Arts", program: "History", year_of_study: 2, student_id: "300000001") }
 
