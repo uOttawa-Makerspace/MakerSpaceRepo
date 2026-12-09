@@ -4,7 +4,8 @@ require "rails_helper"
 
 # Characterization of LockersController and LockerSizesController over real
 # HTTP (chunk 7). The Shopify product lookup is stubbed (no network).
-RSpec.describe "Lockers and locker sizes admin", type: :request do
+RSpec.describe "Lockers and locker sizes admin", type: :request,
+  mutant_expression: ["LockersController*", "LockerSizesController*"] do
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
   let(:regular) { create(:user, :regular_user) }

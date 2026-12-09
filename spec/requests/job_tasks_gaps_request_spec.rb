@@ -6,7 +6,7 @@ require "rails_helper"
 # update, nested option destruction, step-3 corners, role columns (staff,
 # admin) and the numbering/soft-delete quirks.
 
-RSpec.describe "JobTasks gaps", type: :request do
+RSpec.describe "JobTasks gaps", type: :request, mutant_expression: "JobTasksController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -34,7 +34,7 @@ RSpec.describe "JobTasks gaps", type: :request do
 
   # ------------------------------------------------------------- custom service
 
-  describe "update with a custom service (job_service_id = 'custom')" do
+  describe "update with a custom service (job_service_id = 'custom')", mutant_expression: "JobTasksController#update" do
     let(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
     let(:group) { create(:job_service_group, job_type: print_type, name: "Material") }
@@ -99,7 +99,7 @@ RSpec.describe "JobTasks gaps", type: :request do
 
   # ------------------------------------------------------------- options
 
-  describe "update with job task options" do
+  describe "update with job task options", mutant_expression: "JobTasksController#update" do
     let(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
     let(:option) { JobOption.create!(name: "Polish", fee: 2).tap { |o| o.job_types << print_type } }
@@ -158,7 +158,7 @@ RSpec.describe "JobTasks gaps", type: :request do
 
   # ------------------------------------------------------------- update corners
 
-  describe "update corners" do
+  describe "update corners", mutant_expression: "JobTasksController#update" do
     let(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
 
@@ -241,7 +241,8 @@ RSpec.describe "JobTasks gaps", type: :request do
 
   # ------------------------------------------------------------- create / destroy corners
 
-  describe "create and destroy corners" do
+  describe "create and destroy corners",
+    mutant_expression: ["JobTasksController#create", "JobTasksController#destroy", "JobTasksController#edit"] do
     # no staff UI adds or deletes tasks (the order page shows those buttons
     # to the owner and admins only), so create/destroy follow update: owner or admin.
     it "lets an admin create a task on someone else's order but refuses staff" do

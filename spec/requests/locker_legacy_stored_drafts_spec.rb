@@ -6,7 +6,12 @@ require "rake"
 # A draft stored by a rental before drafts carried a rental marker (only the environment's locker tag) and before
 # checkout records were written, found still payable at Shopify while the rental does not await payment.
 # Shopify is stubbed (FakeShopifyAdmin).
-RSpec.describe "Legacy stored locker drafts of rentals not awaiting payment", type: :request do
+RSpec.describe "Legacy stored locker drafts of rentals not awaiting payment", type: :request,
+  mutant_expression: [
+    "LockerPaymentRecordsCheckJob*",
+    "LockerVoidedDraftCleanupJob*",
+    "LockerRental::UntaggedDraftSweep*",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:tag) { LockerRental.draft_order_operating_tag }

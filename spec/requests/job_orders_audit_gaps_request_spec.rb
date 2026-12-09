@@ -5,7 +5,8 @@ require "rails_helper"
 # Spec-audit gap closers for job orders (audit mutations M21, M44, M45, M52,
 # M53 and the draft-order re-quote). Every example here is killed by the mutation named in its
 # comment; see the commit message for the mutation results.
-RSpec.describe "JobOrders audit gaps", type: :request do
+RSpec.describe "JobOrders audit gaps", type: :request,
+  mutant_expression: ["JobOrdersController*", "JobTasksController*"] do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
 
@@ -33,7 +34,8 @@ RSpec.describe "JobOrders audit gaps", type: :request do
 
   # ------------------------------------------------ customer / staff-facing money
 
-  describe "quote total on the magic approval page (M52)" do
+  describe "quote total on the magic approval page (M52)",
+    mutant_expression: "JobOrdersController#user_magic_approval" do
     %w[en fr].each do |locale|
       it "shows the exact grand total (58.50) with locale=#{locale}" do
         order = typed_quoted_order!(:user_approval)
@@ -44,7 +46,8 @@ RSpec.describe "JobOrders audit gaps", type: :request do
     end
   end
 
-  describe "price in the staff details panel of a COMPLETED order (M53)" do
+  describe "price in the staff details panel of a COMPLETED order (M53)",
+    mutant_expression: "JobOrdersController#show" do
     %w[en fr].each do |locale|
       it "shows the exact total (58.50) with locale=#{locale}" do
         order = typed_quoted_order!(:completed)
@@ -61,7 +64,13 @@ RSpec.describe "JobOrders audit gaps", type: :request do
   # Each action is only valid from ONE status; from every other status it must
   # record nothing and flash the generic update error (no reason
   # is given). Table-driven over all ten statuses.
-  describe "status transitions refuse every wrong source state" do
+  describe "status transitions refuse every wrong source state",
+    mutant_expression: [
+      "JobOrdersController#start_processing",
+      "JobOrdersController#processed",
+      "JobOrdersController#paid",
+      "JobOrdersController#picked_up",
+    ] do
     actions = {
       start_processing: { param: "start_processing", from: :waiting_processed },
       processed: { param: "completed", from: :being_processed },
@@ -104,7 +113,8 @@ RSpec.describe "JobOrders audit gaps", type: :request do
 
   # ------------------------------------------------ upload allowlists (M44, M45)
 
-  describe "user file content-type allowlist" do
+  describe "user file content-type allowlist",
+    mutant_expression: ["JobTasksController#update", "JobOrdersController#create"] do
     let(:disallowed) do
       {
         "a zip archive" => -> { FilesTestHelper.zip },
@@ -113,7 +123,7 @@ RSpec.describe "JobOrders audit gaps", type: :request do
       }
     end
 
-    describe "wizard step 2 (JobTask#user_files)" do
+    describe "wizard step 2 (JobTask#user_files)", mutant_expression: "JobTasksController#update" do
       it "rejects each disallowed type, attaches nothing and bounces back with the validation copy" do
         disallowed.each do |label, file|
           order = make_job_order!(owner: owner)
@@ -140,7 +150,7 @@ RSpec.describe "JobOrders audit gaps", type: :request do
       end
     end
 
-    describe "POST /job_orders (JobOrder#user_files)" do
+    describe "POST /job_orders (JobOrder#user_files)", mutant_expression: "JobOrdersController#create" do
       it "refuses to create an order carrying each disallowed type" do
         session_login!(owner)
         disallowed.each do |label, file|
@@ -162,7 +172,8 @@ RSpec.describe "JobOrders audit gaps", type: :request do
   # refused and nothing changes. A PAID or later order is refused earlier, by the
   # quote's own status rule. A first quote (no draft) is unchanged. The pay
   # path does NOT compare draft totals (taxes make that unsafe).
-  describe "Shopify payment link after a re-quote" do
+  describe "Shopify payment link after a re-quote",
+    mutant_expression: ["JobOrdersController#quote", "JobOrdersController#pay"] do
     let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/old-invoice" } }
 
     def shopify_ops
@@ -327,7 +338,7 @@ RSpec.describe "JobOrders audit gaps", type: :request do
       expect(shopify_ops).to include("draftOrderCreate")
     end
 
-    describe "pay path with a dangling draft id" do
+    describe "pay path with a dangling draft id", mutant_expression: "JobOrdersController#pay" do
       it "clears the id of a draft that no longer exists on Shopify and creates a fresh one" do
         order, = order_with_draft!
         shopify.draft_missing = true
@@ -464,19 +475,21 @@ RSpec.describe "JobOrders audit gaps", type: :request do
       end
     end
 
-    context "when Shopify answers non-200 on delete" do
+    context "when Shopify answers non-200 on delete", mutant_expression: "JobOrdersController#quote" do
       let(:status_key) { :completed }
       def break_shopify = (shopify.status = 502)
       it_behaves_like "a refused re-quote"
     end
 
-    context "when the draft cannot be deleted (already completed/paid on Shopify: userErrors)" do
+    context "when the draft cannot be deleted (already completed/paid on Shopify: userErrors)",
+      mutant_expression: "JobOrdersController#quote" do
       let(:status_key) { :completed }
       def break_shopify = (shopify.delete_user_errors = [{ "field" => "id", "message" => "completed" }])
       it_behaves_like "a refused re-quote"
     end
 
-    context "when the draft no longer exists on Shopify (getDraftOrder says null)" do
+    context "when the draft no longer exists on Shopify (getDraftOrder says null)",
+      mutant_expression: "JobOrdersController#quote" do
       it "proceeds, clears the dead id (delete found nothing, one fetch says gone) and commits the re-quote" do
         order, task = order_with_draft!
         shopify.draft_missing = true
@@ -514,14 +527,14 @@ RSpec.describe "JobOrders audit gaps", type: :request do
       end
     end
 
-    context "when Shopify is not configured / the session raises" do
+    context "when Shopify is not configured / the session raises", mutant_expression: "JobOrdersController#quote" do
       let(:status_key) { :completed }
       def break_shopify = allow(ShopifyAPI::Clients::Graphql::Admin).to(receive(:new).and_raise("not configured"))
       it_behaves_like "a refused re-quote"
     end
 
     # refused before any write, by the quote's own status rule (not the Shopify helper)
-    context "when the order is already PAID" do
+    context "when the order is already PAID", mutant_expression: "JobOrdersController#quote" do
       it "changes nothing, never touches Shopify and tells staff the order is paid" do
         order, task = order_with_draft!(status_key: :paid)
         statuses_before = status_names(order)

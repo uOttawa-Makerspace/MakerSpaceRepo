@@ -6,7 +6,7 @@ require "rails_helper"
 # the service quantity and price, and a price for each of the task's options, taken from the saved quote or else from
 # the defaults. Those are read once for the whole order, so the number of queries does not grow with the tasks. The
 # counts start at two tasks: with one, the query cache can hide a repeated read.
-RSpec.describe "Job order quote modal: queries", type: :request do
+RSpec.describe "Job order quote modal: queries", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:order) { make_job_order!(owner: owner, status_key: :staff_approval) }

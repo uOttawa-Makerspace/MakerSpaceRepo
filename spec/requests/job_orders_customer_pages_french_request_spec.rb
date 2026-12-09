@@ -6,7 +6,8 @@ require "rails_helper"
 # wizard steps) and the task messages follow the chosen language, amounts and dates included. Task titles are
 # data and stay as entered; catalogue names with no French text (as here) read in English, see
 # job_catalogue_french_request_spec.rb. Page text is squished, so a French no-break space reads as a plain space there.
-RSpec.describe "Job order customer pages in English and French", type: :request do
+RSpec.describe "Job order customer pages in English and French", type: :request,
+  mutant_expression: ["JobOrdersController*", "JobTasksController*"] do
   let(:owner) { create(:user, :regular_user, name: "Owner Person") }
   let(:staff) { create(:user, :staff) }
   let(:fr) { { locale: "fr" } }
@@ -32,7 +33,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request 
     order.job_tasks.create!(title: title, job_type: JobType.find_by!(name: type))
   end
 
-  describe "pay page" do
+  describe "pay page", mutant_expression: "JobOrdersController#pay" do
     it "is in English" do
       get pay_job_orders_path, params: { token: quoted_order!(:completed).pay_token }
 
@@ -59,7 +60,11 @@ RSpec.describe "Job order customer pages in English and French", type: :request 
     end
   end
 
-  describe "quote approval page and its confirmation" do
+  describe "quote approval page and its confirmation",
+    mutant_expression: [
+      "JobOrdersController#user_magic_approval",
+      "JobOrdersController#user_magic_approval_confirmation",
+    ] do
     it "is in English" do
       order = quoted_order!(:user_approval)
       get user_magic_approval_job_orders_path, params: { token: order.approval_token }
@@ -87,7 +92,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request 
     end
   end
 
-  describe "invoice" do
+  describe "invoice", mutant_expression: "JobOrdersController#invoice" do
     let(:order) do
       order = add_quoted_tasks!(make_job_order!(owner: owner, status_key: :paid))
       group = create(:job_service_group, name: "Materials", job_type: JobType.find_by!(name: "3D Print"))
@@ -157,7 +162,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request 
     end
   end
 
-  describe "order list" do
+  describe "order list", mutant_expression: "JobOrdersController#index" do
     before do
       session_login!(owner)
       JobStatus.where(name: JobStatus::STATUS_NAMES[:staff_approval]).update_all(name_fr: "En attente d'approbation du personnel") # rubocop:disable Rails/SkipsModelValidations
@@ -183,7 +188,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request 
     end
   end
 
-  describe "order page" do
+  describe "order page", mutant_expression: "JobOrdersController#show" do
     let(:order) do
       order = make_job_order!(owner: owner, status_key: :draft)
       typed_task!(order, "Task #1").user_files.attach(io: StringIO.new("solid"), filename: "part.stl")
@@ -225,7 +230,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request 
     end
   end
 
-  describe "wizard" do
+  describe "wizard", mutant_expression: "JobTasksController#edit" do
     let(:order) { make_job_order!(owner: owner, status_key: :draft) }
     let(:job_type) { JobType.find_by!(name: "3D Print").tap { |type| type.update!(service_fee: 1234.5) } }
     let(:task) do
@@ -270,7 +275,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request 
     end
   end
 
-  describe "job order menu" do
+  describe "job order menu", mutant_expression: "JobOrdersController#landing" do
     it "names the staff and admin links in each language" do
       session_login!(create(:user, :admin))
 
@@ -283,7 +288,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request 
     end
   end
 
-  describe "task messages" do
+  describe "task messages", mutant_expression: ["JobTasksController#destroy", "JobTasksController#create"] do
     let(:order) { make_job_order!(owner: owner, status_key: :draft).tap { |o| typed_task!(o, "Task #1") } }
 
     before { session_login!(owner) }

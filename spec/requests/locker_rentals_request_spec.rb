@@ -25,7 +25,8 @@ require "rails_helper"
 #   "resilient": raised app errors are turned into a 500 debug page instead of
 #   re-raising in the test.
 
-RSpec.describe "LockerRentals (HTTP contract)", type: :request do
+RSpec.describe "LockerRentals (HTTP contract)", type: :request,
+  mutant_expression: ["LockerRentalsController*", "LockerPaymentsController*"] do
   include ApplicationHelper # end_of_this_semester math used by the controller
 
   let(:owner) { create(:user, :regular_user) }
@@ -116,7 +117,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET index
 
-  describe "GET /locker_rentals (index)" do
+  describe "GET /locker_rentals (index)", mutant_expression: "LockerRentalsController#index" do
     before { log_in!(owner) }
 
     it "shows Indefinite for an active rental without an end date" do
@@ -180,7 +181,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET new
 
-  describe "GET /locker_rentals/new" do
+  describe "GET /locker_rentals/new", mutant_expression: "LockerRentalsController#new" do
     it "renders the request form for a regular user with a fresh record" do
       log_in!(owner)
       get new_locker_rental_path
@@ -282,8 +283,9 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- POST create
 
-  describe "POST /locker_rentals (create)" do
-    context "as a regular user" do
+  describe "POST /locker_rentals (create)",
+    mutant_expression: ["LockerRentalsController#create", "LockerRentalsController#update"] do
+    context "as a regular user", mutant_expression: "LockerRentalsController#create" do
       before { log_in!(owner) }
 
       it "creates a reviewing request for the signed-in user and enqueues the request mail" do
@@ -408,7 +410,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       end
     end
 
-    context "as staff (manual assignment flows)" do
+    context "as staff (manual assignment flows)",
+      mutant_expression: ["LockerRentalsController#create", "LockerRentalsController#update"] do
       before { log_in!(staff) }
 
       it "assigns an ACTIVE rental directly: defaults owned_until to end of semester, sets decided_by, emails locker_assigned" do
@@ -443,7 +446,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
         expect(rental.owned_until.to_date).to eq(end_of_this_semester.to_date)
       end
 
-      context "when the renter was deactivated after requesting" do
+      context "when the renter was deactivated after requesting", mutant_expression: "LockerRentalsController#update" do
         let(:tenant) { create(:user) }
         let!(:rental) { create(:locker_rental, rented_by: tenant) }
         let(:locker) { create(:locker) }
@@ -594,7 +597,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       end
     end
 
-    context "as admin" do
+    context "as admin", mutant_expression: "LockerRentalsController#create" do
       it "assigns exactly like staff (User#staff? includes role admin)" do
         log_in!(admin)
         post locker_rentals_path,
@@ -613,7 +616,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET show
 
-  describe "GET /locker_rentals/:id (show)" do
+  describe "GET /locker_rentals/:id (show)", mutant_expression: "LockerRentalsController#show" do
     it "allows the owner and renders the rental details page" do
       rental = reviewing_rental!
       log_in!(owner)
@@ -652,7 +655,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       assert_select "button[data-confirmation-message-value]:not([data-controller='confirmation'])", count: 0
     end
 
-    describe "the Indefinite box of the assign form" do
+    describe "the Indefinite box of the assign form", mutant_expression: "LockerRentalsController#show" do
       before { log_in!(staff) }
 
       it "starts unticked, with the end date proposed, for a request without an end date" do
@@ -715,7 +718,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       expect(response.body).not_to include("Renew Locker")
     end
 
-    describe "for an await_payment rental (checkout CTA)" do
+    describe "for an await_payment rental (checkout CTA)", mutant_expression: "LockerRentalsController#show" do
       before do
         # Shipped seam: show.html.erb dereferences LockerRental#checkout_link,
         # a Shopify draft-order invoice URL (network-backed; the committed
@@ -736,7 +739,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       end
     end
 
-    describe "for an await_payment rental whose checkout gives no link" do
+    describe "for an await_payment rental whose checkout gives no link",
+      mutant_expression: "LockerRentalsController#show" do
       let(:rental) { create(:locker_rental, :await_payment, rented_by: owner) }
 
       before { log_in!(owner) }
@@ -805,7 +809,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- PATCH update
 
-  describe "PATCH /locker_rentals/:id (update)" do
+  describe "PATCH /locker_rentals/:id (update)", mutant_expression: "LockerRentalsController#update" do
     context "as staff acting on a reviewing request" do
       before do
         log_in!(staff)
@@ -994,7 +998,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       end
 
       # Security: the only state changes a renter may make are reviewing -> cancelled and await_payment -> cancelled
-      describe "a renter changing state on their own rental (self-activation)" do
+      describe "a renter changing state on their own rental (self-activation)",
+        mutant_expression: "LockerRentalsController#update" do
         before { allow_any_instance_of(LockerRental).to receive(:checkout_link).and_return(nil) }
 
         %w[active await_payment reviewing cancelled].each do |target|
@@ -1155,7 +1160,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       end
     end
 
-    describe "a cancelled rental" do
+    describe "a cancelled rental", mutant_expression: "LockerRentalsController#update" do
       let(:rental) do
         create(:locker_rental, :active).tap { |r| r.update!(decided_by: staff, state: :cancelled) }
       end
@@ -1192,7 +1197,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       end
     end
 
-    describe "Shopify sync boundary (cancel path)" do
+    describe "Shopify sync boundary (cancel path)", mutant_expression: "LockerRentalsController#update" do
       # SEAM: LockerRental#sync_shopify_draft_order_after_commit (called by the controller after commit) destroys the Shopify draft
       # order when state flips to :cancelled. On cancel, Payments::ShopifyAdapter::DraftRemoval starts
       # the Shopify session then runs draftOrderDelete GraphQL. Because the
@@ -1292,7 +1297,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- expiry notice reset on date changes
 
-  describe "expiry notice after the end date moves" do
+  describe "expiry notice after the end date moves",
+    mutant_expression: ["LockerRentalsController#update", "LockerRentalsController#renew"] do
     let(:told_at) { 2.days.ago.change(usec: 0) }
     let(:rental) do
       create(:locker_rental, :active, rented_by: owner, owned_until: 3.days.ago).tap do |r|
@@ -1341,7 +1347,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- PATCH renew
 
-  describe "PATCH /locker_rentals/:id/renew" do
+  describe "PATCH /locker_rentals/:id/renew", mutant_expression: "LockerRentalsController#renew" do
     it "moves an expired ACTIVE rental into await_payment with the end-of-semester date" do
       rental = create(:locker_rental, :active, rented_by: owner, owned_until: 1.week.ago)
       log_in!(owner)
@@ -1356,7 +1362,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       expect(rental.reload.decided_by).to eq(owner)
     end
 
-    describe "last term's draft when a rental enters await_payment again (one rule, after commit)" do
+    describe "last term's draft when a rental enters await_payment again (one rule, after commit)",
+      mutant_expression: ["LockerRentalsController#renew", "LockerRentalsController#update"] do
       let(:old_id) { "gid://shopify/DraftOrder/last-term" }
       let!(:fake) { stub_shopify_admin!.tap { |f| f.draft_id = old_id } }
 
@@ -1620,7 +1627,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
       expect(response.body).to include(I18n.t("lockers.held_payments.legacy_paid"))
     end
 
-    describe "assigning the rental active (Assign now)" do
+    describe "assigning the rental active (Assign now)", mutant_expression: "LockerRentalsController#update" do
       it "applies ONE held payment (the oldest curable) in the same update; the others, even a duplicate, stay held" do
         reviewing = create(:locker_rental, :reviewing)
         newer = hold!(reviewing, reason: "not_activatable")
@@ -1666,7 +1673,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /locker_rentals/:id/locker_payments/:id (resolve a held payment)" do
+  describe "PATCH /locker_rentals/:id/locker_payments/:id (resolve a held payment)",
+    mutant_expression: "LockerPaymentsController#update" do
     let!(:payment) { create(:locker_payment, :held) }
     let(:rental) { payment.locker_rental }
     let(:path) { locker_rental_locker_payment_path(rental, payment) }
@@ -1744,7 +1752,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /locker_rentals/admin" do
+  describe "GET /locker_rentals/admin", mutant_expression: "LockerRentalsController#admin" do
     it "splits pending reviewing requests from dealt-with (await_payment/active) rentals for staff" do
       reviewing = create(:locker_rental, :reviewing)
       awaiting = create(:locker_rental, :await_payment)
@@ -1837,7 +1845,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET expired
 
-  describe "GET /locker_rentals/expired" do
+  describe "GET /locker_rentals/expired", mutant_expression: "LockerRentalsController#expired" do
     it "lists overdue active rentals for staff" do
       expired_rental = create(:locker_rental, :active, owned_until: 1.week.ago)
       log_in!(staff)
@@ -1878,7 +1886,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # --------------------------------------------------- GET assign_locker
 
-  describe "GET /locker_rentals/assign_locker" do
+  describe "GET /locker_rentals/assign_locker", mutant_expression: "LockerRentalsController#assign_locker" do
     it "shows the staff assignment form posting to the create endpoint" do
       log_in!(staff)
       get assign_locker_locker_rentals_path
@@ -1910,7 +1918,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
 
   # ------------------------------------------------ PATCH toggle_contacted
 
-  describe "PATCH /locker_rentals/:id/toggle_contacted" do
+  describe "PATCH /locker_rentals/:id/toggle_contacted",
+    mutant_expression: "LockerRentalsController#toggle_contacted" do
     it "toggles contacted_for_clearance for staff via update_column (204, no body)" do
       rental = create(:locker_rental, :active, contacted_for_clearance: false)
       log_in!(staff)
@@ -1957,7 +1966,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request do
   end
   # ------------------------------------------------ delivered-mail outcomes
 
-  describe "mail outcomes for non-transitions and renewal (delivered, not enqueued)" do
+  describe "mail outcomes for non-transitions and renewal (delivered, not enqueued)",
+    mutant_expression: ["LockerRentalsController#update", "LockerRentalsController#renew"] do
     it "delivers nothing when a validation failure blocks the update" do
       log_in!(staff)
       rental = reviewing_rental!

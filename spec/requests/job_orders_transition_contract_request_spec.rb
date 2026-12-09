@@ -7,7 +7,7 @@ require "rails_helper"
 # cannot void, a status row that does not validate) is a result with a reason
 # and a message, nothing committed, never a 500. Callers read the result, never
 # a carried-over flash.
-RSpec.describe "Job order transition failure contract", type: :request do
+RSpec.describe "Job order transition failure contract", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let!(:shopify) { stub_shopify_admin! }
@@ -36,7 +36,12 @@ RSpec.describe "Job order transition failure contract", type: :request do
     order.reload
   end
 
-  describe "an invalid status row is a refused result, reported, nothing committed" do
+  describe "an invalid status row is a refused result, reported, nothing committed",
+    mutant_expression: [
+      "JobOrdersController#user_magic_approval_confirmation",
+      "JobOrdersController#start_processing",
+      "JobOrdersController#quote",
+    ] do
     it "nil actor" do
       order = quoted_order!(:waiting_processed)
       expect(Rails.error).to receive(:report).with(an_instance_of(JobOrder::StatusRowInvalid), hash_including(handled: true))
@@ -116,7 +121,8 @@ RSpec.describe "Job order transition failure contract", type: :request do
     end
   end
 
-  describe "the caller's message comes from the result, not from a carried-over flash" do
+  describe "the caller's message comes from the result, not from a carried-over flash",
+    mutant_expression: ["JobOrdersController#user_approval", "JobOrdersController#show", "JobOrdersController#index"] do
     def incomplete_order!
       make_job_order!(owner: owner, status_key: :staff_approval).tap do |order|
         order.job_tasks.create!(title: "Task #1") # no job type: the order page shows the missing-info alert
@@ -145,7 +151,7 @@ RSpec.describe "Job order transition failure contract", type: :request do
     end
   end
 
-  describe "the $0 path in processed" do
+  describe "the $0 path in processed", mutant_expression: "JobOrdersController#processed" do
     it "marks a $0 order Paid and says so" do
       order = quoted_order!(:being_processed, price: 0)
       session_login!(staff)
@@ -173,7 +179,7 @@ RSpec.describe "Job order transition failure contract", type: :request do
 
   # Round 3 review 2, 4, 5: the failure contract is closed (every refusal is a result), the one exception report
   # lives in transition!, and a refusal undoes everything it did, also inside a caller's transaction.
-  describe "refusals made from an exception" do
+  describe "refusals made from an exception", mutant_expression: "JobOrder#transition!" do
     def reload_free(order) = JobOrder.find(order.id)
 
     it "reports the Shopify error behind a draft refusal once, with the order and the statuses" do

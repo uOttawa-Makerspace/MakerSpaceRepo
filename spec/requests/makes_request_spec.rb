@@ -8,7 +8,7 @@ require "rails_helper"
 #
 # Gates: `signed_in`; the original is looked up by (owner username, id) via
 # Repository's default_scope, so soft-deleted originals are not found.
-RSpec.describe "Makes (HTTP contract)", type: :request do
+RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "MakesController*" do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -25,7 +25,7 @@ RSpec.describe "Makes (HTTP contract)", type: :request do
                           photos_attributes: { "0" => { image: image } } } }
   end
 
-  describe "GET new" do
+  describe "GET new", mutant_expression: "MakesController#new" do
     it "sends a guest to login" do
       get makes_new_path(owner.username, original.id)
       expect(response.location).to include("/login")
@@ -56,7 +56,7 @@ RSpec.describe "Makes (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "MakesController#create" do
     it "sends a guest to login and creates nothing" do
       expect { post makes_create_path(owner.username, original.id), params: make_params }
         .not_to change(Repository, :count)

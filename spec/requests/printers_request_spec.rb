@@ -4,7 +4,7 @@ require "rails_helper"
 # back_to; regular users and volunteers -> root "You cannot access this area.").
 # index/add_printer/remove_printer are additionally admin-only (staff get
 # "You cannot access this area" via redirect_back).
-RSpec.describe "Printers", type: :request do
+RSpec.describe "Printers", type: :request, mutant_expression: "PrintersController*" do
   include ActiveJob::TestHelper
 
   let!(:um2p) { create(:printer, :UM2P_01) }
@@ -71,7 +71,12 @@ RSpec.describe "Printers", type: :request do
     end
   end
 
-  describe "admin: index, add_printer, remove_printer" do
+  describe "admin: index, add_printer, remove_printer",
+    mutant_expression: [
+      "PrintersController#index",
+      "PrintersController#add_printer",
+      "PrintersController#remove_printer",
+    ] do
     before { sign_in_as(:admin) }
 
     it "renders index with printer models labelled with short forms" do
@@ -138,7 +143,7 @@ RSpec.describe "Printers", type: :request do
     end
   end
 
-  describe "PATCH /printers/:id" do
+  describe "PATCH /printers/:id", mutant_expression: "PrintersController#update" do
     it "lets staff change maintenance but not the number" do
       sign_in_as(:staff)
       patch printer_path(um2p), params: { printer: { maintenance: true, number: "99" } }, headers: { "HTTP_REFERER" => staff_printers_printers_url }
@@ -178,7 +183,7 @@ RSpec.describe "Printers", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    describe "staff_printers_updates rows" do
+    describe "staff_printers_updates rows", mutant_expression: "PrintersController#staff_printers_updates" do
       let(:type) { um2p.printer_type }
       let(:printers) { [um2p, create(:printer, number: "02", printer_type: type), create(:printer, number: "10", printer_type: type)] }
       let(:alice) { create(:user, :regular_user) }
@@ -263,7 +268,7 @@ RSpec.describe "Printers", type: :request do
     end
   end
 
-  describe "PATCH link_printer_to_user" do
+  describe "PATCH link_printer_to_user", mutant_expression: "PrintersController#link_printer_to_user" do
     let(:user) { create(:user, :regular_user) }
     before { sign_in_as(:staff) }
 
@@ -371,7 +376,8 @@ RSpec.describe "Printers", type: :request do
     end
   end
 
-  describe "PATCH send_print_failed_message_to_user" do
+  describe "PATCH send_print_failed_message_to_user",
+    mutant_expression: "PrintersController#send_print_failed_message_to_user" do
     let(:owner) { create(:user, :regular_user) }
     before { sign_in_as(:staff) }
 

@@ -5,7 +5,7 @@ require "rails_helper"
 # or Teams-program members; guests go to the sign-in page, everyone else to root with
 # "You cannot access this area.". The wizard is an in-place status machine:
 # in_progress -> (step 6) waiting_for_approval -> (admin) approved.
-RSpec.describe "Key requests", type: :request do
+RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsController*" do
   let!(:space) { create(:space) }
   let!(:supervisor) { create(:user, :admin) }
   let(:valid_attrs) do
@@ -83,7 +83,7 @@ RSpec.describe "Key requests", type: :request do
     end
   end
 
-  describe "index routing" do
+  describe "index routing", mutant_expression: "KeyRequestsController#index" do
     let!(:staff) { sign_in_as(:staff) }
 
     it "sends a user without a request to the new form" do
@@ -101,7 +101,7 @@ RSpec.describe "Key requests", type: :request do
     end
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "KeyRequestsController#create" do
     let!(:staff) { sign_in_as(:staff) }
 
     it "creates an in_progress request for the current user and goes to step 2" do
@@ -132,7 +132,7 @@ RSpec.describe "Key requests", type: :request do
     end
   end
 
-  describe "wizard steps" do
+  describe "wizard steps", mutant_expression: ["KeyRequestsController#steps", "KeyRequestsController#update_steps"] do
     let!(:staff) { sign_in_as(:staff) }
     let!(:kr) { create(:key_request, :status_in_progress, user: staff, supervisor: supervisor, space: space) }
 
@@ -288,7 +288,7 @@ RSpec.describe "Key requests", type: :request do
     end
   end
 
-  describe "GET show" do
+  describe "GET show", mutant_expression: "KeyRequestsController#show" do
     let!(:owner) { create(:user, :staff) }
     let!(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: owner, supervisor: supervisor, space: space) }
 

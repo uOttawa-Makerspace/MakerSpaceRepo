@@ -7,7 +7,8 @@ require "rails_helper"
 # projects index, silently). `create` takes the target project from params[:id]
 # (a hidden field in the show page form), the prerequisite from
 # params[:required_project_id].
-RSpec.describe "Project requirements (HTTP contract)", type: :request do
+RSpec.describe "Project requirements (HTTP contract)", type: :request,
+  mutant_expression: "ProjectRequirementsController*" do
   include ContentSpecHelpers
 
   let!(:project) { create(:proficient_project, title: "Main project") }

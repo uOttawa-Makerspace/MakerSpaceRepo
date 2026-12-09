@@ -5,7 +5,8 @@ require "rails_helper"
 # Characterization of memberships: public marketing page, purchase via a Shopify
 # draft order (GraphQL stubbed with ShopSpecHelpers::FakeShopifyAdmin), the
 # admin extend/revoke actions and the admin tier editor.
-RSpec.describe "Memberships (HTTP contract)", type: :request do
+RSpec.describe "Memberships (HTTP contract)", type: :request,
+  mutant_expression: ["MembershipsController*", "Admin::MembershipsController*"] do
   let(:user) { create(:user, :regular_user) }
   let(:other) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
@@ -22,7 +23,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------------ index
 
-  describe "GET /memberships" do
+  describe "GET /memberships", mutant_expression: "MembershipsController#index" do
     it "is public (guests included) when the default tiers exist" do
       get memberships_path
       expect(response).to have_http_status(:ok)
@@ -56,7 +57,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # ------------------------------------------------------ your_memberships
 
-  describe "GET /memberships/your_memberships" do
+  describe "GET /memberships/your_memberships", mutant_expression: "MembershipsController#your_memberships" do
     it "redirects guests to login" do
       get your_memberships_memberships_path
       expect(response).to redirect_to(login_path(back_to: "/memberships/your_memberships"))
@@ -91,7 +92,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------------ purchase
 
-  describe "POST /memberships" do
+  describe "POST /memberships", mutant_expression: "MembershipsController#create" do
     it "redirects guests to login without creating anything" do
       expect { post memberships_path, params: { membership: { membership_tier_id: tier.id } } }
         .not_to change(Membership, :count)
@@ -245,7 +246,8 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # ------------------------------------------------------ admin extend / revoke
 
-  describe "POST /memberships/admin_create_membership" do
+  describe "POST /memberships/admin_create_membership",
+    mutant_expression: "MembershipsController#admin_create_membership" do
     let!(:custom) { create(:membership_tier, title_en: "Custom Membership", duration: 1) }
     let(:params) { { user_id: other.id, extend_days: 5 } }
 
@@ -343,7 +345,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /memberships/:id/revoke" do
+  describe "PATCH /memberships/:id/revoke", mutant_expression: "MembershipsController#revoke" do
     let!(:membership) { create(:membership, user: other, membership_tier: tier, status: "paid") }
 
     it "sends guests to login and leaves the membership alone" do
@@ -409,7 +411,8 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # -------------------------------------------------------- admin tier editor
 
-  describe "Admin::MembershipsController" do
+  describe "Admin::MembershipsController",
+    mutant_expression: ["Admin::MembershipsController#index", "Admin::MembershipsController#update"] do
     it "redirects guests to login and non-admins (user, staff) to root" do
       get admin_memberships_path
       expect(response).to have_http_status(:found)

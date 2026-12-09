@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Each module card on the learning area shows the status of the signed-in user's track for it. The tracks are read
 # once for the page, not by a query per module.
-RSpec.describe "Learning area module statuses", type: :request do
+RSpec.describe "Learning area module statuses", type: :request, mutant_expression: "LearningAreaController*" do
   let!(:user) { sign_in_as(:regular) }
 
   def add_modules(training, count, tag = "m")

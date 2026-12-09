@@ -7,7 +7,8 @@ require "rails_helper"
 # "shopify_draft_order", no draft id field), only the draft's tags as one comma-separated string, so these examples use
 # that shape. The checkout tag among those tags names the checkout the order was paid through. A legacy draft, made
 # before drafts carried a checkout tag, names none. Shopify is stubbed (FakeShopifyAdmin).
-RSpec.describe "Locker payments whose order names no draft id", type: :request do
+RSpec.describe "Locker payments whose order names no draft id", type: :request,
+  mutant_expression: ["CustomWebhooksController*", "LockerRentalsController*"] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -61,7 +62,8 @@ RSpec.describe "Locker payments whose order names no draft id", type: :request d
 
   def held_reports = reports.map(&:first).grep(LockerPayment::Held)
 
-  describe "a payment through a checkout voided while Shopify kept the draft" do
+  describe "a payment through a checkout voided while Shopify kept the draft",
+    mutant_expression: ["CustomWebhooksController#orders_paid", "LockerRentalsController#update"] do
     let(:rental) { with_draft(create(:locker_rental, :await_payment)) }
 
     before do
@@ -91,7 +93,8 @@ RSpec.describe "Locker payments whose order names no draft id", type: :request d
     end
   end
 
-  describe "a legacy draft stored by an active rental with no payment time" do
+  describe "a legacy draft stored by an active rental with no payment time",
+    mutant_expression: "CustomWebhooksController#orders_paid" do
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, old_id) } }
 
     before do

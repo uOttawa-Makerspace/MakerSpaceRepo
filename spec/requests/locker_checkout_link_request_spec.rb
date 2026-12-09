@@ -5,7 +5,8 @@ require "rails_helper"
 # Where a locker rental's pay link comes from: its one open checkout record, claimed before Shopify is asked for a
 # draft and tagged on the draft, so a later attempt reuses the draft an earlier one made. Also when a rental starts a
 # new term, when Shopify could not settle last term's draft, and when a draft has a status nobody expects.
-RSpec.describe "Locker checkout link", type: :request do
+RSpec.describe "Locker checkout link", type: :request,
+  mutant_expression: ["LockerRentalsController*", "LockerRental#checkout_link"] do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:old_id) { "gid://shopify/DraftOrder/last-term" }
@@ -40,7 +41,7 @@ RSpec.describe "Locker checkout link", type: :request do
 
   def lookups = fake.calls.count { |c| c[:query].include?("paymentsOpenCheckout") }
 
-  describe "claim first" do
+  describe "claim first", mutant_expression: "LockerRental#checkout_link" do
     let(:rental) { create(:locker_rental, :await_payment, rented_by: owner) }
 
     it "claims the checkout before Shopify is asked, tags the draft with it, and the claim takes the draft" do

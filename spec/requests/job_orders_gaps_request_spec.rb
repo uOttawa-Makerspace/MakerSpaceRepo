@@ -9,7 +9,7 @@ require "rails_helper"
 #
 # Mail is asserted by delivered outcome (recipient + subject).
 
-RSpec.describe "JobOrders gaps", type: :request do
+RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -95,7 +95,14 @@ RSpec.describe "JobOrders gaps", type: :request do
     end
   end
 
-  describe "grant_access on the staff-only actions the first pass skipped" do
+  describe "grant_access on the staff-only actions the first pass skipped",
+    mutant_expression: [
+      "JobOrdersController#processed",
+      "JobOrdersController#resend_quote_email",
+      "JobOrdersController#start_processing",
+      "JobOrdersController#paid",
+      "JobOrdersController#picked_up",
+    ] do
     let!(:order) { order_with_task!(status_key: :being_processed) }
 
     {
@@ -332,7 +339,7 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- index
 
-  describe "GET /job_orders (index) corners" do
+  describe "GET /job_orders (index) corners", mutant_expression: "JobOrdersController#index" do
     it "lists only the viewer's own, non-deleted orders and skips orders without status rows" do
       mine = order_with_task!(status_key: :staff_approval)
       deleted = order_with_task!(status_key: :staff_approval)
@@ -359,7 +366,8 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- show
 
-  describe "GET /job_orders/:id (show) corners" do
+  describe "GET /job_orders/:id (show) corners",
+    mutant_expression: ["JobOrdersController#show", "JobOrdersController#landing"] do
     it "shows the action-required notice for SENT_REMINDER and COMPLETED orders to the owner" do
       reminder = order_with_task!(status_key: :sent_reminder)
       completed = order_with_task!(status_key: :completed)
@@ -442,7 +450,7 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- create
 
-  describe "POST /job_orders (create) corners" do
+  describe "POST /job_orders (create) corners", mutant_expression: "JobOrdersController#create" do
     before { session_login!(owner) }
 
     it "prefixes the stored name of a user file sent with the new order with the order id" do
@@ -527,7 +535,7 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- destroy
 
-  describe "DELETE /job_orders/:id (destroy) corners" do
+  describe "DELETE /job_orders/:id (destroy) corners", mutant_expression: "JobOrdersController#destroy" do
     it "lets an admin soft-delete another user's order (and sends them to the admin list)" do
       order = order_with_task!
       session_login!(admin)
@@ -568,7 +576,7 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- assign_staff
 
-  describe "PATCH assign_staff corners" do
+  describe "PATCH assign_staff corners", mutant_expression: "JobOrdersController#assign_staff" do
     let!(:order) { order_with_task!(status_key: :staff_approval) }
 
     it "refuses to assign a non-staff user, with a message, and mails nobody" do
@@ -652,7 +660,13 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- admin / settings / invoice / timeline
 
-  describe "admin, settings, invoice and timeline corners" do
+  describe "admin, settings, invoice and timeline corners",
+    mutant_expression: [
+      "JobOrdersController#admin",
+      "JobOrdersController#settings",
+      "JobOrdersController#invoice",
+      "JobOrdersController#timeline_modal",
+    ] do
     it "renders the admin list for the admin role, newest first, hiding drafts and deleted orders" do
       older = order_with_task!(status_key: :staff_approval)
       newer = nil

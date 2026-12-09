@@ -3,7 +3,7 @@ require "rails_helper"
 # Chunk 15: PrinterTypesController. StaffAreaController gate first (guest ->
 # login, regular -> root alert), then an admin-only gate: staff are sent
 # back (root without referer) with "You cannot access this area".
-RSpec.describe "Printer types", type: :request do
+RSpec.describe "Printer types", type: :request, mutant_expression: "PrinterTypesController*" do
   let!(:type) { create(:printer_type, :UM2P) }
 
   describe "auth matrix" do

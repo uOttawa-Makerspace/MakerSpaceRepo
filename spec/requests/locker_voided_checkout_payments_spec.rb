@@ -5,7 +5,8 @@ require "rails_helper"
 # A locker payment made through a checkout that was voided (the rental left awaiting payment, or started a new term),
 # end to end: what the payment, the rental and the checkout records become, what staff may do next, and what the
 # voided draft cleanup reports. Shopify is stubbed (FakeShopifyAdmin).
-RSpec.describe "Locker payments on voided checkouts", type: :request do
+RSpec.describe "Locker payments on voided checkouts", type: :request,
+  mutant_expression: ["LockerRentalsController*", "LockerPaymentsController*", "CustomWebhooksController*"] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -162,7 +163,8 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     end
   end
 
-  describe "a cancelled rental with a held payment" do
+  describe "a cancelled rental with a held payment",
+    mutant_expression: ["LockerRentalsController#update", "LockerPaymentsController#update"] do
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) } }
 
     before do
@@ -197,7 +199,7 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     end
   end
 
-  describe "renewing an expired rental with a held payment" do
+  describe "renewing an expired rental with a held payment", mutant_expression: "LockerRentalsController#renew" do
     let(:rental) { create(:locker_rental, :active, owned_until: 1.week.ago) }
 
     before { log_in!(rental.rented_by) }
@@ -231,7 +233,7 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     end
   end
 
-  describe "a rental that leaves awaiting payment" do
+  describe "a rental that leaves awaiting payment", mutant_expression: "LockerRentalsController#update" do
     let(:rental) { with_draft(create(:locker_rental, :await_payment)) }
 
     before { log_in!(staff) }
@@ -329,7 +331,8 @@ RSpec.describe "Locker payments on voided checkouts", type: :request do
     expect(payment.reload.status).to eq("held") # refunded or dismissed by staff, never applied by the assignment
   end
 
-  describe "the pay link while a payment for the rental is held" do
+  describe "the pay link while a payment for the rental is held",
+    mutant_expression: ["LockerRentalsController#show", "LockerPaymentsController#update"] do
     let(:rental) { with_draft(create(:locker_rental, :await_payment)) }
 
     def page_for(user)

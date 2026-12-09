@@ -28,7 +28,7 @@ require "rails_helper"
 # * Mail is pinned by DELIVERED outcome (`perform_enqueued_jobs` +
 #   `ActionMailer::Base.deliveries`: recipient + subject), never by enqueue
 #   mechanism.
-RSpec.describe "JobOrders (HTTP contract)", type: :request do
+RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -104,7 +104,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET index
 
-  describe "GET /job_orders (index)" do
+  describe "GET /job_orders (index)", mutant_expression: "JobOrdersController#index" do
     it "renders My Job Orders and, for a regular user, no admin link" do
       http_login!(owner)
       get job_orders_path
@@ -142,7 +142,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET show
 
-  describe "GET /job_orders/:id (show)" do
+  describe "GET /job_orders/:id (show)", mutant_expression: "JobOrdersController#show" do
     it "renders the Job Order heading for the owner" do
       order = order_with_task!(owner: owner)
       http_login!(owner)
@@ -339,7 +339,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- POST create
 
-  describe "POST /job_orders (create)" do
+  describe "POST /job_orders (create)", mutant_expression: ["JobOrdersController#create", "JobOrdersController#new"] do
     before do
       # The Design-Services flow resolves JobType by name (seeded by the
       # migration data in any deployed DB).
@@ -394,7 +394,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET new
 
-  describe "GET /job_orders/new" do
+  describe "GET /job_orders/new", mutant_expression: ["JobOrdersController#new", "JobOrdersController#create"] do
     it "renders the two entry cards and the hidden redirect_step fields" do
       http_login!(owner)
       seed_job_types!
@@ -446,7 +446,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET landing
 
-  describe "GET /job_orders/landing" do
+  describe "GET /job_orders/landing", mutant_expression: "JobOrdersController#landing" do
     it "is reachable without sign-in and keeps the global nav" do
       get landing_job_orders_path
       expect(response).to have_http_status(:ok)
@@ -460,7 +460,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- DELETE destroy
 
-  describe "DELETE /job_orders/:id (destroy)" do
+  describe "DELETE /job_orders/:id (destroy)", mutant_expression: "JobOrdersController#destroy" do
     it "soft-deletes (is_deleted = true), redirects to the client index with a flash" do
       order = order_with_task!(owner: owner)
       http_login!(owner)
@@ -506,7 +506,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- PATCH user_approval
 
-  describe "PATCH /job_orders/:id/user_approval" do
+  describe "PATCH /job_orders/:id/user_approval", mutant_expression: "JobOrdersController#user_approval" do
     it "moves USER_APPROVAL → WAITING_PROCESSED, notifies staff and confirms to the customer by mail, redirects (HTML)" do
       order = order_with_task!(owner: owner)
       advance_to!(order, :user_approval)
@@ -575,7 +575,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- PATCH quote
 
-  describe "PATCH /job_orders/:id/quote" do
+  describe "PATCH /job_orders/:id/quote", mutant_expression: "JobOrdersController#quote" do
     let(:order) { order_with_task!(owner: owner, status_key: :staff_approval) }
 
     def quote_params(order, task)
@@ -691,7 +691,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- PATCH comments
 
-  describe "PATCH /job_orders/:id/comments" do
+  describe "PATCH /job_orders/:id/comments", mutant_expression: "JobOrdersController#comments" do
     it "lets staff persist comment fields and redirects with a notice" do
       order = order_with_task!(owner: owner)
       http_login!(staff)
@@ -745,7 +745,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
   }.freeze
 
   transitions.each do |action, flow|
-    describe "PATCH /job_orders/:id/#{action}" do
+    describe "PATCH /job_orders/:id/#{action}", mutant_expression: "JobOrdersController##{action}" do
       it "rejects guests with the login?back_to redirect" do
         order = order_with_task!(owner: owner)
         patch send("job_order_#{action}_path", order),
@@ -800,7 +800,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /job_orders/:id/paid mail" do
+  describe "PATCH /job_orders/:id/paid mail", mutant_expression: "JobOrdersController#paid" do
     before { http_login!(staff) }
 
     it "sends the ready-for-pickup mail to the owner once, and not again when marked paid twice" do
@@ -829,7 +829,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /job_orders/:id/processed special predicates" do
+  describe "PATCH /job_orders/:id/processed special predicates", mutant_expression: "JobOrdersController#processed" do
     before { http_login!(staff) }
 
     it "auto-pays (Paid status + payment_succeeded mail) when total_price is 0" do
@@ -880,7 +880,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
   # ("réapprouvée/re-approved") wording by counting the order's USER_APPROVAL
   # history rows (>1) — the `reminder` argument it receives is ignored for
   # wording purposes.
-  describe "PATCH /job_orders/:id/resend_quote_email" do
+  describe "PATCH /job_orders/:id/resend_quote_email", mutant_expression: "JobOrdersController#resend_quote_email" do
     before { http_login!(staff) }
 
     it "records Sent a Quote Reminder and re-delivers the quote mail" do
@@ -912,7 +912,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- assign_staff
 
-  describe "PATCH /job_orders/:id/assign_staff" do
+  describe "PATCH /job_orders/:id/assign_staff", mutant_expression: "JobOrdersController#assign_staff" do
     it "lets an admin assign a staff member and delivers the staff_assigned mail to them" do
       order = order_with_task!(owner: owner)
       http_login!(admin)
@@ -1037,7 +1037,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- admin / settings
 
-  describe "GET /job_orders/admin" do
+  describe "GET /job_orders/admin", mutant_expression: "JobOrdersController#admin" do
     it "lists non-draft orders for staff and keeps the drafts out (no # anchor markers)" do
       draft = make_job_order!(owner: owner, status_key: :draft)
       listed = order_with_task!(owner: owner, status_key: :staff_approval)
@@ -1093,7 +1093,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /job_orders/settings" do
+  describe "GET /job_orders/settings", mutant_expression: "JobOrdersController#settings" do
     it "renders the admin settings page for staff" do
       http_login!(staff)
       get settings_job_orders_path
@@ -1110,7 +1110,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- invoice
 
-  describe "GET /job_orders/:id/invoice" do
+  describe "GET /job_orders/:id/invoice", mutant_expression: "JobOrdersController#invoice" do
     it "renders a printable (layout-free) invoice for the owner" do
       order = order_with_task!(owner: owner, status_key: :completed)
       order.job_tasks.first.build_job_task_quote(price: 42, service_price: 0, service_quantity: 0).save!
@@ -1142,7 +1142,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- timeline modal
 
-  describe "GET /job_orders/:id/timeline_modal" do
+  describe "GET /job_orders/:id/timeline_modal", mutant_expression: "JobOrdersController#timeline_modal" do
     # N+1 pinned
     it "renders the status history (layout: false) newest-first for staff" do
       order = order_with_task!(owner: owner)
@@ -1171,7 +1171,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(text).to include("#{I18n.t('job_orders.status_reasons.owner_change')} (By: Unknown)")
     end
 
-    describe "approvals and declines answered for the customer" do
+    describe "approvals and declines answered for the customer",
+      mutant_expression: ["JobOrdersController#timeline_modal", "JobOrdersController#user_approval"] do
       let(:order) { order_with_task!(owner: owner).tap { |o| advance_to!(o, :user_approval) } }
 
       def timeline_text
@@ -1288,11 +1289,19 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- magic link approval
 
-  describe "magic-link user approval" do
+  describe "magic-link user approval",
+    mutant_expression: [
+      "JobOrdersController#user_magic_approval",
+      "JobOrdersController#user_magic_approval_confirmation",
+    ] do
     let(:magic_order) { order_with_task!(owner: owner, status_key: :user_approval) }
     let(:token) { magic_link_token_for(magic_order) }
 
-    describe "GET /job_orders/user_magic_approval" do
+    describe "GET /job_orders/user_magic_approval",
+      mutant_expression: [
+        "JobOrdersController#user_magic_approval",
+        "JobOrdersController#user_magic_approval_confirmation",
+      ] do
       it "renders the guest approval page with quote total and approve/deny buttons" do
         get user_magic_approval_job_orders_path, params: { token: token }
         expect(response).to have_http_status(:ok)
@@ -1409,7 +1418,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       end
     end
 
-    describe "PATCH /job_orders/user_magic_approval_confirmation" do
+    describe "PATCH /job_orders/user_magic_approval_confirmation",
+      mutant_expression: "JobOrdersController#user_magic_approval_confirmation" do
       it "rejects invalid tokens with the accept/deny error flash and changes nothing" do
         patch user_magic_approval_confirmation_job_orders_path,
               params: { token: "not-a-token", approved: "true" }
@@ -1506,7 +1516,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- pay (magic payment)
 
-  describe "GET /job_orders/pay" do
+  describe "GET /job_orders/pay", mutant_expression: "JobOrdersController#pay" do
     # The Shopify GraphQL client is the boundary (no sockets): the first visit
     # creates the draft order, then fetches its invoice URL.
     let!(:shopify) do
@@ -1605,7 +1615,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
   end
 end
 
-RSpec.describe "GET /job_orders/new design help card", type: :request do
+RSpec.describe "GET /job_orders/new design help card", type: :request, mutant_expression: "JobOrdersController*" do
   include JobOrdersSpecHelpers if defined?(JobOrdersSpecHelpers)
 
   let(:user) { create(:user, :regular_user) }

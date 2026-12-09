@@ -4,7 +4,8 @@ require "rails_helper"
 
 # A job order's files are served by a MakerRepo route that checks the signed-in user may see the order: its owner,
 # staff and admins. The order pages link to that route, never to an Active Storage URL.
-RSpec.describe "Job order file downloads", type: :request do
+RSpec.describe "Job order file downloads", type: :request,
+  mutant_expression: ["JobOrders::FilesController*", "JobOrdersController*", "JobTasksController*"] do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -38,7 +39,7 @@ RSpec.describe "Job order file downloads", type: :request do
     expect(response.body).to eq(attachment.download)
   end
 
-  describe "the order page" do
+  describe "the order page", mutant_expression: "JobOrdersController#show" do
     it "links the client, option and staff files to the order's file route, not to Active Storage" do
       session_login!(owner)
       get job_order_path(order)
@@ -52,7 +53,8 @@ RSpec.describe "Job order file downloads", type: :request do
     end
   end
 
-  describe "the order's own files" do
+  describe "the order's own files",
+    mutant_expression: ["JobOrdersController#show", "JobOrders::FilesController#show"] do
     before do
       order.user_files.attach(io: StringIO.new("brief"), filename: "order-brief.txt", content_type: "text/plain")
       order.staff_files.attach(io: StringIO.new("notes"), filename: "order-staff-notes.txt", content_type: "text/plain")
@@ -77,7 +79,7 @@ RSpec.describe "Job order file downloads", type: :request do
     end
   end
 
-  describe "the wizard" do
+  describe "the wizard", mutant_expression: "JobTasksController#edit" do
     it "links an uploaded client file to the order's file route" do
       session_login!(owner)
       get edit_job_order_job_task_path(order, task, step: 2)
@@ -95,7 +97,7 @@ RSpec.describe "Job order file downloads", type: :request do
     end
   end
 
-  describe "GET /job_orders/:job_order_id/files/:id" do
+  describe "GET /job_orders/:job_order_id/files/:id", mutant_expression: "JobOrders::FilesController#show" do
     it "sends the owner each of the order's files" do
       session_login!(owner)
       task_attachments.each { |attachment| expect_download(attachment) }

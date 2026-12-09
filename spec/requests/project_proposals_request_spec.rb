@@ -9,7 +9,7 @@ require "rails_helper"
 # ownership or admin; approve and decline are admin-only. Guests get
 # current_user = User.new (never nil), so the `current_user.nil?` captcha branch
 # in #create does not run.
-RSpec.describe "Project proposals (HTTP contract)", type: :request do
+RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expression: "ProjectProposalsController*" do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -25,7 +25,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
                           equipments: "n/a", project_cost: 10 }.merge(over) }
   end
 
-  describe "GET index" do
+  describe "GET index", mutant_expression: "ProjectProposalsController#index" do
     it "shows only approved proposals to a guest" do
       get project_proposals_path
       expect(response).to have_http_status(:ok)
@@ -109,7 +109,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET show" do
+  describe "GET show", mutant_expression: "ProjectProposalsController#show" do
     it "renders an approved proposal for a guest" do
       get project_proposal_path(approved)
       expect(response).to have_http_status(:ok)
@@ -198,7 +198,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET show: linked repositories" do
+  describe "GET show: linked repositories", mutant_expression: "ProjectProposalsController#show" do
     let(:repo_owner) { create(:user, :regular_user) }
     let!(:public_repo) do
       create(:repository, owner: repo_owner, title: "Open Linked Repo", project_proposal_id: approved.id)
@@ -260,7 +260,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET new / edit" do
+  describe "GET new / edit", mutant_expression: ["ProjectProposalsController#new", "ProjectProposalsController#edit"] do
     it "renders new for a guest" do
       get new_project_proposal_path
       expect(response).to have_http_status(:ok)
@@ -420,7 +420,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "ProjectProposalsController#create" do
     it "lets a guest create a proposal" do
       expect { post project_proposals_path, params: proposal_params }.to change(ProjectProposal, :count).by(1)
       pp = ProjectProposal.find_by(title: "New Idea")
@@ -769,7 +769,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH update" do
+  describe "PATCH update", mutant_expression: "ProjectProposalsController#update" do
     it "refuses a project type the form does not offer with a message and keeps the stored one" do
       pending.update_column(:project_type, "N/A | S/O")
       content_login!(owner)
@@ -1005,7 +1005,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH update with attachment changes" do
+  describe "PATCH update with attachment changes", mutant_expression: "ProjectProposalsController#update" do
     def attach_png(proposal, name)
       proposal.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: name, content_type: "image/png")
     end
@@ -1241,7 +1241,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE destroy" do
+  describe "DELETE destroy", mutant_expression: "ProjectProposalsController#destroy" do
     it "refuses guests, owners and staff with a redirect and an alert" do
       [nil, owner, create(:user, :staff)].each do |user|
         content_login!(user) if user
@@ -1278,7 +1278,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST approve / decline" do
+  describe "POST approve / decline",
+    mutant_expression: ["ProjectProposalsController#approve", "ProjectProposalsController#decline"] do
     it "sends a guest to login and changes nothing" do
       post approve_project_proposals_path, params: { id: pending.id }
       # approve/decline are admin-only
@@ -1374,7 +1375,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST create_revision" do
+  describe "POST create_revision", mutant_expression: "ProjectProposalsController#create_revision" do
     it "sends a guest to login and clones nothing" do
       expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: pending.id } }
         .not_to change(ProjectProposal, :count)
@@ -1442,7 +1443,11 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "join / unjoin" do
+  describe "join / unjoin",
+    mutant_expression: [
+      "ProjectProposalsController#join_project_proposal",
+      "ProjectProposalsController#unjoin_project_proposal",
+    ] do
     it "sends a guest to login and stores no join" do
       expect { post join_project_proposal_project_proposals_path, params: { project_proposal_id: approved.id } }
         .not_to change(ProjectJoin, :count)
@@ -1528,7 +1533,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "listing pages" do
+  describe "listing pages",
+    mutant_expression: [
+      "ProjectProposalsController#user_projects",
+      "ProjectProposalsController#projects_assigned",
+      "ProjectProposalsController#projects_completed",
+    ] do
     it "user_projects shows pending / approved / joined sets for the signed-in user" do
       ProjectJoin.create!(project_proposal_id: approved.id, user_id: other.id)
       content_login!(owner)
@@ -1556,7 +1566,11 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "a proposal whose only repository was deleted" do
+  describe "a proposal whose only repository was deleted",
+    mutant_expression: [
+      "ProjectProposalsController#projects_assigned",
+      "ProjectProposalsController#projects_completed",
+    ] do
     it "is listed as assigned again, not as completed" do
       done = create(:project_proposal, :completed, title: "Finished Work")
       hidden = done.repositories.first
@@ -1568,7 +1582,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "JSON contact details" do
+  describe "JSON contact details",
+    mutant_expression: ["ProjectProposalsController#index", "ProjectProposalsController#show"] do
     let(:public_keys) do
       %w[id user_id admin_id approved title description youtube_link created_at updated_at area client_type url]
     end

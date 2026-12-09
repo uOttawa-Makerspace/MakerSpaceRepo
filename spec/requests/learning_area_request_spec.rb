@@ -10,7 +10,8 @@ require "rails_helper"
 # `signed_in` redirect to /login?back_to=<path> (HTML) / a JSON 401
 # error (JSON).
 
-RSpec.describe "Learning area", type: :request do
+RSpec.describe "Learning area", type: :request,
+  mutant_expression: ["LearningAreaController*", "LearningModuleTrackController*"] do
   include ActiveJob::TestHelper
   include ContentSpecHelpers
 
@@ -29,7 +30,7 @@ RSpec.describe "Learning area", type: :request do
 
   # ---------------------------------------------------------------- read pages
 
-  describe "GET /learning_area (index)" do
+  describe "GET /learning_area (index)", mutant_expression: "LearningAreaController#index" do
     it "redirects a guest to login with back_to" do
       get learning_area_index_path
       expect_to_login("/learning_area")
@@ -57,7 +58,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area (index) with a module that has no training" do
+  describe "GET /learning_area (index) with a module that has no training",
+    mutant_expression: ["LearningAreaController#index", "LearningAreaController#subskill"] do
     before { create(:learning_module, training: nil, title: "Orphan module") }
 
     { "en" => "Other modules", "fr" => "Autres modules" }.each do |locale, heading|
@@ -79,7 +81,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/:id (show)" do
+  describe "GET /learning_area/:id (show)", mutant_expression: "LearningAreaController#show" do
     it "redirects a guest to login" do
       get learning_area_path(learning_module)
       expect_to_login("/learning_area/#{learning_module.id}")
@@ -173,7 +175,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/subskill/:subskill" do
+  describe "GET /learning_area/subskill/:subskill", mutant_expression: "LearningAreaController#subskill" do
     it "redirects a guest to login" do
       get subskill_learning_area_index_path("welding")
       expect_to_login("/learning_area/subskill/welding")
@@ -258,7 +260,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/new and /edit (admin)" do
+  describe "GET /learning_area/new and /edit (admin)",
+    mutant_expression: ["LearningAreaController#new", "LearningAreaController#edit"] do
     before { sign_in_as(:admin) }
 
     it "renders the new form" do
@@ -292,7 +295,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "POST /learning_area (create, admin)" do
+  describe "POST /learning_area (create, admin)", mutant_expression: "LearningAreaController#create" do
     before { sign_in_as(:admin) }
 
     it "persists the module, normalizes the shortcut and redirects with a notice" do
@@ -395,7 +398,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "PATCH /learning_area/:id (update, admin)" do
+  describe "PATCH /learning_area/:id (update, admin)", mutant_expression: "LearningAreaController#update" do
     before { sign_in_as(:admin) }
 
     it "updates and redirects to the show page with a notice" do
@@ -451,7 +454,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "DELETE /learning_area/:id (destroy, admin)" do
+  describe "DELETE /learning_area/:id (destroy, admin)", mutant_expression: "LearningAreaController#destroy" do
     before { sign_in_as(:admin) }
 
     it "deletes the module and its tracks (html)" do
@@ -470,7 +473,7 @@ RSpec.describe "Learning area", type: :request do
 
   # ------------------------------------------------------------------- reorder
 
-  describe "PUT /learning_area/reorder" do
+  describe "PUT /learning_area/reorder", mutant_expression: "LearningAreaController#reorder" do
     let!(:second) { create(:learning_module, training: training, title: "Second module") }
     let!(:third) { create(:learning_module, training: training, title: "Third module") }
 
@@ -531,7 +534,8 @@ RSpec.describe "Learning area", type: :request do
 
   # --------------------------------------------------------------------- SCORM
 
-  describe "SCORM upload through create/update" do
+  describe "SCORM upload through create/update",
+    mutant_expression: ["LearningAreaController#create", "LearningAreaController#update"] do
     before { sign_in_as(:admin) }
 
     it "queues ExtractScormJob after a create with a zip and marks the package pending" do
@@ -599,7 +603,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/:id/scorm_launch" do
+  describe "GET /learning_area/:id/scorm_launch", mutant_expression: "LearningAreaController#scorm_launch" do
     it "redirects a guest to login" do
       get scorm_launch_learning_area_path(learning_module)
       expect(response.location).to start_with("http://www.example.com/login")
@@ -628,7 +632,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/:id/scorm_assets/*path with a decomposed name" do
+  describe "GET /learning_area/:id/scorm_assets/*path with a decomposed name",
+    mutant_expression: "LearningAreaController#serve_scorm_asset" do
     it "finds a file stored under the composed form of the name" do
       lm = create(:learning_module, :with_scorm_object, training: training, title: "Accents")
       prefix = "scorm/learning_modules/test_#{lm.id}_x"
@@ -643,7 +648,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/:id/scorm_assets/*path" do
+  describe "GET /learning_area/:id/scorm_assets/*path", mutant_expression: "LearningAreaController#serve_scorm_asset" do
     let!(:scorm) do
       create(:learning_module, :with_scorm_object, training: training, title: "Scorm module").tap do |lm|
         ScormExtractor.extract(lm)
@@ -831,7 +836,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "POST /learning_area/:id/scorm_commit" do
+  describe "POST /learning_area/:id/scorm_commit", mutant_expression: "LearningAreaController#scorm_commit" do
     let(:user) { create(:user, :regular_user) }
     let(:learning_module) do
       create(:learning_module, :with_scorm_object, training: training, title: "Ready package").tap do |lm|
@@ -1003,7 +1008,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "POST /learning_module_track/completed for an unknown module" do
+  describe "POST /learning_module_track/completed for an unknown module",
+    mutant_expression: "LearningModuleTrackController#completed" do
     it "refuses cleanly and records nothing" do
       sign_in_as(:regular)
       expect { post completed_learning_module_track_index_path(learning_module_id: 0) }
@@ -1013,7 +1019,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "POST /learning_module_track/completed for a SCORM module" do
+  describe "POST /learning_module_track/completed for a SCORM module",
+    mutant_expression: "LearningModuleTrackController#completed" do
     it "leaves completion to the package itself" do
       user = sign_in_as(:regular)
       scorm = create(:learning_module, :with_scorm_object, training: training, title: "Packaged")

@@ -5,7 +5,8 @@ require "rails_helper"
 # The quote modal on a job order's page (staff only) follows the staff member's language. Names entered by staff
 # (job types, services, units, options) stay as entered; a service without a unit, or with a blank one, falls back to
 # the word "unit".
-RSpec.describe "Job order quote modal in English and French", type: :request do
+RSpec.describe "Job order quote modal in English and French", type: :request,
+  mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:order) { make_job_order!(owner: owner, status_key: :staff_approval) }
@@ -58,7 +59,7 @@ RSpec.describe "Job order quote modal in English and French", type: :request do
     expect(other_text).to eq(["Articles supplémentaires", "Nouvel article", "Total : 0,00 $ CA", "Approuver"])
   end
 
-  context "with a service whose unit is blank" do
+  context "with a service whose unit is blank", mutant_expression: "JobOrdersController#show" do
     before do
       blank = create(:job_service, job_service_group: JobServiceGroup.find_by!(name: "Materials"), name: "Wood", unit: "")
       order.job_tasks.create!(title: "Cut C", job_type: job_type, job_service: blank)

@@ -6,7 +6,7 @@ require "rails_helper"
 # bounced to root with "You cannot access this area.". Once in, the kiosk lets
 # the session holder sign ANY user (looked up by username or email, no password)
 # in or out of any space.
-RSpec.describe "Kiosks", type: :request do
+RSpec.describe "Kiosks", type: :request, mutant_expression: "KioskController*" do
   let!(:space) { create(:space) }
   let(:visitor) { create(:user, :regular_user) }
 
@@ -99,7 +99,7 @@ RSpec.describe "Kiosks", type: :request do
     end
   end
 
-  describe "GET /kiosk/:id" do
+  describe "GET /kiosk/:id", mutant_expression: "KioskController#show" do
     it "redirects to the kiosk index for an unknown space" do
       sign_in_assigned(:staff)
       get kiosk_path(0)
@@ -114,7 +114,7 @@ RSpec.describe "Kiosks", type: :request do
     end
   end
 
-  describe "POST /kiosk/:id/sign_email" do
+  describe "POST /kiosk/:id/sign_email", mutant_expression: "KioskController#sign_email" do
     before { sign_in_assigned(:staff) }
 
     it "signs a visitor in by username with a 6 hour session and redirects to the kiosk" do
@@ -187,7 +187,7 @@ RSpec.describe "Kiosks", type: :request do
       expect(LabSession.where(user: admin).active.count).to eq(1)
     end
 
-    describe "sign-in log" do
+    describe "sign-in log", mutant_expression: "KioskController#sign_email" do
       let!(:staff) { sign_in_assigned(:staff) }
 
       def post_sign(visitor_param, action, space_id: space.id)

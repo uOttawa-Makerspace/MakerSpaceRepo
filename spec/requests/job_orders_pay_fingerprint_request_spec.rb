@@ -5,7 +5,7 @@ require "rails_helper"
 # /pay never serves a Shopify draft whose line items no longer match the
 # order (a fingerprint is stored with the draft id). A legacy draft (stored
 # before fingerprints existed) is replaced once from the current line items.
-RSpec.describe "Job order pay link fingerprint", type: :request do
+RSpec.describe "Job order pay link fingerprint", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/old-invoice" } }
@@ -52,7 +52,7 @@ RSpec.describe "Job order pay link fingerprint", type: :request do
 
   # ------------------------------------------------------------------ order rules
 
-  describe "GET /pay against the stored invoice fingerprint" do
+  describe "GET /pay against the stored invoice fingerprint", mutant_expression: "JobOrdersController#pay" do
     def pay!(order)
       get pay_job_orders_path, params: { token: order.pay_token }
     end
@@ -124,7 +124,7 @@ RSpec.describe "Job order pay link fingerprint", type: :request do
       expect(reads.size).to eq(2)
     end
 
-    describe "#checkout_link lock-free fast path" do
+    describe "#checkout_link lock-free fast path", mutant_expression: "JobOrder#checkout_link" do
       it "sees a status committed on another connection while the query cache is on" do
         order, = quoted_order!(:completed)
         pay_creates_draft!(order)

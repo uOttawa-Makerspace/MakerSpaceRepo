@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Wizard step 3 lists the options of the task's job type. What it looks up for each option (the other task that
 # already selected a job-wide option, the file already uploaded for the task) must not cost a query per option.
-RSpec.describe "Job order wizard options step", type: :request do
+RSpec.describe "Job order wizard options step", type: :request, mutant_expression: "JobTasksController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:order) { make_job_order!(owner: owner) }
   let(:job_type) { JobType.find_by!(name: "3D Print") }

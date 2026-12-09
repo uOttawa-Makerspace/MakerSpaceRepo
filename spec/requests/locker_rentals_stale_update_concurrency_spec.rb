@@ -7,7 +7,8 @@ require "rails_helper"
 # first (lock! reloads), so it waits for the webhook's commit and then sees the paid, active rental:
 #   - the stale cancel is REFUSED (never "cancelled" with an applied payment nobody looked at)
 #   - a stale "assign" sends no second assigned mail and settles nothing
-RSpec.describe "LockerRentals update racing a payment webhook", type: :request do
+RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
+  mutant_expression: ["LockerRentalsController*", "LockerPaymentsController*"] do
   self.use_transactional_tests = false
   include ActiveJob::TestHelper
 
