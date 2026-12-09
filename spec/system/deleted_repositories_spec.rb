@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Deleted repositories", type: :system do
+RSpec.describe "Deleted repositories", type: :system, mutant_expression: ["Admin::DeletedRepositoriesController*", "Admin::DeletedRepositories::RestorationsController*"] do
   let(:admin) { create(:user, :admin) }
   let!(:repo) { create(:repository, title: "Bring me back").tap { |r| r.hide!(by: admin) } }
 
