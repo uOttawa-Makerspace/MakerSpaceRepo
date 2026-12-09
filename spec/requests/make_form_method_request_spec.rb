@@ -14,17 +14,17 @@ RSpec.describe "New make form submission", type: :request do
 
   before { content_login!(maker) }
 
-  # The form is built on the original repository, which is a stored record, so it carries a hidden
-  # _method=patch field and a browser sends PATCH, while the route only accepts POST. Current behaviour,
-  # pinned as it is: submitting the form in a browser reaches no route.
-  it "carries a hidden patch method on its form" do
+  # The form is built on an unsaved make, so it posts with POST and carries no _method override, which
+  # is the only method the create route accepts.
+  it "posts the form with POST and no method override" do
     get makes_new_path(owner.username, original.id)
     form = Nokogiri::HTML(response.body).at_css("form[action='#{create_path}']")
     expect(form).to be_present
-    expect(form.at_css("input[name=_method]")&.[]("value")).to eq("patch")
+    expect(form["method"]).to eq("post")
+    expect(form.at_css("input[name=_method]")).to be_nil
   end
 
-  it "has no route for the method the form sends" do
+  it "routes the method the form sends to create" do
     expect(Rails.application.routes.recognize_path(create_path, method: :post)).to include(controller: "makes", action: "create")
     expect { Rails.application.routes.recognize_path(create_path, method: :patch) }.to raise_error(ActionController::RoutingError)
   end
