@@ -5,7 +5,9 @@ require "rails_helper"
 # Logged-out explore, category, equipment, repository and profile-listing pages read from the
 # locale files: the English page keeps its wording and the same page under ?locale=fr is in
 # French. Text is compared with whitespace collapsed, as a browser shows it.
-RSpec.describe "Public repository pages in English and French", type: :request, mutant_expression: "RepositoriesController*" do
+RSpec.describe "Public repository pages in English and French",
+  type: :request,
+  mutant_expression: "RepositoriesController*" do
   let(:owner) { create(:user, :regular_user) }
   let!(:repo) { create(:repository, :create_equipement_and_categories, owner: owner, users: [owner], title: "Laser Lamp", license: "Creative Commons - Attribution") }
   let!(:repo_file) do

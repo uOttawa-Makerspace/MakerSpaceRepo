@@ -417,7 +417,11 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "GET new / POST create", mutant_expression: ["RepositoriesController#new", "RepositoriesController#create"] do
+  describe "GET new / POST create",
+    mutant_expression: [
+      "RepositoriesController#new",
+      "RepositoriesController#create",
+    ] do
     it "redirects a guest to login for new and create" do
       get new_repository_path(owner.username)
       expect(response).to redirect_to(login_path(back_to: "/#{owner.username}/new"))
