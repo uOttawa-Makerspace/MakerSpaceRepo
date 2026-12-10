@@ -44,7 +44,7 @@
 
                 <tr data-locker-id="<%= locker.id %>" data-locker-specifier="<%= locker.specifier %>">
                     <td></td>
-                    <td scope="row" data-sort="<%= locker.specifier %>">
+                    <td scope="row" data-sort="<%= locker.specifier %>" data-search="#<%= locker.specifier %>">
                         <%= link_to "##{locker.specifier}", locker, class: 'btn btn-sm btn-outline-primary fw-bold' %>
                     </td>
                     <td class="d-none d-md-table-cell" data-search="<%= locker.locker_size&.size %> <%= locker_variant[:sku] %> <%= locker_variant[:title] %>">
@@ -99,7 +99,7 @@
                     <td class="d-none d-sm-table-cell" data-sort="<%= current_rental&.owned_until.to_i %>">
                         <%= current_rental&.owned_until ? l(current_rental.owned_until.to_date, format: :rental_day) : t('lockers.indefinite') %>
                     </td>
-                    <td>
+                    <td data-search="">
                         <% if current_rental %>
                             <%= form_with url: toggle_contacted_locker_rental_path(current_rental), method: :patch do %>
                                 <div class="form-check form-switch m-0">
