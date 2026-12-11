@@ -63,7 +63,8 @@ RSpec.describe "Locker payments whose order names no draft id", type: :request,
   def held_reports = reports.map(&:first).grep(LockerPayment::Held)
 
   describe "a payment through a checkout voided while Shopify kept the draft",
-    mutant_expression: ["CustomWebhooksController#orders_paid", "LockerRentalsController#update"] do
+    mutant_expression: ["CustomWebhooksController#orders_paid", "LockerRentalsController#update",
+                        "ShopOrderApplier::LockerHandler"] do
     let(:rental) { with_draft(create(:locker_rental, :await_payment)) }
 
     before do
@@ -94,7 +95,7 @@ RSpec.describe "Locker payments whose order names no draft id", type: :request,
   end
 
   describe "a legacy draft stored by an active rental with no payment time",
-    mutant_expression: "CustomWebhooksController#orders_paid" do
+    mutant_expression: ["CustomWebhooksController#orders_paid", "ShopOrderApplier::LockerHandler"] do
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, old_id) } }
 
     before do

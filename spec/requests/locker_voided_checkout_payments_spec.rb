@@ -67,7 +67,9 @@ RSpec.describe "Locker payments on voided checkouts", type: :request,
     patch locker_rental_path(rental), params: { locker_rental: { state: state, locker_id: rental.locker_id } }
   end
 
-  describe "a payment through last term's checkout after a new term began" do
+  describe "a payment through last term's checkout after a new term began",
+    mutant_expression: ["LockerRentalsController*", "LockerPaymentsController*", "CustomWebhooksController*",
+                        "ShopOrderApplier::LockerHandler"] do
     let(:rental) { with_draft(create(:locker_rental, :active, owned_until: 1.week.ago)) }
 
     before do
@@ -119,6 +121,14 @@ RSpec.describe "Locker payments on voided checkouts", type: :request,
       expect(LockerPayment.find_by!(shopify_order_id: "7022"))
         .to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: old_id)
       expect(rental.reload.state).to eq("await_payment")
+    end
+
+    it "holds the locker payment of an order that also buys CC Money the same way" do
+      cc_line = { product_id: Payments::ShopifyAdapter::Order::CC_PRODUCT_ID, price: "10.00", quantity: 1 }
+      payment = pay_with_tags(rental, id: 7023, tags: order_tags(rental, old_id), customer: { email: staff.email },
+                                      line_items: [{ title: "TEST locker on #{Rails.env} environment.", price: "20.00",
+                                                     quantity: 1 }, cc_line])
+      expect(payment).to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: old_id)
     end
 
     it "reads the checkout tag from tags sent as an array too" do

@@ -94,7 +94,8 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
     [reached, go]
   end
 
-  it "applies one order once when a run outlives its lease and the order is handed out again" do
+  it "applies one order once when a run outlives its lease and the order is handed out again",
+     mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier"] do
     reached, go = pause_first_run_before_lock
     first_in, resume = pause_first_credit
     token = lease!(stored)
@@ -128,7 +129,8 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
     expect(stored.reload).to have_attributes(status: "applied", attempts: 2)
   end
 
-  it "gives up waiting for a run that holds the order longer than the lock bound, and the order is retried" do
+  it "gives up waiting for a run that holds the order longer than the lock bound, and the order is retried",
+     mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier"] do
     stub_const("ApplicationRecord::LOCK_TIMEOUT", "300ms")
     allow(Rails.error).to receive(:report)
     first_in, resume = pause_first_credit

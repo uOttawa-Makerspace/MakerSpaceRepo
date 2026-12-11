@@ -69,7 +69,8 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
   # the order's metafields (by its admin_graphql_api_id; a payload that names a
   # draft_order_id has the draft asked instead). Only the HTTP endpoint is stubbed here;
   # `draft_order_metafields` and the GraphQL client run for real.
-  describe "draft order metafield lookup (draft_order_metafields not stubbed)" do
+  describe "draft order metafield lookup (draft_order_metafields not stubbed)",
+           mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier"] do
     let!(:pending) { create(:membership, user: user, membership_tier: tier, status: "pending") }
     let!(:bystander) { create(:membership, user: create(:user, :regular_user), membership_tier: tier, status: "pending") }
 
@@ -124,7 +125,8 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
 
   # Config trouble is retried by the job BEFORE any money branch applied: the locker activation, the membership
   # paid and the CC credit are all-or-nothing with respect to NotConfigured.
-  describe "when Shopify is not configured mid-run (draft_order_metafields raises NotConfigured)" do
+  describe "when Shopify is not configured mid-run (draft_order_metafields raises NotConfigured)",
+           mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier"] do
     let!(:pending) { create(:membership, user: user, membership_tier: tier, status: "pending") }
     let!(:rental) { create(:locker_rental, :await_payment) }
     let(:payload) do
@@ -173,7 +175,9 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
 
   # ------------------------------------------------------------ memberships
 
-  describe "membership path" do
+  describe "membership path",
+           mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier::MembershipHandler",
+                               "ShopOrderApplier::Handler"] do
     let!(:pending) { create(:membership, user: user, membership_tier: tier, status: "pending", start_date: nil, end_date: nil) }
     let(:reports) { [] }
 
@@ -337,7 +341,8 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
 
   # ------------------------------------------------------------- job orders
 
-  describe "cc money credit" do
+  describe "cc money credit",
+    mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier::CcMoneyHandler", "ShopOrderApplier::Handler"] do
     it "credits 10 cc per unit to a known user (by exact email)" do
       expect { hook(cc_payload(email: user.email, quantity: 3)) }.to change { user.cc_moneys.count }.by(1)
       row = user.cc_moneys.last
@@ -464,7 +469,10 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
   # ---------------------------------------------------- the inbox contract
   # An order is applied as a whole or not at all, and every error is retried: nothing is lost because the payload
   # is stored. Decisions (the order names something that does not exist) apply what can be applied and are reported.
-  describe "the inbox contract" do
+  describe "the inbox contract",
+           mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier", "ShopOrderApplier::LockerHandler",
+                               "ShopOrderApplier::MembershipHandler", "ShopOrderApplier::CcMoneyHandler",
+                               "ShopOrderApplier::Handler"] do
     let(:reports) { [] }
 
     before { allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] } }

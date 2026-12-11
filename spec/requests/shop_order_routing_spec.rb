@@ -102,7 +102,8 @@ RSpec.describe "Shopify order routing",
     tables.chunk_while { |a, b| a == b }.map(&:first)
   end
 
-  describe "a paid order (orders/paid)" do
+  describe "a paid order (orders/paid)",
+    mutant_expression: ["CustomWebhooksController*", "ApplyProcessedOrderJob*", "ShopOrderApplier"] do
     it "locker rental: stores the order, records the payment and activates the rental" do
       deliver("orders/paid", locker_order)
       expect(stored_rows).to eq([row(7001)])
@@ -158,7 +159,8 @@ RSpec.describe "Shopify order routing",
     end
   end
 
-  describe "a fulfilled order (orders/fulfilled)" do
+  describe "a fulfilled order (orders/fulfilled)",
+    mutant_expression: ["CustomWebhooksController*", "ApplyProcessedOrderJob*", "ShopOrderApplier::LockerHandler"] do
     it "locker rental, cash still pending: stores its own fulfilled unit and records the payment" do
       deliver("orders/fulfilled", locker_order(financial_status: "pending"))
       expect(stored_rows).to eq([row("7001/fulfilled", topic: "orders/fulfilled")])
@@ -197,7 +199,9 @@ RSpec.describe "Shopify order routing",
     end
   end
 
-  describe "a cancelled order (orders/cancelled)" do
+  describe "a cancelled order (orders/cancelled)",
+           mutant_expression: ["CustomWebhooksController*", "ApplyProcessedOrderJob*",
+                               "ShopOrderApplier::LockerCancellationHandler", "ShopOrderApplier::LockerHandler"] do
     def cancelled_order(**extra) = locker_order(financial_status: "voided", cancel_reason: "customer", **extra)
 
     # Everything a reversal could change, apart from the stored row.
@@ -456,7 +460,9 @@ RSpec.describe "Shopify order routing",
     end
   end
 
-  describe "an order without the metafield that names the record" do
+  describe "an order without the metafield that names the record",
+           mutant_expression: ["CustomWebhooksController*", "ApplyProcessedOrderJob*", "ShopOrderApplier",
+                               "ShopOrderApplier::LockerHandler", "ShopOrderApplier::MembershipHandler"] do
     it "locker rental, found by the Shopify lookup: applied" do
       allow_any_instance_of(ShopOrderApplier).to receive(:draft_order_metafields)
         .and_return([{ "key" => "locker_db_reference", "value" => rental.id.to_s }])
