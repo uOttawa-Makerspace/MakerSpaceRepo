@@ -66,6 +66,16 @@ module ShopifyHttpHelpers
     seen
   end
 
+  # Answers POSTs whose GraphQL query contains `marker` with the whole JSON `body` (errors, extensions, a body that
+  # is not an object); returns an array that fills with the parsed request bodies ({ "query", "variables" }).
+  def stub_shopify_graphql_body(marker, body, status: 200)
+    seen = []
+    stub_request(:post, shopify_graphql_url)
+      .with { |req| JSON.parse(req.body)["query"].to_s.include?(marker) && seen << JSON.parse(req.body) }
+      .to_return(status: status, body: body.to_json, headers: JSON_HEADERS)
+    seen
+  end
+
   def stub_draft_order_create(draft_id, invoice_url: nil)
     stub_shopify_graphql("mutation draftOrderCreate",
                          { "draftOrderCreate" => { "draftOrder" => { "id" => draft_id, "invoiceUrl" => invoice_url }, "userErrors" => [] } })
