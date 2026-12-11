@@ -29,6 +29,13 @@ RSpec.describe Payments::ShopifyAdapter::Metafields do
     expect(seen.first["variables"]).to eq("ownerId" => gid)
   end
 
+  it "leaves out edges that are not objects or hold no node, and keeps the rest in order" do
+    other = { "namespace" => "makerepo", "key" => "locker_db_reference", "value" => "4" }
+    answer(node_with({ "edges" => [nil, { "node" => makerepo_field }, [1], { "cursor" => "c" }, { "node" => other }] }))
+
+    expect(described_class.of(gid)).to eq([makerepo_field, other])
+  end
+
   it "is [] for a blank gid without asking Shopify" do
     expect(described_class.of(nil)).to eq([])
     expect(described_class.of("")).to eq([])
@@ -106,6 +113,22 @@ RSpec.describe Payments::ShopifyAdapter::Metafields do
     it "for a node that is not an object" do
       answer({ "data" => { "node" => "x" } })
       expect { described_class.of(gid) }.to raise_error(failed, "metafield lookup failed (unexpected answer)")
+    end
+
+    it "for a node that is a list" do
+      answer({ "data" => { "node" => [] } })
+      expect { described_class.of(gid) }.to raise_error(failed, "metafield lookup failed (unexpected answer)")
+    end
+
+    [
+      ["metafields that are a list", []],
+      ["metafields without edges", {}],
+      ["edges that are an object", { "edges" => {} }]
+    ].each do |label, metafields|
+      it "for #{label}" do
+        answer(node_with(metafields))
+        expect { described_class.of(gid) }.to raise_error(failed, "metafield lookup failed (unexpected answer)")
+      end
     end
 
     it "for metafields that are not an object, or edges that are not a list" do

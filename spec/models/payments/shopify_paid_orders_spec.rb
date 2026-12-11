@@ -134,6 +134,17 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
     expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
   end
 
+  it "gives no next cursor when the page info does not say whether a page follows" do
+    answer({ "data" => { "orders" => { "nodes" => [], "pageInfo" => {} } } })
+    expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
+  end
+
+  it "raises when Shopify says more orders follow but the page info has no cursor" do
+    answer({ "data" => { "orders" => { "nodes" => [], "pageInfo" => { "hasNextPage" => true } } } })
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }
+      .to raise_error(RuntimeError, "Shopify said more paid orders follow but gave no cursor")
+  end
+
   it "raises when Shopify says more orders follow but gives an empty cursor" do
     answer(listing([], has_next: true, cursor: ""))
     expect { described_class.page(since: Date.new(2025, 9, 1)) }
@@ -147,11 +158,18 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
     expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(3.99)
   end
 
+  it "reads a fractional query cost and a refill rate below one point a second" do
+    throttle = { "currentlyAvailable" => 0.25, "restoreRate" => 0.5 }
+    answer(listing([], extensions: { "cost" => { "requestedQueryCost" => 10.5, "throttleStatus" => throttle } }))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(20.5)
+  end
+
   it "does not wait when the answer gives no refill rate, a zero one, or no throttle status" do
     [{ "cost" => { "requestedQueryCost" => 300,
                    "throttleStatus" => { "currentlyAvailable" => 0, "restoreRate" => 0 } } },
      { "cost" => { "requestedQueryCost" => 300, "throttleStatus" => { "currentlyAvailable" => 0 } } },
      { "cost" => { "requestedQueryCost" => 300 } },
+     { "cost" => { "requestedQueryCost" => 300, "throttleStatus" => 5 } },
      { "cost" => 5 }].each do |extensions|
       WebMock.reset!
       answer(listing([], extensions: extensions))
@@ -168,7 +186,7 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
   end
 
   it "raises on an answer whose orders are not an object or whose nodes are not a list" do
-    [{ "orders" => [] }, { "orders" => { "nodes" => {} } }, nil].each do |data|
+    [{ "orders" => [] }, { "orders" => {} }, { "orders" => { "nodes" => {} } }, nil].each do |data|
       WebMock.reset!
       answer({ "data" => data })
       expect { described_class.page(since: Date.new(2025, 9, 1)) }
