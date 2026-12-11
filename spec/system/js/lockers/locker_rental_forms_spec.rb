@@ -7,7 +7,6 @@ require "rails_helper"
 # hover notes) on the locker rental pages. The payment journey is in
 # spec/system/journeys/locker_journey_spec.rb; its Shopify stubs are reused here.
 RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
-  include ApplicationHelper # end_of_this_semester
   include_context "with lockers on"
 
   before do
@@ -178,7 +177,7 @@ RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
     it "starts the checkout and assign forms with the proposed end date enabled and Indefinite unticked" do
       expect(page).to have_field("owned_until_checkout", disabled: false)
       expect(page).to have_unchecked_field("indefinite_assign")
-      expect(page).to have_field("owned_until_assign", disabled: false, with: end_of_this_semester.to_date.iso8601)
+      expect(page).to have_field("owned_until_assign", disabled: false, with: Semester.current.end_of_term.to_date.iso8601)
     end
 
     it "clears and disables the end date while Indefinite is ticked on the checkout form" do
@@ -195,7 +194,7 @@ RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
       end
       expect_flash("Locker rental updated")
       expect(rental.reload).to have_attributes(state: "active", locker_id: locker.id)
-      expect(rental.owned_until.to_date).to eq(end_of_this_semester.to_date)
+      expect(rental.owned_until.to_date).to eq(Semester.current.end_of_term.to_date)
     end
 
     it "assigns the locker without an end date when Indefinite is ticked" do

@@ -156,7 +156,7 @@ class LockerRentalsController < SessionsController
     if @locker_rental.indefinite == '1'
       date = nil
     elsif date.blank? && defaults_to_semester_end?
-      date = end_of_this_semester
+      date = Semester.current.end_of_term
     end
     @locker_rental.assign_owned_until(date)
   end
@@ -235,7 +235,7 @@ class LockerRentalsController < SessionsController
     if @locker_rental.indefinite == '1'
       @locker_rental.owned_until = nil
     else
-      @locker_rental.owned_until ||= end_of_this_semester
+      @locker_rental.owned_until ||= Semester.current.end_of_term
     end
   end
 
@@ -259,7 +259,7 @@ class LockerRentalsController < SessionsController
     LockerRental.transaction do
       @locker_rental.lock!
       next :not_renewable unless @locker_rental.renewable?
-      next :invalid unless @locker_rental.extend_until(end_of_this_semester, state: :await_payment, decided_by: current_user)
+      next :invalid unless @locker_rental.extend_until(Semester.current.end_of_term, state: :await_payment, decided_by: current_user)
 
       @locker_rental.void_unpayable_checkouts
       :saved

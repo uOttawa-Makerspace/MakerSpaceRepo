@@ -248,20 +248,6 @@ module ApplicationHelper
     MakerSpaceRepo::Application.load_tasks if Rake::Task.tasks.empty?
   end
 
-  def end_of_this_semester
-    today = Date.current
-    if today.month in 9..12
-      # End of Fall
-      DateTime.new(today.year, 12).end_of_month
-    elsif today.month in 1..4
-      # End of Winter
-      DateTime.new(today.year, 4).end_of_month
-    elsif today.month in 5..8
-      # End of Summer
-      DateTime.new(today.year, 8).end_of_month
-    end
-  end
-
   def no_container
     @no_container = true
   end

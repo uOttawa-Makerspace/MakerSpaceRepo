@@ -771,7 +771,7 @@ class LockerRental < ApplicationRecord
   def activate_for_payment(payment)
     transaction(requires_new: true) do
       assign_attributes(state: :active)
-      assign_owned_until(owned_until.presence || end_of_this_semester)
+      assign_owned_until(owned_until.presence || Semester.current.end_of_term)
       save!
     end
     payment
