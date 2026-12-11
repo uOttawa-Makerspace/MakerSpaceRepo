@@ -6,7 +6,7 @@ require "rails_helper"
 # so the fulfillment records the locker payment. Only the locker branch runs, and only while the payment is
 # pending. Every POST is signed (spec/support/shopify_webhook_helpers.rb); the Shopify metafield lookup is stubbed.
 RSpec.describe "Shopify orders_fulfilled webhook (cash lockers)", type: :request,
-  mutant_expression: "CustomWebhooksController*" do
+  mutant_expression: ["CustomWebhooksController*", "ShopOrderApplier::LockerHandler"] do
   include ActiveJob::TestHelper
 
   # The webhook stores the order and queues ApplyProcessedOrderJob; the job runs inline here, as the queue would.

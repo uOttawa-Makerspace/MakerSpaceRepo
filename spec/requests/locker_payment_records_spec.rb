@@ -69,7 +69,8 @@ RSpec.describe "Locker payment records", type: :request, mutant_expression: "Cus
   end
 
   describe "a paid order",
-    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled"] do
+    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
+                        "ShopOrderApplier::LockerHandler"] do
     it "by card activates the rental, keeps its draft id and records one applied payment" do
       rental = with_draft(create(:locker_rental, :await_payment))
       deliver(:paid, payload(rental, id: 5001))
@@ -131,7 +132,8 @@ RSpec.describe "Locker payment records", type: :request, mutant_expression: "Cus
   end
 
   describe "a held payment",
-    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled"] do
+    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
+                        "ShopOrderApplier::LockerHandler"] do
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) } }
 
     before { deliver(:paid, payload(rental, id: 5004)) }
@@ -255,7 +257,8 @@ RSpec.describe "Locker payment records", type: :request, mutant_expression: "Cus
   end
 
   describe "a checkout or ledger row already there",
-    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled"] do
+    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
+                        "ShopOrderApplier::LockerHandler"] do
     let(:check_adapter) { instance_double(Payments::ShopifyAdapter) }
     let(:reports) { [] }
 
