@@ -361,7 +361,7 @@ RSpec.describe "Job order locked operations", type: :request,
       patch_quote quoted_for_chat, { approved: "true", user_comments: "new price",
                                                              job_order: { staff_comments: "" } }
 
-      expect(ChatMessage.where(job_order_id: quoted_for_chat.id).pluck(:message)).to eq(["hello", "new price"])
+      expect(ChatMessage.where(job_order_id: quoted_for_chat.id).order(:id).pluck(:message)).to eq(["hello", "new price"])
       expect(jobs.map { |j| j[:args].first(2) }).to include(%w[ChatMessageMailer new_message])
     end
 
@@ -369,7 +369,7 @@ RSpec.describe "Job order locked operations", type: :request,
       session_login!(staff)
       patch_quote quoted_for_chat, { approved: "false", user_comments: "no thanks" }
 
-      expect(ChatMessage.where(job_order_id: quoted_for_chat.id).pluck(:message)).to eq(["hello", "no thanks"])
+      expect(ChatMessage.where(job_order_id: quoted_for_chat.id).order(:id).pluck(:message)).to eq(["hello", "no thanks"])
     end
   end
 
