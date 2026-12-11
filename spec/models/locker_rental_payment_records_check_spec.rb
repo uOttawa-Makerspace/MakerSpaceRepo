@@ -290,8 +290,8 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     end
   end
 
-  def rental_storing(trait, gid)
-    create(:locker_rental, trait).tap { |r| r.update_column(:shopify_draft_order_id, gid) }
+  def rental_storing(trait, gid, **attributes)
+    create(:locker_rental, trait, **attributes).tap { |r| r.update_column(:shopify_draft_order_id, gid) }
   end
 
   it "returns every check it reported, the Shopify lookups' included" do
@@ -313,15 +313,15 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
   describe "the stale claim check" do
     include ActiveSupport::Testing::TimeHelpers
 
-    it "takes only open locker claims without a draft, oldest id first" do
+    it "takes only open locker claims without a draft, lowest id first whatever order they were written in" do
       freeze_time do
-        claim = lambda do
-          PaymentCheckout.create!(reference: create(:locker_rental, :await_payment), provider: "shopify",
+        claim = lambda do |id|
+          PaymentCheckout.create!(id: id, reference: create(:locker_rental, :await_payment), provider: "shopify",
                                   created_at: 2.days.ago)
         end
-        first = claim.call
-        second = claim.call
-        first.update_column(:updated_at, 1.day.ago) # the row is rewritten after the newer one
+        base = PaymentCheckout.maximum(:id).to_i + 100
+        second = claim.call(base + 1) # written first, with the higher id
+        first = claim.call(base)
         PaymentCheckout.create!(reference: create(:membership), provider: "shopify", created_at: 2.days.ago)
         drafted = create(:locker_rental, :await_payment)
         stored_draft(drafted, "gid://shopify/DraftOrder/74")
@@ -344,7 +344,7 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
       expect(PaymentCheckout.where(reference: rental).pluck(:provider_id, :status)).to eq([[gid, "paid"]])
     end
 
-    it "records nothing for a rental whose data came to settle the draft while Shopify was asked" do
+    it "records nothing for a rental that came to await payment while Shopify was asked" do
       rental = create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, gid) }
       allow(adapter).to receive(:checkout_status).with(gid) do
         rental.update_column(:state, "await_payment")
@@ -379,9 +379,10 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
       expect(PaymentCheckout.where(provider_id: gid).pluck(:reference_id, :status)).to eq([[keeper.id, "paid"]])
     end
 
-    it "reports the rentals it could not record in id order" do
-      first, second = Array.new(2) { |i| rental_storing(:active, "gid://shopify/DraftOrder/8#{i + 2}") }
-      first.update_column(:updated_at, 1.minute.from_now) # the row is rewritten after the newer one
+    it "reports the rentals it could not record in id order, whatever order they were written in" do
+      base = LockerRental.maximum(:id).to_i + 100
+      second = rental_storing(:active, "gid://shopify/DraftOrder/83", id: base + 1) # written first, with the higher id
+      first = rental_storing(:active, "gid://shopify/DraftOrder/82", id: base)
       allow(adapter).to receive(:checkout_status).and_return(:unknown)
 
       expect(run).to eq("checkout_status_unclear" => [first.id, second.id])

@@ -16,14 +16,14 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
 
   # A voided checkout of draft `gid`, queued for removal; the rental stores the draft unless `stored` says otherwise,
   # and Shopify lists the draft with `tags` (this environment's locker tags by default).
-  def queued(gid, stored: gid, status: "OPEN", tags: nil, cleanup: "pending")
+  def queued(gid, stored: gid, status: "OPEN", tags: nil, cleanup: "pending", id: nil)
     rental = create(:locker_rental, :await_payment).tap { |r| r.update_column(:shopify_draft_order_id, stored) }
     tags ||= [LockerRental.draft_order_operating_tag, "locker_rental:#{rental.id}"]
     fake.draft_pages = fake.draft_pages.presence || [[]]
     fake.draft_pages.first << { "id" => gid, "status" => status, "tags" => tags }
     fake.draft_statuses[gid] = status
-    PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :void, cleanup_status: cleanup,
-                            cleanup_queued_at: cleanup && 3.hours.ago)
+    PaymentCheckout.create!(id: id, reference: rental, provider: "shopify", provider_id: gid, status: :void,
+                            cleanup_status: cleanup, cleanup_queued_at: cleanup && 3.hours.ago)
   end
 
   def gid(number) = "gid://shopify/DraftOrder/#{number}"
@@ -206,11 +206,11 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
     expect(checkout.reload.cleanup_attempted_at).to eq(later)
   end
 
-  it "takes the oldest queued checkout first even when a newer row was written last" do
+  it "takes the lowest checkout id first, whatever order the rows were written in" do
     stub_const("#{described_class}::BATCH", 1)
-    first = queued(gid(25))
-    second = queued(gid(26))
-    first.update_column(:cleanup_queued_at, 4.hours.ago) # the row is rewritten after the newer one
+    base = PaymentCheckout.maximum(:id).to_i + 100
+    second = queued(gid(26), id: base + 1) # written first, with the higher id
+    first = queued(gid(25), id: base)
     fake.missing_ids.push(gid(25), gid(26))
 
     described_class.run
