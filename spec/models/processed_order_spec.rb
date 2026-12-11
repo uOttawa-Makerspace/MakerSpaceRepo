@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe ProcessedOrder do
+  include ActiveSupport::Testing::TimeHelpers
+
   def store(order_id = 5001, topic: "orders/paid")
     described_class.receive!(provider: "shopify", order_id: order_id, topic: topic, payload: { "id" => order_id }, name: "#9")
   end
@@ -51,8 +53,9 @@ RSpec.describe ProcessedOrder do
   end
 
   it "stores the delivery due now" do
+    freeze_time
     order, = store
-    expect(order.next_attempt_at).to be_within(5.seconds).of(Time.current)
+    expect(order.next_attempt_at).to eq(Time.current)
   end
 
   it "keeps the error class and a short message, never SQL" do
@@ -63,11 +66,11 @@ RSpec.describe ProcessedOrder do
 
   it "re-runs only a failed order, counting its attempts afresh" do
     order, = store
+    freeze_time
     expect(order.reapply!).to be(false)
     order.update!(status: "failed", attempts: 10, last_error: "ArgumentError: bad")
     expect(order.reapply!).to be(true)
-    expect(order.reload).to have_attributes(status: "received", attempts: 0, reported_at: nil, last_error: nil)
-    expect(order.next_attempt_at).to be_within(5.seconds).of(Time.current)
+    expect(order.reload).to have_attributes(status: "received", attempts: 0, reported_at: nil, last_error: nil, next_attempt_at: Time.current)
   end
 
   it "does not re-run an order a concurrent run applied after it was loaded as failed" do
@@ -108,9 +111,10 @@ RSpec.describe ProcessedOrder do
 
     it "records a failure without counting the attempt again, gives up the lease and sets the backoff" do
       order.update_columns(attempts: 3)
+      freeze_time
       described_class.record_failure!(order.id, token, ArgumentError.new("bad"))
-      expect(order.reload).to have_attributes(attempts: 3, status: "received", last_error: "ArgumentError: bad", leased_until: nil)
-      expect(order.next_attempt_at).to be_within(5.seconds).of(Time.current + described_class.backoff(3))
+      expect(order.reload).to have_attributes(attempts: 3, status: "received", last_error: "ArgumentError: bad", leased_until: nil,
+                                              next_attempt_at: Time.current + described_class.backoff(3))
     end
 
     it "marks the order failed when the failed run was the last attempt" do

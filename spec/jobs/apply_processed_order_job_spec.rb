@@ -852,11 +852,11 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
 
       it "sets the next attempt from the row's attempts: backoff(1) after the first failure, backoff(2) after the second" do
         allow_any_instance_of(Membership).to receive(:mark_paid_if_pending).and_raise(ActiveRecord::LockWaitTimeout, "x")
+        freeze_time
         order = hook(membership_payload(pending.id, id: 7420))
-        expect(order.next_attempt_at).to be_within(5.seconds).of(Time.current + ProcessedOrder.backoff(1))
+        expect(order.next_attempt_at).to eq(Time.current + ProcessedOrder.backoff(1))
         perform(order)
-        expect(order.reload).to have_attributes(attempts: 2)
-        expect(order.next_attempt_at).to be_within(5.seconds).of(Time.current + ProcessedOrder.backoff(2))
+        expect(order.reload).to have_attributes(attempts: 2, next_attempt_at: Time.current + ProcessedOrder.backoff(2))
       end
 
       it "marks the order failed and reports it at the 10th failure, and not before" do

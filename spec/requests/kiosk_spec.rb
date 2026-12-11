@@ -118,12 +118,12 @@ RSpec.describe "Kiosks", type: :request, mutant_expression: "KioskController*" d
     before { sign_in_assigned(:staff) }
 
     it "signs a visitor in by username with a 6 hour session and redirects to the kiosk" do
+      freeze_time
       expect { post kiosk_sign_email_path(space.id), params: { visitor: visitor.username, entering: "true" } }.to change(LabSession, :count).by(1)
       expect(response).to redirect_to(kiosk_path(space.id))
       expect(flash[:notice]).to eq("Signing in to #{space.name}, hello #{visitor.name}")
       ls = LabSession.last
-      expect(ls).to have_attributes(user_id: visitor.id, space_id: space.id)
-      expect(ls.sign_out_time - ls.sign_in_time).to be_within(5.seconds).of(6.hours)
+      expect(ls).to have_attributes(user_id: visitor.id, space_id: space.id, sign_in_time: Time.current, sign_out_time: 6.hours.from_now)
     end
 
     it "signs a visitor in by email" do

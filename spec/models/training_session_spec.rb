@@ -247,7 +247,7 @@ RSpec.describe TrainingSession, type: :model do
     end
 
     it "orders by updated_at desc by default and filters by trainer and training" do
-      a = create(:training_session, level: "Beginner")
+      a = create(:training_session, level: "Beginner", updated_at: 1.minute.ago)
       b = create(:training_session, level: "Beginner")
       expect(TrainingSession.all.first).to eq(b)
       expect(TrainingSession.by_trainers(a.user_id)).to eq([a])
