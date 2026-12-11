@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Certification, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
+
   describe "Association" do
     context "belongs_to" do
       it { should belong_to(:user).without_validating_presence }
@@ -81,25 +83,14 @@ RSpec.describe Certification, type: :model do
   describe "Scopes" do
     context "#between_dates_picked" do
       it "should return certifications between dates" do
-        create(
-          :certification,
-          created_at: DateTime.yesterday.end_of_day,
-          updated_at: DateTime.yesterday.end_of_day
-        )
-        create(
-          :certification,
-          created_at: DateTime.now.end_of_day,
-          updated_at: DateTime.now.end_of_day
-        )
-        create(
-          :certification,
-          created_at: DateTime.tomorrow.end_of_day,
-          updated_at: DateTime.tomorrow.end_of_day
-        )
+        freeze_time
+        [Date.yesterday, Date.current, Date.tomorrow].each do |day|
+          create(:certification, created_at: day.end_of_day, updated_at: day.end_of_day)
+        end
         expect(
           Certification.between_dates_picked(
-            DateTime.yesterday.beginning_of_day,
-            DateTime.now.end_of_day
+            Date.yesterday.beginning_of_day,
+            Date.current.end_of_day
           ).count
         ).to eq(2)
         expect(

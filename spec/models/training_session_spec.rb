@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe TrainingSession, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
+
   describe "editing once certifications are awarded" do
     let(:open_session) { create(:training_session, level: "Beginner") }
     let(:awarded_session) { create(:training_session_with_certifications, level: "Beginner").reload }
@@ -138,9 +140,10 @@ RSpec.describe TrainingSession, type: :model do
     before(:each) do
       TrainingSession.destroy_all
       
+      freeze_time
       @training_session =
-        create(:training_session, created_at: DateTime.yesterday.end_of_day)
-      3.times { create(:training_session, created_at: DateTime.now.end_of_day) }
+        create(:training_session, created_at: Date.yesterday.end_of_day)
+      3.times { create(:training_session, created_at: Date.current.end_of_day) }
     end
 
     context "#completed?" do
@@ -184,16 +187,16 @@ RSpec.describe TrainingSession, type: :model do
 
     context "#between_dates_picked" do
       it "should return no training sessions" do
-        start_date = DateTime.yesterday.beginning_of_day
-        end_date = DateTime.yesterday.end_of_day
+        start_date = Date.yesterday.beginning_of_day
+        end_date = Date.yesterday.end_of_day
         expect(
           TrainingSession.between_dates_picked(start_date, end_date).count
         ).to eq(1)
       end
 
       it "should return one training sessions" do
-        start_date = DateTime.yesterday.beginning_of_day
-        end_date = DateTime.tomorrow.end_of_day
+        start_date = Date.yesterday.beginning_of_day
+        end_date = Date.tomorrow.end_of_day
         expect(
           TrainingSession.between_dates_picked(start_date, end_date).count
         ).to eq(4)
