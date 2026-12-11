@@ -72,16 +72,17 @@ RSpec.describe "Exam question text by language",
     end
   end
 
-  # A question whose wrong answers are stored in the reverse of their id order, so the database returns them
-  # out of the order they were added in (ids 1, 2, 3 come back as 3, 2, 1).
-  def question_stored_out_of_id_order
+  # A question whose wrong answers were written in the reverse of their id order ("wrong 3", with the highest id,
+  # first). The database returns the rows of an unordered query in no defined order: usually the order they were
+  # written, but a row can land in free space left earlier in the table, so any order may come back. The form
+  # lists them by id whatever that order is; the Question model spec pins the sorting on a load in a fixed order.
+  def question_written_out_of_id_order
     create(:question, level: "Beginner").tap do |q|
       Answer.create!(question: q, correct: true, description: "right", description_fr: "<div>juste</div>")
       top = Answer.maximum(:id)
       [3, 2, 1].each do |n|
         Answer.create!(id: top + n, question: q, correct: false, description: "wrong #{n}", description_fr: "<div>faux #{n}</div>")
       end
-      expect(Question.find(q.id).answers.map(&:description).map(&:to_plain_text)).to eq(["right", "wrong 3", "wrong 2", "wrong 1"])
     end
   end
 
@@ -173,7 +174,7 @@ RSpec.describe "Exam question text by language",
     end
 
     it "lists the wrong answers on the edit form in the order they were added, whatever order the database returns" do
-      reordered = question_stored_out_of_id_order
+      reordered = question_written_out_of_id_order
 
       get edit_question_path(reordered, n_answers: 6)
 
@@ -333,7 +334,7 @@ RSpec.describe "Exam question text by language",
     end
 
     it "lists the French editors in the same order as the English ones, the wrong answers in the order they were added" do
-      get edit_question_path(question_stored_out_of_id_order, locale: "fr")
+      get edit_question_path(question_written_out_of_id_order, locale: "fr")
 
       expect(answer_inputs(english: false).map { |html| Nokogiri::HTML(html).text.strip }).to eq(["juste", "faux 1", "faux 2", "faux 3"])
     end

@@ -117,16 +117,18 @@ RSpec.describe Question, type: :model do
   end
 
   describe "#answers_in_form_order" do
-    it "lists the correct answer first, then the saved answers by id, then the unsaved ones" do
+    # The database returns the answers of a question in no defined order, so they are loaded here newest first:
+    # a fixed order that differs from the form order.
+    it "lists the correct answer first, then saved answers by id, then unsaved ones, however they were loaded" do
       question = create(:question, level: "Beginner")
       wrong_first = Answer.create!(question:, correct: false, description: "Wrong first")
       correct = Answer.create!(question:, correct: true, description: "Right")
-      top = Answer.maximum(:id)
-      later = [2, 1].map { |n| Answer.create!(id: top + n, question:, correct: false, description: "Wrong #{n}") }.reverse
-      fresh = Question.find(question.id)
-      blank = fresh.answers.build(correct: false)
+      later = Array.new(2) { |n| Answer.create!(question:, correct: false, description: "Wrong #{n}") }
+      loaded = Question.eager_load(:answers).order(Answer.arel_table[:id].desc).find(question.id)
+      expect(loaded.answers).to eq([*later.reverse, correct, wrong_first])
+      blank = loaded.answers.build(correct: false)
 
-      expect(fresh.answers_in_form_order).to eq([correct, wrong_first, *later, blank])
+      expect(loaded.answers_in_form_order).to eq([correct, wrong_first, *later, blank])
     end
   end
 
