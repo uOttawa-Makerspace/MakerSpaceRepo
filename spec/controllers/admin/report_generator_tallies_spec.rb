@@ -189,6 +189,22 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller, skip_bullet:
     end
   end
 
+  describe "space order" do
+    # "Space One" is added first, so it comes first in the table; the reports
+    # list the spaces by name all the same.
+    before { create(:space, name: "Space Alpha") }
+
+    it "lists the spaces by name in the visitors, visits by hour and frequent visitors reports" do
+      report("visitors", range)
+      expect(ivar(:space_total_count).keys).to eq(["Space Alpha", "Space One"])
+      expect(ivar(:space_unique_count).keys).to eq(["Space Alpha", "Space One"])
+      report("visits_by_hour", range)
+      expect(ivar(:lab_hash).keys).to eq(%w[all Space-Alpha Space-One])
+      report("frequent_visitors", range)
+      expect(ivar(:lab_sessions).map(&:first)).to eq(["Space Alpha", "Space One"])
+    end
+  end
+
   describe "kit_purchased" do
     it "counts purchased kits per project title" do
       blinky = create(:proficient_project, title: "Blinky")

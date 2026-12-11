@@ -190,7 +190,7 @@ class Admin::ReportGeneratorController < AdminAreaController
 
     @space_total_count = {}
     @space_unique_count = {}
-    Space.all.each do |space|
+    Space.order(:name).each do |space|
       space_visits = in_report_window(space.lab_sessions)
       @space_total_count[space.name] = space_visits.count
       @space_unique_count[space.name] = space_visits.distinct.count(:user_id)
@@ -215,11 +215,11 @@ class Admin::ReportGeneratorController < AdminAreaController
           LabSession.all
         end
       )
-    @spaces = Space.all.order(name: :asc)
+    @spaces = Space.order(:name)
 
     @lab_hash['all'] = lab_sessions
 
-    Space.all.each do |space|
+    @spaces.each do |space|
       sessions =
         if @date_specified
           space.lab_sessions.where(
@@ -365,7 +365,7 @@ class Admin::ReportGeneratorController < AdminAreaController
   def frequent_visitors
     @weekends = weekend_days
     @lab_sessions =
-      Space.all.map do |space|
+      Space.order(:name).map do |space|
         [
           space.name,
           # Full weeks
