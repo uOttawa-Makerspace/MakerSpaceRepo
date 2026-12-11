@@ -1223,6 +1223,15 @@ RSpec.describe LockerRental, type: :model do
       expect(stored(DateTime.new(2026, 12, 20, 9, 30, 0, "-05:00"))).to eq("2026-12-20T14:30:00.000000Z")
     end
 
+    it "keeps the stored time when the picked day is the day the rental already ends on" do
+      rental = create(:locker_rental, :active)
+      rental.update_column(:owned_until, Time.zone.local(2026, 12, 20, 0, 0))
+      rental.owned_until = "2026-12-20"
+      expect(rental).not_to be_owned_until_changed
+      rental.owned_until = Date.new(2026, 12, 21)
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-22T04:59:59.999999Z")
+    end
+
     it "keeps a blank or missing date empty" do
       expect([stored(nil), stored("")]).to eq([nil, nil])
     end

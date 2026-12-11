@@ -69,17 +69,34 @@ RSpec.describe "Locker rental end date picked as a day", type: :request do
     expect(stored_end(rental)).to eq(end_of_picked_day)
   end
 
-  it "moves an older rental stored at the start of the day to the end of it when saved again with the same day" do
-    rental = create(:locker_rental, :active, rented_by: tenant)
-    rental.update_columns(owned_until: Time.zone.local(2026, 12, 20, 0, 0), notified_of_cancellation_at: now)
-    ActionMailer::Base.deliveries.clear
+  def older_rental_stored_at_start_of(day)
+    create(:locker_rental, :active, rented_by: tenant).tap do |rental|
+      rental.update_columns(owned_until: day.in_time_zone, notified_of_cancellation_at: now, contacted_for_clearance: true)
+      ActionMailer::Base.deliveries.clear
+    end
+  end
+
+  def move!(rental, day)
     perform_enqueued_jobs do
       patch locker_rental_path(rental), params: {
-        expected_state: "active", locker_rental: { state: "active", locker_id: rental.locker_id, owned_until: "2026-12-20" }
+        expected_state: "active", locker_rental: { state: "active", locker_id: rental.locker_id, owned_until: day }
       }
     end
-    expect(stored_end(rental)).to eq(end_of_picked_day)
-    expect(rental.notified_of_cancellation_at).to be_nil
+  end
+
+  it "keeps an older rental stored at the start of the day as it is when saved again with the same day" do
+    rental = older_rental_stored_at_start_of(Date.new(2026, 12, 20))
+    move!(rental, "2026-12-20")
+    expect(stored_end(rental)).to eq("2026-12-20T05:00:00.000000Z")
+    expect(rental).to have_attributes(notified_of_cancellation_at: now, contacted_for_clearance: true)
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it "moves an older rental to the end of a different picked day, clears the notice and mails the renter" do
+    rental = older_rental_stored_at_start_of(Date.new(2026, 12, 20))
+    move!(rental, "2026-12-22")
+    expect(stored_end(rental)).to eq("2026-12-23T04:59:59.999999Z")
+    expect(rental).to have_attributes(notified_of_cancellation_at: nil, contacted_for_clearance: false)
     expect(ActionMailer::Base.deliveries.map(&:subject)).to eq(["Your locker rental for Locker #{rental.locker.specifier} has been modified"])
   end
 

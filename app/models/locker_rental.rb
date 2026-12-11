@@ -97,10 +97,14 @@ class LockerRental < ApplicationRecord
 
   # A picked day (a Date, or a "YYYY-MM-DD" string such as the forms' date fields send) means the rental is owned
   # through the end of that day in the app time zone, like the term end (Semester#end_of_term). A value with a time
-  # of day is stored as given.
+  # of day is stored as given. A picked day that is the day the rental already ends on keeps the time it already
+  # has, so a form saved again with its date unchanged changes nothing (older rows stored another time of day).
   def owned_until=(value)
+    current = owned_until
     super
-    super(owned_until.end_of_day) if owned_until && picked_day?(value)
+    return unless owned_until && picked_day?(value)
+
+    super(current&.to_date == owned_until.to_date ? current : owned_until.end_of_day)
   end
 
   # Active rentals require an owned_until date unless explicitly marked as indefinite.
