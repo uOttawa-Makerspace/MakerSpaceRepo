@@ -355,6 +355,285 @@ RSpec.describe ShopOrderAudit do
     end
   end
 
+  describe "membership pairing" do
+    def semester_order(id, at: paid_at, **opts)
+      order(id, kind: "membership", items: [{ "title" => "Semester" }], at: at, **opts)
+    end
+
+    def unpaired_line(id)
+      "order #{id} membership 2025-10-02 30.00: no reference on the order, user #{buyer.id}, no unpaired"
+    end
+
+    def recorded_line(all, id) = all.lines.find { |l| l.start_with?("recorded #R#{id} ") }
+
+    it "pairs each of two tier lines of one order with its own membership" do
+      first, second = [5, 6].map do |minutes|
+        travel_to(paid_at + minutes.minutes) { create(:membership, user: buyer, membership_tier: tier, status: "paid") }
+      end
+      list_pages([order(1, kind: "membership", items: [{ "title" => "Semester" }, { "title" => "Semester" }])])
+
+      _out, counts, all = run_audit
+
+      expect(recorded_line(all, 1)).to eq("recorded #R1 order 1 membership 2025-10-02 30.00: membership " \
+                                          "#{first.id}, #{second.id} (membership of tier)\n")
+      expect(counts["membership"]).to eq(checked: 1, membership_of_tier: 1)
+    end
+
+    it "pairs a membership made after one order with that order, not with a later one it was made before" do
+      made = travel_to(paid_at + 1.day) { create(:membership, user: buyer, membership_tier: tier, status: "paid") }
+      list_pages([semester_order(1), semester_order(2, at: paid_at + 10.days)])
+
+      out, _counts, all = run_audit
+
+      expect(recorded_line(all, 1)).to include("membership #{made.id} (membership of tier)")
+      expect(out).to include("order 2 membership 2025-10-12 30.00: no reference on the order")
+    end
+
+    it "pairs only a paid or revoked membership of the buyer, of the line's tier" do
+      other_tier = create(:membership_tier, title_en: "Day", title_fr: "Jour", duration: 120)
+      at_order_time do
+        create(:membership, user: buyer, membership_tier: tier, status: "pending")
+        create(:membership, user: buyer, membership_tier: other_tier, status: "paid")
+        create(:membership, user: create(:user), membership_tier: tier, status: "paid")
+      end
+      list_pages([semester_order(1)])
+
+      out, counts = run_audit
+
+      expect(out).to include(unpaired_line(1))
+      expect(counts["membership"]).to eq(checked: 1, unrecorded: 1)
+    end
+
+    it "pairs a revoked membership too" do
+      revoked = at_order_time { create(:membership, user: buyer, membership_tier: tier, status: "revoked") }
+      list_pages([semester_order(1)])
+
+      _out, _counts, all = run_audit
+
+      expect(recorded_line(all, 1)).to include("membership #{revoked.id} (membership of tier)")
+    end
+
+    it "never lets an order that is not for a membership take the buyer's membership" do
+      made = at_order_time { create(:membership, user: buyer, membership_tier: tier, status: "paid") }
+      list_pages([order(1, kind: "locker", items: [{ "title" => "Semester" }]), semester_order(2, at: paid_at + 1.day)])
+
+      _out, _counts, all = run_audit
+
+      expect(recorded_line(all, 2)).to include("membership #{made.id} (membership of tier)")
+    end
+
+    it "never lets an order that names its membership take another membership of the buyer" do
+      named = create(:membership, user: buyer, membership_tier: tier, status: "paid", created_at: paid_at - 30.days)
+      made = at_order_time { create(:membership, user: buyer, membership_tier: tier, status: "paid") }
+      list_pages([semester_order(1, meta: { "membership_db_reference" => named.id }),
+                  semester_order(2, at: paid_at + 1.day)])
+
+      _out, _counts, all = run_audit
+
+      expect(recorded_line(all, 2)).to include("membership #{made.id} (membership of tier)")
+    end
+
+    it "holds back only the memberships that membership orders name" do
+      made = at_order_time { create(:membership, user: buyer, membership_tier: tier, status: "paid") }
+      list_pages([order(1, kind: "locker", meta: { "membership_db_reference" => made.id }), semester_order(2)])
+
+      _out, _counts, all = run_audit
+
+      expect(recorded_line(all, 2)).to include("membership #{made.id} (membership of tier)")
+    end
+
+    it "counts the term before the audit's start from midnight Ottawa time" do
+      start = described_class::DEFAULT_SINCE.in_time_zone
+      create(:membership, user: buyer, membership_tier: tier, status: "paid", created_at: start - 120.days - 2.hours)
+      list_pages([semester_order(1)])
+
+      out, = run_audit
+
+      expect(out).to include(unpaired_line(1))
+    end
+  end
+
+  describe "CC Money pairing" do
+    def recorded_line(all, id) = all.lines.find { |l| l.start_with?("recorded #R#{id} ") }
+
+    it "pairs one row per line and lists them in line order" do
+      ten, twenty = at_order_time { [create(:cc_money, user: buyer, cc: 10), create(:cc_money, user: buyer, cc: 20)] }
+      list_pages([order(1, items: cc_items(2, 1))])
+
+      _out, _counts, all = run_audit
+
+      expect(recorded_line(all, 1)).to include("CC rows #{twenty.id}, #{ten.id} (cc row)")
+    end
+
+    it "pairs a line with the closer of two rows of the same amount" do
+      travel_to(paid_at + 3.days) { create(:cc_money, user: buyer, cc: 10) }
+      near = travel_to(paid_at + 1.hour) { create(:cc_money, user: buyer, cc: 10) }
+      list_pages([order(1, items: cc_items(1))])
+
+      _out, _counts, all = run_audit
+
+      expect(recorded_line(all, 1)).to include("CC rows #{near.id} (cc row)")
+    end
+
+    it "pairs only a row of the line's amount" do
+      at_order_time { create(:cc_money, user: buyer, cc: 10) }
+      list_pages([order(1, items: cc_items(2))])
+
+      out, = run_audit
+
+      expect(out).to include("order 1 cc_money 2025-10-02 30.00: user #{buyer.id}: no CC row of 20")
+    end
+
+    it "never pairs CC Money a project or a shop order gave" do
+      at_order_time do
+        create(:cc_money, user: buyer, cc: 10, proficient_project: create(:proficient_project))
+        create(:cc_money, user: buyer, cc: 10, order: create(:order))
+      end
+      list_pages([order(1, items: cc_items(1, 1))])
+
+      out, = run_audit
+
+      expect(out).to include("order 1 cc_money 2025-10-02 30.00: user #{buyer.id}: no CC row of 10, 10")
+    end
+
+    it "pairs an unclaimed row bought with the email of a buyer who has an account" do
+      unclaimed = at_order_time { create(:cc_money, user: nil, linked: false, purchaser_email: buyer.email, cc: 10) }
+      list_pages([order(1, items: cc_items(1))])
+
+      _out, _counts, all = run_audit
+
+      expect(recorded_line(all, 1)).to include("CC rows #{unclaimed.id} (cc row)")
+    end
+
+    it "matches the purchase email whatever the order's case and spacing" do
+      unclaimed = at_order_time do
+        create(:cc_money, user: nil, linked: false, purchaser_email: "claim@example.test", cc: 10)
+      end
+      list_pages([order(1, email: "  Claim@Example.TEST  ", items: cc_items(1))])
+
+      _out, _counts, all = run_audit
+
+      expect(recorded_line(all, 1)).to include("CC rows #{unclaimed.id} (cc row)")
+    end
+
+    it "never pairs another buyer's row" do
+      at_order_time do
+        create(:cc_money, user: create(:user), cc: 10)
+        create(:cc_money, user: nil, linked: false, purchaser_email: "someone@example.test", cc: 10)
+      end
+      list_pages([order(1, items: cc_items(1)), order(2, email: "nobody@example.test", items: cc_items(1))])
+
+      out, = run_audit
+
+      expect(out).to include("order 1 cc_money 2025-10-02 30.00: user #{buyer.id}: no CC row of 10")
+      expect(out).to include("order 2 cc_money 2025-10-02 30.00: buyer without an account: no CC row of 10")
+    end
+
+    it "reads a blank customer email as none" do
+      list_pages([order(1, email: "", items: cc_items(1))])
+
+      out, = run_audit
+
+      expect(out).to include("order 1 cc_money 2025-10-02 30.00: no customer email")
+    end
+  end
+
+  describe "order details" do
+    it "counts a job order that was only ever Picked-Up" do
+      job = job_order_in(:picked_up)
+      list_pages([order(1, kind: "job_order", tags: ["job_order:#{job.id}"])])
+
+      _out, counts = run_audit
+
+      expect(counts["job_order"]).to eq(checked: 1, paid_status_history: 1)
+    end
+
+    it "reads each kind's own marker in an order for a locker and a job order" do
+      job = job_order_in(:paid)
+      rental = create(:locker_rental, :await_payment)
+      list_pages([order(1, tags: ["makerepo_test_locker", "makerepo_test_job_order", "locker_rental:#{rental.id}",
+                                  "job_order:#{job.id}"])])
+
+      out, counts = run_audit
+
+      expect(out).to include("order 1 locker 2025-10-02 30.00: locker rental #{rental.id} " \
+                             "(no payment row, no paid_at; reference from the marker tag)")
+      expect(counts["job_order"]).to eq(checked: 1, paid_status_history: 1)
+    end
+
+    it "reads only the makerepo metafield of the key, and a blank value as none" do
+      rental = create(:locker_rental, :await_payment)
+      decoy = { "namespace" => "custom", "key" => "locker_db_reference", "value" => "999999" }
+      other = { "namespace" => "makerepo", "key" => "membership_db_reference", "value" => "888888" }
+      first = order(1, kind: "locker", meta: { "locker_db_reference" => rental.id })
+      first["metafields"]["nodes"].unshift(decoy, other)
+      list_pages([first, order(2, kind: "locker", meta: { "locker_db_reference" => "" })])
+
+      out, = run_audit
+
+      expect(out).to include("order 1 locker 2025-10-02 30.00: locker rental #{rental.id} " \
+                             "(no payment row, no paid_at; reference from the order metafield)")
+      expect(out).to include("order 2 locker 2025-10-02 30.00: no locker rental reference")
+    end
+
+    it "names only this app's inbox row of the order" do
+      ProcessedOrder.create!(provider: "other", provider_ref: "7", topic: "orders/paid", payload: {}, status: "failed")
+      list_pages([order(7, kind: "locker")])
+
+      out, = run_audit
+
+      expect(out).to include("order 7 locker 2025-10-02 30.00: no locker rental reference; inbox none")
+    end
+  end
+
+  describe "the printed counts" do
+    it "names each rule that found a record, with its count" do
+      legacy = create(:locker_rental, :active, paid_at: paid_at)
+      create(:locker_payment, shopify_order_id: "1")
+      list_pages([order(1, kind: "locker"), order(2, kind: "locker", meta: { "locker_db_reference" => legacy.id })])
+
+      _out, _counts, all = run_audit
+
+      expect(all).to include("  locker: 2 checked, 0 not recorded; recorded by payment row 1, rental paid at 1\n")
+    end
+
+    it "gives the earliest and latest dates of orders listed out of order" do
+      list_pages([order(1, at: paid_at + 2.days), order(2), order(3, at: paid_at + 1.day)])
+
+      _out, _counts, all = run_audit
+
+      expect(all).to include("3 orders listed, 2025-10-02 to 2025-10-04:\n")
+    end
+
+    it "notes the best-effort match only on CC Money lines" do
+      list_pages([order(1, kind: "locker")])
+
+      out, = run_audit
+
+      expect(out).to include("order 1 locker 2025-10-02 30.00: no locker rental reference; inbox none\n")
+    end
+  end
+
+  describe ".run defaults" do
+    it "lists the orders since 2025-09-01 on standard output" do
+      list_pages([])
+
+      expect { described_class.run(pause: ->(_) {}) }
+        .to output(/\Apaid and partially refunded orders processed since 2025-09-01 /).to_stdout
+    end
+
+    it "waits between pages as long as Shopify's cost answer says" do
+      throttle = { "currentlyAvailable" => 100, "restoreRate" => 20 }
+      cost = { "cost" => { "requestedQueryCost" => 101, "throttleStatus" => throttle } }
+      list_pages([order(1)], [order(2)], extensions: cost)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      described_class.run(out: StringIO.new)
+
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be >= 0.05
+    end
+  end
+
   describe ".since_from" do
     it "reads a YYYY-MM-DD date, defaults to 2025-09-01, and answers nil for anything else" do
       expect(described_class.since_from("2025-10-15")).to eq(Date.new(2025, 10, 15))
@@ -362,6 +641,11 @@ RSpec.describe ShopOrderAudit do
       expect(described_class.since_from("")).to eq(Date.new(2025, 9, 1))
       expect(described_class.since_from("2025-13-40")).to be_nil
       expect(described_class.since_from("yesterday")).to be_nil
+    end
+
+    it "answers nil for other ISO 8601 spellings of a date" do
+      expect(described_class.since_from("20251015")).to be_nil
+      expect(described_class.since_from("2025-288")).to be_nil
     end
   end
 end
