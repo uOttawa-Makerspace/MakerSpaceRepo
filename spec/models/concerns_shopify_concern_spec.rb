@@ -103,6 +103,99 @@ RSpec.describe ShopifyConcern do
     end
   end
 
+  # A new draft is made outside any lock and kept only if, under the row lock, the record may still take it; one that
+  # is not kept is deleted on Shopify again (Membership#checkout_link reaches this for a membership without a draft).
+  describe "keeping or discarding a newly made draft" do
+    let(:winner) { "gid://shopify/DraftOrder/7777" }
+    let(:reports) { [] }
+
+    before do
+      allow(Rails.error).to receive(:report) { |error, **options| reports << [error, options] }
+      fake.invoice_urls[winner] = "https://shop.example.test/invoices/winner"
+    end
+
+    # Writes `changes` to the membership's row while Shopify makes the draft, as another request would.
+    def meanwhile(**changes)
+      fake.on_query = lambda do |query, _|
+        Membership.find(membership.id).update!(changes) if query.include?("draftOrderCreate")
+      end
+    end
+
+    def another_request_stores_its_draft = meanwhile(shopify_draft_order_id: winner)
+
+    it "stores the draft when the record still has none, and deletes nothing" do
+      expect(membership.checkout_link).to eq(fake.invoice_url)
+      expect(membership.reload.shopify_draft_order_id).to eq(fake.draft_id)
+      expect(fake.deleted_ids).to eq([])
+    end
+
+    it "deletes the new draft and serves the stored one when another request stored its draft first" do
+      another_request_stores_its_draft
+      expect(membership.checkout_link).to eq("https://shop.example.test/invoices/winner")
+      expect(membership.reload.shopify_draft_order_id).to eq(winner)
+      expect(fake.deleted_ids).to eq([fake.draft_id])
+      expect(reports).to eq([])
+    end
+
+    it "deletes the new draft when the record may no longer take one" do
+      meanwhile(status: "expired")
+      expect { membership.checkout_link }.to raise_error(Membership::Checkout::CheckoutClosed)
+      expect(membership.reload.shopify_draft_order_id).to be_nil
+      expect(fake.deleted_ids).to eq([fake.draft_id])
+    end
+
+    it "deletes the new draft and raises again when storing it fails" do
+      allow(membership).to receive(:update_columns).and_raise(ActiveRecord::LockWaitTimeout)
+      expect { membership.checkout_link }.to raise_error(ActiveRecord::LockWaitTimeout)
+      expect(membership.reload.shopify_draft_order_id).to be_nil
+      expect(fake.deleted_ids).to eq([fake.draft_id])
+    end
+
+    it "reports, and does not raise, when Shopify keeps the unused draft open, with Shopify's reasons" do
+      another_request_stores_its_draft
+      fake.delete_user_errors = [{ "field" => "id", "message" => "locked" },
+                                 { "field" => nil, "message" => "try later" }]
+
+      expect(membership.checkout_link).to eq("https://shop.example.test/invoices/winner")
+      expect(reports.size).to eq(1)
+      error, options = reports.first
+      expect(error).to be_a(ShopifyConcern::DraftOrderNotDeleted)
+      expect(error.message).to eq("Shopify did not delete the unused draft order #{fake.draft_id}: locked, try later")
+      expect(options).to eq(handled: true, severity: :error,
+                            context: { membership_id: membership.id, step: "delete_unused_shopify_draft_order" })
+    end
+
+    it "reports, and does not raise, when Shopify cannot be asked to delete the unused draft" do
+      another_request_stores_its_draft
+      stores_winner = fake.on_query
+      fake.on_query = lambda do |query, variables|
+        stores_winner.call(query, variables)
+        fake.status = query.include?("draftOrderDelete") ? 500 : 200
+      end
+
+      expect(membership.checkout_link).to eq("https://shop.example.test/invoices/winner")
+      expect(reports.map { |error, _| error.message }).to eq(["Received HTTP 500 when deleting shopify draft order"])
+    end
+
+    { "gone" => ->(fake) { fake.missing_ids << fake.draft_id },
+      "paid meanwhile" => ->(fake) { fake.draft_statuses[fake.draft_id] = "COMPLETED" } }.each do |state, arrange|
+      it "reports nothing when the unused draft Shopify would not delete is #{state}" do
+        another_request_stores_its_draft
+        fake.delete_user_errors = [{ "field" => "id", "message" => "not deletable" }]
+        arrange.call(fake)
+
+        expect(membership.checkout_link).to eq("https://shop.example.test/invoices/winner")
+        expect(reports).to eq([])
+      end
+    end
+
+    it "stores the draft of a locker rental awaiting payment" do
+      rental = create(:locker_rental, :await_payment)
+      rental.checkout_link
+      expect(rental.reload.shopify_draft_order_id).to eq(fake.draft_id)
+    end
+  end
+
   describe "the metafield lookup (Payments::ShopifyAdapter::Metafields)" do
     it "returns the node metafields for a gid and [] for a blank gid, without asking Shopify" do
       fake.metafields = [{ "namespace" => "makerepo", "key" => "membership_db_reference", "value" => "7" }]
