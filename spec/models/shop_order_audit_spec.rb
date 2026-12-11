@@ -630,11 +630,22 @@ RSpec.describe ShopOrderAudit do
       throttle = { "currentlyAvailable" => 100, "restoreRate" => 20 }
       cost = { "cost" => { "requestedQueryCost" => 101, "throttleStatus" => throttle } }
       list_pages([order(1)], [order(2)], extensions: cost)
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      allow(described_class).to receive(:sleep)
 
       described_class.run(out: StringIO.new)
 
-      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be >= 0.05
+      expect(described_class).to have_received(:sleep).with(0.05).once
+    end
+
+    it "does not wait when the budget covers the next page" do
+      throttle = { "currentlyAvailable" => 1000, "restoreRate" => 50 }
+      cost = { "cost" => { "requestedQueryCost" => 101, "throttleStatus" => throttle } }
+      list_pages([order(1)], [order(2)], extensions: cost)
+      allow(described_class).to receive(:sleep)
+
+      described_class.run(out: StringIO.new)
+
+      expect(described_class).not_to have_received(:sleep)
     end
   end
 
