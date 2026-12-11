@@ -14,8 +14,11 @@ require "rails_helper"
 #   1) while the order is still Draft and
 #   2) when the same sender already posted within the last hour,
 #   and enqueues ChatMessageMailer.new_message for the OTHER participants plus
-#   the hardcoded admin ids 25 and 1607 (absent in a bare test DB).
+#   the extra recipients in Setting.chat_extra_recipients (saved empty here; the
+#   default ids are covered in chat_messages_gaps_request_spec.rb).
 RSpec.describe "ChatMessages (HTTP contract)", type: :request, mutant_expression: "ChatMessagesController*" do
+  include_context "with no chat extra recipients"
+
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:other) { create(:user, :regular_user) }
@@ -307,9 +310,8 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request, mutant_expression
 
     it "delivers the notification mail to the other participant when a participant posts on a past-draft order" do
       order = active_order!
-      # The owner's existing message establishes a participant; the hardcoded
-      # admin ids (25, 1607) have no rows in the test DB, so the mail goes only
-      # to the actual participants.
+      # The owner's existing message establishes a participant; with no extra
+      # recipients saved, the mail goes only to the actual participants.
       ChatMessage.create!(job_order: order, sender: owner, message: "owner starts the thread")
       session_login!(staff)
 
