@@ -111,4 +111,68 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
     answer({}, status: 202)
     expect { described_class.page(since: Date.new(2025, 9, 1)) }.to raise_error(RuntimeError, /HTTP 202/)
   end
+
+  it "starts the search at the start of the day of a time given late in the day, and sends the page size asked for" do
+    seen = answer(listing([]))
+    described_class.page(since: Time.zone.parse("2025-09-01 22:30"), first: 3)
+    expect(seen.first["variables"]).to include("first" => 3, "after" => nil)
+    expect(seen.first["variables"]["query"]).to end_with("processed_at:>='2025-09-01T04:00:00Z'")
+  end
+
+  it "reads an order without line items or metafields as empty lists, and a numeric id as a string" do
+    answer(listing([node(6).merge("legacyResourceId" => 6).except("lineItems", "metafields")]))
+    payload = described_class.page(since: Date.new(2025, 9, 1)).orders.first
+    expect(payload.values_at("id", "line_items", "metafields")).to eq(["6", [], []])
+  end
+
+  it "gives no next cursor when the answer has no page info, or says no page follows without a cursor" do
+    answer({ "data" => { "orders" => { "nodes" => [] } } })
+    expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
+
+    WebMock.reset!
+    answer(listing([], has_next: false, cursor: nil))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
+  end
+
+  it "raises when Shopify says more orders follow but gives an empty cursor" do
+    answer(listing([], has_next: true, cursor: ""))
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }
+      .to raise_error(RuntimeError, "Shopify said more paid orders follow but gave no cursor")
+  end
+
+  it "reads fractional costs and refill rates" do
+    throttle = { "currentlyAvailable" => 100.5, "restoreRate" => 50.0 }
+    cost = { "cost" => { "requestedQueryCost" => 300, "throttleStatus" => throttle } }
+    answer(listing([], extensions: cost))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(3.99)
+  end
+
+  it "does not wait when the answer gives no refill rate, a zero one, or no throttle status" do
+    [{ "cost" => { "requestedQueryCost" => 300,
+                   "throttleStatus" => { "currentlyAvailable" => 0, "restoreRate" => 0 } } },
+     { "cost" => { "requestedQueryCost" => 300, "throttleStatus" => { "currentlyAvailable" => 0 } } },
+     { "cost" => { "requestedQueryCost" => 300 } },
+     { "cost" => 5 }].each do |extensions|
+      WebMock.reset!
+      answer(listing([], extensions: extensions))
+      expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(0), extensions.inspect
+    end
+  end
+
+  it "names each error code once, in order, and leaves out errors that are not objects" do
+    coded = ->(code) { { "extensions" => { "code" => code } } }
+    answer({ "errors" => [coded.call("THROTTLED"), "unshaped", coded.call("MAX_COST_EXCEEDED"),
+                          coded.call("THROTTLED")] })
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }
+      .to raise_error(RuntimeError, "Shopify errors listing paid orders (THROTTLED, MAX_COST_EXCEEDED)")
+  end
+
+  it "raises on an answer whose orders are not an object or whose nodes are not a list" do
+    [{ "orders" => [] }, { "orders" => { "nodes" => {} } }, nil].each do |data|
+      WebMock.reset!
+      answer({ "data" => data })
+      expect { described_class.page(since: Date.new(2025, 9, 1)) }
+        .to raise_error(RuntimeError, "No orders in the answer"), data.inspect
+    end
+  end
 end
