@@ -1,6 +1,15 @@
 import { csrfHeaders } from "../src/csrf";
 import { reportFailure, requestJson } from "../src/request_error";
 
+// Puts a tab in the address without moving the page. Assigning location.hash
+// is a fragment navigation: the page scrolls (smoothly, as Bootstrap asks) to
+// the tab pane, so what is under the pointer moves just after a tab opens and
+// the next click can land on another control. The new history entry carries no
+// state, like the one a hash assignment makes, so Turbo leaves Back alone.
+function showInAddress(hash) {
+  if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+}
+
 let prev_anchor = "";
 document.addEventListener("turbo:submit-start", function () {
   prev_anchor = window.location.hash;
@@ -8,7 +17,7 @@ document.addEventListener("turbo:submit-start", function () {
 
 function restorePreviousAnchor() {
   if (prev_anchor) {
-    window.location.hash = prev_anchor;
+    showInAddress(prev_anchor);
     prev_anchor = "";
   }
 }
@@ -21,7 +30,7 @@ function bindAdminSubTabs() {
   adminTabPane.querySelectorAll(".nav-link").forEach((el) => {
     // on click, change hash
     el.addEventListener("click", (ev) => {
-      window.location.hash = el.getAttribute("href");
+      showInAddress(el.getAttribute("href"));
     });
 
     // If hash linking to this tab, click
@@ -35,7 +44,7 @@ function bindAdminSubTabs() {
 function openAdminTab(adminTab) {
   const subTabHash = window.location.hash;
   adminTab.click();
-  window.location.hash = subTabHash;
+  showInAddress(subTabHash);
 }
 
 function bindProfileTabs() {
@@ -54,7 +63,7 @@ function bindProfileTabs() {
   profileTablist.querySelectorAll(".nav-link").forEach((el) => {
     // Add the hash on click on any outer tab
     el.addEventListener("click", (ev) => {
-      window.location.hash = el.getAttribute("href");
+      showInAddress(el.getAttribute("href"));
     });
     if (!adminAddress && el.getAttribute("href") == window.location.hash) {
       el.click();
