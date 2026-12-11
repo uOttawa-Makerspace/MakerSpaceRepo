@@ -21,7 +21,7 @@
             <%= form.label :semester_term, 'Semester term', class: 'form-label' %>
             <%= form.select :semester_term, %w[Winter Fall Summer], {}, { class: 'form-select form-control' } %>
             <%= form.label :semester_year, 'Semester year', class: 'form-label' %>
-            <%= form.select :semester_year, (2015..DateTime.now.year + 1).to_a.reverse, {}, { class: 'form-select form-control' } %>
+            <%= form.select :semester_year, (2015..Date.current.year + 1).to_a.reverse, {}, { class: 'form-select form-control' } %>
         </fieldset>
     </div>
     <%= form.submit 'Dump visitors', name: 'visitors', class: 'btn btn-primary me-3' %>
