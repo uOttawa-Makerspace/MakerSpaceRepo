@@ -66,6 +66,10 @@ RSpec.describe ShopOrderAudit do
 
   def at_order_time(&) = travel_to(paid_at + 5.minutes, &)
 
+  # The ids of the orders the output lists as not recorded (lines "#R<id> order <id> ..."). Matching the line start
+  # keeps a record id in a line's text ("job order 7 ...") from reading as order 7.
+  def unrecorded_ids(out) = out.lines.filter_map { |line| line[/\A#R\d+ order (\d+) /, 1]&.to_i }
+
   describe "memberships" do
     it "counts a referenced membership that is paid or was revoked, and lists one still pending or unknown" do
       paid, revoked, pending = %w[paid revoked pending].map { |s| at_order_time { create(:membership, status: s) } }
@@ -79,7 +83,7 @@ RSpec.describe ShopOrderAudit do
       expect(out).to include("#R3 order 3 membership 2025-10-02 30.00: membership #{pending.id} (pending; reference from " \
                              "the order metafield); inbox none")
       expect(out).to include("#R4 order 4 membership 2025-10-02 30.00: membership 999999 (not found; reference from the order metafield)")
-      expect(out).not_to include("order 1 ", "order 2 ")
+      expect(unrecorded_ids(out)).to eq([3, 4])
       expect(counts["membership"]).to eq(checked: 4, unrecorded: 2, membership_reference: 2)
     end
 
@@ -96,7 +100,7 @@ RSpec.describe ShopOrderAudit do
 
       out, counts = run_audit
 
-      expect(out).not_to include("order 1 ")
+      expect(unrecorded_ids(out)).not_to include(1)
       expect(out).to include("order 2 membership 2025-10-02 30.00: no reference on the order, user #{buyer.id}, " \
                              "no unpaired paid membership of tier #{tier.id}")
       expect(out).to include("order 3 membership 2025-10-02 30.00: no reference on the order, user #{buyer.id}, no line item names a tier")
@@ -115,7 +119,7 @@ RSpec.describe ShopOrderAudit do
       out, counts = run_audit
 
       expect(out).to include("order 1 membership 2025-10-02 30.00: no reference on the order")
-      expect(out).not_to include("order 2 ")
+      expect(unrecorded_ids(out)).not_to include(2)
       expect(counts["membership"]).to include(checked: 2, unrecorded: 1)
     end
 
@@ -139,7 +143,7 @@ RSpec.describe ShopOrderAudit do
 
       out, counts, all = run_audit
 
-      expect(out).not_to include("order 1 ")
+      expect(unrecorded_ids(out)).not_to include(1)
       expect(all).to include("recorded #R1 order 1 membership 2025-10-02 30.00: membership #{made.id} (membership of tier)")
       expect(counts["membership"]).to eq(checked: 1, membership_of_tier: 1)
     end
@@ -152,7 +156,7 @@ RSpec.describe ShopOrderAudit do
       out, = run_audit
 
       expect(out).to include("order 1 membership 2025-10-02 30.00: no reference on the order, user #{buyer.id}, no unpaired")
-      expect(out).not_to include("order 2 ")
+      expect(unrecorded_ids(out)).not_to include(2)
     end
   end
 
@@ -171,7 +175,7 @@ RSpec.describe ShopOrderAudit do
 
       out, counts = run_audit
 
-      expect(out).not_to include("order 1 ", "order 2 ")
+      expect(unrecorded_ids(out)).not_to include(1, 2)
       expect(out).to include("order 3 locker 2025-10-02 30.00: locker rental #{unpaid.id} (no payment row, no paid_at; " \
                              "reference from the marker tag)")
       expect(out).to include("order 4 locker 2025-10-02 30.00: locker rental 999999 (not found; reference from the order metafield)")
@@ -196,7 +200,7 @@ RSpec.describe ShopOrderAudit do
 
       out, counts = run_audit
 
-      expect(out).not_to include("order 1 ", "order 3 ")
+      expect(unrecorded_ids(out)).not_to include(1, 3)
       expect(out).to include("order 2 cc_money 2025-10-02 30.00: user #{buyer.id}: no CC row of 20; inbox none " \
                              "(best-effort match, check by hand)")
       expect(out).to include("order 4 cc_money 2025-10-02 30.00: user #{buyer.id}: no CC row of 30")
@@ -214,7 +218,7 @@ RSpec.describe ShopOrderAudit do
       out, = run_audit
 
       expect(out).to include("order 1 cc_money 2025-10-02 30.00: user #{buyer.id}: no CC row of 10")
-      expect(out).not_to include("order 2 ")
+      expect(unrecorded_ids(out)).not_to include(2)
     end
 
     it "counts rows from a day before to seven days after the order, the edges included, and none after" do
@@ -247,7 +251,7 @@ RSpec.describe ShopOrderAudit do
 
       out, counts = run_audit
 
-      expect(out).not_to include("order 1 ", "order 2 ", "order 7 ")
+      expect(unrecorded_ids(out)).to eq([3, 4, 5, 6])
       expect(out).to include("order 3 job_order 2025-10-02 30.00: job order #{done.id} (never Paid; now #{JobStatus.completed.name})")
       expect(out).to include("order 4 job_order 2025-10-02 30.00: job order #{bare.id} (never Paid; now no status)")
       expect(out).to include("order 5 job_order 2025-10-02 30.00: job order 999999 (not found)")
