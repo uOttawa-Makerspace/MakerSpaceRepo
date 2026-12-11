@@ -51,6 +51,35 @@ RSpec.describe User::UoengConcern, type: :model do
       end
     end
 
+    # Grants saved before a term ended at midnight Toronto time end at 23:59:59 UTC on its last day.
+    describe "for a student holding a grant that ends at 23:59:59 UTC on the last day of term" do
+      let!(:old_grant) do
+        create(:membership, user: eng, membership_tier: tier, status: "paid", start_date: Time.utc(2026, 9, 2),
+                            end_date: Time.utc(2026, 12, 31, 23, 59, 59.999999r))
+      end
+
+      [[2026, 11, 20, 12], [2026, 12, 31, 0, 30], [2026, 12, 31, 18, 58]].each do |clock|
+        it "at #{clock.inspect} Toronto keeps that one grant as stored" do
+          travel_to(Time.zone.local(*clock)) { 2.times { expect(eng.validate_uoeng_membership).to eq(old_grant) } }
+          expect(eng.memberships.pluck(:id)).to eq([old_grant.id])
+          expect(old_grant.reload.end_date.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+        end
+      end
+
+      it "on the last evening, after it ended, grants one membership to the end of the day in Toronto" do
+        travel_to(Time.zone.local(2026, 12, 31, 21)) { 2.times { eng.validate_uoeng_membership } }
+        expect(eng.memberships.where.not(id: old_grant.id).pluck(:end_date))
+          .to contain_exactly(Time.zone.local(2026, 12, 31).end_of_day.change(usec: 999_999))
+      end
+
+      it "does not take a grant ending after this term for this term's grant" do
+        old_grant.update_column(:end_date, Time.zone.local(2027, 1, 5))
+        granted = travel_to(Time.zone.local(2026, 11, 20, 12)) { eng.validate_uoeng_membership }
+        expect(granted).not_to eq(old_grant)
+        expect(granted.end_date).to eq(Time.zone.local(2026, 12, 31).end_of_day.change(usec: 999_999))
+      end
+    end
+
     it "returns nil and creates nothing for non-engineering users" do
       expect(art.validate_uoeng_membership).to be_nil
       expect(Membership.count).to eq(0)
