@@ -4,7 +4,8 @@ require "rails_helper"
 
 # JobOrder::DraftSweep: Shopify cannot roll a draft create back, so the open drafts that carry a job-order marker
 # are reconciled against the database. Shopify is stubbed (FakeShopifyAdmin).
-RSpec.describe JobOrder::DraftSweep, type: :model do
+# Also selected for ShopifyDraftSweep, whose behaviour (listing, kill switch, reporting, lock) these examples pin.
+RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder::DraftSweep*", "ShopifyDraftSweep*"] do
   include JobOrderSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }

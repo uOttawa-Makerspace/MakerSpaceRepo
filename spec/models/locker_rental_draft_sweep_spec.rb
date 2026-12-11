@@ -4,7 +4,9 @@ require "rails_helper"
 
 # LockerRental::DraftSweep: a locker draft is created on Shopify before its id is stored, so the open drafts that
 # carry a locker marker are reconciled against the rentals. Shopify is stubbed (FakeShopifyAdmin).
-RSpec.describe LockerRental::DraftSweep, type: :model do
+# Also selected for ShopifyDraftSweep, which these examples reach through the locker kind.
+RSpec.describe LockerRental::DraftSweep, type: :model,
+                                          mutant_expression: ["LockerRental::DraftSweep*", "ShopifyDraftSweep*"] do
   include ShopSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
