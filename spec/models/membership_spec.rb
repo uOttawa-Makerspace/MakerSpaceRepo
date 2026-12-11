@@ -132,6 +132,14 @@ RSpec.describe Membership, type: :model do
       expect(other.end_date).to eq(Time.zone.at(membership.end_date) + 30.days)
     end
 
+    it "records the payment as the membership's last update" do
+      membership
+      travel_to(clicked + 9.days) do
+        membership.mark_paid_if_pending
+        expect(membership.reload.updated_at).to eq(Time.current)
+      end
+    end
+
     it "changes nothing when the membership is no longer pending" do
       membership.update_column(:status, "revoked")
       expect { membership.mark_paid_if_pending }.not_to(change { membership.reload.attributes })
@@ -154,6 +162,53 @@ RSpec.describe Membership, type: :model do
       expect(second).to be_persisted
       expect(second.end_date).to be > first.end_date
       expect(user.memberships.paid.where(membership_tier: tier).count).to eq(2)
+    end
+  end
+
+  describe ".grant_custom!" do
+    let!(:custom) { create(:membership_tier, title_en: "Custom Membership", duration: 1) }
+
+    it "makes a paid membership of the given days, stacked after the latest active one" do
+      freeze_time do
+        current = create(:membership, user: user, membership_tier: tier, status: "paid",
+                                      start_date: 1.day.ago, end_date: 3.days.from_now)
+
+        granted = Membership.grant_custom!(user, 10)
+
+        expect(granted).to have_attributes(status: "paid", membership_tier: custom, start_date: current.end_date,
+                                           end_date: current.end_date + 10.days)
+      end
+    end
+
+    it "refuses the same grant made again within a minute, adding nothing" do
+      freeze_time do
+        Membership.grant_custom!(user, 10)
+
+        travel 59.seconds
+        expect { Membership.grant_custom!(user, 10) }.to raise_error(Membership::DuplicateGrant)
+        expect(user.memberships.count).to eq(1)
+      end
+    end
+
+    it "allows a grant of other days, or the same grant once a minute has passed" do
+      freeze_time do
+        Membership.grant_custom!(user, 10)
+        expect(Membership.grant_custom!(user, 11)).to be_persisted
+      end
+      travel_to(61.seconds.from_now) { expect(Membership.grant_custom!(user, 10)).to be_persisted }
+
+      expect(user.memberships.count).to eq(3)
+    end
+
+    it "is not refused by a matching membership that is revoked, of another tier or of another member" do
+      freeze_time do
+        Membership.grant_custom!(user, 10).revoke!
+        create(:membership, user: user, membership_tier: tier, status: "paid",
+                            start_date: Time.current, end_date: 10.days.from_now)
+        Membership.grant_custom!(create(:user, :regular_user), 10)
+
+        expect(Membership.grant_custom!(user, 10)).to be_persisted
+      end
     end
   end
 
@@ -197,6 +252,19 @@ RSpec.describe Membership, type: :model do
   end
 
   describe ".calculate_end_date" do
+    it "is the latest end of the member's own active memberships, ignoring other members' and inactive ones" do
+      freeze_time do
+        other_member = create(:user, :regular_user)
+        create(:membership, user: other_member, membership_tier: tier, status: "paid", end_date: 90.days.from_now)
+        create(:membership, user: user, membership_tier: tier, status: "revoked", end_date: 60.days.from_now)
+        expect(Membership.calculate_end_date(user)).to eq(Time.current)
+
+        create(:membership, user: user, membership_tier: tier, status: "paid", end_date: 20.days.from_now)
+        create(:membership, user: user, membership_tier: tier, status: "paid", end_date: 5.days.from_now)
+        expect(Membership.calculate_end_date(user)).to eq(20.days.from_now)
+      end
+    end
+
     it "is now without an active membership, else the latest active end_date" do
       freeze_time do
         expect(Membership.calculate_end_date(user)).to eq(Time.current)
@@ -478,6 +546,122 @@ RSpec.describe Membership, type: :model do
         m.checkout_link
         expect(m.reload.shopify_draft_order_id).to eq("gid://shopify/DraftOrder/9001")
         expect(m.updated_at).to eq(Time.current)
+      end
+    end
+
+    describe "#checkout_link edge cases" do
+      let!(:fake) { stub_shopify_admin! }
+      let(:old_id) { "gid://shopify/DraftOrder/9001" }
+      let(:winner) { "gid://shopify/DraftOrder/1" }
+      let(:m) { create(:membership, user: user, membership_tier: tier, status: "pending") }
+
+      def with_draft(gid = old_id) = m.tap { m.update_columns(shopify_draft_order_id: gid) }
+
+      # Changes the membership row the moment Shopify is asked to run `mutation`, as another request would.
+      def meanwhile(mutation, **columns)
+        fake.on_query = lambda do |query, _|
+          Membership.where(id: m.id).update_all(columns) if query.include?(mutation)
+        end
+      end
+
+      def report_of(message, membership_id)
+        context = { membership_id: membership_id, step: "delete_stale_shopify_draft_order" }
+        [an_object_having_attributes(message: message), { handled: true, severity: :error, context: context }]
+      end
+
+      it "sends a faculty member to the home page without calling Shopify" do
+        faculty_tier = create(:membership_tier, title_en: "Faculty Membership")
+        faculty = create(:membership, user: user, membership_tier: faculty_tier, status: "pending")
+
+        expect(faculty.checkout_link).to eq("/")
+        expect(fake.calls).to be_empty
+        expect(faculty.reload.shopify_draft_order_id).to be_nil
+      end
+
+      it "raises when the draft Shopify returns has no invoice URL" do
+        fake.invoice_urls[old_id] = nil
+
+        expect { with_draft.checkout_link }.to raise_error(RuntimeError, "Draft order #{old_id} has no invoice URL")
+      end
+
+      it "raises CheckoutClosed, keeping no draft, when the membership expires while its draft is made" do
+        meanwhile("draftOrderCreate", status: "expired")
+
+        expect { m.checkout_link }
+          .to raise_error(Membership::Checkout::CheckoutClosed,
+                          "Membership #{m.id} was expired while its draft was being made")
+        expect(fake.deleted_ids).to eq([fake.draft_id])
+        expect(m.reload.shopify_draft_order_id).to be_nil
+      end
+
+      it "names the membership when another request closed it while its draft was made" do
+        meanwhile("draftOrderCreate", status: "paid")
+
+        expect { m.checkout_link }.to raise_error(RuntimeError, "Membership #{m.id} has no draft order to serve")
+      end
+
+      it "raises, rather than replace it, when the draft another request stored is not on Shopify yet" do
+        meanwhile("draftOrderCreate", shopify_draft_order_id: winner)
+        fake.missing_ids << winner
+
+        expect { m.checkout_link }.to raise_error(RuntimeError, "Draft order #{winner} is not on Shopify yet")
+        expect(m.reload.shopify_draft_order_id).to eq(winner)
+      end
+
+      it "raises, reporting why, when a draft gone from Shopify cannot be released" do
+        fake.missing_ids << old_id
+        fake.on_query = ->(query, _) { raise "Shopify unreachable" if query.include?("draftOrderDelete") }
+        allow(Rails.error).to receive(:report)
+
+        expect { with_draft.checkout_link }
+          .to raise_error(RuntimeError, "Draft order #{old_id} is gone from Shopify but could not be released")
+
+        error, options = report_of("Shopify unreachable", m.id)
+        expect(Rails.error).to have_received(:report).with(error, **options)
+        expect(m.reload.shopify_draft_order_id).to eq(old_id)
+      end
+
+      it "reports a stale draft Shopify keeps open, naming it, and keeps serving it" do
+        Membership.begin_purchase(user, tier.id)
+        tier.update!(external_price: 55)
+        fake.delete_user_errors = [{ "field" => "id", "message" => "not deletable" }]
+        allow(Rails.error).to receive(:report)
+
+        expect(Membership.begin_purchase(user, tier.id)).to eq(fake.invoice_url)
+
+        error, options = report_of("Shopify did not delete the stale draft order #{old_id}", user.memberships.sole.id)
+        expect(Rails.error).to have_received(:report).with(error, **options)
+      end
+
+      it "keeps serving a repriced draft that is paid while Shopify is asked to delete it, making no other" do
+        Membership.begin_purchase(user, tier.id)
+        tier.update!(external_price: 55)
+        fake.draft_id = "gid://shopify/DraftOrder/9002"
+        fake.lose_delete_race = :paid
+        allow(Rails.error).to receive(:report)
+
+        expect(Membership.begin_purchase(user, tier.id)).to eq(fake.invoice_url)
+
+        expect(user.memberships.sole.shopify_draft_order_id).to eq(old_id)
+        expect(fake.created_ids).to eq([old_id])
+        expect(Rails.error).not_to have_received(:report)
+      end
+
+      it "raises when another request stores a draft Shopify does not show while the stale one is replaced" do
+        fake.missing_ids.push(old_id, winner)
+        meanwhile("draftOrderDelete", shopify_draft_order_id: winner)
+
+        expect { with_draft.checkout_link }
+          .to raise_error(RuntimeError, "Draft order #{winner} is not on Shopify right after it was made")
+        expect(fake.created_ids).to be_empty
+      end
+
+      it "takes a draft whose line states a blank price as priced right" do
+        with_draft
+        fake.draft_prices[old_id] = ""
+
+        expect(m.checkout_link).to eq(fake.invoice_url)
+        expect(fake.deleted_ids).to be_empty
       end
     end
 
