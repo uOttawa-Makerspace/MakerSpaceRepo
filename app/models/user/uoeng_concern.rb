@@ -99,7 +99,7 @@ module User::UoengConcern
       memberships.active.find_or_create_by(
         membership_tier: faculty_tier,
         status: :paid,
-        end_date: end_of_this_semester
+        end_date: Semester.current.end_of_term
       )
     end
 

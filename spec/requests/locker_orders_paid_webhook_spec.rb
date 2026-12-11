@@ -56,7 +56,7 @@ RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request,
     expect(response.body).to be_blank
     rental.reload
     expect(rental.state).to eq("active")
-    expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+    expect(rental.owned_until.utc.iso8601(6)).to eq("2027-01-01T04:59:59.999999Z")
     expect(rental.paid_at).to eq(freeze)
     # the webhook activation does not set decided_by
     expect(rental.decided_by).to be_present # factory's, untouched

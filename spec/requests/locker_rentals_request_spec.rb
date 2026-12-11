@@ -27,7 +27,6 @@ require "rails_helper"
 
 RSpec.describe "LockerRentals (HTTP contract)", type: :request,
   mutant_expression: ["LockerRentalsController*", "LockerPaymentsController*"] do
-  include ApplicationHelper # end_of_this_semester math used by the controller
 
   let(:owner) { create(:user, :regular_user) }
   let(:other) { create(:user, :regular_user) }
@@ -442,8 +441,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
         expect(rental.state).to eq("active")
         expect(rental.rented_by).to eq(tenant)
         expect(rental.decided_by).to eq(staff)
-        # controller defaulting: nil owned_until => end_of_this_semester
-        expect(rental.owned_until.to_date).to eq(end_of_this_semester.to_date)
+        # controller defaulting: nil owned_until => the end of the current term
+        expect(rental.owned_until.to_date).to eq(Semester.current.end_of_term.to_date)
       end
 
       context "when the renter was deactivated after requesting", mutant_expression: "LockerRentalsController#update" do
@@ -666,7 +665,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
         get locker_rental_path(rental)
 
         assert_select "input#indefinite_assign:not([checked])"
-        assert_select "input#owned_until_assign[value=?]", end_of_this_semester.to_date.iso8601
+        assert_select "input#owned_until_assign[value=?]", Semester.current.end_of_term.to_date.iso8601
       end
 
       it "starts unticked for a request that already has an end date" do
@@ -833,7 +832,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
 
         expect(response).to redirect_to(locker_rentals_path) # redirect_back fallback
         expect(flash[:notice]).to eq("Locker rental updated")
-        expect(rental.reload.owned_until.to_date).to eq(end_of_this_semester.to_date)
+        expect(rental.reload.owned_until.to_date).to eq(Semester.current.end_of_term.to_date)
         expect(rental.decided_by).to eq(staff)
       end
 
@@ -1360,7 +1359,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       expect(flash[:notice])
         .to eq("Locker renewal started. Please complete checkout to renew your locker.")
       expect(rental.reload.state).to eq("await_payment")
-      expect(rental.reload.owned_until.to_date).to eq(end_of_this_semester.to_date)
+      expect(rental.reload.owned_until.to_date).to eq(Semester.current.end_of_term.to_date)
       expect(rental.reload.decided_by).to eq(owner)
     end
 

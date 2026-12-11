@@ -48,7 +48,7 @@ RSpec.describe "LockerRentals create paths", type: :request, mutant_expression: 
       create_rental(staff_fields(state: "active"), headers: { "HTTP_REFERER" => "http://www.example.com/lockers" })
       rental = LockerRental.order(:id).last
       expect(rental).to have_attributes(state: "active", decided_by_id: staff.id, rented_by_id: tenant.id, locker_id: locker.id)
-      expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2027-01-01T04:59:59.999999Z")
       expect(sent).to eq([[[tenant.email], "Locker #{locker.specifier} has been assigned for you"]])
       expect(flash[:notice]).to eq("Locker assigned")
       expect(response).to redirect_to("http://www.example.com/lockers")
@@ -58,7 +58,7 @@ RSpec.describe "LockerRentals create paths", type: :request, mutant_expression: 
       create_rental(staff_fields(state: "await_payment"))
       rental = LockerRental.order(:id).last
       expect(rental).to have_attributes(state: "await_payment", decided_by_id: staff.id)
-      expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2027-01-01T04:59:59.999999Z")
       expect(sent).to eq([[[tenant.email], "Your locker rental for locker #{locker.specifier} is ready for checkout"]])
       expect(flash[:notice]).to be_nil
       expect(response).to redirect_to(new_locker_rental_path)

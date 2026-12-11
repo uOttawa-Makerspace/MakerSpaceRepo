@@ -4,10 +4,9 @@ require "rails_helper"
 
 # Characterization of LockerRental (chunk 7). Pins validations, scopes, the
 # predicate helpers, record_payment, and the exact value of
-# ApplicationHelper#end_of_this_semester (DateTime at 23:59:59.999999999, UTC offset
-# +00:00 -- a later AcademicCalendar must reproduce it bit-for-bit).
+# Semester#end_of_term (the last moment of the term's last day in the
+# app time zone).
 RSpec.describe LockerRental, type: :model do
-  include ApplicationHelper
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -320,7 +319,7 @@ RSpec.describe LockerRental, type: :model do
 
       rental.reload
       expect(rental.state).to eq("active")
-      expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2027-01-01T04:59:59.999999Z")
       expect(rental.paid_at).to eq(freeze)
       expect(payment).to have_attributes(
         status: "applied", hold_reason: nil, shopify_order_id: "5001", amount: BigDecimal("12.50"),
@@ -1024,7 +1023,7 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "ApplicationHelper#end_of_this_semester (owned_until defaulting)" do
+  describe "Semester.current.end_of_term (owned_until defaulting)" do
     {
       "2026-01-15" => [2026, 4, 30],
       "2026-04-30" => [2026, 4, 30],
@@ -1034,25 +1033,21 @@ RSpec.describe LockerRental, type: :model do
       "2026-12-31" => [2026, 12, 31],
       "2027-01-01" => [2027, 4, 30]
     }.each do |today, (y, m, d)|
-      it "on #{today} is #{y}-#{m}-#{d} 23:59:59.999999999 +00:00" do
-        travel_to(Time.utc(*today.split("-").map(&:to_i), 12)) do
-          value = end_of_this_semester
-          expect(value).to be_a(DateTime)
-          expect(value).to eq(DateTime.new(y, m, d).end_of_month)
-          expect(value.sec_fraction).to eq(Rational(999_999_999, 1_000_000_000))
-          expect(value.hour).to eq(23)
-          expect(value.minute).to eq(59)
-          expect(value.second).to eq(59)
-          expect(value.offset).to eq(0)
-          expect(value.zone).to eq("+00:00")
-          expect(value.iso8601(9)).to eq(format("%04d-%02d-%02dT23:59:59.999999999+00:00", y, m, d))
+      it "on #{today} is #{y}-#{m}-#{d} 23:59:59.999999999 in the app time zone" do
+        travel_to(Time.zone.local(*today.split("-").map(&:to_i), 12)) do
+          value = Semester.current.end_of_term
+          expect(value).to eq(Time.zone.local(y, m, d).end_of_day)
+          expect(value.time_zone).to eq(Time.zone)
+          expect(value.nsec).to eq(999_999_999)
+          expect([value.hour, value.min, value.sec]).to eq([23, 59, 59])
+          expect(value.utc_offset).to eq(m == 12 ? -5.hours : -4.hours)
         end
       end
     end
 
     it "uses the local date: late on 31 December Eastern is still the fall semester" do
       travel_to(Time.zone.local(2026, 12, 31, 22)) do # 03:00 UTC on 1 January
-        expect(end_of_this_semester).to eq(DateTime.new(2026, 12).end_of_month)
+        expect(Semester.current.end_of_term).to eq(Time.zone.local(2026, 12, 31).end_of_day)
       end
     end
 
@@ -1060,7 +1055,15 @@ RSpec.describe LockerRental, type: :model do
       rental = create(:locker_rental, :await_payment)
       rental.update_column(:owned_until, nil)
       travel_to(Time.utc(2026, 2, 10, 9)) { rental.reload.record_payment(shopify_order_id: "77") }
-      expect(rental.reload.owned_until.utc.iso8601(6)).to eq("2026-04-30T23:59:59.999999Z")
+      expect(rental.reload.owned_until.utc.iso8601(6)).to eq("2026-05-01T03:59:59.999999Z")
+    end
+
+    it "keeps a rental that defaulted to the semester end owned until midnight Eastern on the last day" do
+      rental = create(:locker_rental, :await_payment)
+      rental.update_column(:owned_until, nil)
+      travel_to(Time.zone.local(2026, 12, 10, 9)) { rental.reload.record_payment(shopify_order_id: "78") }
+      travel_to(Time.zone.local(2026, 12, 31, 21)) { expect(rental.reload).not_to be_expired }
+      travel_to(Time.zone.local(2027, 1, 1, 0, 0, 1)) { expect(rental.reload).to be_expired }
     end
   end
 

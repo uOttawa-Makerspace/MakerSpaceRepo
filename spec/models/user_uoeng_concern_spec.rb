@@ -27,13 +27,28 @@ RSpec.describe User::UoengConcern, type: :model do
       expect(m).to be_a(Membership)
       expect(m.status).to eq("paid")
       expect(m.membership_tier).to eq(tier)
-      expect(m.end_date).to be_within(1.second).of(eng.send(:end_of_this_semester))
+      expect(m.end_date).to be_within(1.second).of(Semester.current.end_of_term)
     end
 
     it "is idempotent: a second call returns the same membership" do
       first = eng.validate_uoeng_membership
       expect { eng.validate_uoeng_membership }.not_to change(Membership, :count)
       expect(eng.validate_uoeng_membership).to eq(first)
+    end
+
+    it "grants a membership that is still active at 21:00 Eastern on the last day of term, and finds it again then" do
+      first = travel_to(Time.zone.local(2026, 12, 10, 9)) { eng.validate_uoeng_membership }
+      travel_to(Time.zone.local(2026, 12, 31, 21)) do
+        expect(first.reload).to be_active
+        expect { expect(eng.validate_uoeng_membership).to eq(first) }.not_to change(Membership, :count)
+      end
+    end
+
+    it "finds the membership of the same term on a later check instead of creating a second one" do
+      first = travel_to(Time.zone.local(2026, 9, 5, 9)) { eng.validate_uoeng_membership }
+      travel_to(Time.zone.local(2026, 11, 20, 15)) do
+        expect { expect(eng.validate_uoeng_membership).to eq(first) }.not_to change(Membership, :count)
+      end
     end
 
     it "returns nil and creates nothing for non-engineering users" do
