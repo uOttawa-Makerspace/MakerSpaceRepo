@@ -57,7 +57,8 @@ module Payments
       # answer does not say).
       Page = Data.define(:orders, :next_cursor, :wait)
 
-      module_function
+      # Each method is defined once and called on the module (module_function would add an unused private copy).
+      extend self # rubocop:disable Style/ModuleFunction
 
       # Paid and partially refunded orders processed from the start of `since` (the app's time zone) on, in Shopify's
       # documented search form (a quoted ISO 8601 timestamp).
