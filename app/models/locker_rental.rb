@@ -95,6 +95,14 @@ class LockerRental < ApplicationRecord
     raise ActiveRecord::RecordInvalid, self
   end
 
+  # A picked day (a Date, or a "YYYY-MM-DD" string such as the forms' date fields send) means the rental is owned
+  # through the end of that day in the app time zone, like the term end (Semester#end_of_term). A value with a time
+  # of day is stored as given.
+  def owned_until=(value)
+    super
+    super(owned_until.end_of_day) if owned_until && picked_day?(value)
+  end
+
   # Active rentals require an owned_until date unless explicitly marked as indefinite.
   # The virtual attribute `indefinite` lifts the requirement.
   validates :owned_until, presence: true, if: -> { active? && indefinite != '1' }
@@ -516,6 +524,10 @@ class LockerRental < ApplicationRecord
   end
 
   private
+
+  def picked_day?(value)
+    value.instance_of?(Date) || (value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/))
+  end
 
   def owned_until_moved_later?
     persisted? && will_save_change_to_owned_until? &&

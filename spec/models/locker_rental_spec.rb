@@ -1199,4 +1199,48 @@ RSpec.describe LockerRental, type: :model do
       expect(described_class.includes(:rented_by).find(rental.id).rented_by).to be_deleted
     end
   end
+
+  describe "#owned_until= (a picked day)" do
+    let(:rental) { build(:locker_rental) }
+
+    def stored(value)
+      rental.owned_until = value
+      rental.owned_until&.utc&.iso8601(6)
+    end
+
+    it "reads a bare date string as the end of that day in Toronto" do
+      expect(stored("2026-12-20")).to eq("2026-12-21T04:59:59.999999Z")
+    end
+
+    it "reads a Date as the end of that day in Toronto, in summer time too" do
+      expect(stored(Date.new(2026, 7, 31))).to eq("2026-08-01T03:59:59.999999Z")
+    end
+
+    it "keeps the time of a value that has one" do
+      expect(stored("2026-12-20 10:15:00")).to eq("2026-12-20T15:15:00.000000Z")
+      expect(stored("2026-12-20T00:00:00-05:00")).to eq("2026-12-20T05:00:00.000000Z")
+      expect(stored(Time.zone.local(2026, 12, 20, 0, 0))).to eq("2026-12-20T05:00:00.000000Z")
+      expect(stored(DateTime.new(2026, 12, 20, 9, 30, 0, "-05:00"))).to eq("2026-12-20T14:30:00.000000Z")
+    end
+
+    it "keeps a blank or missing date empty" do
+      expect([stored(nil), stored("")]).to eq([nil, nil])
+    end
+
+    it "rolls an impossible day over as the datetime cast does, to the end of that later day" do
+      expect(stored("2026-02-31")).to eq("2026-03-04T04:59:59.999999Z")
+    end
+
+    it "keeps a rental picked to end on a day owned that evening and expired from the next midnight" do
+      rental = create(:locker_rental, :active, owned_until: "2026-12-20")
+      travel_to(Time.zone.local(2026, 12, 20, 21, 0)) { expect(rental).not_to be_expired }
+      travel_to(Time.zone.local(2026, 12, 21, 0, 0)) { expect(rental).to be_expired }
+    end
+
+    it "announces the expiry of a rental picked to end on a day at the first notice run after that day" do
+      rental = create(:locker_rental, :active, owned_until: "2026-12-20")
+      expect(described_class.expiry_notice_due(Time.zone.local(2026, 12, 20, 8, 30))).not_to include(rental)
+      expect(described_class.expiry_notice_due(Time.zone.local(2026, 12, 21, 8, 30))).to include(rental)
+    end
+  end
 end
