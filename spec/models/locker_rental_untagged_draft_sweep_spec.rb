@@ -5,7 +5,9 @@ require "rails_helper"
 # LockerRental::UntaggedDraftSweep: the open locker drafts of this environment made before drafts carried a rental
 # marker are listed (dry run) or closed (apply) unless a rental awaiting payment stores them. Shopify is stubbed
 # (FakeShopifyAdmin).
-RSpec.describe LockerRental::UntaggedDraftSweep, type: :model do
+# Also selected for ShopifyDraftSweep, whose report this kind extends with its own outcomes.
+RSpec.describe LockerRental::UntaggedDraftSweep,
+               type: :model, mutant_expression: ["LockerRental::UntaggedDraftSweep*", "ShopifyDraftSweep*"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:shopify) { stub_shopify_admin! }

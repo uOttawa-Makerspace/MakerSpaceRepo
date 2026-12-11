@@ -400,6 +400,14 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
         expect(shopify.deleted_ids.size).to eq(2)
       end
 
+      it "reads nothing when there are fewer drafts than the cap" do
+        shopify.draft_pages = [[draft_node("gid://shopify/DraftOrder/1", order_with_draft!)]]
+        sqls = queries_during { described_class.run(max_deletes: 2) }
+
+        expect(latest_status_reads.call(sqls)).to eq(0)
+        expect(shopify.deleted_ids.size).to eq(1)
+      end
+
       it "decides by the same rule as JobOrder#backs_draft?" do
         backed = order_with_draft!(stored: "gid://shopify/DraftOrder/1")
         deleted = order_with_draft!(stored: "gid://shopify/DraftOrder/2").tap { |o| o.update_column(:is_deleted, true) }
