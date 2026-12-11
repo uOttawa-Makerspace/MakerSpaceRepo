@@ -3,6 +3,7 @@ include BCrypt
 include ActiveModel::Serialization
 
 RSpec.describe User, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
 
   describe "Association" do
     context "belongs_to" do
@@ -1010,13 +1011,14 @@ RSpec.describe User, type: :model do
     end
 
     it "record_failed_attempt! increments and locks at the 5th failure, emailing the unlock link" do
+      freeze_time
       4.times { u.record_failed_attempt! }
       expect(u.reload.locked).to be(false)
       expect { perform_enqueued_jobs { u.record_failed_attempt! } }.to change { ActionMailer::Base.deliveries.size }.by(1)
       u.reload
       expect(u.locked).to be(true)
       expect(u.auth_attempts).to eq(5)
-      expect(u.locked_until).to be_within(5.seconds).of(5.minutes.from_now)
+      expect(u.locked_until).to eq(5.minutes.from_now)
       expect(ActionMailer::Base.deliveries.last.subject).to eq("Unlock your MakerRepo Account")
     end
 
@@ -1039,9 +1041,10 @@ RSpec.describe User, type: :model do
     end
 
     it "token is an HS256 JWT with user_id and a 14 day expiry" do
+      freeze_time
       payload = JWT.decode(u.token, Rails.application.credentials.secret_key_base, true, algorithm: "HS256").first
       expect(payload["user_id"]).to eq(u.id)
-      expect(payload["exp"]).to be_within(10).of(14.days.from_now.to_i)
+      expect(payload["exp"]).to eq(14.days.from_now.to_i)
     end
 
     it "send_password_reset emails the reset link with a single purpose-scoped token" do
@@ -1191,10 +1194,11 @@ RSpec.describe User, type: :model do
     let(:u) { create(:user, :regular_user) }
 
     it "locks for LOCK_DURATION and mails the unlock link" do
+      freeze_time
       expect { u.lock_account! }.to have_enqueued_mail(MsrMailer, :unlock_account)
       expect { perform_enqueued_jobs }.to change { ActionMailer::Base.deliveries.size }.by(1)
       expect(u.reload.locked).to be(true)
-      expect(u.locked_until).to be_within(5.seconds).of(User::LOCK_DURATION.from_now)
+      expect(u.locked_until).to eq(User::LOCK_DURATION.from_now)
     end
 
     it "is a no-op, with no second mail, for an account already locked for longer (admin lock)" do

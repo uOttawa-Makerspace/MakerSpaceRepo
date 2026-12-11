@@ -525,6 +525,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       end
 
       it "sends to checkout: await_payment rentals keep their submitted owned_until and enqueue the checkout mail" do
+        freeze_time
         tenant = create(:user)
         locker = create(:locker)
         perform_enqueued_jobs do
@@ -544,7 +545,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
 
         rental = LockerRental.order(:id).last
         expect(rental.state).to eq("await_payment")
-        expect(rental.owned_until.to_date).to eq(3.days.from_now.to_date)
+        expect(rental.owned_until).to eq(3.days.from_now)
         # only ACTIVE assignment produces the "Locker assigned" notice
         expect(flash[:notice]).to be_nil
       end
@@ -1320,10 +1321,11 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
 
     it "is cleared when staff move the locker and the end date together" do
       log_in!(staff)
+      new_end = 4.months.from_now.to_date
       patch locker_rental_path(rental),
-            params: { locker_rental: { state: "active", locker_id: create(:locker).id, owned_until: 4.months.from_now.to_date.to_s } }
+            params: { locker_rental: { state: "active", locker_id: create(:locker).id, owned_until: new_end.to_s } }
       expect(rental.reload).to have_attributes(notified_of_cancellation_at: nil, contacted_for_clearance: false)
-      expect(rental.owned_until.to_date).to eq(4.months.from_now.to_date)
+      expect(rental.owned_until.to_date).to eq(new_end)
     end
 
     it "is kept when staff move only the locker" do

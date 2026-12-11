@@ -76,6 +76,13 @@ RSpec.describe "Admin report generator", type: :request, mutant_expression: "Adm
     end
   end
 
+  it "fills in the current year in Eastern time on New Year's Eve evening, when the servers' UTC clock is already in January" do
+    travel_to(Time.utc(2027, 1, 1, 1, 0)) # 20:00 on 31 December in Eastern time
+    c18_sign_in(:admin)
+    get admin_report_generator_index_path
+    expect(response.body).to include('name="year" id="year" value="2026"')
+  end
+
   describe "GET index", mutant_expression: "Admin::ReportGeneratorController#index" do
     before { c18_sign_in(:admin) }
 
