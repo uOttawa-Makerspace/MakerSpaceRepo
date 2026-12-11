@@ -16,14 +16,14 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
 
   # A voided checkout of draft `gid`, queued for removal; the rental stores the draft unless `stored` says otherwise,
   # and Shopify lists the draft with `tags` (this environment's locker tags by default).
-  def queued(gid, stored: gid, status: "OPEN", tags: nil, cleanup: "pending")
+  def queued(gid, stored: gid, status: "OPEN", tags: nil, cleanup: "pending", id: nil)
     rental = create(:locker_rental, :await_payment).tap { |r| r.update_column(:shopify_draft_order_id, stored) }
     tags ||= [LockerRental.draft_order_operating_tag, "locker_rental:#{rental.id}"]
     fake.draft_pages = fake.draft_pages.presence || [[]]
     fake.draft_pages.first << { "id" => gid, "status" => status, "tags" => tags }
     fake.draft_statuses[gid] = status
-    PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :void, cleanup_status: cleanup,
-                            cleanup_queued_at: cleanup && 3.hours.ago)
+    PaymentCheckout.create!(id: id, reference: rental, provider: "shopify", provider_id: gid, status: :void,
+                            cleanup_status: cleanup, cleanup_queued_at: cleanup && 3.hours.ago)
   end
 
   def gid(number) = "gid://shopify/DraftOrder/#{number}"
@@ -180,5 +180,82 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
     expect(described_class.run.counts).to eq("gone" => 1)
     expect(described_class.run.counts).to eq({})
     expect(untouched.map { |c| c.reload.cleanup_attempted_at }).to all(be_nil)
+  end
+
+  it "takes only locker checkouts by default, and only the given ones when a scope is passed" do
+    locker = queued(gid(21))
+    other = queued(gid(22))
+    membership = PaymentCheckout.create!(reference: create(:membership), provider: "shopify", provider_id: gid(23),
+                                         status: :void, cleanup_status: "pending", cleanup_queued_at: 3.hours.ago)
+    fake.missing_ids.push(gid(21), gid(22), gid(23))
+
+    expect(described_class.run(PaymentCheckout.where(id: locker.id)).counts).to eq("gone" => 1)
+    expect(other.reload.cleanup_status).to eq("pending")
+    expect(described_class.run.counts).to eq("gone" => 1)
+    expect(membership.reload).to have_attributes(cleanup_status: "pending", cleanup_attempted_at: nil)
+  end
+
+  it "decides what is due, and stamps the attempt, by the time it is given" do
+    checkout = queued(gid(24))
+    checkout.update_column(:cleanup_attempted_at, 20.minutes.ago)
+    fake.missing_ids << gid(24)
+    later = 15.minutes.from_now
+
+    expect(described_class.run.counts).to eq({})
+    expect(described_class.run(now: later).counts).to eq("gone" => 1)
+    expect(checkout.reload.cleanup_attempted_at).to eq(later)
+  end
+
+  it "takes the lowest checkout id first, whatever order the rows were written in" do
+    stub_const("#{described_class}::BATCH", 1)
+    base = PaymentCheckout.maximum(:id).to_i + 100
+    second = queued(gid(26), id: base + 1) # written first, with the higher id
+    first = queued(gid(25), id: base)
+    fake.missing_ids.push(gid(25), gid(26))
+
+    described_class.run
+    expect([first, second].map { |c| c.reload.cleanup_status }).to eq(%w[gone pending])
+  end
+
+  describe "the run's report" do
+    it "reports the first exception of each class, one report per class" do
+      first = queued(gid(27))
+      second = queued(gid(28))
+      fake.on_query = lambda do |_query, variables|
+        raise(variables[:id] == gid(27) ? Errno::ECONNRESET : Timeout::Error)
+      end
+
+      described_class.run
+      errors = reports.reject { |error, _| error.is_a?(described_class::Unresolved) }
+      expect(errors.map { |error, opts| [error.class, opts.dig(:context, :payment_checkout_id)] })
+        .to eq([[Errno::ECONNRESET, first.id], [Timeout::Error, second.id]])
+    end
+
+    it "tells the checkouts left queued as a handled error, with why and the whole hours each has been queued" do
+      checkout = queued(gid(29))
+      checkout.update_column(:cleanup_queued_at, 3.hours.ago - 59.minutes)
+      fake.draft_statuses[gid(29)] = "SOMETHING_NEW"
+
+      described_class.run
+      summary = reports.find { |error, _| error.message == described_class::SUMMARY_MESSAGE }
+      expect(summary.last).to eq(handled: true, severity: :error, context: {
+                                    count: 1, payment_checkout_ids: [checkout.id],
+                                    unresolved: ["checkout #{checkout.id}: LockerRental::OrphanDraftRefused: " \
+                                                 "the draft order has the unknown status \"SOMETHING_NEW\""],
+                                    queued_hours: { checkout.id => 3 }
+                                  })
+    end
+
+    it "names at most REPORTED_LIMIT checkouts, and counts them all" do
+      stub_const("#{described_class}::REPORTED_LIMIT", 1)
+      first = queued(gid(30), status: "SOMETHING_NEW")
+      queued(gid(31), status: "SOMETHING_NEW")
+
+      report = described_class.run
+      expect(report.unresolved.size).to eq(2)
+      context = told(described_class::SUMMARY_MESSAGE).first
+      expect(context).to include(count: 2, payment_checkout_ids: [first.id], queued_hours: { first.id => 3 })
+      expect(context[:unresolved]).to match([a_string_starting_with("checkout #{first.id}: ")])
+    end
   end
 end

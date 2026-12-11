@@ -3,7 +3,7 @@
 require "rails_helper"
 require "rake"
 
-RSpec.describe "lockers:untagged_drafts" do
+RSpec.describe "lockers:untagged_drafts", mutant_expression: "LockerRental::UntaggedDraftSweep*" do
   include ShopSpecHelpers
 
   let!(:shopify) { stub_shopify_admin! }

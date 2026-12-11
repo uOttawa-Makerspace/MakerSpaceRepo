@@ -289,4 +289,103 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
       expect(reported.keys).to eq(%w[checkout_missing])
     end
   end
+
+  def rental_storing(trait, gid, **attributes)
+    create(:locker_rental, trait, **attributes).tap { |r| r.update_column(:shopify_draft_order_id, gid) }
+  end
+
+  it "returns every check it reported, the Shopify lookups' included" do
+    missing = rental_storing(:await_payment, "gid://shopify/DraftOrder/70")
+    unclear = rental_storing(:active, "gid://shopify/DraftOrder/71")
+    allow(adapter).to receive(:checkout_status).and_return(:unknown)
+
+    expect(run).to eq("checkout_missing" => [missing.id], "checkout_status_unclear" => [unclear.id])
+  end
+
+  it "names at most MAX_IDS ids in a report, and counts them all" do
+    stub_const("#{described_class}::MAX_IDS", 1)
+    first, second = Array.new(2) { |i| rental_storing(:await_payment, "gid://shopify/DraftOrder/7#{i + 2}") }
+
+    expect(run).to eq("checkout_missing" => [first.id, second.id])
+    expect(reports.first.last[:context]).to eq(check: "checkout_missing", count: 2, ids: [first.id])
+  end
+
+  describe "the stale claim check" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    it "takes only open locker claims without a draft, lowest id first whatever order they were written in" do
+      freeze_time do
+        claim = lambda do |id|
+          PaymentCheckout.create!(id: id, reference: create(:locker_rental, :await_payment), provider: "shopify",
+                                  created_at: 2.days.ago)
+        end
+        base = PaymentCheckout.maximum(:id).to_i + 100
+        second = claim.call(base + 1) # written first, with the higher id
+        first = claim.call(base)
+        PaymentCheckout.create!(reference: create(:membership), provider: "shopify", created_at: 2.days.ago)
+        drafted = create(:locker_rental, :await_payment)
+        stored_draft(drafted, "gid://shopify/DraftOrder/74")
+        PaymentCheckout.where(reference: drafted).update_all(created_at: 2.days.ago)
+
+        expect(run).to eq("stale_claim" => [first.id, second.id])
+      end
+    end
+  end
+
+  describe "recording a stored draft through Shopify" do
+    let(:gid) { "gid://shopify/DraftOrder/80" }
+
+    it "asks the Shopify adapter by default" do
+      shopify = stub_shopify_admin!
+      shopify.draft_statuses[gid] = "COMPLETED"
+      rental = rental_storing(:active, gid)
+
+      expect(described_class.run).to be_empty
+      expect(PaymentCheckout.where(reference: rental).pluck(:provider_id, :status)).to eq([[gid, "paid"]])
+    end
+
+    it "records nothing for a rental that came to await payment while Shopify was asked" do
+      rental = create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, gid) }
+      allow(adapter).to receive(:checkout_status).with(gid) do
+        rental.update_column(:state, "await_payment")
+        :paid
+      end
+
+      expect(run).to be_empty
+      expect(PaymentCheckout.where(reference: rental)).to be_empty
+    end
+
+    it "records nothing for a draft the rental stopped storing while Shopify was asked" do
+      rental = create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, gid) }
+      allow(adapter).to receive(:checkout_status).with(gid) do
+        rental.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/81")
+        :paid
+      end
+
+      expect(run).to be_empty
+      expect(PaymentCheckout.where(provider_id: gid)).to be_empty
+    end
+
+    it "records the draft for the rental that still stores it, not for one that let it go meanwhile" do
+      left = rental_storing(:active, gid)
+      keeper = rental_storing(:active, gid).tap { |r| r.update_column(:state, "cancelled") }
+      asked = 0
+      allow(adapter).to receive(:checkout_status).with(gid) do
+        left.update_column(:shopify_draft_order_id, nil) if (asked += 1) == 1
+        :paid
+      end
+
+      expect(run).to be_empty
+      expect(PaymentCheckout.where(provider_id: gid).pluck(:reference_id, :status)).to eq([[keeper.id, "paid"]])
+    end
+
+    it "reports the rentals it could not record in id order, whatever order they were written in" do
+      base = LockerRental.maximum(:id).to_i + 100
+      second = rental_storing(:active, "gid://shopify/DraftOrder/83", id: base + 1) # written first, with the higher id
+      first = rental_storing(:active, "gid://shopify/DraftOrder/82", id: base)
+      allow(adapter).to receive(:checkout_status).and_return(:unknown)
+
+      expect(run).to eq("checkout_status_unclear" => [first.id, second.id])
+    end
+  end
 end
