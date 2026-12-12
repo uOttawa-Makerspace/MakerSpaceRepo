@@ -68,7 +68,7 @@ module Payments
       end
 
       # One page of the paid orders processed on or after `since` (a Date or Time), after the cursor `after` (nil: the
-      # first page). Raises when Shopify does not answer with a list of orders.
+      # first page). Raises when Shopify does not answer with a list of orders and page info saying whether more follow.
       def page(since:, after: nil, first: PAGE_SIZE)
         answer = Answer.new(ShopifyAdapter.admin_client.query(
                               query: QUERY, variables: { query: search(since), first: first, after: after }
@@ -110,9 +110,16 @@ module Payments
         codes.join(", ").presence || "no code"
       end
 
-      # nil on the last page. A page that says more follow but gives no cursor would end the listing early: raises.
+      # nil on the last page. Raises unless the page info says whether more pages follow (Shopify always sends
+      # hasNextPage as true or false) and, when they do, gives a cursor: reading anything else as the last page would
+      # end the listing early without a word.
       def next_cursor(info)
-        return unless info.is_a?(Hash) && info["hasNextPage"]
+        more = info["hasNextPage"] if info.is_a?(Hash)
+        unless [true, false].include?(more)
+          raise "Shopify gave no page info saying whether more paid orders follow (#{info.inspect.truncate(80)})"
+        end
+
+        return unless more
 
         info["endCursor"].presence || raise("Shopify said more paid orders follow but gave no cursor")
       end

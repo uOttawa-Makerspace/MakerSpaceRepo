@@ -125,18 +125,33 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
     expect(payload.values_at("id", "line_items", "metafields")).to eq(["6", [], []])
   end
 
-  it "gives no next cursor when the answer has no page info, or says no page follows without a cursor" do
-    answer({ "data" => { "orders" => { "nodes" => [] } } })
-    expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
-
-    WebMock.reset!
+  it "gives no next cursor when Shopify says no page follows, with or without a cursor" do
     answer(listing([], has_next: false, cursor: nil))
     expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
   end
 
-  it "gives no next cursor when the page info does not say whether a page follows" do
-    answer({ "data" => { "orders" => { "nodes" => [], "pageInfo" => {} } } })
-    expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
+  # Shopify always sends pageInfo with hasNextPage true or false when the query asks for it. Anything else would end
+  # the listing early without a word, so it raises like the other malformed answers.
+  it "raises when the page info is missing, null, not an object, or does not say whether a page follows" do
+    [nil, [], [{ "hasNextPage" => true, "endCursor" => "abc" }], 1, "abc", {}, { "hasNextPage" => nil },
+     { "hasNextPage" => "true", "endCursor" => "abc" }].each do |info|
+      WebMock.reset!
+      answer({ "data" => { "orders" => { "nodes" => [node(1)], "pageInfo" => info } } })
+      expect { described_class.page(since: Date.new(2025, 9, 1)) }
+        .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow (#{info.inspect})"),
+            info.inspect
+    end
+
+    WebMock.reset!
+    answer({ "data" => { "orders" => { "nodes" => [] } } })
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }
+      .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow (nil)")
+  end
+
+  it "quotes at most 80 characters of a malformed page info" do
+    answer({ "data" => { "orders" => { "nodes" => [], "pageInfo" => ["x" * 200] } } })
+    expect { described_class.page(since: Date.new(2025, 9, 1)) }
+      .to raise_error(RuntimeError, /\(\["x{75}\.\.\.\)\z/)
   end
 
   it "raises when Shopify says more orders follow but the page info has no cursor" do
