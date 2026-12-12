@@ -8,6 +8,8 @@ require "rails_helper"
 RSpec.describe User, ".delete_account! under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(ActiveStorage::Attachment, ActiveStorage::Blob, Photo, Repository, User) }
   let!(:admin) { create(:user, :admin) }
   let!(:first) { create(:user, :regular_user) }
   let!(:second) { create(:user, :regular_user) }
@@ -15,12 +17,11 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
 
   before { repo.users << [first, second] }
 
+  # Plain deletes, never destroy: the cleanup must not run the account and repository code under test.
   after do
-    Repository.unscoped.where(id: repo.id).each do |r|
-      r.photos.each { |photo| photo.image.purge }
-      r.destroy
-    end
-    User.unscoped.where(id: [admin.id, first.id, second.id]).delete_all
+    delete_join_rows_since_mark(:repositories_users, :repository_id, Repository)
+    delete_blobs_since_mark
+    delete_created_since_mark(Photo, Repository, User)
   end
 
   def blocked_backends
@@ -84,14 +85,6 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
     end
 
     # Runs before the outer cleanup: the third user owns both repositories by now.
-    after do
-      Repository.unscoped.where(id: [repo.id, second_repo.id]).each do |r|
-        r.photos.each { |photo| photo.image.purge }
-        r.destroy
-      end
-      User.unscoped.where(id: third.id).delete_all
-    end
-
     it "deletes both without a deadlock and hands both repositories to the remaining member" do
       one_thread = nil
       paused = Queue.new

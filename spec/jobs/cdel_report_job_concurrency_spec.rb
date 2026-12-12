@@ -13,9 +13,11 @@ RSpec.describe CdelReportJob, "overlapping runs", type: :job do
   before do
     ActionMailer::Base.deliveries.clear
     Setting.where(key: "cdel_report_sent:2026-09").delete_all
+    @setting_ids_before = Setting.pluck(:id)
   end
 
-  after { Setting.where(key: "cdel_report_sent:2026-09").delete_all }
+  # Every setting the runs wrote, whatever key they wrote it under.
+  after { Setting.where.not(id: @setting_ids_before).delete_all }
 
   it "mails the month once: a second run that starts while the first is still sending returns without sending" do
     paused = Queue.new

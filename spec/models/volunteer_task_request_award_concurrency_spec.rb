@@ -8,19 +8,14 @@ require "rails_helper"
 RSpec.describe VolunteerTaskRequest, "#pay_award under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(VolunteerHour, CcMoney, VolunteerTaskRequest, VolunteerTask, Space, Program, User) }
   let!(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let!(:task) { create(:volunteer_task, cc: 12, hours: 3.5) }
   let!(:first) { create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: task) }
   let!(:second) { create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: task) }
 
-  after do
-    VolunteerHour.where(user_id: volunteer.id).delete_all
-    CcMoney.where(user_id: volunteer.id).delete_all
-    VolunteerTaskRequest.where(user_id: volunteer.id).delete_all
-    task.destroy
-    Space.where(id: task.space_id).delete_all
-    User.unscoped.where(id: volunteer.id).destroy_all
-  end
+  after { delete_created_since_mark(VolunteerHour, CcMoney, VolunteerTaskRequest, VolunteerTask, Space, Program, User) }
 
   def blocked_backends
     ActiveRecord::Base.connection.select_value(

@@ -32,12 +32,11 @@ RSpec.describe UoengProfile, type: :model do
   describe "a card tap and a staff check recording at once" do
     self.use_transactional_tests = false
 
+    # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+    before { mark_ids(UoengProfile, User) }
     let!(:racer) { create(:user, :regular_user, student_id: "300000001") }
 
-    after do
-      described_class.where(user_id: racer.id).delete_all
-      racer.destroy!
-    end
+    after { delete_created_since_mark(UoengProfile, User) }
 
     it "leaves one row for the user" do
       start = Queue.new

@@ -11,18 +11,12 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
   self.use_transactional_tests = false
   include ActiveJob::TestHelper
 
+  # Declared above the let!s, so it runs first: see delete_locker_records_since_mark.
+  before { mark_ids(LockerRental, Locker, LockerSize, User) }
   let!(:renter) { create(:user) }
   let!(:rental) { create(:locker_rental, :await_payment, rented_by: renter) }
 
-  after do
-    delete_locker_payment_records([rental.id])
-    LockerRental.where(id: rental.id).delete_all
-    locker = Locker.find_by(id: rental.locker_id)
-    decider = User.unscoped.where(id: rental.decided_by_id)
-    locker&.destroy
-    locker&.locker_size&.destroy
-    User.unscoped.where(id: [renter.id, *decider.pluck(:id)]).delete_all
-  end
+  after { delete_locker_records_since_mark }
 
   # release: the queue the paused thread waits on, so a failure here cannot leave it hanging.
   def wait_until_blocked_on_lock(release, timeout: 5)

@@ -7,12 +7,11 @@ require "rails_helper"
 RSpec.describe ApiRefreshToken, "concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(ApiRefreshToken, User) }
   let!(:user) { create(:user) }
 
-  after do
-    ApiRefreshToken.where(user_id: user.id).delete_all
-    User.unscoped.where(id: user.id).delete_all
-  end
+  after { delete_created_since_mark(ApiRefreshToken, User) }
 
   # Returns once +waiter+ is blocked on a lock; a waiter that finished instead fails the example at once.
   def wait_until_blocked_on_lock(waiter, timeout: 5)

@@ -7,10 +7,12 @@ require "rails_helper"
 RSpec.describe User, "last-admin guard under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(User) }
   let!(:admin_a) { create(:user, :admin) }
   let!(:admin_b) { create(:user, :admin) }
 
-  after { User.unscoped.where(id: [admin_a.id, admin_b.id]).delete_all }
+  after { delete_created_since_mark(User) }
 
   # Returns once +waiter+ is blocked on a lock; a waiter that finished instead fails the example at once.
   def wait_until_blocked_on_lock(waiter, timeout: 5)
@@ -70,11 +72,13 @@ RSpec.describe User, "last-admin guard locking", type: :model do
   self.use_transactional_tests = false
 
   # plain is created first, so its id is lower than every admin's
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(User) }
   let!(:plain) { create(:user) }
   let!(:admin_a) { create(:user, :admin) }
   let!(:admin_b) { create(:user, :admin) }
 
-  after { User.unscoped.where(id: [plain.id, admin_a.id, admin_b.id]).delete_all }
+  after { delete_created_since_mark(User) }
 
   def wait_until_blocked_on_lock(timeout: 5)
     deadline = Time.current + timeout
@@ -146,10 +150,12 @@ end
 RSpec.describe User, "last-admin guard vs a role change between check and write", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(User) }
   let!(:target) { create(:user) }          # not an admin when the guard starts
   let!(:admin_a) { create(:user, :admin) } # the only admin
 
-  after { User.unscoped.where(id: [target.id, admin_a.id]).delete_all }
+  after { delete_created_since_mark(User) }
 
   # Pauses the given thread just BEFORE it executes its first row-locking statement
   # (nothing is held yet in the fixed code; in the old code the "is an admin
@@ -212,13 +218,12 @@ end
 RSpec.describe User, "last-admin guard vs refresh-token rotation", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(ApiRefreshToken, User) }
   let!(:admin_a) { create(:user, :admin) } # the target U
   let!(:admin_b) { create(:user, :admin) } # stays, so locking U is allowed
 
-  after do
-    ApiRefreshToken.where(user_id: [admin_a.id, admin_b.id]).delete_all
-    User.unscoped.where(id: [admin_a.id, admin_b.id]).delete_all
-  end
+  after { delete_created_since_mark(ApiRefreshToken, User) }
 
   # Returns once +waiter+ is blocked on a lock; a waiter that finished instead fails the example at once.
   def wait_until_blocked_on_lock(waiter, timeout: 5)

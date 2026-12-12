@@ -180,24 +180,21 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
   end
 
   describe "a locker order whose rental row is held by someone else" do
+    let(:locker_order_id) { 8_100_000_000_002 }
+    # Declared above the let!s, so it runs first: see delete_locker_records_since_mark.
+    before { mark_ids(LockerRental, Locker, LockerSize, User) }
     let!(:rental) { create(:locker_rental, :await_payment) }
     let!(:locker_stored) do
       ProcessedOrder.receive!(
-        provider: "shopify", order_id: 8_100_000_000_002, topic: "orders/paid",
-        payload: JSON.parse({ id: 8_100_000_000_002, tags: [LockerRental.draft_order_operating_tag],
+        provider: "shopify", order_id: locker_order_id, topic: "orders/paid",
+        payload: JSON.parse({ id: locker_order_id, tags: [LockerRental.draft_order_operating_tag],
                               metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }] }.to_json)
       ).first
     end
 
     after do
-      delete_locker_payment_records([rental.id])
-      LockerRental.where(id: rental.id).delete_all
-      ProcessedOrder.where(id: locker_stored.id).delete_all
-      locker = Locker.find_by(id: rental.locker_id)
-      decider = User.unscoped.where(id: rental.decided_by_id).pluck(:id)
-      locker&.destroy
-      locker&.locker_size&.destroy
-      User.unscoped.where(id: [rental.rented_by_id, *decider]).delete_all
+      ProcessedOrder.where(provider_ref: locker_order_id.to_s).delete_all
+      delete_locker_records_since_mark
     end
 
     it "times out instead of pinning the worker: the attempt is recorded and the order stays received" do

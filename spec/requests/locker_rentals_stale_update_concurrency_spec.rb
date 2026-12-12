@@ -13,33 +13,14 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
   include ActiveJob::TestHelper
 
   let(:password) { "asa32A353#" }
+  # Declared above the let!s, so it runs first: see delete_locker_records_since_mark.
+  before { mark_ids(LockerRental, Locker, LockerSize, User) }
   let!(:staff) { create(:user, :staff) }
   let!(:rental) { create(:locker_rental, :await_payment) }
-  # Captured at creation: a staff update reassigns decided_by to the staff user, and `rental.reload`
-  # in the example would then hide the factory's original decider from this cleanup and leave that
-  # user committed for every later example in the run.
-  let!(:created_user_ids) { [staff.id, rental.rented_by_id, rental.decided_by_id].compact }
 
-  after do
-    delete_locker_payment_records([rental.id])
-    LockerRental.where(id: rental.id).delete_all
-    locker = Locker.find_by(id: rental.locker_id)
-    locker&.destroy
-    locker&.locker_size&.destroy
-    User.unscoped.where(id: created_user_ids).delete_all
-  end
+  after { delete_locker_records_since_mark }
 
   def log_in!
-  # Lets the parked lock holder go once a backend waits on a lock, or once the request is over without having
-  # waited (the example then fails on what it sees instead of waiting out the bound).
-  def release_once_blocked(resume, request_done, within:)
-    race_thread do
-      deadline = Time.current + within
-      Thread.pass until blocked_backends.positive? || request_done.true? || Time.current > deadline
-      resume << true
-    end
-  end
-
     post "/login_authentication", params: { username_email: staff.username, password: password }
     expect(response).to have_http_status(:redirect)
   end
@@ -48,6 +29,16 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
     ActiveRecord::Base.connection.select_value(
       "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
     ).to_i
+  end
+
+  # Lets the parked lock holder go once a backend waits on a lock, or once the request is over without having
+  # waited (the example then fails on what it sees instead of waiting out the bound).
+  def release_once_blocked(resume, request_done, within:)
+    race_thread do
+      deadline = Time.current + within
+      Thread.pass until blocked_backends.positive? || request_done.true? || Time.current > deadline
+      resume << true
+    end
   end
 
   # The webhook's transaction applies the payment and pauses before its commit; the request is made while it
