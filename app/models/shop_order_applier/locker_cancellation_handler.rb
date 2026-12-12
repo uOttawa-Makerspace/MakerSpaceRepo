@@ -18,7 +18,8 @@ class ShopOrderApplier
   class LockerCancellationHandler < Handler
     def self.kind = "locker"
 
-    def self.applies_to?(event) = event.cancelled && event.kinds.include?(kind)
+    # Only a cancellation is asked (ShopOrderApplier.handlers_for).
+    def self.applies_to?(event) = event.kinds.include?(kind)
 
     def call
       fulfilled = cash_delivery
