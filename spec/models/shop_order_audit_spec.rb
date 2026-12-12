@@ -300,6 +300,17 @@ RSpec.describe ShopOrderAudit do
       )
     end
 
+    it "ends the listing after a page whose page info is not an object, and prints the counts of what it listed" do
+      stub_request(:post, shopify_graphql_url).to_return(
+        status: 200, headers: ShopifyHttpHelpers::JSON_HEADERS,
+        body: { "data" => { "orders" => { "nodes" => [order(1, kind: "locker")], "pageInfo" => [] } } }.to_json
+      )
+
+      out, = run_audit
+
+      expect(out).to include("1 orders listed, 2025-10-02 to 2025-10-02:\n")
+    end
+
     it "says when Shopify listed no orders" do
       list_pages([])
 

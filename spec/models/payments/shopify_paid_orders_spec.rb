@@ -134,6 +134,14 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
     expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
   end
 
+  it "gives no next cursor when the page info is null, a list, a number or a string" do
+    [nil, [], [{ "hasNextPage" => true, "endCursor" => "abc" }], 1, "abc"].each do |info|
+      WebMock.reset!
+      answer({ "data" => { "orders" => { "nodes" => [node(1)], "pageInfo" => info } } })
+      expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil, info.inspect
+    end
+  end
+
   it "gives no next cursor when the page info does not say whether a page follows" do
     answer({ "data" => { "orders" => { "nodes" => [], "pageInfo" => {} } } })
     expect(described_class.page(since: Date.new(2025, 9, 1)).next_cursor).to be_nil
