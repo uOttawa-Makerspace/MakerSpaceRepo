@@ -516,7 +516,7 @@ RSpec.describe ShopifyContext, :shopify_context do
       allow(ShopifyAPI::Context).to receive(:setup).and_wrap_original do |original, **args|
         calls.increment
         entered << :in
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT) # hold the first setup open until the second thread has had every chance to race in
+        ThreadPause.park(release) # hold the first setup open until the second thread has had every chance to race in
         original.call(**args)
       end
 

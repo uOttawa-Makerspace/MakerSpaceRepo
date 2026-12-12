@@ -523,7 +523,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
         Order.transaction do
           Order.lock(Order::CART_LOCK_MODE).find(cart.id) # as checkout! holds it
           locked << true
-          release.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(release)
         end
       end
       ThreadPause.await(locked)

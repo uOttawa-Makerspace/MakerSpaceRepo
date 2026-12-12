@@ -12,6 +12,8 @@ RSpec.describe ShopOrderApplier, "cash delivery and cancellation under concurren
   self.use_transactional_tests = false
   include ActiveJob::TestHelper
 
+  # Declared above the let!s, so it runs first: see delete_locker_records_since_mark.
+  before { mark_ids(LockerRental, Locker, LockerSize, User) }
   let!(:rental) { create(:locker_rental, :await_payment) }
   let(:order_id) { 8_200_000_000_001 }
   let(:tag) { LockerRental.draft_order_operating_tag }
@@ -28,15 +30,8 @@ RSpec.describe ShopOrderApplier, "cash delivery and cancellation under concurren
   before { block_external_http! }
 
   after do
-    delete_locker_payment_records([rental.id])
     ProcessedOrder.where("provider_ref LIKE ?", "#{order_id}%").delete_all
-    renter = rental.rented_by_id
-    decider = rental.decided_by_id
-    LockerRental.where(id: rental.id).delete_all
-    locker = Locker.find_by(id: rental.locker_id)
-    locker&.destroy
-    locker&.locker_size&.destroy
-    User.unscoped.where(id: [renter, decider]).delete_all
+    delete_locker_records_since_mark
   end
 
   def wait_until_blocked_on_lock(release, timeout: 5)
@@ -60,7 +55,7 @@ RSpec.describe ShopOrderApplier, "cash delivery and cancellation under concurren
       .and_wrap_original do |original|
         found = original.call
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         found
       end
     cancellation = store("orders/cancelled", "voided")

@@ -40,7 +40,7 @@ RSpec.describe "taking back likes and votes under concurrency", type: :model do
       ActiveRecord::Base.transaction do
         result = yield
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         result
       end
     end

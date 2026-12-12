@@ -142,10 +142,13 @@ RSpec.describe SniffedUploadValidation do
     tf.close
     expect(pp.valid?).to be(false)
     expect(pp.errors[:project_files].join).to include("unreadable")
+  ensure
+    tf&.close!
   end
 
   it "opens a Pathname attachable in block form so the descriptor is closed" do
-    path = Pathname.new(Dir.mktmpdir("a9")).join("note.txt")
+    dir = Dir.mktmpdir("a9")
+    path = Pathname.new(dir).join("note.txt")
     path.write("hello")
     block_forms = []
     allow(path).to receive(:open).and_wrap_original do |orig, *args, &blk|
@@ -156,6 +159,8 @@ RSpec.describe SniffedUploadValidation do
     pp.project_files.attach(path)
     pp.valid?
     expect(block_forms).to include(true) # the sniff; ActiveStorage's own open is the non-block one
+  ensure
+    FileUtils.rm_rf(dir) if dir
   end
 
   it "stores the allowed blob on its own" do

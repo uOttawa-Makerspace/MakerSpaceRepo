@@ -13,21 +13,12 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
   include ActiveJob::TestHelper
 
   let(:password) { "asa32A353#" }
+  # Declared above the let!s, so it runs first: see delete_locker_records_since_mark.
+  before { mark_ids(LockerRental, Locker, LockerSize, User) }
   let!(:staff) { create(:user, :staff) }
   let!(:rental) { create(:locker_rental, :await_payment) }
-  # Captured at creation: a staff update reassigns decided_by to the staff user, and `rental.reload`
-  # in the example would then hide the factory's original decider from this cleanup and leave that
-  # user committed for every later example in the run.
-  let!(:created_user_ids) { [staff.id, rental.rented_by_id, rental.decided_by_id].compact }
 
-  after do
-    delete_locker_payment_records([rental.id])
-    LockerRental.where(id: rental.id).delete_all
-    locker = Locker.find_by(id: rental.locker_id)
-    locker&.destroy
-    locker&.locker_size&.destroy
-    User.unscoped.where(id: created_user_ids).delete_all
-  end
+  after { delete_locker_records_since_mark }
 
   def log_in!
     post "/login_authentication", params: { username_email: staff.username, password: password }
@@ -40,6 +31,16 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
     ).to_i
   end
 
+  # Lets the parked lock holder go once a backend waits on a lock, or once the request is over without having
+  # waited (the example then fails on what it sees instead of waiting out the bound).
+  def release_once_blocked(resume, request_done, within:)
+    race_thread do
+      deadline = Time.current + within
+      Thread.pass until blocked_backends.positive? || request_done.true? || Time.current > deadline
+      resume << true
+    end
+  end
+
   # The webhook's transaction applies the payment and pauses before its commit; the request is made while it
   # holds the lock, and a releaser thread lets it commit once the request is seen waiting on the lock.
   def request_during_uncommitted_payment
@@ -49,16 +50,17 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
       LockerRental.transaction do
         LockerRental.find(rental.id).record_payment(shopify_order_id: "stale-1")
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
     end
     ThreadPause.await(paused)
-    releaser = race_thread do
-      deadline = Time.current + 10
-      Thread.pass until blocked_backends.positive? || Time.current > deadline
-      resume << true
+    request_done = Concurrent::AtomicBoolean.new(false)
+    releaser = release_once_blocked(resume, request_done, within: 10)
+    begin
+      yield
+    ensure
+      request_done.make_true
     end
-    yield
     releaser.join
     expect(webhook.value).not_to be_a(StandardError)
   end
@@ -129,18 +131,19 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
       LockerRental.transaction do
         LockerRental.find(rental.id).lock!
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         released_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       end
     end
     ThreadPause.await(paused)
-    releaser = race_thread do
-      deadline = Time.current + 3
-      Thread.pass until blocked_backends.positive? || Time.current > deadline
-      resume << true
-    end
     log_in!
-    patch locker_rental_locker_payment_path(rental, held), params: { resolution: "dismissed" }
+    request_done = Concurrent::AtomicBoolean.new(false)
+    releaser = release_once_blocked(resume, request_done, within: 3)
+    begin
+      patch locker_rental_locker_payment_path(rental, held), params: { resolution: "dismissed" }
+    ensure
+      request_done.make_true
+    end
     finished_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     releaser.join
     settler.join

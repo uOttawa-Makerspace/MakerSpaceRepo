@@ -12,12 +12,15 @@ RSpec.describe Repository, "title uniqueness under concurrency", type: :model do
   let!(:owner) { create(:user) }
   let!(:last_blob_id) { ActiveStorage::Blob.maximum(:id) || 0 }
 
+  # Plain deletes, never destroy: the cleanup must not run the Repository and User code under test, which a failing
+  # or changed example may have broken.
   after do
-    Repository.unscoped.where(user_id: owner.id).find_each(&:destroy)
-    Repository.unscoped.where(user_id: owner.id).delete_all
-    User.unscoped.where(id: owner.id).destroy_all
+    repository_ids = Repository.unscoped.where(user_id: owner.id).pluck(:id)
     ActiveStorage::Attachment.where("blob_id > ?", last_blob_id).delete_all
     ActiveStorage::Blob.where("id > ?", last_blob_id).delete_all
+    Photo.where(repository_id: repository_ids).delete_all
+    Repository.unscoped.where(id: repository_ids).delete_all
+    User.unscoped.where(id: owner.id).delete_all
   end
 
   def blocked_backends
@@ -33,7 +36,7 @@ RSpec.describe Repository, "title uniqueness under concurrency", type: :model do
       Repository.transaction do
         create(:repository, owner: owner, title: "Racing Title")
         parked << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
     end
     ThreadPause.await(parked)

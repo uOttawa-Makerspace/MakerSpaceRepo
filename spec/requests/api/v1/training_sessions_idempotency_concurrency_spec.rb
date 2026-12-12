@@ -62,7 +62,7 @@ RSpec.describe "POST /api/v1/training_sessions with one Idempotency-Key, twice a
         if Thread.current == first
           first = nil
           paused << true
-          resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(resume)
         end
       end
     end

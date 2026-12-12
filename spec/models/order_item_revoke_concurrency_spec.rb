@@ -6,6 +6,7 @@ require "rails_helper"
 RSpec.describe OrderItem, "#revoke under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  before { mark_ids(ProficientProjectSession, Certification, OrderItem, Order, ProficientProject, Training, Skill, User) }
   let!(:completed_status_existed) { OrderStatus.exists?(name: "Completed") }
   let!(:staff) { create(:user, :admin) }
   let!(:buyer) { create(:user) }
@@ -19,18 +20,11 @@ RSpec.describe OrderItem, "#revoke under concurrency", type: :model do
 
   before { items.each { |i| i.award!(staff) } }
 
+  # The rows are found by id above the marks, not through the let!s (spec/support/created_rows_mark.rb).
   after do
-    ProficientProjectSession.where(proficient_project_id: project.id).delete_all
-    Certification.unscoped.where(user_id: buyer.id).delete_all
-    orders = items.map(&:order_id)
-    OrderItem.where(order_id: orders).delete_all
-    Order.where(id: orders).delete_all
+    delete_created_since_mark(ProficientProjectSession, Certification, OrderItem, Order)
     OrderStatus.where(name: "Completed").delete_all unless completed_status_existed
-    training = project.training
-    ProficientProject.where(id: project.id).delete_all
-    Training.where(id: training.id).delete_all
-    Skill.where(id: training.skill_id).delete_all
-    User.unscoped.where(id: [buyer.id, staff.id]).delete_all
+    delete_created_since_mark(ProficientProject, Training, Skill, User)
   end
 
   def blocked_backends
@@ -53,7 +47,7 @@ RSpec.describe OrderItem, "#revoke under concurrency", type: :model do
             if Thread.current == first
               first = nil
               paused << true
-              resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+              ThreadPause.park(resume)
             end
           end
         end

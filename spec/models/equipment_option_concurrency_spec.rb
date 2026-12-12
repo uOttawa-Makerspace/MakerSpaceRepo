@@ -26,7 +26,7 @@ RSpec.describe EquipmentOption, ".add_missing under concurrency", type: :model d
       EquipmentOption.transaction do
         EquipmentOption.add_missing(["Racing Laser"])
         parked << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
     end
     ThreadPause.await(parked)

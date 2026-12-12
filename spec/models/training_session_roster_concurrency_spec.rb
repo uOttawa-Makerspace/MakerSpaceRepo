@@ -6,6 +6,8 @@ require "rails_helper"
 RSpec.describe TrainingSession, "#update_roster under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(Certification, TrainingSession, Training, Skill, Space, User) }
   let!(:trainer) { create(:user, :admin) }
   let!(:space) { create(:space) }
   let!(:training) { create(:training) }
@@ -16,12 +18,8 @@ RSpec.describe TrainingSession, "#update_roster under concurrency", type: :model
   end
 
   after do
-    Certification.unscoped.where(user_id: [trainee.id, newcomer.id]).delete_all
-    session.users.clear
-    TrainingSession.unscoped.where(id: session.id).delete_all
-    [training, space].each { |r| r.class.unscoped.where(id: r.id).delete_all }
-    Skill.where(id: training.skill_id).delete_all
-    User.unscoped.where(id: [trainee.id, newcomer.id, trainer.id]).delete_all
+    delete_join_rows_since_mark(:training_sessions_users, :training_session_id, TrainingSession)
+    delete_created_since_mark(Certification, TrainingSession, Training, Skill, Space, User)
   end
 
   def blocked_backends
@@ -45,7 +43,7 @@ RSpec.describe TrainingSession, "#update_roster under concurrency", type: :model
             if Thread.current == first
               first = nil
               paused << true
-              resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+              ThreadPause.park(resume)
             end
           end
         end

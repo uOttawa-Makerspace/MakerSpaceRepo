@@ -31,7 +31,7 @@ RSpec.describe VolunteerHour, "#save_hand_logged under concurrency", type: :mode
       if Thread.current == leader
         leader = nil
         parked << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       outcome
     end

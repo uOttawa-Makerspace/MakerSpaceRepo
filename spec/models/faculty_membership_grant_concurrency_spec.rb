@@ -8,18 +8,15 @@ require "rails_helper"
 RSpec.describe User::UoengConcern, "faculty grant under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(UoengProfile, Membership, MembershipTier, User) }
   let!(:member) { create(:user, :regular_user, faculty: "Engineering") }
   let!(:faculty) do
     MembershipTier.create!(title_en: "Faculty membership", title_fr: "Adhésion de la faculté", duration: 121,
                            internal_price: 0, external_price: 0, hidden: true)
   end
 
-  after do
-    UoengProfile.where(user_id: member.id).delete_all
-    Membership.where(user_id: member.id).delete_all
-    MembershipTier.where(id: faculty.id).delete_all
-    User.unscoped.where(id: member.id).delete_all
-  end
+  after { delete_created_since_mark(UoengProfile, Membership, MembershipTier, User) }
 
   it "grants one membership when two checks run at once" do
     first = nil
@@ -30,7 +27,7 @@ RSpec.describe User::UoengConcern, "faculty grant under concurrency", type: :mod
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end

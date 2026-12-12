@@ -40,7 +40,7 @@ RSpec.describe GoogleCalendar::EventProcessor, "under concurrency", :booking_clo
       result = original.call(*args)
       if first_done.make_true
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       result
     end

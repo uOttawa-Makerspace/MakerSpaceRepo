@@ -8,12 +8,11 @@ require "rails_helper"
 RSpec.describe User, "#bump_token_version! compare-and-set under concurrency" do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(ApiRefreshToken, User) }
   let!(:user) { create(:user, :regular_user) }
 
-  after do
-    ApiRefreshToken.where(user_id: user.id).delete_all
-    User.unscoped.where(id: user.id).delete_all
-  end
+  after { delete_created_since_mark(ApiRefreshToken, User) }
 
   def in_other_connection(&block)
     race_thread(&block).value

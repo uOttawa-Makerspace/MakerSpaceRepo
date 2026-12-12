@@ -32,7 +32,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -66,7 +66,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       result
     end
@@ -95,7 +95,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -133,7 +133,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       result
     end
@@ -167,7 +167,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       result
     end
