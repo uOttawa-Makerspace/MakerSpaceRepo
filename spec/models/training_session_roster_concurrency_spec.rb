@@ -45,7 +45,7 @@ RSpec.describe TrainingSession, "#update_roster under concurrency", type: :model
             if Thread.current == first
               first = nil
               paused << true
-              resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+              ThreadPause.park(resume)
             end
           end
         end

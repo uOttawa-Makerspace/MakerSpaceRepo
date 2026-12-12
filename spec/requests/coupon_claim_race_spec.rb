@@ -52,7 +52,7 @@ RSpec.describe "Coupon claim race", type: :request, mutant_expression: "Discount
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         raise ActiveRecord::RecordNotSaved, "simulated" if first_fails
       end
       original.call(*args, **kw)
@@ -181,7 +181,7 @@ RSpec.describe "Coupon claim race", type: :request, mutant_expression: "Discount
         locked << true
         # Held until the claim has returned. Without a lock timeout the claim would wait out this
         # bounded hold and then succeed, so the outcome below tells the two apart.
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(release)
       end
     end
     ThreadPause.await(locked)

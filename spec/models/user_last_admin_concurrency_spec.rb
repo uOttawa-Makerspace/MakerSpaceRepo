@@ -12,14 +12,15 @@ RSpec.describe User, "last-admin guard under concurrency", type: :model do
 
   after { User.unscoped.where(id: [admin_a.id, admin_b.id]).delete_all }
 
-  def wait_until_blocked_on_lock(timeout: 5)
+  # Returns once +waiter+ is blocked on a lock; a waiter that finished instead fails the example at once.
+  def wait_until_blocked_on_lock(waiter, timeout: 5)
     deadline = Time.current + timeout
     loop do
       blocked = ActiveRecord::Base.connection.select_value(
         "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
       ).to_i
       return if blocked.positive?
-      raise "no backend became blocked" if Time.current > deadline
+      raise "no backend became blocked" if Time.current > deadline || !waiter.alive?
 
       Thread.pass
     end
@@ -33,14 +34,14 @@ RSpec.describe User, "last-admin guard under concurrency", type: :model do
     resume = Queue.new
     allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |original, *args|
       paused << true
-      resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+      ThreadPause.park(resume)
       original.call(*args)
     end
 
     demotion = in_thread { User.change_roles!([admin_a.id], "staff") }
     ThreadPause.await(paused)
     second = in_thread(&second_action)
-    wait_until_blocked_on_lock
+    wait_until_blocked_on_lock(second)
     resume << true
     [demotion.value, second.value]
   end
@@ -121,7 +122,7 @@ RSpec.describe User, "last-admin guard locking", type: :model do
       if Thread.current == demoter && first_call
         first_call = false
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -161,7 +162,7 @@ RSpec.describe User, "last-admin guard vs a role change between check and write"
 
       done = true
       paused << true
-      resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+      ThreadPause.park(resume)
     end
     subscriber.define_singleton_method(:finish) { |*| }
     ActiveSupport::Notifications.subscribe("sql.active_record", subscriber)
@@ -219,14 +220,15 @@ RSpec.describe User, "last-admin guard vs refresh-token rotation", type: :model 
     User.unscoped.where(id: [admin_a.id, admin_b.id]).delete_all
   end
 
-  def wait_until_blocked_on_lock(timeout: 5)
+  # Returns once +waiter+ is blocked on a lock; a waiter that finished instead fails the example at once.
+  def wait_until_blocked_on_lock(waiter, timeout: 5)
     deadline = Time.current + timeout
     loop do
       blocked = ActiveRecord::Base.connection.select_value(
         "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
       ).to_i
       return if blocked.positive?
-      raise "no backend became blocked" if Time.current > deadline
+      raise "no backend became blocked" if Time.current > deadline || !waiter.alive?
 
       Thread.pass
     end
@@ -247,7 +249,7 @@ RSpec.describe User, "last-admin guard vs refresh-token rotation", type: :model 
       original.call(*args).tap do
         if Thread.current == rotator
           paused << true
-          resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(resume)
         end
       end
     end
@@ -260,7 +262,7 @@ RSpec.describe User, "last-admin guard vs refresh-token rotation", type: :model 
     locking = in_thread do
       User.guarding_last_admin!([admin_a.id], message: User::LAST_ADMIN_LOCK_MESSAGE) { User.find(admin_a.id).admin_lock! }
     end
-    wait_until_blocked_on_lock
+    wait_until_blocked_on_lock(locking)
     resume << true
 
     results = [rotation.value, locking.value]

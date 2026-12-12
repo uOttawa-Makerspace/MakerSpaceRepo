@@ -32,7 +32,7 @@ RSpec.describe User, "#approve_booking_access under concurrency", type: :model d
         if Thread.current == first
           first = nil
           paused << true
-          resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(resume)
         end
       end
     end

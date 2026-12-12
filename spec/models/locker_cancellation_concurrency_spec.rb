@@ -60,7 +60,7 @@ RSpec.describe ShopOrderApplier, "cash delivery and cancellation under concurren
       .and_wrap_original do |original|
         found = original.call
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         found
       end
     cancellation = store("orders/cancelled", "voided")

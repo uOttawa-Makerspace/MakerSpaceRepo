@@ -43,7 +43,7 @@ RSpec.describe UoengProfile, type: :model do
       start = Queue.new
       threads = Array.new(2) do |i|
         race_thread do
-          start.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(start)
           User.find(racer.id).record_uoeng_answer!(answer.merge("program" => "P#{i}"))
         end
       end

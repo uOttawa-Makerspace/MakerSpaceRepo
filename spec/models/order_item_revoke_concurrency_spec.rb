@@ -20,6 +20,7 @@ RSpec.describe OrderItem, "#revoke under concurrency", type: :model do
   before { items.each { |i| i.award!(staff) } }
 
   after do
+  # The rows are found by id above the marks, not through the let!s (spec/support/created_rows_mark.rb).
     ProficientProjectSession.where(proficient_project_id: project.id).delete_all
     Certification.unscoped.where(user_id: buyer.id).delete_all
     orders = items.map(&:order_id)
@@ -53,7 +54,7 @@ RSpec.describe OrderItem, "#revoke under concurrency", type: :model do
             if Thread.current == first
               first = nil
               paused << true
-              resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+              ThreadPause.park(resume)
             end
           end
         end

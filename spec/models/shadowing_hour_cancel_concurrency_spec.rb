@@ -30,7 +30,7 @@ RSpec.describe ShadowingHour, "creating the event while the shift is cancelled",
     resume = Queue.new
     allow(described_class).to receive(:create_event) do
       paused << true
-      resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+      ThreadPause.park(resume)
       log << :inserted
     end
     allow(described_class).to receive(:delete_event) { log << :deleted }

@@ -30,7 +30,7 @@ RSpec.describe User::UoengConcern, "faculty grant under concurrency", type: :mod
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end

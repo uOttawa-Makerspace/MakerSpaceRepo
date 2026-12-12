@@ -45,7 +45,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
       LockerRental.transaction do
         LockerRental.find(rental.id).update!(state: :active)
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       :committed
     end
@@ -67,7 +67,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
       User.transaction do
         User.find(renter.id).deactivate!
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       :committed
     end
@@ -93,7 +93,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
       User.transaction do
         User.find(renter.id).deactivate!
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       :committed
     end
@@ -114,7 +114,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
     allow_any_instance_of(described_class).to receive(:renter_eligible?).and_wrap_original do |original, *args|
       if paused_once.make_true
         first_in << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end

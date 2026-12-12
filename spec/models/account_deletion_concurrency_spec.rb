@@ -42,7 +42,7 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
       if Thread.current == one_thread
         one_thread = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -100,7 +100,7 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
         if Thread.current == one_thread
           one_thread = nil
           paused << true
-          resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(resume)
         end
         original.call(*args)
       end

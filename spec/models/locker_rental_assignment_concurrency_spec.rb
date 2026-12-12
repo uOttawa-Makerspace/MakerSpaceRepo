@@ -38,7 +38,7 @@ RSpec.describe LockerRental, "assigning one locker twice at once", type: :model 
       described_class.transaction do
         assignment(first_renter).save!
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       :committed
     end
@@ -46,7 +46,7 @@ RSpec.describe LockerRental, "assigning one locker twice at once", type: :model 
     rental = assignment(second_renter, state: :await_payment)
     second = in_thread { [rental.save, rental.errors.full_messages] }
     deadline = Time.current + 5
-    Thread.pass while blocked_backends.zero? && Time.current < deadline
+    Thread.pass while blocked_backends.zero? && second.alive? && Time.current < deadline
     resume << true
 
     expect(first.value).to eq(:committed)

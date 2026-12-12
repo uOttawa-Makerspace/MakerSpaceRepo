@@ -30,6 +30,16 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
   end
 
   def log_in!
+  # Lets the parked lock holder go once a backend waits on a lock, or once the request is over without having
+  # waited (the example then fails on what it sees instead of waiting out the bound).
+  def release_once_blocked(resume, request_done, within:)
+    race_thread do
+      deadline = Time.current + within
+      Thread.pass until blocked_backends.positive? || request_done.true? || Time.current > deadline
+      resume << true
+    end
+  end
+
     post "/login_authentication", params: { username_email: staff.username, password: password }
     expect(response).to have_http_status(:redirect)
   end
@@ -49,16 +59,17 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
       LockerRental.transaction do
         LockerRental.find(rental.id).record_payment(shopify_order_id: "stale-1")
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
     end
     ThreadPause.await(paused)
-    releaser = race_thread do
-      deadline = Time.current + 10
-      Thread.pass until blocked_backends.positive? || Time.current > deadline
-      resume << true
+    request_done = Concurrent::AtomicBoolean.new(false)
+    releaser = release_once_blocked(resume, request_done, within: 10)
+    begin
+      yield
+    ensure
+      request_done.make_true
     end
-    yield
     releaser.join
     expect(webhook.value).not_to be_a(StandardError)
   end
@@ -129,18 +140,19 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
       LockerRental.transaction do
         LockerRental.find(rental.id).lock!
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         released_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       end
     end
     ThreadPause.await(paused)
-    releaser = race_thread do
-      deadline = Time.current + 3
-      Thread.pass until blocked_backends.positive? || Time.current > deadline
-      resume << true
-    end
     log_in!
-    patch locker_rental_locker_payment_path(rental, held), params: { resolution: "dismissed" }
+    request_done = Concurrent::AtomicBoolean.new(false)
+    releaser = release_once_blocked(resume, request_done, within: 3)
+    begin
+      patch locker_rental_locker_payment_path(rental, held), params: { resolution: "dismissed" }
+    ensure
+      request_done.make_true
+    end
     finished_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     releaser.join
     settler.join

@@ -68,7 +68,7 @@ RSpec.describe "CC wallet races",
       if Thread.current == first && (calls += 1) == nth
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -152,7 +152,7 @@ RSpec.describe "CC wallet races",
       User.transaction do
         User.where(id: user.id).lock(User::GUARD_LOCK_MODE).take
         locked << true
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT) # held until the checkout has given up
+        ThreadPause.park(release) # held until the checkout has given up
       end
     end
     begin

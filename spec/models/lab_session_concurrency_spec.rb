@@ -32,7 +32,7 @@ RSpec.describe LabSession, "sign in under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       created
     end

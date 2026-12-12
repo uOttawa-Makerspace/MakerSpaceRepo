@@ -33,7 +33,7 @@ RSpec.describe Repository, "title uniqueness under concurrency", type: :model do
       Repository.transaction do
         create(:repository, owner: owner, title: "Racing Title")
         parked << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
     end
     ThreadPause.await(parked)

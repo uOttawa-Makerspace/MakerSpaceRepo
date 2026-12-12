@@ -30,7 +30,7 @@ RSpec.describe JobOrder, "transition! lock wait", type: :model do
       JobOrder.transaction do
         JobOrder.lock.find(order.id)
         locked << true
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT) # held until the transition has given up
+        ThreadPause.park(release) # held until the transition has given up
       end
     end
     begin

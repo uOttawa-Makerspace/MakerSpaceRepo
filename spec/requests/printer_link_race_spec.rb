@@ -53,7 +53,7 @@ RSpec.describe "Linking one printer to two users at once", type: :request, mutan
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       last
     end

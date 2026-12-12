@@ -44,7 +44,7 @@ RSpec.describe VolunteerTaskRequest, "#pay_award under concurrency", type: :mode
       if Thread.current == leader
         leader = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -79,7 +79,7 @@ RSpec.describe VolunteerTaskRequest, "#pay_award under concurrency", type: :mode
       if Thread.current == leader
         leader = nil
         inserted << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       row
     end

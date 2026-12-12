@@ -25,7 +25,7 @@ RSpec.describe CdelReportJob, "overlapping runs", type: :job do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args, **kwargs)
     end
