@@ -80,19 +80,6 @@ RSpec.describe User, "last-admin guard locking", type: :model do
 
   after { delete_created_since_mark(User) }
 
-  def wait_until_blocked_on_lock(timeout: 5)
-    deadline = Time.current + timeout
-    loop do
-      blocked = ActiveRecord::Base.connection.select_value(
-        "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
-      ).to_i
-      return if blocked.positive?
-      raise "no backend became blocked" if Time.current > deadline
-
-      Thread.pass
-    end
-  end
-
   def statements_of
     seen = []
     subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
