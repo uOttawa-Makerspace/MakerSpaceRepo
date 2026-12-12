@@ -30,7 +30,7 @@ class LockerRental
       [sweep.run, sweep]
     end
 
-    def initialize(apply: false, max_deletes: MAX_DELETES)
+    def initialize(apply:, max_deletes:)
       super(max_deletes: max_deletes)
       @apply = apply
       @listed = []
