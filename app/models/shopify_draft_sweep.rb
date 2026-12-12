@@ -66,7 +66,7 @@ class ShopifyDraftSweep
 
   def self.run(max_deletes: self::MAX_DELETES) = new(max_deletes: max_deletes).run
 
-  def initialize(max_deletes: self.class::MAX_DELETES)
+  def initialize(max_deletes:)
     @max_deletes = max_deletes
     @counts = Hash.new(0)
     @run_lines = [] # unresolved lines about the run itself (listing, kill switch), before the per-draft lines
@@ -152,10 +152,10 @@ class ShopifyDraftSweep
   def describe(error) = error.message.blank? || error.message == error.class.name ? error.class.name : "#{error.class}: #{error.message}"
 
   # The end of the run, which never fails silently and never raises: each step that raises is reported (minimal
-  # context) and the next one still happens; a report is always returned.
+  # context) and the next one still happens; a report is always returned. `report` is the run's own (#with_sweep_lock
+  # always answers one) unless something escaped the run, when the abort's report replaces it.
   def flush(report, error)
     report = abort_report(error) if error || @escaping
-    report ||= guarded("build_report") { build_report } || failed_report
     report_errors
     guarded("report_once") { report_once(report) } unless report.ok?
     report
@@ -184,7 +184,6 @@ class ShopifyDraftSweep
   end
 
   def failed_report(*lines)
-    lines = ["the run's report could not be built"] if lines.empty?
     Report.new(counts: self.class::OUTCOMES.index_with(0), unresolved: lines, unresolved_gids: [], skipped: false)
   end
 

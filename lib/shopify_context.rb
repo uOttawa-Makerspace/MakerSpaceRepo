@@ -118,12 +118,12 @@ module ShopifyContext
   end
 
   # Reads the credentials once, validates them and runs Context.setup when needed.
-  # Returns [config, nil] on success and [config, error] on failure; the error is MissingConfig
+  # Returns [config, nil] on success and [nil, error] on failure; the error is MissingConfig
   # or SetupFailed, whose messages hold key names / an error class and never a value.
   def self.setup_context
     config = Rails.application.credentials.dig(Rails.env.to_sym, :shopify) || {}
     missing = REQUIRED_KEYS.reject { |key| config[key].present? }
-    return [config, MissingConfig.new(missing)] unless missing.empty?
+    return [nil, MissingConfig.new(missing)] unless missing.empty?
 
     args = {
       # to_s: sorbet type-checks these as String, and a YAML token of only digits parses as an Integer
@@ -145,7 +145,7 @@ module ShopifyContext
     # (Airbrake reports causes, and its message can echo a credential): SetupFailed is built, never raised here.
     failure = SetupFailed.new(e.class.name)
     failure.set_backtrace(e.backtrace)
-    [config || {}, failure]
+    [nil, failure]
   end
   private_class_method :setup_context
 
@@ -164,12 +164,10 @@ module ShopifyContext
     %w[production staging].include?(env.to_s)
   end
 
+  # `error` is what setup_context failed with: a MissingConfig or a SetupFailed.
   def self.throttle_kind(error)
-    case error
-    when MissingConfig then [error.class.name, *error.keys]
-    when SetupFailed then [error.class.name, error.error_class_name]
-    else [error.class.name]
-    end
+    detail = error.is_a?(MissingConfig) ? error.keys : [error.error_class_name]
+    [error.class.name, *detail]
   end
   private_class_method :throttle_kind
 

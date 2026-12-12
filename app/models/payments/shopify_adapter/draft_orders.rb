@@ -5,6 +5,8 @@ module Payments
     # The gid-level Shopify draft order calls (a draft order id, no record): fetch, create, delete and the listing of
     # payable drafts. They check nothing about whose draft it is: the models reach them only through their own rules
     # (ShopifyConcern's record bookkeeping, JobOrder::DraftDeletion, LockerRental, the sweeps), never as model methods.
+    # The client's answer body is never nil (ShopifyAPI::Clients::HttpResponse types it as a Hash or a String, and an
+    # empty body reads as {}), so a body that is not a Hash raises on `dig` rather than reading as empty.
     module DraftOrders
       # Shopify did not answer a draft check that must be answered (#fetch_or_raise).
       class Unanswered < StandardError; end
@@ -98,7 +100,7 @@ module Payments
         return [:error, nil] unless answer.ok?
 
         # Not Answer#data: a 200 whose body is not a JSON object raises here (pinned), rather than reading as :error.
-        draft = answer.body&.dig("data", "draftOrder")
+        draft = answer.body.dig("data", "draftOrder")
         return [:found, draft] unless draft.nil?
 
         data = answer.clean_data
@@ -119,10 +121,10 @@ module Payments
         resp = ShopifyAdapter.admin_client.query(query: CREATE_QUERY, variables: variables)
         raise "Network error: Received HTTP #{resp.code} while creating draft order" unless resp.code == 200
 
-        user_errors = resp.body&.dig("data", "draftOrderCreate", "userErrors")
+        user_errors = resp.body.dig("data", "draftOrderCreate", "userErrors")
         raise "Shopify Draft Order Creation Failed: #{user_errors.map { |e| e['message'] }.join(', ')}" if user_errors.present?
 
-        draft_order_data = resp.body&.dig("data", "draftOrderCreate", "draftOrder")
+        draft_order_data = resp.body.dig("data", "draftOrderCreate", "draftOrder")
         raise "No draft order data received: #{resp.body}" unless draft_order_data
 
         [draft_order_data["id"], draft_order_data["invoiceUrl"]]
@@ -135,8 +137,8 @@ module Payments
         resp = ShopifyAdapter.admin_client.query(query: DELETE_QUERY, variables: { input: { id: gid } })
         raise "Received HTTP #{resp.code} when deleting shopify draft order" unless resp.code == 200
 
-        user_errors_out&.concat(Array(resp.body&.dig("data", "draftOrderDelete", "userErrors")))
-        resp.body&.dig("data", "draftOrderDelete", "deletedId").present?
+        user_errors_out&.concat(Array(resp.body.dig("data", "draftOrderDelete", "userErrors")))
+        resp.body.dig("data", "draftOrderDelete", "deletedId").present?
       end
 
       # The search that lists the payable (DraftStatus::PAYABLE) drafts carrying `tag`.

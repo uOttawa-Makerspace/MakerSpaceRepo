@@ -55,7 +55,8 @@ class ShopOrderApplier
   end
 
   # The handlers that apply `event`: those of its payment (none for plain merch, job orders and products of another
-  # environment), or of its cancellation (a locker order's).
+  # environment), or of its cancellation (a locker order's). Each handler is asked only about the events of its own
+  # registry, so it need not check whether the event is a cancellation.
   def self.handlers_for(event)
     registry_for(event).select { |handler| handler.applies_to?(event) }
   end
