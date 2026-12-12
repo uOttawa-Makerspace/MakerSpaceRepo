@@ -71,11 +71,11 @@ class Membership
     end
 
     # The draft just created is served from the answer to its own creation: a read straight after it may not see it
-    # yet. When another request adopted a draft first, this one's is deleted and the winner's is read.
+    # yet. Only its invoice URL is read (#checkout_link): with no line price it is never repriced. When another
+    # request adopted a draft first, this one's is deleted and the winner's is read.
     def create_and_adopt_draft
       new_id, _, invoice_url = create_remote_draft_order
-      created = { 'id' => new_id, 'invoiceUrl' => invoice_url, 'status' => 'OPEN' }
-      return created if keep_draft_order_id_unless_taken(new_id)
+      return { 'invoiceUrl' => invoice_url } if keep_draft_order_id_unless_taken(new_id)
 
       raise CheckoutClosed, "Membership #{id} was expired while its draft was being made" if expired?
       # The winner's draft may be as new as ours: if Shopify does not show it yet, ask again rather than replace it.
