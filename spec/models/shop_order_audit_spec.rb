@@ -300,15 +300,16 @@ RSpec.describe ShopOrderAudit do
       )
     end
 
-    it "ends the listing after a page whose page info is not an object, and prints the counts of what it listed" do
+    it "stops with the error, printing no counts, when a page's page info is not an object" do
       stub_request(:post, shopify_graphql_url).to_return(
         status: 200, headers: ShopifyHttpHelpers::JSON_HEADERS,
         body: { "data" => { "orders" => { "nodes" => [order(1, kind: "locker")], "pageInfo" => [] } } }.to_json
       )
+      out = StringIO.new
 
-      out, = run_audit
-
-      expect(out).to include("1 orders listed, 2025-10-02 to 2025-10-02:\n")
+      expect { described_class.run(out: out, pause: ->(_) {}) }
+        .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow ([])")
+      expect(out.string).not_to include("orders listed")
     end
 
     it "says when Shopify listed no orders" do
