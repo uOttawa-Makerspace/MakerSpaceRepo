@@ -12,7 +12,13 @@ module CreatedRowsMark
     @id_marks = models.to_h { |model| [model, model.unscoped.maximum(:id) || 0] }
   end
 
+  # Every delete here goes through this relation, so it refuses to build one on any database but a test database.
   def created_since_mark(model)
+    database = ActiveRecord::Base.connection_db_config.database.to_s
+    unless database.match?(/_test|test_/)
+      raise "Refusing to delete rows: #{database.inspect} is not a test database."
+    end
+
     model.unscoped.where(model.arel_table[:id].gt(@id_marks.fetch(model)))
   end
 
