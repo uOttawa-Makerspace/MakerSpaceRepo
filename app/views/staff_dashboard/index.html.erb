@@ -1,4 +1,4 @@
-<%= render "signin_modal", locals: { space: @space, all_user_certs: @all_user_certs, certifications_on_space: @certifications_on_space } %>
+<%= render "signin_modal" %>
 <%= hidden_field_tag 'space_id', @space.id %>
 <div class="max_capacity_alert">
   <%= render partial: 'max_capacity_warning', space: @space %>

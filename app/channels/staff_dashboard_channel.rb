@@ -68,13 +68,9 @@ class StaffDashboardChannel < ApplicationCable::Channel
     {
       space: space,
       signed_in_users:
-        space.including_walk_in_sheets(
-          User
-            .strict_loading
-            .where(id: LabSession.active.where(space: space.id).select(:user_id))
-            .includes(certifications: { training_session: %i[training user] })
-            .includes(:lab_sessions)
-        ).to_a,
+        space.with_signed_in_row_data(
+          User.strict_loading.where(id: LabSession.active.where(space: space.id).select(:user_id))
+        ),
       signed_out_users: space.recently_signed_out_users_with_history
     }
   end

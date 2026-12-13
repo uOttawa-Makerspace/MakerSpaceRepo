@@ -128,7 +128,7 @@
           <th class="action-header"><i class="fa-solid fa-check"></i>&nbsp; <%= t('staff_dashboard.columns.to_sign_in') %> <br> <i class="fa-solid fa-xmark"></i>&nbsp; <%= t('staff_dashboard.columns.to_sign_out') %></th>
         </tr>
       </thead>
-      <%= render partial: 'signed_out_table', locals: { space: @space, all_user_certs: @all_user_certs, certifications_on_space: @certifications_on_space } %>
+      <%= render partial: 'signed_out_table', locals: { space: @space } %>
     </table>
   </div>
   <br>

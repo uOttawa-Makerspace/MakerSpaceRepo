@@ -11,17 +11,11 @@ class StaffDashboardController < StaffAreaController
   ]
   
   def index
-    # Strict loading because this is used in table views
-    # FIXME: Temporarily disabled because of space 119
-    @signed_in_users = @space.including_walk_in_sheets(
-      User
-        .where(id: LabSession.active.where(space: @space).select(:user_id))
-        .includes(certifications: {training_session: [:training, :user]})
-        .includes(:lab_sessions)
-    )
-
     respond_to do |format|
       format.html do
+        @signed_in_users = @space.with_signed_in_row_data(
+          User.where(id: LabSession.active.where(space: @space).select(:user_id))
+        )
         @signed_out_users = @space.recently_signed_out_users_with_history
         load_table_context
         @table_column_count = 0
@@ -83,8 +77,6 @@ class StaffDashboardController < StaffAreaController
                  partial: "staff_dashboard/signed_out_table",
                  locals: {
                    space: @space,
-                   all_user_certs: @all_user_certs,
-                   certifications_on_space: @certifications_on_space,
                    all_user_memberships: @all_sign_out_memberships
                  },
                  formats: [:html]
@@ -94,8 +86,6 @@ class StaffDashboardController < StaffAreaController
                  partial: "staff_dashboard/signed_in_table",
                  locals: {
                    space: @space,
-                   all_user_certs: @all_user_certs,
-                   certifications_on_space: @certifications_on_space,
                    all_user_memberships: @all_user_memberships
                  },
                  formats: [:html]
@@ -423,17 +413,9 @@ class StaffDashboardController < StaffAreaController
     render partial: "staff_dashboard/table_broadcast", formats: [:turbo_stream], locals: StaffDashboardChannel.table_locals(@space)
   end
 
-  # What the table partials read (the index page and refresh_tables).
+  # The ten newest users, which the table partials read (the index page and refresh_tables).
   def load_table_context
     @users = User.includes(:lab_sessions).order(id: :desc).limit(10)
-    @certifications_on_space =
-      proc do |user, space_id|
-        user
-          .certifications
-          .joins(:training, training: :spaces)
-          .where(trainings: { spaces: { id: space_id } })
-      end
-    @all_user_certs = proc { |user| user.certifications }
   end
 
   # What an empty room reports: the same keys as latest_sign_in_details. The

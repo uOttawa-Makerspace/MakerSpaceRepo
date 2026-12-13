@@ -67,8 +67,8 @@ class Space < ApplicationRecord
   end
 
   # For tables that show each user's previous visit.
-  def signed_in_users_with_history(with_sheets: false)
-    with_visit_history(signed_in_users, with_sheets: with_sheets)
+  def signed_in_users_with_history
+    with_visit_history(signed_in_users)
   end
 
   def recently_signed_out_users
@@ -98,18 +98,24 @@ class Space < ApplicationRecord
   end
   private :visible_lab_sessions
 
-  # A user query for this space's dashboard rows: spaces that ask for a walk-in safety sheet show
-  # whether each user has signed one, so those rows load the sheets with the users.
-  def including_walk_in_sheets(users)
-    needs_walk_in_safety_sheet? ? users.includes(:walk_in_safety_sheets) : users
+  # The users (a relation or a list) loaded with everything a signed-in row reads, in a fixed
+  # number of queries: their visits, their certifications with each training and, outside the CEED
+  # space, the spaces that training is given in (which decide whether a certification is listed),
+  # the trainer of each listed certification, and, in a space that asks for a walk-in safety
+  # sheet, their sheets. Returns the list.
+  def with_signed_in_row_data(users)
+    users = users.to_a
+    associations = [:lab_sessions, { certifications: { training_session: ceed? ? :training : { training: :spaces } } }]
+    associations << :walk_in_safety_sheets if needs_walk_in_safety_sheet?
+    ActiveRecord::Associations::Preloader.new(records: users, associations: associations).call
+    listed = users.flat_map { |user| user.certifications_in(self) }
+    ActiveRecord::Associations::Preloader.new(records: listed.filter_map(&:training_session), associations: :user).call
+    users
   end
 
-  # Loads what the dashboard rows read: each user's visits and, with with_sheets in a space that
-  # asks for a walk-in sheet, their sheets (only signed-in rows show those).
-  def with_visit_history(users, with_sheets: false)
-    associations = [:lab_sessions]
-    associations << :walk_in_safety_sheets if with_sheets && needs_walk_in_safety_sheet?
-    ActiveRecord::Associations::Preloader.new(records: users, associations: associations).call
+  # Loads what the signed-out dashboard rows read: each user's visits.
+  def with_visit_history(users)
+    ActiveRecord::Associations::Preloader.new(records: users, associations: [:lab_sessions]).call
     users
   end
   private :with_visit_history
