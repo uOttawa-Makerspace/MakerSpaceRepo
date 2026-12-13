@@ -60,9 +60,30 @@ RSpec.describe ShopifyDraftSweep, type: :model do
       expect(listing_calls.last[:variables][:first]).to eq(7)
     end
 
+    it "reads every page up to the last one and reports nothing" do
+      shopify.draft_pages = [[node(gid(1))], [node(gid(2))]]
+      report = kind.run
+
+      expect(listing_calls.map { |c| c[:variables][:after] }).to eq([nil, "page-1"])
+      expect(report).to be_ok
+      expect(shopify.deleted_ids).to eq([gid(1), gid(2)])
+    end
+
     it "ends at a page that says there is more but gives no cursor" do
       shopify.draft_pages = [[node(gid(1))]]
       shopify.fixed_cursor = ""
+      report = kind.run
+
+      expect(listing_calls.size).to eq(1)
+      expect(report).to be_ok
+      expect(shopify.deleted_ids).to eq([gid(1)])
+    end
+
+    it "ends at a page that says there is more but has no cursor at all" do
+      shopify.draft_pages = [[node(gid(1))], [node(gid(2))]]
+      allow(Payments::ShopifyAdapter::DraftOrders).to receive(:payable_page).and_wrap_original do |original, **args|
+        original.call(**args).tap { |page| page["pageInfo"].delete("endCursor") }
+      end
       report = kind.run
 
       expect(listing_calls.size).to eq(1)
