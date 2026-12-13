@@ -19,11 +19,10 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)",
 
   describe "PUT /staff_dashboard/add_users (sign_in_users)",
     mutant_expression: "StaffDashboardController#sign_in_users" do
-    it "answers the JS response (the dashboard tables) for format js" do
+    it "has no JavaScript response: a request that accepts only JS is answered 406; the sign-in itself still happens" do
       target = create(:user, :regular_user)
-      put "/staff_dashboard/add_users", params: { added_users: [target.username] }, as: :js, xhr: true
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("table-js-signed-in")
+      put "/staff_dashboard/add_users", params: { added_users: [target.username] }, headers: { "Accept" => "text/javascript" }
+      expect(response).to have_http_status(:not_acceptable)
       expect(LabSession.active_for_user(target)).to exist
     end
 
@@ -154,11 +153,10 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)",
       expect(json).to eq("status" => "ok", "signed_out" => [], "not_signed_in" => [], "not_found" => [])
     end
 
-    it "answers the JS response (the dashboard tables) for format js" do
+    it "has no JavaScript response: a request that accepts only JS is answered 406; the sign-out itself still happens" do
       sign_in_session(visitor, space)
-      put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }, as: :js, xhr: true
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("table-js-signed-in")
+      put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }, headers: { "Accept" => "text/javascript" }
+      expect(response).to have_http_status(:not_acceptable)
       expect(LabSession.active_for_user(visitor)).to be_empty
     end
 

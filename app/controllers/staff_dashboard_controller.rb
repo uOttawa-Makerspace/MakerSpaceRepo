@@ -141,7 +141,6 @@ class StaffDashboardController < StaffAreaController
         flash[:alert] = alert if alert
         redirect_to staff_dashboard_index_path
       end
-      format.js { load_table_context }
       format.json do
         render json: {
           status: "ok",
@@ -185,7 +184,6 @@ class StaffDashboardController < StaffAreaController
 
     respond_to do |format|
       format.html { redirect_to staff_dashboard_index_path(space_id: @space.id) }
-      format.js { load_table_context }
       format.json { render json: { status: 'ok' } }
     end
   end
@@ -425,7 +423,7 @@ class StaffDashboardController < StaffAreaController
     render partial: "staff_dashboard/table_broadcast", formats: [:turbo_stream], locals: StaffDashboardChannel.table_locals(@space)
   end
 
-  # What the table partials (refresh_tables, the sign out JS response) read.
+  # What the table partials read (the index page and refresh_tables).
   def load_table_context
     @users = User.includes(:lab_sessions).order(id: :desc).limit(10)
     @certifications_on_space =
