@@ -1556,6 +1556,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(response.body).not_to include("Declined One")
     end
 
+    it "user_projects titles the page once" do
+      content_login!(owner)
+      get user_projects_project_proposals_path
+      expect(response.body).to include("<title>Project Proposals | MakerRepo</title>")
+    end
+
     it "user_projects sends a guest to the login page" do
       get user_projects_project_proposals_path
       expect(response.location).to start_with("http://www.example.com/login")
