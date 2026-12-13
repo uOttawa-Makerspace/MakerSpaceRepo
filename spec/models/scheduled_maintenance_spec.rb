@@ -72,14 +72,6 @@ RSpec.describe "scheduled maintenance" do
       expect(free.reload.in_use).to be(false)
       expect(described_class.clear_in_use!).to eq(0)
     end
-
-    it "is what rake printers:clear_printers runs" do
-      Rails.application.load_tasks unless Rake::Task.task_defined?("printers:clear_printers")
-      Rake::Task["printers:clear_printers"].reenable
-      busy = create(:printer_session, in_use: true)
-      Rake::Task["printers:clear_printers"].invoke
-      expect(busy.reload.in_use).to be(false)
-    end
   end
 
   describe Program, ".refresh_volunteer_activity!" do

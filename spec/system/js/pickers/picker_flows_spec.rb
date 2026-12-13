@@ -12,7 +12,7 @@ RSpec.describe "Picker page flows", type: :system, skip_bullet: true do
 
   describe "print failed form" do
     let(:admin) { create(:user, :admin) }
-    let!(:last_session) { create(:printer_session, :um2p_session) }
+    let!(:last_session) { create(:printer_session, :um2p_session, in_use: true) }
 
     before do
       log_in_as(admin, to: staff_printers_updates_printers_path)
@@ -25,6 +25,16 @@ RSpec.describe "Picker page flows", type: :system, skip_bullet: true do
       expect(page).to have_css("#printFailedModal.show")
       expect(picker_value("print_failed_message_username")).to eq(last_session.user.username)
       expect(picker_value("printerNumberSelect")).to eq(last_session.printer.id.to_s)
+    end
+
+    it "leaves the user empty when the printer's last session is not in use" do
+      last_session.update!(in_use: false)
+      visit staff_printers_updates_printers_path
+      expect(page).to have_css("#print_failed_message_username.tomselected", visible: :all)
+      click_button "Notify failed"
+      expect(page).to have_css("#printFailedModal.show")
+      expect(picker_value("printerNumberSelect")).to eq(last_session.printer.id.to_s)
+      expect(picker_value("print_failed_message_username")).to eq("")
     end
 
     it "fills in the last user of the printer picked while no user is picked" do

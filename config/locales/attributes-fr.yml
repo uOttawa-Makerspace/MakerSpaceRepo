@@ -52,6 +52,7 @@ fr:
         user_type: Type d'utilisateur
       repository:
         title: Titre
+        description: Description
         password: Mot de passe
         photos: Photos
       key_certification:

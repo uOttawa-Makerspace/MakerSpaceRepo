@@ -22,7 +22,8 @@ export default class extends Controller {
   }
 
   // A Notify failed button: its row's user and printer, and empty notes. The
-  // button's data attributes are read as text.
+  // user is left empty when the printer has no session in use. The button's
+  // data attributes are read as text.
   fill(event) {
     const { username, printerNumber } = event.currentTarget.dataset;
     const { userTarget, printerTarget, notesTarget } = /** @type {any} */ (
@@ -30,9 +31,13 @@ export default class extends Controller {
     );
     const users = userTarget.tomselect;
     users.clearOptions();
-    users.addOption({ id: username, name: username });
-    users.setValue(username);
-    printerTarget.tomselect.setValue(printerNumber);
+    users.clear(true);
+    if (username) {
+      users.addOption({ id: username, name: username });
+      users.setValue(username);
+    }
+    // Silent, so picking the printer does not fill in its last user.
+    printerTarget.tomselect.setValue(printerNumber, true);
     notesTarget.value = "";
   }
 
