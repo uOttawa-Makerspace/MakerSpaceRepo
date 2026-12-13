@@ -93,13 +93,22 @@ module AxeAudit
   LOADING_MARKERS = "[aria-busy='true'], turbo-frame[busy], .turbo-progress-bar, .dataTables_processing, " \
                     ".spinner-border, #spinner_container"
 
-  # Waits (Capybara waiting, no sleeping) until the page has finished loading and
-  # no loading marker is visible, so the audit never sees a half-rendered page.
+  # Counts the CSS transitions and finite CSS animations still playing, such as
+  # a Bootstrap tab pane or modal fading in. Selenium already treats a pane at
+  # opacity 0.01 as visible, and axe blends that opacity into the text colour,
+  # so an audit during the fade reports contrast the user never sees. Endless
+  # animations (spinners) never finish; LOADING_MARKERS covers those.
+  RUNNING_ANIMATIONS = "(() => document.getAnimations().filter((a) => a.playState === 'running' && " \
+                       "Number.isFinite(a.effect?.getComputedTiming().endTime)).length)()"
+
+  # Waits (Capybara waiting, no sleeping) until the page has finished loading,
+  # no loading marker is visible and no transition is still playing, so the
+  # audit never sees a half-rendered or half-faded page. `wait_until` comes from
+  # JourneyHelpers, included in every system spec.
   def wait_for_page_settled
-    page.document.synchronize do
-      raise Capybara::ExpectationNotMet, "document still loading" unless page.evaluate_script("document.readyState") == "complete"
-    end
+    wait_until("document still loading") { page.evaluate_script("document.readyState") == "complete" }
     expect(page).to have_no_css(LOADING_MARKERS)
+    wait_until("transitions still playing") { page.evaluate_script(RUNNING_ANIMATIONS).zero? }
   end
 
   def audit_accessibility(label = nil, only: nil)
