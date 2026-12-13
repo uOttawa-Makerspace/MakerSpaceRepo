@@ -1348,6 +1348,15 @@ class User < ApplicationRecord
     training_reqs.all? { |treq| held.include?([treq.training_id, treq.level]) }
   end
 
+  # The certifications a dashboard row lists for this space: those for trainings given in the
+  # space, or in the CEED space all of them. Works on loaded certifications (see
+  # Space#with_signed_in_row_data), so a table reads them in a fixed number of queries.
+  def certifications_in(space)
+    return certifications if space.ceed?
+
+    certifications.select { |certification| certification.training.spaces.include?(space) }
+  end
+
   def has_training?(training_id, level)
     certifications.joins(:training).exists?(
       trainings: { id: training_id },

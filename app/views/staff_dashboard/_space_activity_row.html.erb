@@ -35,8 +35,7 @@
         </td>
 
         <td class="align-middle">
-            <% user.certifications.each do |certification| %>
-                <% next unless space.ceed? || certification.training.spaces.include?(space) %>
+            <% user.certifications_in(space).each do |certification| %>
                 <div class="cert-name" style="display:inline">
                     <div class="cert-holder" style="display:inline">
                         <%= certification.training.localized_name %>
