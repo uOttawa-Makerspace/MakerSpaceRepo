@@ -1453,7 +1453,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "GET /repositories/populate_users" do
+  describe "GET /repositories/populate_users",
+           mutant_expression: ["RepositoriesController*", "RepositoriesController#populate_users"] do
     # the search term is a token Faker names cannot produce
     let!(:zelda) { create(:user, :regular_user, name: "Zeldaxqzv Searchable") }
 
@@ -1500,6 +1501,16 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       content_login!(create(:user, :staff))
       get "/repositories/populate_users", params: { search: "crowd" }
       expect(JSON.parse(response.body)["users"].size).to eq(10)
+    end
+
+    it "answers a request without a search term as it answers an empty search" do
+      content_login!(stranger)
+      get "/repositories/populate_users", params: { search: "" }
+      empty_search = JSON.parse(response.body)["users"]
+      get "/repositories/populate_users"
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["users"]).to eq(empty_search)
+      expect(empty_search).to include({ "id" => zelda.id, "username" => zelda.username })
     end
   end
 end

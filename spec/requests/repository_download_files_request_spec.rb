@@ -10,7 +10,15 @@ require "rails_helper"
 # Repository#clear_zip_cache.
 RSpec.describe "Repository zip download",
                type: :request,
-               mutant_expression: ["RepositoriesController*", "RepositoriesController#download_files"] do
+               mutant_expression: [
+                 "RepositoriesController*",
+                 "RepositoriesController#download_files",
+                 "RepositoriesController#require_sign_in_to_download",
+                 "RepositoriesController#throttled_downloader?",
+                 "RepositoriesController#download_throttled",
+                 "RepositoriesController#zip_download_name",
+                 "RepositoriesController#send_zip",
+               ] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
