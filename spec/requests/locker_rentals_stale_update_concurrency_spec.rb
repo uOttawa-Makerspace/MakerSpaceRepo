@@ -103,6 +103,33 @@ RSpec.describe "LockerRentals update racing a payment webhook", type: :request,
     expect(rental.reload).to be_active
   end
 
+  it "refuses to renew a rental cancelled on another connection while the renewal waited for its lock" do
+    rental.update!(state: "active", owned_until: 2.days.ago)
+    log_in!
+    paused = Queue.new
+    resume = Queue.new
+    canceller = in_thread do
+      LockerRental.transaction do
+        LockerRental.find(rental.id).lock!.update!(state: :cancelled, cancelled_at: Time.current)
+        paused << true
+        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+      end
+    end
+    ThreadPause.await(paused)
+    releaser = race_thread do
+      deadline = Time.current + 10
+      Thread.pass until blocked_backends.positive? || Time.current > deadline
+      resume << true
+    end
+    patch renew_locker_rental_path(rental)
+    releaser.join
+    expect(canceller.value).not_to be_a(StandardError)
+
+    expect(response).to redirect_to(locker_rental_path(rental))
+    expect(flash[:alert]).to eq("This locker rental is not renewable.")
+    expect(rental.reload).to be_cancelled
+  end
+
   it "calls Shopify to remove the draft only after the cancellation committed: no transaction (no row lock) is open" do
     rental.update_columns(shopify_draft_order_id: "gid://shopify/DraftOrder/9")
     open_during_call = []

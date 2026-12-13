@@ -41,7 +41,8 @@ RSpec.describe "LockerRentals create paths", type: :request, mutant_expression: 
     allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new).and_raise("no Shopify call is expected on create")
   end
 
-  context "as staff", mutant_expression: "LockerRentalsController#create" do
+  context "as staff",
+          mutant_expression: ["LockerRentalsController#create", "LockerRentalsController#record_create_decision"] do
     before { log_in!(staff) }
 
     it "assigns active (free): decided by staff, ends this semester, mails the renter, says assigned, goes back" do
@@ -67,6 +68,11 @@ RSpec.describe "LockerRentals create paths", type: :request, mutant_expression: 
     it "lets indefinite clear a submitted date for a rental sent to checkout too" do
       create_rental(staff_fields(state: "await_payment", owned_until: "2027-01-10", indefinite: "1"))
       expect(LockerRental.order(:id).last).to have_attributes(state: "await_payment", owned_until: nil)
+    end
+
+    it "keeps the submitted date when the Indefinite box is left unticked" do
+      create_rental(staff_fields(state: "active", owned_until: "2027-01-10", indefinite: "0"))
+      expect(LockerRental.order(:id).last.owned_until.utc.iso8601(6)).to eq("2027-01-11T04:59:59.999999Z")
     end
 
     it "keeps a reviewing rental undecided: no decider, the submitted date untouched, staff are mailed" do
