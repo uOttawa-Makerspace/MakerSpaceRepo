@@ -48,6 +48,10 @@ RSpec.describe ShopifyDraftSweep, type: :model do
 
   def repeated_cursor_line = 'listing open drafts: the page cursor "abc" repeated, the listing is incomplete'
 
+  def missing_cursor_line
+    "listing open drafts: more pages follow but no page cursor was given, the listing is incomplete"
+  end
+
   def summary = reports.find { |error, _| error.is_a?(described_class::Unresolved) }
 
   describe "the listing" do
@@ -60,13 +64,37 @@ RSpec.describe ShopifyDraftSweep, type: :model do
       expect(listing_calls.last[:variables][:first]).to eq(7)
     end
 
-    it "ends at a page that says there is more but gives no cursor" do
+    it "reads every page up to the last one and reports nothing" do
+      shopify.draft_pages = [[node(gid(1))], [node(gid(2))]]
+      report = kind.run
+
+      expect(listing_calls.map { |c| c[:variables][:after] }).to eq([nil, "page-1"])
+      expect(report).to be_ok
+      expect(shopify.deleted_ids).to eq([gid(1), gid(2)])
+    end
+
+    it "names a page that says there is more but gives a blank cursor, and still reconciles what it read" do
       shopify.draft_pages = [[node(gid(1))]]
       shopify.fixed_cursor = ""
       report = kind.run
 
       expect(listing_calls.size).to eq(1)
-      expect(report).to be_ok
+      expect(report.unresolved).to eq([missing_cursor_line])
+      expect(report.unresolved_gids).to eq([])
+      expect(shopify.deleted_ids).to eq([gid(1)])
+    end
+
+    it "names a page that says there is more but has no cursor at all, and still reconciles what it read" do
+      shopify.draft_pages = [[node(gid(1))], [node(gid(2))]]
+      allow(Payments::ShopifyAdapter::DraftOrders).to receive(:payable_page).and_wrap_original do |original, **args|
+        original.call(**args).tap { |page| page["pageInfo"].delete("endCursor") }
+      end
+      report = kind.run
+
+      expect(listing_calls.size).to eq(1)
+      expect(report.unresolved).to eq([missing_cursor_line])
+      expect(summary.last[:context][:unresolved]).to eq([missing_cursor_line])
+      expect(report.unresolved_gids).to eq([])
       expect(shopify.deleted_ids).to eq([gid(1)])
     end
 
