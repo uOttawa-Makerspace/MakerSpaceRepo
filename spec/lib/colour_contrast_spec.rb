@@ -113,7 +113,9 @@ RSpec.describe "Theme colour contrast" do
   it "expands the main navbar from 1200px and shows some items as icons up to 1600px" do
     header = Rails.root.join("app/views/layouts/_header.html.erb").read
     expect(header).to include("navbar-expand-xl")
-    expect(compiled_css).to match(/@media \(width>=1200px\) and \(width<=1599\.98px\)\{\.navbar \.navbar-compact-label\{clip:\s*rect\(0, 0, 0, 0\)/)
+    expect(compiled_css).to match(
+      /@media \(width>=1200px\) and \(width<=1599\.98px\)\{\.navbar \.navbar-compact-label\{clip:\s*rect\(0, 0, 0, 0\)/
+    )
   end
 end
 

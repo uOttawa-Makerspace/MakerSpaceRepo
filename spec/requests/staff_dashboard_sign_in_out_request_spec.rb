@@ -416,7 +416,7 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)",
     before do
       User.update_all(space_id: nil)
       LabSession.delete_all
-      Space.find_each { |s| s.destroy! }
+      Space.find_each(&:destroy!)
     end
 
     it "shows the no space page and refuses the JSON dashboard with a 403" do

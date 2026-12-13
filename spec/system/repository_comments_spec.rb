@@ -58,7 +58,9 @@ RSpec.describe "Repository comments in the browser", type: :system, skip_bullet:
   end
 
   describe "the vote arrows" do
-    let!(:comment) { create(:comment, repository: repository, user: reader, username: reader.username, content: "Vote on me") }
+    let!(:comment) do
+      create(:comment, repository: repository, user: reader, username: reader.username, content: "Vote on me")
+    end
     let(:voter) { create(:user, :regular_user) }
 
     before do

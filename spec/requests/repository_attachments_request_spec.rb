@@ -11,11 +11,15 @@ RSpec.describe "Repository attachments on update", type: :request do
   let!(:repo) { create(:repository, owner: owner, title: "Laser Lamp", users: [owner]) }
 
   def named_png(name)
-    Rack::Test::UploadedFile.new(Rails.root.join("spec/support/assets/avatar.png"), "image/png", original_filename: name)
+    Rack::Test::UploadedFile.new(
+      Rails.root.join("spec/support/assets/avatar.png"), "image/png", original_filename: name
+    )
   end
 
   def named_pdf(name)
-    Rack::Test::UploadedFile.new(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf", original_filename: name)
+    Rack::Test::UploadedFile.new(
+      Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf", original_filename: name
+    )
   end
 
   def update_repo(attributes)
@@ -23,7 +27,7 @@ RSpec.describe "Repository attachments on update", type: :request do
   end
 
   def shown_photo_names
-    Nokogiri::HTML(response.body).css("#carousel-thumbnails img").map { |img| img["src"][/([^\/]+\.png)/, 1] }
+    Nokogiri::HTML(response.body).css("#carousel-thumbnails img").map { |img| img["src"][%r{([^/]+\.png)}, 1] }
   end
 
   before { content_login!(owner) }

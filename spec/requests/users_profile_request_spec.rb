@@ -408,7 +408,8 @@ RSpec.describe "Users profile (HTTP contract)",
 
     it "shows the profile's repository cards 18 to a page, newest first" do
       repos = Array.new(19) do |i|
-        create(:repository, owner: user, users: [user], title: format("Paged Repo %02d", i), created_at: (i + 1).minutes.ago)
+        create(:repository, owner: user, users: [user], title: format("Paged Repo %02d", i),
+                            created_at: (i + 1).minutes.ago)
       end
       card_titles = -> { Nokogiri::HTML(response.body).css(".card .fs-5").map { |t| t.text.strip } }
 

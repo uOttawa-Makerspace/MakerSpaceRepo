@@ -903,7 +903,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
 
     it "refuses an empty description with the form error and keeps what is stored" do
       content_login!(owner)
-      patch repository_path(owner.username, repo.slug), params: update_params.deep_merge(repository: { description: "" })
+      patch repository_path(owner.username, repo.slug),
+            params: update_params.deep_merge(repository: { description: "" })
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq("The project was not updated. Description Project description is required.")
       expect(repo.reload.title).to eq("Laser Lamp")
@@ -913,7 +914,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     it "asks an older repository without a description for one before an edit saves" do
       repo.update_column(:description, "")
       content_login!(owner)
-      patch repository_path(owner.username, repo.slug), params: { repository: { share_type: "public", title: "Renamed" } }
+      patch repository_path(owner.username, repo.slug),
+            params: { repository: { share_type: "public", title: "Renamed" } }
       expect(response).to have_http_status(:unprocessable_content)
       expect(repo.reload.title).to eq("Laser Lamp")
       patch repository_path(owner.username, repo.slug), params: update_params
@@ -1199,7 +1201,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       get repo_path
       forms = delete_forms(repo_path)
       expect(forms.size).to eq(1)
-      expect(forms.first.at_css("button")["data-confirmation-message-value"]).to eq('Delete the repository "Laser Lamp"?')
+      expect(forms.first.at_css("button")["data-confirmation-message-value"])
+        .to eq('Delete the repository "Laser Lamp"?')
       expect(delete_forms(admin_delete_action)).to be_empty
     end
 
@@ -1457,7 +1460,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       patch remove_member_repositories_path(owner.username, locale: "fr"),
             params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
       expect(flash[:alert]).to eq(
-        "Vous ne pouvez pas retirer la dernière personne de ce dépôt. Veuillez utiliser le bouton Supprimer de la page du dépôt si vous voulez supprimer ce dépôt."
+        "Vous ne pouvez pas retirer la dernière personne de ce dépôt. " \
+          "Veuillez utiliser le bouton Supprimer de la page du dépôt si vous voulez supprimer ce dépôt."
       )
       expect(repo.reload.users).to contain_exactly(owner)
     end
@@ -1467,7 +1471,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       patch remove_member_repositories_path(owner.username),
             params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
       expect(flash[:alert]).to eq(
-        "You cannot remove the last person in this repository. Please use the Delete button on the repository page if you want to delete this repository."
+        "You cannot remove the last person in this repository. " \
+          "Please use the Delete button on the repository page if you want to delete this repository."
       )
       repo.users << newbie
       patch remove_member_repositories_path(owner.username),
