@@ -43,7 +43,6 @@ en:
         full_time: Full time
         current_semester: Enrolled this semester
         checked_at: "checked %{date}"
-        edit_profile: Edit your profile
 
     # User#identity_readable. The student phrases take the identity name and the year of study,
     # and are pluralized on the year so French can say "1re année" (feminine) but "2e année".
@@ -106,7 +105,6 @@ fr:
         full_time: Temps plein
         current_semester: Inscrit ce trimestre
         checked_at: "vérifié le %{date}"
-        edit_profile: Modifier votre profil
 
     identity_readable:
       identities:
