@@ -288,7 +288,8 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "#record_payment (Shopify paid activation)" do
+  describe "#record_payment (Shopify paid activation)",
+           mutant_expression: ["LockerRental#record_payment", "LockerRental#activate_for_payment"] do
     def pay(rental, id: "5001", **opts)
       rental.record_payment(shopify_order_id: id, **opts)
     end
@@ -346,6 +347,22 @@ RSpec.describe LockerRental, type: :model do
       expect(rental.paid_at).to be_present
       expect(payment).to be_applied
       expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "keeps the end date an awaiting rental already has when its payment activates it" do
+      rental = create(:locker_rental, :await_payment, owned_until: Time.zone.local(2027, 4, 30).end_of_day)
+      travel_to(Time.zone.local(2026, 10, 20, 12)) { pay(rental) }
+
+      expect(rental.reload).to be_active
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2027-05-01T03:59:59.999999Z")
+    end
+
+    it "leaves the rental it could not activate as stored, also in memory" do
+      rental = create(:locker_rental, :reviewing)
+      pay(rental)
+
+      expect(rental).to have_attributes(state: "reviewing", owned_until: nil)
+      expect(rental).not_to be_changed
     end
 
     it "holds (not_activatable) instead of raising when the rental cannot be valid, e.g. no locker; nothing is mailed" do
@@ -614,7 +631,8 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "#locker_line_amount" do
+  describe "#locker_line_amount",
+           mutant_expression: ["LockerRental#locker_line_amount", "LockerRental#line_discount"] do
     let(:rental) { create(:locker_rental, :await_payment) }
     let(:title) { "TEST locker on #{Rails.env} environment." }
 
@@ -634,6 +652,20 @@ RSpec.describe LockerRental, type: :model do
       # an entry that is not a Hash, or has no amount, is malformed too (never silently counted as 0)
       ["5.00", nil, 5, [], {}, { "amount" => nil }, { "amount" => "" }, { "code" => "X" }].each do |bad|
         expect { rental.locker_line_amount([with_both.merge("discount_allocations" => [bad])]) }.to raise_error(ArgumentError), bad.inspect
+      end
+    end
+
+    it "uses the legacy total_discount when discount_allocations is not an array" do
+      line = { "title" => title, "price" => "20.00", "quantity" => 1, "total_discount" => "5.00",
+               "discount_allocations" => {} }
+      expect(rental.locker_line_amount([line])).to eq(BigDecimal("15.00"))
+    end
+
+    it "names a malformed discount allocation in the error: one that is not a Hash, or has no amount" do
+      [{ "code" => "X" }, [], { "amount" => "" }].each do |bad|
+        line = { "title" => title, "price" => "20.00", "quantity" => 1, "discount_allocations" => [bad] }
+        expect { rental.locker_line_amount([line]) }
+          .to raise_error(ArgumentError, "malformed discount allocation"), bad.inspect
       end
     end
 
@@ -1200,7 +1232,8 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "#owned_until= (a picked day)" do
+  describe "#owned_until= (a picked day)",
+           mutant_expression: ["LockerRental#owned_until=", "LockerRental#picked_day?"] do
     let(:rental) { build(:locker_rental) }
 
     def stored(value)
@@ -1234,6 +1267,10 @@ RSpec.describe LockerRental, type: :model do
 
     it "keeps a blank or missing date empty" do
       expect([stored(nil), stored("")]).to eq([nil, nil])
+    end
+
+    it "leaves no end date for a picked day the datetime cast cannot read" do
+      expect(stored("2026-13-01")).to be_nil
     end
 
     it "rolls an impossible day over as the datetime cast does, to the end of that later day" do
