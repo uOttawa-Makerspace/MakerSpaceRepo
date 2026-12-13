@@ -292,8 +292,10 @@ describe("sign in notification", () => {
   });
 });
 
+// The live updates replace each table whole, and the table's datatable
+// controller rebuilds it (controllers/datatable_controller.js).
 describe("live table updates", () => {
-  it("rebuilds the data tables around a stream render", async () => {
+  it("leaves stream renders to Turbo", async () => {
     document.body.innerHTML = '<table class="dataTable" id="t"></table>';
     tables.add($("t"));
     const original = vi.fn();
@@ -301,17 +303,7 @@ describe("live table updates", () => {
     event.detail = { render: original };
     document.dispatchEvent(event);
 
-    event.detail.render("stream");
-    expect(destroys).toEqual([$("t")]);
-    expect(original).toHaveBeenCalledWith("stream");
-  });
-
-  it("only destroys tables that are data tables", async () => {
-    document.body.innerHTML = '<table class="dataTable" id="t"></table>';
-    const event = new Event("turbo:before-stream-render");
-    event.detail = { render: vi.fn() };
-    document.dispatchEvent(event);
-    event.detail.render("stream");
+    expect(event.detail.render).toBe(original);
     expect(destroys).toEqual([]);
   });
 });
