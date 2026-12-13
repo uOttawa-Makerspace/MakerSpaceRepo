@@ -334,7 +334,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
 
       it "removes nothing for an id of another task's photo or one that does not exist" do
         other = named_photo("a.png", on: create(:volunteer_task))
-        missing = Photo.maximum(:id) + 1
+        missing = reserve_id(Photo)
         expect { patch volunteer_task_path(task), params: task_params.merge(deleteimages: "#{other.id},#{missing},") }
           .not_to change(Photo, :count)
         expect(other.reload.image).to be_attached

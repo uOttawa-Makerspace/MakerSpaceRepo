@@ -79,9 +79,9 @@ RSpec.describe "Exam question text by language",
   def question_written_out_of_id_order
     create(:question, level: "Beginner").tap do |q|
       Answer.create!(question: q, correct: true, description: "right", description_fr: "<div>juste</div>")
-      top = Answer.maximum(:id)
+      ids = reserve_ids(Answer, 3)
       [3, 2, 1].each do |n|
-        Answer.create!(id: top + n, question: q, correct: false, description: "wrong #{n}", description_fr: "<div>faux #{n}</div>")
+        Answer.create!(id: ids[n - 1], question: q, correct: false, description: "wrong #{n}", description_fr: "<div>faux #{n}</div>")
       end
     end
   end

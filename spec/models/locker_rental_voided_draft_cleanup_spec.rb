@@ -208,9 +208,9 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
 
   it "takes the lowest checkout id first, whatever order the rows were written in" do
     stub_const("#{described_class}::BATCH", 1)
-    base = PaymentCheckout.maximum(:id).to_i + 100
-    second = queued(gid(26), id: base + 1) # written first, with the higher id
-    first = queued(gid(25), id: base)
+    low, high = reserve_ids(PaymentCheckout, 2)
+    second = queued(gid(26), id: high) # written first, with the higher id
+    first = queued(gid(25), id: low)
     fake.missing_ids.push(gid(25), gid(26))
 
     described_class.run

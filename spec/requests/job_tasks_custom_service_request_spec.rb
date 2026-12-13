@@ -215,7 +215,7 @@ RSpec.describe "Job task custom service", type: :request,
     end
 
     it "refuses a group id that does not exist, in English and French" do
-      missing_id = JobServiceGroup.maximum(:id).to_i + 1000
+      missing_id = reserve_id(JobServiceGroup)
 
       expect { submit_custom_in(first_task, "Wood fill", missing_id) }.not_to change(JobService, :count)
       expect(response).to have_http_status(:redirect)

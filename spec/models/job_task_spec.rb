@@ -179,7 +179,7 @@ RSpec.describe JobTask, type: :model do
       task = JobTask.new(job_type: job_type)
       expect(task.custom_service_group?(group.id)).to be true
       expect(task.custom_service_group?(create(:job_service_group, job_type: create(:job_type)).id)).to be false
-      expect(task.custom_service_group?(JobServiceGroup.maximum(:id).to_i + 1)).to be false
+      expect(task.custom_service_group?(reserve_id(JobServiceGroup))).to be false
     end
 
     it "is false for a task with no job type" do
