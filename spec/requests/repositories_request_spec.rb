@@ -260,7 +260,12 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "password entry as a guest" do
+  describe "password entry as a guest",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#password_entry",
+             "RepositoriesController#pass_authenticate",
+           ] do
     let!(:secret) { create(:repository, :private, owner: owner, title: "Secret", users: [owner]) }
 
     before { secret.update_columns(password: BCrypt::Password.create("open-sesame")) }
@@ -296,7 +301,12 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "password entry / authentication" do
+  describe "password entry / authentication",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#password_entry",
+             "RepositoriesController#pass_authenticate",
+           ] do
     let!(:secret) do
       create(:repository, :private, owner: owner, title: "Secret", users: [owner])
     end
@@ -1191,7 +1201,14 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "member management (link_to_pp / add_member / remove_member / transfer_owner)" do
+  describe "member management (link_to_pp / add_member / remove_member / transfer_owner)",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#link_to_pp",
+             "RepositoriesController#add_member",
+             "RepositoriesController#remove_member",
+             "RepositoriesController#transfer_owner",
+           ] do
     let(:newbie) { create(:user, :regular_user) }
 
     it "all require sign in" do

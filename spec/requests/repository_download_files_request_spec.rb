@@ -8,7 +8,9 @@ require "rails_helper"
 # tmp/repository_zips/makerepo_<id>.zip and re-used while newer than
 # repository.updated_at; the controller actions that update or destroy a repository call
 # Repository#clear_zip_cache.
-RSpec.describe "Repository zip download", type: :request, mutant_expression: "RepositoriesController*" do
+RSpec.describe "Repository zip download",
+               type: :request,
+               mutant_expression: ["RepositoriesController*", "RepositoriesController#download_files"] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -129,6 +131,7 @@ RSpec.describe "Repository zip download", type: :request, mutant_expression: "Re
     download
     expect(response).to redirect_to(repository_path(owner.username, repo.slug))
     expect(flash[:alert]).to eq("None of the files for this repository could be found in storage.")
+    expect(response.headers["Content-Disposition"]).to be_nil
     expect(File.exist?(repo.zip_path)).to be(false)
   end
 
