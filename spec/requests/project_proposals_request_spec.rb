@@ -1430,7 +1430,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       content_login!(owner)
       post create_revision_project_proposals_path, params: { old_project_proposal_id: approved.id }
       rev = ProjectProposal.find_by(linked_project_proposal_id: approved.id)
-      expect(rev.attributes.values_at("season", "year", "approved")).to eq([nil, nil, nil])
+      expect(rev.attributes.values_at("season", "year", "approved", "admin_id")).to eq([nil, nil, nil, nil])
     end
 
     it "redirects back with an alert for a missing or unknown id" do
@@ -1622,6 +1622,302 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(response.body).to include("Approved One")
       get project_proposals_path
       expect(response).to have_http_status(:ok)
+    end
+  end
+
+  # Rows of one listing table (the member, assigned and completed pages), by title, top to bottom.
+  def listed_titles(scope = "")
+    table = Nokogiri::HTML(response.body).at_css("#{scope} table")
+    return [] unless table
+
+    title = table.css("thead th").map { |th| th.text.squish }.index("Title")
+    table.css("tbody tr").map { |row| row.css("td")[title].text.squish }
+  end
+
+  # Sixteen proposals, one more than a list page holds, created an hour apart, oldest first.
+  def sixteen_proposals(prefix, **attributes)
+    Array.new(16) do |i|
+      create(:project_proposal, title: numbered(prefix, i), created_at: (16 - i).hours.ago, **attributes)
+    end
+  end
+
+  def numbered(prefix, index) = format("%<prefix>s %<index>02d", prefix:, index:)
+
+  def newest_fifteen(prefix) = 15.downto(1).map { |i| numbered(prefix, i) }
+
+  # These lists are viewed by an admin: a member's rows each read their proposer (an N+1 query), so
+  # Bullet would refuse a member's view of a list with several rows.
+  describe "GET user_projects: what each list holds",
+    mutant_expression: "ProjectProposalsController#user_projects" do
+    let(:member) { create(:user, :admin) }
+
+    it "lists in the joined section only the proposals the viewer joined" do
+      mine = create(:project_proposal, :approved, user: other, title: "Joined By Me")
+      theirs = create(:project_proposal, :approved, user: member, title: "Joined By Other")
+      ProjectJoin.create!(project_proposal_id: mine.id, user_id: member.id)
+      ProjectJoin.create!(project_proposal_id: theirs.id, user_id: other.id)
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(listed_titles("#proposals_joined")).to eq(["Joined By Me"])
+      expect(listed_titles("#proposals_pending")).to eq([])
+      expect(listed_titles("#proposals_accepted")).to eq(["Joined By Other"])
+    end
+
+    it "shows fifteen proposals per list, newest first, and pages each list by its own parameter" do
+      sixteen_proposals("Joined", approved: 1, user: other).each do |proposal|
+        ProjectJoin.create!(project_proposal_id: proposal.id, user_id: member.id)
+      end
+      sixteen_proposals("Waiting", user: member)
+      sixteen_proposals("Accepted", approved: 1, user: member)
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+      expect(listed_titles("#proposals_joined")).to eq(newest_fifteen("Joined"))
+      expect(listed_titles("#proposals_pending")).to eq(newest_fifteen("Waiting"))
+      expect(listed_titles("#proposals_accepted")).to eq(newest_fifteen("Accepted"))
+
+      get user_projects_project_proposals_path, params: { page_joined: 2 }
+      expect(listed_titles("#proposals_joined")).to eq(["Joined 00"])
+      expect(listed_titles("#proposals_pending")).to eq(newest_fifteen("Waiting"))
+
+      get user_projects_project_proposals_path, params: { page_pending: 2 }
+      expect(listed_titles("#proposals_pending")).to eq(["Waiting 00"])
+      expect(listed_titles("#proposals_accepted")).to eq(newest_fifteen("Accepted"))
+
+      get user_projects_project_proposals_path, params: { page_approved: 2 }
+      expect(listed_titles("#proposals_accepted")).to eq(["Accepted 00"])
+      expect(listed_titles("#proposals_joined")).to eq(newest_fifteen("Joined"))
+    end
+  end
+
+  describe "GET projects_assigned: what the list holds",
+    mutant_expression: "ProjectProposalsController#projects_assigned" do
+    before { content_sign_in_as(:admin) }
+
+    it "lists approved, joined proposals once each, fifteen per page, newest first" do
+      assigned = sixteen_proposals("Assigned", approved: 1, user: other)
+      assigned.each { |proposal| ProjectJoin.create!(project_proposal_id: proposal.id, user_id: other.id) }
+      ProjectJoin.create!(project_proposal_id: assigned.last.id, user_id: owner.id)
+      ProjectJoin.create!(project_proposal_id: pending.id, user_id: other.id)
+
+      get projects_assigned_project_proposals_path
+      expect(listed_titles).to eq(newest_fifteen("Assigned"))
+
+      get projects_assigned_project_proposals_path, params: { page: 2 }
+      expect(listed_titles).to eq(["Assigned 00"])
+    end
+  end
+
+  describe "GET projects_completed: what the list holds",
+    mutant_expression: "ProjectProposalsController#projects_completed" do
+    before { content_sign_in_as(:admin) }
+
+    it "lists approved proposals with a repository once each, fifteen per page, newest first" do
+      completed = sixteen_proposals("Completed", approved: 1, user: other)
+      completed.each { |proposal| create(:repository, owner: other, project_proposal_id: proposal.id) }
+      create(:repository, owner: other, project_proposal_id: completed.last.id)
+      create(:repository, owner: owner, project_proposal_id: pending.id)
+
+      get projects_completed_project_proposals_path
+      expect(listed_titles).to eq(newest_fifteen("Completed"))
+
+      get projects_completed_project_proposals_path, params: { page: 2 }
+      expect(listed_titles).to eq(["Completed 00"])
+    end
+  end
+
+  describe "GET index: order, pages and filters", mutant_expression: "ProjectProposalsController#index" do
+    def listed_rows = Nokogiri::HTML(response.body).css("li > article")
+
+    it "lists the newest proposals first" do
+      create(:project_proposal, :approved, title: "Older Idea", created_at: 2.days.ago)
+      create(:project_proposal, :approved, title: "Newer Idea", created_at: 1.day.ago)
+      get project_proposals_path
+      expect(response.body.index("Newer Idea")).to be < response.body.index("Older Idea")
+    end
+
+    it "shows twenty proposals a page" do
+      create_list(:project_proposal, 21, :approved)
+      get project_proposals_path
+      expect(listed_rows.size).to eq(20)
+      get project_proposals_path, params: { page: 2 }
+      expect(listed_rows.size).to eq(2)
+    end
+
+    it "shows an admin only the proposals of the semester asked for" do
+      approved.update!(season: "fall", year: 2024)
+      content_sign_in_as(:admin)
+      get project_proposals_path, params: { semester: "fall_2024" }
+      expect(response.body).to include("Approved One")
+      expect(response.body).not_to include("Pending One", "Declined One")
+    end
+
+    it "ignores a semester whose year is not a number" do
+      get project_proposals_path, params: { semester: "fall_abc" }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Approved One")
+    end
+
+    it "answers a script request for the list" do
+      get project_proposals_path, xhr: true, headers: { "Accept" => "text/javascript" }
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("text/javascript")
+    end
+  end
+
+  describe "GET show: linked repositories and proposals", mutant_expression: "ProjectProposalsController#show" do
+    it "orders the linked repositories newest first, or by likes when asked" do
+      linked = { owner: owner, project_proposal_id: approved.id }
+      create(:repository, title: "Liked Repo", like: 5, created_at: 2.days.ago, **linked)
+      create(:repository, title: "Recent Repo", like: 1, created_at: 1.day.ago, **linked)
+      get project_proposal_path(approved)
+      expect(response.body.index("Recent Repo")).to be < response.body.index("Liked Repo")
+      get project_proposal_path(approved, sort: "most_likes")
+      expect(response.body.index("Liked Repo")).to be < response.body.index("Recent Repo")
+    end
+
+    it "shows nine linked repositories a page" do
+      10.times do |i|
+        create(:repository, owner: owner, title: format("Bulk Repo %02d", i), created_at: (10 - i).hours.ago,
+                            project_proposal_id: approved.id)
+      end
+      get project_proposal_path(approved)
+      expect(response.body).to include("Bulk Repo 01", "Bulk Repo 09")
+      expect(response.body).not_to include("Bulk Repo 00")
+      get project_proposal_path(approved, page: 2)
+      expect(response.body).to include("Bulk Repo 00")
+      expect(response.body).not_to include("Bulk Repo 01")
+    end
+
+    it "links a revision to the proposal it revises, and the original to none" do
+      revision = create(:project_proposal, :approved, linked_project_proposal: approved, title: "Approved Revised")
+      get project_proposal_path(revision)
+      link = Nokogiri::HTML(response.body).at_css("a:contains('Check out the linked proposition')")
+      expect(link["href"]).to eq(project_proposal_path(approved))
+      get project_proposal_path(approved)
+      expect(response.body).not_to include("Check out the linked proposition")
+    end
+  end
+
+  describe "join / unjoin: answers and missing ids",
+    mutant_expression: [
+      "ProjectProposalsController#join_project_proposal",
+      "ProjectProposalsController#unjoin_project_proposal",
+    ] do
+    it "stores the join on the proposal named, says so and returns to it; a second join only alerts" do
+      content_login!(other)
+      post join_project_proposal_project_proposals_path, params: { project_proposal_id: approved.id }
+      expect(response).to redirect_to(project_proposal_path(approved))
+      expect(flash[:notice]).to eq("You joined this project.")
+      expect(ProjectJoin.where(user_id: other.id).pluck(:project_proposal_id)).to eq([approved.id])
+      follow_redirect!
+
+      post join_project_proposal_project_proposals_path, params: { project_proposal_id: approved.id }
+      expect(response).to redirect_to(project_proposal_path(approved))
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to eq("You already joined this project.")
+    end
+
+    it "returns to the proposal after leaving it, and after refusing to remove someone else's join" do
+      join = ProjectJoin.create!(project_proposal_id: approved.id, user_id: owner.id)
+      unjoin = { project_proposal_id: approved.id, project_join_id: join.id }
+      content_login!(other)
+      delete unjoin_project_proposal_project_proposals_path, params: unjoin
+      expect(response).to redirect_to(project_proposal_path(approved))
+      content_login!(owner)
+      delete unjoin_project_proposal_project_proposals_path, params: unjoin
+      expect(response).to redirect_to(project_proposal_path(approved))
+    end
+
+    it "404s when the proposal or the join is not named" do
+      join = ProjectJoin.create!(project_proposal_id: approved.id, user_id: owner.id)
+      content_login!(owner)
+      post join_project_proposal_project_proposals_path
+      expect(response).to have_http_status(:not_found)
+      delete unjoin_project_proposal_project_proposals_path, params: { project_join_id: join.id }
+      expect(response).to have_http_status(:not_found)
+      delete unjoin_project_proposal_project_proposals_path, params: { project_proposal_id: approved.id }
+      expect(response).to have_http_status(:not_found)
+      expect(ProjectJoin.exists?(join.id)).to be(true)
+    end
+  end
+
+  describe "POST approve / decline: the proposal named",
+    mutant_expression: ["ProjectProposalsController#approve", "ProjectProposalsController#decline"] do
+    it "declines only the proposal named, records the admin who declined it and returns to the list" do
+      admin = content_sign_in_as(:admin)
+      reviewer = approved.admin_id
+      post decline_project_proposals_path, params: { id: pending.id }
+      expect(response).to redirect_to(project_proposals_url)
+      expect(pending.reload).to have_attributes(approved: "not_approved", admin_id: admin.id)
+      expect(approved.reload).to have_attributes(approved: "approved", admin_id: reviewer)
+    end
+
+    it "404s when no proposal is named" do
+      content_sign_in_as(:admin)
+      post approve_project_proposals_path
+      expect(response).to have_http_status(:not_found)
+      post decline_project_proposals_path
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe "POST create_revision: a copy that cannot be stored",
+    mutant_expression: "ProjectProposalsController#create_revision" do
+    it "stores no revision and returns to the original with the reasons" do
+      # a legacy row stored before the name was required
+      pending.update_columns(username: "") # rubocop:disable Rails/SkipsModelValidations
+      content_login!(owner)
+      expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: pending.id } }
+        .not_to change(ProjectProposal, :count)
+      expect(response).to redirect_to(project_proposal_path(pending))
+      expect(flash[:alert])
+        .to eq("The revision was not created. Username Veuillez entrer votre nom / Please enter your name.")
+    end
+  end
+
+  describe "refused creates and edits: files named by signed id",
+    mutant_expression: ["ProjectProposalsController#create", "ProjectProposalsController#update"] do
+    it "shows the form again when a guest fails the captcha with a file named by an unknown signed id" do
+      allow(TurnstileHelper).to receive(:verification_enabled?).and_return(true)
+      stub_request(:post, TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT)
+        .to_return(status: 200, body: { success: false }.to_json)
+      post project_proposals_path, params: proposal_params(project_files: ["not-a-signed-id"])
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include('value="New Idea"', "Captcha error, please try again")
+    end
+
+    it "shows the form again when an edit with a file named by an unknown signed id has an unreadable photo" do
+      content_login!(owner)
+      junk = content_named_upload("x.png", content: "junk", type: "image/png")
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Typed Title", project_files: ["not-a-signed-id"] }, images: [junk] }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include('value="Typed Title"')
+      expect(pending.reload.title).to eq("Pending One")
+    end
+
+    it "reads a photo named by the signed id of another proposal's photo, and refuses it when it is not an image" do
+      junk = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("junk"), filename: "x.png",
+                                                    content_type: "image/png")
+      ActiveStorage::Attachment.create!(name: "photos", record: declined, blob: junk)
+      content_login!(owner)
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed", photos: ["", junk.signed_id] } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(pending.reload.title).to eq("Pending One")
+      expect(pending.photos).not_to be_attached
+    end
+
+    it "names at most three of the reasons the model gives for refusing files" do
+      allow_any_instance_of(ProjectProposal).to receive(:sniffed_upload_problems).and_return([])
+      content_login!(owner)
+      files = Array.new(4) { |i| content_named_upload("run#{i}.exe", type: "application/x-msdownload") }
+      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, files: files }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert].scan("has a file type that is not allowed").size).to eq(3)
     end
   end
 end

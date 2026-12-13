@@ -37,7 +37,8 @@ RSpec.describe "Project proposal lists: categories", type: :request, mutant_expr
     count_queries { get path }
   end
 
-  it "shows a member's pending and approved proposals with their categories in the order they were added" do
+  it "shows a member's pending and approved proposals with their categories in the order they were added",
+     mutant_expression: "ProjectProposalsController#user_projects" do
     content_login!(member)
     pending = proposals!(1)
     approved = proposals!(1, :approved)
@@ -48,7 +49,8 @@ RSpec.describe "Project proposal lists: categories", type: :request, mutant_expr
     expect(listed).to eq([pending.map { |p| row(p) }, approved.map { |p| row(p) }])
   end
 
-  it "shows an admin the assigned proposals with their categories" do
+  it "shows an admin the assigned proposals with their categories",
+     mutant_expression: "ProjectProposalsController#projects_assigned" do
     content_sign_in_as(:admin)
     assigned = proposals!(2, :joined, user: create(:user, :regular_user))
 
@@ -57,7 +59,8 @@ RSpec.describe "Project proposal lists: categories", type: :request, mutant_expr
     expect(listed).to eq([assigned.reverse.map { |p| row(p) }])
   end
 
-  it "runs the same number of queries for two proposals in each of the member's lists as for five" do
+  it "runs the same number of queries for two proposals in each of the member's lists as for five",
+     mutant_expression: "ProjectProposalsController#user_projects" do
     content_login!(member)
     proposals!(2)
     proposals!(2, :approved)
@@ -70,12 +73,44 @@ RSpec.describe "Project proposal lists: categories", type: :request, mutant_expr
     expect(five).to eq(two)
   end
 
-  it "runs the same number of queries for two completed proposals as for five, for an admin" do
+  it "runs the same number of queries for two completed proposals as for five, for an admin",
+     mutant_expression: "ProjectProposalsController#projects_completed" do
     content_sign_in_as(:admin)
     proposals!(2, :completed, user: create(:user, :regular_user))
     two = queries_for(projects_completed_project_proposals_path)
     proposals!(3, :completed, user: create(:user, :regular_user))
     five = queries_for(projects_completed_project_proposals_path)
+
+    expect(listed.map(&:size)).to eq([5])
+    expect(five).to eq(two)
+  end
+
+  # An admin's rows also show the proposer and the reviewer, so the joined list is counted for an admin: a
+  # member's row reads its proposer one query at a time.
+  it "runs the same number of queries for two proposals in each of an admin's own lists as for five",
+     mutant_expression: "ProjectProposalsController#user_projects" do
+    admin = content_sign_in_as(:admin)
+    join = ->(proposals) { proposals.each { |p| ProjectJoin.create!(project_proposal_id: p.id, user_id: admin.id) } }
+    join.call(proposals!(2, :approved, user: member))
+    proposals!(2, user: admin)
+    proposals!(2, :approved, user: admin)
+    two = queries_for(user_projects_project_proposals_path)
+    join.call(proposals!(3, :approved, user: member))
+    proposals!(3, user: admin)
+    proposals!(3, :approved, user: admin)
+    five = queries_for(user_projects_project_proposals_path)
+
+    expect(listed.map(&:size)).to eq([5, 5, 5])
+    expect(five).to eq(two)
+  end
+
+  it "runs the same number of queries for two assigned proposals as for five, for an admin",
+     mutant_expression: "ProjectProposalsController#projects_assigned" do
+    content_sign_in_as(:admin)
+    proposals!(2, :joined, user: create(:user, :regular_user))
+    two = queries_for(projects_assigned_project_proposals_path)
+    proposals!(3, :joined, user: create(:user, :regular_user))
+    five = queries_for(projects_assigned_project_proposals_path)
 
     expect(listed.map(&:size)).to eq([5])
     expect(five).to eq(two)
