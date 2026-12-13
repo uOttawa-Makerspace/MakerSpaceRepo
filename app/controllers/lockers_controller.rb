@@ -133,12 +133,9 @@ class LockersController < AdminAreaController
     # Locker sizes stored in DB
     @locker_sizes = LockerSize.all
     # Locker sizes received from makerstore
-    @locker_product_info = LockerOption.locker_product_info
+    @locker_product = LockerOption.locker_product
 
     @local_lookup = @locker_sizes.index_by(&:shopify_gid)
-
-    variants = (@locker_product_info.is_a?(Hash) && @locker_product_info[:variants]) || {}
-    @makerstore_lookup = variants.transform_keys { |gid| gid }
   end
 
   # Delete button: a locker with any rental history is refused, one by one, and reported; the others
@@ -184,8 +181,7 @@ class LockersController < AdminAreaController
 
   def locker_queries
     @locker_sizes = LockerSize.all
-    @locker_product_link = LockerOption.locker_product_link
-    @locker_product_info = LockerOption.locker_product_info || {}
+    @locker_product = LockerOption.locker_product
   end
 
   def locker_range_create_params
