@@ -25,12 +25,10 @@
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
     }
     .brand-border {
-      border-bottom: 3px solid #8f001a; /* uOttawa Garnet */
       padding-bottom: 20px;
       margin-bottom: 28px;
     }
     .institution-name {
-      color: #8f001a;
       font-weight: 800;
       font-size: 1.55rem;
       letter-spacing: 0.5px;
@@ -112,13 +110,14 @@
   <!-- Header -->
   <div class="brand-border d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-3">
     <div>
+      <%= vite_image_tag 'images/ceed.png', alt: t('volunteer_area.transcript.logo_alt'), height: 44, class: 'mb-2 d-block' %>
       <div class="institution-name"><%= t('volunteer_area.transcript.institution') %></div>
       <div class="document-title"><%= t('volunteer_area.transcript.document_title') %></div>
     </div>
     <div class="text-sm-end text-body-secondary small">
       <div><strong><%= t('volunteer_area.transcript.date_issued') %></strong> <%= l(Date.current, format: t('volunteer_area.transcript.date_format')) %></div>
       <div><strong><%= t('volunteer_area.transcript.handle') %></strong> @<%= @volunteer.username %></div>
-      <div><strong><%= t('volunteer_area.transcript.status') %></strong> <span class="badge bg-success-subtle text-success border border-success-subtle"><%= t('volunteer_area.transcript.verified_member') %></span></div>
+      <div><strong><%= t('volunteer_area.transcript.status') %></strong> <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><%= t('volunteer_area.transcript.verified_member') %></span></div>
     </div>
   </div>
 
@@ -153,7 +152,7 @@
         <div class="col-6">
           <div class="kpi-box">
             <div class="text-secondary small text-uppercase fw-semibold mb-1" style="font-size: 0.72rem;"><%= t('volunteer_area.transcript.verified_hours') %></div>
-            <div class="fs-3 fw-bold text-success"><%= @total_hours %></div>
+            <div class="fs-3 fw-bold text-primary"><%= @total_hours %></div>
             <div class="text-muted small"><%= t('volunteer_area.transcript.hours_logged') %></div>
           </div>
         </div>
@@ -207,7 +206,7 @@
                 <td class="py-2 text-center fw-semibold text-warning-emphasis">
                   <%= t('volunteer_area.transcript.cc_value', count: vt.cc) %>
                 </td>
-                <td class="pe-3 py-2 text-end fw-bold text-success">
+                <td class="pe-3 py-2 text-end fw-bold text-primary">
                   <%= t('volunteer_area.transcript.hours_value', count: vt.hours) %>
                 </td>
               </tr>
@@ -216,7 +215,7 @@
           <tfoot>
             <tr class="table-light fw-bold">
               <td colspan="4" class="text-end text-uppercase py-2"><%= t('volunteer_area.transcript.total_row') %></td>
-              <td class="pe-3 text-end text-success py-2 fs-6"><%= t('volunteer_area.transcript.hours_value', count: @total_hours) %></td>
+              <td class="pe-3 text-end text-primary py-2 fs-6"><%= t('volunteer_area.transcript.hours_value', count: @total_hours) %></td>
             </tr>
           </tfoot>
         </table>
