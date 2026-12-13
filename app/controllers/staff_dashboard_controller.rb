@@ -18,7 +18,6 @@ class StaffDashboardController < StaffAreaController
         )
         @signed_out_users = @space.recently_signed_out_users_with_history
         load_table_context
-        @table_column_count = 0
       end
       format.json do
         signed_in_user_ids = @space.signed_in_users.map(&:id)
@@ -68,26 +67,16 @@ class StaffDashboardController < StaffAreaController
     signed_in_users = @space.signed_in_users
     return head :not_modified if params[:token] == signed_in_users.map(&:id).join(",")
 
-    load_table_context
-    @all_user_memberships = Membership.where(user_id: signed_in_users.map(&:id)).active.pluck(:user_id)
-    @all_sign_out_memberships = Membership.where(user_id: @space.recently_signed_out_users.pluck(:id)).active.pluck(:user_id)
     render json: latest_sign_in_details(signed_in_users).merge(
              signed_out:
                render_to_string(
                  partial: "staff_dashboard/signed_out_table",
-                 locals: {
-                   space: @space,
-                   all_user_memberships: @all_sign_out_memberships
-                 },
                  formats: [:html]
                ),
              signed_in:
                render_to_string(
                  partial: "staff_dashboard/signed_in_table",
-                 locals: {
-                   space: @space,
-                   all_user_memberships: @all_user_memberships
-                 },
+                 locals: { space: @space },
                  formats: [:html]
                )
            )
@@ -436,7 +425,7 @@ class StaffDashboardController < StaffAreaController
       certification: Certification.select("certifications.id, certifications.user_id, trainings.name_en")
         .joins(:training).where(user_id: latest.id).group_by(&:user_id).to_a,
       has_membership: latest.has_active_membership?,
-      expiration_date: latest.memberships.active.order(end_date: :desc).first&.end_date&.to_date || "",
+      expiration_date: latest.memberships.active.first&.end_date&.to_date || "",
       is_student: latest.student?,
       signed_sheet: WalkInSafetySheet.exists?(user_id: latest.id)
     }
