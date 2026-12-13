@@ -19,10 +19,18 @@ RSpec.describe "Staff dashboard certifications column",
   let(:visitor) { create(:user, :regular_user) }
   let(:neighbour) { create(:user, :regular_user) }
   let(:stranger) { create(:user, :regular_user) }
+  let(:projector) { create(:user, :regular_user) }
 
   def certify(user, training, space)
     session = create(:training_session, training: training, space: space)
     create(:certification, user: user, training_session: session, training: training)
+  end
+
+  # Earned through a proficient project: there is no training session.
+  def certify_by_project(user, training)
+    certification = create(:certification, user: user, training_session: nil, training: nil)
+    project = create(:proficient_project, training: training)
+    create(:proficient_project_session, user: create(:user, :admin), certification: certification, proficient_project: project)
   end
 
   def cert_names(html, user)
@@ -43,6 +51,8 @@ RSpec.describe "Staff dashboard certifications column",
       sign_in_session(user, space)
       certify(user, here_training, space)
       certify(user, there_training, elsewhere)
+      certify_by_project(user, here_training)
+      certify_by_project(user, there_training)
     end
 
     before do
@@ -58,6 +68,10 @@ RSpec.describe "Staff dashboard certifications column",
       # holds a certification only for a training given elsewhere
       sign_in_session(stranger, space)
       certify(stranger, there_training, elsewhere)
+      # holds a project certification for a training given here and one for a training given elsewhere
+      sign_in_session(projector, space)
+      certify_by_project(projector, here_training)
+      certify_by_project(projector, there_training)
     end
 
     it "renders them on the dashboard page" do
@@ -108,6 +122,7 @@ RSpec.describe "Staff dashboard certifications column",
         expect(cert_names(html, user)).to contain_exactly("Laser Cutting Here", "Soldering Here And There")
       end
       expect(cert_names(html, stranger)).to be_empty
+      expect(cert_names(html, projector)).to contain_exactly("Laser Cutting Here")
     end
 
     it_behaves_like "the signed-in rows of every response"
@@ -121,30 +136,9 @@ RSpec.describe "Staff dashboard certifications column",
         expect(cert_names(html, user)).to contain_exactly("Laser Cutting Here", "Soldering Here And There", "Welding Only There")
       end
       expect(cert_names(html, stranger)).to contain_exactly("Welding Only There")
+      expect(cert_names(html, projector)).to contain_exactly("Laser Cutting Here", "Welding Only There")
     end
 
     it_behaves_like "the signed-in rows of every response"
-
-    # A certification earned through a proficient project has no training session.
-    describe "a certification earned through a proficient project" do
-      let(:project) { create(:proficient_project, training: there_training) }
-
-      before do
-        sign_in_as(:staff, space: space)
-        sign_in_session(visitor, space)
-        certification = create(:certification, user: visitor, training_session: nil, training: nil)
-        create(:proficient_project_session, user: create(:user, :admin), certification: certification, proficient_project: project)
-      end
-
-      it "is listed on the page, in the refresh_tables JSON and in the live table broadcast" do
-        get staff_dashboard_index_path
-        expect(cert_names(response.body, visitor)).to eq(["Welding Only There"])
-        get "/staff_dashboard/refresh_tables"
-        expect(cert_names(json["signed_in"], visitor)).to eq(["Welding Only There"])
-        expect { StaffDashboardChannel.broadcast_table_updates(space.id) }
-          .to have_broadcasted_to(StaffDashboardChannel.table_stream(space.id, :en)).from_channel(Turbo::StreamsChannel)
-          .with { |html| expect(cert_names(html, visitor)).to eq(["Welding Only There"]) }
-      end
-    end
   end
 end

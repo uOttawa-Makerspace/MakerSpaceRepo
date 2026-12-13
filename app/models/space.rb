@@ -102,20 +102,34 @@ class Space < ApplicationRecord
   # number of queries: their visits, their certifications with each training and, outside the CEED
   # space, the spaces that training is given in (which decide whether a certification is listed),
   # the trainer of each listed certification, and, in a space that asks for a walk-in safety
-  # sheet, their sheets. Returns the list.
+  # sheet, their sheets. A certification earned through a proficient project reaches its training
+  # through that project. Returns the list.
   def with_signed_in_row_data(users)
     users = users.to_a
-    associations = [:lab_sessions, { certifications: { training_session: ceed? ? :training : { training: :spaces } } }]
+    associations = [:lab_sessions, { certifications: { training_session: row_training_associations } }]
     associations << :walk_in_safety_sheets if needs_walk_in_safety_sheet?
-    ActiveRecord::Associations::Preloader.new(records: users, associations: associations).call
-    listed = users.flat_map { |user| user.certifications_in(self) }
-    ActiveRecord::Associations::Preloader.new(records: listed.filter_map(&:training_session), associations: :user).call
+    preload_row_data(users, associations)
+    project_certifications = users.flat_map(&:certifications).select { |certification| certification.training_session.nil? }
+    preload_row_data(project_certifications, proficient_project_session: { proficient_project: row_training_associations })
+    listed = users.flat_map { |user| user.certifications_in(self) }.partition { |certification| certification.training_session }
+    preload_row_data(listed.first, training_session: :user)
+    preload_row_data(listed.last, proficient_project_session: :user)
     users
   end
 
+  def row_training_associations
+    ceed? ? :training : { training: :spaces }
+  end
+  private :row_training_associations
+
+  def preload_row_data(records, associations)
+    ActiveRecord::Associations::Preloader.new(records: records, associations: associations).call
+  end
+  private :preload_row_data
+
   # Loads what the signed-out dashboard rows read: each user's visits.
   def with_visit_history(users)
-    ActiveRecord::Associations::Preloader.new(records: users, associations: [:lab_sessions]).call
+    preload_row_data(users, [:lab_sessions])
     users
   end
   private :with_visit_history
