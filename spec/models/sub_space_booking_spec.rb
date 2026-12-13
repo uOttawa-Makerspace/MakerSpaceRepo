@@ -290,6 +290,16 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
         expect(booking.reload).to have_attributes(approved_by_id: admin.id, approved_at: BookingClock::NOW)
       end
 
+      it "decline clears an earlier approval stamp" do
+        admin = create(:user, :admin)
+        booking = create(:sub_space_booking, approved_by_id: admin.id, approved_at: BookingClock::NOW)
+
+        booking.decline_if_pending!
+
+        expect(booking.reload).to have_attributes(approved_by_id: nil, approved_at: nil)
+        expect(booking).to be_declined
+      end
+
       it "decline returns false the second time and changes nothing" do
         booking = create(:sub_space_booking)
         expect(booking.decline_if_pending!).to be(true)
