@@ -44,6 +44,13 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
           .to contain_exactly(edit_admin_skill_path(skill), edit_admin_skill_path(Skill.find_by!(name: "Welding")))
       end
 
+      it "has a form that sends the new name as skill[name] to create" do
+        perform
+
+        form = Nokogiri::HTML(response.body).at_css("form[action='#{admin_skills_path}']")
+        expect(form.at_css("input[type=text]")["name"]).to eq("skill[name]")
+      end
+
       it "shows the list in French" do
         get admin_skills_path(fr)
 
@@ -77,7 +84,7 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
   end
 
   describe "creating", mutant_expression: ["Admin::SkillsController#create", "Admin::SkillsController*"] do
-    def perform = post(admin_skills_path, params: { name: "Welding" })
+    def perform = post(admin_skills_path, params: { skill: { name: "Welding" } })
 
     it_behaves_like "an admin-only action"
 
@@ -94,9 +101,16 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
       end
 
       it "says so in French" do
-        post admin_skills_path(fr), params: { name: "Welding" }
+        post admin_skills_path(fr), params: { skill: { name: "Welding" } }
 
         expect(flash[:notice]).to eq("Le type de compétence a été ajouté!")
+      end
+
+      it "refuses a request without the skill fields and adds nothing" do
+        expect { post admin_skills_path, params: { name: "Welding" } }.not_to change(Skill, :count)
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("The form is missing required information (skill). Reload the page and try again.")
       end
     end
   end

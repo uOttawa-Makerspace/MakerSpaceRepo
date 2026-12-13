@@ -44,7 +44,7 @@ class Admin::SkillsController < AdminAreaController
   private
 
   def skills_params
-    params.permit(:name, :skill)
+    params.require(:skill).permit(:name)
   end
 
   def set_skill
