@@ -1653,11 +1653,10 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
   def newest_fifteen(prefix) = 15.downto(1).map { |i| numbered(prefix, i) }
 
-  # These lists are viewed by an admin: a member's rows each read their proposer (an N+1 query), so
-  # Bullet would refuse a member's view of a list with several rows.
+  # These lists are viewed by a member, as most visitors see them.
   describe "GET user_projects: what each list holds",
     mutant_expression: "ProjectProposalsController#user_projects" do
-    let(:member) { create(:user, :admin) }
+    let(:member) { create(:user, :regular_user) }
 
     it "lists in the joined section only the proposals the viewer joined" do
       mine = create(:project_proposal, :approved, user: other, title: "Joined By Me")
@@ -1702,7 +1701,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
   describe "GET projects_assigned: what the list holds",
     mutant_expression: "ProjectProposalsController#projects_assigned" do
-    before { content_sign_in_as(:admin) }
+    before { content_sign_in_as(:regular) }
 
     it "lists approved, joined proposals once each, fifteen per page, newest first" do
       assigned = sixteen_proposals("Assigned", approved: 1, user: other)
@@ -1720,7 +1719,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
   describe "GET projects_completed: what the list holds",
     mutant_expression: "ProjectProposalsController#projects_completed" do
-    before { content_sign_in_as(:admin) }
+    before { content_sign_in_as(:regular) }
 
     it "lists approved proposals with a repository once each, fifteen per page, newest first" do
       completed = sixteen_proposals("Completed", approved: 1, user: other)

@@ -60,7 +60,7 @@
                             <%= button_to 'Delete', project_proposal, method: :delete,
                                           class: 'btn btn-danger d-block w-100 btn-sm my-2', **confirmation_options(t('confirmations.project_proposals.delete_titled', title: project_proposal.title)) %>
                         </td>
-                    <% elsif project_proposal.user.eql?(@user) || project_proposal.approved == 1 %>
+                    <% elsif owner_or_admin?(project_proposal) || project_proposal.approved == 1 %>
                         <td><%= link_to 'Show', project_proposal, class: 'btn btn-success d-block w-100 btn-sm' %></td>
                     <% else %>
                         <td></td>
