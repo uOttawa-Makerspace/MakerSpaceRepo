@@ -51,6 +51,8 @@ class ProjectProposal < ApplicationRecord
 
   scope :approved, -> { where(approved: :approved) }
   scope :not_approved, -> { where(approved: :not_approved) }
+  # No decision yet: the column is NULL for new proposals and for edited ones sent back for review.
+  scope :pending, -> { where(approved: nil) }
   scope :for_year, ->(year) { where(year:) }
   scope :for_season, ->(season) { where(season:) }
 

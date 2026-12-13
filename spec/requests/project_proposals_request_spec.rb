@@ -1745,6 +1745,75 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     end
   end
 
+  # The column heads of one listing table, left to right.
+  def column_heads(scope = "")
+    Nokogiri::HTML(response.body).css("#{scope} table thead th").map { |th| th.text.squish }
+  end
+
+  describe "GET user_projects: page and sections",
+    mutant_expression: "ProjectProposalsController#user_projects" do
+    let(:member) { create(:user, :regular_user) }
+
+    it "links each section header to its collapse" do
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("#proposals_joined")["aria-labelledby"]).to eq("proposals_joined_header")
+      expect(doc.at_css("#proposals_joined_header")).to be_present
+      expect(doc.at_css("#proposals_pending_header")).to be_present
+    end
+
+    it "lists the viewer's pending (no decision) and approved proposals, not declined ones or other members'" do
+      create(:project_proposal, user: member, title: "Mine Pending")
+      create(:project_proposal, :approved, user: member, title: "Mine Approved")
+      create(:project_proposal, :not_approved, user: member, title: "Mine Declined")
+      create(:project_proposal, user: other, title: "Theirs Pending")
+      create(:project_proposal, :approved, user: other, title: "Theirs Approved")
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(listed_titles("#proposals_pending")).to eq(["Mine Pending"])
+      expect(listed_titles("#proposals_accepted")).to eq(["Mine Approved"])
+    end
+
+    it "shows an admin the Approval column and the Approve and Disapprove buttons only in the pending list" do
+      admin = create(:user, :admin)
+      create(:project_proposal, user: admin, title: "Admin Pending")
+      create(:project_proposal, :approved, user: admin, title: "Admin Approved")
+      ProjectJoin.create!(project_proposal_id: pending.id, user_id: admin.id)
+      content_login!(admin)
+
+      get user_projects_project_proposals_path
+
+      expect(column_heads("#proposals_pending")).to include("Approval")
+      expect(column_heads("#proposals_joined")).not_to include("Approval")
+      expect(column_heads("#proposals_accepted")).not_to include("Approval")
+      buttons = Nokogiri::HTML(response.body).css("form button").map { |b| b.text.squish }
+      expect(buttons.grep(/approve/i)).to eq(%w[Approve Disapprove])
+      expect(Nokogiri::HTML(response.body).css("#proposals_pending form button").map { |b| b.text.squish }).to include("Approve", "Disapprove")
+    end
+
+    it "shows no Approval column to a member, and none on the assigned and completed lists for an admin" do
+      create(:project_proposal, user: member, title: "Mine Pending")
+      content_login!(member)
+      get user_projects_project_proposals_path
+      expect(column_heads("#proposals_pending")).not_to include("Approval")
+
+      create(:project_proposal, :joined, user: other, title: "Assigned Work")
+      create(:project_proposal, :completed, user: other, title: "Finished Work")
+      content_login!(create(:user, :admin))
+      get projects_assigned_project_proposals_path
+      expect(column_heads).not_to include("Approval")
+      expect(Nokogiri::HTML(response.body).css("form button").map(&:text)).not_to include("Disapprove")
+      get projects_completed_project_proposals_path
+      expect(column_heads).not_to include("Approval")
+      expect(Nokogiri::HTML(response.body).css("form button").map(&:text)).not_to include("Disapprove")
+    end
+  end
+
   # The Show links of one listing table, by row title: the path each row's Show link opens, or nil.
   def show_links(scope = "")
     table = Nokogiri::HTML(response.body).at_css("#{scope} table")

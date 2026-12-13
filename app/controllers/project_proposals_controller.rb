@@ -50,14 +50,14 @@ class ProjectProposalsController < SessionsController
     pending_scope =
       current_user
         .project_proposals
-        .where(approved: nil)
+        .pending
         .order(created_at: :desc)
 
     approved_scope =
       current_user
         .project_proposals
         .order(created_at: :desc)
-        .where(approved: 1)
+        .approved
 
     @pagy_joined, @project_proposals_joined = pagy(for_listing(joined_scope), page_key: 'page_joined', limit: 15)
     @pagy_pending, @user_pending_project_proposals = pagy(for_listing(pending_scope), page_key: 'page_pending', limit: 15)
