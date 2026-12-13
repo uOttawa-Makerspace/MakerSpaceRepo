@@ -1,7 +1,6 @@
 import DataTable from "datatables.net-bs5";
 import { Modal } from "bootstrap";
 import { staffDashboardChannelConnection } from "../channels/staff_dashboard_channel";
-import { dataTableOptions } from "../src/page_locale.js";
 import { oncePerElement } from "../src/on_page.js";
 
 let notifyModal = null;
@@ -149,23 +148,4 @@ document.addEventListener("turbo:load", () => {
       userTapIn(data.add_user);
     }
   });
-});
-
-document.addEventListener("turbo:before-stream-render", (event) => {
-  const originalRender = event.detail.render;
-  const tables = document.querySelectorAll("table.dataTable");
-
-  event.detail.render = function (streamElement) {
-    tables.forEach((t) => {
-      if (DataTable.isDataTable(t)) {
-        new DataTable(t).destroy();
-      }
-    });
-
-    originalRender(streamElement);
-
-    tables.forEach((t) => {
-      new DataTable(t, dataTableOptions(t));
-    });
-  };
 });

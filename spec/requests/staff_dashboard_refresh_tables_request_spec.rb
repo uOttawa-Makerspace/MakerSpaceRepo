@@ -163,15 +163,20 @@ RSpec.describe "Staff dashboard refresh_tables",
       get "/staff_dashboard/refresh_tables", params: params, headers: { "Accept" => "text/vnd.turbo-stream.html" }
     end
 
+    # The markup of an element of the dashboard, inside the table the stream replaces.
     def stream_target(target)
-      Nokogiri::HTML5.fragment(response.body).at_css("turbo-stream[target='#{target}'] template").inner_html
+      stream = Nokogiri::HTML5.fragment(response.body)
+      tables = stream.css("turbo-stream[action='replace'] template").map { |template| Nokogiri::HTML5.fragment(template.inner_html) }
+      tables.filter_map { |markup| markup.at_css("##{target}") }.sole.inner_html
     end
 
-    it "updates the count, the signed-in rows and the signed-out rows of the dashboard" do
+    it "replaces the signed-in table, with its count, and the signed-out table of the dashboard" do
       refresh_stream
 
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      targets = Nokogiri::HTML5.fragment(response.body).css("turbo-stream").map { |stream| [stream["action"], stream["target"]] }
+      expect(targets).to eq([%w[replace signed-in-users], %w[replace signed-out-users]])
       expect(stream_target("SpaceUserCount")).to include("2")
       signed_in = stream_target("table-js-signed-in")
       expect(signed_in.scan("data-user-id=").size).to eq(2)
