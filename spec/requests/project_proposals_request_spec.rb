@@ -148,6 +148,14 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       end
     end
 
+    # a guest has no id, and neither does a proposal a guest made, so a missing owner must never match
+    it "redirects a guest away from a pending proposal another guest made" do
+      guest_made = create(:project_proposal, user: nil, title: "Guest Made Pending")
+      get project_proposal_path(guest_made)
+      expect(response).to redirect_to(project_proposals_path)
+      expect(flash[:alert]).to eq("You are not allowed to access this pending project proposal.")
+    end
+
     it "admin sees a pending proposal; staff does not" do
       content_sign_in_as(:staff)
       get project_proposal_path(pending)
