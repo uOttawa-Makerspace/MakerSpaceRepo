@@ -30,6 +30,15 @@ RSpec.describe "Project proposal lists: categories", type: :request, mutant_expr
     end
   end
 
+  # Proposals each made by a different member, so a per-row read of the proposer is not hidden by the query cache.
+  def proposals_by_others!(count, *traits)
+    Array.new(count) { proposals!(1, *traits, user: create(:user, :regular_user)).first }
+  end
+
+  def join!(proposals, user)
+    proposals.each { |p| ProjectJoin.create!(project_proposal_id: p.id, user_id: user.id) }
+  end
+
   def row(proposal) = [proposal.title, "Wood #{proposal.id} Laser #{proposal.id}"]
 
   def queries_for(path)
@@ -85,8 +94,48 @@ RSpec.describe "Project proposal lists: categories", type: :request, mutant_expr
     expect(five).to eq(two)
   end
 
-  # An admin's rows also show the proposer and the reviewer, so the joined list is counted for an admin: a
-  # member's row reads its proposer one query at a time.
+  # A member's rows link to the proposals they may open (their own and approved ones), which the page decides
+  # without reading each proposer.
+  it "runs the same number of queries for two proposals a member joined as for five",
+     mutant_expression: "ProjectProposalsController#user_projects" do
+    content_login!(member)
+    join!(proposals_by_others!(2, :approved), member)
+    two = queries_for(user_projects_project_proposals_path)
+    join!(proposals_by_others!(3, :approved), member)
+    five = queries_for(user_projects_project_proposals_path)
+
+    expect(response).to have_http_status(:ok)
+    expect(listed.map(&:size)).to eq([5])
+    expect(five).to eq(two)
+  end
+
+  it "runs the same number of queries for two assigned proposals as for five, for a member",
+     mutant_expression: "ProjectProposalsController#projects_assigned" do
+    content_login!(member)
+    proposals_by_others!(2, :joined)
+    two = queries_for(projects_assigned_project_proposals_path)
+    proposals_by_others!(3, :joined)
+    five = queries_for(projects_assigned_project_proposals_path)
+
+    expect(response).to have_http_status(:ok)
+    expect(listed.map(&:size)).to eq([5])
+    expect(five).to eq(two)
+  end
+
+  it "runs the same number of queries for two completed proposals as for five, for a member",
+     mutant_expression: "ProjectProposalsController#projects_completed" do
+    content_login!(member)
+    proposals_by_others!(2, :completed)
+    two = queries_for(projects_completed_project_proposals_path)
+    proposals_by_others!(3, :completed)
+    five = queries_for(projects_completed_project_proposals_path)
+
+    expect(response).to have_http_status(:ok)
+    expect(listed.map(&:size)).to eq([5])
+    expect(five).to eq(two)
+  end
+
+  # An admin's rows also show the proposer and the reviewer.
   it "runs the same number of queries for two proposals in each of an admin's own lists as for five",
      mutant_expression: "ProjectProposalsController#user_projects" do
     admin = content_sign_in_as(:admin)

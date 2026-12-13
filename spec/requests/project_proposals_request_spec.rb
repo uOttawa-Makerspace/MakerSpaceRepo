@@ -1642,22 +1642,24 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     table.css("tbody tr").map { |row| row.css("td")[title].text.squish }
   end
 
-  # Sixteen proposals, one more than a list page holds, created an hour apart, oldest first.
-  def sixteen_proposals(prefix, **attributes)
-    Array.new(16) do |i|
-      create(:project_proposal, title: numbered(prefix, i), created_at: (16 - i).hours.ago, **attributes)
+  # Proposals created an hour apart, oldest first.
+  def proposals_an_hour_apart(prefix, count, **attributes)
+    Array.new(count) do |i|
+      create(:project_proposal, title: numbered(prefix, i), created_at: (count - i).hours.ago, **attributes)
     end
   end
+
+  # Sixteen proposals, one more than a list page holds.
+  def sixteen_proposals(prefix, **attributes) = proposals_an_hour_apart(prefix, 16, **attributes)
 
   def numbered(prefix, index) = format("%<prefix>s %<index>02d", prefix:, index:)
 
   def newest_fifteen(prefix) = 15.downto(1).map { |i| numbered(prefix, i) }
 
-  # These lists are viewed by an admin: a member's rows each read their proposer (an N+1 query), so
-  # Bullet would refuse a member's view of a list with several rows.
+  # These lists are viewed by a member, as most visitors see them.
   describe "GET user_projects: what each list holds",
     mutant_expression: "ProjectProposalsController#user_projects" do
-    let(:member) { create(:user, :admin) }
+    let(:member) { create(:user, :regular_user) }
 
     it "lists in the joined section only the proposals the viewer joined" do
       mine = create(:project_proposal, :approved, user: other, title: "Joined By Me")
@@ -1700,9 +1702,103 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     end
   end
 
+  # The page links of one section of the member's lists, as [text, href].
+  def page_links(scope)
+    Nokogiri::HTML(response.body).css("#{scope} .pagination a[href]").map { |a| [a.text.squish, a["href"]] }
+  end
+
+  describe "GET user_projects: paging one list",
+    mutant_expression: "ProjectProposalsController#user_projects" do
+    let(:member) { create(:user, :regular_user) }
+
+    # The list under test with sixteen proposals, the other two with one each.
+    def lists_with_sixteen_in(section)
+      count = ->(list) { list == section ? 16 : 1 }
+      proposals_an_hour_apart("Joined", count["#proposals_joined"], approved: 1, user: other).each do |proposal|
+        ProjectJoin.create!(project_proposal_id: proposal.id, user_id: member.id)
+      end
+      proposals_an_hour_apart("Waiting", count["#proposals_pending"], user: member)
+      proposals_an_hour_apart("Accepted", count["#proposals_accepted"], approved: 1, user: member)
+    end
+
+    {
+      "#proposals_joined" => ["page_joined", "Joined"],
+      "#proposals_pending" => ["page_pending", "Waiting"],
+      "#proposals_accepted" => ["page_approved", "Accepted"],
+    }.each do |section, (key, prefix)|
+      it "links #{section} to its second page by #{key}, leaving the other lists on one page" do
+        lists_with_sixteen_in(section)
+        content_login!(member)
+
+        get user_projects_project_proposals_path
+
+        second = page_links(section).to_h.fetch("2")
+        expect(Rack::Utils.parse_query(URI(second).query)).to eq(key => "2")
+        (%w[#proposals_joined #proposals_pending #proposals_accepted] - [section]).each do |other_section|
+          expect(page_links(other_section)).to eq([])
+        end
+
+        get second
+
+        expect(listed_titles(section)).to eq([numbered(prefix, 0)])
+      end
+    end
+  end
+
+  # The Show links of one listing table, by row title: the path each row's Show link opens, or nil.
+  def show_links(scope = "")
+    table = Nokogiri::HTML(response.body).at_css("#{scope} table")
+    title = table.css("thead th").map { |th| th.text.squish }.index("Title")
+    table.css("tbody tr").to_h { |row| [row.css("td")[title].text.squish, show_href(row)] }
+  end
+
+  def show_href(row) = row.css("a").find { |a| a.text.squish == "Show" }&.[]("href")
+
+  # A member may open their own proposals and approved ones, so those rows offer a Show link and
+  # another member's pending proposal does not.
+  describe "the Show link in a member's lists",
+    mutant_expression: [
+      "ProjectProposalsController#user_projects",
+      "ProjectProposalsController#projects_assigned",
+      "ProjectProposalsController#projects_completed",
+    ] do
+    let(:member) { create(:user, :regular_user) }
+
+    it "is offered in the joined list for another member's approved proposal, not their pending one" do
+      [approved, pending].each { |proposal| ProjectJoin.create!(project_proposal_id: proposal.id, user_id: member.id) }
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(show_links("#proposals_joined"))
+        .to eq("Approved One" => project_proposal_path(approved), "Pending One" => nil)
+    end
+
+    it "is offered in the pending list for the member's own pending proposal" do
+      own = create(:project_proposal, user: member, title: "My Pending Idea")
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(show_links("#proposals_pending")).to eq("My Pending Idea" => project_proposal_path(own))
+    end
+
+    it "is offered on the assigned and completed lists for another member's approved proposals" do
+      assigned = create(:project_proposal, :joined, user: other, title: "Assigned Work")
+      done = create(:project_proposal, :completed, user: other, title: "Finished Work")
+      content_login!(member)
+
+      get projects_assigned_project_proposals_path
+      expect(show_links).to eq("Assigned Work" => project_proposal_path(assigned))
+
+      get projects_completed_project_proposals_path
+      expect(show_links).to eq("Finished Work" => project_proposal_path(done))
+    end
+  end
+
   describe "GET projects_assigned: what the list holds",
     mutant_expression: "ProjectProposalsController#projects_assigned" do
-    before { content_sign_in_as(:admin) }
+    before { content_sign_in_as(:regular) }
 
     it "lists approved, joined proposals once each, fifteen per page, newest first" do
       assigned = sixteen_proposals("Assigned", approved: 1, user: other)
@@ -1712,6 +1808,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
       get projects_assigned_project_proposals_path
       expect(listed_titles).to eq(newest_fifteen("Assigned"))
+      expect(page_links("").to_h.fetch("2")).to eq(projects_assigned_project_proposals_path(page: 2))
 
       get projects_assigned_project_proposals_path, params: { page: 2 }
       expect(listed_titles).to eq(["Assigned 00"])
@@ -1720,7 +1817,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
   describe "GET projects_completed: what the list holds",
     mutant_expression: "ProjectProposalsController#projects_completed" do
-    before { content_sign_in_as(:admin) }
+    before { content_sign_in_as(:regular) }
 
     it "lists approved proposals with a repository once each, fifteen per page, newest first" do
       completed = sixteen_proposals("Completed", approved: 1, user: other)
@@ -1730,6 +1827,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
       get projects_completed_project_proposals_path
       expect(listed_titles).to eq(newest_fifteen("Completed"))
+      expect(page_links("").to_h.fetch("2")).to eq(projects_completed_project_proposals_path(page: 2))
 
       get projects_completed_project_proposals_path, params: { page: 2 }
       expect(listed_titles).to eq(["Completed 00"])
