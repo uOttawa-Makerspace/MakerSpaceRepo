@@ -23,8 +23,7 @@ class Admin::SkillsController < AdminAreaController
   end
 
   def update
-    @skill.update(name: params[:skill][:name])
-    if @skill.save
+    if @skill.update(skills_params)
       flash[:notice] = t("admin_area.skills.flash.renamed")
     else
       flash[:alert] = t("admin_area.input_invalid")
@@ -44,7 +43,7 @@ class Admin::SkillsController < AdminAreaController
   private
 
   def skills_params
-    params.permit(:name, :skill)
+    params.require(:skill).permit(:name)
   end
 
   def set_skill

@@ -242,7 +242,7 @@ RSpec.describe "Admin area in French", type: :request,
       get admin_skills_path(fr)
       expect(page_text).to include("Gestion des types de compétences", "Type de compétence", "Modifier")
 
-      post admin_skills_path(fr), params: { name: "Welding" }
+      post admin_skills_path(fr), params: { skill: { name: "Welding" } }
       expect(flash[:notice]).to eq("Le type de compétence a été ajouté!")
 
       get edit_admin_skill_path(Skill.find_by!(name: "Welding"), fr)
