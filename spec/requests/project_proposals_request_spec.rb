@@ -1699,6 +1699,57 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     end
   end
 
+  # The Show links of one listing table, by row title: the path each row's Show link opens, or nil.
+  def show_links(scope = "")
+    table = Nokogiri::HTML(response.body).at_css("#{scope} table")
+    title = table.css("thead th").map { |th| th.text.squish }.index("Title")
+    table.css("tbody tr").to_h { |row| [row.css("td")[title].text.squish, show_href(row)] }
+  end
+
+  def show_href(row) = row.css("a").find { |a| a.text.squish == "Show" }&.[]("href")
+
+  # A member may open their own proposals and approved ones, so those rows offer a Show link and
+  # another member's pending proposal does not.
+  describe "the Show link in a member's lists",
+    mutant_expression: [
+      "ProjectProposalsController#user_projects",
+      "ProjectProposalsController#projects_assigned",
+      "ProjectProposalsController#projects_completed",
+    ] do
+    let(:member) { create(:user, :regular_user) }
+
+    it "is offered in the joined list for another member's approved proposal, not their pending one" do
+      [approved, pending].each { |proposal| ProjectJoin.create!(project_proposal_id: proposal.id, user_id: member.id) }
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(show_links("#proposals_joined"))
+        .to eq("Approved One" => project_proposal_path(approved), "Pending One" => nil)
+    end
+
+    it "is offered in the pending list for the member's own pending proposal" do
+      own = create(:project_proposal, user: member, title: "My Pending Idea")
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(show_links("#proposals_pending")).to eq("My Pending Idea" => project_proposal_path(own))
+    end
+
+    it "is offered on the assigned and completed lists for another member's approved proposals" do
+      assigned = create(:project_proposal, :joined, user: other, title: "Assigned Work")
+      done = create(:project_proposal, :completed, user: other, title: "Finished Work")
+      content_login!(member)
+
+      get projects_assigned_project_proposals_path
+      expect(show_links).to eq("Assigned Work" => project_proposal_path(assigned))
+
+      get projects_completed_project_proposals_path
+      expect(show_links).to eq("Finished Work" => project_proposal_path(done))
+    end
+  end
+
   describe "GET projects_assigned: what the list holds",
     mutant_expression: "ProjectProposalsController#projects_assigned" do
     before { content_sign_in_as(:regular) }
