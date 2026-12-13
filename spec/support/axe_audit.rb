@@ -24,7 +24,8 @@ module AxeAudit
   # until the library fixes it.
   SKIPPED_RULES = %w[scrollable-region-focusable].freeze
   # Colour rules judge the palette, which is a design decision rather than
-  # something a spec can settle; the page crawl leaves them out.
+  # something a spec can settle; every default audit leaves them out. A spec
+  # can still ask for one explicitly with `only:`.
   COLOUR_RULES = %w[color-contrast link-in-text-block].freeze
   # Rules about the document itself (its <title> and <html lang>). A fragment
   # that a page fetches and inserts has neither; the host page provides them.
@@ -43,7 +44,8 @@ module AxeAudit
     def strict? = !ENV["AXE_STRICT"].to_s.match?(/\A(0|false|no)\z/i)
 
     # `only:` restricts the audit to the named axe rule ids (for focused specs);
-    # `skip:` leaves out more rules on top of SKIPPED_RULES; `frames: false`
+    # `skip:` leaves out more rules on top of SKIPPED_RULES and COLOUR_RULES;
+    # `frames: false`
     # audits the page without the documents inside its frames (the frame
     # elements themselves are still checked). Only violations are reported, so
     # axe skips the details of passing and inapplicable checks.
@@ -52,12 +54,17 @@ module AxeAudit
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       config.legacy_mode = true
       config.skip_iframes = !frames
-      run = Axe::API::Run.new.excluding(*EXCLUDED).with_options(resultTypes: ["violations"], iframes: frames)
-      run = only ? run.checking_only(*only) : run.according_to(*TAGS).skipping(*SKIPPED_RULES, *skip)
-      Axe::Core.new(page).call(run).results.violations
+      Axe::Core.new(page).call(build_run(only:, skip:, frames:)).results.violations
     ensure
       config.skip_iframes = nil
       @seconds += Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+    end
+
+    def build_run(only: nil, skip: [], frames: true)
+      run = Axe::API::Run.new.excluding(*EXCLUDED).with_options(resultTypes: ["violations"], iframes: frames)
+      return run.checking_only(*only) if only
+
+      run.according_to(*TAGS).skipping(*SKIPPED_RULES, *COLOUR_RULES, *skip)
     end
 
     def record(rules, path, label)

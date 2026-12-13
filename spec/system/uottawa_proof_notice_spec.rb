@@ -21,7 +21,7 @@ RSpec.describe "uOttawa email notice accessibility", type: :system do
         visit path
         expect(page).to have_css("html[data-bs-theme='#{theme}']")
         expect(page).to have_css(notice, text: "Confirm your uOttawa email address")
-        expect(page).to be_axe_clean.within(notice).according_to(*AxeAudit::TAGS)
+        expect(page).to be_axe_clean.within(notice).according_to(*AxeAudit::TAGS).skipping(*AxeAudit::COLOUR_RULES)
       end
     end
   end
