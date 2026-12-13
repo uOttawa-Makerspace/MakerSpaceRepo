@@ -1642,12 +1642,15 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     table.css("tbody tr").map { |row| row.css("td")[title].text.squish }
   end
 
-  # Sixteen proposals, one more than a list page holds, created an hour apart, oldest first.
-  def sixteen_proposals(prefix, **attributes)
-    Array.new(16) do |i|
-      create(:project_proposal, title: numbered(prefix, i), created_at: (16 - i).hours.ago, **attributes)
+  # Proposals created an hour apart, oldest first.
+  def proposals_an_hour_apart(prefix, count, **attributes)
+    Array.new(count) do |i|
+      create(:project_proposal, title: numbered(prefix, i), created_at: (count - i).hours.ago, **attributes)
     end
   end
+
+  # Sixteen proposals, one more than a list page holds.
+  def sixteen_proposals(prefix, **attributes) = proposals_an_hour_apart(prefix, 16, **attributes)
 
   def numbered(prefix, index) = format("%<prefix>s %<index>02d", prefix:, index:)
 
@@ -1696,6 +1699,49 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       get user_projects_project_proposals_path, params: { page_approved: 2 }
       expect(listed_titles("#proposals_accepted")).to eq(["Accepted 00"])
       expect(listed_titles("#proposals_joined")).to eq(newest_fifteen("Joined"))
+    end
+  end
+
+  # The page links of one section of the member's lists, as [text, href].
+  def page_links(scope)
+    Nokogiri::HTML(response.body).css("#{scope} .pagination a[href]").map { |a| [a.text.squish, a["href"]] }
+  end
+
+  describe "GET user_projects: paging one list",
+    mutant_expression: "ProjectProposalsController#user_projects" do
+    let(:member) { create(:user, :regular_user) }
+
+    # The list under test with sixteen proposals, the other two with one each.
+    def lists_with_sixteen_in(section)
+      count = ->(list) { list == section ? 16 : 1 }
+      proposals_an_hour_apart("Joined", count["#proposals_joined"], approved: 1, user: other).each do |proposal|
+        ProjectJoin.create!(project_proposal_id: proposal.id, user_id: member.id)
+      end
+      proposals_an_hour_apart("Waiting", count["#proposals_pending"], user: member)
+      proposals_an_hour_apart("Accepted", count["#proposals_accepted"], approved: 1, user: member)
+    end
+
+    {
+      "#proposals_joined" => ["page_joined", "Joined"],
+      "#proposals_pending" => ["page_pending", "Waiting"],
+      "#proposals_accepted" => ["page_approved", "Accepted"],
+    }.each do |section, (key, prefix)|
+      it "links #{section} to its second page by #{key}, leaving the other lists on one page" do
+        lists_with_sixteen_in(section)
+        content_login!(member)
+
+        get user_projects_project_proposals_path
+
+        second = page_links(section).to_h.fetch("2")
+        expect(Rack::Utils.parse_query(URI(second).query)).to eq(key => "2")
+        (%w[#proposals_joined #proposals_pending #proposals_accepted] - [section]).each do |other_section|
+          expect(page_links(other_section)).to eq([])
+        end
+
+        get second
+
+        expect(listed_titles(section)).to eq([numbered(prefix, 0)])
+      end
     end
   end
 
@@ -1762,6 +1808,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
       get projects_assigned_project_proposals_path
       expect(listed_titles).to eq(newest_fifteen("Assigned"))
+      expect(page_links("").to_h.fetch("2")).to eq(projects_assigned_project_proposals_path(page: 2))
 
       get projects_assigned_project_proposals_path, params: { page: 2 }
       expect(listed_titles).to eq(["Assigned 00"])
@@ -1780,6 +1827,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
       get projects_completed_project_proposals_path
       expect(listed_titles).to eq(newest_fifteen("Completed"))
+      expect(page_links("").to_h.fetch("2")).to eq(projects_completed_project_proposals_path(page: 2))
 
       get projects_completed_project_proposals_path, params: { page: 2 }
       expect(listed_titles).to eq(["Completed 00"])
