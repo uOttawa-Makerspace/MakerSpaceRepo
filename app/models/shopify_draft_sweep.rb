@@ -279,19 +279,27 @@ class ShopifyDraftSweep
   end
 
   # The cursor of the page after the one whose pageInfo is `info`, or nil when the listing ends there: at the last
-  # page, or, with a run line saying the listing is incomplete, when Shopify says more pages follow but gives no
-  # cursor or one already in `seen`.
+  # page, or, with a run line saying the listing is incomplete, when the page info does not say whether more pages
+  # follow (Shopify always sends hasNextPage as true or false), or says they do but gives no cursor or one already in
+  # `seen`.
   def next_cursor(info, seen)
-    return nil unless info["hasNextPage"]
+    more = info["hasNextPage"]
+    return nil if more == false
+    unless more == true
+      return incomplete_listing("the page info does not say whether more pages follow " \
+                                "(hasNextPage: #{more.inspect.truncate(40)})")
+    end
 
     cursor = info["endCursor"]
     return cursor if cursor.present? && seen.add?(cursor)
 
-    @run_lines << if cursor.present?
-                    "listing open drafts: the page cursor #{cursor.inspect} repeated, the listing is incomplete"
-                  else
-                    "listing open drafts: more pages follow but no page cursor was given, the listing is incomplete"
-                  end
+    reason = cursor.present? ? "the page cursor #{cursor.inspect} repeated" : "more pages follow but no page cursor was given"
+    incomplete_listing(reason)
+  end
+
+  # Records why the listing of open drafts ended early; nil, so the listing stops there.
+  def incomplete_listing(reason)
+    @run_lines << "listing open drafts: #{reason}, the listing is incomplete"
     nil
   end
 

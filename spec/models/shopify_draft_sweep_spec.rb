@@ -98,6 +98,28 @@ RSpec.describe ShopifyDraftSweep, type: :model do
       expect(shopify.deleted_ids).to eq([gid(1)])
     end
 
+    # Shopify always sends hasNextPage as true or false when the query asks for it. Anything else is read as an
+    # incomplete listing (named, read again next run), never as the last page.
+    { "missing" => :missing, "nil" => nil, 'the string "true"' => "true", 'the string "false"' => "false", "1" => 1 }
+      .each do |label, value|
+        it "names a page whose hasNextPage is #{label} as incomplete, and still reconciles what it read" do
+          shopify.draft_pages = [[node(gid(1))], [node(gid(2))]]
+          allow(Payments::ShopifyAdapter::DraftOrders).to receive(:payable_page).and_wrap_original do |original, **args|
+            original.call(**args).tap do |page|
+              value == :missing ? page["pageInfo"].delete("hasNextPage") : page["pageInfo"]["hasNextPage"] = value
+            end
+          end
+          line = "listing open drafts: the page info does not say whether more pages follow " \
+                 "(hasNextPage: #{value == :missing ? 'nil' : value.inspect}), the listing is incomplete"
+          report = kind.run
+
+          expect(listing_calls.size).to eq(1)
+          expect(report.unresolved).to eq([line])
+          expect(summary.last[:context][:unresolved]).to eq([line])
+          expect(shopify.deleted_ids).to eq([gid(1)])
+        end
+      end
+
     it "names a repeated cursor and still reconciles each draft it read once" do
       shopify.draft_pages = [[node(gid(1))]]
       shopify.fixed_cursor = "abc"
