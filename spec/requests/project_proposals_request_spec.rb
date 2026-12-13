@@ -1919,13 +1919,17 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(pending.photos).not_to be_attached
     end
 
+    # The pre-check reads the name as sent ("page0.html ", no known extension, so plain text); the stored
+    # name drops the trailing space, so the model reads it as html and refuses each file.
     it "names at most three of the reasons the model gives for refusing files" do
-      allow_any_instance_of(ProjectProposal).to receive(:sniffed_upload_problems).and_return([])
       content_login!(owner)
-      files = Array.new(4) { |i| content_named_upload("run#{i}.exe", type: "application/x-msdownload") }
+      files = Array.new(4) { |i| content_named_upload("page#{i}.html ", content: "hello") }
       patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, files: files }
       expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert])
+        .to start_with("The project proposal was not saved. page0.html has a file type that is not allowed")
       expect(flash[:alert].scan("has a file type that is not allowed").size).to eq(3)
+      expect(pending.reload.project_files).not_to be_attached
     end
   end
 end
