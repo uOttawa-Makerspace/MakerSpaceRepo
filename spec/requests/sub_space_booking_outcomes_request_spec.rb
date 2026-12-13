@@ -291,6 +291,16 @@ RSpec.describe "Sub space booking outcomes",
 
       expect(response).to have_http_status(:ok)
     end
+
+    it "lists the user's own bookings with the latest start first" do
+      booking(@approved_status, day: 3, name: "Earlier booking")
+      booking(@approved_status, day: 5, name: "Later booking")
+      log_in!(booker)
+      get sub_space_booking_index_path
+
+      names = response.body.scan(%r{<strong>((?:Earlier|Later) booking)</strong>}).flatten
+      expect(names).to eq(["Later booking", "Earlier booking"])
+    end
   end
 
   # No group of its own: get_sub_space_booking keeps every class-level example.
