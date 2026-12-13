@@ -42,7 +42,6 @@ class ProjectProposalsController < SessionsController
   def user_projects
     joined_scope =
       ProjectProposal
-        .all
         .joins(:project_joins)
         .where(project_joins: { user: current_user })
         .order(created_at: :desc)

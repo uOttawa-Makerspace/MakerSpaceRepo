@@ -344,6 +344,16 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(Nokogiri::HTML(response.body).at_css("html")["lang"]).to eq("fr")
     end
 
+    it "prints the French issue date without a leading zero on the day" do
+      vol_login!(create(:user, :regular_user))
+      travel_to Time.zone.local(2026, 12, 5, 12) do
+        get transcript_volunteers_path(locale: "fr")
+      end
+      text = Nokogiri::HTML(response.body).text.squish
+      expect(text).to include("5 décembre 2026")
+      expect(text).not_to include("05 décembre")
+    end
+
     it "names CEED as the space of a task that has none" do
       user = create(:user, :volunteer_with_volunteer_program)
       request = create(:volunteer_task_request, :approved, user: user)

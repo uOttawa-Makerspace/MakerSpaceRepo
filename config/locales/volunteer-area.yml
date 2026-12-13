@@ -860,7 +860,7 @@ fr:
       institution: "Centre d'entrepreneuriat et de conception technique (CEED)"
       document_title: "Dossier officiel de service bénévole et relevé"
       date_issued: "Date d'émission :"
-      date_format: "%d %B %Y"
+      date_format: "%-d %B %Y"
       month_format: "%b %Y"
       handle: "Identifiant de vérification :"
       status: "Statut :"

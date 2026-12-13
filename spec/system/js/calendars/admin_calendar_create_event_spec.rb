@@ -457,7 +457,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
     # recurrence rule when one is expected (an earlier answer, such as the one for the
     # times the modal opens with, does not count).
     def staff_options(start = slot_start, finish = slot_end, rule: nil)
-      eventually { ranked_for?(start, finish, rule) }
+      wait_until("expected: ranked_for?(start, finish, rule)") { ranked_for?(start, finish, rule) }
       find("#staff_select + .ts-wrapper .ts-control").click
       # Opening the list draws it again; an option replaced while it is read is read anew.
       page.document.synchronize { page.all(".ts-dropdown .option", minimum: 2).map(&:text) }
