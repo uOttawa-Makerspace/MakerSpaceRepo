@@ -257,7 +257,7 @@ RSpec.describe JobOrderMailer, type: :mailer do
   end
 
   it "sends none of the customer and staff mails for an unknown order" do
-    unknown = JobOrder.maximum(:id).to_i + 1
+    unknown = reserve_id(JobOrder)
     [-> { described_class.send_job_declined(unknown) }, -> { described_class.send_job_user_approval(unknown) },
      -> { described_class.send_job_user_declined(unknown) }, -> { described_class.send_job_decision_confirmation(unknown, true) },
      -> { described_class.send_job_completed(unknown, "Done") }, -> { described_class.payment_succeeded(unknown) }].each do |build|

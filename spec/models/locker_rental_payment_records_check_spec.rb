@@ -319,9 +319,9 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
           PaymentCheckout.create!(id: id, reference: create(:locker_rental, :await_payment), provider: "shopify",
                                   created_at: 2.days.ago)
         end
-        base = PaymentCheckout.maximum(:id).to_i + 100
-        second = claim.call(base + 1) # written first, with the higher id
-        first = claim.call(base)
+        low, high = reserve_ids(PaymentCheckout, 2)
+        second = claim.call(high) # written first, with the higher id
+        first = claim.call(low)
         PaymentCheckout.create!(reference: create(:membership), provider: "shopify", created_at: 2.days.ago)
         drafted = create(:locker_rental, :await_payment)
         stored_draft(drafted, "gid://shopify/DraftOrder/74")
@@ -380,9 +380,9 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     end
 
     it "reports the rentals it could not record in id order, whatever order they were written in" do
-      base = LockerRental.maximum(:id).to_i + 100
-      second = rental_storing(:active, "gid://shopify/DraftOrder/83", id: base + 1) # written first, with the higher id
-      first = rental_storing(:active, "gid://shopify/DraftOrder/82", id: base)
+      low, high = reserve_ids(LockerRental, 2)
+      second = rental_storing(:active, "gid://shopify/DraftOrder/83", id: high) # written first, with the higher id
+      first = rental_storing(:active, "gid://shopify/DraftOrder/82", id: low)
       allow(adapter).to receive(:checkout_status).and_return(:unknown)
 
       expect(run).to eq("checkout_status_unclear" => [first.id, second.id])
