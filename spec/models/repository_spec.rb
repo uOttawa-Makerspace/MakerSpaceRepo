@@ -60,6 +60,17 @@ RSpec.describe Repository, type: :model do
   end
 
   describe "Validations" do
+    context "description" do
+      it "is required by the new and edit forms only, so older repositories without one still save" do
+        repository = create(:repository)
+        repository.update_column(:description, "")
+        expect(repository.reload).to be_valid
+        expect(repository.update(title: "Renamed")).to be(true)
+        expect(repository.valid?(%i[update form])).to be(false)
+        expect(repository.errors[:description]).to eq(["Project description is required."])
+      end
+    end
+
     context "title" do
       subject { build :repository }
       it { should allow_value("johndoe").for(:title) }

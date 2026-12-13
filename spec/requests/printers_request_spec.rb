@@ -216,6 +216,14 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
         expect(rows[2][4]).to include("(1) Other")
       end
 
+      it "gives the Notify failed button the user of an in-use session only" do
+        get staff_printers_updates_printers_path
+        buttons = Nokogiri::HTML(response.body).css("table.table-0 tbody tr").map do |tr|
+          tr.at_css("button.print-failed-button")&.then { |b| [b["data-username"], b["data-printer-number"]] }
+        end
+        expect(buttons).to eq([[alice.username, printers[0].id.to_s], nil, ["", printers[2].id.to_s]])
+      end
+
       it "reads printers, sessions and issues in a number of queries that does not grow with the printers" do
         few = selects_on("printers", "printer_sessions", "printer_issues") { get staff_printers_updates_printers_path }.size
         (20..23).map { |n| create(:printer, number: n.to_s, printer_type: type) }.each do |printer|

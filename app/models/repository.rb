@@ -86,6 +86,10 @@ class Repository < ApplicationRecord
 
   validates :password, presence: true, if: :private?
 
+  # The new and edit forms require a description. Older repositories saved without one keep saving through
+  # every other path.
+  validates :description, presence: true, on: :form
+
   # This seems to work fine for limiting association counts.
   # Between 1 and 10 gallery photos per repository.
   validates :photos,

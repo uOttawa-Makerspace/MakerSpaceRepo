@@ -15,13 +15,14 @@ function picker(el) {
     value: "",
     options: [],
     clearOptions: vi.fn(() => (ts.options = [])),
+    clear: vi.fn(() => (ts.value = "")),
     addOption: vi.fn((o) => ts.options.push(o)),
     refreshOptions: vi.fn(),
     getValue: () => ts.value,
-    setValue: vi.fn((v) => {
+    setValue: vi.fn((v, silent) => {
       ts.value = v;
       el.value = v;
-      el.dispatchEvent(new Event("change", { bubbles: true }));
+      if (!silent) el.dispatchEvent(new Event("change", { bubbles: true }));
     }),
   };
   el.tomselect = ts;
@@ -31,6 +32,7 @@ function picker(el) {
 const page = `
   <section data-controller="print-failed">
     <button id="notify" data-action="print-failed#fill" data-username="bo" data-printer-number="7">Notify failed</button>
+    <button id="notify-idle" data-action="print-failed#fill" data-username="" data-printer-number="5">Notify failed</button>
     <select id="user" data-print-failed-target="user"></select>
     <select id="printer" data-print-failed-target="printer" data-action="print-failed#fillLastUser">
       <option value=""></option><option value="5">P5</option><option value="7">P7</option>
@@ -124,7 +126,21 @@ describe("print failed form", () => {
     expect(user.clearOptions).toHaveBeenCalled();
     expect(user.options).toEqual([{ id: "bo", name: "bo" }]);
     expect(user.value).toBe("bo");
-    expect(printer.setValue).toHaveBeenCalledWith("7");
+    expect(printer.setValue).toHaveBeenCalledWith("7", true);
+    expect($("notes").value).toBe("");
+  });
+
+  it("leaves the user empty for a Notify failed button of a printer not in use", async () => {
+    const { user, printer } = await mount(
+      lastUsers({ 5: { username: "ann", name: "Ann" } }),
+    );
+    user.addOption({ id: "earlier", name: "Earlier" });
+    user.value = "earlier";
+    $("notify-idle").click();
+    expect(user.options).toEqual([]);
+    expect(user.value).toBe("");
+    expect(user.addOption).toHaveBeenCalledTimes(1);
+    expect(printer.value).toBe("5");
     expect($("notes").value).toBe("");
   });
 });
