@@ -344,6 +344,17 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(Nokogiri::HTML(response.body).at_css("html")["lang"]).to eq("fr")
     end
 
+    it "names CEED as the space of a task that has none" do
+      user = create(:user, :volunteer_with_volunteer_program)
+      request = create(:volunteer_task_request, :approved, user: user)
+      request.volunteer_task.update!(space: nil)
+      vol_login!(user)
+      get transcript_volunteers_path(locale: "en")
+      cells = Nokogiri::HTML(response.body).css("tbody td").map { |td| td.text.squish }
+      expect(cells).to include("CEED")
+      expect(cells).not_to include("Makerspace")
+    end
+
     it "lists a task with its space and dates in the page language" do
       user = create(:user, :volunteer_with_volunteer_program)
       create(:volunteer_task_request, :approved, user: user)
