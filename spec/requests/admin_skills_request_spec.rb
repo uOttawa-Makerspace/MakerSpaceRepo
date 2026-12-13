@@ -203,6 +203,22 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
         expect(flash[:alert]).to eq("Les données saisies ne sont pas valides")
       end
 
+      it "refuses a request without the skill fields and keeps the old name" do
+        patch admin_skill_path(skill), params: { name: "Milling" }
+
+        expect(skill.reload.name).to eq("machining")
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("The form is missing required information (skill). Reload the page and try again.")
+      end
+
+      it "answers a JSON request without the skill fields with bad request" do
+        patch admin_skill_path(skill), params: { title: "Milling" }, as: :json
+
+        expect(skill.reload.name).to eq("machining")
+        expect(response).to have_http_status(:bad_request)
+        expect(response.parsed_body["error"]).to include("(skill)")
+      end
+
       it "answers not found for a skill type that does not exist" do
         expect { patch admin_skill_path(id: Skill.maximum(:id) + 1), params: { skill: { name: "Milling" } } }
           .not_to change(Skill.where(name: "Milling"), :count)
