@@ -414,8 +414,8 @@ RSpec.describe "Admin report generator", type: :request, mutant_expression: "Adm
 
       get admin_report_generator_index_path, params: range.merge(report_type: "frequent_visitors")
 
-      expect(tab_names).to include("Busy Space", "Report Space")
-      expect(tab_names).to eq(tab_names.sort)
+      # "Report Space" (the shared records) is created first, so only the name order puts "Busy Space" ahead
+      expect(tab_names).to eq(["Busy Space", "Report Space"])
       expect(page.text.squish).to include("From 2026-03-01 to 2026-03-31")
       expect(page.text.squish).to include("2026-03-01, 2026-03-07, 2026-03-08, 2026-03-14")
       expect(page.text).not_to include("All time")
@@ -466,8 +466,8 @@ RSpec.describe "Admin report generator", type: :request, mutant_expression: "Adm
 
       tabs = page.css(".nav-tabs a.nav-link").map { |link| [link.text.squish, link["href"]] }
       expect(tabs).to include(["Big Wood Shop", "#Big-Wood-Shop"], ["Report Space", "#Report-Space"])
-      names = tabs.drop(1).map(&:first)
-      expect(names).to eq(names.sort)
+      # "Report Space" (the shared records) is created first, so only the name order puts "Big Wood Shop" ahead
+      expect(tabs.drop(1).map(&:first)).to eq(["Big Wood Shop", "Report Space"])
       expect(page.at_css("#Big-Wood-Shop").text).to include("Visits in Big Wood Shop")
     end
   end
