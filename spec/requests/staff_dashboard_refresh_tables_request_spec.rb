@@ -9,7 +9,11 @@ require "rails_helper"
 # first of Space#signed_in_users, which is ordered by sign_out_time DESC.
 RSpec.describe "Staff dashboard refresh_tables",
   type: :request,
-  mutant_expression: ["StaffDashboardController*", "StaffDashboardController#refresh_tables"] do
+  mutant_expression: [
+    "StaffDashboardController*",
+    "StaffDashboardController#refresh_tables",
+    "StaffDashboardController#latest_sign_in_details"
+  ] do
   include StaffDashboardSpecHelpers
 
   # A space that asks for a walk-in safety sheet, so each signed-in row checks it.
@@ -73,6 +77,43 @@ RSpec.describe "Staff dashboard refresh_tables",
     expect(json["is_student"]).to be(true)
     expect(json["signed_sheet"]).to be(true)
     expect(json["certification"]).to eq([[latest.id, [{ "id" => cert.id, "user_id" => latest.id, "name_en" => cert.training.name_en }]]])
+  end
+
+  it "renders the tables when the request asks for JSON" do
+    get "/staff_dashboard/refresh_tables", headers: { "Accept" => "application/json" }
+
+    expect(response).to have_http_status(:ok)
+    expect(json["signed_in"]).to include("data-user-id=#{latest.id}")
+    expect(json["signed_out"]).to include(gone.email)
+  end
+
+  it "says the latest sign-in is not a student when they are not" do
+    outsider = create(:user, :regular_user, name: "Outside Visitor")
+    expect(outsider).not_to be_student
+    create(:lab_session, space: space, user: outsider, sign_in_time: 10.minutes.ago, sign_out_time: 4.hours.from_now)
+
+    refresh
+
+    expect(json["users"].first).to eq([outsider.name, outsider.email, outsider.username])
+    expect(json["is_student"]).to be(false)
+  end
+
+  it "does not count another user's walk-in sheet as the latest sign-in's" do
+    create(:walk_in_safety_sheet, :is_adult, user: earlier, space: space)
+
+    refresh
+
+    expect(json["signed_sheet"]).to be(false)
+  end
+
+  it "reports the membership that ends last, whichever was created first" do
+    sooner = create(:membership, user: latest, membership_tier: tier, end_date: 5.days.from_now)
+    later = create(:membership, user: latest, membership_tier: create(:membership_tier), end_date: 20.days.from_now)
+    expect(sooner.id).to be < later.id
+
+    refresh
+
+    expect(json["expiration_date"]).to eq(later.end_date.to_date.to_s)
   end
 
   it "renders a signed_in table row per signed-in user of THIS space and none for others" do
