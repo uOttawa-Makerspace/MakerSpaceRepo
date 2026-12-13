@@ -320,6 +320,52 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(ivar(:@volunteer)).to eq(user)
     end
 
+    it "names the Centre for Entrepreneurship and Engineering Design and its staff in English" do
+      vol_login!(create(:user, :regular_user))
+      get transcript_volunteers_path(locale: "en")
+      text = Nokogiri::HTML(response.body).text.squish
+      expect(text).to include("Centre for Entrepreneurship and Engineering Design (CEED)")
+      expect(text).to include("under the supervision of CEED staff at the University of Ottawa")
+      expect(text).to include("Authorized Signatory / CEED Staff")
+      expect(text).to include("Faculty of Engineering")
+      expect(text).not_to match(/Richard|Brunsfield|Makerspace/)
+    end
+
+    it "shows the whole transcript in French on a French page" do
+      vol_login!(create(:user, :regular_user))
+      get transcript_volunteers_path(locale: "fr")
+      text = Nokogiri::HTML(response.body).text.squish
+      expect(text).to include("Centre d'entrepreneuriat et de conception technique (CEED)")
+      expect(text).to include("sous la supervision du personnel du CEED à l'Université d'Ottawa")
+      expect(text).to include("Signataire autorisé / Personnel du CEED")
+      expect(text).to include("Faculté de génie")
+      expect(text).to include("Heures vérifiées")
+      expect(text).not_to match(/Richard|Brunsfield|Makerspace|Verified Hours|Volunteer Name/)
+      expect(Nokogiri::HTML(response.body).at_css("html")["lang"]).to eq("fr")
+    end
+
+    it "names CEED as the space of a task that has none" do
+      user = create(:user, :volunteer_with_volunteer_program)
+      request = create(:volunteer_task_request, :approved, user: user)
+      request.volunteer_task.update!(space: nil)
+      vol_login!(user)
+      get transcript_volunteers_path(locale: "en")
+      cells = Nokogiri::HTML(response.body).css("tbody td").map { |td| td.text.squish }
+      expect(cells).to include("CEED")
+      expect(cells).not_to include("Makerspace")
+    end
+
+    it "lists a task with its space and dates in the page language" do
+      user = create(:user, :volunteer_with_volunteer_program)
+      create(:volunteer_task_request, :approved, user: user)
+      vol_login!(user)
+      get transcript_volunteers_path(locale: "fr")
+      text = Nokogiri::HTML(response.body).text.squish
+      expect(text).to include("1 tâche accomplie")
+      expect(text).to include("Total des heures de bénévolat vérifiées")
+      expect(text).not_to include("Task Completed")
+    end
+
     it "links only the app's own stylesheets, none from another host" do
       vol_login!(create(:user, :regular_user))
       get transcript_volunteers_path
