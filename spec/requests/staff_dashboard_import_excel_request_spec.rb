@@ -85,8 +85,10 @@ RSpec.describe "Staff dashboard import_excel",
     end
 
     it "signs in the newest account when a cell matches several users" do
-      create(:user, :regular_user, name: "sharedlabel", username: "sharedolder")
+      older = create(:user, :regular_user, name: "sharedlabel", username: "sharedolder")
       newest = create(:user, :regular_user, username: "sharedlabel")
+      # Updating the older row moves it after the newer one in the table's storage order.
+      older.touch
 
       import([["sharedlabel"]])
 

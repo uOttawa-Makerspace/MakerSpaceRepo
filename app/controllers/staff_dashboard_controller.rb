@@ -399,14 +399,19 @@ class StaffDashboardController < StaffAreaController
       user_data = spreadsheet.row(i)[0].to_s.downcase
       next if user_data.blank?
 
-      user = User.where("lower(email) = ? OR lower(name) = ? OR lower(username) = ?", user_data, user_data, user_data)
-      if user.blank?
+      user = newest_user_matching(user_data)
+      if user.nil?
         not_found << user_data
         next
       end
-      LabSession.sign_in(user.last, @space)
+      LabSession.sign_in(user, @space)
     end
     not_found
+  end
+
+  # When a cell matches several accounts, the newest one (highest id) is used.
+  def newest_user_matching(label)
+    User.where("lower(email) = ? OR lower(name) = ? OR lower(username) = ?", label, label, label).order(:id).last
   end
 
   def render_table_stream
