@@ -72,6 +72,7 @@ en:
       no_skills: "No skills achieved"
       show_all: "Show All"
     newsletter:
+      url: "https://app.cyberimpact.com/clients/62473/subscribe-forms/EC742C89-FDF5-4113-837C-99F2918CA2F1"
       header: "Want to know when our next big event is happening?"
       subtext: "Enter your email to sign up to our newsletter"
       sign_up: "Sign up"

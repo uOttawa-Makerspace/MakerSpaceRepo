@@ -72,6 +72,7 @@ fr:
       no_skills: "Aucune compétence acquise"
       show_all: "Voir tout"
     newsletter:
+      url: "https://app.cyberimpact.com/clients/62473/subscribe-forms/9C8921D9-5B47-428A-8FB3-11315FFD0087"
       header: "Voulez-vous savoir quand notre prochain événement aura lieu?"
       subtext: "Entrez votre email pour vous inscrire à notre infolettre"
       sign_up: "S'inscrire"
