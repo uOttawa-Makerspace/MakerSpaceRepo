@@ -1350,6 +1350,21 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe ".find_by_username" do
+    let!(:user) { create(:user, :regular_user, username: "LaserFan") }
+
+    it "finds the user whatever the case of the name" do
+      expect(User.find_by_username("laserfan")).to eq(user)
+      expect(User.find_by_username("LASERFAN")).to eq(user)
+    end
+
+    it "finds nobody for a missing or empty name, even when a stored user has no username" do
+      create(:user, :regular_user).update_column(:username, nil)
+      expect(User.find_by_username(nil)).to be_nil
+      expect(User.find_by_username("")).to be_nil
+    end
+  end
+
   describe ".email_shape_error" do
     it "names the problem for a malformed address, in the current locale" do
       expect(User.email_shape_error("not-an-address")).to be_present

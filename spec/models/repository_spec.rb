@@ -230,6 +230,25 @@ RSpec.describe Repository, type: :model do
     end
   end
 
+  describe "#add_member" do
+    let(:owner) { create(:user, :regular_user) }
+    let(:newbie) { create(:user, :regular_user) }
+    let(:repository) { create(:repository, owner: owner, title: "Laser Lamp", users: [owner]) }
+
+    it "stores the user as a member, saves the repository and answers true" do
+      expect(repository.add_member(newbie)).to be(true)
+      expect(Repository.find(repository.id).users).to contain_exactly(owner, newbie)
+      expect(repository.reload.slug).to eq("#{repository.id}.laser-lamp")
+    end
+
+    it "stores nothing and answers false with the reason when the repository cannot be saved" do
+      repository.update_columns(title: "")
+      expect(repository.add_member(newbie)).to be(false)
+      expect(repository.errors[:title]).to be_present
+      expect(Repository.find(repository.id).users).to eq([owner])
+    end
+  end
+
   describe "#gallery_photos" do
     it "returns the photos in position order with their images and blobs loaded" do
       repository = create(:repository)
