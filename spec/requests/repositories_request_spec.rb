@@ -431,6 +431,14 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
+    it "renders the new and edit forms when the address carries a plain repository value" do
+      content_login!(owner)
+      get new_repository_path(owner.username), params: { repository: "x" }
+      expect(response).to have_http_status(:ok)
+      get edit_repository_path(owner.username, repo.slug), params: { repository: "x" }
+      expect(response).to have_http_status(:ok)
+    end
+
     it "renders the new form for a given project proposal with the proposal fixed and no proposal list" do
       proposal = create(:project_proposal, :approved)
       content_login!(stranger)
@@ -481,6 +489,43 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(stranger.reload.reputation).to eq(0)
     end
 
+    it "shows a message naming the refused field when a create is refused" do
+      content_login!(stranger)
+      post repositories_path(stranger.username), params: valid_params(title: "")
+      expect(response).to have_http_status(:unprocessable_content)
+      alert = Nokogiri::HTML(response.body).at_css("#flash .alert-danger")
+      expect(alert&.text&.squish).to eq("The project was not created. Title Project title is required.")
+    end
+
+    it "shows the message in French to a user who chose French" do
+      stranger.update!(locale: "fr")
+      content_login!(stranger)
+      post repositories_path(stranger.username), params: valid_params(title: "")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to start_with("Le projet n'a pas été créé.")
+    end
+
+    it "keeps what the user entered in the form when a create is refused" do
+      create(:repository, owner: stranger, title: "Dup", users: [stranger])
+      CategoryOption.create!(name: "Robotics")
+      teammate = create(:user, :regular_user)
+      content_login!(stranger)
+      post repositories_path(stranger.username),
+           params: valid_params(title: "Dup", description: "<div>My notes</div>", youtube_link: "https://youtu.be/x",
+                                categories: ["", "Robotics"], equipments: ["", "Laser Cutter"])
+             .merge(owner: [teammate.id])
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("#repository_title")["value"]).to eq("Dup")
+      expect(page.at_css("input[name='repository[description]']")["value"]).to eq("<div>My notes</div>")
+      expect(page.at_css("#repository_youtube_link")["value"]).to eq("https://youtu.be/x")
+      expect(page.at_css("#repository_share_type_public")["checked"]).to eq("checked")
+      expect(page.css("#repository_categories option[selected]").map(&:text)).to eq(["Robotics"])
+      expect(page.css("#repository_equipments option[selected]").map(&:text)).to eq(["Laser Cutter"])
+      expect(page.css("#owner_select option[selected]").map { [it["value"], it.text] })
+        .to eq([[teammate.id.to_s, teammate.username]])
+    end
+
     it "adds extra owners from params[:owner] when they exist (silently skips unknown ids)" do
       content_login!(stranger)
       post repositories_path(owner.username),
@@ -526,6 +571,14 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       end
       expect do
         post repositories_path(stranger.username), params: { repository: { title: "NoPic", share_type: "public" } }
+      end.not_to change(Repository, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "rejects an empty description with 422" do
+      content_login!(stranger)
+      expect do
+        post repositories_path(stranger.username), params: valid_params(description: "")
       end.not_to change(Repository, :count)
       expect(response).to have_http_status(:unprocessable_content)
     end
@@ -809,6 +862,25 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(repo.equipments).to be_empty
     end
 
+    it "refuses an empty description with the form error and keeps what is stored" do
+      content_login!(owner)
+      patch repository_path(owner.username, repo.slug), params: update_params.deep_merge(repository: { description: "" })
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq("The project was not updated. Description Project description is required.")
+      expect(repo.reload.title).to eq("Laser Lamp")
+      expect(repo.description).to be_present
+    end
+
+    it "asks an older repository without a description for one before an edit saves" do
+      repo.update_column(:description, "")
+      content_login!(owner)
+      patch repository_path(owner.username, repo.slug), params: { repository: { share_type: "public", title: "Renamed" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(repo.reload.title).to eq("Laser Lamp")
+      patch repository_path(owner.username, repo.slug), params: update_params
+      expect(repo.reload.title).to eq("Renamed")
+    end
+
     it "keeps categories and equipment when the update is refused" do
       Category.create!(name: "Old", repository_id: repo.id)
       Equipment.create!(name: "Laser Cutter", repository_id: repo.id)
@@ -1074,6 +1146,78 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
+  describe "Delete button on the show page" do
+    let(:admin_delete_action) { delete_repository_admin_users_path(id: repo.id) }
+
+    def delete_forms(action)
+      Nokogiri::HTML(response.body).css("form[action='#{action}']").select do |form|
+        form.at_css("input[name='_method'][value='delete']") && form.at_css("button")&.text&.strip == "Delete"
+      end
+    end
+
+    it "shows the owner a Delete button that asks for confirmation and deletes through the repository address" do
+      content_login!(owner)
+      get repo_path
+      forms = delete_forms(repo_path)
+      expect(forms.size).to eq(1)
+      expect(forms.first.at_css("button")["data-confirmation-message-value"]).to eq('Delete the repository "Laser Lamp"?')
+      expect(delete_forms(admin_delete_action)).to be_empty
+    end
+
+    it "deletes the repository from the button's address and keeps the row" do
+      content_login!(owner)
+      get repo_path
+      action = delete_forms(repo_path).first["action"]
+      expect { delete action }.to change(Repository, :count).by(-1).and not_change(Repository.unscoped, :count)
+      expect(Repository.unscoped.find(repo.id)).to have_attributes(deleted: true, hidden_reason: "user_deleted")
+      expect(response).to redirect_to(user_path(owner.username))
+      expect(flash[:notice]).to eq("Repository has been successfully deleted.")
+    end
+
+    it "does not show a member who is not the owner a Delete button, and refuses their delete" do
+      member = create(:user, :regular_user)
+      repo.users << member
+      content_login!(member)
+      get repo_path
+      expect(delete_forms(repo_path)).to be_empty
+      expect(delete_forms(admin_delete_action)).to be_empty
+      delete repo_path
+      expect(flash[:alert]).to eq("You are not allowed to perform this action!")
+      get repo_path
+      expect(response).to have_http_status(:ok)
+      expect(Repository.unscoped.find(repo.id).deleted).to be(false)
+    end
+
+    it "does not show a regular user a Delete button" do
+      content_login!(stranger)
+      get repo_path
+      expect(delete_forms(repo_path)).to be_empty
+      expect(delete_forms(admin_delete_action)).to be_empty
+    end
+
+    it "does not show a guest a Delete button" do
+      get repo_path
+      expect(delete_forms(repo_path)).to be_empty
+      expect(delete_forms(admin_delete_action)).to be_empty
+    end
+
+    it "shows an admin only the admin Delete button" do
+      content_sign_in_as(:admin)
+      get repo_path
+      expect(delete_forms(admin_delete_action).size).to eq(1)
+      expect(delete_forms(repo_path)).to be_empty
+    end
+
+    it "shows an admin who owns the repository one Delete button, the admin one" do
+      admin = create(:user, :admin)
+      own = create(:repository, owner: admin, title: "Admin Lamp", users: [admin])
+      content_login!(admin)
+      get repo_path(own)
+      expect(delete_forms(delete_repository_admin_users_path(id: own.id)).size).to eq(1)
+      expect(delete_forms(repo_path(own))).to be_empty
+    end
+  end
+
   describe "POST add_like" do
     it "sends a guest to login" do
       expect { post add_like_repository_path(owner.username, repo.slug) }.not_to change(Like, :count)
@@ -1262,11 +1406,23 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(repo.reload.users).to contain_exactly(owner, newbie)
     end
 
+    it "remove_member tells the last member in French to use the Delete button on the repository page" do
+      content_login!(owner)
+      patch remove_member_repositories_path(owner.username, locale: "fr"),
+            params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
+      expect(flash[:alert]).to eq(
+        "Vous ne pouvez pas retirer la dernière personne de ce dépôt. Veuillez utiliser le bouton Supprimer de la page du dépôt si vous voulez supprimer ce dépôt."
+      )
+      expect(repo.reload.users).to contain_exactly(owner)
+    end
+
     it "remove_member protects the last member and the owner, and reports unknown users" do
       content_login!(owner)
       patch remove_member_repositories_path(owner.username),
             params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
-      expect(flash[:alert]).to start_with("You cannot remove the last person")
+      expect(flash[:alert]).to eq(
+        "You cannot remove the last person in this repository. Please use the Delete button on the repository page if you want to delete this repository."
+      )
       repo.users << newbie
       patch remove_member_repositories_path(owner.username),
             params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }

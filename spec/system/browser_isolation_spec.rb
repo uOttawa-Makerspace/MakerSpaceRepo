@@ -67,4 +67,25 @@ RSpec.describe "Browser isolation between examples", type: :system, order: :defi
       expect([size.width, size.height]).to eq(SYSTEM_WINDOW_SIZE)
     end
   end
+
+  # Cleared by Capybara's session reset (spec/support/chrome_storage_clear.rb).
+  describe "cookies and local storage" do
+    it "lets an example store a cookie and a local storage entry (the next one checks they are gone)" do
+      visit root_path
+      page.execute_script(<<~JS)
+        document.cookie = "isolation_probe=1; path=/";
+        localStorage.setItem("isolation_probe", "1");
+      JS
+
+      expect(page.evaluate_script("document.cookie")).to include("isolation_probe=1")
+      expect(page.evaluate_script('localStorage.getItem("isolation_probe")')).to eq("1")
+    end
+
+    it "starts the next example without them" do
+      visit root_path
+
+      expect(page.evaluate_script("document.cookie")).not_to include("isolation_probe")
+      expect(page.evaluate_script('localStorage.getItem("isolation_probe")')).to be_nil
+    end
+  end
 end

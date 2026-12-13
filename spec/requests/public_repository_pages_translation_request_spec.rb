@@ -106,6 +106,12 @@ RSpec.describe "Public repository pages in English and French", type: :request d
   end
 
   describe "repository page" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:frozen_at) { Time.zone.local(2026, 12, 6, 12, 0, 0) }
+
+    around { |example| travel_to(frozen_at) { example.run } }
+
     def repo_url = repository_path(repo.user_username, repo.slug)
 
     before do
@@ -121,7 +127,7 @@ RSpec.describe "Public repository pages in English and French", type: :request d
       expect(text).to match(/\d+ KB/)
       expect(text).to include("3 hours ago").or include("about 3 hours ago")
       expect(response.body).to include(%(<span class="visually-hidden">Previous</span>), %(<span class="visually-hidden">Next</span>))
-      expect(text).to match(/Published on \w{3} [ \d]\d \d{4}/)
+      expect(text).to include("Published on Dec 6 2026")
     end
 
     it "is in French" do

@@ -289,6 +289,7 @@ en:
       programs_not_updated: "The programs were not updated."
       staff_only: "You cannot access this area."
     repositories:
+      not_created: "The project was not created."
       not_updated: "The project was not updated."
       proposal_not_linked: "The project was not linked to the project proposal."
       member_not_added: "The user was not added to the repository."
