@@ -104,6 +104,35 @@ describe("stream-refresh", () => {
     expect(rendered).toEqual([]);
   });
 
+  it("drops a load that a broadcast overtook, and keeps one no broadcast overtook", async () => {
+    let answer;
+    const fetch = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve(update);
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const source = await boot();
+
+    source.setAttribute("connected", "");
+    await settle();
+    source.dispatchEvent(
+      new MessageEvent("message", { data: "<turbo-stream></turbo-stream>" }),
+    );
+    answer();
+    await settle();
+    expect(rendered).toEqual([]);
+
+    source.removeAttribute("connected");
+    await settle();
+    source.setAttribute("connected", "");
+    await settle();
+    answer();
+    await settle();
+    expect(rendered).toEqual(["<turbo-stream></turbo-stream>"]);
+  });
+
   it("stops following the stream when the controller leaves its element", async () => {
     const fetch = stubFetch(update);
     const source = await boot();
