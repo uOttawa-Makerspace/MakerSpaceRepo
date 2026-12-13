@@ -8,8 +8,8 @@ module SequenceIds
   # them unused to stand for a row that does not exist.
   def reserve_ids(model, count = 1)
     connection = model.connection
-    sequence = connection.select_value("SELECT pg_get_serial_sequence(#{connection.quote(model.table_name)}, #{connection.quote(model.primary_key)})")
-    connection.select_values("SELECT nextval(#{connection.quote(sequence)}) FROM generate_series(1, #{count.to_i})").map(&:to_i).sort
+    sequence = connection.quote(connection.default_sequence_name(model.table_name, model.primary_key))
+    connection.select_values("SELECT nextval(#{sequence}) FROM generate_series(1, #{count.to_i})").map(&:to_i).sort
   end
 
   def reserve_id(model) = reserve_ids(model).first
