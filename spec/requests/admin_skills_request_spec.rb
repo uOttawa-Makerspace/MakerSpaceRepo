@@ -106,6 +106,20 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
         expect(flash[:notice]).to eq("Le type de compétence a été ajouté!")
       end
 
+      it "refuses a blank name, says why and adds nothing" do
+        expect { post admin_skills_path, params: { skill: { name: "  " } } }.not_to change(Skill, :count)
+
+        expect(response).to redirect_to(admin_skills_path)
+        expect(flash[:alert]).to eq("Input is invalid")
+        expect(flash[:notice]).to be_nil
+      end
+
+      it "refuses a blank name in French" do
+        post admin_skills_path(fr), params: { skill: { name: "" } }
+
+        expect(flash[:alert]).to eq("Les données saisies ne sont pas valides")
+      end
+
       it "refuses a request without the skill fields and adds nothing" do
         expect { post admin_skills_path, params: { name: "Welding" } }.not_to change(Skill, :count)
 
@@ -171,6 +185,22 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
         patch admin_skill_path(skill, fr), params: { skill: { name: "Milling" } }
 
         expect(flash[:notice]).to eq("Le type de compétence a été renommé")
+      end
+
+      it "refuses a blank name, says why and keeps the old one" do
+        patch admin_skill_path(skill), params: { skill: { name: " " } }
+
+        expect(skill.reload.name).to eq("machining")
+        expect(response).to redirect_to(admin_skills_path)
+        expect(flash[:alert]).to eq("Input is invalid")
+        expect(flash[:notice]).to be_nil
+      end
+
+      it "refuses a blank name in French" do
+        patch admin_skill_path(skill, fr), params: { skill: { name: "" } }
+
+        expect(skill.reload.name).to eq("machining")
+        expect(flash[:alert]).to eq("Les données saisies ne sont pas valides")
       end
 
       it "answers not found for a skill type that does not exist" do
