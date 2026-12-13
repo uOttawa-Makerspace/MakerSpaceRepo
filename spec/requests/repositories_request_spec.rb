@@ -260,7 +260,12 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "password entry as a guest" do
+  describe "password entry as a guest",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#password_entry",
+             "RepositoriesController#pass_authenticate",
+           ] do
     let!(:secret) { create(:repository, :private, owner: owner, title: "Secret", users: [owner]) }
 
     before { secret.update_columns(password: BCrypt::Password.create("open-sesame")) }
@@ -296,7 +301,12 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "password entry / authentication" do
+  describe "password entry / authentication",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#password_entry",
+             "RepositoriesController#pass_authenticate",
+           ] do
     let!(:secret) do
       create(:repository, :private, owner: owner, title: "Secret", users: [owner])
     end
@@ -1335,7 +1345,14 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "member management (link_to_pp / add_member / remove_member / transfer_owner)" do
+  describe "member management (link_to_pp / add_member / remove_member / transfer_owner)",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#link_to_pp",
+             "RepositoriesController#add_member",
+             "RepositoriesController#remove_member",
+             "RepositoriesController#transfer_owner",
+           ] do
     let(:newbie) { create(:user, :regular_user) }
 
     it "all require sign in" do
@@ -1592,7 +1609,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "GET /repositories/populate_users" do
+  describe "GET /repositories/populate_users",
+           mutant_expression: ["RepositoriesController*", "RepositoriesController#populate_users"] do
     # the search term is a token Faker names cannot produce
     let!(:zelda) { create(:user, :regular_user, name: "Zeldaxqzv Searchable") }
 
@@ -1639,6 +1657,16 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       content_login!(create(:user, :staff))
       get "/repositories/populate_users", params: { search: "crowd" }
       expect(JSON.parse(response.body)["users"].size).to eq(10)
+    end
+
+    it "answers a request without a search term as it answers an empty search" do
+      content_login!(stranger)
+      get "/repositories/populate_users", params: { search: "" }
+      empty_search = JSON.parse(response.body)["users"]
+      get "/repositories/populate_users"
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["users"]).to eq(empty_search)
+      expect(empty_search).to include({ "id" => zelda.id, "username" => zelda.username })
     end
   end
 end
