@@ -4,16 +4,13 @@ require "rails_helper"
 
 # The staff dashboard of the space named "Makerspace" has an "Assigned Printers" column:
 # each signed-in row lists the printers that user has in use. Every response that renders
-# the signed-in rows (the page, the refresh_tables JSON, the sign-in and sign-out JS
-# responses and the live broadcast) shows the same printers. Other spaces have no column.
+# the signed-in rows (the page, the refresh_tables JSON and the live broadcast) shows the same printers. Other spaces have no column.
 RSpec.describe "Staff dashboard printers column",
   type: :request,
   mutant_expression: [
     "StaffDashboardController*",
     "StaffDashboardController#index",
     "StaffDashboardController#refresh_tables",
-    "StaffDashboardController#sign_in_users",
-    "StaffDashboardController#sign_out_users",
   ] do
   include StaffDashboardSpecHelpers
   include_context "with test cable adapter"
@@ -41,13 +38,6 @@ RSpec.describe "Staff dashboard printers column",
     expect(cell.css("p").map(&:text)).to contain_exactly(um2p.name, rpl2.name)
   end
 
-  # The sign-in and sign-out JS responses write the rendered rows into the page.
-  def signed_in_rows_from_js
-    response.body.lines.find { |line| line.include?("table-js-signed-in") }.then do |line|
-      line[/innerHTML = "(.*)"\s*\z/, 1].gsub(/\\(.)/) { Regexp.last_match(1) == "n" ? "\n" : Regexp.last_match(1) }
-    end
-  end
-
   shared_examples "the signed-in rows of every response" do
     let!(:staff) { sign_in_as(:staff, space: space) }
 
@@ -69,20 +59,6 @@ RSpec.describe "Staff dashboard printers column",
 
       expect(response).to have_http_status(:ok)
       check_rows(json["signed_in"])
-    end
-
-    it "renders them in the sign-in JS response" do
-      put "/staff_dashboard/add_users", params: { added_users: [create(:user, :regular_user).username] }, as: :js, xhr: true
-
-      expect(response).to have_http_status(:ok)
-      check_rows(signed_in_rows_from_js)
-    end
-
-    it "renders them in the sign-out JS response" do
-      put "/staff_dashboard/remove_users", params: { dropped_users: [leaving.username] }, as: :js, xhr: true
-
-      expect(response).to have_http_status(:ok)
-      check_rows(signed_in_rows_from_js)
     end
 
     it "renders them in the live table broadcast" do

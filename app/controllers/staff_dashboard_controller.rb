@@ -141,7 +141,6 @@ class StaffDashboardController < StaffAreaController
         flash[:alert] = alert if alert
         redirect_to staff_dashboard_index_path
       end
-      format.js { load_table_context }
       format.json do
         render json: {
           status: "ok",
@@ -185,7 +184,6 @@ class StaffDashboardController < StaffAreaController
 
     respond_to do |format|
       format.html { redirect_to staff_dashboard_index_path(space_id: @space.id) }
-      format.js { load_table_context }
       format.json { render json: { status: 'ok' } }
     end
   end
