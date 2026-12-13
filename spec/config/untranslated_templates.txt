@@ -166,6 +166,5 @@ app/views/users/tabs/_safety_sheets.html.erb
 app/views/users/tabs/_skills.html.erb
 app/views/videos/index.html.erb
 app/views/videos/new.html.erb
-app/views/volunteers/transcript.html.erb
 app/views/walk_in_safety_sheets/index.html.erb
 app/views/walk_in_safety_sheets/show.html.erb
