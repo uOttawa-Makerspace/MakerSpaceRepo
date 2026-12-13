@@ -390,7 +390,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       fill_in "description", with: "Calculus tutorial"
       click_button "Update"
 
-      eventually { unavail.reload.description == "Calculus tutorial" }
+      wait_until("expected: unavail.reload.description == \"Calculus tutorial\"") { unavail.reload.description == "Calculus tutorial" }
       expect(unavail.reload.description).to eq("Calculus tutorial")
     end
 
@@ -402,7 +402,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       fill_in "description", with: "Calculus tutorial"
       click_button "Update"
 
-      eventually { unavail.reload.description == "Calculus tutorial" }
+      wait_until("expected: unavail.reload.description == \"Calculus tutorial\"") { unavail.reload.description == "Calculus tutorial" }
       expect(unavail.reload.title).to eq("Lecture")
     end
 
@@ -417,7 +417,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       fill_in "description", with: "Calculus tutorial"
       click_button "Update"
 
-      eventually { unavail.reload.description == "Calculus tutorial" }
+      wait_until("expected: unavail.reload.description == \"Calculus tutorial\"") { unavail.reload.description == "Calculus tutorial" }
       expect(unavail.reload.title).not_to include("🚫")
     end
 
