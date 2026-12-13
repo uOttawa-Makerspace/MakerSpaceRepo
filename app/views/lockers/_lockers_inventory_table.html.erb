@@ -1,5 +1,3 @@
-<% variants = @locker_product_info.is_a?(Hash) ? (@locker_product_info[:variants] || {}) : {} %>
-
 <div class="table-responsive">
     <table class="table table-hover align-middle border" id="locker_inventory_table"
            data-page-length="-1" data-select-style="multi" data-select-selector="tr"
@@ -39,7 +37,7 @@
             <% @lockers.each do |locker| %>
                 <% current_rental = locker.locker_rentals.find(&:active?) %>
                 <% locker_gid = locker.locker_size&.shopify_gid %>
-                <% locker_variant = locker_gid ? (variants[locker_gid] || {}) : {} %>
+                <% locker_variant = @locker_product.variant(locker_gid) %>
                 <% tenant = current_rental&.rented_by %>
 
                 <tr data-locker-id="<%= locker.id %>" data-locker-specifier="<%= locker.specifier %>">
@@ -50,7 +48,7 @@
                     <td class="d-none d-md-table-cell" data-search="<%= locker.locker_size&.size %> <%= locker_variant[:sku] %> <%= locker_variant[:title] %>">
                         <div class="position-relative">
                             <%= select_tag 'locker[locker_size_id]', options_for_select((@locker_sizes || []).map { |size|
-                                variant_data = variants[size.shopify_gid] || {}
+                                variant_data = @locker_product.variant(size.shopify_gid)
                                 display_name = size.size.presence || variant_data[:title] || t('lockers.inventory.size_number', id: size.id)
                                 [ display_name, size.id, { 'data-data' => variant_data.to_json } ]
                             }, locker.locker_size&.id), class: 'form-select form-select-sm locker-variant-select', aria: { label: t('common.names.locker_size_of', specifier: locker.specifier) }, disabled: true, data: { locker_size_for: locker.id, controller: 'tom-select', tom_select_preset_value: 'locker-variant' } %>

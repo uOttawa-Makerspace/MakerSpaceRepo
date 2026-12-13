@@ -249,7 +249,7 @@ class LockerRentalsController < SessionsController
     @available_fors = available_request_types
     # Don't allow new request if user already has an active or pending request
     @pending_locker_request = current_user.locker_rentals.pending.first
-    @locker_product_info = LockerOption.locker_product_info || { variants: {} }
+    @locker_product = LockerOption.locker_product
   end
 
   # Locked and reloaded, then the renewal voids last term's open checkout in the same transaction. A rental with a held
