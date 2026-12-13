@@ -111,9 +111,20 @@ RSpec.describe "Repository member actions", type: :request, mutant_expression: "
       expect(repo.reload.user_id).to eq(owner.id)
     end
 
-    it "answers not found when the form names no repository" do
+    # The same refusal as the other member actions give a form missing its fields.
+    it "refuses a form that names no repository" do
       patch transfer_owner_repositories_path(owner.username), params: { repo_owner: { owner_id: newbie.id } }
-      expect(response).to have_http_status(:not_found)
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert])
+        .to eq("The form is missing required information (repo_owner). Reload the page and try again.")
+      expect(repo.reload.user_id).to eq(owner.id)
+    end
+
+    it "refuses a request sent without the form" do
+      patch transfer_owner_repositories_path(owner.username)
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert])
+        .to eq("The form is missing required information (repo_owner). Reload the page and try again.")
       expect(repo.reload.user_id).to eq(owner.id)
     end
 

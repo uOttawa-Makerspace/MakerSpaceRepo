@@ -33,7 +33,7 @@ class RepositoriesController < SessionsController
              by: -> { request.remote_ip }, with: -> { download_throttled }
   before_action -> { ensure_repository_unlocked(@repository) }, only: :add_like
   before_action :set_member_repository,
-                only: %i[link_to_pp add_member remove_member]
+                only: %i[link_to_pp add_member remove_member transfer_owner]
   before_action :check_editable, only: %i[edit update]
   before_action :check_ownership, only: %i[destroy add_member remove_member]
   # After the permission checks, so who owns a locked repository is never told to someone turned away
@@ -292,7 +292,7 @@ class RepositoriesController < SessionsController
   end
 
   def transfer_owner
-    repository = Repository.find(params[:repo_owner][:repository_id])
+    repository = @repository
     member_id = params[:repo_owner][:owner_id]
     member = User.find_by(id: member_id)
 
