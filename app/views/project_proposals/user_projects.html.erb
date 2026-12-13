@@ -29,7 +29,7 @@
       </div>
       <div id="proposals_pending" class="accordion-collapse collapse">
         <div class="accordion-body">
-          <%= render partial: 'listing', locals: { title: 'Pending Project Proposals', project_proposals: @user_pending_project_proposals, pagy: @pagy_pending } %>
+          <%= render partial: 'listing', locals: { title: 'Pending Project Proposals', pending: true, project_proposals: @user_pending_project_proposals, pagy: @pagy_pending } %>
         </div>
       </div>
     </div>
