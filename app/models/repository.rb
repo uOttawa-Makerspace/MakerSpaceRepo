@@ -154,6 +154,15 @@ class Repository < ApplicationRecord
     owned_by?(user) || (user&.id.present? && users.include?(user))
   end
 
+  # Adds the user as a member. The repository is saved first, so when it cannot be saved (errors say why) no
+  # membership is stored; answers whether the user was added.
+  def add_member(user)
+    return false unless save
+
+    users << user
+    true
+  end
+
   # What deleting an account does to the repositories it owns (repositories.user_id), inside the
   # caller's transaction (User.delete_account!). A repository passes to the member with the lowest id
   # who can sign in (not deleted, deactivated or locked) and owns no repository, hidden ones

@@ -50,6 +50,7 @@ RSpec.describe "Repository member actions", type: :request, mutant_expression: "
       add_member(owner_username: newbie.username)
       expect(response).to redirect_to(repo_page)
       expect(flash[:alert]).to eq("The user was not added to the repository. Title Project title is required.")
+      expect(repo.reload.users).to eq([owner])
     end
   end
 

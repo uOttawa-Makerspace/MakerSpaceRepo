@@ -263,9 +263,9 @@ class RepositoriesController < SessionsController
       return
     end
 
-    repository.users << member
-
-    write_flash(repository, "errors.repositories.member_not_added", "This user was added to your repository.") { repository.save }
+    write_flash(repository, "errors.repositories.member_not_added", "This user was added to your repository.") do
+      repository.add_member(member)
+    end
     redirect_to repository_path(repository.user_username, repository.slug)
   end
 
