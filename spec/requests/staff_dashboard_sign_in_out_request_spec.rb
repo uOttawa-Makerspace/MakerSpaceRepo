@@ -86,6 +86,17 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)",
       expect(json).to eq("status" => "ok")
     end
 
+    it "sends no usernames at all: {status: ok}, no session" do
+      expect { put "/staff_dashboard/add_users", as: :json }.not_to change(LabSession, :count)
+      expect(response).to have_http_status(:ok)
+      expect(json).to eq("status" => "ok")
+    end
+
+    it "html: sends no usernames at all back to the dashboard, with no session" do
+      expect { put "/staff_dashboard/add_users" }.not_to change(LabSession, :count)
+      expect(response).to redirect_to(staff_dashboard_index_path(space_id: space.id))
+    end
+
     it "signs in several usernames at once" do
       other = create(:user, :regular_user)
       expect {
@@ -188,7 +199,7 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)",
       sign_in_session(visitor, space)
       put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }
       expect(response).to redirect_to(staff_dashboard_index_path)
-      expect(flash[:alert]).to be_nil
+      expect(flash.key?(:alert)).to be(false)
     end
 
     it "no dropped_users is a no-op {status: ok}" do
