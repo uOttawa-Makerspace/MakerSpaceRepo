@@ -423,7 +423,7 @@ class StaffDashboardController < StaffAreaController
     render partial: "staff_dashboard/table_broadcast", formats: [:turbo_stream], locals: StaffDashboardChannel.table_locals(@space)
   end
 
-  # What the table partials (refresh_tables, the sign out JS response) read.
+  # What the table partials read (the index page and refresh_tables).
   def load_table_context
     @users = User.includes(:lab_sessions).order(id: :desc).limit(10)
     @certifications_on_space =

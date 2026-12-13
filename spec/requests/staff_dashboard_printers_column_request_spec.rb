@@ -4,7 +4,8 @@ require "rails_helper"
 
 # The staff dashboard of the space named "Makerspace" has an "Assigned Printers" column:
 # each signed-in row lists the printers that user has in use. Every response that renders
-# the signed-in rows (the page, the refresh_tables JSON and the live broadcast) shows the same printers. Other spaces have no column.
+# the signed-in rows (the page, the refresh_tables JSON and the live broadcast) shows
+# the same printers. Other spaces have no column.
 RSpec.describe "Staff dashboard printers column",
   type: :request,
   mutant_expression: [
