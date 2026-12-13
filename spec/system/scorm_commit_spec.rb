@@ -26,14 +26,13 @@ RSpec.describe "SCORM commits", type: :system, js_errors: :allow do
   end
 
   def wait_for_state(key, value)
-    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until track_state[key] == value }
+    wait_until("SCORM state #{key} never became #{value.inspect}") { track_state[key] == value }
   end
 
   before do
     log_in_as(user, to: learning_area_path(scorm))
     expect(page).to have_css("iframe[data-learning-module-id='#{scorm.id}']")
-    wait = Capybara.default_max_wait_time
-    Timeout.timeout(wait) { sleep 0.05 until page.evaluate_script("typeof window.API_1484_11") == "object" }
+    wait_until("SCORM API never appeared") { page.evaluate_script("typeof window.API_1484_11") == "object" }
   end
 
   it "a regular Commit is stored" do
