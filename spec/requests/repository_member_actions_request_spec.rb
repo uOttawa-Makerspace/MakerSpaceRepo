@@ -52,6 +52,13 @@ RSpec.describe "Repository member actions", type: :request, mutant_expression: "
       expect(flash[:alert]).to eq("The user was not added to the repository. Title Project title is required.")
       expect(repo.reload.users).to eq([owner])
     end
+
+    it "treats a form sent without a username as an unknown user" do
+      add_member
+      expect(response).to redirect_to(repo_page)
+      expect(flash[:alert]).to eq("Couldn't find user, please try again.")
+      expect(repo.reload.users).to eq([owner])
+    end
   end
 
   describe "PATCH remove_member", mutant_expression: "RepositoriesController#remove_member" do

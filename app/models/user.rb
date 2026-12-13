@@ -724,8 +724,9 @@ class User < ApplicationRecord
   # Class Methods
   # ============================================
 
+  # Case-insensitive; a missing name finds nobody.
   def self.find_by_username(username)
-    find_by('lower(username) = ?', username.downcase)
+    find_by('lower(username) = ?', username.to_s.downcase)
   end
 
   def self.username_or_email(username_email)
