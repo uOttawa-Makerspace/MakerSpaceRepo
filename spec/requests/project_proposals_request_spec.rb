@@ -1754,6 +1754,17 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     mutant_expression: "ProjectProposalsController#user_projects" do
     let(:member) { create(:user, :regular_user) }
 
+    it "links each section header to its collapse" do
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("#proposals_joined")["aria-labelledby"]).to eq("proposals_joined_header")
+      expect(doc.at_css("#proposals_joined_header")).to be_present
+      expect(doc.at_css("#proposals_pending_header")).to be_present
+    end
+
     it "lists the viewer's pending (no decision) and approved proposals, not declined ones or other members'" do
       create(:project_proposal, user: member, title: "Mine Pending")
       create(:project_proposal, :approved, user: member, title: "Mine Approved")
