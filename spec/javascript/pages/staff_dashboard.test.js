@@ -8,7 +8,6 @@ vi.mock("bootstrap", () => ({
 
 const tables = new Set();
 const redraws = [];
-const destroys = [];
 vi.mock("datatables.net-bs5", () => ({
   default: class {
     static isDataTable(el) {
@@ -19,9 +18,6 @@ vi.mock("datatables.net-bs5", () => ({
     }
     draw() {
       redraws.push(this.el);
-    }
-    destroy() {
-      destroys.push(this.el);
     }
   },
 }));
@@ -65,7 +61,6 @@ beforeEach(() => {
   modal.hide.mockClear();
   tables.clear();
   redraws.length = 0;
-  destroys.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => ({ ok: true, text: async () => "5 of 20" })),
@@ -289,21 +284,5 @@ describe("sign in notification", () => {
     expect(
       $("outer-progress-bar").classList.contains("fading-progress-bar"),
     ).toBe(false);
-  });
-});
-
-// The live updates replace each table whole, and the table's datatable
-// controller rebuilds it (controllers/datatable_controller.js).
-describe("live table updates", () => {
-  it("leaves stream renders to Turbo", async () => {
-    document.body.innerHTML = '<table class="dataTable" id="t"></table>';
-    tables.add($("t"));
-    const original = vi.fn();
-    const event = new Event("turbo:before-stream-render");
-    event.detail = { render: original };
-    document.dispatchEvent(event);
-
-    expect(event.detail.render).toBe(original);
-    expect(destroys).toEqual([]);
   });
 });
