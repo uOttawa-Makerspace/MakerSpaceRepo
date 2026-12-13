@@ -258,8 +258,8 @@ class ShopifyDraftSweep
   def operating_tag = model.draft_order_operating_tag
 
   # [[draft gid, record id], ...], each gid once. All pages are read before anything is deleted. A page that cannot
-  # be read, a missing or repeated cursor or too many pages ends the listing and is unresolved (the next run reads it
-  # again). Only the listed drafts are acted on, so an incomplete listing never deletes a draft it did not read.
+  # be read, a page that does not say whether more pages follow, a missing or repeated cursor or too many pages ends
+  # the listing and is unresolved (the next run reads it again). Only the listed drafts are acted on, so an incomplete listing never deletes a draft it did not read.
   def list_payable_drafts
     found = {}
     cursors = Set.new
