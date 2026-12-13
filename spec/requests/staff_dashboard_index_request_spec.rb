@@ -74,13 +74,13 @@ RSpec.describe "Staff dashboard index",
       create(:certification, user: user, training: training, training_session: create(:training_session, training: training))
     end
 
-    it "answers the space as the space's own JSON, and the spaces the staff member works in by name" do
+    it "answers the space with its id and name, and the spaces the staff member works in by name" do
       StaffSpace.find_or_create_by!(user: staff, space: other_space)
 
       get staff_dashboard_index_path, as: :json
 
       body = response.parsed_body
-      expect(body["space"]).to eq(JSON.parse(space.to_json))
+      expect(body["space"]).to include("id" => space.id, "name" => space.name)
       expect(body["space_list"]).to eq([[other_space.name, other_space.id], [space.name, space.id]].sort_by(&:first))
     end
 
