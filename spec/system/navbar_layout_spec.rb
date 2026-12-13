@@ -83,7 +83,10 @@ RSpec.describe "Main navbar layout", type: :system, skip_bullet: true do
       expect(page).to have_css(".navbar-compact-label", text: admin.username, visible: :all)
       expect(page).to have_css(".ccLink .navbar-compact-label", text: admin.get_total_cc.to_s, visible: :all)
     end
-    expect(page.evaluate_script("getComputedStyle(document.querySelector('#themeToggler .navbar-compact-label')).position")).to eq("absolute")
+    position = page.evaluate_script(
+      "getComputedStyle(document.querySelector('#themeToggler .navbar-compact-label')).position"
+    )
+    expect(position).to eq("absolute")
   end
 
   [1199, 400].each do |width|
