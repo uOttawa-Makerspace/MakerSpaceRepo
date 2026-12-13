@@ -5,7 +5,29 @@ require "rails_helper"
 # The site controllers outside the admin screens answer a refused write with a sentence that names
 # what was not saved followed by the record's validation messages, in the visitor's language. Mail
 # that cannot be queued after a record is saved is reported and said so, never an error page.
-RSpec.describe "Error messages", type: :request do
+RSpec.describe "Error messages", type: :request,
+  mutant_expression: [
+    "AnnouncementsController*",
+    "CommentsController*",
+    "DevelopmentProgramsController*",
+    "ExamsController*",
+    "HelpController*",
+    "KeyRequestsController*",
+    "LearningAreaController*",
+    "LearningModuleTrackController*",
+    "MakesController*",
+    "MembershipsController*",
+    "PrinterIssuesController*",
+    "PrintersController*",
+    "ProjectKitsController*",
+    "ProjectProposalsController*",
+    "ProjectRequirementsController*",
+    "QuestionsController*",
+    "RepositoriesController*",
+    "RequireTrainingsController*",
+    "UsersController*",
+    "VideosController*",
+  ] do
   include ContentSpecHelpers
   include ActiveJob::TestHelper
 
@@ -21,7 +43,14 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "training screens" do
+  describe "training screens",
+    mutant_expression: [
+      "ExamsController#destroy",
+      "QuestionsController#update",
+      "QuestionsController#destroy",
+      "ProjectRequirementsController*",
+      "RequireTrainingsController#create",
+    ] do
     it "names the failed exam delete in English and French" do
       content_sign_in_as(:admin)
       exam = create(:exam)
@@ -58,7 +87,7 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "announcements" do
+  describe "announcements", mutant_expression: ["AnnouncementsController#update", "AnnouncementsController*"] do
     it "names the failed update and delete" do
       content_sign_in_as(:staff)
       announcement = create(:announcement, public_goal: "volunteer")
@@ -70,7 +99,12 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "repository comments" do
+  describe "repository comments",
+    mutant_expression: [
+      "CommentsController#create",
+      "CommentsController#destroy",
+      "MakesController#create",
+    ] do
     let(:owner) { create(:user, :regular_user) }
     let!(:repo) { create(:repository, owner: owner, title: "Talky", users: [owner]) }
 
@@ -95,7 +129,14 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "repositories" do
+  describe "repositories",
+    mutant_expression: [
+      "RepositoriesController#add_member",
+      "RepositoriesController#link_to_pp",
+      "RepositoriesController#transfer_owner",
+      "RepositoriesController#update",
+      "RepositoriesController#show",
+    ] do
     let(:owner) { create(:user, :regular_user) }
     let(:newbie) { create(:user, :regular_user) }
     let!(:repo) { create(:repository, owner: owner, title: "Talky", users: [owner]) }
@@ -136,7 +177,13 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "project proposals" do
+  describe "project proposals",
+    mutant_expression: [
+      "ProjectProposalsController#create",
+      "ProjectProposalsController#update",
+      "ProjectProposalsController#create_revision",
+      "ProjectProposalsController#join_project_proposal",
+    ] do
     let(:user) { create(:user, :regular_user) }
     let!(:approved) { create(:project_proposal, approved: 1) }
 
@@ -167,7 +214,7 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "help" do
+  describe "help", mutant_expression: "HelpController*" do
     let(:form) { { help: { name: "John", email: "john@example.com", subject: "A long enough subject", comments: "Please help" } } }
 
     before { allow_any_instance_of(GithubIssuesService).to receive(:create_issue).and_return({ number: 42 }) }
@@ -223,7 +270,7 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "printers" do
+  describe "printers", mutant_expression: "PrintersController#link_printer_to_user" do
     let(:printer) { create(:printer, :UM3_01) }
 
     before { content_sign_in_as(:staff) }
@@ -241,7 +288,7 @@ RSpec.describe "Error messages", type: :request do
       expect(JSON.parse(response.body)).to eq("alert" => "Cet utilisateur n'existe plus. Choisissez de nouveau un utilisateur.")
     end
 
-    describe "issues" do
+    describe "issues", mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#destroy"] do
       let(:issue) { create(:printer_issue, printer: printer, reporter: create(:user, :staff)) }
 
       it "names a failed create in French" do
@@ -267,7 +314,12 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "learning area" do
+  describe "learning area",
+    mutant_expression: [
+      "LearningAreaController#create",
+      "LearningModuleTrackController#completed",
+      "LearningModuleTrackController#start",
+    ] do
     let(:learning_module) { create(:learning_module, training: create(:training)) }
     let(:user) { create(:user, :regular_user) }
 
@@ -309,7 +361,14 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "development program, kits, videos and key requests" do
+  describe "development program, kits, videos and key requests",
+    mutant_expression: [
+      "DevelopmentProgramsController#join_development_program",
+      "ProjectKitsController*",
+      "VideosController#create",
+      "KeyRequestsController#create",
+      "KeyRequestsController#update_steps",
+    ] do
     it "tells a member who already joined the Development Program so" do
       user = content_sign_in_as(:regular)
       Program.create!(user: user, program_type: Program::DEV_PROGRAM)
@@ -345,7 +404,11 @@ RSpec.describe "Error messages", type: :request do
     end
   end
 
-  describe "users and memberships" do
+  describe "users and memberships",
+    mutant_expression: [
+      "UsersController#change_programs",
+      "MembershipsController#create",
+    ] do
     it "refuses a regular user changing programs, in French" do
       content_sign_in_as(:regular)
       post change_programs_users_path, params: { user_id: create(:user, :regular_user).id }.merge(fr)

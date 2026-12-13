@@ -5,7 +5,7 @@ require "rails_helper"
 # A <trix-editor> is not a labelable element, so a label's `for` never names it:
 # each editor is named through aria-labelledby (pointing at its visible label)
 # or aria-label.
-RSpec.describe "Rich text editor names", type: :request do
+RSpec.describe "Rich text editor names", type: :request, mutant_expression: "TrixFieldsHelper*" do
   let(:admin) { create(:user, :admin, booking_approval: true) }
 
   def log_in!(user)

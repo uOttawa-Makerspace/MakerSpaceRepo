@@ -4,7 +4,9 @@ require "rails_helper"
 
 # Accessibility baseline: a skip link in every layout, an accessible name on
 # every form control of the key pages, and a shared keyboard focus ring.
-RSpec.describe "Accessibility baseline", type: :request do
+# Tagged for no mutant subject: it pins markup and stylesheets, not a Ruby method, and its page
+# sweeps would only slow the runs of every controller it visits.
+RSpec.describe "Accessibility baseline", type: :request, mutant_expression: [] do
   before do
     create(:booking_status, :pending)
     create(:booking_status, :approved)
