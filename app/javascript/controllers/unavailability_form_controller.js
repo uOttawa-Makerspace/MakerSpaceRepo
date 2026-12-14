@@ -210,10 +210,9 @@ export default class extends TypedController {
   // ---------------------------------------
   // The form fields hold Toronto wall-clock times, like the calendar.
   validateTimeRange() {
-    const startDate = wallOfField(this.startTimeTarget.value);
-    const endDate = wallOfField(this.endTimeTarget.value);
-    const valid = endDate > startDate;
-
+    const valid =
+      wallOfField(this.startTimeTarget.value) <
+      wallOfField(this.endTimeTarget.value);
     this.timeErrorTarget.classList.toggle("d-none", valid);
     this.saveButtonTarget.disabled = !valid;
     this.saveButtonTarget.classList.toggle("disabled", !valid);
@@ -249,8 +248,7 @@ export default class extends TypedController {
   }
 
   frequencyChanged() {
-    const freq = this.frequencyTarget.value;
-    showIf(this.optionsTarget, freq);
+    showIf(this.optionsTarget, this.frequencyTarget.value);
     showIf(this.weeklyOptionsTarget, this.weekly);
     this.dayFreqErrorTarget.classList.add("d-none");
     // A weekly repeat starts on the weekday of the start
