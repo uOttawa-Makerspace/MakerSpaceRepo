@@ -2,17 +2,19 @@ import "@rails/actiontext";
 import * as ActiveStorage from "@rails/activestorage";
 ActiveStorage.start();
 
+// Why a file pasted into the trix editor is refused, or null when it is taken
+function pastedFileRefusal(file) {
+  if (!file.type.startsWith("image/")) return "Only images can be attached";
+  if (file.size > 5 * 1024 * 1024) return "Image must be under 5MB";
+  return null;
+}
+
 // For when images get pasted into the trix editor
 document.addEventListener("trix-file-accept", (e) => {
-  if (!e.file.type.startsWith("image/")) {
-    e.preventDefault();
-    alert("Only images can be attached");
-    return;
-  }
-  if (e.file.size > 5 * 1024 * 1024) {
-    e.preventDefault();
-    alert("Image must be under 5MB");
-  }
+  const refusal = pastedFileRefusal(e.file);
+  if (!refusal) return;
+  e.preventDefault();
+  alert(refusal);
 });
 
 document.addEventListener("trix-attachment-add", (e) => {
