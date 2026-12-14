@@ -22,8 +22,8 @@ function isoOfField(value) {
   return new Date(wallToInstant(wallOfField(value))).toISOString();
 }
 
-function showIf(element, shown) {
-  element.style.display = shown ? "block" : "none";
+function showIf(element, shown, display = "block") {
+  element.style.display = shown ? display : "none";
 }
 
 // Stimulus defines the target accessors at runtime; this tells the type checker.
@@ -196,7 +196,7 @@ export default class extends TypedController {
       // Only a repeating entry can be deleted from here on or as a series
       if (form.dataset.repeatingOnly) showIf(form, repeats);
     });
-    this.deleteChoicesTarget.style.display = "flex";
+    showIf(this.deleteChoicesTarget, true, "flex");
 
     // The instant of the clicked occurrence, as the server sent it
     this.deleteStartDateTargets.forEach((input) => {
@@ -305,7 +305,7 @@ export default class extends TypedController {
     showIf(this.weeklyOptionsTarget, false);
     new Collapse(this.collapseTarget, { toggle: false }).hide();
     // hide delete forms
-    this.deleteChoicesTarget.style.display = "none";
+    showIf(this.deleteChoicesTarget, false);
     this.returnFocusTo?.focus();
     this.returnFocusTo = null;
   }
