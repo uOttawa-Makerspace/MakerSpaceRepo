@@ -217,7 +217,7 @@ class LearningAreaController < DevelopmentProgramsController
 
     # A whole file is read in 1 MB ranged slices too: media players ask for
     # ranges anyway, so one code path serves both.
-    sent = range || (size.positive? ? 0..(size - 1) : nil)
+    sent = range || scorm_whole_file_range(size)
     body = []
     # HEAD reads nothing from storage, so a missing file still answers 200 there
     if sent && !request.head?
@@ -233,6 +233,11 @@ class LearningAreaController < DevelopmentProgramsController
 
     set_scorm_headers(blob, content_type, sent, range)
     self.response_body = body
+  end
+
+  # nil for an empty file: there is nothing to read
+  def scorm_whole_file_range(size)
+    0..(size - 1) if size.positive?
   end
 
   def set_scorm_headers(blob, content_type, sent, range)
@@ -266,22 +271,28 @@ class LearningAreaController < DevelopmentProgramsController
     match = /\Abytes=(\d*)-(\d*)\z/i.match(header.to_s.strip)
     return if match.nil? || size.zero?
 
-    first, last = match[1], match[2]
-    if first.empty?
-      return if last.empty?
-      return :unsatisfiable if last.to_i.zero?
+    first, last = match.captures
+    range = first.empty? ? scorm_suffix_range(last, size) : scorm_explicit_range(first.to_i, last, size)
+    return range unless range.is_a?(Range)
 
-      start = [size - last.to_i, 0].max
-      stop = size - 1
-    else
-      start = first.to_i
-      stop = last.empty? ? size - 1 : last.to_i
-      return if stop < start
-      return :unsatisfiable if start >= size
+    range.begin..[range.end, range.begin + SCORM_RANGE_WINDOW - 1].min
+  end
 
-      stop = [stop, size - 1].min
-    end
-    start..[stop, start + SCORM_RANGE_WINDOW - 1].min
+  # "bytes=-N": the last N bytes
+  def scorm_suffix_range(last, size)
+    return if last.empty?
+    return :unsatisfiable if last.to_i.zero?
+
+    [size - last.to_i, 0].max..(size - 1)
+  end
+
+  # "bytes=A-" or "bytes=A-B", the end clamped to the last byte
+  def scorm_explicit_range(start, last, size)
+    stop = last.empty? ? size - 1 : last.to_i
+    return if stop < start
+    return :unsatisfiable if start >= size
+
+    start..[stop, size - 1].min
   end
 
   def only_admin_access
