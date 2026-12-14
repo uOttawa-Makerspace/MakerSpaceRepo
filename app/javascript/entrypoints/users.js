@@ -63,26 +63,25 @@ function bindProfileTabs() {
   if (adminAddress && adminTab) openAdminTab(adminTab);
 }
 
+// A checked control shows and enables the element its data-show names, or
+// hides and disables the one its data-hide names.
+function applyShowHide(control) {
+  if (!control.checked) return;
+  const selector =
+    control.getAttribute("data-show") || control.getAttribute("data-hide");
+  const target = document.querySelector(selector);
+  if (!target) return;
+  const show = control.hasAttribute("data-show");
+  target.style.display = show ? "block" : "none";
+  target.disabled = !show;
+}
+
+// A control checked on load sends its change event, so every listener on it runs.
 function bindShowHideControls() {
-  const elements = document.querySelectorAll("[data-show], [data-hide]");
-  for (let i = 0; i < elements.length; i++) {
-    elements[i].addEventListener("change", function () {
-      const selector =
-        this.getAttribute("data-show") || this.getAttribute("data-hide");
-      const show = this.getAttribute("data-show") != null;
-      const hide = this.getAttribute("data-hide") != null;
-      if (!this.checked || !(show || hide)) return;
-
-      const target = document.querySelector(selector);
-      if (!target) return;
-      target.style.display = show ? "block" : "none";
-      target.disabled = !show;
-    });
-
-    if (elements[i].checked) {
-      elements[i].dispatchEvent(new Event("change"));
-    }
-  }
+  document.querySelectorAll("[data-show], [data-hide]").forEach((control) => {
+    control.addEventListener("change", () => applyShowHide(control));
+    if (control.checked) control.dispatchEvent(new Event("change"));
+  });
 }
 
 function bindRoleButtons() {
