@@ -1,5 +1,6 @@
 class SubSpaceBooking < ApplicationRecord
   include DisplayUser
+  include ApprovableByOthers
 
   belongs_to :user, optional: true
   display_user_for :user

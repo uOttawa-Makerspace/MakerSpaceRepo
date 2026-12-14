@@ -44,11 +44,13 @@ fr:
         not_deleted: "L'heure de bénévolat n'a pas été supprimée."
         approval_not_saved: "L'heure de bénévolat n'a pas été mise à jour."
         approval_invalid: "L'approbation doit être vrai ou faux; rien n'a été modifié."
+        own_approval: "Vous ne pouvez pas approuver vos propres heures de bénévolat; quelqu'un d'autre doit les approuver."
       tasks:
         photos_refused: "La tâche de bénévolat n'a pas été enregistrée."
       task_requests:
         not_created: "Votre demande pour cette tâche n'a pas été envoyée."
         not_updated: "La demande de tâche n'a pas été mise à jour."
+        own_approval: "Vous ne pouvez pas approuver votre propre demande de tâche; quelqu'un d'autre doit l'approuver."
     volunteers:
       no_space: "Choisissez un espace (Makerspace ou Brunsfield Centre) pour la séance d'observation."
       no_dates: "Choisissez une date et une heure de début et de fin valides pour la séance d'observation."

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class VolunteerHour < ApplicationRecord
+  include ApprovableByOthers
+
   belongs_to :user, optional: true
   belongs_to :volunteer_task
   validates :date_of_task, presence: true
@@ -39,8 +41,11 @@ class VolunteerHour < ApplicationRecord
   # Sets the attributes and saves them as hand-logged hours (see the validations above).
   # False, with the same message as the validation, when a simultaneous identical submission got through the
   # check first and the unique index on pending hours refused this one.
-  def save_hand_logged(attributes)
+  # `by` is the person saving: they may not approve their own hours, judged on the value about to be stored.
+  def save_hand_logged(attributes, by:)
     assign_attributes(attributes)
+    return refuse_own_approval if approval_changed?(to: true) && !approvable_by?(by)
+
     save(context: :hand_logged)
   rescue ActiveRecord::RecordNotUnique => e
     raise unless e.message.include?(PENDING_SUBMISSION_INDEX)
@@ -65,6 +70,11 @@ class VolunteerHour < ApplicationRecord
   end
 
   private
+
+  def refuse_own_approval
+    errors.add(:base, :own_approval)
+    false
+  end
 
   def not_a_pending_repeat
     repeat = VolunteerHour.not_processed.where(user_id: user_id, volunteer_task_id: volunteer_task_id,

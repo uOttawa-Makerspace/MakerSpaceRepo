@@ -192,12 +192,36 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(owner.get_total_hours).to eq(0)
     end
 
-    it "keeps approval for a staff member creating an hour" do
-      staff = create(:user, :staff)
-      create(:volunteer_task_join, :active, user: staff, volunteer_task: task)
-      vol_login!(staff)
-      post volunteer_hours_path, params: { volunteer_hour: hour_params[:volunteer_hour].merge(approval: true) }
-      expect(VolunteerHour.last.approval).to be(true)
+    %i[staff admin].each do |role|
+      it "refuses a #{role} creating hours for themselves with approval, and stores nothing" do
+        user = create(:user, role)
+        create(:volunteer_task_join, :active, user: user, volunteer_task: task)
+        vol_login!(user)
+        expect { post volunteer_hours_path, params: { volunteer_hour: hour_params[:volunteer_hour].merge(approval: true) } }
+          .not_to change(VolunteerHour, :count)
+        expect(response).to redirect_to(volunteer_hours_path)
+        expect(flash[:alert]).to eq("You cannot approve your own volunteer hours; someone else must approve them.")
+        expect(user.get_total_hours).to eq(0)
+      end
+    end
+
+    %w[1 on yes TRUE t].each do |value|
+      it "refuses a staff member creating their own hours with approval spelled #{value.inspect}" do
+        user = create(:user, :staff)
+        create(:volunteer_task_join, :active, user: user, volunteer_task: task)
+        vol_login!(user)
+        expect { post volunteer_hours_path, params: { volunteer_hour: hour_params[:volunteer_hour].merge(approval: value) } }
+          .not_to change(VolunteerHour, :count)
+        expect(flash[:alert]).to eq("You cannot approve your own volunteer hours; someone else must approve them.")
+      end
+    end
+
+    it "lets a staff member log their own hours for review without approval" do
+      user = create(:user, :staff)
+      create(:volunteer_task_join, :active, user: user, volunteer_task: task)
+      vol_login!(user)
+      post volunteer_hours_path, params: hour_params
+      expect(VolunteerHour.last).to have_attributes(user_id: user.id, approval: nil)
     end
 
     {
@@ -611,6 +635,54 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(flash[:notice]).to eq("Volunteer hour updated")
       expect(hour.reload.approval).to be(true)
       expect(owner.get_total_hours).to eq(8)
+    end
+
+    %i[staff admin].each do |role|
+      it "refuses a #{role} approving their own hour and changes nothing" do
+        user = create(:user, role)
+        hour = make_hour(user: user, total_time: 8)
+        vol_login!(user)
+        put update_approval_volunteer_hours_path, params: { id: hour.id, approval: "true" }
+        expect(response).to redirect_to(volunteer_hour_requests_volunteer_hours_path)
+        expect(flash[:alert]).to eq("You cannot approve your own volunteer hours; someone else must approve them.")
+        expect(hour.reload.approval).to be_nil
+        expect(user.get_total_hours).to eq(0)
+      end
+
+      it "refuses a #{role} approving their own hour through update and changes nothing" do
+        user = create(:user, role)
+        hour = make_hour(user: user, total_time: 8)
+        vol_login!(user)
+        patch volunteer_hour_path(hour), params: { volunteer_hour: { total_time: 9, approval: true } }
+        expect(flash[:alert]).to eq("You cannot approve your own volunteer hours; someone else must approve them.")
+        expect(hour.reload).to have_attributes(approval: nil, total_time: 8)
+      end
+
+      it "lets a #{role} decline their own hour" do
+        user = create(:user, role)
+        hour = make_hour(user: user)
+        vol_login!(user)
+        put update_approval_volunteer_hours_path, params: { id: hour.id, approval: "false" }
+        expect(hour.reload.approval).to be(false)
+      end
+    end
+
+    %w[true 1 on yes TRUE t].each do |value|
+      it "refuses a staff member approving their own hour through update with approval spelled #{value.inspect}" do
+        user = create(:user, :staff)
+        hour = make_hour(user: user, total_time: 8)
+        vol_login!(user)
+        patch volunteer_hour_path(hour), params: { volunteer_hour: { total_time: 9, approval: value } }
+        expect(flash[:alert]).to eq("You cannot approve your own volunteer hours; someone else must approve them.")
+        expect(hour.reload).to have_attributes(approval: nil, total_time: 8)
+      end
+
+      it "lets another staff member approve someone else's hour through update with approval spelled #{value.inspect}" do
+        hour = make_hour(total_time: 8)
+        vol_login!(create(:user, :staff))
+        patch volunteer_hour_path(hour), params: { volunteer_hour: { approval: value } }
+        expect(hour.reload.approval).to be(true)
+      end
     end
 
     it "gives the reason when the approval cannot be saved" do

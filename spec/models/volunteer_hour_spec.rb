@@ -89,28 +89,49 @@ RSpec.describe VolunteerHour, "state and defaults", type: :model do
   let(:task) { create(:volunteer_task) }
 
   describe "hand-logged hours (save_hand_logged)" do
+    let(:reviewer) { create(:user, :staff) }
+
     before { create(:volunteer_task_join, :active, user: user, volunteer_task: task) }
 
     def attrs(overrides = {})
       { volunteer_task_id: task.id, date_of_task: Date.current, total_time: 2 }.merge(overrides)
     end
 
+    it "refuses the person approving their own hours, with any spelling of yes, and stores nothing" do
+      staff = create(:user, :staff)
+      create(:volunteer_task_join, :active, user: staff, volunteer_task: task)
+      %w[true 1 on yes TRUE t].each do |value|
+        hour = VolunteerHour.new(user: staff)
+        expect(hour.save_hand_logged(attrs(approval: value), by: staff)).to be(false)
+        expect(hour.errors.full_messages).to eq(["You cannot approve your own volunteer hours; someone else must approve them."])
+      end
+      expect(VolunteerHour.count).to eq(0)
+    end
+
+    it "lets another person approve, and lets the owner decline or log without approval" do
+      staff = create(:user, :staff)
+      create(:volunteer_task_join, :active, user: staff, volunteer_task: task)
+      expect(VolunteerHour.new(user: staff).save_hand_logged(attrs(approval: "1"), by: reviewer)).to be(true)
+      expect(VolunteerHour.new(user: staff).save_hand_logged(attrs(approval: "false", total_time: 1), by: staff)).to be(true)
+      expect(VolunteerHour.new(user: staff).save_hand_logged(attrs(total_time: 3), by: staff)).to be(true)
+    end
+
     it "saves hours above 0 and up to 24 on a past or current day" do
-      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(total_time: 24))).to be(true)
-      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(total_time: 0.01, date_of_task: 3.days.ago))).to be(true)
+      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(total_time: 24), by: reviewer)).to be(true)
+      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(total_time: 0.01, date_of_task: 3.days.ago), by: reviewer)).to be(true)
     end
 
     it "refuses 0, negative, over 24 and missing hours" do
       [0, -1, 24.01, nil].each do |hours|
         hour = VolunteerHour.new(user: user)
-        expect(hour.save_hand_logged(attrs(total_time: hours))).to be(false)
+        expect(hour.save_hand_logged(attrs(total_time: hours), by: reviewer)).to be(false)
         expect(hour.errors[:total_time]).to be_present
       end
     end
 
     it "refuses a date after today" do
       hour = VolunteerHour.new(user: user)
-      expect(hour.save_hand_logged(attrs(date_of_task: Date.current + 1))).to be(false)
+      expect(hour.save_hand_logged(attrs(date_of_task: Date.current + 1), by: reviewer)).to be(false)
       expect(hour.errors[:date_of_task]).to eq(["cannot be in the future"])
     end
 
@@ -119,9 +140,9 @@ RSpec.describe VolunteerHour, "state and defaults", type: :model do
         row = create(:volunteer_hour, user: user, volunteer_task: task, approval: true, total_time: stored, date_of_task: 5.days.ago)
         reloaded = VolunteerHour.find(row.id)
         expect(reloaded.total_time).to eq(stored)
-        expect(reloaded.save_hand_logged(date_of_task: 4.days.ago, approval: false)).to be(true)
+        expect(reloaded.save_hand_logged({ date_of_task: 4.days.ago, approval: false }, by: reviewer)).to be(true)
         expect(reloaded.reload.total_time).to eq(stored)
-        expect(reloaded.save_hand_logged(total_time: 25)).to be(false)
+        expect(reloaded.save_hand_logged({ total_time: 25 }, by: reviewer)).to be(false)
       end
     end
 
@@ -135,12 +156,12 @@ RSpec.describe VolunteerHour, "state and defaults", type: :model do
       create(:volunteer_task_join, :active, user: create(:user, :volunteer_with_volunteer_program), volunteer_task: someone_elses)
       [never, removed, left, someone_elses].each do |other|
         hour = VolunteerHour.new(user: user)
-        expect(hour.save_hand_logged(attrs(volunteer_task_id: other.id))).to be(false)
+        expect(hour.save_hand_logged(attrs(volunteer_task_id: other.id), by: reviewer)).to be(false)
         expect(hour.errors.full_messages).to eq(["Volunteer task is not a task this volunteer is on or has completed"])
       end
       I18n.with_locale(:fr) do
         hour = VolunteerHour.new(user: user)
-        hour.save_hand_logged(attrs(volunteer_task_id: never.id))
+        hour.save_hand_logged(attrs(volunteer_task_id: never.id), by: reviewer)
         expect(hour.errors[:volunteer_task_id]).to eq(["n'est pas une tâche à laquelle ce bénévole participe ou qu'il a terminée"])
       end
     end
@@ -148,65 +169,65 @@ RSpec.describe VolunteerHour, "state and defaults", type: :model do
     it "checks the task against the hour's owner and when the task changes" do
       other = create(:volunteer_task)
       row = create(:volunteer_hour, user: user, volunteer_task: task, total_time: 1)
-      expect(row.save_hand_logged(volunteer_task_id: other.id)).to be(false)
+      expect(row.save_hand_logged({ volunteer_task_id: other.id }, by: reviewer)).to be(false)
       expect(row.reload.volunteer_task_id).to eq(task.id)
       create(:volunteer_task_join, :active, user: user, volunteer_task: other)
-      expect(row.save_hand_logged(volunteer_task_id: other.id)).to be(true)
+      expect(row.save_hand_logged({ volunteer_task_id: other.id }, by: reviewer)).to be(true)
     end
 
     it "refuses a second identical pending hour, in English and French, but not a changed, reviewed or other person's one" do
-      expect(VolunteerHour.new(user: user).save_hand_logged(attrs)).to be(true)
+      expect(VolunteerHour.new(user: user).save_hand_logged(attrs, by: reviewer)).to be(true)
 
       repeat = VolunteerHour.new(user: user)
-      expect(repeat.save_hand_logged(attrs)).to be(false)
+      expect(repeat.save_hand_logged(attrs, by: reviewer)).to be(false)
       expect(repeat.errors.full_messages).to eq(["You already sent these hours for this task and day; they are awaiting review."])
       I18n.with_locale(:fr) do
-        VolunteerHour.new(user: user).tap { |h| h.save_hand_logged(attrs) }.errors[:base].first.then do |message|
+        VolunteerHour.new(user: user).tap { |h| h.save_hand_logged(attrs, by: reviewer) }.errors[:base].first.then do |message|
           expect(message).to start_with("Vous avez déjà envoyé ces heures")
         end
       end
 
-      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(total_time: 3))).to be(true)
-      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(date_of_task: 2.days.ago))).to be(true)
+      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(total_time: 3), by: reviewer)).to be(true)
+      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(date_of_task: 2.days.ago), by: reviewer)).to be(true)
       other = create(:user, :volunteer_with_volunteer_program)
       create(:volunteer_task_join, :active, user: other, volunteer_task: task)
-      expect(VolunteerHour.new(user: other).save_hand_logged(attrs)).to be(true)
-      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(approval: false))).to be(true)
+      expect(VolunteerHour.new(user: other).save_hand_logged(attrs, by: reviewer)).to be(true)
+      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(approval: false), by: reviewer)).to be(true)
     end
 
     it "does not report another unique violation as a repeated submission" do
       hour = VolunteerHour.new(user: user)
       allow(hour).to receive(:save).and_raise(ActiveRecord::RecordNotUnique, 'duplicate key value violates unique constraint "some_other_index"')
-      expect { hour.save_hand_logged(attrs) }.to raise_error(ActiveRecord::RecordNotUnique, /some_other_index/)
+      expect { hour.save_hand_logged(attrs, by: reviewer) }.to raise_error(ActiveRecord::RecordNotUnique, /some_other_index/)
       expect(hour.errors).to be_empty
     end
 
     it "lets a pending hour be saved again and refuses editing it into another pending hour" do
       first = VolunteerHour.new(user: user)
-      first.save_hand_logged(attrs)
-      expect(VolunteerHour.find(first.id).save_hand_logged(volunteer_task_id: task.id)).to be(true)
+      first.save_hand_logged(attrs, by: reviewer)
+      expect(VolunteerHour.find(first.id).save_hand_logged({ volunteer_task_id: task.id }, by: reviewer)).to be(true)
       second = VolunteerHour.new(user: user)
-      second.save_hand_logged(attrs(total_time: 3))
-      expect(VolunteerHour.find(second.id).save_hand_logged(total_time: 2)).to be(false)
+      second.save_hand_logged(attrs(total_time: 3), by: reviewer)
+      expect(VolunteerHour.find(second.id).save_hand_logged({ total_time: 2 }, by: reviewer)).to be(false)
     end
 
     it "accepts a task the user has completed" do
       done = create(:volunteer_task)
       create(:volunteer_task_join, :completed, user: user, volunteer_task: done)
-      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(volunteer_task_id: done.id))).to be(true)
+      expect(VolunteerHour.new(user: user).save_hand_logged(attrs(volunteer_task_id: done.id), by: reviewer)).to be(true)
     end
 
     it "leaves a stored hour on a task the user is no longer on editable in its other fields" do
       left = create(:volunteer_task)
       row = create(:volunteer_hour, user: user, volunteer_task: left, total_time: 1)
-      expect(VolunteerHour.find(row.id).save_hand_logged(total_time: 2)).to be(true)
+      expect(VolunteerHour.find(row.id).save_hand_logged({ total_time: 2 }, by: reviewer)).to be(true)
       expect(row.reload.volunteer_task_id).to eq(left.id)
     end
 
     it "leaves a stored future date alone while other fields change" do
       row = VolunteerHour.new(user: user, volunteer_task: task, total_time: 1, date_of_task: Date.current + 30)
       row.save!
-      expect(VolunteerHour.find(row.id).save_hand_logged(total_time: 2)).to be(true)
+      expect(VolunteerHour.find(row.id).save_hand_logged({ total_time: 2 }, by: reviewer)).to be(true)
     end
   end
 
@@ -278,5 +299,31 @@ RSpec.describe VolunteerHour, "state and defaults", type: :model do
     create(:volunteer_hour, :not_processed, user: user)
     create(:volunteer_hour, :not_approved1, user: user)
     expect(user.get_total_hours).to eq(10)
+  end
+
+  describe "#approvable_by?" do
+    let(:subject_user) { create(:user, :regular_user) }
+    let(:record) { create(:volunteer_hour, :not_processed, user: subject_user) }
+
+    it "is refused for the person it belongs to" do
+      expect(record.approvable_by?(subject_user)).to be(false)
+    end
+
+    it "is refused for an admin it belongs to" do
+      admin = create(:user, :admin)
+      expect(create(:volunteer_hour, :not_processed, user: admin).approvable_by?(admin)).to be(false)
+    end
+
+    it "is allowed for other staff" do
+      expect(record.approvable_by?(create(:user, :staff))).to be(true)
+    end
+
+    it "is allowed for another admin" do
+      expect(record.approvable_by?(create(:user, :admin))).to be(true)
+    end
+
+    it "is refused for a guest" do
+      expect(record.approvable_by?(User.new)).to be(false)
+    end
   end
 end

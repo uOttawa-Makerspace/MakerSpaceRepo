@@ -888,4 +888,30 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
         .to eq(shared_calendar)
     end
   end
+
+  describe "#approvable_by?" do
+    let(:owner) { create(:user, :regular_user) }
+    let(:record) { create(:sub_space_booking, user: owner) }
+
+    it "is refused for the person it belongs to" do
+      expect(record.approvable_by?(owner)).to be(false)
+    end
+
+    it "is refused for an admin on their own booking" do
+      admin = create(:user, :admin)
+      expect(create(:sub_space_booking, user: admin).approvable_by?(admin)).to be(false)
+    end
+
+    it "is allowed for other staff" do
+      expect(record.approvable_by?(create(:user, :staff))).to be(true)
+    end
+
+    it "is allowed for another admin" do
+      expect(record.approvable_by?(create(:user, :admin))).to be(true)
+    end
+
+    it "is refused for a guest" do
+      expect(record.approvable_by?(User.new)).to be(false)
+    end
+  end
 end

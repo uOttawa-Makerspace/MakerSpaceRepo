@@ -25,7 +25,7 @@ class VolunteerHoursController < VolunteersController
 
   def create
     @volunteer_hour = VolunteerHour.new(user_id: @user.try(:id))
-    if @volunteer_hour.save_hand_logged(volunteer_hour_params)
+    if @volunteer_hour.save_hand_logged(volunteer_hour_params, by: current_user)
       redirect_to volunteer_hours_path
       flash[:notice] = I18n.t("volunteer_area.flash.hours_sent")
     else
@@ -52,7 +52,7 @@ class VolunteerHoursController < VolunteersController
 
   def update
     volunteer_hour = VolunteerHour.find(params[:id])
-    if volunteer_hour.save_hand_logged(volunteer_hour_params)
+    if volunteer_hour.save_hand_logged(volunteer_hour_params, by: current_user)
       flash[:notice] = I18n.t("volunteer_area.flash.hour_updated")
     else
       flash[:alert] = volunteer_hour.errors.full_messages.to_sentence
@@ -74,6 +74,8 @@ class VolunteerHoursController < VolunteersController
     approval = APPROVAL_VALUES[params[:approval].to_s]
     if approval.nil?
       flash[:alert] = I18n.t("errors.volunteer.hours.approval_invalid")
+    elsif approval && !volunteer_hour.approvable_by?(current_user)
+      flash[:alert] = I18n.t("errors.volunteer.hours.own_approval")
     elsif volunteer_hour.update(approval: approval)
       flash[:notice] = I18n.t("volunteer_area.flash.hour_updated")
     else

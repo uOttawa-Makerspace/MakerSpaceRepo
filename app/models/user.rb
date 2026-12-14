@@ -343,6 +343,11 @@ class User < ApplicationRecord
     request if request&.approved?
   end
 
+  # Someone else must grant booking access: a user may not grant it to their own account, an admin included.
+  def booking_access_grantable_by?(approver)
+    approver.id.present? && approver.id != id
+  end
+
   # Grants booking access under the user row lock, so two approvals at once grant once. Approves the
   # request `request_id`, or else the newest pending one, or else a new request. Returns the id of
   # the granted request, or nil when the user already holds access on record (nothing changes).

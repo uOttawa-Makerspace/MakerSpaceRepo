@@ -153,4 +153,30 @@ RSpec.describe VolunteerTaskRequest, "status, join lookup and search", type: :mo
       expect(CcMoney.where(user_id: request.user_id).pluck(:cc)).to eq([7])
     end
   end
+
+  describe "#approvable_by?" do
+    let(:subject_user) { create(:user, :regular_user) }
+    let(:record) { create(:volunteer_task_request, :not_processed, user: subject_user) }
+
+    it "is refused for the person it belongs to" do
+      expect(record.approvable_by?(subject_user)).to be(false)
+    end
+
+    it "is refused for an admin it belongs to" do
+      admin = create(:user, :admin)
+      expect(create(:volunteer_task_request, :not_processed, user: admin).approvable_by?(admin)).to be(false)
+    end
+
+    it "is allowed for other staff" do
+      expect(record.approvable_by?(create(:user, :staff))).to be(true)
+    end
+
+    it "is allowed for another admin" do
+      expect(record.approvable_by?(create(:user, :admin))).to be(true)
+    end
+
+    it "is refused for a guest" do
+      expect(record.approvable_by?(User.new)).to be(false)
+    end
+  end
 end
