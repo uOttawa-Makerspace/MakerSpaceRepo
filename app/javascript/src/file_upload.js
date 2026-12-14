@@ -19,6 +19,17 @@ function updatePositions(container) {
 }
 
 //
+// DRAG HANDLE
+//
+function dragHandle() {
+  const handle = document.createElement("span");
+  handle.classList.add("file-upload-drag-handle");
+  handle.innerHTML = "&#x2630;";
+  handle.title = "Drag to reorder";
+  return handle;
+}
+
+//
 // FILE TYPE CHECK
 //
 function isFileAccepted(file, accept) {
@@ -44,13 +55,7 @@ function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
   preview.classList.add("file-upload-item-preview");
 
   //  Drag handle (sortable containers only)
-  if (isSortable) {
-    const handle = document.createElement("span");
-    handle.classList.add("file-upload-drag-handle");
-    handle.innerHTML = "&#x2630;";
-    handle.title = "Drag to reorder";
-    preview.appendChild(handle);
-  }
+  if (isSortable) preview.appendChild(dragHandle());
 
   //  Thumbnail (decorative: the file name beside it names the item)
   const img = document.createElement("img");
@@ -150,11 +155,7 @@ function setupSortable(container) {
   // Add drag handles to any pre-existing server-rendered items
   container.querySelectorAll(".file-upload-item-preview").forEach((item) => {
     if (!item.querySelector(".file-upload-drag-handle")) {
-      const handle = document.createElement("span");
-      handle.classList.add("file-upload-drag-handle");
-      handle.innerHTML = "&#x2630;";
-      handle.title = "Drag to reorder";
-      item.prepend(handle);
+      item.prepend(dragHandle());
     }
   });
 
