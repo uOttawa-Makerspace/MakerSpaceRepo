@@ -99,34 +99,36 @@ function bindRoleButtons() {
   });
 }
 
+function showKeyCertUploaded(inputId) {
+  document.getElementById(inputId + "_show").style.display = "none";
+  document.getElementById(inputId + "_hide").style.display = "block";
+}
+
+// Sends a chosen PDF to the key certification form's address under the
+// input's id; any other file, or none, is refused with an alert.
+function uploadKeyCert(fileInput) {
+  const form = document.getElementById(fileInput.id + "_form");
+  const uploadedFile = fileInput.files[0];
+  const url = form.getAttribute("action");
+  if (uploadedFile?.type !== "application/pdf") {
+    alert("Please attach a pdf file only");
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append(fileInput.id, uploadedFile);
+  requestJson(url, {
+    method: "PATCH",
+    headers: csrfHeaders({ Accept: "application/json" }),
+    body: formData,
+  })
+    .then(() => showKeyCertUploaded(fileInput.id))
+    .catch(reportFailure);
+}
+
 function bindKeyCertUploads() {
-  const fileInputs = document.querySelectorAll(".key-cert-file");
-  fileInputs.forEach((fileInput) => {
-    fileInput.addEventListener("change", (e) => {
-      const form = document.getElementById(e.target.id + "_form");
-      const uploadedFile = fileInput.files[0];
-      const url = form.getAttribute("action");
-
-      if (uploadedFile && uploadedFile.type === "application/pdf") {
-        const formData = new FormData();
-        formData.append(e.target.id, uploadedFile);
-
-        requestJson(url, {
-          method: "PATCH",
-          headers: csrfHeaders({ Accept: "application/json" }),
-          body: formData,
-        })
-          .then(() => {
-            document.getElementById(e.target.id + "_show").style.display =
-              "none";
-            document.getElementById(e.target.id + "_hide").style.display =
-              "block";
-          })
-          .catch(reportFailure);
-      } else {
-        alert("Please attach a pdf file only");
-      }
-    });
+  document.querySelectorAll(".key-cert-file").forEach((fileInput) => {
+    fileInput.addEventListener("change", () => uploadKeyCert(fileInput));
   });
 }
 
