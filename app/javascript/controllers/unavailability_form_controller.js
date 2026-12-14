@@ -140,7 +140,7 @@ export default class extends TypedController {
     this.labelTarget.textContent = "Edit Unavailability";
     this.saveButtonTarget.value = "Update";
     this.placeSaveButton(repeats);
-    this.showDeleteChoices(entry, repeats);
+    this.showDeleteChoices(entry);
   }
 
   get modal() {
@@ -188,7 +188,8 @@ export default class extends TypedController {
     showIf(this.updateDropdownTarget, repeats);
   }
 
-  showDeleteChoices(entry, repeats) {
+  showDeleteChoices(entry) {
+    const repeats = Boolean(entry.series);
     const id = encodeURIComponent(entry.id);
     const path = `${COLLECTION_PATH}/${id}/delete_with_scope`;
     this.deleteFormTargets.forEach((form) => {
