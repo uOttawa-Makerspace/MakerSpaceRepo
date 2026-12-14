@@ -552,8 +552,6 @@ class JobOrdersController < SessionsController
     @job_order.staff_comments = staff_comments if staff_comments.is_a?(String) && staff_comments.present?
   end
 
-  # The customer's comment on a quote or a decline, posted to the order chat. Only after the transition committed:
-  # posting the message mails the other participants, which a rolled-back transition must not do.
   # ACCEPT JOB. The prices and the new status are one transition: its own transaction, row lock first
   # (concurrent re-quotes serialize; the status is read under the lock, and a paid order is refused there,
   # the new quote's draft rule voiding any live Shopify draft (fail closed: if it cannot be deleted
@@ -612,6 +610,8 @@ class JobOrdersController < SessionsController
     end
   end
 
+  # The customer's comment on a quote or a decline, posted to the order chat. Only after the transition committed:
+  # posting the message mails the other participants, which a rolled-back transition must not do.
   def post_user_comment
     return if params[:user_comments].blank?
 
