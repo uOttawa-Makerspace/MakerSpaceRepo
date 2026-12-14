@@ -499,6 +499,14 @@ RSpec.describe "SAML IdP", type: :request, mutant_expression: "SamlIdpController
       expect(response).to have_http_status(:bad_request)
     end
 
+    it "answers 400 for a Signature or SigAlg sent as a list or a hash" do
+      c18_sign_in(:regular)
+      [{ Signature: ["c2ln"], SigAlg: "alg" }, { Signature: "c2ln", SigAlg: ["alg"] }, { Signature: { a: "b" }, SigAlg: "alg" }].each do |binding_params|
+        post "/saml/auth", params: { submit: "current_user", SAMLRequest: authn_request }.merge(binding_params)
+        expect(response).to have_http_status(:bad_request)
+      end
+    end
+
     it "does not swallow a server failure as a 400" do
       c18_sign_in(:regular)
       allow_any_instance_of(SamlIdp::Request).to receive(:valid?).and_raise(ActiveRecord::ConnectionNotEstablished)

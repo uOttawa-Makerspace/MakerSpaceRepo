@@ -19,23 +19,11 @@ class Admin::TrainingSessionsController < AdminAreaController
         @sessions.between_dates_picked(params[:start_date], params[:end_date])
     end
 
-    if params[:training].present?
-      @sessions = @sessions.by_training(params[:training])
-    end
-
-    if params[:trainers].present?
-      @sessions = @sessions.by_trainers(params[:trainers])
-    end
+    @sessions = @sessions.filtered_by(params)
 
     @trainers = User.joins(:training_sessions).distinct.order(:name)
 
     @course_names = CourseName.all.order(:name)
-
-    if params[:course_names].present?
-      @sessions = @sessions.by_course(params[:course_names])
-    end
-
-    @sessions = @sessions.by_status(params[:status]) if params[:status].present?
 
     #pagination
     @pagy, @sessions =

@@ -396,4 +396,65 @@ RSpec.describe TrainingSession, type: :model do
       expect(build(:training_session, user: nil).editable_by?(User.new)).to be(false)
     end
   end
+
+  describe "list filters" do
+    let!(:first_session) { create(:training_session, level: "Beginner") }
+    let!(:second_session) { create(:training_session, level: "Beginner") }
+
+    describe ".by_training" do
+      it "keeps the sessions of the training" do
+        expect(TrainingSession.by_training(second_session.training_id)).to eq([second_session])
+      end
+
+      it "keeps every session for a blank training" do
+        expect(TrainingSession.by_training(nil)).to match_array([first_session, second_session])
+        expect(TrainingSession.by_training("")).to match_array([first_session, second_session])
+      end
+    end
+
+    describe ".by_trainers" do
+      it "keeps the sessions of the trainer" do
+        expect(TrainingSession.by_trainers(first_session.user_id)).to eq([first_session])
+      end
+
+      it "keeps every session for a blank trainer" do
+        expect(TrainingSession.by_trainers(nil)).to match_array([first_session, second_session])
+        expect(TrainingSession.by_trainers("")).to match_array([first_session, second_session])
+      end
+    end
+
+    describe ".by_course" do
+      let(:course) { CourseName.create!(name: "Model course") }
+
+      before { second_session.update_columns(course_name_id: course.id) }
+
+      it "keeps the sessions of the course" do
+        expect(TrainingSession.by_course(course.id)).to eq([second_session])
+      end
+
+      it "keeps every session for a blank course" do
+        expect(TrainingSession.by_course(nil)).to match_array([first_session, second_session])
+        expect(TrainingSession.by_course("")).to match_array([first_session, second_session])
+      end
+    end
+
+    describe ".by_status" do
+      before { create(:certification, training_session: first_session, training: first_session.training) }
+
+      it "keeps every session for a blank or unknown status" do
+        [nil, "", "other"].each do |status|
+          expect(TrainingSession.by_status(status)).to match_array([first_session, second_session])
+        end
+      end
+    end
+
+    describe ".filtered_by" do
+      it "applies each filter that is present and ignores the rest" do
+        create(:certification, training_session: first_session, training: first_session.training)
+        expect(TrainingSession.filtered_by({})).to match_array([first_session, second_session])
+        expect(TrainingSession.filtered_by(training: first_session.training_id, status: "completed")).to eq([first_session])
+        expect(TrainingSession.filtered_by(trainers: first_session.user_id, status: "not_completed")).to be_empty
+      end
+    end
+  end
 end

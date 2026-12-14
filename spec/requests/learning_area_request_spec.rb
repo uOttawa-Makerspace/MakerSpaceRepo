@@ -750,6 +750,38 @@ RSpec.describe "Learning area", type: :request,
         end
       end
 
+      it "answers 416 for a zero-length suffix range" do
+        range_get("data.bin", "bytes=-0")
+        expect(response).to have_http_status(:range_not_satisfiable)
+        expect(response.headers["Content-Range"]).to eq("bytes */10")
+      end
+
+      it "serves a suffix range longer than the file as the whole file with 206" do
+        range_get("data.bin", "bytes=-50")
+        expect(response).to have_http_status(:partial_content)
+        expect(response.body).to eq("0123456789")
+        expect(response.headers["Content-Range"]).to eq("bytes 0-9/10")
+      end
+
+      it "clamps an end past the file size to the last byte" do
+        range_get("data.bin", "bytes=7-99")
+        expect(response).to have_http_status(:partial_content)
+        expect(response.body).to eq("789")
+        expect(response.headers["Content-Range"]).to eq("bytes 7-9/10")
+      end
+
+      it "answers 416 for a range starting exactly at the size" do
+        range_get("data.bin", "bytes=10-12")
+        expect(response).to have_http_status(:range_not_satisfiable)
+        expect(response.headers["Content-Range"]).to eq("bytes */10")
+      end
+
+      it "ignores an open-ended range starting exactly at the size and sends the whole file" do
+        range_get("data.bin", "bytes=10-")
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to eq("0123456789")
+      end
+
       it "answers 416 with the size, and no-store, for a range starting past the end" do
         range_get("data.bin", "bytes=50-60")
         expect(response).to have_http_status(:range_not_satisfiable)
