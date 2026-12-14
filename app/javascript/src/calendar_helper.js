@@ -121,16 +121,30 @@ function setFormScope(scope) {
 // Helper to toggle between Event Mode and Unavailability Mode: the field names,
 // and the create address unless a record is being edited
 // -------------------
+// Opening a record also takes its address, dialog title, type select, staff
+// and whether it can be published from its mode.
 const FORM_MODES = {
   unavailability: {
     scope: "staff_unavailability",
     recordPath: "/unavailabilities",
     createPath: "/staff/unavailabilities",
+    addressOf: (eventImpl) =>
+      `/staff/unavailabilities/${eventImpl._def.extendedProps.recordId}`,
+    editLabel: "Edit Unavailability",
+    showType: () => lockEventType(),
+    staffOf: (props) => [unavailableUser(props)],
+    publishable: false,
   },
   event: {
     scope: "event",
     recordPath: "/events/",
     createPath: "/admin/events",
+    addressOf: (eventImpl) =>
+      `/admin/events/${eventImpl.id.replace("event-", "")}`,
+    editLabel: "Edit Event",
+    showType: (props) => listenToEventType(props.eventType),
+    staffOf: (props) => props.assignedUsers,
+    publishable: true,
   },
 };
 
@@ -285,30 +299,19 @@ function fillRepeatFields({ frequency, weekdays, until }, startWall) {
   document.querySelector("#recurrence_until").value = untilDate;
 }
 
-// The address of the clicked entry's record.
-function recordPathOf(eventImpl, isUnavailability) {
-  const props = eventImpl._def.extendedProps;
-  return isUnavailability
-    ? `/staff/unavailabilities/${props.recordId}`
-    : `/admin/events/${eventImpl.id.replace("event-", "")}`;
-}
-
 function openEventForEditing(eventImpl) {
   const event = eventImpl._def;
   const props = event.extendedProps;
-  const isUnavailability = props.eventType === "unavailability";
-  const recordPath = recordPathOf(eventImpl, isUnavailability);
-
   // Only edit events with an eventType
   if (!props.eventType) return;
 
+  const mode = formModeOf(props.eventType);
+  const recordPath = mode.addressOf(eventImpl);
+
   resetModalState();
   editRecordAt(recordPath);
-  byId("eventModalLabel").textContent = isUnavailability
-    ? "Edit Unavailability"
-    : "Edit Event";
-  if (isUnavailability) lockEventType();
-  else listenToEventType(props.eventType);
+  byId("eventModalLabel").textContent = mode.editLabel;
+  mode.showType(props);
   toggleFormMode(props.eventType);
 
   const start = fillTimes(eventImpl);
@@ -317,10 +320,10 @@ function openEventForEditing(eventImpl) {
   const series = seriesOf(event);
   if (series) fillRepeatFields(series, start);
   fillTraining(props);
-  fillStaff(isUnavailability ? [unavailableUser(props)] : props.assignedUsers);
+  fillStaff(mode.staffOf(props));
 
   positionSaveButton(Boolean(series), true);
-  showPublication(recordPath, props.draft, isUnavailability);
+  showPublication(recordPath, props.draft, mode.publishable);
   showDeletion(recordPath, Boolean(series), deletionStart(eventImpl));
 
   new Modal(byId("eventModal")).show();
@@ -379,11 +382,11 @@ function fillStaff(assignedUsers) {
 
 // Publish for a draft event, unpublish for a published one, neither for an
 // unavailability.
-function showPublication(recordPath, draft, isUnavailability) {
-  showForm("publish_form", !isUnavailability && draft, `${recordPath}/publish`);
+function showPublication(recordPath, draft, publishable) {
+  showForm("publish_form", publishable && draft, `${recordPath}/publish`);
   showForm(
     "unpublish_form",
-    !isUnavailability && !draft,
+    publishable && !draft,
     `${recordPath}/publication`,
   );
 }
