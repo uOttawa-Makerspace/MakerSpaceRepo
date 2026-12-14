@@ -389,9 +389,7 @@ namespace :users do
     connection = ActiveRecord::Base.connection
     user_reference_columns.each do |table, column|
       connection.indexes(table).each do |index|
-        next unless index.unique && index.where.nil? && index.columns.is_a?(Array) && index.columns.include?(column)
-
-        others = index.columns - [column]
+        others = merge_key_columns(index, column)
         next if others.empty?
 
         same_key = others.map do |other|
@@ -402,6 +400,14 @@ namespace :users do
         raise_on_differing_rows(connection, table, column, same_key, primary, duplicate)
       end
     end
+  end
+
+  # The other columns of a whole-table unique index that includes the user column: the key a row of the
+  # duplicate can share with a row of the primary. None for any other index, or one on the user column alone.
+  def merge_key_columns(index, column)
+    return [] unless index.unique && index.where.nil? && index.columns.is_a?(Array) && index.columns.include?(column)
+
+    index.columns - [column]
   end
 
   def same_data_condition(connection, table, column)
