@@ -44,8 +44,10 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
 
   let(:expired_alert) { "This link has expired or has already been used. Please request a new one." }
 
+  # A fixed name: the password rules compare the password with the sign-up's words, so a random
+  # name could make a sign-up fail at random.
   def registration_params(overrides = {})
-    FactoryBot.attributes_for(:user, :regular_user, password: password).merge(overrides)
+    FactoryBot.attributes_for(:user, :regular_user, password: password, name: "Pat Member").merge(overrides)
   end
 
   describe "POST /new (registration)" do
@@ -143,7 +145,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       it "gives the same redirect and message as a new address" do
         sign_up_with(existing.email)
         taken = [response.status, response.location, flash[:notice]]
-        sign_up_with(Faker::Internet.unique.email)
+        sign_up_with("new.member@example.com")
         expect([response.status, response.location, flash[:notice]]).to eq(taken)
       end
 
@@ -165,7 +167,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
 
       it "hashes the password once whether the address is free or taken" do
         allow(BCrypt::Password).to receive(:create).and_call_original
-        sign_up_with(Faker::Internet.unique.email)
+        sign_up_with("new.member@example.com")
         expect(BCrypt::Password).to have_received(:create).once
 
         RSpec::Mocks.space.proxy_for(BCrypt::Password).reset
@@ -184,7 +186,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       end
 
       it "answers the loser of two simultaneous sign-ups like a normal sign-up" do
-        email = Faker::Internet.unique.email
+        email = "new.member@example.com"
         raced = false
         allow_any_instance_of(User).to receive(:save).and_wrap_original do |original, *args|
           unless raced
@@ -200,7 +202,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       end
 
       it "answers an address taken after the first check like a normal sign-up" do
-        email = Faker::Internet.unique.email
+        email = "new.member@example.com"
         raced = false
         allow_any_instance_of(User).to receive(:save).and_wrap_original do |original, *args|
           unless raced
@@ -215,17 +217,35 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
         expect(flash[:notice]).to eq(created_notice)
       end
 
+      # The password rules compare the password with words of the email, so the emails here are
+      # fixed: one pair the rules accept and one pair they refuse with the same reason.
       it "gives a real sign-up and a taken-email attempt the same HTML and JSON responses" do
-        real = Faker::Internet.unique.email
-        sign_up_with(real)
+        sign_up_with("first.free@example.com")
         html_real = [response.status, response.location, flash[:notice], flash[:alert]]
         sign_up_with(existing.email)
         expect([response.status, response.location, flash[:notice], flash[:alert]]).to eq(html_real)
 
-        post users_path, params: { user: registration_params(email: Faker::Internet.unique.email) }, as: :json
+        post users_path, params: { user: registration_params(email: "second.free@example.com") }, as: :json
         json_real = [response.status, response.body]
         post users_path, params: { user: registration_params(email: existing.email) }, as: :json
         expect([response.status, response.body]).to eq(json_real)
+      end
+
+      it "refuses a taken-email attempt for the same password reason as a real sign-up" do
+        create(:user, :regular_user, email: "asa.taken@example.com")
+        expect { sign_up_with("asa.free@example.com") }.not_to change(User, :count)
+        html_real = [response.status, response.body.include?("is too similar to your email")]
+        sign_up_with("asa.taken@example.com")
+        expect([response.status, response.body.include?("is too similar to your email")]).to eq(html_real)
+        expect(html_real).to eq([422, true])
+        expect(response.body).not_to include("already been taken")
+
+        post users_path, params: { user: registration_params(email: "asa.free@example.com") }, as: :json
+        json_real = [response.status, response.body]
+        post users_path, params: { user: registration_params(email: "asa.taken@example.com") }, as: :json
+        expect([response.status, response.body]).to eq(json_real)
+        expect(JSON.parse(response.body)).to eq("password" => ["is too similar to your email"])
+        expect(deliveries).to be_empty
       end
 
       it "shows other errors but never that the email is taken" do
