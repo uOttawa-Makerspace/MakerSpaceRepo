@@ -17,6 +17,11 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const COLLECTION_PATH = "/staff/unavailabilities";
 
+// The instant of the Toronto wall time in a datetime-local field.
+function isoOfField(value) {
+  return new Date(wallToInstant(wallOfField(value))).toISOString();
+}
+
 function showIf(element, shown) {
   element.style.display = shown ? "block" : "none";
 }
@@ -325,12 +330,8 @@ export default class extends TypedController {
     // the field ("1") is sent only while the times are as they were filled
     this.keepTimesTarget.disabled = this.timesShown() !== this.filledTimes;
 
-    this.utcStartTarget.value = new Date(
-      wallToInstant(wallOfField(this.startTimeTarget.value)),
-    ).toISOString();
-    this.utcEndTarget.value = new Date(
-      wallToInstant(wallOfField(this.endTimeTarget.value)),
-    ).toISOString();
+    this.utcStartTarget.value = isoOfField(this.startTimeTarget.value);
+    this.utcEndTarget.value = isoOfField(this.endTimeTarget.value);
   }
 
   // The time fields as they stand.
