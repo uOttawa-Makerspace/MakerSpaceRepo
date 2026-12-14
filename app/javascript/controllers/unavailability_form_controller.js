@@ -17,6 +17,10 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const COLLECTION_PATH = "/staff/unavailabilities";
 
+function showIf(element, shown) {
+  element.style.display = shown ? "block" : "none";
+}
+
 // Stimulus defines the target accessors at runtime; this tells the type checker.
 const TypedController = /** @type {new () => Controller<HTMLElement> & {
   exitMessageValue: string,
@@ -101,7 +105,7 @@ export default class extends TypedController {
     this.labelTarget.textContent = "Add Unavailability";
     this.saveButtonTarget.value = "Save";
     this.modalButtonsTarget.appendChild(this.saveButtonTarget);
-    this.updateDropdownTarget.style.display = "none";
+    showIf(this.updateDropdownTarget, false);
 
     this.modal.show();
   }
@@ -166,8 +170,8 @@ export default class extends TypedController {
   // weekdays and the day it repeats until (the rule is built again on submit).
   restoreSeries({ frequency, weekdays, until }) {
     const weekly = frequency === "WEEKLY";
-    this.optionsTarget.style.display = "block";
-    this.weeklyOptionsTarget.style.display = weekly ? "block" : "none";
+    showIf(this.optionsTarget, true);
+    showIf(this.weeklyOptionsTarget, weekly);
     this.frequencyTarget.value = frequency;
     this.dayCheckboxTargets.forEach((box) => {
       box.checked = weekly && weekdays.includes(box.value);
@@ -182,7 +186,7 @@ export default class extends TypedController {
     } else {
       this.modalButtonsTarget.appendChild(this.saveButtonTarget);
     }
-    this.updateDropdownTarget.style.display = repeats ? "block" : "none";
+    showIf(this.updateDropdownTarget, repeats);
   }
 
   showDeleteChoices(entry, repeats) {
@@ -191,9 +195,7 @@ export default class extends TypedController {
     this.deleteFormTargets.forEach((form) => {
       form.action = path;
       // Only a repeating entry can be deleted from here on or as a series
-      if (form.dataset.repeatingOnly) {
-        form.style.display = repeats ? "block" : "none";
-      }
+      if (form.dataset.repeatingOnly) showIf(form, repeats);
     });
     this.deleteChoicesTarget.style.display = "flex";
 
@@ -250,9 +252,8 @@ export default class extends TypedController {
 
   frequencyChanged() {
     const freq = this.frequencyTarget.value;
-    this.optionsTarget.style.display = freq ? "block" : "none";
-    this.weeklyOptionsTarget.style.display =
-      freq === "WEEKLY" ? "block" : "none";
+    showIf(this.optionsTarget, freq);
+    showIf(this.weeklyOptionsTarget, freq === "WEEKLY");
     this.dayFreqErrorTarget.classList.add("d-none");
 
     this.dayCheckboxTargets.forEach((checkbox) => {
@@ -296,8 +297,8 @@ export default class extends TypedController {
     this.saveButtonTarget.disabled = false;
     this.saveButtonTarget.classList.remove("disabled");
     // close the recurrence options
-    this.optionsTarget.style.display = "none";
-    this.weeklyOptionsTarget.style.display = "none";
+    showIf(this.optionsTarget, false);
+    showIf(this.weeklyOptionsTarget, false);
     new Collapse(this.collapseTarget, { toggle: false }).hide();
     // hide delete forms
     this.deleteChoicesTarget.style.display = "none";
