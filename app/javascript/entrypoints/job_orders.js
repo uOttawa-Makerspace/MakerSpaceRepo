@@ -35,6 +35,24 @@ export function defaultOrder(table) {
   return [[index, headers[index].dataset.sortDefault]];
 }
 
+// Days since the start of the current semester: January 1, May 1 or September 1.
+function daysSinceMostRecentSemesterStart() {
+  const today = new Date();
+  const startMonth = [8, 4, 0].find((month) => month <= today.getMonth());
+  const start = new Date(today.getFullYear(), startMonth, 1);
+  return Math.floor((today - start) / (1000 * 60 * 60 * 24));
+}
+
+function computedDaysFor(range) {
+  if (range === "all") return "1000000"; // good enough :-)
+  if (range === "semester") return daysSinceMostRecentSemesterStart();
+  return range;
+}
+
+function handleDateRangeChange(radio) {
+  document.getElementById("computed_days").value = computedDaysFor(radio.value);
+}
+
 // Builds each job order table of the page and, on the admin page, the filters
 // of its one table. Tables already built are left as they are, with the
 // filters they were given.
@@ -157,36 +175,5 @@ onEveryPageLoad(() => {
       activeFiltersContainer.classList.add("d-none");
       filterTags.innerHTML = "";
     }
-  }
-
-  // Methods for date range
-  function handleDateRangeChange(radio) {
-    const computedInput = document.getElementById("computed_days");
-
-    if (radio.value === "all") {
-      computedInput.value = "1000000"; // good enough :-)
-    } else if (radio.value === "semester") {
-      computedInput.value = daysSinceMostRecentSemesterStart();
-    } else {
-      computedInput.value = radio.value;
-    }
-  }
-
-  function daysSinceMostRecentSemesterStart() {
-    const today = new Date();
-    const year = today.getFullYear();
-
-    const semesterStartDates = [
-      new Date(year, 0, 1), // Jan 1 winter sem
-      new Date(year, 4, 1), // May 1 spring summer sem
-      new Date(year, 8, 1), // Sept 1 fall sem
-    ];
-
-    const mostRecent = semesterStartDates
-      .filter((d) => d <= today)
-      .sort((a, b) => b - a)[0];
-
-    const diffTime = today - mostRecent;
-    return Math.floor(diffTime / (1000 * 60 * 60 * 24));
   }
 });
