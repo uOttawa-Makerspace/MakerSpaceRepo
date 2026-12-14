@@ -168,8 +168,9 @@ export default class extends AccessorController {
     return valid;
   }
 
-  // The booking as the server takes it, its fields in the server's order.
-  payload(subSpaceId, recurrence = {}) {
+  // The booking as the server takes it, its fields in the server's order; a
+  // new booking adds its recurrence.
+  payload(subSpaceId, recurrence) {
     return {
       sub_space_booking: {
         name: this.nameTarget.value,
