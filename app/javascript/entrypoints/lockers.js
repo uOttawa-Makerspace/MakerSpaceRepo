@@ -8,9 +8,7 @@ import { reportFailure, requestJson } from "../src/request_error";
 
 // Handle grabbing the product gid on link paste
 export function handleLinkInput() {
-  const url = this.value;
-  const match = url.match(/\/products\/(\d+)/i);
-  const id = match ? match[1] : null;
+  const id = this.value.match(/\/products\/(\d+)/i)?.[1];
 
   const valueInput = document.querySelector("#value");
   if (valueInput && id) {
@@ -132,7 +130,7 @@ const inlineEditToggle = () => document.querySelector("#lockerEditToggle");
 
 // 1. AJAX handler for locker size/variant dropdown
 function saveLockerSize() {
-  if (this.tomselect) this.tomselect.disable();
+  this.tomselect?.disable();
 
   const cell = this.closest("td");
   const spinner = cell?.querySelector(".spinner-border");
@@ -151,9 +149,7 @@ function saveLockerSize() {
     .catch((error) => showSaveFailure(this, error))
     .finally(() => {
       if (spinner) spinner.hidden = true;
-      if (this.tomselect && inlineEditToggle()?.checked) {
-        this.tomselect.enable();
-      }
+      if (inlineEditToggle()?.checked) this.tomselect?.enable();
     });
 }
 
@@ -211,8 +207,7 @@ function refreshTooltip(input) {
   const tooltipWrapper = input.closest('[data-bs-toggle="tooltip"]');
   if (!tooltipWrapper) return;
   // dispose puts the old text back as the title, so set the new text after it
-  const existingTooltip = Tooltip.getInstance(tooltipWrapper);
-  if (existingTooltip) existingTooltip.dispose();
+  Tooltip.getInstance(tooltipWrapper)?.dispose();
   tooltipWrapper.setAttribute("title", input.value || "No note");
   new Tooltip(tooltipWrapper);
 }
