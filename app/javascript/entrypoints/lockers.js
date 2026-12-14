@@ -8,9 +8,7 @@ import { reportFailure, requestJson } from "../src/request_error";
 
 // Handle grabbing the product gid on link paste
 export function handleLinkInput() {
-  const url = this.value;
-  const match = url.match(/\/products\/(\d+)/i);
-  const id = match ? match[1] : null;
+  const id = this.value.match(/\/products\/(\d+)/i)?.[1];
 
   const valueInput = document.querySelector("#value");
   if (valueInput && id) {
@@ -63,15 +61,16 @@ function wholeNumber(text) {
   return match ? Number(match[1] + match[2].replaceAll("_", "")) : NaN;
 }
 
-// The specifiers from the start field to the end field, or null while either
-// is not a whole number or the start is above the end.
-function requestedRange(modal) {
-  const startInput = modal.querySelector("#newLockerRangeStart");
-  const endInput = modal.querySelector("#newLockerRangeEnd");
-  if (!startInput || !endInput) return null;
+// The whole number in the modal's field, or NaN when the field is missing.
+function fieldNumber(modal, selector) {
+  return wholeNumber(modal.querySelector(selector)?.value ?? "");
+}
 
-  const rangeStart = wholeNumber(startInput.value);
-  const rangeEnd = wholeNumber(endInput.value);
+// The specifiers from the start field to the end field, or null while either
+// is missing or not a whole number, or the start is above the end.
+function requestedRange(modal) {
+  const rangeStart = fieldNumber(modal, "#newLockerRangeStart");
+  const rangeEnd = fieldNumber(modal, "#newLockerRangeEnd");
 
   if (isNaN(rangeStart) || isNaN(rangeEnd) || rangeStart > rangeEnd)
     return null;
@@ -132,40 +131,19 @@ const inlineEditToggle = () => document.querySelector("#lockerEditToggle");
 
 // 1. AJAX handler for locker size/variant dropdown
 function saveLockerSize() {
-  if (this.tomselect) this.tomselect.disable();
+  this.tomselect?.disable();
 
   const cell = this.closest("td");
   const spinner = cell?.querySelector(".spinner-border");
   const checkmark = cell?.querySelector(".fa-check, i");
   if (spinner) spinner.hidden = false;
 
-  const lockerId = this.dataset.lockerSizeFor;
-  const formData = new FormData();
-  formData.append(this.name, this.value);
-
-  requestJson(`/lockers/${lockerId}`, {
-    method: "PATCH",
-    headers: csrfHeaders({ Accept: "application/json" }),
-    body: formData,
-  })
-    .then(() => {
-      if (checkmark) {
-        checkmark.hidden = false;
-        setTimeout(() => {
-          checkmark.hidden = true;
-        }, 1500);
-      }
-    })
-    .catch((error) => {
-      reportFailure(error);
-      this.classList.add("is-invalid");
-      setTimeout(() => this.classList.remove("is-invalid"), 3000);
-    })
+  saveField(this, `/lockers/${this.dataset.lockerSizeFor}`)
+    .then(() => flashShown(checkmark, 1500))
+    .catch((error) => showSaveFailure(this, error))
     .finally(() => {
       if (spinner) spinner.hidden = true;
-      if (this.tomselect && inlineEditToggle()?.checked) {
-        this.tomselect.enable();
-      }
+      if (inlineEditToggle()?.checked) this.tomselect?.enable();
     });
 }
 
@@ -177,25 +155,41 @@ function saveInlineEdit() {
   // Direct to locker_rentals if editing an assigned rental's staff notes, else to lockers
   const url = rentalId ? `/locker_rentals/${rentalId}` : `/lockers/${lockerId}`;
 
-  const formData = new FormData();
-  formData.append(this.name, this.value);
-
-  requestJson(url, {
-    method: "PATCH",
-    headers: csrfHeaders({ Accept: "application/json" }),
-    body: formData,
-  })
+  saveField(this, url)
     .then(() => {
-      this.classList.add("is-valid");
+      flashClass(this, "is-valid", 1500);
       refreshSearchText(this);
       refreshTooltip(this);
-      setTimeout(() => this.classList.remove("is-valid"), 1500);
     })
-    .catch((error) => {
-      reportFailure(error);
-      this.classList.add("is-invalid");
-      setTimeout(() => this.classList.remove("is-invalid"), 3000);
-    });
+    .catch((error) => showSaveFailure(this, error));
+}
+
+// Sends the field's name and value to the url as a PATCH.
+function saveField(field, url) {
+  const body = new FormData();
+  body.append(field.name, field.value);
+  return requestJson(url, {
+    method: "PATCH",
+    headers: csrfHeaders({ Accept: "application/json" }),
+    body,
+  });
+}
+
+// Tells the user why the save failed and marks the field invalid for a while.
+function showSaveFailure(field, error) {
+  reportFailure(error);
+  flashClass(field, "is-invalid", 3000);
+}
+
+function flashClass(element, className, milliseconds) {
+  element.classList.add(className);
+  setTimeout(() => element.classList.remove(className), milliseconds);
+}
+
+function flashShown(element, milliseconds) {
+  if (!element) return;
+  element.hidden = false;
+  setTimeout(() => (element.hidden = true), milliseconds);
 }
 
 // Update the cell's data-search attribute so table searching works with the new text immediately
@@ -213,8 +207,7 @@ function refreshTooltip(input) {
   const tooltipWrapper = input.closest('[data-bs-toggle="tooltip"]');
   if (!tooltipWrapper) return;
   // dispose puts the old text back as the title, so set the new text after it
-  const existingTooltip = Tooltip.getInstance(tooltipWrapper);
-  if (existingTooltip) existingTooltip.dispose();
+  Tooltip.getInstance(tooltipWrapper)?.dispose();
   tooltipWrapper.setAttribute("title", input.value || "No note");
   new Tooltip(tooltipWrapper);
 }
