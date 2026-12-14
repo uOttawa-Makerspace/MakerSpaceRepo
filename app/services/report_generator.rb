@@ -939,7 +939,6 @@ class ReportGenerator
   def self.get_trainings(start_date, end_date)
     t = Training.arel_table
     ts = TrainingSession.arel_table
-    tsu = Arel::Table.new(:training_sessions_users)
     u = User.arel_table
     uu = User.arel_table.alias("trainers")
     s = Space.arel_table
