@@ -84,15 +84,21 @@ RSpec.describe "Staff dashboard index",
       expect(body["space_list"]).to eq([[other_space.name, other_space.id], [space.name, space.id]].sort_by(&:first))
     end
 
-    it "gives each signed-in user the wallet balance of their own CC, 0 when they have none" do
+    it "gives each signed-in user only the fields the staff app reads" do
       create(:cc_money, user: visitor, cc: 10)
-      create(:cc_money, user: visitor, cc: 5)
-      create(:cc_money, user: create(:user, :regular_user), cc: 99)
+      certify(visitor)
 
       get staff_dashboard_index_path, as: :json
 
-      expect(space_users[visitor.id]["wallet"]).to eq(15)
-      expect(space_users[neighbour.id]["wallet"]).to eq(0)
+      expect(response.parsed_body["space_users"].size).to eq(2)
+      response.parsed_body["space_users"].each do |entry|
+        expect(entry.keys).to match_array(
+          %w[id username name email flagged certifications signed_safety_sheet membership_status]
+        )
+      end
+      expect(space_users[visitor.id]).to include(
+        "username" => visitor.username, "name" => visitor.name, "email" => visitor.email, "flagged" => visitor.flagged
+      )
     end
 
     it "marks only the users with an active membership and a safety sheet of their own" do

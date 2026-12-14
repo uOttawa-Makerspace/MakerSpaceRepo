@@ -29,11 +29,9 @@ RSpec.describe "Staff dashboard JSON",
     expect(entry).not_to have_key("access_token")
     expect(entry).to include("username" => visitor.username, "name" => visitor.name, "email" => visitor.email)
     expect(entry).to include("certifications", "signed_safety_sheet", "membership_status", "flagged")
-    # The React app's contract: every column except the two secrets and the year-of-study
-    # reference point (year_of_study is sent as the current year), plus the three computed keys.
+    # Only what the React app reads: no contact details, role, lock state or other columns.
     expect(entry.keys).to match_array(
-      User.column_names - %w[password access_token year_of_study_entered year_of_study_set_on year_of_study_set_by] +
-        %w[certifications signed_safety_sheet membership_status]
+      %w[id username name email flagged certifications signed_safety_sheet membership_status]
     )
   end
 

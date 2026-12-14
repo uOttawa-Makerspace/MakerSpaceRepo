@@ -4,6 +4,9 @@ class StaffDashboardController < StaffAreaController
   # The only user fields the search JSON sends (what the staff app reads, plus id).
   SEARCH_JSON_FIELDS = %i[id name username email].freeze
 
+  # The only user fields each signed-in user carries in the index JSON (what the staff app reads).
+  INDEX_JSON_FIELDS = %i[id username name email flagged].freeze
+
   # NOTE: @space is set by StaffAreaController, and is always a space the user may work in.
   before_action :require_space, only: %i[
     index refresh_capacity refresh_tables import_excel sign_out_users add_signed_in_users_to_teams
@@ -26,14 +29,13 @@ class StaffDashboardController < StaffAreaController
           .includes(certifications: { training_session: :training })
         with_membership = Membership.active.where(user_id: signed_in_user_ids).reorder(nil).distinct.pluck(:user_id)
         with_sheet = WalkInSafetySheet.where(user_id: signed_in_user_ids).distinct.pluck(:user_id)
-        cc_balances = User.cc_balances(signed_in_user_ids)
 
         render json: {
           space: @space.as_json(only: %i[id name]),
           space_users:
             users_with_certs
               .map do |u|
-                u.serializable_hash({ cc_balance: cc_balances[u.id] }).merge({
+                u.serializable_hash(only: INDEX_JSON_FIELDS).merge({
                   "certifications" => u.certifications.map do |c|
                     {
                       id: c.id,
