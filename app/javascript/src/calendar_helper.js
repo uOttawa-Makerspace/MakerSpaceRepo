@@ -134,9 +134,12 @@ const FORM_MODES = {
   },
 };
 
+// Every type but unavailability is an event.
+const formModeOf = (type) => FORM_MODES[type] ?? FORM_MODES.event;
+
 function toggleFormMode(type) {
   const form = eventForm();
-  const mode = FORM_MODES[type === "unavailability" ? type : "event"];
+  const mode = formModeOf(type);
   const editing = form.querySelector('input[name="_method"]');
   if (!editing && !form.action.includes(mode.recordPath)) {
     form.action = mode.createPath;
