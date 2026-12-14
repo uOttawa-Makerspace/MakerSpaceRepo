@@ -329,6 +329,26 @@ describe("the answer to a save", () => {
     expect($("bookSave").hasAttribute("disabled")).toBe(false);
   });
 
+  it("closing clears the form, its marks and the end date warning, and enables every button", async () => {
+    await book(json(422, { errors: ["Name can't be blank"] }));
+    $("bookUpdate").setAttribute("disabled", "");
+    $("end-date-validation").classList.remove("d-none");
+    pickers["book-recurring-end"].setDate.mockClear();
+
+    $("bookCancel").click();
+
+    expect(modalOpen()).toBe(false);
+    expect($("bookModal").style.display).toBe("none");
+    expect($("book-name").value).toBe("");
+    expect($("book-description").value).toBe("");
+    expect(feedback()).toEqual([]);
+    expect($("book-name").classList.contains("is-invalid")).toBe(false);
+    expect($("end-date-validation").classList.contains("d-none")).toBe(true);
+    expect(pickers["book-recurring-end"].setDate).toHaveBeenCalledWith(null);
+    expect($("bookSave").hasAttribute("disabled")).toBe(false);
+    expect($("bookUpdate").hasAttribute("disabled")).toBe(false);
+  });
+
   it("shows the generic text when handling the answer fails", async () => {
     document.documentElement.dataset.requestFailed = "No reason given";
     const cal = await boot();

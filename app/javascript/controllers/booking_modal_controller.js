@@ -168,8 +168,9 @@ export default class extends AccessorController {
     return valid;
   }
 
-  // The booking as the server takes it, its fields in the server's order.
-  payload(subSpaceId, recurrence = {}) {
+  // The booking as the server takes it, its fields in the server's order; a
+  // new booking adds its recurrence.
+  payload(subSpaceId, recurrence) {
     return {
       sub_space_booking: {
         name: this.nameTarget.value,
@@ -197,8 +198,7 @@ export default class extends AccessorController {
       method === "POST"
         ? this.newBooking()
         : this.payload(this.subspaceTarget.value);
-    const successText = success && this.toast.text(success);
-    this.send(method, path, currentTarget, booking, successText);
+    this.send(method, path, currentTarget, booking, this.toast.text(success));
   }
 
   // A new booking is in the room the address names, and may start a series.
@@ -216,7 +216,7 @@ export default class extends AccessorController {
   // A JSON request with the CSRF token; a delete has no data, so no body. The
   // button is disabled while it runs, and successText, when given, is shown
   // once the save worked.
-  send(method, url, button, data, successText = "") {
+  send(method, url, button, data, successText) {
     button?.setAttribute("disabled", "");
     const request = new Request(url, {
       method,
@@ -281,11 +281,16 @@ export default class extends AccessorController {
       `#${CSS.escape(`book-${code.toLowerCase()}`)}`,
     );
     if (!field) return this.toast.show("failedTitle", error);
+    this.markInvalid(field, message || error);
+  }
+
+  // The field's first error is shown under it; a field already marked keeps it.
+  markInvalid(field, text) {
     if (field.classList.contains("is-invalid")) return;
     const feedback = this.element.ownerDocument.createElement("div");
     feedback.className = "invalid-feedback";
     feedback.dataset.bookingModalTarget = "feedback";
-    feedback.innerText = message || error;
+    feedback.innerText = text;
     field.classList.add("is-invalid");
     field.after(feedback);
   }

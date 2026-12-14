@@ -349,3 +349,173 @@ describe("inventory table", () => {
     expect(tables).toHaveLength(0);
   });
 });
+
+describe("edge cases of the inline edits", () => {
+  it("marks a note invalid for three seconds when the save fails", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    document.body.innerHTML = `<input class="locker-inline-edit" data-locker-id="8" name="locker[notes]" value="x">`;
+    stubFetch(false);
+    load();
+    const input = $("input");
+    change(input);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(input.classList.contains("is-invalid")).toBe(true);
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(input.classList.contains("is-invalid")).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(input.classList.contains("is-invalid")).toBe(false);
+  });
+
+  it("keeps the note marked valid for a second and a half", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    document.body.innerHTML = `<input class="locker-inline-edit" data-locker-id="8" name="locker[notes]" value="x">`;
+    stubFetch();
+    load();
+    const input = $("input");
+    change(input);
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(input.classList.contains("is-valid")).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(input.classList.contains("is-valid")).toBe(false);
+  });
+
+  it("updates the search text without a data table, and touches no tooltip outside a wrapper", async () => {
+    document.body.innerHTML = `
+      <table id="locker_inventory_table_not_built"><tr><td data-search="old">
+        <input class="locker-inline-edit" data-locker-id="8" name="locker[notes]" value="new">
+      </td></tr></table>`;
+    stubFetch();
+    load();
+    change($("input"));
+    await flush();
+    expect($("td").getAttribute("data-search")).toBe("new");
+    expect(invalidated).toEqual([]);
+    expect(tooltips).toEqual([]);
+  });
+
+  it("updates the search text of a table that is not a data table yet", async () => {
+    document.body.innerHTML = `
+      <table id="other"><tr><td data-search="old">
+        <input class="locker-inline-edit" data-locker-id="8" name="locker[notes]" value="new">
+      </td></tr></table>`;
+    stubFetch();
+    load();
+    // the inventory table appears after the page load, so it was never built
+    const late = document.createElement("table");
+    late.id = "locker_inventory_table";
+    document.body.appendChild(late);
+    change($("input"));
+    await flush();
+    expect($("td").getAttribute("data-search")).toBe("new");
+    expect(invalidated).toEqual([]);
+  });
+
+  it("builds a new tooltip without disposing one when the wrapper had none", async () => {
+    document.body.innerHTML = `
+      <span data-bs-toggle="tooltip" title="old"><input class="locker-inline-edit" data-locker-id="8" name="locker[notes]" value="new"></span>`;
+    stubFetch();
+    load();
+    change($("input"));
+    await flush();
+    expect(disposed).toEqual([]);
+    expect(tooltips).toEqual([$("span")]);
+    expect($("span").getAttribute("title")).toBe("new");
+  });
+
+  it("sends the note with the CSRF header as a PATCH", async () => {
+    document.body.innerHTML = `<input class="locker-inline-edit" data-locker-id="8" name="locker[notes]" value="x">`;
+    stubFetch();
+    load();
+    change($("input"));
+    await flush();
+    expect(calls[0].init.method).toBe("PATCH");
+    expect(calls[0].init.headers).toEqual({
+      Accept: "application/json",
+      "X-CSRF-Token": "tok",
+    });
+  });
+});
+
+describe("edge cases of the size select", () => {
+  const select = `<td><select data-locker-size-for="5" name="locker[size]"><option value="big" selected>Big</option></select></td>`;
+
+  it("keeps the decorated select disabled after saving when editing is off", async () => {
+    document.body.innerHTML = `<input type="checkbox" id="lockerEditToggle"><table><tr>${select}</tr></table>`;
+    stubFetch();
+    load();
+    const ts = new (await import("tom-select")).default($("select"), {});
+    change($("select"));
+    await flush();
+    expect(calls).toHaveLength(1);
+    expect(ts.enabled).toBe(false);
+  });
+
+  it("keeps the decorated select disabled after saving on a page without the switch", async () => {
+    document.body.innerHTML = `<table><tr>${select}</tr></table>`;
+    stubFetch();
+    load();
+    const ts = new (await import("tom-select")).default($("select"), {});
+    change($("select"));
+    await flush();
+    expect(calls).toHaveLength(1);
+    expect(ts.enabled).toBe(false);
+  });
+
+  it("re-enables the decorated select after a failed save when editing is on", async () => {
+    document.body.innerHTML = `<input type="checkbox" id="lockerEditToggle" checked><table><tr>${select}</tr></table>`;
+    stubFetch(false);
+    load();
+    const ts = new (await import("tom-select")).default($("select"), {});
+    change($("select"));
+    expect(ts.enabled).toBe(false);
+    await flush();
+    expect(ts.enabled).toBe(true);
+  });
+
+  it("leaves the fields as they are on a page without the switch", () => {
+    document.body.innerHTML = `
+      <select data-locker-size-for="1" id="locked" disabled></select>
+      <input class="locker-inline-edit" id="open">`;
+    load();
+    expect($("#locked").disabled).toBe(true);
+    expect($("#open").disabled).toBe(false);
+  });
+});
+
+describe("edge cases of the inventory table and bulk edit dialog", () => {
+  it("gives the table search box the page's placeholder and a select column", () => {
+    document.body.innerHTML = `<table id="locker_inventory_table" data-search-placeholder="Find a locker"></table>`;
+    load();
+    const { options } = tables[0];
+    expect(options.language).toEqual({
+      search: "_INPUT_",
+      searchPlaceholder: "Find a locker",
+    });
+    expect(options.columnDefs[0]).toEqual({
+      orderable: false,
+      render: "select-renderer",
+      targets: 0,
+    });
+    expect(options.select.selector).toBe("td:first-child");
+  });
+
+  it("empties the dialog list but does not fill it on a page without the table", () => {
+    document.body.innerHTML = `
+      <ul id="lockerBulkEditList"><li>old</li></ul>
+      <div id="lockerBulkEditModal"></div>`;
+    load();
+    expect($("#lockerBulkEditList").children).toHaveLength(0);
+    selectedRows.push({
+      dataset: { lockerId: "4" },
+      cells: [{}, { innerText: "Locker 4" }],
+    });
+    $("#lockerBulkEditModal").dispatchEvent(new Event("show.bs.modal"));
+    expect($("#lockerBulkEditList").children).toHaveLength(0);
+  });
+
+  it("builds the table on a page without the bulk edit dialog", () => {
+    document.body.innerHTML = `<table id="locker_inventory_table"></table>`;
+    expect(() => load()).not.toThrow();
+    expect(tables).toHaveLength(1);
+  });
+});

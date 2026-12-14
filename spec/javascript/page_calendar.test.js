@@ -223,6 +223,17 @@ describe("pageCalendar", () => {
       ]);
     });
 
+    it("is left out of a calendar that gives no toolbar, which draws FullCalendar's own", () => {
+      localStorage.fullCalendarEventOverlap = "true";
+      drawn = draw("en", { headerToolbar: undefined });
+
+      expect(drawn.calendar.getOption("slotEventOverlap")).toBeUndefined();
+      expect(drawn.target.querySelector(".fc-today-button")).not.toBeNull();
+      expect(
+        drawn.target.querySelector(".fc-toggleEventOverlap-button"),
+      ).toBeNull();
+    });
+
     it("is left out of a calendar whose toolbar does not show it", () => {
       localStorage.fullCalendarEventOverlap = "true";
       drawn = draw("en", {

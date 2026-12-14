@@ -164,3 +164,94 @@ describe("direct upload progress", () => {
     fire($("pkg"), "direct-upload:error", { id: 5, error: "x" });
   });
 });
+
+describe("direct upload details", () => {
+  const init = (id = 7, name = "mod.zip") =>
+    fire($("pkg"), "direct-upload:initialize", { id, file: { name } });
+
+  it("hides all four video fields when an upload begins", () => {
+    init();
+    for (const id of ["video", "video-label", "video-2", "video-label-2"]) {
+      expect($(id).classList.contains("d-none")).toBe(true);
+    }
+  });
+
+  it("starts the bar empty at 0%", () => {
+    init();
+    expect($("direct-upload-progress-7").style.width).toBe("0%");
+    expect($("direct-upload-percent-7").textContent).toBe("0%");
+    expect(
+      $("direct-upload-progress-7").classList.contains("progress-bar-animated"),
+    ).toBe(true);
+  });
+
+  it("remembers each button's text, taking an input's value", () => {
+    init();
+    expect($("send").dataset.originalText).toBe("Save");
+    expect($("btn").dataset.originalText).toBe("Create <b>it</b>");
+    expect($("send").value).toBe("Save");
+  });
+
+  it("puts the file name into the progress box as markup", () => {
+    init(7, "<b id='bold'>x</b>.zip");
+    expect($("bold").textContent).toBe("x");
+  });
+
+  it("puts the error into the failure message as markup", () => {
+    init();
+    fire($("pkg"), "direct-upload:error", {
+      id: 7,
+      error: "<i id='why'>bad</i>",
+    });
+    expect($("why").textContent).toBe("bad");
+  });
+
+  it("leaves a button whose text was never saved as it is on failure", () => {
+    $("btn").disabled = true;
+    fire($("pkg"), "direct-upload:error", { id: 7, error: "x" });
+    expect($("btn").disabled).toBe(false);
+    expect($("btn").innerHTML).toBe("Create <b>it</b>");
+  });
+
+  it("keeps the buttons disabled when the upload ends", () => {
+    init();
+    fire($("pkg"), "direct-upload:end", { id: 7 });
+    expect($("btn").disabled).toBe(true);
+    expect($("send").disabled).toBe(true);
+  });
+
+  it("leaves other uploads alone for events about an unknown upload", () => {
+    init();
+    $("direct-upload-7").classList.add("direct-upload--pending");
+    fire($("pkg"), "direct-upload:start", { id: 99 });
+    fire($("pkg"), "direct-upload:progress", { id: 99, progress: 5 });
+    expect(
+      $("direct-upload-7").classList.contains("direct-upload--pending"),
+    ).toBe(true);
+    expect($("direct-upload-progress-7").style.width).toBe("0%");
+    expect($("direct-upload-percent-7").textContent).toBe("0%");
+  });
+
+  it("still says it is saving on a page without a form", () => {
+    document.body.innerHTML = '<input type="file" id="pkg">';
+    init();
+    expect(() => fire($("pkg"), "direct-upload:end", { id: 7 })).not.toThrow();
+    expect($("direct-upload-percent-7").textContent).toBe(
+      "Uploaded! Saving...",
+    );
+  });
+
+  it("cancels the default error handling outside a form too", () => {
+    document.body.innerHTML = '<input type="file" id="pkg">';
+    const event = fire($("pkg"), "direct-upload:error", { id: 5, error: "x" });
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("handles upload events from anywhere in the window", () => {
+    const outside = document.createElement("input");
+    outside.id = "late";
+    document.body.append(outside);
+    fire(outside, "direct-upload:initialize", { id: 3, file: { name: "a" } });
+    expect(outside.nextElementSibling.id).toBe("direct-upload-3");
+  });
+});

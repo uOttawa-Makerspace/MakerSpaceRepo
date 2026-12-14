@@ -104,7 +104,6 @@
 2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'Element'.
 2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/questions.js	TS2322	Type 'string | ArrayBuffer' is not assignable to type 'string'.
-1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'innerHTML' does not exist on type 'Node'.
 1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
 2	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
