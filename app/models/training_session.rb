@@ -67,11 +67,12 @@ class TrainingSession < ApplicationRecord
           end
         }
 
-  scope :by_training, ->(training_id) { where(training_id: training_id) }
+  # The by_* filters leave the list alone when given nothing.
+  scope :by_training, ->(training_id) { where(training_id: training_id) if training_id.present? }
 
-  scope :by_trainers, ->(trainer_id) { where(user_id: trainer_id) }
+  scope :by_trainers, ->(trainer_id) { where(user_id: trainer_id) if trainer_id.present? }
 
-  scope :by_course, ->(course) { where(course_name_id: course) }
+  scope :by_course, ->(course) { where(course_name_id: course) if course.present? }
 
   scope :by_status,
         ->(status) {
@@ -82,6 +83,15 @@ class TrainingSession < ApplicationRecord
             left_outer_joins(:certifications).where(certifications: { id: nil })
           end
         }
+
+  # The sessions matching the training, trainers, course_names and status entries of the admin list's filters.
+  def self.filtered_by(filters)
+    by_training(filters[:training])
+      .by_trainers(filters[:trainers])
+      .by_course(filters[:course_names])
+      .by_status(filters[:status])
+  end
+
   def is_staff
     errors.add(:user, :must_be_staff) unless user&.staff?
   end

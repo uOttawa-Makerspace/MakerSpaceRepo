@@ -5,14 +5,6 @@ class Admin::TrainingSessionsController < AdminAreaController
   before_action :training_session_params, only: [:update]
   before_action :training_session, only: %i[update destroy]
 
-  # Request parameter => TrainingSession scope that narrows the list by it
-  SESSION_FILTERS = {
-    training: :by_training,
-    trainers: :by_trainers,
-    course_names: :by_course,
-    status: :by_status
-  }.freeze
-
   def index
     date_range = params[:date_range].presence || "30_days"
     
@@ -27,9 +19,7 @@ class Admin::TrainingSessionsController < AdminAreaController
         @sessions.between_dates_picked(params[:start_date], params[:end_date])
     end
 
-    SESSION_FILTERS.each do |param, scope|
-      @sessions = @sessions.public_send(scope, params[param]) if params[param].present?
-    end
+    @sessions = @sessions.filtered_by(params)
 
     @trainers = User.joins(:training_sessions).distinct.order(:name)
 
