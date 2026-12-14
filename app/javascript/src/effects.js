@@ -1,4 +1,4 @@
-function fadeOut(element, duration) {
+export function fadeOut(element, duration) {
   let periods = duration / 100;
   let opacity = 1;
   let interval = setInterval(() => {

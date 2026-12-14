@@ -65,6 +65,59 @@ describe("contact info form over two loads of the same page", () => {
   });
 });
 
+describe("contact info opening hours", () => {
+  const page = `
+    <input type="checkbox" id="closed" checked>
+    <fieldset id="hours" data-toggled-by="#closed #missing"></fieldset>
+    <div id="openingHours">
+      <div class="alert"></div>
+      <div id="newOpeningHourSubForm" hidden>
+        <input name="hours[CHILDINDEX][title]" value="x">
+        <input type="checkbox" id="day_closed">
+        <fieldset class="day" data-toggled-by="#day_closed"></fieldset>
+      </div>
+    </div>
+    <button id="addNewOpeningHour"></button>`;
+
+  it("disables a fieldset whose checkbox starts checked, skipping a checkbox not on the page", async () => {
+    await importOver(page, "contact_infos");
+    expect($("hours").disabled).toBe(true);
+  });
+
+  it("numbers a new form by the children already in the list, clears its fields and shows it", async () => {
+    await importOver(page, "contact_infos");
+    $("addNewOpeningHour").click();
+    const added = $("openingHours").lastElementChild;
+    expect(added.id).toBe("");
+    expect(added.hidden).toBe(false);
+    const input = added.querySelector("input[name]");
+    expect(input.name).toBe("hours[1][title]");
+    expect(input.value).toBe("");
+
+    $("addNewOpeningHour").click();
+    expect(
+      $("openingHours").lastElementChild.querySelector("input[name]").name,
+    ).toBe("hours[2][title]");
+  });
+
+  it("binds the fieldsets of a new form to the first checkbox with the named id, not its own copy", async () => {
+    await importOver(page, "contact_infos");
+    $("addNewOpeningHour").click();
+    const added = $("openingHours").lastElementChild;
+    const fieldset = added.querySelector("fieldset.day");
+    const own = added.querySelector('input[type="checkbox"]');
+    own.checked = true;
+    own.dispatchEvent(new Event("change"));
+    expect(fieldset.disabled).toBe(false);
+
+    const first = document.querySelector("#day_closed");
+    expect(first.closest("#newOpeningHourSubForm")).not.toBeNull();
+    first.checked = true;
+    first.dispatchEvent(new Event("change"));
+    expect(fieldset.disabled).toBe(true);
+  });
+});
+
 describe("question form over two loads of the same page", () => {
   it("listens to the picture input once", async () => {
     await importOver('<input type="file" id="pictureInput">', "questions");
