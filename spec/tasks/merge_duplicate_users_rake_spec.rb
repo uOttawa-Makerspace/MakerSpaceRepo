@@ -474,6 +474,52 @@ RSpec.describe "users:merge_duplicates" do
     expect(key.reload.supervisor_id).to eq(other.id)
   end
 
+  describe "a unique index on the user column alone" do
+    let(:connection) { ActiveRecord::Base.connection }
+
+    before do
+      connection.create_table(:merge_pin_badges) do |t|
+        t.references :user, null: false, foreign_key: true, index: { unique: true }
+        t.string :label
+      end
+    end
+
+    it "is left alone when the rows the primary already has are discarded: both rows stay, nothing is refused" do
+      connection.execute("INSERT INTO merge_pin_badges (user_id, label) VALUES (#{primary.id}, 'same'), (#{duplicate.id}, 'same')")
+
+      expect { send(:discard_rows_primary_already_has, primary, duplicate) }.not_to raise_error
+
+      expect(connection.select_rows("SELECT user_id, label FROM merge_pin_badges ORDER BY user_id"))
+        .to eq([[primary.id, "same"], [duplicate.id, "same"]].sort)
+    end
+  end
+
+  describe "how many rows refer to a user (the run keeps the user with the most)" do
+    let(:user) { create(:user, :admin) }
+
+    def count
+      send(:count_associations, user)
+    end
+
+    it "counts a has_one row once" do
+      expect { create(:rfid, user: user, mac_address: "cc:cc:cc:cc:cc:cc") }.to change { count }.by(1)
+    end
+
+    it "counts a has_and_belongs_to_many join row once" do
+      repository = create(:repository)
+      expect { repository.users << user }.to change { count }.by(1)
+    end
+
+    it "counts a has_many row, and again through each association that goes through it" do
+      space = create(:space)
+      expect { space.space_managers << user }.to change { count }.by(2) # space_manager_joins and supervised_spaces
+    end
+
+    it "does not count the rows a user only belongs to" do
+      expect { user.update!(space: create(:space)) }.not_to(change { count })
+    end
+  end
+
   describe "pending checkouts for the same tier on both accounts" do
     include ShopSpecHelpers
 

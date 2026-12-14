@@ -204,6 +204,20 @@ RSpec.describe Order, type: :model do
       expect(agreement(order)).to eq(["completed", "Completed", "Completed"])
     end
 
+    it "answers :invalid at checkout when the order does not save, debiting and writing nothing" do
+      order = Order.create!(user: user)
+      add_item(order, 10)
+      CcMoney.create!(user: user, cc: 10)
+      allow_any_instance_of(Order).to receive(:save).and_return(false)
+
+      outcome, returned, kits = Order.checkout!(order, user)
+
+      expect([outcome, returned.id, kits]).to eq([:invalid, order.id, []])
+      expect(CcMoney.where(order_id: order.id)).to be_empty
+      expect(ProjectKit.where(user_id: user.id)).to be_empty
+      expect(agreement(order)).to eq(["in_progress", "In progress", "In progress"])
+    end
+
     it "refuses another status with a validation error, writing no row" do
       order = Order.new(user: user, status: "cancelled")
       expect(order.save).to be(false)
