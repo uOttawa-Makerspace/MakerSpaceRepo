@@ -188,8 +188,7 @@ class JobOrdersController < SessionsController
   end
 
   def processed
-    if update_status(params[:completed], :being_processed, { "true" => :completed }, nil) &&
-       params[:completed] == "true"
+    if update_status(params[:completed], :being_processed, { "true" => :completed }, nil)
       # Skip payment if the order is $0 (through the same transition rule as any other payment)
       if @job_order.total_price.zero?
         paid = @job_order.transition!(from: JobStatus.completed, to: JobStatus.paid, actor: @user)
