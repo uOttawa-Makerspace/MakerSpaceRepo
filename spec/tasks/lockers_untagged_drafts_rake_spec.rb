@@ -31,10 +31,10 @@ RSpec.describe "lockers:untagged_drafts", mutant_expression: "LockerRental::Unta
       task.invoke(*args)
     rescue SystemExit => e
       status = e.status
+    ensure
+      $stdout, $stderr = original
     end
     [out.string, err.string, status]
-  ensure
-    $stdout, $stderr = original
   end
 
   let!(:rental) { create(:locker_rental, :await_payment).tap { |r| r.update_column(:shopify_draft_order_id, stored) } }

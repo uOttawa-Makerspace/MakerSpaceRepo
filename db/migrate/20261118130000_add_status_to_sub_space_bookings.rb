@@ -40,12 +40,14 @@ class AddStatusToSubSpaceBookings < ActiveRecord::Migration[8.1]
 
   private
 
+  # Names sort byte by byte (COLLATE "C"), so the message lists them in the same order on every
+  # PostgreSQL build (glibc and musl order "(no status)" differently against letters).
   def refuse_unmapped_bookings
     rows = select_rows(<<~SQL.squish)
       SELECT COALESCE(booking_statuses.name, '(no status)'), count(*) FROM sub_space_bookings
       LEFT JOIN booking_statuses ON booking_statuses.id = sub_space_bookings.booking_status_id
       WHERE booking_statuses.name IS NULL OR booking_statuses.name NOT IN (#{quoted_names})
-      GROUP BY 1 ORDER BY 1
+      GROUP BY 1 ORDER BY COALESCE(booking_statuses.name, '(no status)') COLLATE "C"
     SQL
     return if rows.empty?
 

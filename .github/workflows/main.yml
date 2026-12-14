@@ -80,7 +80,8 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        # The same build production, staging and the devcontainer run (musl): text sorts differently on Debian.
+        image: postgres:17-alpine
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres

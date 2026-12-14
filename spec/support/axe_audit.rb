@@ -52,12 +52,14 @@ module AxeAudit
     def run(page, only: nil, skip: [], frames: true)
       config = Axe::Configuration.instance
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      config.legacy_mode = true
-      config.skip_iframes = !frames
-      Axe::Core.new(page).call(build_run(only:, skip:, frames:)).results.violations
-    ensure
-      config.skip_iframes = nil
-      @seconds += Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      begin
+        config.legacy_mode = true
+        config.skip_iframes = !frames
+        Axe::Core.new(page).call(build_run(only:, skip:, frames:)).results.violations
+      ensure
+        config.skip_iframes = nil
+        @seconds += Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      end
     end
 
     def build_run(only: nil, skip: [], frames: true)
