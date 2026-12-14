@@ -64,7 +64,7 @@ function computedDaysFor(range) {
   return range;
 }
 
-function handleDateRangeChange(radio) {
+function setComputedDays(radio) {
   document.getElementById("computed_days").value = computedDaysFor(radio.value);
 }
 
@@ -126,7 +126,7 @@ function setUpAdminFilters(dt) {
   }
 
   document.getElementById("date_range").addEventListener("change", (e) => {
-    handleDateRangeChange(e.target);
+    setComputedDays(e.target);
     applyFilters();
   });
   filters.forEach(({ checkboxes }) =>
@@ -135,7 +135,7 @@ function setUpAdminFilters(dt) {
   document.getElementById("clear-filters").addEventListener("click", () => {
     const defaultDateRadio = document.getElementById("default_date");
     defaultDateRadio.checked = true;
-    handleDateRangeChange(defaultDateRadio);
+    setComputedDays(defaultDateRadio);
     filters.forEach(({ checkboxes }) =>
       checkboxes.forEach((cb) => (cb.checked = false)),
     );
