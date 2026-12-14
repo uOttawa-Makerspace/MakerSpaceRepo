@@ -100,3 +100,33 @@ RSpec.describe User, "#deny_booking_access", :booking_clock, type: :model do
     expect(user.reload.booking_approval).to be(false)
   end
 end
+
+RSpec.describe User, "#booking_access_grantable_by?", :booking_clock, type: :model do
+  let(:member) { create(:user, :regular_user) }
+
+  it "is refused for the account itself" do
+    expect(member.booking_access_grantable_by?(member)).to be(false)
+  end
+
+  it "is refused for an admin on their own account" do
+    admin = create(:user, :admin)
+    expect(admin.booking_access_grantable_by?(admin)).to be(false)
+  end
+
+  it "is refused for a staff member on their own account" do
+    staff = create(:user, :staff)
+    expect(staff.booking_access_grantable_by?(staff)).to be(false)
+  end
+
+  it "is allowed for other staff" do
+    expect(member.booking_access_grantable_by?(create(:user, :staff))).to be(true)
+  end
+
+  it "is allowed for an admin on another account" do
+    expect(member.booking_access_grantable_by?(create(:user, :admin))).to be(true)
+  end
+
+  it "is refused for a guest" do
+    expect(member.booking_access_grantable_by?(User.new)).to be(false)
+  end
+end

@@ -56,16 +56,11 @@ class SubSpaceBookingController < SessionsController
   end
 
   def approve_access
-    if params[:id].nil?
-      user = User.find(params[:user_id])
-      id = user.approve_booking_access(by: current_user)
-      granted_notice = t("sub_space_booking.messages.access_granted")
-    else
-      request = UserBookingApproval.find(params[:id])
-      user = request.user
-      id = user.approve_booking_access(by: current_user, request_id: request.id)
-      granted_notice = t("sub_space_booking.messages.access_request_approved")
-    end
+    request, user = access_request_and_user
+    return refuse_own_access_grant(user) unless user.booking_access_grantable_by?(current_user)
+
+    id = user.approve_booking_access(by: current_user, request_id: request&.id)
+    granted_notice = t(request ? "sub_space_booking.messages.access_request_approved" : "sub_space_booking.messages.access_granted")
     if id.nil?
       redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                   notice: t("sub_space_booking.messages.already_has_access", name: user.name)
@@ -98,18 +93,17 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    approved_ids = grant_pending_access(params[:user_booking_approval_ids])
+    requests = UserBookingApproval.where(id: params[:user_booking_approval_ids]).reorder(:user_id, :id).includes(:user).to_a
+    grantable, own = requests.partition { |request| request.user.booking_access_grantable_by?(current_user) }
+    approved_ids = grant_pending_access(grantable)
     approved_ids.each do |id|
       BookingMailer.send_booking_approval_request_approved(id).deliver_later
     end
 
-    skipped = Array(params[:user_booking_approval_ids]).uniq.size - approved_ids.size
     set_bulk_result_flash(
-      approved_ids.size,
-      skipped,
-      notice: t("sub_space_booking.bulk.access_approved"),
-      all_notice: t("sub_space_booking.bulk.access_all_approved"),
-      alert: t("sub_space_booking.bulk.access_skipped", count: skipped)
+      "access",
+      { selected: Array(params[:user_booking_approval_ids]).uniq.size, applied: approved_ids.size, own: own.count(&:pending?) },
+      notice: t("sub_space_booking.bulk.access_approved"), all_notice: t("sub_space_booking.bulk.access_all_approved")
     )
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab")
   rescue ActiveRecord::RecordInvalid => e
@@ -186,6 +180,11 @@ class SubSpaceBookingController < SessionsController
 
   def approve
     sub_space_booking = SubSpaceBooking.find(params[:sub_space_booking_id])
+    unless sub_space_booking.approvable_by?(current_user)
+      redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
+                  alert: t("sub_space_booking.messages.own_booking_approval")
+      return
+    end
 
     unless sub_space_booking.approve_if_pending!(by: current_user)
       redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
@@ -229,15 +228,12 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    booking_ids = apply_bulk_booking_status(bulk_status)
+    booking_ids, own = apply_bulk_booking_status(bulk_status)
 
     mail_bulk_result(bulk_status, booking_ids)
-    skipped = Array(params[:sub_space_booking_ids]).uniq.size - booking_ids.size
     set_bulk_result_flash(
-      booking_ids.size,
-      skipped,
-      notice: t(bulk_status == "approve" ? "sub_space_booking.bulk.bookings_approved" : "sub_space_booking.bulk.bookings_declined"),
-      alert: t("sub_space_booking.bulk.bookings_skipped", count: skipped)
+      "bookings", { selected: Array(params[:sub_space_booking_ids]).uniq.size, applied: booking_ids.size, own: own },
+      notice: t(bulk_status == "approve" ? "sub_space_booking.bulk.bookings_approved" : "sub_space_booking.bulk.bookings_declined")
     )
 
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab")
@@ -631,33 +627,31 @@ class SubSpaceBookingController < SessionsController
   end
 
   # Users are locked in id order so two bulk approvals cannot wait on each other.
-  def grant_pending_access(ids)
+  def grant_pending_access(requests)
     UserBookingApproval.transaction do
-      UserBookingApproval
-        .where(id: ids)
-        .reorder(:user_id, :id)
-        .filter_map { |uba| uba.user.approve_booking_access(by: current_user, request_id: uba.id) }
+      requests.filter_map { |request| request.user.approve_booking_access(by: current_user, request_id: request.id) }
     end
   end
 
   # Only bookings that are still pending are changed; returns their ids.
   def apply_bulk_booking_status(bulk_status)
-    booking_ids = []
     SubSpaceBooking.transaction do
       pending = SubSpaceBooking.pending.where(id: params[:sub_space_booking_ids]).to_a
 
       if bulk_status == "approve"
-        booking_ids = pending.map(&:id)
-        SubSpaceBooking.change_status_of!(pending, BookingStatus.approved)
-        # update_all bypasses validations identically to update_columns
-        SubSpaceBooking.where(id: booking_ids).update_all(
-          approved_at: DateTime.now,
-          approved_by_id: current_user.id
-        )
+        approvable, own = pending.partition { |booking| booking.approvable_by?(current_user) }
+        [approve_bookings(approvable), own.size]
       else
-        booking_ids = pending.select(&:decline_if_pending!).map(&:id)
+        [pending.select(&:decline_if_pending!).map(&:id), 0]
       end
     end
+  end
+
+  def approve_bookings(bookings)
+    booking_ids = bookings.map(&:id)
+    SubSpaceBooking.change_status_of!(bookings, BookingStatus.approved)
+    # update_all bypasses validations identically to update_columns
+    SubSpaceBooking.where(id: booking_ids).update_all(approved_at: DateTime.now, approved_by_id: current_user.id)
     booking_ids
   end
 
@@ -667,10 +661,20 @@ class SubSpaceBookingController < SessionsController
     booking_ids.each { |id| BookingMailer.public_send(mailer_method, id).deliver_later }
   end
 
-  # Notice when something was applied (all_notice when nothing was skipped), alert when something was skipped.
-  def set_bulk_result_flash(applied, skipped, notice:, alert:, all_notice: notice)
-    flash[:notice] = skipped.positive? ? notice : all_notice if applied.positive?
-    flash[:alert] = alert if skipped.positive?
+  # Of the `selected` items, `applied` were changed and `own` were the person's own pending ones, left out
+  # because someone else must approve them; the rest were skipped. Notice when something was applied (all_notice
+  # when nothing was left out), alert saying how many were skipped and how many were their own.
+  def set_bulk_result_flash(key, counts, notice:, all_notice: notice)
+    selected, applied, own = counts.values_at(:selected, :applied, :own)
+    skipped = selected - applied - own
+    left_out = skipped + own
+    flash[:notice] = left_out.positive? ? notice : all_notice if applied.positive?
+    return unless left_out.positive?
+
+    flash[:alert] = [
+      (t("sub_space_booking.bulk.#{key}_skipped", count: skipped) if skipped.positive?),
+      (t("sub_space_booking.bulk.#{key}_own_skipped", count: own) if own.positive?)
+    ].compact.join(" ")
   end
 
   # The request was refused (access already held or already pending, said as is on the base) or failed
@@ -679,6 +683,17 @@ class SubSpaceBookingController < SessionsController
     return booking_approval.errors.full_messages.join(", ") if booking_approval.errors.include?(:base)
 
     validation_message(booking_approval, "errors.bookings.access_request_failed")
+  end
+
+  # The request being approved (when approving one by id) and the user it is for.
+  def access_request_and_user
+    request = UserBookingApproval.find(params[:id]) if params[:id]
+    [request, request ? request.user : User.find(params[:user_id])]
+  end
+
+  def refuse_own_access_grant(user)
+    redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
+                alert: t("sub_space_booking.messages.own_access_grant", name: user.name)
   end
 
   def approval_failed(error)

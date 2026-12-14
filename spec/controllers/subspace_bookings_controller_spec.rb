@@ -78,7 +78,7 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
       it "should return 302 and approve the booking" do
         @user = create(:user, :admin)
         session[:user_id] = @user.id
-        booking = create(:sub_space_booking, sub_space: @subspace, user: @user)
+        booking = create(:sub_space_booking, sub_space: @subspace, user: create(:user, :regular_user))
         put :approve, params: { sub_space_booking_id: booking.id }
         expect(flash[:notice]).to eq(
           "Booking for #{booking.sub_space.name} approved successfully."
@@ -90,7 +90,7 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
       it "should send confirmation email when approving a booking" do
         @user = create(:user, :admin)
         session[:user_id] = @user.id
-        booking = create(:sub_space_booking, sub_space: @subspace, user: @user)
+        booking = create(:sub_space_booking, sub_space: @subspace, user: create(:user, :regular_user))
         
         ActionMailer::Base.deliveries.clear
         perform_enqueued_jobs do
@@ -285,6 +285,8 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
           SubSpaceBooking.where(id: booking_ids).order(:id).map { |b| b.booking_status_id }
         ).to eq(statuses_before)
         @user.update_column(:role, "staff")
+        # someone else must approve: the bookings belong to another user from here on
+        SubSpaceBooking.where(id: booking_ids).update_all(user_id: create(:user, :regular_user).id)
         SubSpaceBooking.where(id: booking_ids).each do |b|
           b.change_status!(BookingStatus.pending)
         end
@@ -322,8 +324,9 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
       it "should send confirmation emails for each bulk approved booking" do
         @user = create(:user, :admin)
         session[:user_id] = @user.id
-        booking1 = create(:sub_space_booking, sub_space: @subspace, user: @user)
-        booking2 = create(:sub_space_booking, sub_space: @subspace, user: @user)
+        booker = create(:user, :regular_user)
+        booking1 = create(:sub_space_booking, sub_space: @subspace, user: booker)
+        booking2 = create(:sub_space_booking, sub_space: @subspace, user: booker)
         
         ActionMailer::Base.deliveries.clear
         perform_enqueued_jobs do

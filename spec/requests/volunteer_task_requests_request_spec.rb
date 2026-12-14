@@ -268,6 +268,37 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
       perform_enqueued_jobs { put update_approval_volunteer_task_requests_path, params: { id: id, approval: approval } }
     end
 
+    %i[staff admin].each do |role|
+      it "refuses a #{role} approving their own request: no money, no hours, no mail, status unchanged" do
+        user = create(:user, role)
+        own = create(:volunteer_task_request, :not_processed, user: user, volunteer_task: task)
+        vol_login!(user)
+        expect { approve!("true", id: own.id) }.not_to change { [CcMoney.count, VolunteerHour.count] }
+        expect(response).to redirect_to(volunteer_task_requests_path)
+        expect(flash[:alert]).to eq("You cannot approve your own task request; someone else must approve it.")
+        expect(own.reload.approval).to be_nil
+        expect(vol_deliveries).to be_empty
+      end
+
+      %w[1 on yes TRUE t].each do |value|
+        it "refuses a #{role} approving their own request spelled #{value.inspect}, and pays nothing" do
+          user = create(:user, role)
+          own = create(:volunteer_task_request, :not_processed, user: user, volunteer_task: task)
+          vol_login!(user)
+          expect { approve!(value, id: own.id) }.not_to change { [CcMoney.count, VolunteerHour.count] }
+          expect(own.reload.approval).to be_nil
+        end
+      end
+
+      it "lets a #{role} decline their own request" do
+        user = create(:user, role)
+        own = create(:volunteer_task_request, :not_processed, user: user, volunteer_task: task)
+        vol_login!(user)
+        approve!("false", id: own.id)
+        expect(own.reload.approval).to be(false)
+      end
+    end
+
     context "approving as staff" do
       let(:staff) { create(:user, :staff) }
 

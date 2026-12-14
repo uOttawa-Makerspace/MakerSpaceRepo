@@ -259,6 +259,7 @@ fr:
           attributes:
             base:
               duplicate_pending: "Vous avez déjà envoyé ces heures pour cette tâche et ce jour; elles sont en attente de révision."
+              own_approval: "Vous ne pouvez pas approuver vos propres heures de bénévolat; quelqu'un d'autre doit les approuver."
             volunteer_task_id:
               not_joined: "n'est pas une tâche à laquelle ce bénévole participe ou qu'il a terminée"
         locker_rental:
@@ -351,6 +352,12 @@ fr:
       access_skipped:
         one: "%{count} demande sélectionnée était déjà approuvée et a été ignorée."
         other: "%{count} demandes sélectionnées étaient déjà approuvées et ont été ignorées."
+      access_own_skipped:
+        one: "%{count} demande sélectionnée était la vôtre et a été ignorée; quelqu'un d'autre doit l'approuver."
+        other: "%{count} demandes sélectionnées étaient les vôtres et ont été ignorées; quelqu'un d'autre doit les approuver."
+      bookings_own_skipped:
+        one: "%{count} réservation sélectionnée était la vôtre et a été ignorée; quelqu'un d'autre doit l'approuver."
+        other: "%{count} réservations sélectionnées étaient les vôtres et ont été ignorées; quelqu'un d'autre doit les approuver."
       bookings_approved: "Les réservations ont été approuvées."
       bookings_declined: "Les réservations ont été refusées."
       bookings_skipped:
@@ -372,6 +379,8 @@ fr:
       approved_edit_refused: "Vous n'avez pas la permission de modifier cette réservation."
       blocking_refused: "Vous n'avez pas la permission de bloquer un espace."
       no_longer_pending: "La réservation de %{room} n'est plus en attente."
+      own_booking_approval: "Vous ne pouvez pas approuver votre propre réservation; quelqu'un d'autre doit l'approuver."
+      own_access_grant: "Vous ne pouvez pas vous accorder l'accès aux réservations (%{name}); quelqu'un d'autre doit l'approuver."
       approved: "La réservation de %{room} a été approuvée."
       declined: "La réservation de %{room} a été refusée."
       created: "La réservation de %{room} a été créée."

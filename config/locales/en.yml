@@ -229,6 +229,7 @@ en:
           attributes:
             base:
               duplicate_pending: "You already sent these hours for this task and day; they are awaiting review."
+              own_approval: "You cannot approve your own volunteer hours; someone else must approve them."
             volunteer_task_id:
               not_joined: "is not a task this volunteer is on or has completed"
         locker_rental:
@@ -321,6 +322,12 @@ en:
       access_skipped:
         one: "%{count} selected request(s) were already approved and were skipped."
         other: "%{count} selected request(s) were already approved and were skipped."
+      access_own_skipped:
+        one: "%{count} selected request(s) were your own and were skipped; someone else must approve them."
+        other: "%{count} selected request(s) were your own and were skipped; someone else must approve them."
+      bookings_own_skipped:
+        one: "%{count} selected booking(s) were your own and were skipped; someone else must approve them."
+        other: "%{count} selected booking(s) were your own and were skipped; someone else must approve them."
       bookings_approved: "Bookings approved successfully."
       bookings_declined: "Bookings declined successfully."
       bookings_skipped:
@@ -342,6 +349,8 @@ en:
       approved_edit_refused: "You do not have permission to edit this booking"
       blocking_refused: "You do not have permission to block a space."
       no_longer_pending: "Booking for %{room} is no longer pending."
+      own_booking_approval: "You cannot approve your own booking; someone else must approve it."
+      own_access_grant: "You cannot grant booking access to your own account (%{name}); someone else must approve it."
       approved: "Booking for %{room} approved successfully."
       declined: "Booking for %{room} declined successfully."
       created: "Booking for %{room} created successfully."

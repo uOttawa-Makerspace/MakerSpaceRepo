@@ -44,11 +44,13 @@ en:
         not_deleted: "The volunteer hour was not deleted."
         approval_not_saved: "The volunteer hour was not updated."
         approval_invalid: "The approval must be true or false; nothing was changed."
+        own_approval: "You cannot approve your own volunteer hours; someone else must approve them."
       tasks:
         photos_refused: "The volunteer task was not saved."
       task_requests:
         not_created: "Your request for this task was not sent."
         not_updated: "The task request was not updated."
+        own_approval: "You cannot approve your own task request; someone else must approve it."
     volunteers:
       no_space: "Choose a space (Makerspace or Brunsfield Centre) for the shadowing shift."
       no_dates: "Choose a valid start and end date and time for the shadowing shift."

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class VolunteerTaskRequest < ApplicationRecord
+  include ApprovableByOthers
+
   belongs_to :volunteer_task, optional: true
   belongs_to :user, optional: true
 
