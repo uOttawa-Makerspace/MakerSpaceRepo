@@ -191,6 +191,11 @@ function volunteerUser() {
   };
 }
 
+// A project proposal's semester, blank when it has none.
+function proposalSemester(data, escape) {
+  return `<small class="text-muted">${escape(data.semester || "")}</small>`;
+}
+
 // A project proposal with its semester under its title.
 function projectProposal() {
   return {
@@ -198,12 +203,12 @@ function projectProposal() {
       option: (data, escape) => `<div>
             <span>${escape(data.text)}</span>
             <br />
-            <small class="text-muted">${escape(data.semester || "")}</small>
+            ${proposalSemester(data, escape)}
             </div>`,
       item: (data, escape) => `<span>
             ${escape(data.text)}
             <br />
-            <small class="text-muted">${escape(data.semester || "")}</small>
+            ${proposalSemester(data, escape)}
             </span>`,
     },
   };
