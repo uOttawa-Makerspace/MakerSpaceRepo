@@ -77,9 +77,11 @@ onPageLoad("#eventModal", () => {
   // Helper functions
   // ---------------------------------------
   // The form fields hold Toronto wall-clock times, like the calendar.
+  const endsAfterStart = () =>
+    wallOfField(endTimeField.value) > wallOfField(startTimeField.value);
+
   function validateTimeRange() {
-    const valid =
-      wallOfField(endTimeField.value) > wallOfField(startTimeField.value);
+    const valid = endsAfterStart();
     timeError.classList.toggle("d-none", valid);
     saveButton.disabled = !valid;
     saveButton.classList.toggle("disabled", !valid);
@@ -113,13 +115,15 @@ onPageLoad("#eventModal", () => {
     endTimeField.value = fieldValue(startDate + DAY_MS);
     endTimeField.disabled = true;
 
-    const freq = frequency.value;
-    if (freq === "WEEKLY") {
-      const dayIndex = new Date(startDate).getUTCDay();
-      dayCheckboxes.forEach((checkbox, index) => {
-        checkbox.checked = index === dayIndex;
-      });
-    }
+    if (frequency.value === "WEEKLY") tickWeekdayOf(startDate, true);
+  }
+
+  // Only the box of the weekday of a wall time ticked; none when `tick` is false.
+  function tickWeekdayOf(wallMs, tick) {
+    const dayIndex = new Date(wallMs).getUTCDay();
+    dayCheckboxes.forEach((checkbox, index) => {
+      checkbox.checked = tick && index === dayIndex;
+    });
   }
 
   const instantOfField = (field) =>
@@ -162,9 +166,7 @@ onPageLoad("#eventModal", () => {
 
   // An event that ends before it starts has nothing to rank.
   function rankWhenTimed() {
-    if (wallOfField(endTimeField.value) > wallOfField(startTimeField.value)) {
-      rankStaff();
-    }
+    if (endsAfterStart()) rankStaff();
   }
 
   function refreshTomSelect() {
@@ -310,15 +312,8 @@ onPageLoad("#eventModal", () => {
     weeklyOptions.style.display = freq === "WEEKLY" ? "block" : "none";
     dayFreqError.classList.add("d-none");
 
-    // Reset checkboxes
-    dayCheckboxes.forEach((checkbox) => {
-      checkbox.checked = false;
-    });
-    // Set today's checkbox if frequency is WEEKLY
-    if (freq === "WEEKLY") {
-      const dayIndex = new Date(wallOfField(startTimeField.value)).getUTCDay();
-      if (dayCheckboxes[dayIndex]) dayCheckboxes[dayIndex].checked = true;
-    }
+    // Only the start's weekday ticked for weekly, no day otherwise
+    tickWeekdayOf(wallOfField(startTimeField.value), freq === "WEEKLY");
     buildRule(); // ranks the staff for the new repeat
   });
 
