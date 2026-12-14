@@ -13,11 +13,11 @@ const bindModalListeners = oncePerElement((modalEl) => {
 
   modalEl.addEventListener("click", () => {
     modalClicked = true;
-    if (progressBar) progressBar.classList.add("fading-progress-bar");
+    progressBar?.classList.add("fading-progress-bar");
   });
 
   modalEl.addEventListener("hidden.bs.modal", () => {
-    if (progressBar) progressBar.classList.remove("fading-progress-bar");
+    progressBar?.classList.remove("fading-progress-bar");
   });
 });
 
@@ -124,9 +124,9 @@ function userTapIn(user) {
   const modalInstance = setupModal();
   if (!modalInstance) return;
 
-  withElement("signin-progress-bar", (bar) =>
-    bar.classList.add("moving-progress-bar"),
-  );
+  document
+    .getElementById("signin-progress-bar")
+    ?.classList.add("moving-progress-bar");
   fillPopup(user);
   redrawSignedInTable();
 
