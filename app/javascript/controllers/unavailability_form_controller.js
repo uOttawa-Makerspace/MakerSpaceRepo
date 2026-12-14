@@ -133,8 +133,8 @@ export default class extends TypedController {
     this.pointFormAt(entry.id);
     this.fillTimes(entry);
     this.filledTimes = this.timesShown();
-    this.titleFieldTarget.value = entry.title || "";
-    this.descriptionFieldTarget.value = entry.description || "";
+    this.titleFieldTarget.value = entry.title;
+    this.descriptionFieldTarget.value = entry.description;
     if (repeats) this.restoreSeries(entry.series);
 
     this.labelTarget.textContent = "Edit Unavailability";
@@ -353,7 +353,7 @@ export default class extends TypedController {
 
     this.ruleFieldTarget.value = storedRule(
       {
-        freq: RRule[frequency] || RRule.DAILY,
+        freq: RRule[frequency],
         byweekday: this.dayCheckboxTargets
           .filter((cb) => cb.checked)
           .map((cb) => RRule[cb.value]),
