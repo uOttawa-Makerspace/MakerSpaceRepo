@@ -58,7 +58,7 @@ describe("staff picker", () => {
       closeAfterSelect: true,
       create: false,
     });
-    const escape = (text) => text.replace("<", "&lt;");
+    const escape = (text) => text.replaceAll("<", "&lt;");
     expect(config.render.option({ name: "<b>" }, escape)).toBe(
       "<div>&lt;b></div>",
     );
