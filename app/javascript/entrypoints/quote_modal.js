@@ -76,54 +76,44 @@ function formatField(el) {
   if (el.value !== "") el.value = (cents(el) / 100).toFixed(2);
 }
 
+// An amount field recomputes the total as it is typed, and is written back to
+// two places when it loses focus.
+function watchAmount(el) {
+  el.addEventListener("input", calculateTotal);
+  el.addEventListener("blur", () => {
+    formatField(el);
+    calculateTotal();
+  });
+}
+
+function watchDelete(btn) {
+  btn.addEventListener("click", (e) => {
+    e.target.closest(".line-item").remove();
+    calculateTotal();
+  });
+}
+
+// A new, empty line item from the hidden template, numbered by the time.
+function addLineItem() {
+  const template = document.getElementById("new-line-item-template");
+  if (!template) return;
+
+  const clone = template.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.style.display = "flex";
+  clone.innerHTML = clone.innerHTML.replace(/__INDEX__/g, Date.now());
+  clone.querySelectorAll("input").forEach((input) => (input.value = ""));
+  watchDelete(clone.querySelector(".line-item-delete"));
+  document.getElementById("line-items-container").appendChild(clone);
+  clone.querySelectorAll(".line-item-price").forEach(watchAmount);
+}
+
 function initEventListeners() {
-  document.querySelectorAll(".money-input, .service-qty").forEach((el) => {
-    el.addEventListener("input", calculateTotal);
-    el.addEventListener("blur", () => {
-      formatField(el);
-      calculateTotal();
-    });
-  });
-
-  document.querySelectorAll(".line-item-delete").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.target.closest(".line-item").remove();
-      calculateTotal();
-    });
-  });
-
-  const newLineItemBtn = document.getElementById("new-line-item");
-  if (newLineItemBtn) {
-    newLineItemBtn.addEventListener("click", () => {
-      const template = document.getElementById("new-line-item-template");
-      if (template) {
-        const clone = template.cloneNode(true);
-        clone.removeAttribute("id");
-        clone.style.display = "flex";
-
-        clone.innerHTML = clone.innerHTML.replace(/__INDEX__/g, Date.now());
-
-        clone.querySelectorAll("input").forEach((input) => (input.value = ""));
-
-        clone
-          .querySelector(".line-item-delete")
-          .addEventListener("click", (e) => {
-            e.target.closest(".line-item").remove();
-            calculateTotal();
-          });
-
-        document.getElementById("line-items-container").appendChild(clone);
-
-        clone.querySelectorAll(".line-item-price").forEach((input) => {
-          input.addEventListener("input", calculateTotal);
-          input.addEventListener("blur", () => {
-            formatField(input);
-            calculateTotal();
-          });
-        });
-      }
-    });
-  }
+  document.querySelectorAll(".money-input, .service-qty").forEach(watchAmount);
+  document.querySelectorAll(".line-item-delete").forEach(watchDelete);
+  document
+    .getElementById("new-line-item")
+    ?.addEventListener("click", addLineItem);
 }
 
 // The modal DOM is static, so wire it up as soon as the script runs rather
