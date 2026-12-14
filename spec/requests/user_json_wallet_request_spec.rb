@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# The staff app's user JSON (login, check_signed_in, the staff dashboard, the profile) carries a
+# The staff app's user JSON (login, check_signed_in, the profile) carries a
 # `wallet` key: the user's CC balance (the cc_moneys sum), an integer like the users.wallet column.
 RSpec.describe "User JSON wallet",
   type: :request,
@@ -50,7 +50,7 @@ RSpec.describe "User JSON wallet",
     expect_balance(response.parsed_body["user"], 0)
   end
 
-  it "the staff dashboard sends each signed-in user's CC balance as wallet" do
+  it "the staff dashboard does not send a wallet for its signed-in users" do
     other = create(:user, :regular_user)
     create(:cc_money, user: other, cc: 7)
     [user, other].each do |u|
@@ -61,10 +61,9 @@ RSpec.describe "User JSON wallet",
 
     get staff_dashboard_index_path, as: :json
 
-    entries = response.parsed_body["space_users"].index_by { |u| u["id"] }
-    expect(entries[user.id]["wallet"]).to eq(25)
-    expect(entries[other.id]["wallet"]).to eq(7)
-    expect(entries[other.id]["wallet"]).to be_a(Integer)
+    entries = response.parsed_body["space_users"]
+    expect(entries.map { |u| u["id"] }).to match_array([user.id, other.id])
+    expect(entries.none? { |u| u.key?("wallet") }).to be(true)
   end
 
   it "reading the JSON writes nothing to users.wallet" do
