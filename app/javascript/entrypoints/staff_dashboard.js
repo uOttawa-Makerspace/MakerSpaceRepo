@@ -136,23 +136,22 @@ function userTapIn(user) {
   autoHideTimer = setTimeout(hideModal, 6000);
 }
 
+// Writes the chosen file's name into the element after the upload field.
+function showChosenFileName(event) {
+  const file = document.getElementById("excel-input")?.files?.[0];
+  const label = event.target.nextElementSibling;
+  if (file && label) label.innerText = file.name;
+}
+
+function onDashboardMessage(data) {
+  if (data?.add_user) userTapIn(data.add_user);
+}
+
 document.addEventListener("turbo:load", () => {
   setupModal();
   refreshCapacity();
-
-  const excelInput = document.querySelector(".form-control-input-excel");
-  if (excelInput) {
-    excelInput.addEventListener("change", (e) => {
-      const input = document.getElementById("excel-input");
-      if (input?.files?.[0] && e.target.nextElementSibling) {
-        e.target.nextElementSibling.innerText = input.files[0].name;
-      }
-    });
-  }
-
-  staffDashboardChannelConnection((data) => {
-    if (data?.add_user) {
-      userTapIn(data.add_user);
-    }
-  });
+  document
+    .querySelector(".form-control-input-excel")
+    ?.addEventListener("change", showChosenFileName);
+  staffDashboardChannelConnection(onDashboardMessage);
 });
