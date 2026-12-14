@@ -1,30 +1,16 @@
 class EmailValidator < ActiveModel::EachValidator
+  # The number of single-character edits (insert, delete, substitute) between two strings, one row at a time.
+  # https://medium.com/@ethannam/understanding-the-levenshtein-distance-equation-for-beginners-c4285a5604f0
   def levenshtein_distance(a, b)
-    # https://medium.com/@ethannam/understanding-the-levenshtein-distance-equation-for-beginners-c4285a5604f0
-    a_magnitude = a.length
-    b_magnitude = b.length
-    return b_magnitude if a_magnitude == 0
-    return a_magnitude if b_magnitude == 0
-
-    distance_matrix = Array.new(a_magnitude + 1) { Array.new(b_magnitude + 1) }
-    (0..a_magnitude).each { |i| distance_matrix[i][0] = i }
-    (0..b_magnitude).each { |j| distance_matrix[0][j] = j }
-
-    (1..b_magnitude).each do |b_index|
-      (1..a_magnitude).each do |a_index|
-        distance_matrix[a_index][b_index] = if a[a_index - 1] == b[b_index - 1]
-          # adjust index into string
-          distance_matrix[a_index - 1][b_index - 1] # no operation required
-        else
-          [
-            distance_matrix[a_index - 1][b_index] + 1, # deletion
-            distance_matrix[a_index][b_index - 1] + 1, # insertion
-            distance_matrix[a_index - 1][b_index - 1] + 1 # substitution
-          ].min # pick best
-        end
+    previous = (0..b.length).to_a
+    a.each_char.with_index(1) do |a_char, a_index|
+      current = [a_index]
+      b.each_char.with_index(1) do |b_char, b_index|
+        current << (a_char == b_char ? previous[b_index - 1] : [previous[b_index], current[b_index - 1], previous[b_index - 1]].min + 1)
       end
+      previous = current
     end
-    distance_matrix[a_magnitude][b_magnitude]
+    previous.last
   end
 
   CHECK_DOMAINS = %w[gmail.com yahoo.com hotmail.com outlook.com uottawa.ca].freeze

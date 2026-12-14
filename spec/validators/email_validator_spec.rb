@@ -50,3 +50,37 @@ RSpec.describe EmailValidator do
     expect(record.errors[:email]).to be_empty
   end
 end
+
+RSpec.describe EmailValidator, "#levenshtein_distance" do
+  def distance(first, second)
+    described_class.new(attributes: [:email]).levenshtein_distance(first, second)
+  end
+
+  it "is the length of the other string when one is empty" do
+    expect(distance("", "")).to eq(0)
+    expect(distance("", "abc")).to eq(3)
+    expect(distance("abc", "")).to eq(3)
+  end
+
+  it "is zero for equal strings" do
+    expect(distance("gmail.com", "gmail.com")).to eq(0)
+  end
+
+  it "counts single insertions, deletions and substitutions" do
+    expect(distance("a", "ab")).to eq(1)
+    expect(distance("ab", "a")).to eq(1)
+    expect(distance("abc", "abd")).to eq(1)
+  end
+
+  it "finds the cheapest mix of edits" do
+    expect(distance("kitten", "sitting")).to eq(3)
+    expect(distance("sunday", "saturday")).to eq(3)
+    expect(distance("gmail.com", "gmial.com")).to eq(2)
+    expect(distance("flaw", "lawn")).to eq(2)
+  end
+
+  it "compares characters, not bytes, and is symmetric" do
+    expect(distance("café", "cafe")).to eq(1)
+    expect(distance("hotmail.ca", "hotmail.com")).to eq(distance("hotmail.com", "hotmail.ca"))
+  end
+end

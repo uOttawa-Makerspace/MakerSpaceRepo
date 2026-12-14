@@ -671,96 +671,73 @@ class ReportGenerator
         .preload(:categories, :equipments)
 
     spreadsheet = Axlsx::Package.new
-
-    # Category|Count
-    # --------|-----
-    # cat 1   |10
-    # cat 2   |20
-
-    # group by category, first find all categories
-    # NOTE schema is messed up, yes there's a separate category for each repo
-    # category_count = Category.where(created_at: start_date..end_date).group(:name).count
-    # category_count = Category.where(created_at: start_date..end_date).joins(:repository).group(:name).count
-    # repositories.select(:category).group(:name).count
-
-    category_count = Hash.new(0)
-    equipment_count = Hash.new(0)
-    repositories.each do |repo|
-      repo.categories.each { |cat| category_count[cat.name] += 1 }
-      repo.equipments.each { |equip| equipment_count[equip.name] += 1 }
+    spreadsheet.workbook.add_worksheet(name: "Statistics") do |sheet|
+      new_projects_statistics(sheet, repositories, start_date, end_date)
     end
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Statistics") do |sheet|
-        dated_title(sheet, "Various statistics", start_date, end_date)
-        sheet.add_row ["Total New Projects", repositories.count]
-
-        sheet.add_row # spacing
-
-        title(sheet, "Categories")
-        push_hash(sheet, category_count)
-        # add total sum
-        sheet.add_row ["Total", category_count.values.sum]
-
-        sheet.add_row
-
-        title(sheet, "Equipment usage")
-        push_hash(sheet, equipment_count)
-        sheet.add_row ["Total", equipment_count.values.sum]
-
-        sheet.add_row
-
-        title(sheet, "Licenses")
-        total_licenses = 0
-        repositories
-          .group(:license)
-          .count
-          .each do |key, value|
-            sheet.add_row [key, value], types: LABEL_ROW
-            total_licenses += value
-          end
-        sheet.add_row ["Total", total_licenses]
-
-        sheet.add_row
-        title(sheet, "Share types")
-        total_share_type = 0
-        repositories
-          .group(:share_type)
-          .count
-          .each do |key, value|
-            sheet.add_row [key, value], types: LABEL_ROW
-            total_share_type += value
-          end
-        sheet.add_row ["Total", total_share_type]
-      end
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Report") do |sheet|
-        dated_title(sheet, "New Projects", start_date, end_date)
-        sheet.add_row # spacing
-
-        # FIXME: this sucks, fix it
-        # Title, created_at, URL
-        table_header(sheet, %w[Title Users URL Categories])
-
-        repositories.each do |repository|
-          sheet.add_row [
-                          repository.title,
-                          repository.users.map(&:name).join(", "),
-                          Rails.application.routes.url_helpers.repository_path(
-                            id: repository.id,
-                            user_username: repository.user_username
-                          ),
-                          repository.categories.map(&:name).join(", ")
-                        ],
-                        types: TEXT
-        end
-      end
-
+    spreadsheet.workbook.add_worksheet(name: "Report") do |sheet|
+      new_projects_listing(sheet, repositories, start_date, end_date)
+    end
     spreadsheet
   end
+
+  # How many projects use each category and piece of equipment (every project has its own
+  # category rows, so they are counted by name), then the licence and share type tallies.
+  def self.new_projects_statistics(sheet, repositories, start_date, end_date)
+    dated_title(sheet, "Various statistics", start_date, end_date)
+    sheet.add_row ["Total New Projects", repositories.count]
+    sheet.add_row # spacing
+
+    title(sheet, "Categories")
+    tally_rows_by_name(sheet, repositories, :categories)
+    sheet.add_row
+
+    title(sheet, "Equipment usage")
+    tally_rows_by_name(sheet, repositories, :equipments)
+    sheet.add_row
+
+    title(sheet, "Licenses")
+    tally_rows_by_column(sheet, repositories, :license)
+    sheet.add_row
+    title(sheet, "Share types")
+    tally_rows_by_column(sheet, repositories, :share_type)
+  end
+  private_class_method :new_projects_statistics
+
+  def self.new_projects_listing(sheet, repositories, start_date, end_date)
+    dated_title(sheet, "New Projects", start_date, end_date)
+    sheet.add_row # spacing
+    table_header(sheet, %w[Title Users URL Categories])
+
+    repositories.each do |repository|
+      sheet.add_row [
+                      repository.title,
+                      repository.users.map(&:name).join(", "),
+                      Rails.application.routes.url_helpers.repository_path(
+                        id: repository.id,
+                        user_username: repository.user_username
+                      ),
+                      repository.categories.map(&:name).join(", ")
+                    ],
+                    types: TEXT
+    end
+  end
+  private_class_method :new_projects_listing
+
+  # One row per distinct name of the repositories' categories or equipment, then the total
+  def self.tally_rows_by_name(sheet, repositories, association)
+    counts = repositories.flat_map { |repository| repository.public_send(association).map(&:name) }.tally
+    push_hash(sheet, counts)
+    sheet.add_row ["Total", counts.values.sum]
+  end
+  private_class_method :tally_rows_by_name
+
+  # One row per value of the column, with how many repositories have it, then the total
+  def self.tally_rows_by_column(sheet, repositories, column)
+    counts = repositories.group(column).count
+    push_hash(sheet, counts)
+    sheet.add_row ["Total", counts.values.sum]
+  end
+  private_class_method :tally_rows_by_column
 
   # The type, location, date and instructor lines of a single session
   # workbook. A missing training, space or instructor shows Unknown.

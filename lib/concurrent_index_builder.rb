@@ -75,9 +75,7 @@ module ConcurrentIndexBuilder
     index.columns.is_a?(Array) &&
       (index.using || :btree).to_s == "btree" &&
       index.where.nil? &&
-      index.include.blank? &&
-      index.orders.blank? &&
-      index.opclasses.blank? &&
+      [index.include, index.orders, index.opclasses].all?(&:blank?) &&
       !index.nulls_not_distinct
   end
 
