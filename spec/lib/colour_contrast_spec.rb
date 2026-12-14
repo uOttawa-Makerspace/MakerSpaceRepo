@@ -85,7 +85,7 @@ RSpec.describe "Theme colour contrast" do
       navbar => { "font-weight" => "700", "font-size" => "1.167rem" },
       ".btn:is(.btn-primary,.btn-outline-primary)" => { "--bs-btn-font-weight" => "700" },
       ".btn:is(.btn-primary,.btn-outline-primary):not(.btn-lg)" => { "--bs-btn-font-size" => "1.167rem" },
-      ".badge:is(.bg-primary,.text-bg-primary,.cert-badge)" => { "font-weight" => "700", "font-size" => "1.167rem" },
+      ".badge:is(.bg-primary,.text-bg-primary)" => { "font-weight" => "700", "font-size" => "1.167rem" },
       ".fc .fc-button-primary" => { "font-weight" => "700", "font-size" => "1.167rem" },
       ".nav-pills .nav-link" => { "font-size" => "1.167rem" },
       ".nav-pills .nav-link.active" => { "font-weight" => "700!important" },
