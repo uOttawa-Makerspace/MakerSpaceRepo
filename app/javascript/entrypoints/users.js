@@ -132,29 +132,27 @@ function bindKeyCertUploads() {
   });
 }
 
+// Saves the spaces checked beside the changed box as the user's spaces.
+function saveUserSpaces(box) {
+  const userId = box.dataset.userId;
+  const spaces = [
+    ...box.parentElement.querySelectorAll("input.set-user-space-button"),
+  ]
+    .filter((other) => other.checked)
+    .map((other) => other.dataset.spaceId);
+  fetch("/admin/users/set_role/", {
+    method: "PATCH",
+    headers: csrfHeaders({
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    }),
+    body: JSON.stringify({ user_ids: [userId], spaces: { [userId]: spaces } }),
+  });
+}
+
 function bindUserSpaceButtons() {
-  document.querySelectorAll("input.set-user-space-button").forEach((i) => {
-    i.addEventListener("change", (event) => {
-      // Get total space list
-      let space_list = [
-        ...i.parentElement.querySelectorAll("input.set-user-space-button"),
-      ].reduce(function (result, element) {
-        if (element.checked) {
-          result.push(element.dataset.spaceId);
-        }
-        return result;
-      }, []);
-      let body = { user_ids: [i.dataset.userId], spaces: {} };
-      body["spaces"][i.dataset.userId] = space_list;
-      fetch("/admin/users/set_role/", {
-        method: "PATCH",
-        headers: csrfHeaders({
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        }),
-        body: JSON.stringify(body),
-      });
-    });
+  document.querySelectorAll("input.set-user-space-button").forEach((box) => {
+    box.addEventListener("change", () => saveUserSpaces(box));
   });
 }
 
