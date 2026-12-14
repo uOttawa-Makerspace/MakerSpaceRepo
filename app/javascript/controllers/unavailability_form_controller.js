@@ -251,7 +251,7 @@ export default class extends TypedController {
   }
 
   frequencyChanged() {
-    showIf(this.optionsTarget, this.frequencyTarget.value);
+    showIf(this.optionsTarget, this.frequencyTarget.value !== "");
     showIf(this.weeklyOptionsTarget, this.weekly);
     this.dayFreqErrorTarget.classList.add("d-none");
     // A weekly repeat starts on the weekday of the start
