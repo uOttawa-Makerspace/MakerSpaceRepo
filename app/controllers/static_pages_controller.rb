@@ -85,14 +85,10 @@ class StaticPagesController < SessionsController
   rate_limit(**RESET_PASSWORD_RATE_LIMIT, only: :reset_password, with: -> { reset_password_response })
 
   def reset_password
-    unless verify_turnstile
-      flash.now[:alert] = 'There was a problem with the captcha, please try again.'
-      render :forgot_password and return
-    end
-
-    if params[:email].blank?
-      flash.now[:alert] = 'Please enter an email address.'
-      render :forgot_password and return
+    alert = reset_password_refusal
+    if alert
+      flash.now[:alert] = alert
+      return render :forgot_password
     end
 
     email = params[:email].to_s.strip.downcase
@@ -113,6 +109,13 @@ class StaticPagesController < SessionsController
   end
 
   private
+
+  # Why the forgot password form is shown again (the captcha failed, or no email was given), or nil.
+  def reset_password_refusal
+    return 'There was a problem with the captcha, please try again.' unless verify_turnstile
+
+    'Please enter an email address.' if params[:email].blank?
+  end
 
   def load_member_sections(user)
     @volunteer_program_shadowing_scheduled = shadowing_shift_entries(user)
