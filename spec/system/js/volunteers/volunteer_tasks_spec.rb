@@ -79,17 +79,17 @@ RSpec.describe "Volunteer task pages", type: :system, skip_bullet: true do
 
     it "records a removed image's id once when the script has run again over the same page" do
       run_page_script_again
-      click_in_view(find(".image-remove"))
+      find(".image-remove").click
       expect(page).to have_no_css(".image-remove")
       expect(find_by_id("deleteimages", visible: :hidden).value).to eq("#{task.photos.first.id},")
     end
 
     it "removes the whole image card, and the saved task no longer has the image" do
       expect(page).to have_css("#image-container .image-item img")
-      click_in_view(find(".image-remove"))
+      find(".image-remove").click
       expect(page).to have_no_css("#image-container .image-item")
       expect(page).to have_no_css("#image-container img")
-      click_in_view(find("#volunteerForm button[type=submit]"))
+      find("#volunteerForm button[type=submit]").click
       expect(page).to have_current_path(volunteer_tasks_path)
       expect(task.reload.photos).to be_empty
     end
@@ -107,9 +107,9 @@ RSpec.describe "Volunteer task pages", type: :system, skip_bullet: true do
       log_in_as(create(:user, :staff), to: edit_volunteer_task_path(task))
       expect(page).to have_css(".image-remove", count: 2)
       wait_for_app_js
-      click_in_view(find(".image-remove[data-photo-id='#{comma.id}']"))
+      find(".image-remove[data-photo-id='#{comma.id}']").click
       expect(page).to have_css(".image-remove", count: 1)
-      click_in_view(find("#volunteerForm button[type=submit]"))
+      find("#volunteerForm button[type=submit]").click
       expect(page).to have_current_path(volunteer_tasks_path)
       expect(task.reload.photos).to contain_exactly(kept)
     end

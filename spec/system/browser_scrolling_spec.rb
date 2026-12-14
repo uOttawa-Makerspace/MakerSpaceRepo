@@ -3,10 +3,10 @@
 require "rails_helper"
 
 # The page asks for smooth scrolling (Bootstrap's `scroll-behavior: smooth`), so
-# a scroll the page or chromedriver makes is animated. click_in_view and
-# accept_confirm_click (spec/support/confirm_click_helpers.rb) focus their
-# button and scroll it into view instantly first, so the press cannot land
-# while the page is still moving.
+# a scroll the page or chromedriver makes is animated. Every click in a browser
+# spec scrolls its element into view instantly first, and blurs a focused field
+# the scroll left out of the window (spec/support/click_in_view.rb), so the
+# press cannot land while the page is still moving.
 RSpec.describe "Test browser scrolling", type: :system do
   def scroll_result(behaviour)
     page.evaluate_script(<<~JS)
@@ -38,18 +38,34 @@ RSpec.describe "Test browser scrolling", type: :system do
     expect(reached).to eq(target)
   end
 
-  # Headless Chrome scrolls the page back to its focused element on the first
-  # mouse input after a page load. The project proposal form autofocuses its
-  # first field, so a press on its add-file button far below would land while
-  # the page scrolls back up, unless the button itself is focused first. The
-  # pointer move of a pointer action takes a quarter of a second, long enough
-  # for that scroll to carry the button away from under it every time.
-  it "keeps a button below an autofocused field under the pointer on the first mouse input" do
+  def added_file_rows = ".input-group:has(> #new-file-input) ~ .input-group > button.btn-danger"
+
+  # The project proposal form's add-file button is far below the fold. Pressed
+  # without being in view, chromedriver's own smooth scroll makes the first
+  # press fail as intercepted, which only a retry within the wait recovers.
+  # This pin guards the hook's instant scroll.
+  it "presses a button below the fold on the first try" do
     log_in_as(create(:user, :regular_user), to: new_project_proposal_path)
     wait_for_app_js
     button = find_button("new-file-input")
-    bring_into_view(button)
-    page.driver.browser.action.move_to(button.native).click.perform
-    expect(page).to have_css(".input-group:has(> #new-file-input) ~ .input-group > button.btn-danger", count: 1)
+    using_wait_time(0) { button.click }
+    expect(page).to have_css(added_file_rows, count: 1)
+  end
+
+  # Headless Chrome scrolls the page back to its focused element on the first
+  # mouse input after a page load. The project proposal form autofocuses its
+  # first field, so a press on its add-file button far below would land while
+  # the page scrolls back up, unless the autofocused field is blurred first. A
+  # press with a delay is made as a pointer action, whose move to the button
+  # takes a quarter of a second, long enough for that scroll to carry the
+  # button away from under it every time. This pin guards the hook's blur: it
+  # fails without it even with the instant scroll, while with no hook at all
+  # it passes, as Capybara's own out-of-bounds retry scrolls and moves the
+  # pointer first (the first-try pin covers that state).
+  it "keeps a button below an autofocused field under the pointer on the first mouse input" do
+    log_in_as(create(:user, :regular_user), to: new_project_proposal_path)
+    wait_for_app_js
+    find_button("new-file-input").click(delay: 0.01)
+    expect(page).to have_css(added_file_rows, count: 1)
   end
 end

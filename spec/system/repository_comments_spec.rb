@@ -41,9 +41,7 @@ RSpec.describe "Repository comments in the browser", type: :system, skip_bullet:
     wait_for_app_js
     expect(page).to have_css(".comment-content", text: "Delete me")
 
-    button = find(".comment .comment-header form button.text-danger")
-    page.execute_script("arguments[0].scrollIntoView({ behavior: 'instant', block: 'center' })", button)
-    accept_confirm { button.click }
+    accept_confirm { find(".comment .comment-header form button.text-danger").click }
 
     expect_flash("Comment deleted succesfully")
     expect(page).to have_no_css(".comment-content", text: "Delete me")

@@ -30,7 +30,7 @@ RSpec.describe "Repository edit form description", type: :system, skip_bullet: t
     expect(page).to have_text(message)
     find("trix-editor").send_keys("A lamp")
     expect(page).to have_no_text(message)
-    click_in_view(find_button("Update Repository"))
+    click_button "Update Repository"
     expect(page).to have_text("Project updated successfully!")
     expect(repo.reload.share_type).to eq("public")
   end
