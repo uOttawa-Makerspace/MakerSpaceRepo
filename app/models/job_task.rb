@@ -14,6 +14,11 @@ class JobTask < ApplicationRecord
 
   delegate :user, to: :job_order
 
+  # A "Need Design Help" task: its wizard has the service step only, and that step submits the order.
+  def design_services?
+    job_type&.name == JobType::DESIGN_SERVICES
+  end
+
   # True when the task has no job type, or its job type offers services and none is chosen.
   def missing_information?
     job_type.blank? || (job_type.job_service_groups.any? && job_service.blank?)
