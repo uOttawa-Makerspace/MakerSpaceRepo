@@ -5,12 +5,18 @@ require "rails_helper"
 # The add button beside a file input adds another input row with a button that
 # removes it. The add button stays the only element with its id, and each
 # remove button is announced as a remove button, in the page's language.
+#
+# The add button is below the fold, so each button is focused and brought into
+# view at once before it is clicked (click_in_view): the page scrolls smoothly,
+# and on the project proposal form, whose first field is autofocused, the first
+# mouse input otherwise scrolls the page back up to that field. A press made
+# while the page is still moving lands beside the button and adds no row.
 RSpec.describe "Added file input rows", type: :system, skip_bullet: true do
   def added(id) = ".input-group:has(> ##{id}) ~ .input-group > button.btn-danger"
 
   def add_two_rows(id)
     wait_for_app_js
-    2.times { find("##{id}").click }
+    2.times { click_in_view(find("##{id}")) }
     expect(page).to have_css(added(id), count: 2)
   end
 
@@ -23,7 +29,7 @@ RSpec.describe "Added file input rows", type: :system, skip_bullet: true do
     expect_one_add_button(id)
     expect(page).to have_css("#{added(id)}[aria-label='#{label}']", count: 2)
     expect(find("##{id}")["aria-label"]).not_to eq(label)
-    first(added(id)).click
+    click_in_view(first(added(id)))
     expect(page).to have_css("#{added(id)}[aria-label='#{label}']", count: 1)
   end
 

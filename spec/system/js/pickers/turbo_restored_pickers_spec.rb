@@ -146,20 +146,20 @@ RSpec.describe "Pickers on a page restored from the Turbo cache", type: :system,
 
     it "keeps one working category picker and link buttons on the new project proposal form" do
       restore_with_picker(admin, new_project_proposal_path, "project_proposal_categories")
-      click_button "link-list"
+      click_in_view(find_button("link-list"))
       expect(page).to have_css(".main_ul li input", count: 1)
-      click_button "remove-link-list"
+      click_in_view(find_button("remove-link-list"))
       expect(page).to have_no_css(".main_ul li")
     end
 
     it "keeps working remove buttons on the file rows added before leaving the new project proposal form" do
       log_in_as(admin, to: new_project_proposal_path)
       expect(page).to have_css("#project_proposal_categories.tomselected", visible: :all)
-      click_button "new-file-input"
+      click_in_view(find_button("new-file-input"))
       expect(page).to have_css("input.files_", count: 2, visible: :all)
       leave_and_restore(new_project_proposal_path)
       expect(page).to have_css("input.files_", count: 2, visible: :all)
-      find(".input-group .btn-danger").click
+      click_in_view(find(".input-group .btn-danger"))
       expect(page).to have_css("input.files_", count: 1, visible: :all)
     end
 

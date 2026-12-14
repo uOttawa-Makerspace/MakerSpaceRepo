@@ -20,7 +20,7 @@ RSpec.describe "Rows added to a proficient project form, restored from the Turbo
   def add_rows_and_restore(path, requirements:)
     log_in_as(admin, to: path)
     wait_for_app_js
-    2.times { click_button "new-photo-input" }
+    2.times { click_in_view(find_button("new-photo-input")) }
     click_button "New Requirement"
     expect_rows(gallery: 2, requirements: requirements + 1)
     leave_and_restore(path)
