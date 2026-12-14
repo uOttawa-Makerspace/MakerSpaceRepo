@@ -231,12 +231,7 @@ export default class extends TypedController {
     this.endTimeTarget.value = fieldValue(startDate + DAY_MS);
     this.endTimeTarget.disabled = true;
 
-    if (this.frequencyTarget.value === "WEEKLY") {
-      const dayIndex = new Date(startDate).getUTCDay();
-      this.dayCheckboxTargets.forEach((checkbox, index) => {
-        checkbox.checked = index === dayIndex;
-      });
-    }
+    if (this.weekly) this.tickOnly(this.startWeekday);
   }
 
   allDayChanged() {
@@ -253,20 +248,26 @@ export default class extends TypedController {
   frequencyChanged() {
     const freq = this.frequencyTarget.value;
     showIf(this.optionsTarget, freq);
-    showIf(this.weeklyOptionsTarget, freq === "WEEKLY");
+    showIf(this.weeklyOptionsTarget, this.weekly);
     this.dayFreqErrorTarget.classList.add("d-none");
+    // A weekly repeat starts on the weekday of the start
+    this.tickOnly(this.weekly ? this.startWeekday : null);
+  }
 
-    this.dayCheckboxTargets.forEach((checkbox) => {
-      checkbox.checked = false;
+  get weekly() {
+    return this.frequencyTarget.value === "WEEKLY";
+  }
+
+  // The weekday of the start's Toronto wall time (0 is Sunday, like the boxes).
+  get startWeekday() {
+    return new Date(wallOfField(this.startTimeTarget.value)).getUTCDay();
+  }
+
+  // Ticks the box of that weekday only, or none.
+  tickOnly(weekday) {
+    this.dayCheckboxTargets.forEach((box, index) => {
+      box.checked = index === weekday;
     });
-    // Tick the weekday of the start if frequency is WEEKLY
-    if (freq === "WEEKLY") {
-      const dayIndex = new Date(
-        wallOfField(this.startTimeTarget.value),
-      ).getUTCDay();
-      const box = this.dayCheckboxTargets[dayIndex];
-      if (box) box.checked = true;
-    }
   }
 
   warnWithoutWeekday() {
