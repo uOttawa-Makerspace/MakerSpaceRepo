@@ -14,11 +14,6 @@
       "count": 1
     }
   },
-  "app/javascript/entrypoints/job_orders_wizard.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "app/javascript/entrypoints/project_proposals.js": {
     "no-unused-vars": {
       "count": 3
