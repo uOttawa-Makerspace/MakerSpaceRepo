@@ -27,11 +27,6 @@
       "count": 1
     }
   },
-  "app/javascript/entrypoints/users.js": {
-    "no-unused-vars": {
-      "count": 3
-    }
-  },
   "app/javascript/src/accordion-load.js": {
     "no-unused-vars": {
       "count": 1

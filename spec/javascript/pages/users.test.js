@@ -150,6 +150,28 @@ describe("profile tabs", () => {
     expect($("staff-space-changer").style.display).toBe("block");
   });
 
+  it("adds no history entry for a click on the tab already in the address", () => {
+    load(tabs(false), "#badges");
+    const before = window.history.length;
+    $("t-badges").click();
+    expect(window.history.length).toBe(before);
+    $("t-info").click();
+    expect(window.history.length).toBe(before + 1);
+    expect(window.location.hash).toBe("#info");
+  });
+
+  it("opens an admin sub tab named by the address only inside the admin pane", () => {
+    const clicked = [];
+    document.addEventListener("click", (e) => clicked.push(e.target.id), {
+      capture: true,
+    });
+    load(
+      `${tabs(true)}<a class="nav-link" id="stray" href="#admin-keys"></a>`,
+      "#admin-keys",
+    );
+    expect(clicked).toEqual(["a-keys", "admin-tab"]);
+  });
+
   it("opens the outer admin tab itself for its own address", () => {
     const clicked = [];
     document.addEventListener("click", (e) => clicked.push(e.target.id), {
@@ -216,6 +238,14 @@ describe("show and hide controls", () => {
     window.removeEventListener("error", record);
     expect(errors).toEqual([]);
     expect($("extra").style.display).toBe("none");
+  });
+
+  it("uses the hide target to show when the show attribute is empty", () => {
+    load(
+      `${BASE}<input type="radio" id="r" data-show="" data-hide="#extra" checked><div id="extra" style="display:none"></div>`,
+    );
+    expect($("extra").style.display).toBe("block");
+    expect($("extra").disabled).toBe(false);
   });
 
   it("does nothing while unchecked", () => {
@@ -360,6 +390,20 @@ describe("role spaces", () => {
       "Content-Type": "application/json",
       "X-CSRF-Token": "tok",
     });
+  });
+
+  it("sends the change even when no space is left checked", () => {
+    load(`${BASE}<div>
+      <input type="checkbox" class="set-user-space-button" id="s1" data-user-id="9" data-space-id="1" checked>
+    </div>`);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    $("s1").checked = false;
+    $("s1").dispatchEvent(new Event("change"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].body).toBe(
+      '{"user_ids":["9"],"spaces":{"9":[]}}',
+    );
   });
 
   it("saves the checked spaces of a user as they change", () => {
