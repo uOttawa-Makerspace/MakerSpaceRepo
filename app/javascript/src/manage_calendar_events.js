@@ -370,8 +370,9 @@ onPageLoad("#eventModal", () => {
     options.style.display = "none";
     weeklyOptions.style.display = "none";
     // close accordion
-    const accordion = document.querySelector("#accordion .collapse");
-    if (accordion) new Collapse(accordion, { toggle: false }).hide();
+    new Collapse(document.querySelector("#accordion .collapse"), {
+      toggle: false,
+    }).hide();
     // Reset TomSelect
     tomSelect?.destroy();
     tomSelect = null;
