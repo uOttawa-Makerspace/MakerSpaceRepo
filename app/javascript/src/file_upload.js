@@ -59,64 +59,53 @@ function isFileAccepted(file, accept) {
 //
 // BUILD A SINGLE PREVIEW ITEM
 //
-function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
-  const sortable = isSortable(previewContainer);
 
-  const preview = document.createElement("div");
-  preview.classList.add("file-upload-item-preview");
-
-  //  Drag handle (sortable containers only)
-  if (sortable) preview.appendChild(dragHandle());
-
-  //  Thumbnail (decorative: the file name beside it names the item)
+// Thumbnail (decorative: the file name beside it names the item). A file the
+// browser cannot show is replaced by a placeholder.
+function thumbnail(file) {
   const img = document.createElement("img");
   img.alt = "";
   const objectURL = URL.createObjectURL(file);
-  img.addEventListener("error", (e) => {
+  img.addEventListener("error", () => {
     URL.revokeObjectURL(objectURL);
     const placeholder = document.createElement("div");
     placeholder.classList.add("file-upload-preview-failed");
-    e.currentTarget.replaceWith(placeholder);
+    img.replaceWith(placeholder);
   });
   img.addEventListener("load", () => URL.revokeObjectURL(objectURL));
   img.src = objectURL;
-  preview.appendChild(img);
+  return img;
+}
 
-  //  Filename
+function nameLabel(file) {
   const nameSpan = document.createElement("span");
   nameSpan.textContent = file.name;
   nameSpan.title = file.name;
-  preview.appendChild(nameSpan);
+  return nameSpan;
+}
 
-  //  Hidden <input type="file"> carrying the actual blob
-  const itemIndex = getNextCounter();
+// Hidden <input type="file"> carrying the actual blob
+function hiddenFileField(file, name) {
   const fileInput = document.createElement("input");
   fileInput.type = "file";
   fileInput.hidden = true;
   const dt = new DataTransfer();
   dt.items.add(file);
   fileInput.files = dt.files;
-  // Sometimes uploads are sent to a separate model (old paperclip), sometimes
-  // they're attached via has_many_attached (activestore). This allows us to
-  // have both.
-  if (fieldSuffix) {
-    fileInput.name = `${fieldPrefix}[${itemIndex}][${fieldSuffix}]`;
-  } else {
-    fileInput.name = `${fieldPrefix}[]`;
-  }
-  preview.appendChild(fileInput);
+  fileInput.name = name;
+  return fileInput;
+}
 
-  //  Position hidden input (sortable containers only)
-  if (sortable && fieldSuffix) {
-    const posInput = document.createElement("input");
-    posInput.type = "hidden";
-    posInput.name = `${fieldPrefix}[${itemIndex}][position]`;
-    posInput.dataset.fileUploadPosition = "";
-    posInput.value = "0";
-    preview.appendChild(posInput);
-  }
+function positionField(name) {
+  const posInput = document.createElement("input");
+  posInput.type = "hidden";
+  posInput.name = name;
+  posInput.dataset.fileUploadPosition = "";
+  posInput.value = "0";
+  return posInput;
+}
 
-  //  Delete button
+function deleteButton(preview, previewContainer) {
   const deleteBtn = document.createElement("button");
   deleteBtn.textContent = "Delete";
   deleteBtn.type = "button";
@@ -126,7 +115,28 @@ function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
     preview.remove();
     renumber(previewContainer);
   });
-  preview.appendChild(deleteBtn);
+  return deleteBtn;
+}
+
+function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
+  const sortable = isSortable(previewContainer);
+  const item = `${fieldPrefix}[${getNextCounter()}]`;
+
+  const preview = document.createElement("div");
+  preview.classList.add("file-upload-item-preview");
+  if (sortable) preview.appendChild(dragHandle());
+  preview.appendChild(thumbnail(file));
+  preview.appendChild(nameLabel(file));
+  // Sometimes uploads are sent to a separate model (old paperclip), sometimes
+  // they're attached via has_many_attached (activestore). This allows us to
+  // have both.
+  const fileName = fieldSuffix ? `${item}[${fieldSuffix}]` : `${fieldPrefix}[]`;
+  preview.appendChild(hiddenFileField(file, fileName));
+  // Only a nested sortable item sends its position
+  if (sortable && fieldSuffix) {
+    preview.appendChild(positionField(`${item}[position]`));
+  }
+  preview.appendChild(deleteButton(preview, previewContainer));
 
   previewContainer.appendChild(preview);
   renumber(previewContainer);
