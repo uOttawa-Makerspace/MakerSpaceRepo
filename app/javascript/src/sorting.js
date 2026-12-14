@@ -89,20 +89,11 @@ window.sortTable = function (table_name, col, isDateColumn = false) {
   sortRows(rows, col, isDateColumn, takeDirection(table, col));
 };
 
-var select_direction = 1;
+// Every table on the page shares one direction: the first call ticks.
+let selectNext = true;
 window.selectAll = function (table_id) {
-  if (select_direction == 1) {
-    let boxes = document.getElementById(table_id).getElementsByTagName("input");
-    for (let i = 0; i < boxes.length; i++) {
-      boxes[i].checked = true;
-    }
-    select_direction = 0;
-  } else {
-    let boxes = document.getElementById(table_id).getElementsByTagName("input");
-    for (let i = 0; i < boxes.length; i++) {
-      boxes[i].checked = false;
-    }
-    select_direction = 1;
-  }
+  const boxes = document.getElementById(table_id).getElementsByTagName("input");
+  for (const box of boxes) box.checked = selectNext;
+  selectNext = !selectNext;
   return false;
 };
