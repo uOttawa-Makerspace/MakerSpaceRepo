@@ -1,9 +1,4 @@
 {
-  "app/javascript/entrypoints/cdel_reports.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "app/javascript/entrypoints/design_days.js": {
     "no-unused-vars": {
       "count": 2

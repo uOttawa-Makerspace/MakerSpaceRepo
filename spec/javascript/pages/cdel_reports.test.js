@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 await import("../../../app/javascript/entrypoints/cdel_reports.js");
 
@@ -20,7 +20,6 @@ function choose(id) {
 
 describe("CDEL report form", () => {
   it("shows and enables only the fieldset of the chosen date format", () => {
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     document.body.innerHTML = PAGE;
     document.dispatchEvent(new Event("turbo:load"));
 
@@ -29,7 +28,6 @@ describe("CDEL report form", () => {
     expect($("dateSemester").disabled).toBe(false);
     expect($("dateRange").hidden).toBe(true);
     expect($("dateRange").disabled).toBe(true);
-    expect(log).toHaveBeenCalledWith("#dateSemester");
 
     choose("range");
     expect($("dateRange").hidden).toBe(false);
