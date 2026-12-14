@@ -170,12 +170,11 @@ export default class extends TypedController {
   // The repeat fields of a series as the feed sent it: its frequency, its
   // weekdays and the day it repeats until (the rule is built again on submit).
   restoreSeries({ frequency, weekdays, until }) {
-    const weekly = frequency === "WEEKLY";
-    showIf(this.optionsTarget, true);
-    showIf(this.weeklyOptionsTarget, weekly);
     this.frequencyTarget.value = frequency;
+    showIf(this.optionsTarget, true);
+    showIf(this.weeklyOptionsTarget, this.weekly);
     this.dayCheckboxTargets.forEach((box) => {
-      box.checked = weekly && weekdays.includes(box.value);
+      box.checked = this.weekly && weekdays.includes(box.value);
     });
     this.untilTarget.value = until || "";
   }
