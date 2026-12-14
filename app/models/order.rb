@@ -206,17 +206,27 @@ class Order < ApplicationRecord
       order.status = :completed
       next [:invalid, order, []] unless order.save
 
-      CcMoney.debit_all!(payer, lines.map do |item, amount|
-        [amount, { order: order, proficient_project: item.proficient_project }]
-      end)
-      items = lines.map(&:first)
-      kit_project_ids = items.select { |item| item.proficient_project.has_project_kit? }.map do |item|
-        ProjectKit.create!(user_id: order.user_id, proficient_project_id: item.proficient_project_id, delivered: false)
-        item.proficient_project_id
-      end
-      [:completed, order, kit_project_ids]
+      debit_checkout!(payer, order, lines)
+      [:completed, order, create_project_kits!(order, lines.map(&:first))]
     end
   end
+
+  # One debit row per checkout line, for the line's amount and project.
+  def self.debit_checkout!(payer, order, lines)
+    CcMoney.debit_all!(payer, lines.map do |item, amount|
+      [amount, { order: order, proficient_project: item.proficient_project }]
+    end)
+  end
+  private_class_method :debit_checkout!
+
+  # An undelivered kit for each item whose project has one; returns those projects' ids.
+  def self.create_project_kits!(order, items)
+    items.select { |item| item.proficient_project.has_project_kit? }.map do |item|
+      ProjectKit.create!(user_id: order.user_id, proficient_project_id: item.proficient_project_id, delivered: false)
+      item.proficient_project_id
+    end
+  end
+  private_class_method :create_project_kits!
 
   # Why a (locked) cart cannot be checked out, or nil: :already_completed (a concurrent submit of
   # the same cart completed it) or :empty (nothing to buy).
