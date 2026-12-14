@@ -282,172 +282,136 @@ function fillRepeatFields({ frequency, weekdays, until }, startWall) {
   document.querySelector("#recurrence_until").value = untilDate;
 }
 
+// The address of the clicked entry's record.
+function recordPathOf(eventImpl, isUnavailability) {
+  const props = eventImpl._def.extendedProps;
+  return isUnavailability
+    ? `/staff/unavailabilities/${props.recordId}`
+    : `/admin/events/${eventImpl.id.replace("event-", "")}`;
+}
+
 function openEventForEditing(eventImpl) {
   const event = eventImpl._def;
-  const id = eventImpl.id.replace("event-", "");
-  const isUnavailability = event.extendedProps.eventType === "unavailability";
-  const [recordPath, scope] = isUnavailability
-    ? [
-        `/staff/unavailabilities/${event.extendedProps.recordId}`,
-        "staff_unavailability",
-      ]
-    : [`/admin/events/${id}`, "event"];
+  const props = event.extendedProps;
+  const isUnavailability = props.eventType === "unavailability";
+  const recordPath = recordPathOf(eventImpl, isUnavailability);
 
   // Only edit events with an eventType
-  if (!event.extendedProps.eventType) return;
+  if (!props.eventType) return;
 
-  // Reset modal first
   resetModalState();
+  editRecordAt(recordPath);
+  byId("eventModalLabel").textContent = isUnavailability
+    ? "Edit Unavailability"
+    : "Edit Event";
+  if (isUnavailability) lockEventType();
+  else listenToEventType(props.eventType);
+  toggleFormMode(props.eventType);
 
-  const form = document.querySelector("#eventModal form");
+  const start = fillTimes(eventImpl);
+  byId("title").value = storedTitle(event);
+  byId("description").value = props.description || "";
+  const series = seriesOf(event);
+  if (series) fillRepeatFields(series, start);
+  fillTraining(props);
+  fillStaff(isUnavailability ? [unavailableUser(props)] : props.assignedUsers);
 
-  // SETUP FORM ACTION & METHOD
+  positionSaveButton(Boolean(series), true);
+  showPublication(recordPath, props.draft, isUnavailability);
+  showDeletion(recordPath, Boolean(series), deletionStart(eventImpl));
+
+  new Modal(byId("eventModal")).show();
+}
+
+// The form sends a PATCH to the record.
+function editRecordAt(recordPath) {
+  const form = eventForm();
   form.action = recordPath;
-  setFormScope(scope);
-
-  // Add PATCH method
   const methodInput = document.createElement("input");
   methodInput.type = "hidden";
   methodInput.name = "_method";
   methodInput.value = "patch";
   form.appendChild(methodInput);
+}
 
-  // 2. SET MODAL TITLE
-  document.getElementById("eventModalLabel").textContent = isUnavailability
-    ? "Edit Unavailability"
-    : "Edit Event";
-
-  // 3. HANDLE EVENT TYPE DROPDOWN
-  if (isUnavailability) lockEventType();
-  else listenToEventType(event.extendedProps.eventType);
-
-  // Trigger form mode
-  toggleFormMode(event.extendedProps.eventType);
-
-  // TIME FIELDS, in Toronto wall-clock time like the calendar
-  const startTimeField = document.getElementById("start_time_field");
-  const endTimeField = document.getElementById("end_time_field");
-  const allDayCheckbox = document.getElementById("all_day_checkbox");
-
+// The time fields, in Toronto wall-clock time like the calendar, as the
+// dialog filled them; returns the wall start.
+function fillTimes(eventImpl) {
   const start = wallFromCalendar(eventImpl.startStr);
-  allDayCheckbox.checked = eventImpl.allDay;
-  endTimeField.disabled = eventImpl.allDay;
-  startTimeField.value = fieldValue(start);
-  endTimeField.value = fieldValue(
+  const end =
     eventImpl.allDay && !eventImpl.end
       ? start + DAY_MS
-      : wallEnd(eventImpl.endStr, start),
-  );
-  document.getElementById("keep_series_times").dataset.filled = timesShown();
+      : wallEnd(eventImpl.endStr, start);
+  byId("all_day_checkbox").checked = eventImpl.allDay;
+  byId("end_time_field").disabled = eventImpl.allDay;
+  byId("start_time_field").value = fieldValue(start);
+  byId("end_time_field").value = fieldValue(end);
+  byId("keep_series_times").dataset.filled = timesShown();
+  return start;
+}
 
-  // TITLE & DESCRIPTION
-  document.getElementById("title").value = storedTitle(event);
-  document.getElementById("description").value =
-    event.extendedProps.description || "";
+function fillTraining(props) {
+  if (props.eventType !== "training") return;
+  byId("training_select").value = props.trainingId || "";
+  byId("language_select").value = props.language || "";
+  byId("course_select").value = props.course_name?.id || "";
+}
 
-  // RECURRENCE
-  const series = seriesOf(event);
-  if (series) fillRepeatFields(series, start);
+// The owner of an unavailability, named without the note in brackets.
+function unavailableUser(props) {
+  return { id: props.userId, name: props.name?.split("(")[0].trim() || "User" };
+}
 
-  // TRAINING FIELDS
-  const trainingFields = document.getElementById("training-fields");
-  if (event.extendedProps.eventType === "training") {
-    trainingFields.style.display = "block";
-    document.getElementById("training_select").value =
-      event.extendedProps.trainingId || "";
-    document.getElementById("language_select").value =
-      event.extendedProps.language || "";
-    document.getElementById("course_select").value =
-      event.extendedProps.course_name?.id || "";
-  }
-
-  // STAFF SELECTION
-  const staffSelect = document.getElementById("staff_select");
+function fillStaff(assignedUsers) {
+  const staffSelect = byId("staff_select");
   staffSelect.innerHTML = "";
-
-  const assignedUsers = isUnavailability
-    ? [
-        {
-          id: event.extendedProps.userId,
-          name: event.extendedProps.name?.split("(")[0]?.trim() || "User",
-        },
-      ]
-    : event.extendedProps.assignedUsers || [];
-
-  assignedUsers.forEach((staff) => {
+  (assignedUsers || []).forEach((staff) => {
     const option = document.createElement("option");
     option.value = staff.id;
     option.textContent = staff.name;
     option.selected = true;
     staffSelect.appendChild(option);
   });
+}
 
-  // Handle Single vs Multi select again to be safe
-  if (isUnavailability) {
-    staffSelect.removeAttribute("multiple");
-    staffSelect.name = "staff_unavailability[user_id]";
-  } else {
-    staffSelect.setAttribute("multiple", "multiple");
-    staffSelect.name = "staff_select[]";
-  }
-
-  // POSITION SAVE BUTTON
-  const hasRecurrence = Boolean(series);
-  positionSaveButton(hasRecurrence, true);
-
-  // HANDLE PUBLISH BUTTON (events only)
-  const publishForm = document.getElementById("publish_form");
-  if (event.extendedProps.draft && !isUnavailability) {
-    publishForm.action = `/admin/events/${id}/publish`;
-    publishForm.style.display = "block";
-  } else {
-    publishForm.style.display = "none";
-  }
-
-  // HANDLE UNPUBLISH BUTTON (published events only)
-  const unpublishForm = /** @type {HTMLFormElement} */ (
-    document.getElementById("unpublish_form")
+// Publish for a draft event, unpublish for a published one, neither for an
+// unavailability.
+function showPublication(recordPath, draft, isUnavailability) {
+  showForm("publish_form", !isUnavailability && draft, `${recordPath}/publish`);
+  showForm(
+    "unpublish_form",
+    !isUnavailability && !draft,
+    `${recordPath}/publication`,
   );
-  if (!event.extendedProps.draft && !isUnavailability) {
-    unpublishForm.action = `/admin/events/${id}/publication`;
-    unpublishForm.style.display = "block";
-  } else {
-    unpublishForm.style.display = "none";
-  }
+}
 
-  // HANDLE DELETE BUTTONS
-  document.getElementById("publish_and_delete_forms").style.display = "flex";
+function showForm(id, shown, action) {
+  const form = byId(id);
+  if (shown) form.action = action;
+  form.style.display = shown ? "block" : "none";
+}
 
-  const singleForm = document.getElementById("delete_single_form");
-  const followingForm = document.getElementById("delete_following_form");
-  const allForm = document.getElementById("delete_all_form");
+// The start of the clicked occurrence for deletion: its instant as the feed
+// sent it (unavailabilities) or as the calendar draws it (events).
+function deletionStart(eventImpl) {
+  return (
+    eventImpl._def.extendedProps.occurrenceStart ??
+    new Date(instantFromCalendar(eventImpl.startStr)).toISOString()
+  );
+}
 
-  if (hasRecurrence) {
-    followingForm.style.display = "block";
-    allForm.style.display = "block";
-  } else {
-    followingForm.style.display = "none";
-    allForm.style.display = "none";
-  }
-
-  // Set start_date for deletion: the instant of the clicked occurrence, as the
-  // feed sent it (unavailabilities) or as the calendar draws it (events)
-  const startDateValue =
-    event.extendedProps.occurrenceStart ??
-    new Date(instantFromCalendar(eventImpl.startStr)).toISOString();
-  document.querySelectorAll(".delete_start_date").forEach((e) => {
-    e.value = startDateValue;
+// The delete choices: "this and following" and "all" only for a series.
+function showDeletion(recordPath, repeats, startDate) {
+  byId("publish_and_delete_forms").style.display = "flex";
+  ["delete_following_form", "delete_all_form"].forEach((id) => {
+    byId(id).style.display = repeats ? "block" : "none";
   });
-
-  // Set form actions
-  singleForm.action =
-    followingForm.action =
-    allForm.action =
-      `${recordPath}/delete_with_scope`;
-
-  // SHOW MODAL
-  const modal = new Modal(document.getElementById("eventModal"));
-  modal.show();
+  document.querySelectorAll(".delete_start_date").forEach((input) => {
+    input.value = startDate;
+  });
+  ["delete_single_form", "delete_following_form", "delete_all_form"].forEach(
+    (id) => (byId(id).action = `${recordPath}/delete_with_scope`),
+  );
 }
 
 export function eventCreate(info) {
