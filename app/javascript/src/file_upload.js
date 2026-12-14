@@ -1,5 +1,8 @@
 import Sortable from "sortablejs";
 
+// Items still shown; removed server items are hidden until the form is saved.
+const VISIBLE_ITEMS = ".file-upload-item-preview:not([hidden])";
+
 //  Unique index counter
 let counter = Date.now();
 function getNextCounter() {
@@ -10,12 +13,10 @@ function getNextCounter() {
 // POSITION TRACKING
 //
 function updatePositions(container) {
-  container
-    .querySelectorAll(".file-upload-item-preview:not([hidden])")
-    .forEach((item, index) => {
-      const input = item.querySelector("[data-file-upload-position]");
-      if (input) input.value = index;
-    });
+  container.querySelectorAll(VISIBLE_ITEMS).forEach((item, index) => {
+    const input = item.querySelector("[data-file-upload-position]");
+    if (input) input.value = index;
+  });
 }
 
 // Only a sortable pane is renumbered: an unsortable one keeps the positions
@@ -132,6 +133,27 @@ function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
 }
 
 //
+// ADD FILES (chosen or dropped), up to the input's limit counting the items
+// already shown
+//
+function addFiles(files, input, previewContainer) {
+  const { fileUploadLimit, fileUploadPrefix, fileUploadSuffix } = input.dataset;
+  const limit = parseInt(fileUploadLimit, 10);
+  const current = previewContainer.querySelectorAll(VISIBLE_ITEMS).length;
+
+  files.forEach((file, i) => {
+    if (!limit || i + current < limit) {
+      appendFileToPreview(
+        file,
+        previewContainer,
+        fileUploadPrefix,
+        fileUploadSuffix,
+      );
+    }
+  });
+}
+
+//
 // FILE INPUT change HANDLER
 //
 function onFileUpload(evt) {
@@ -139,22 +161,7 @@ function onFileUpload(evt) {
   const previewContainer = document.querySelector(
     input.dataset.fileUploadPreviewSelector,
   );
-  const limit = parseInt(input.dataset.fileUploadLimit, 10);
-  const current = previewContainer.querySelectorAll(
-    ".file-upload-item-preview:not([hidden])",
-  ).length;
-
-  Array.from(input.files).forEach((file, i) => {
-    if (!limit || i + current < limit) {
-      appendFileToPreview(
-        file,
-        previewContainer,
-        input.dataset.fileUploadPrefix,
-        input.dataset.fileUploadSuffix,
-      );
-    }
-  });
-
+  addFiles(Array.from(input.files), input, previewContainer);
   input.value = null;
 }
 
@@ -220,24 +227,10 @@ function setupDropZone(dropZone, fileInput) {
     enterCount = 0;
     dropZone.classList.remove("file-upload-drop-active");
 
-    const limit = parseInt(fileInput.dataset.fileUploadLimit, 10);
-    const current = previewContainer.querySelectorAll(
-      ".file-upload-item-preview:not([hidden])",
-    ).length;
-    const accept = fileInput.accept || "";
-
-    Array.from(e.dataTransfer.files)
-      .filter((file) => isFileAccepted(file, accept))
-      .forEach((file, i) => {
-        if (!limit || i + current < limit) {
-          appendFileToPreview(
-            file,
-            previewContainer,
-            fileInput.dataset.fileUploadPrefix,
-            fileInput.dataset.fileUploadSuffix,
-          );
-        }
-      });
+    const accepted = Array.from(e.dataTransfer.files).filter((file) =>
+      isFileAccepted(file, fileInput.accept),
+    );
+    addFiles(accepted, fileInput, previewContainer);
   });
 }
 
