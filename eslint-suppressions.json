@@ -39,7 +39,7 @@
   },
   "app/javascript/src/effects.js": {
     "no-unused-vars": {
-      "count": 6
+      "count": 5
     }
   },
   "app/javascript/src/header.js": {
