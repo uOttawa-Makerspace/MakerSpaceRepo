@@ -126,8 +126,10 @@ onPageLoad("#eventModal", () => {
     });
   }
 
-  const instantOfField = (field) =>
-    new Date(wallToInstant(wallFromString(field.value))).toISOString();
+  // The UTC stamp of the instant of a Toronto wall time, as the server takes it.
+  const instantStamp = (wallMs) =>
+    new Date(wallToInstant(wallMs)).toISOString();
+  const instantOfField = (field) => instantStamp(wallFromString(field.value));
 
   // Asks the server which staff are unavailable for the event in the form
   // (its occurrences over four weeks) and redraws the list with the answer;
@@ -400,12 +402,12 @@ onPageLoad("#eventModal", () => {
     // sent ("1") only while the times are as the dialog filled them
     keepTimes.disabled = keepTimes.dataset.filled !== timesShown();
 
-    document.getElementById("utc_start_time").value = new Date(
-      wallToInstant(wallOfField(startTimeField.value)),
-    ).toISOString();
-    document.getElementById("utc_end_time").value = new Date(
-      wallToInstant(wallOfField(endTimeField.value)),
-    ).toISOString();
+    document.getElementById("utc_start_time").value = instantStamp(
+      wallOfField(startTimeField.value),
+    );
+    document.getElementById("utc_end_time").value = instantStamp(
+      wallOfField(endTimeField.value),
+    );
 
     tomSelect.sync();
 
