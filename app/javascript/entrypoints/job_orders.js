@@ -93,7 +93,7 @@ function updateFilterDisplay(activeFiltersContainer, filterTags, values) {
   const hasFilters = labelText !== "All time" || values.length > 0;
 
   activeFiltersContainer.classList.toggle("d-none", !hasFilters);
-  filterTags.innerHTML = "";
+  filterTags.replaceChildren();
   if (!hasFilters) return;
 
   [labelText, ...values]
