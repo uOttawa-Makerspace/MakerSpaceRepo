@@ -27,6 +27,19 @@ class RetryingSeleniumDriver < Capybara::Selenium::Driver
   end
 end
 
+# One chromedriver log per parallel worker, so a chromedriver that vanishes
+# mid-run leaves its last lines behind. Appended across driver restarts within
+# a run (the crash-recovery restart keeps the earlier lines) and emptied once
+# at suite start. CHROMEDRIVER_LOG_LEVEL overrides the level.
+CHROMEDRIVER_LOG = Rails.root.join("tmp", "chromedriver", "worker-#{ENV['TEST_ENV_NUMBER'].presence || 1}.log")
+
+RSpec.configure do |config|
+  config.before(:suite) do
+    FileUtils.mkdir_p(CHROMEDRIVER_LOG.dirname)
+    File.write(CHROMEDRIVER_LOG, "")
+  end
+end
+
 Capybara.register_driver :headless_chrome do |app|
   # The devcontainer ships Alpine's /usr/bin/chromedriver; anywhere else (CI)
   # set CHROMEDRIVER_PATH, or let Selenium Manager find/download a matching one.
@@ -50,7 +63,14 @@ Capybara.register_driver :headless_chrome do |app|
   # capability works and `driver.logs.get(:browser)` returns the entries.
   options.add_option("goog:loggingPrefs", { browser: "ALL" })
 
-  RetryingSeleniumDriver.new(app, browser: :chrome, options:)
+  service = Selenium::WebDriver::Chrome::Service.new(
+    args: [
+      "--log-path=#{CHROMEDRIVER_LOG}", "--append-log", "--readable-timestamp",
+      "--log-level=#{ENV.fetch('CHROMEDRIVER_LOG_LEVEL', 'INFO')}"
+    ]
+  )
+
+  RetryingSeleniumDriver.new(app, browser: :chrome, options:, service:)
 end
 
 # Rails system specs bind the driver per example via driven_by; the

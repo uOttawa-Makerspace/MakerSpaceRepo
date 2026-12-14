@@ -224,6 +224,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Upload chromedriver logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: chromedriver-logs-shard-${{ matrix.shard }}
+          # a re-run of this job replaces the artifact of the failed attempt
+          overwrite: true
+          path: tmp/chromedriver
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Merges the three shards' coverage into one report (the `coverage` artifact) and their runtime
   # logs into the log the next run splits by. It runs when a shard failed too, so the log is still
   # saved, but the image builds wait for it only after every shard passed. It fails when a shard's
