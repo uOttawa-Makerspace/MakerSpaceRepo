@@ -64,11 +64,11 @@ function resetModalState() {
   const ruleField = document.querySelector("#recurrence_rule_field");
   const dayCheckboxes = [...document.querySelectorAll(".dayCheckbox")];
 
-  if (frequency) frequency.value = "";
-  if (options) options.style.display = "none";
-  if (weeklyOptions) weeklyOptions.style.display = "none";
-  if (ruleField) ruleField.value = "";
-  if (untilInput) untilInput.value = "";
+  frequency.value = "";
+  options.style.display = "none";
+  weeklyOptions.style.display = "none";
+  ruleField.value = "";
+  untilInput.value = "";
   dayCheckboxes.forEach((cb) => (cb.checked = false));
 
   // Reset other form fields
@@ -78,15 +78,14 @@ function resetModalState() {
   const endTimeField = document.getElementById("end_time_field");
   const trainingFields = document.getElementById("training-fields");
 
-  if (titleField) titleField.value = "";
-  if (descField) descField.value = "";
-  if (allDayCheckbox) allDayCheckbox.checked = false;
-  if (endTimeField) endTimeField.disabled = false;
-  if (trainingFields) trainingFields.style.display = "none";
+  titleField.value = "";
+  descField.value = "";
+  allDayCheckbox.checked = false;
+  endTimeField.disabled = false;
+  trainingFields.style.display = "none";
 
   // Reset update scope radio buttons
-  const updateThis = document.getElementById("update_this");
-  if (updateThis) updateThis.checked = true;
+  document.getElementById("update_this").checked = true;
 
   // Hide publish/delete footer
   document.getElementById("publish_and_delete_forms").style.display = "none";
@@ -107,7 +106,6 @@ function resetModalState() {
 // -------------------
 function setFormScope(scope) {
   const form = document.querySelector("#eventModal form");
-  if (!form) return;
 
   // Define field mappings
   const fieldMappings = {
@@ -148,7 +146,7 @@ function toggleFormMode(type) {
   const trainingFields = document.getElementById("training-fields");
 
   // Reset visibility
-  if (trainingFields) trainingFields.style.display = "none";
+  trainingFields.style.display = "none";
 
   if (type === "unavailability") {
     // UNAVAILABILITY MODE
@@ -169,7 +167,7 @@ function toggleFormMode(type) {
     // Change Input Scoping
     setFormScope("event");
 
-    if (type === "training" && trainingFields) {
+    if (type === "training") {
       trainingFields.style.display = "block";
     }
   }
@@ -181,10 +179,7 @@ function toggleFormMode(type) {
 function setEventTypeLock(isLocked) {
   const form = document.querySelector("#eventModal form");
   const eventTypeSelect = document.getElementById("event_type_select");
-  if (!eventTypeSelect) return;
-
-  const eventTypeContainer =
-    eventTypeSelect.closest(".mb-3") || eventTypeSelect.parentElement;
+  const eventTypeContainer = eventTypeSelect.parentElement;
 
   if (isLocked) {
     eventTypeSelect.disabled = true;
@@ -262,15 +257,13 @@ export function addEventClick() {
 
   // Set up event type change listener
   const eventTypeSelect = document.getElementById("event_type_select");
-  if (eventTypeSelect) {
-    // Clone to remove old listeners
-    const newSelect = eventTypeSelect.cloneNode(true);
-    eventTypeSelect.parentNode.replaceChild(newSelect, eventTypeSelect);
+  // Clone to remove old listeners
+  const newSelect = eventTypeSelect.cloneNode(true);
+  eventTypeSelect.parentNode.replaceChild(newSelect, eventTypeSelect);
 
-    newSelect.addEventListener("change", (e) => {
-      toggleFormMode(e.target.value);
-    });
-  }
+  newSelect.addEventListener("change", (e) => {
+    toggleFormMode(e.target.value);
+  });
 
   // Default state
   toggleFormMode("shift");
@@ -292,7 +285,7 @@ export function eventClick(eventImpl) {
 // without its pencil mark.
 function storedTitle(event) {
   if ("title" in event.extendedProps) return event.extendedProps.title ?? "";
-  return event.title.replace(/✎/g, "").trim() || "";
+  return event.title.replace(/✎/g, "").trim();
 }
 
 const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
@@ -332,8 +325,7 @@ function fillRepeatFields({ frequency, weekdays, until }, startWall) {
     ? "block"
     : "none";
   weekdays.forEach((day) => {
-    const box = document.getElementById(`day_${day}`);
-    if (box) box.checked = weekly;
+    document.getElementById(`day_${day}`).checked = weekly;
   });
   document.querySelector("#recurrence_until").value = untilDate;
 }
@@ -375,30 +367,24 @@ function openEventForEditing(eventImpl) {
 
   // 3. HANDLE EVENT TYPE DROPDOWN
   const eventTypeSelect = document.getElementById("event_type_select");
-  if (eventTypeSelect) {
-    if (isUnavailability) {
-      eventTypeSelect.value = "unavailability";
-      setEventTypeLock(true);
-    } else {
-      eventTypeSelect.value = event.extendedProps.eventType || "other";
-      setEventTypeLock(false);
+  if (isUnavailability) {
+    eventTypeSelect.value = "unavailability";
+    setEventTypeLock(true);
+  } else {
+    eventTypeSelect.value = event.extendedProps.eventType;
+    setEventTypeLock(false);
 
-      // Clone and add listener
-      const newSelect = eventTypeSelect.cloneNode(true);
-      eventTypeSelect.parentNode.replaceChild(newSelect, eventTypeSelect);
-      newSelect.value = event.extendedProps.eventType || "other";
-      newSelect.addEventListener("change", (e) => {
-        toggleFormMode(e.target.value);
-      });
-    }
+    // Clone and add listener
+    const newSelect = eventTypeSelect.cloneNode(true);
+    eventTypeSelect.parentNode.replaceChild(newSelect, eventTypeSelect);
+    newSelect.value = event.extendedProps.eventType;
+    newSelect.addEventListener("change", (e) => {
+      toggleFormMode(e.target.value);
+    });
   }
 
   // Trigger form mode
-  toggleFormMode(
-    isUnavailability
-      ? "unavailability"
-      : event.extendedProps.eventType || "other",
-  );
+  toggleFormMode(event.extendedProps.eventType);
 
   // TIME FIELDS, in Toronto wall-clock time like the calendar
   const startTimeField = document.getElementById("start_time_field");
