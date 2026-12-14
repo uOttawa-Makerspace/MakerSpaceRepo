@@ -41,7 +41,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
       "OrderItemsController#destroy",
       "OrdersController#index",
       "OrdersController#create",
-      "OrdersController#destroy",
+      "Orders::CancellationsController#create",
     ] do
     it "redirects guests to login?back_to=... without flash on every cart/order action" do
       pp = pp_with_cc(10)
@@ -69,9 +69,9 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
       post orders_path
       expect(response).to redirect_to(login_path)
 
-      delete order_path(item.order)
+      post order_cancellation_path(item.order)
       expect(response).to redirect_to(login_path)
-      expect(Order.exists?(item.order_id)).to be(true)
+      expect(item.order.reload.cancelled_at).to be_nil
 
       %i[order_item_modal approve_order_item_modal revoke_order_item_modal].each do |modal|
         get public_send("order_item_#{modal}_path", item)
@@ -1119,7 +1119,8 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
     end
   end
 
-  describe "DELETE /orders/:id", mutant_expression: "OrdersController#destroy" do
+  describe "POST /orders/:order_id/cancellation", mutant_expression: "Orders::CancellationsController#create" do
+    let(:volunteer) { create(:user, :volunteer_with_dev_program) }
     let!(:order) do
       o = cart_for(other, 10)
       o.update!(status: :completed)
@@ -1127,32 +1128,91 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
       o
     end
 
-    it "is admin-only: regular users and staff get a flash alert and nothing is deleted" do
-      [user, staff].each do |u|
+    def unchanged?
+      order.reload.cancelled_at.nil? && order.cc_moneys.count == 1 && order.order_items.count == 1
+    end
+
+    it "is admin-only: guests, the buyer, regular users, volunteers and staff get nothing changed" do
+      post order_cancellation_path(order)
+      expect(response).to redirect_to(login_path)
+      expect(unchanged?).to be(true)
+
+      [other, user, volunteer, staff].each do |u|
         get logout_path
         shop_log_in!(u)
-        expect { delete order_path(order) }.not_to change(Order, :count)
+        post order_cancellation_path(order)
         expect(response).to redirect_to(root_path)
         expect(flash[:alert]).to eq("You can't perform this action")
+        expect(unchanged?).to be(true)
+        expect(other.cc_moneys.sum(:cc)).to eq(-10)
       end
     end
 
-    it "lets an admin destroy anyone's order with its items and cc_moneys (points returned)" do
+    it "lets an admin cancel anyone's order: rows are kept, who and when are recorded, the CCs come back" do
       shop_log_in!(admin)
-      expect { delete order_path(order) }
-        .to change(Order, :count).by(-1)
-        .and change(OrderItem, :count).by(-1)
-        .and change(CcMoney, :count).by(-1)
+      freeze_time do
+        expect { post order_cancellation_path(order) }
+          .to not_change(Order, :count).and not_change(OrderItem, :count).and change(CcMoney, :count).by(1)
+        expect(order.reload.cancelled_at).to eq(Time.current)
+      end
+      expect(order.cancelled_by).to eq(admin)
       expect(response).to redirect_to(orders_path)
-      expect(flash[:notice]).to eq("The order was deleted and its CCs were given back to the user.")
+      expect(flash[:notice]).to eq("The order was cancelled and its CCs were given back to the user.")
       expect(other.cc_moneys.sum(:cc)).to eq(0)
-      expect(other.reload.wallet).to eq(1000) # the stored column is not written
+      expect(order.cc_moneys.pluck(:cc)).to contain_exactly(-10, 10)
+    end
+
+    it "cancelling twice changes and refunds nothing the second time" do
+      shop_log_in!(admin)
+      post order_cancellation_path(order)
+      first_stamp = order.reload.cancelled_at
+      expect { post order_cancellation_path(order) }.not_to change(CcMoney, :count)
+      expect(order.reload.cancelled_at).to eq(first_stamp)
+      expect(flash[:notice]).to eq("The order was already cancelled.")
+      expect(other.cc_moneys.sum(:cc)).to eq(0)
+    end
+
+    it "refuses an open cart and writes nothing" do
+      cart = cart_for(other, 5)
+      shop_log_in!(admin)
+      expect { post order_cancellation_path(cart) }.not_to change(CcMoney, :count)
+      expect(cart.reload.cancelled_at).to be_nil
+      expect(flash[:alert]).to eq("Only an order that was placed can be cancelled.")
     end
 
     it "404s for an unknown order id" do
       shop_log_in!(admin)
-      delete order_path(999_999_999)
+      post order_cancellation_path(order_id: 999_999_999)
       expect(response).to have_http_status(:not_found)
+    end
+
+    it "there is no route that deletes an order" do
+      shop_log_in!(admin)
+      delete "/orders/#{order.id}"
+      expect(response).to have_http_status(:not_found)
+      expect(Order.exists?(order.id)).to be(true)
+    end
+
+    it "the list shows the order as Cancelled to its owner and to the admin, with no cancel button" do
+      owner = other
+      shop_log_in!(admin)
+      post order_cancellation_path(order)
+      get orders_path
+      expect(response.body).to include("Cancelled")
+      expect(response.body).not_to include(order_cancellation_path(order))
+      get logout_path
+      shop_log_in!(owner)
+      get orders_path
+      expect(response.body).to include("Cancelled")
+    end
+
+    it "the cancelled order's items no longer count as the user's" do
+      order.order_items.first.update!(status: "Awarded")
+      expect(other.order_items.awarded.count).to eq(1)
+      shop_log_in!(admin)
+      post order_cancellation_path(order)
+      expect(other.reload.order_items.awarded.count).to eq(0)
+      expect(OrderItem.completed_order.where(order_id: order.id)).to be_empty
     end
   end
 end

@@ -4,6 +4,8 @@ class Order < ApplicationRecord
   include DisplayUser
   # The status shown on the orders page, and the name of the matching order_statuses row.
   STATUS_NAMES = { "in_progress" => "In progress", "completed" => "Completed" }.freeze
+  # Shown for a cancelled order (cancelled_at); no order_statuses row, the status column stays completed.
+  CANCELLED_NAME = "Cancelled"
   # The order-row lock shared by checkout and every cart change.
   CART_LOCK_MODE = User::GUARD_LOCK_MODE
   before_save :set_order_status
@@ -13,6 +15,8 @@ class Order < ApplicationRecord
   # The order_statuses row matching `status`, still written next to it (set_order_status) so that code reading
   # order_status_id sees the same status.
   belongs_to :order_status, optional: true
+  # The admin who cancelled the order (see cancel!), nil while it stands.
+  belongs_to :cancelled_by, class_name: "User", optional: true
   # in_progress (an open cart; a new order starts so, the column default) or completed (checked out). The
   # predicates and the scope below also read order_status_id: see completed?.
   enum :status, { in_progress: "in_progress", completed: "completed" }, validate: true, scopes: false,
@@ -20,7 +24,8 @@ class Order < ApplicationRecord
 
   has_many :order_items, dependent: :destroy
   has_many :proficient_projects, through: :order_items
-  has_many :cc_moneys, dependent: :destroy
+  # Money rows are never removed with the order: an order that has any cannot be destroyed (cancel! it).
+  has_many :cc_moneys, dependent: :restrict_with_error
 
   # Completed when either column says so. Code from before the status column (an old container still running
   # after the migration, or a code rollback) completes an order by writing only order_status_id; such an order is
@@ -34,8 +39,44 @@ class Order < ApplicationRecord
     where(status: "completed").or(where(order_status_id: OrderStatus.where(name: STATUS_NAMES["completed"]).select(:id)))
   }
 
-  # "Completed" for an order either column says is completed (see completed?), else the name of its status.
-  def status_name = completed? ? STATUS_NAMES["completed"] : STATUS_NAMES[status]
+  # An order that has not been cancelled.
+  scope :standing, -> { where(cancelled_at: nil) }
+
+  def cancelled? = cancelled_at.present?
+
+  # A placed order that has not been cancelled yet.
+  def cancellable? = completed? && !cancelled?
+
+  # Only an admin may cancel an order.
+  def cancellable_by?(user) = user.admin?
+
+  # The orders page label: "Cancelled" for a cancelled order, "Completed" for an order either column says is
+  # completed (see completed?), else the name of its status.
+  def status_name
+    return CANCELLED_NAME if cancelled?
+
+    completed? ? STATUS_NAMES["completed"] : STATUS_NAMES[status]
+  end
+
+  # Cancels a completed order for the admin `by`, in its own transaction (wallet lock first, then the order row, the
+  # house lock order). Nothing is deleted: the order, its items and its CC money rows stay, the order records
+  # when and by whom, and each CC debit the order made is given back with a new positive row (the rows
+  # written at checkout are never edited), so the user's balance is what it was before checkout. Items of a
+  # cancelled order no longer give access to their projects. Returns :cancelled, :already_cancelled (a second
+  # cancel changes and refunds nothing) or :not_completed (an open cart has nothing to cancel).
+  def cancel!(by:)
+    self.class.own_transaction("Order#cancel!") do
+      # An order whose user is gone (orders.user_id is nullable) has no wallet row to lock.
+      CcMoney.lock_wallet!(user) if user
+      lock!(CART_LOCK_MODE) # reloads: everything below reads the locked row
+      next :already_cancelled if cancelled?
+      next :not_completed unless completed?
+
+      refund_debits!
+      update!(cancelled_at: Time.current, cancelled_by: by)
+      :cancelled
+    end
+  end
 
   # The orders whose order_statuses row names another status than `status`, or none (none while every write
   # goes through set_order_status). Read by `rake orders:status_check`.
@@ -187,6 +228,13 @@ class Order < ApplicationRecord
   private_class_method :checkout_blocker
 
   private
+
+  # One positive row for each debit row of the order, for the same user and project.
+  def refund_debits!
+    cc_moneys.where(cc: ...0).find_each do |debit|
+      CcMoney.create!(user_id: debit.user_id, proficient_project_id: debit.proficient_project_id, order: self, cc: -debit.cc)
+    end
+  end
 
   # The one writer of order_status_id: a new order, or a save that changes the status, gets the order_statuses
   # row of its status (looked up only when the row in hand is another). A save that leaves the status alone

@@ -104,6 +104,20 @@ RSpec.describe "users:merge_duplicates" do
     expect(proposal.reload.admin_id).to eq(primary.id)
   end
 
+  it "moves who cancelled an order, and the orders and money rows the duplicate owns, to the kept user" do
+    owned = create(:order, :completed, user: duplicate)
+    CcMoney.create!(user: duplicate, cc: -10, order: owned)
+    cancelled = create(:order, :completed, user: create(:user))
+    cancelled.update!(cancelled_at: Time.current, cancelled_by: duplicate)
+
+    merge
+
+    expect(User.unscoped.exists?(duplicate.id)).to be(false)
+    expect(cancelled.reload.cancelled_by_id).to eq(primary.id)
+    expect(owned.reload.user_id).to eq(primary.id)
+    expect(owned.cc_moneys.pluck(:user_id)).to eq([primary.id])
+  end
+
   it "moves who ended a volunteer task join to the kept user instead of clearing it" do
     join = create(:volunteer_task_join, :active)
     join.finish!(:removed, by: duplicate)

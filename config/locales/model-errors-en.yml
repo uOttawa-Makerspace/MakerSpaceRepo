@@ -202,6 +202,7 @@ en:
             proficient_project:
               not_valid: "is not valid"
             order:
+              cancelled: "is cancelled."
               not_a_valid_order: "is not a valid order."
         job_service_group:
           attributes:

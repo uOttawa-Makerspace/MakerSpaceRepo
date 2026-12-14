@@ -837,15 +837,18 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       end
     end
 
-    it "says why a revoke could not be saved" do
+    it "says why a revoke could not be saved: nothing is written and no mail is sent" do
       content_sign_in_as(:admin)
-      allow_any_instance_of(OrderItem).to receive(:update) do |item|
-        item.errors.add(:base, "Comments are locked")
-        false
-      end
-      post revoke_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
-      expect(flash[:error]).to eq("The submission could not be revoked: Comments are locked")
+      ActionMailer::Base.deliveries.clear
+      file = Rack::Test::UploadedFile.new(StringIO.new("PK"), "application/zip", original_filename: "work.zip")
+      post revoke_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "x", files: [file] } }
+      expect(flash[:error])
+        .to start_with("The submission could not be revoked: Files file should be one of application/pdf")
       expect(oi.reload.status).to eq("Waiting for approval")
+      expect(oi.admin_comments).to be_blank
+      expect(oi.files).not_to be_attached
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
 
     it "revoking twice sends one email" do

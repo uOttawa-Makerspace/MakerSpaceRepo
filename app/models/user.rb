@@ -145,10 +145,14 @@ class User < ApplicationRecord
   has_many :exams
   has_many :exam_responses, through: :exams
   has_many :volunteer_task_requests
+  # Who cancelled an order is kept: a user who cancelled orders cannot be hard-deleted (a user is soft-deleted).
+  has_many :cancelled_orders, class_name: "Order", foreign_key: :cancelled_by_id, inverse_of: :cancelled_by,
+                              dependent: :restrict_with_error
   has_many :cc_moneys, dependent: :destroy
   has_many :programs, dependent: :destroy
   has_many :orders, dependent: :destroy
-  has_many :order_items, through: :orders
+  # Items of cancelled orders are not the user's (they give no access).
+  has_many :order_items, -> { merge(Order.standing) }, through: :orders
 
   # The user's open (In progress) shop cart: their latest order when it is still in progress, else nil.
   def open_cart
