@@ -384,18 +384,6 @@ u {
   width: 100%;
 }
 
-div.seperator {
-  width: 100%;
-  padding-top: 20px;
-  border-bottom: 1px solid var(--bs-border-color, #ddd);
-}
-
-span.form-error,
-div.form-error {
-  color: #cd5c5c;
-  font-size: 0.8rem;
-}
-
 .main {
   flex-shrink: 0;
   margin-bottom: auto;
@@ -414,10 +402,6 @@ div.form-error {
 
 .word-break {
   word-break: break-all;
-}
-.divider {
-  border-top: 1px solid var(--bs-border-color, #000);
-  width: 100%;
 }
 
 trix-toolbar .trix-button-group--file-tools {
@@ -500,27 +484,6 @@ trix-toolbar .trix-button-group--file-tools {
   }
 }
 
-.padding-responsive {
-  padding-left: 15px;
-  padding-right: 15px;
-  @media (min-width: 768px) {
-    padding-left: 20%;
-    padding-right: 20%;
-  }
-}
-
-.checkbox-lg {
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-right: 1rem;
-  margin-top: 0;
-}
-
-.selected-shift {
-  background-color: rgba(128, 128, 128, 0.3) !important;
-  border-color: #ccc !important;
-}
-
 // =============================================================================
 // 5. Advanced Dark Mode Theming
 // =============================================================================
@@ -562,11 +525,6 @@ trix-toolbar .trix-button-group--file-tools {
       background-color: var(--bs-body-bg) !important;
       color: var(--primary-text) !important;
     }
-  }
-
-  div.setting-top-panel,
-  div#staff-buttons .staff-button {
-    color: var(--bs-body-color) !important;
   }
 
   .ts-wrapper .option:nth-child(even) {
@@ -701,7 +659,6 @@ trix-toolbar .trix-button-group--file-tools {
 @import "../stylesheets/faq";
 @import "../stylesheets/get_involved";
 @import "../stylesheets/getting_started";
-@import "../stylesheets/help";
 @import "../stylesheets/job_orders";
 @import "../stylesheets/learning_area";
 @import "../stylesheets/licenses";

@@ -112,7 +112,7 @@ main[tabindex="-1"]:focus {
   line-height: 1.125;
 }
 
-.badge:is(.bg-primary, .text-bg-primary, .cert-badge) {
+.badge:is(.bg-primary, .text-bg-primary) {
   font-weight: 700;
   font-size: $large-text-size;
 }

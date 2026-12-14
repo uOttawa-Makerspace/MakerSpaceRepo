@@ -33,14 +33,6 @@ section#developmentIndex {
     font-weight: 700;
   }
 
-  .header3 {
-    background-image:
-      linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-      url("../images/development_program/header3.png");
-    background-size: cover;
-    background-position: center;
-  }
-
   .sequence {
     img {
       max-width: 30%;
@@ -120,8 +112,7 @@ section#developmentIndex {
     }
 
     // First arrow - no left notch
-    &:first-of-type,
-    &.arrow-first {
+    &:first-of-type {
       padding-left: 1.5rem;
 
       &::before {
@@ -130,8 +121,7 @@ section#developmentIndex {
     }
 
     // Last arrow - no right arrow
-    &:last-of-type,
-    &.arrow-last {
+    &:last-of-type {
       padding-right: 1.5rem;
 
       &::after {
