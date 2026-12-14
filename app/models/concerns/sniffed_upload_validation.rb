@@ -186,11 +186,15 @@ module SniffedUploadValidation
     when Hash then read_head(attachable[:io])
     when File then read_head(attachable)
     when Pathname then attachable.open { |file| read_head(file) }
-    else
-      download_leading_bytes(blob) if blob&.persisted?
+    else stored_leading_bytes(blob)
     end
   rescue Errno::ENOENT, IOError
     nil # a missing file or closed stream: unreadable
+  end
+
+  # Anything else is only readable once it is a stored blob.
+  def stored_leading_bytes(blob)
+    download_leading_bytes(blob) if blob&.persisted?
   end
 
   def read_head(io)

@@ -253,3 +253,64 @@ RSpec.describe RepoFile, "sniff rules for the same attachment name" do
     expect(RepoFile.new(proficient_project: create(:proficient_project)).sniffed_upload_problems(:file, zip)).not_to be_empty
   end
 end
+
+RSpec.describe SniffedUploadValidation, "leading bytes of each kind of attachable" do
+  include ContentSpecHelpers
+
+  let(:proposal) { create(:project_proposal) }
+
+  def leading_bytes(attachable, blob = nil)
+    proposal.send(:upload_leading_bytes, attachable, blob)
+  end
+
+  def in_tmpdir
+    Dir.mktmpdir { |dir| yield Pathname.new(dir) }
+  end
+
+  it "reads an uploaded file and stops at the sniff limit" do
+    upload = content_named_upload("big.txt", content: "a" * (SniffedUploadValidation::SNIFF_BYTES + 10))
+    expect(leading_bytes(upload).bytesize).to eq(SniffedUploadValidation::SNIFF_BYTES)
+    expect(leading_bytes(content_named_upload("a.txt", content: "hello"))).to eq("hello")
+  end
+
+  it "reads the io of a hash attachable" do
+    expect(leading_bytes({ io: StringIO.new("hello") })).to eq("hello")
+  end
+
+  it "reads an open File" do
+    in_tmpdir do |dir|
+      path = dir.join("note.txt")
+      path.write("file body")
+      File.open(path) { |file| expect(leading_bytes(file)).to eq("file body") }
+    end
+  end
+
+  it "reads a Pathname and closes it again" do
+    in_tmpdir do |dir|
+      path = dir.join("note.txt")
+      path.write("path body")
+      expect(leading_bytes(path)).to eq("path body")
+    end
+  end
+
+  it "treats a missing path as unreadable" do
+    in_tmpdir { |dir| expect(leading_bytes(dir.join("missing.txt"))).to be_nil }
+  end
+
+  it "treats a closed stream as unreadable" do
+    io = StringIO.new("gone")
+    io.close
+    expect(leading_bytes({ io: io })).to be_nil
+  end
+
+  it "reads the stored object of a persisted blob given as the attachable" do
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("stored"), filename: "s.txt", identify: false)
+    expect(leading_bytes(blob, blob)).to eq("stored")
+  end
+
+  it "has nothing to read for an unsaved blob, no blob or an unknown attachable" do
+    expect(leading_bytes(ActiveStorage::Blob.new, ActiveStorage::Blob.new)).to be_nil
+    expect(leading_bytes(Object.new, nil)).to be_nil
+    expect(leading_bytes("a signed id", nil)).to be_nil
+  end
+end
