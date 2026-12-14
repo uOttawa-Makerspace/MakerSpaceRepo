@@ -29,7 +29,7 @@ class StaffDashboardController < StaffAreaController
         cc_balances = User.cc_balances(signed_in_user_ids)
 
         render json: {
-          space: @space.as_json,
+          space: @space.as_json(only: %i[id name]),
           space_users:
             users_with_certs
               .map do |u|

@@ -68,7 +68,7 @@ RSpec.describe "Staff dashboard JSON",
 
     body = response.parsed_body
     expect(body.keys).to match_array(%w[space space_users space_list])
-    expect(body["space"]).to include("id" => space.id, "name" => space.name)
+    expect(body["space"]).to eq("id" => space.id, "name" => space.name)
     expect(body["space_list"]).to include([space.name, space.id], [other_space.name, other_space.id])
     expect(body["space_list"].all? { |name, id| name.is_a?(String) && id.is_a?(Integer) }).to be(true)
     entry = body["space_users"].sole
