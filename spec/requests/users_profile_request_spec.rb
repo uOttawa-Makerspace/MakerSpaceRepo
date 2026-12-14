@@ -232,7 +232,7 @@ RSpec.describe "Users profile (HTTP contract)",
       login!(staff)
       get user_path(user.username), as: :json
       expect(json["user"]).to include("id" => user.id, "username" => user.username)
-      expect(json["user"]["rfid"]).to include("id" => card.id, "card_number" => card.card_number)
+      expect(json["user"]["rfid"]).to eq("card_number" => card.card_number)
       expect(json["programs"]).to eq([Program::TEAMS])
       expect(json["certifications"].map { |c| c["id"] }).to eq([cert.id])
       expect(json["certifications"].first).to include("training")
@@ -367,7 +367,7 @@ RSpec.describe "Users profile (HTTP contract)",
         expect(response.body).to include(CGI.escapeHTML(gone.name))
         get user_path(gone.username), as: :json
         expect(response).to have_http_status(:ok)
-        expect(json["user"]).to include("id" => gone.id, "username" => gone.username, "deleted" => true)
+        expect(json["user"]).to include("id" => gone.id, "username" => gone.username)
       end
     end
 

@@ -391,7 +391,7 @@ class UsersController < SessionsController
     return head(:unauthorized) unless @repo_user.profile_json_visible_to?(@user)
 
     render json: {
-             user: @repo_user.as_json(include: :rfid),
+             user: @repo_user.staff_app_profile_json,
              programs: @programs.as_json,
              certifications: @certifications.as_json(include: :training, except: :share_token)
            }
