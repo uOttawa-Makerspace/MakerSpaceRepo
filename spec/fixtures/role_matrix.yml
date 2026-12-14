@@ -356,8 +356,8 @@
 "order_items#revoke_order_item_modal": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
 "order_items#update": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "orders#create": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
-"orders#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "orders#index": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
+"orders/cancellations#create": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "printer_issues#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "printer_issues#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: body_gated, admin: body_gated }
 "printer_issues#edit": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
