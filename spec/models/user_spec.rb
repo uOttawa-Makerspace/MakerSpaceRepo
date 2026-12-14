@@ -1527,4 +1527,53 @@ RSpec.describe User, type: :model do
       expect(user.highest_badge(training)).to be_nil
     end
   end
+
+  describe "#staff_app_session_json" do
+    it "holds the id, username and role, and nothing else" do
+      user = create(:user, :regular_user)
+
+      expect(user.staff_app_session_json).to eq("id" => user.id, "username" => user.username, "role" => user.role)
+    end
+
+    it "leaves out the password, access token, wallet, student number and the year bookkeeping" do
+      user = create(:user, :student, access_token: "secret-token", student_id: "300123456")
+
+      expect(user.staff_app_session_json.keys).to eq(%w[id username role])
+    end
+  end
+
+  describe "#staff_app_profile_json" do
+    let(:keys) { %w[id username name email faculty program year_of_study identity role] }
+
+    it "holds the profile fields with the year of study as it stands today, and no rfid without a card" do
+      travel_to(Time.zone.local(2024, 9, 5)) do
+        @user = create(:user, :student, identity: "undergrad", year_of_study: "2",
+                                        created_at: Time.zone.local(2024, 3, 10, 12))
+      end
+
+      travel_to(Time.zone.local(2026, 3, 1, 12)) do
+        expect(@user.staff_app_profile_json).to eq(
+          "id" => @user.id, "username" => @user.username, "name" => @user.name, "email" => @user.email,
+          "faculty" => @user.faculty, "program" => @user.program, "year_of_study" => "4",
+          "identity" => "undergrad", "role" => @user.role
+        )
+      end
+    end
+
+    it "adds only the card number of a linked card" do
+      user = create(:user, :regular_user)
+      Rfid.create!(card_number: "abc123", user: user)
+
+      json = user.reload.staff_app_profile_json
+
+      expect(json.keys).to match_array(keys + ["rfid"])
+      expect(json["rfid"]).to eq("card_number" => "abc123")
+    end
+
+    it "leaves out the password, access token, wallet and student number" do
+      user = create(:user, :student, access_token: "secret-token", student_id: "300123456")
+
+      expect(user.staff_app_profile_json.keys).to match_array(keys)
+    end
+  end
 end
