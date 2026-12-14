@@ -83,6 +83,19 @@ RSpec.describe WalkInSafetySheet, type: :model do
       expect(sheet.reload.supervisor_names).to eq(names)
     end
 
+    it "keeps supervisors given to a new sheet instead of copying the space managers" do
+      sheet = build_sheet(:is_adult, is_minor: false, supervisor_names: "Given Name", supervisor_contacts: "given@example.test")
+      sheet.save!
+      expect(sheet.reload.supervisor_information).to eq([["Given Name", "given@example.test"]])
+    end
+
+    it "copies no supervisors for a sheet loaded from the database" do
+      sheet = build_sheet(:is_adult, is_minor: false)
+      sheet.save!
+      WalkInSafetySheet.where(id: sheet.id).update_all(supervisor_names: nil, supervisor_contacts: nil)
+      expect(WalkInSafetySheet.find(sheet.id).supervisor_information).to eq([])
+    end
+
     it "falls back to the Brunsfield Centre space when none is given" do
       brunsfield = Space.find_by(name: "Brunsfield Centre") || create(:space, name: "Brunsfield Centre")
       expect(WalkInSafetySheet.new.space).to eq(brunsfield)
