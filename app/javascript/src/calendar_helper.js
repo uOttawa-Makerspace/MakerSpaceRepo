@@ -118,38 +118,32 @@ function setFormScope(scope) {
 }
 
 // -------------------
-// Helper to toggle between Event Mode and Unavailability Mode
+// Helper to toggle between Event Mode and Unavailability Mode: the field names,
+// and the create address unless a record is being edited
 // -------------------
+const FORM_MODES = {
+  unavailability: {
+    scope: "staff_unavailability",
+    recordPath: "/unavailabilities",
+    createPath: "/staff/unavailabilities",
+  },
+  event: {
+    scope: "event",
+    recordPath: "/events/",
+    createPath: "/admin/events",
+  },
+};
+
 function toggleFormMode(type) {
-  const form = document.querySelector("#eventModal form");
-  const trainingFields = document.getElementById("training-fields");
-
-  // Reset visibility
-  trainingFields.style.display = "none";
-
-  if (type === "unavailability") {
-    // UNAVAILABILITY MODE
-    const methodInput = form?.querySelector('input[name="_method"]');
-    if (!form.action.includes("/unavailabilities") && !methodInput) {
-      form.action = "/staff/unavailabilities";
-    }
-
-    // Change Input Scoping
-    setFormScope("staff_unavailability");
-  } else {
-    // EVENT MODE
-    const methodInput = form?.querySelector('input[name="_method"]');
-    if (!form.action.includes("/events/") && !methodInput) {
-      form.action = "/admin/events";
-    }
-
-    // Change Input Scoping
-    setFormScope("event");
-
-    if (type === "training") {
-      trainingFields.style.display = "block";
-    }
+  const form = eventForm();
+  const mode = FORM_MODES[type === "unavailability" ? type : "event"];
+  const editing = form.querySelector('input[name="_method"]');
+  if (!editing && !form.action.includes(mode.recordPath)) {
+    form.action = mode.createPath;
   }
+  setFormScope(mode.scope);
+  byId("training-fields").style.display =
+    type === "training" ? "block" : "none";
 }
 
 // -------------------
