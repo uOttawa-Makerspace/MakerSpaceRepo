@@ -330,8 +330,8 @@ jobs:
           yarn lint:js
           yarn typecheck:js
 
-      - name: Run JavaScript unit tests
-        run: yarn test:js
+      - name: Run JavaScript unit tests with coverage thresholds
+        run: yarn test:js:coverage
 
   # ERB lint needs Ruby and the bundle but nothing else. It is its own job rather than a step of
   # js so it runs in parallel with the Node checks instead of after them, and so js stays free of Ruby.

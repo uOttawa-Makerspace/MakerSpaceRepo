@@ -140,6 +140,10 @@ Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs f
 
 `scripts/security_audit.sh` runs the same security checks as CI (Brakeman, bundle-audit, ruby-audit) and lists outdated gems; run it inside the devcontainer before opening a pull request.
 
+### JavaScript coverage
+
+`yarn test:js:coverage` runs the Vitest unit tests under `spec/javascript` with Istanbul coverage of `app/javascript` and fails when lines, branches, functions or statements fall below the thresholds in `vitest.config.ts`. The `js` CI job runs it. The report (text summary, JSON summary, HTML) is written to `coverage/js`, which is git-ignored. Code reached only by the browser system specs is not counted. Raise the thresholds when coverage rises.
+
 ### Mutation testing
 
 Mutation testing measures whether the specs pin behaviour. The tool changes the code one small step at a time (drops a call, flips a condition, swaps a value) and runs the specs against each change, called a mutant. A mutant the specs catch is killed. A mutant that survives means the code can change in that way and every spec still passes: either a spec is missing, or the changed code was redundant. The score is killed mutants over all mutants. Both tools are local only and are not CI checks.

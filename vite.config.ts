@@ -1,12 +1,11 @@
 import { defineConfig } from "vite";
 import RubyPlugin from "vite-plugin-ruby";
-import { coveragePlugins } from "./config/js_coverage";
 
-export default defineConfig(async ({ mode }) => ({
+export default defineConfig({
   build: {
     sourcemap: false,
   },
-  plugins: [RubyPlugin(), ...(await coveragePlugins(mode))],
+  plugins: [RubyPlugin()],
   css: {
     preprocessorOptions: {
       scss: {
@@ -41,4 +40,4 @@ export default defineConfig(async ({ mode }) => ({
       "@fullcalendar/rrule",
     ],
   },
-}));
+});
