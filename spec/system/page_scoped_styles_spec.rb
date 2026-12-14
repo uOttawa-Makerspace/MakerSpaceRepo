@@ -41,6 +41,14 @@ RSpec.describe "Page-scoped styles", type: :system, skip_bullet: true do
       expect(page).to have_css("footer")
       expect(footer_display_in_print).to eq("none")
     end
+
+    it "leaves the footer out of a printed key request" do
+      key_request = create(:key_request, :status_approved, :all_questions_answered,
+                           user: admin, supervisor: admin, space: create(:space))
+      log_in_as(admin, to: key_request_path(key_request))
+      expect(page).to have_css("footer")
+      expect(footer_display_in_print).to eq("none")
+    end
   end
 
   describe "the active tab" do

@@ -38,3 +38,10 @@
     }
   }
 }
+
+// The printed key request page, picked by the layout's body classes.
+@media print {
+  body.key_requests_show footer {
+    display: none;
+  }
+}
