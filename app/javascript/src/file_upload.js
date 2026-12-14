@@ -247,22 +247,23 @@ function setupDropZone(dropZone, fileInput, previewContainer) {
 //
 // BOOTSTRAP
 //
-// Fallback to name if data-file-upload-prefix is missing
+// Fallback to name if data-file-upload-prefix is missing; an empty result
+// means there is no prefix
 function fieldPrefix(target) {
-  return (
-    target.dataset.fileUploadPrefix ||
-    (target.name ? target.name.replace(/\[\]$/, "") : null)
-  );
+  return target.dataset.fileUploadPrefix || target.name.replace(/\[\]$/, "");
 }
+
+// Default suffix for nested attributes, by the first match in the prefix
+const DEFAULT_SUFFIXES = [
+  ["photos_attributes", "image"],
+  ["repo_files_attributes", "file"],
+];
 
 // Infer default suffix for nested attributes if not specified
 function applyDefaultSuffix(target, prefix) {
   if (target.dataset.fileUploadSuffix) return;
-  if (prefix.includes("photos_attributes")) {
-    target.dataset.fileUploadSuffix = "image";
-  } else if (prefix.includes("repo_files_attributes")) {
-    target.dataset.fileUploadSuffix = "file";
-  }
+  const match = DEFAULT_SUFFIXES.find(([nested]) => prefix.includes(nested));
+  if (match) target.dataset.fileUploadSuffix = match[1];
 }
 
 // Pre-existing items: hook up delete buttons
