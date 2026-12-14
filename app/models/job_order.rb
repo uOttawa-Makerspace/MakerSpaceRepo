@@ -454,7 +454,7 @@ class JobOrder < ApplicationRecord
     case state
     when :found then TransitionResult.done(url)
     when :error then TransitionResult.done(nil)
-    end
+    end # no draft found: nil, so the locked path decides
   end
 
   # mismatch, legacy draft, or no (live) draft: re-decide everything under the row lock
