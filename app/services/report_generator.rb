@@ -964,17 +964,13 @@ class ReportGenerator
           ts.join(t).on(t[:id].eq(ts[:training_id])).join_sources
         ) # training type
         # NOTE LEFT JOIN because some sessions aren't showing up otherwise
-        # .joins(ts.join(tsu).on(ts[:id].eq(tsu[:training_session_id])).join_sources)
         .joins(
           "LEFT JOIN training_sessions_users ON training_sessions_users.training_session_id=training_sessions.id"
         )
-        # .joins(ts.join(u).on(u[:id].eq(tsu[:user_id])).join_sources) # get users
         .joins("LEFT JOIN users ON users.id=training_sessions_users.user_id")
         .joins(
           ts.join(uu).on(uu[:id].eq(ts[:user_id])).join_sources
         ) # join trainers
-        # .joins('LEFT JOIN users trainers on trainers.id=training_sessions.user_id')
-        # .joins(ts.join(s).on(s[:id].eq(ts[:space_id])).join_sources)
         .joins(
           "LEFT JOIN spaces ON spaces.id=training_sessions.space_id"
         ) # some don't have space id?
