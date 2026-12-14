@@ -641,25 +641,17 @@ trix-toolbar .trix-button-group--file-tools {
     }
   }
 
-  .dataTables_wrapper {
-    color: var(--bs-body-color);
-    .dataTables_length,
-    .dataTables_filter,
-    .dataTables_info,
-    .dataTables_paginate {
+  // DataTables 2 class names. Its search box and page length list are Bootstrap
+  // form controls, and its tables are Bootstrap tables, which the dark theme
+  // already colours, so only the muted labels and the header border are set.
+  .dt-container {
+    .dt-length,
+    .dt-search,
+    .dt-info {
       color: var(--bs-secondary-color);
     }
-    .dataTables_filter input,
-    .dataTables_length select {
-      background-color: var(--bs-body-bg);
-      color: var(--bs-body-color);
-      border-color: var(--bs-border-color);
-    }
-    table.dataTable {
-      border-color: var(--bs-border-color);
-      thead th {
-        border-bottom-color: var(--bs-border-color);
-      }
+    table.dataTable thead th {
+      border-bottom-color: var(--bs-border-color);
     }
   }
 
