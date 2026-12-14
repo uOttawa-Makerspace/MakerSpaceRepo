@@ -572,6 +572,30 @@ describe("existing booking", () => {
     expect(cal.refetched).toBe(1);
   });
 
+  // The blocking checkbox is only rendered for admins.
+  it("loads and patches a booking on a page without the blocking checkbox", async () => {
+    const page = PAGE.replace('<input type="checkbox" id="book-blocking">', "");
+    const cal = await boot(undefined, page);
+    stubFetch(() => reply(JSON.stringify(booking())));
+    click(cal);
+    await flush();
+
+    expect($("book-blocking")).toBeNull();
+    expect($("book-name").value).toBe("Standup");
+    expect($("bookModal").classList.contains("show")).toBe(true);
+
+    pickDates("2026-11-02T10:00", "2026-11-02T12:00");
+    requests.length = 0;
+    stubFetch(() => reply("{}"));
+    $("bookUpdate").click();
+    await flush();
+
+    expect(JSON.parse(requests[0].body).sub_space_booking).toMatchObject({
+      name: "Standup",
+      blocking: false,
+    });
+  });
+
   it("does not patch when the dates are invalid", async () => {
     const cal = await boot();
     stubFetch(() => reply(JSON.stringify(booking())));
