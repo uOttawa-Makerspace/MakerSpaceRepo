@@ -2,17 +2,19 @@ import "@rails/actiontext";
 import * as ActiveStorage from "@rails/activestorage";
 ActiveStorage.start();
 
+// Why a file pasted into the trix editor is refused, or null when it is taken
+function pastedFileRefusal(file) {
+  if (!file.type.startsWith("image/")) return "Only images can be attached";
+  if (file.size > 5 * 1024 * 1024) return "Image must be under 5MB";
+  return null;
+}
+
 // For when images get pasted into the trix editor
 document.addEventListener("trix-file-accept", (e) => {
-  if (!e.file.type.startsWith("image/")) {
-    e.preventDefault();
-    alert("Only images can be attached");
-    return;
-  }
-  if (e.file.size > 5 * 1024 * 1024) {
-    e.preventDefault();
-    alert("Image must be under 5MB");
-  }
+  const refusal = pastedFileRefusal(e.file);
+  if (!refusal) return;
+  e.preventDefault();
+  alert(refusal);
 });
 
 document.addEventListener("trix-attachment-add", (e) => {
@@ -23,32 +25,32 @@ document.addEventListener("trix-attachment-add", (e) => {
 });
 
 // Direct Upload Event Handlers with Bootstrap Progress Bars
+
+// Video fields some upload forms show; hidden once an upload begins
+const VIDEO_FIELDS = ["video", "video-label", "video-2", "video-label-2"];
+
+// The submit buttons of the form holding the upload's input, if any
+function submitButtons(target) {
+  const form = target.closest("form");
+  if (!form) return [];
+  return form.querySelectorAll("input[type=submit], button[type=submit]");
+}
+
 addEventListener("direct-upload:initialize", (event) => {
   const { target, detail } = event;
   const { id, file } = detail;
 
-  // Optional video elements cleanup if they exist
-  const video = document.getElementById("video");
-  const videoLabel = document.getElementById("video-label");
-  const video2 = document.getElementById("video-2");
-  const videoLabel2 = document.getElementById("video-label-2");
-  if (video) video.classList.add("d-none");
-  if (videoLabel) videoLabel.classList.add("d-none");
-  if (video2) video2.classList.add("d-none");
-  if (videoLabel2) videoLabel2.classList.add("d-none");
+  VIDEO_FIELDS.forEach((fieldId) =>
+    document.getElementById(fieldId)?.classList.add("d-none"),
+  );
 
   // Disable form submit buttons while uploading
-  const form = target.closest("form");
-  if (form) {
-    form
-      .querySelectorAll("input[type=submit], button[type=submit]")
-      .forEach((btn) => {
-        btn.disabled = true;
-        btn.dataset.originalText = btn.innerHTML || btn.value;
-        btn.innerHTML =
-          '<i class="fa fa-spinner fa-spin me-1"></i> Uploading package to storage...';
-      });
-  }
+  submitButtons(target).forEach((btn) => {
+    btn.disabled = true;
+    btn.dataset.originalText = btn.innerHTML || btn.value;
+    btn.innerHTML =
+      '<i class="fa fa-spinner fa-spin me-1"></i> Uploading package to storage...';
+  });
 
   // Insert Bootstrap progress bar directly below the input
   target.insertAdjacentHTML(
@@ -91,15 +93,10 @@ addEventListener("direct-upload:error", (event) => {
     element.classList.add("border-danger");
     element.innerHTML = `<div class="text-danger small"><i class="fa fa-exclamation-triangle"></i> Direct upload failed: ${error}</div>`;
   }
-  const form = event.target.closest("form");
-  if (form) {
-    form
-      .querySelectorAll("input[type=submit], button[type=submit]")
-      .forEach((btn) => {
-        btn.disabled = false;
-        if (btn.dataset.originalText) btn.innerHTML = btn.dataset.originalText;
-      });
-  }
+  submitButtons(event.target).forEach((btn) => {
+    btn.disabled = false;
+    if (btn.dataset.originalText) btn.innerHTML = btn.dataset.originalText;
+  });
 });
 
 addEventListener("direct-upload:end", (event) => {
@@ -114,13 +111,8 @@ addEventListener("direct-upload:end", (event) => {
   }
   if (percentElement) percentElement.textContent = "Uploaded! Saving...";
 
-  const form = event.target.closest("form");
-  if (form) {
-    form
-      .querySelectorAll("input[type=submit], button[type=submit]")
-      .forEach((btn) => {
-        btn.innerHTML =
-          '<i class="fa fa-spinner fa-spin me-1"></i> Saving module...';
-      });
-  }
+  submitButtons(event.target).forEach((btn) => {
+    btn.innerHTML =
+      '<i class="fa fa-spinner fa-spin me-1"></i> Saving module...';
+  });
 });
