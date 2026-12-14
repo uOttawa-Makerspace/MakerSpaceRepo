@@ -40,15 +40,21 @@ function profileLink(className, text, username) {
   return link;
 }
 
+// The name a picked or offered user is shown by: their username when they have
+// no name.
+function shownName(item) {
+  return item.name || item.id;
+}
+
 function userSearchItem(item) {
-  return profileLink("ts-item", item.name || item.id, item.id);
+  return profileLink("ts-item", shownName(item), item.id);
 }
 
 function userSearchOption(item) {
   const div = document.createElement("div");
   div.className = "ts-option";
   const strong = document.createElement("strong");
-  strong.innerText = item.name || item.id;
+  strong.innerText = shownName(item);
   div.append(strong, profileLink("ms-2", `@${item.id}`, item.id));
   return div;
 }
