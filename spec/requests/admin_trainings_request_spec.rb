@@ -391,6 +391,23 @@ RSpec.describe "Admin training area",
           get admin_training_sessions_path(status: "not_completed")
           expect(listed_ids).to eq([session_record.id])
         end
+
+        it "filters by course name" do
+          course = CourseName.create!(name: "Pinned course")
+          other = create(:training_session, user: create(:user, :staff))
+          other.update_columns(course_name_id: course.id)
+          get admin_training_sessions_path(course_names: course.id)
+          expect(listed_ids).to eq([other.id])
+        end
+
+        it "filters by a picked start and end date, and needs both" do
+          old = create(:training_session, user: trainer)
+          old.update_columns(created_at: 10.days.ago)
+          get admin_training_sessions_path(start_date: 12.days.ago.to_date.to_s, end_date: 8.days.ago.to_date.to_s)
+          expect(listed_ids).to eq([old.id])
+          get admin_training_sessions_path(start_date: 12.days.ago.to_date.to_s)
+          expect(listed_ids).to match_array([old.id, session_record.id])
+        end
       end
 
       describe "PATCH update", mutant_expression: "Admin::TrainingSessionsController#update" do
