@@ -688,18 +688,18 @@ class ReportGenerator
     sheet.add_row # spacing
 
     title(sheet, "Categories")
-    name_count_rows(sheet, repositories, :categories)
+    tally_rows_by_name(sheet, repositories, :categories)
     sheet.add_row
 
     title(sheet, "Equipment usage")
-    name_count_rows(sheet, repositories, :equipments)
+    tally_rows_by_name(sheet, repositories, :equipments)
     sheet.add_row
 
     title(sheet, "Licenses")
-    group_count_rows(sheet, repositories, :license)
+    tally_rows_by_column(sheet, repositories, :license)
     sheet.add_row
     title(sheet, "Share types")
-    group_count_rows(sheet, repositories, :share_type)
+    tally_rows_by_column(sheet, repositories, :share_type)
   end
   private_class_method :new_projects_statistics
 
@@ -724,20 +724,20 @@ class ReportGenerator
   private_class_method :new_projects_listing
 
   # One row per distinct name of the repositories' categories or equipment, then the total
-  def self.name_count_rows(sheet, repositories, association)
+  def self.tally_rows_by_name(sheet, repositories, association)
     counts = repositories.flat_map { |repository| repository.public_send(association).map(&:name) }.tally
     push_hash(sheet, counts)
     sheet.add_row ["Total", counts.values.sum]
   end
-  private_class_method :name_count_rows
+  private_class_method :tally_rows_by_name
 
   # One row per value of the column, with how many repositories have it, then the total
-  def self.group_count_rows(sheet, repositories, column)
+  def self.tally_rows_by_column(sheet, repositories, column)
     counts = repositories.group(column).count
     push_hash(sheet, counts)
     sheet.add_row ["Total", counts.values.sum]
   end
-  private_class_method :group_count_rows
+  private_class_method :tally_rows_by_column
 
   # The type, location, date and instructor lines of a single session
   # workbook. A missing training, space or instructor shows Unknown.
