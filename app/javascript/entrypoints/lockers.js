@@ -139,15 +139,7 @@ function saveLockerSize() {
   const checkmark = cell?.querySelector(".fa-check, i");
   if (spinner) spinner.hidden = false;
 
-  const lockerId = this.dataset.lockerSizeFor;
-  const formData = new FormData();
-  formData.append(this.name, this.value);
-
-  requestJson(`/lockers/${lockerId}`, {
-    method: "PATCH",
-    headers: csrfHeaders({ Accept: "application/json" }),
-    body: formData,
-  })
+  saveField(this, `/lockers/${this.dataset.lockerSizeFor}`)
     .then(() => {
       if (checkmark) {
         checkmark.hidden = false;
@@ -156,11 +148,7 @@ function saveLockerSize() {
         }, 1500);
       }
     })
-    .catch((error) => {
-      reportFailure(error);
-      this.classList.add("is-invalid");
-      setTimeout(() => this.classList.remove("is-invalid"), 3000);
-    })
+    .catch((error) => showSaveFailure(this, error))
     .finally(() => {
       if (spinner) spinner.hidden = true;
       if (this.tomselect && inlineEditToggle()?.checked) {
@@ -177,25 +165,35 @@ function saveInlineEdit() {
   // Direct to locker_rentals if editing an assigned rental's staff notes, else to lockers
   const url = rentalId ? `/locker_rentals/${rentalId}` : `/lockers/${lockerId}`;
 
-  const formData = new FormData();
-  formData.append(this.name, this.value);
-
-  requestJson(url, {
-    method: "PATCH",
-    headers: csrfHeaders({ Accept: "application/json" }),
-    body: formData,
-  })
+  saveField(this, url)
     .then(() => {
-      this.classList.add("is-valid");
+      flashClass(this, "is-valid", 1500);
       refreshSearchText(this);
       refreshTooltip(this);
-      setTimeout(() => this.classList.remove("is-valid"), 1500);
     })
-    .catch((error) => {
-      reportFailure(error);
-      this.classList.add("is-invalid");
-      setTimeout(() => this.classList.remove("is-invalid"), 3000);
-    });
+    .catch((error) => showSaveFailure(this, error));
+}
+
+// Sends the field's name and value to the url as a PATCH.
+function saveField(field, url) {
+  const body = new FormData();
+  body.append(field.name, field.value);
+  return requestJson(url, {
+    method: "PATCH",
+    headers: csrfHeaders({ Accept: "application/json" }),
+    body,
+  });
+}
+
+// Tells the user why the save failed and marks the field invalid for a while.
+function showSaveFailure(field, error) {
+  reportFailure(error);
+  flashClass(field, "is-invalid", 3000);
+}
+
+function flashClass(element, className, milliseconds) {
+  element.classList.add(className);
+  setTimeout(() => element.classList.remove(className), milliseconds);
 }
 
 // Update the cell's data-search attribute so table searching works with the new text immediately
