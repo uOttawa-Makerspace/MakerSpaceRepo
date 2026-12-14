@@ -332,6 +332,17 @@ describe("user search preset", () => {
     expect(option.querySelector("strong").children).toHaveLength(0);
   });
 
+  it("names a picked user without a name by their username", () => {
+    const { render } = tomSelectPreset(
+      "user-search",
+      document.createElement("select"),
+    );
+    const item = render.item({ id: "ann", name: "" }, (text) => text);
+    expect(item.outerHTML).toBe(
+      '<a class="ts-item" href="/ann" target="_blank">ann</a>',
+    );
+  });
+
   it("removes picked users with a button when several can be picked", async () => {
     const users = await picker(answer({ users: [] }), "multiple");
     expect(Object.keys(users.tomselect.plugins.loaded)).toEqual([
@@ -412,6 +423,15 @@ describe.each([
     preset().load.call({ clearOptions() {} }, "a&b c", callback);
     await vi.waitFor(() => expect(callback).toHaveBeenCalledWith([]));
     expect(fetchMock.mock.calls[0][0]).toBe(`${path}?search=a%26b+c`);
+  });
+
+  it(`${name === "user-search" ? "drops" : "keeps"} the last results before showing new ones`, async () => {
+    vi.stubGlobal("fetch", answer({ users: [] }));
+    const callback = vi.fn();
+    const clearOptions = vi.fn();
+    preset().load.call({ clearOptions }, "ann", callback);
+    await vi.waitFor(() => expect(callback).toHaveBeenCalledWith([]));
+    expect(clearOptions).toHaveBeenCalledTimes(name === "user-search" ? 1 : 0);
   });
 
   it.each([
