@@ -104,8 +104,7 @@ export default class extends TypedController {
 
     this.labelTarget.textContent = "Add Unavailability";
     this.saveButtonTarget.value = "Save";
-    this.modalButtonsTarget.appendChild(this.saveButtonTarget);
-    showIf(this.updateDropdownTarget, false);
+    this.placeSaveButton(false);
 
     this.modal.show();
   }
@@ -181,11 +180,10 @@ export default class extends TypedController {
 
   // A repeating entry saves through the "update this / all" menu.
   placeSaveButton(repeats) {
-    if (repeats) {
-      this.updateDropdownItemsTarget.appendChild(this.saveButtonTarget);
-    } else {
-      this.modalButtonsTarget.appendChild(this.saveButtonTarget);
-    }
+    const place = repeats
+      ? this.updateDropdownItemsTarget
+      : this.modalButtonsTarget;
+    place.appendChild(this.saveButtonTarget);
     showIf(this.updateDropdownTarget, repeats);
   }
 
