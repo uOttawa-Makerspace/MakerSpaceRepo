@@ -125,11 +125,10 @@ class JobOrdersController < SessionsController
     @token = params[:token]
     @job_order = JobOrder.from_approval_token(@token)
     if @job_order
-      @status = update_status(
+      @status = change_status(
         params[:approved],
         %i[user_approval sent_reminder],
         USER_DECISION_STATUSES,
-        nil,
         actor: @job_order.user,
         approval_token: @token
       )
@@ -142,7 +141,7 @@ class JobOrdersController < SessionsController
   end
 
   def user_approval
-    if update_status(params[:approved], %i[user_approval sent_reminder], USER_DECISION_STATUSES, nil)
+    if change_status(params[:approved], %i[user_approval sent_reminder], USER_DECISION_STATUSES)
       notify_user_decision
     end
 
@@ -188,7 +187,7 @@ class JobOrdersController < SessionsController
   end
 
   def processed
-    if update_status(params[:completed], :being_processed, { "true" => :completed }, nil)
+    if change_status(params[:completed], :being_processed, { "true" => :completed })
       # Skip payment if the order is $0 (through the same transition rule as any other payment)
       if @job_order.total_price.zero?
         paid = @job_order.transition!(from: JobStatus.completed, to: JobStatus.paid, actor: @user)
@@ -214,7 +213,7 @@ class JobOrdersController < SessionsController
   # Marking an order paid tells the customer it is ready for pickup. Only the transition that actually moves the
   # order from Completed to Paid sends it, so a second click, or the zero-total path in #processed, sends nothing more.
   def paid
-    if update_status(params[:paid], :completed, { "true" => :paid }, nil)
+    if change_status(params[:paid], :completed, { "true" => :paid })
       JobOrderMailer.payment_succeeded(@job_order.id).deliver_now
     end
 
@@ -652,14 +651,17 @@ class JobOrdersController < SessionsController
   # The statuses are given as JobStatus keys: `from_keys` one or several, `to_keys` the status asked for by each
   # value of the param ("true", and "false" where declining is a choice). A param with no entry asks for nothing.
   # They are resolved only when the request asks for them: a missing row of a status this request does not use
-  # never matters. Redirects to `redirect_link`; with nil it returns whether the transition was made.
-  def update_status(param, from_keys, to_keys, redirect_link = job_order_path(@job_order.id), actor: @user,
-                    approval_token: nil)
+  # never matters. Returns whether the transition was made.
+  def change_status(param, from_keys, to_keys, actor: @user, approval_token: nil)
     result = requested_transition(param, from_keys, to_keys, actor: actor, approval_token: approval_token)
     report_status_result(result, rendered: approval_token.present?)
-    return result.ok? if redirect_link.nil?
+    result.ok?
+  end
 
-    redirect_to redirect_link
+  # A staff row action: the status change, then back to the order page.
+  def update_status(param, from_keys, to_keys)
+    change_status(param, from_keys, to_keys)
+    redirect_to job_order_path(@job_order.id)
   end
 
   def requested_transition(param, from_keys, to_keys, actor:, approval_token:)
