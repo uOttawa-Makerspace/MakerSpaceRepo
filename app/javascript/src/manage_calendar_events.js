@@ -108,22 +108,28 @@ onPageLoad("#eventModal", () => {
     refreshTomSelect();
   }
 
-  function handleDateIfAllDay() {
+  function snapToAllDay() {
     const startDate = startOfDay(wallOfField(startTimeField.value));
 
     startTimeField.value = fieldValue(startDate);
     endTimeField.value = fieldValue(startDate + DAY_MS);
     endTimeField.disabled = true;
 
-    if (frequency.value === "WEEKLY") tickWeekdayOf(startDate, true);
+    if (frequency.value === "WEEKLY") {
+      clearWeekdays();
+      tickWeekday(startDate);
+    }
   }
 
-  // Only the box of the weekday of a wall time ticked; none when `tick` is false.
-  function tickWeekdayOf(wallMs, tick) {
-    const dayIndex = new Date(wallMs).getUTCDay();
-    dayCheckboxes.forEach((checkbox, index) => {
-      checkbox.checked = tick && index === dayIndex;
+  function clearWeekdays() {
+    dayCheckboxes.forEach((checkbox) => {
+      checkbox.checked = false;
     });
+  }
+
+  // Ticks the box of the weekday of a wall time.
+  function tickWeekday(wallMs) {
+    dayCheckboxes[new Date(wallMs).getUTCDay()].checked = true;
   }
 
   // The UTC stamp of the instant of a Toronto wall time, as the server takes it.
@@ -283,7 +289,7 @@ onPageLoad("#eventModal", () => {
   // ---------------------------------------
   allDayCheckbox.addEventListener("change", () => {
     if (allDayCheckbox.checked) {
-      handleDateIfAllDay();
+      snapToAllDay();
     } else {
       endTimeField.disabled = false;
       const start = wallToInstant(wallOfField(startTimeField.value));
@@ -295,7 +301,7 @@ onPageLoad("#eventModal", () => {
   // Auto-set end time when start time changes
   startTimeField.addEventListener("change", () => {
     if (allDayCheckbox.checked) {
-      handleDateIfAllDay();
+      snapToAllDay();
     }
     validateTimeRange();
     refreshTomSelect();
@@ -315,7 +321,8 @@ onPageLoad("#eventModal", () => {
     dayFreqError.classList.add("d-none");
 
     // Only the start's weekday ticked for weekly, no day otherwise
-    tickWeekdayOf(wallOfField(startTimeField.value), freq === "WEEKLY");
+    clearWeekdays();
+    if (freq === "WEEKLY") tickWeekday(wallOfField(startTimeField.value));
     buildRule(); // ranks the staff for the new repeat
   });
 
