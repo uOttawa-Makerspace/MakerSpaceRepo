@@ -3,9 +3,10 @@
 require "rails_helper"
 
 # The page asks for smooth scrolling (Bootstrap's `scroll-behavior: smooth`), so
-# a scroll the page or chromedriver makes is animated. accept_confirm_click
-# (spec/support/confirm_click_helpers.rb) scrolls its button into view instantly
-# first, so chromedriver's press cannot land while the page is still moving.
+# a scroll the page or chromedriver makes is animated. click_in_view and
+# accept_confirm_click (spec/support/confirm_click_helpers.rb) focus their
+# button and scroll it into view instantly first, so the press cannot land
+# while the page is still moving.
 RSpec.describe "Test browser scrolling", type: :system do
   def scroll_result(behaviour)
     page.evaluate_script(<<~JS)
@@ -35,5 +36,20 @@ RSpec.describe "Test browser scrolling", type: :system do
     _css, target, reached = scroll_result(', behavior: "instant"')
     expect(target).to be > 0
     expect(reached).to eq(target)
+  end
+
+  # Headless Chrome scrolls the page back to its focused element on the first
+  # mouse input after a page load. The project proposal form autofocuses its
+  # first field, so a press on its add-file button far below would land while
+  # the page scrolls back up, unless the button itself is focused first. The
+  # pointer move of a pointer action takes a quarter of a second, long enough
+  # for that scroll to carry the button away from under it every time.
+  it "keeps a button below an autofocused field under the pointer on the first mouse input" do
+    log_in_as(create(:user, :regular_user), to: new_project_proposal_path)
+    wait_for_app_js
+    button = find_button("new-file-input")
+    bring_into_view(button)
+    page.driver.browser.action.move_to(button.native).click.perform
+    expect(page).to have_css(".input-group:has(> #new-file-input) ~ .input-group > button.btn-danger", count: 1)
   end
 end
