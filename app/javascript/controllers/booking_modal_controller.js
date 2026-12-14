@@ -281,11 +281,16 @@ export default class extends AccessorController {
       `#${CSS.escape(`book-${code.toLowerCase()}`)}`,
     );
     if (!field) return this.toast.show("failedTitle", error);
+    this.markInvalid(field, message || error);
+  }
+
+  // The field's first error is shown under it; a field already marked keeps it.
+  markInvalid(field, text) {
     if (field.classList.contains("is-invalid")) return;
     const feedback = this.element.ownerDocument.createElement("div");
     feedback.className = "invalid-feedback";
     feedback.dataset.bookingModalTarget = "feedback";
-    feedback.innerText = message || error;
+    feedback.innerText = text;
     field.classList.add("is-invalid");
     field.after(feedback);
   }
