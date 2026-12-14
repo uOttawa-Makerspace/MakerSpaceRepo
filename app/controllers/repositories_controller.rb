@@ -90,19 +90,19 @@ class RepositoriesController < SessionsController
   def download_files
     # Verify authorization for private repositories
     if @repository.private? && !@check_passed
-      redirect_to password_entry_repository_path(denial_username(@repository), @repository.id), alert: "Password required" and return
+      return redirect_to password_entry_repository_path(denial_username(@repository), @repository.id), alert: "Password required"
     end
 
     if @repository.repo_files.empty?
       flash[:alert] = "This repository has no files to download."
-      redirect_to repository_path(@repository.user_username, @repository.slug) and return
+      return redirect_to repository_path(@repository.user_username, @repository.slug)
     end
 
     zip = Repository::ZipCache.new(@repository).fetch
     # If no files actually existed in S3, there is no zip to send
     if zip.empty?
       flash[:alert] = "None of the files for this repository could be found in storage."
-      redirect_to repository_path(@repository.user_username, @repository.slug) and return
+      return redirect_to repository_path(@repository.user_username, @repository.slug)
     end
 
     send_zip(zip)
