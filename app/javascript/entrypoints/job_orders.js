@@ -50,10 +50,14 @@ const CHECKBOX_FILTERS = [
   { name: "assigned_to_filter", column: 7, regex: false },
 ];
 
+const SEMESTER_START_MONTHS = [8, 4, 0]; // September, May, January: latest first, find() relies on it
+
 // Days since the start of the current semester: January 1, May 1 or September 1.
 function daysSinceMostRecentSemesterStart() {
   const today = new Date();
-  const startMonth = [8, 4, 0].find((month) => month <= today.getMonth());
+  const startMonth = SEMESTER_START_MONTHS.find(
+    (month) => month <= today.getMonth(),
+  );
   const start = new Date(today.getFullYear(), startMonth, 1);
   return Math.floor((today - start) / (1000 * 60 * 60 * 24));
 }
