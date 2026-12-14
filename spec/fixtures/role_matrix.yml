@@ -223,9 +223,9 @@
 "changelog#index": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "chat_messages#create": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "chat_messages#index": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
-"comments#create": { guest: redirect_sign_in, regular_user: not_reached:not_found, volunteer: not_reached:not_found, staff: not_reached:not_found, admin: not_reached:not_found }
+"comments#create": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "comments#destroy": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
-"comments#vote": { guest: redirect_sign_in, regular_user: not_reached:not_found, volunteer: not_reached:not_found, staff: not_reached:not_found, admin: not_reached:not_found }
+"comments#vote": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "coupon_codes#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "coupon_codes#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "coupon_codes#edit": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }

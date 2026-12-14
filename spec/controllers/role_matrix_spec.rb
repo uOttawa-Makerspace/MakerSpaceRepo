@@ -115,7 +115,7 @@ module RoleMatrixSweep
   # Every other route that does not answer "allowed" for an admin was stopped by missing setup (no record
   # for the stand-in id, a required param, a default space): its role gates were not reached, so each
   # cell reads "not_reached:<what it saw>". Ratchet: lower it as routes get setup.
-  UNREACHED_LIMIT = 71
+  UNREACHED_LIMIT = 69
   NOT_REACHED = "not_reached"
   # Never wrapped in not_reached: a missing authorization check must always show.
   KEPT_ANSWERS = %w[allowed authorization_not_checked].freeze

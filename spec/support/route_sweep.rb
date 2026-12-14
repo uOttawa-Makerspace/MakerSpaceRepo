@@ -57,7 +57,11 @@ module RouteSweep
   }.freeze
 
   # The records a stand-in cannot be valid without.
+  # A comment's routes look up the repository by the same id (comments#create and #vote) or the comment
+  # itself (comments#destroy), so both are id 1; a repository left to the sequence made the answer depend on
+  # how fresh the test database was.
   STAND_IN_PARENTS = {
+    comment: -> { { repository: create(:repository, id: 1) } },
     key_transaction: -> { { user: create(:user), key: create(:key, space: create(:space)) } },
     key: -> { { space: create(:space) } }
   }.freeze
