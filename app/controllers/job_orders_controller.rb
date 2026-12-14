@@ -1,4 +1,7 @@
 class JobOrdersController < SessionsController
+  # The customer's answer to a quote (params[:approved]) and the status each one moves the order to.
+  USER_DECISION_STATUSES = { "true" => :waiting_processed, "false" => :declined }.freeze
+
   before_action :no_container, only: :landing
 
   before_action :current_user
@@ -125,9 +128,7 @@ class JobOrdersController < SessionsController
       @status = update_status(
         params[:approved],
         %i[user_approval sent_reminder],
-        :waiting_processed,
-        true,
-        :declined,
+        USER_DECISION_STATUSES,
         nil,
         actor: @job_order.user,
         approval_token: @token
@@ -141,14 +142,7 @@ class JobOrdersController < SessionsController
   end
 
   def user_approval
-    if update_status(
-         params[:approved],
-         %i[user_approval sent_reminder],
-         :waiting_processed,
-         true,
-         :declined,
-         nil
-       )
+    if update_status(params[:approved], %i[user_approval sent_reminder], USER_DECISION_STATUSES, nil)
       notify_user_decision
     end
 
@@ -190,23 +184,12 @@ class JobOrdersController < SessionsController
   end
 
   def start_processing
-    update_status(
-      params[:start_processing],
-      :waiting_processed,
-      :being_processed,
-      false
-    )
+    update_status(params[:start_processing], :waiting_processed, { "true" => :being_processed })
   end
 
   def processed
-    if update_status(
-         params[:completed],
-         :being_processed,
-         :completed,
-         false,
-         nil,
-         nil
-       ) && params[:completed] == "true"
+    if update_status(params[:completed], :being_processed, { "true" => :completed }, nil) &&
+       params[:completed] == "true"
       # Skip payment if the order is $0 (through the same transition rule as any other payment)
       if @job_order.total_price.zero?
         paid = @job_order.transition!(from: JobStatus.completed, to: JobStatus.paid, actor: @user)
@@ -232,7 +215,7 @@ class JobOrdersController < SessionsController
   # Marking an order paid tells the customer it is ready for pickup. Only the transition that actually moves the
   # order from Completed to Paid sends it, so a second click, or the zero-total path in #processed, sends nothing more.
   def paid
-    if update_status(params[:paid], :completed, :paid, false, nil, nil)
+    if update_status(params[:paid], :completed, { "true" => :paid }, nil)
       JobOrderMailer.payment_succeeded(@job_order.id).deliver_now
     end
 
@@ -240,12 +223,7 @@ class JobOrdersController < SessionsController
   end
 
   def picked_up
-    update_status(
-      params[:picked_up],
-      :paid,
-      :picked_up,
-      false
-    )
+    update_status(params[:picked_up], :paid, { "true" => :picked_up })
   end
 
   # Only while the customer has a live quote: a reminder re-issues the approve link, so one for an order that went
@@ -672,43 +650,32 @@ class JobOrdersController < SessionsController
   end
 
   # One status transition through JobOrder#transition! (row lock, source state and approve link checked under it).
-  # The statuses are given as JobStatus keys (one or several for `from`) and resolved only when the request asks for
-  # them: a missing row of a status this request does not use never matters.
-  def update_status(
-    param,
-    from_keys,
-    true_status,
-    need_false_status,
-    false_status = nil,
-    redirect_link = job_order_path(@job_order.id),
-    actor: @user,
-    approval_token: nil
-  )
-    # which status was asked for, decided from the param alone
-    asked = param == "true" || (param == "false" && need_false_status)
-    result = if asked
-               to_key = param == "true" ? true_status : false_status
-               @job_order.transition!(from: Array.wrap(from_keys).map { |key| JobStatus.fetch(key) },
-                                      to: to_key && JobStatus.fetch(to_key),
-                                      actor: actor, approval_token: approval_token)
-             else
-               JobOrder::TransitionResult.refused(:not_requested)
-             end
-
+  # The statuses are given as JobStatus keys: `from_keys` one or several, `to_keys` the status asked for by each
+  # value of the param ("true", and "false" where declining is a choice). A param with no entry asks for nothing.
+  # They are resolved only when the request asks for them: a missing row of a status this request does not use
+  # never matters. Redirects to `redirect_link`; with nil it returns whether the transition was made.
+  def update_status(param, from_keys, to_keys, redirect_link = job_order_path(@job_order.id), actor: @user,
+                    approval_token: nil)
+    result = requested_transition(param, from_keys, to_keys, actor: actor, approval_token: approval_token)
     report_status_result(result, rendered: approval_token.present?)
+    return result.ok? if redirect_link.nil?
 
-    if redirect_link.nil?
-      result.ok?
-    else
-      redirect_to redirect_link
-    end
+    redirect_to redirect_link
+  end
+
+  def requested_transition(param, from_keys, to_keys, actor:, approval_token:)
+    return JobOrder::TransitionResult.refused(:not_requested) unless to_keys.key?(param)
+
+    to_key = to_keys[param]
+    @job_order.transition!(from: Array.wrap(from_keys).map { |key| JobStatus.fetch(key) },
+                           to: to_key && JobStatus.fetch(to_key), actor: actor, approval_token: approval_token)
   end
 
   # The notice for a made transition; for a refused one the reason, in the alert of the redirect that follows or,
   # for the emailed link's page (it renders instead of redirecting), in @refusal for the page to show.
   def report_status_result(result, rendered:)
     if result.ok?
-      flash[:notice] = t("job_orders.alerts.updated_job_status_to_x", status: @job_order.latest_status.job_status.t_name)
+      notice_status_updated
     else
       @refusal = transition_message(result)
       flash[:alert] = @refusal unless rendered
