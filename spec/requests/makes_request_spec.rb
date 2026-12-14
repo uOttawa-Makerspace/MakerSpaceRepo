@@ -35,7 +35,8 @@ RSpec.describe "Makes (HTTP contract)", type: :request do
       content_login!(maker)
       get makes_new_path(owner.username, original.id)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Original Thing")
+      # the form is for a new make, so it starts empty instead of carrying the original's text
+      expect(Nokogiri::HTML(response.body).at_css("input[name='repository[title]']")["value"]).to be_nil
       # form_for on the repository posts its fields under "repository", and the files as images[]
       expect(response.body).to include('name="repository[title]"')
       expect(response.body).to include('name="repository[description]"')

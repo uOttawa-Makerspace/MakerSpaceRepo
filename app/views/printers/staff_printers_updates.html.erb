@@ -36,16 +36,17 @@
           <% pt.printers.sort_by { |printer| [printer.name.length, printer.name] }.each do |printer|
             printer_id = printer.id
             last_session = @last_sessions[printer_id]
+            active_session = last_session&.in_use? ? last_session : nil
           %>
             <tr>
               <td><%= printer.name %></td>
-              <% if last_session.nil? || !last_session.in_use? %>
+              <% if active_session.nil? %>
                 <td>-------</td>
                 <td>-------</td>
                 <td>No</td>
               <% else %>
-                <td><%= link_to last_session.user.username, user_path(last_session.user.username) %></td>
-                <td><%= last_session&.created_at&.strftime('%a, %d %b %Y at %I:%M%p') %></td>
+                <td><%= link_to active_session.user.username.to_s, user_path(active_session.user.username) %></td>
+                <td><%= active_session.created_at&.strftime('%a, %d %b %Y at %I:%M%p') %></td>
                 <td>Yes</td>
               <% end %>
                 <td>
@@ -58,7 +59,7 @@
                   <div class="btn-group text-nowrap" role="group" aria-label="<%= t('common.names.printer_actions') %>">
                     <% unless last_session.nil? %>
                     <button type="button" class="btn btn-danger btn-block print-failed-button" data-bs-toggle="modal" data-bs-target="#printFailedModal"
-                            data-username="<%= last_session.user.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
+                            data-username="<%= active_session&.user&.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
                     <% end %>
                     <div class="btn-group" role="group">
                       <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown">Maintenance</button>

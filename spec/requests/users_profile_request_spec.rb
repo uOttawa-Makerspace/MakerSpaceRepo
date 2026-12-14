@@ -313,31 +313,68 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
 
     it "private repos are hidden from non-owners and shown to the owner, staff and admin" do
-      repo = create(:repository, :private)
+      repo = create(:repository, :private, title: "Hidden Gadget Title", description: "hidden gadget words")
       repo.users << user
-      repos = -> { controller.instance_variable_get(:@repositories).to_a }
+      titles = -> { Nokogiri::HTML(response.body).css(".card .fs-5").map { |t| t.text.strip } }
       get user_path(user.username)
-      expect(repos.call).to eq([])
+      expect(titles.call).to eq([])
+      expect(response.body).not_to include("Hidden Gadget Title", "hidden gadget words")
       login!(other)
       get user_path(user.username)
-      expect(repos.call).to eq([])
-      login!(user)
-      get user_path(user.username)
-      expect(repos.call).to eq([repo])
-      login!(staff)
-      get user_path(user.username)
-      expect(repos.call).to eq([repo])
-      login!(admin)
-      get user_path(user.username)
-      expect(repos.call).to eq([repo])
+      expect(titles.call).to eq([])
+      expect(response.body).not_to include("Hidden Gadget Title")
+      [user, staff, admin].each do |viewer|
+        login!(viewer)
+        get user_path(user.username)
+        expect(titles.call).to eq(["Hidden Gadget Title"])
+      end
     end
 
     it "staff (non-admin) sees another user's private repos" do
-      repo = create(:repository, :private)
+      repo = create(:repository, :private, title: "Staff Visible Private")
       repo.users << user
       login!(staff)
       get user_path(user.username)
-      expect(controller.instance_variable_get(:@repositories).to_a).to eq([repo])
+      expect(Nokogiri::HTML(response.body).css(".card .fs-5").map { |t| t.text.strip }).to eq(["Staff Visible Private"])
+    end
+
+    it "shows a member's private repository to that member on their own profile only" do
+      repo = create(:repository, :private, title: "Shared Private", owner: other, users: [other, user])
+      login!(user)
+      get user_path(user.username)
+      expect(response.body).to include(repo.title)
+      get user_path(other.username)
+      expect(response.body).not_to include(repo.title)
+    end
+
+    it "shows the profile's repository cards 18 to a page, newest first" do
+      repos = Array.new(19) do |i|
+        create(:repository, owner: user, users: [user], title: format("Paged Repo %02d", i), created_at: (i + 1).minutes.ago)
+      end
+      card_titles = -> { Nokogiri::HTML(response.body).css(".card .fs-5").map { |t| t.text.strip } }
+
+      get user_path(user.username)
+      expect(card_titles.call).to eq(repos.first(18).map(&:title))
+      expect(response.body).not_to include("Paged Repo 18")
+      expect(response.body).to include("Displaying")
+
+      get user_path(user.username, page: 2)
+      expect(card_titles.call).to eq(["Paged Repo 18"])
+    end
+
+    it "pages the makes tab 18 to a page on its own page key" do
+      original = create(:repository, owner: other, users: [other], title: "Original")
+      makes = Array.new(19) do |i|
+        create(:repository, owner: user, users: [user], title: format("Paged Make %02d", i), make_id: original.id,
+                            created_at: (i + 1).minutes.ago)
+      end
+      card_titles = -> { Nokogiri::HTML(response.body).css(".card .fs-5").map { |t| t.text.strip } }
+
+      get user_path(user.username, show: :makes)
+      expect(card_titles.call).to eq(makes.first(18).map(&:title))
+
+      get user_path(user.username, show: :makes, page_makes: 2)
+      expect(card_titles.call).to eq(["Paged Make 18"])
     end
   end
 

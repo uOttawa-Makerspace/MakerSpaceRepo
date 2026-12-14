@@ -260,6 +260,8 @@ fr:
             title:
               blank: "Le titre du projet est requis."
               taken: "Le titre du projet est déjà utilisé."
+            description:
+              blank: "La description du projet est requise."
             password:
               blank: "Un mot de passe est requis pour les projets privés"
             photos:
