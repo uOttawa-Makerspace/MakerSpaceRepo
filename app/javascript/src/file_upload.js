@@ -271,13 +271,12 @@ function setupExistingDeletes(preview) {
   preview.querySelectorAll(".file-upload-item-preview").forEach((box) => {
     const deleteBtn = box.querySelector("[data-file-upload-item-delete]");
     const destroyInput = box.querySelector("[data-file-upload-hidden-destroy]");
-    if (deleteBtn && destroyInput) {
-      deleteBtn.addEventListener("click", () => {
-        box.hidden = true;
-        destroyInput.value = true;
-        renumber(preview);
-      });
-    }
+    if (!deleteBtn || !destroyInput) return;
+    deleteBtn.addEventListener("click", () => {
+      box.hidden = true;
+      destroyInput.value = true;
+      renumber(preview);
+    });
   });
 }
 
@@ -304,6 +303,12 @@ function createFileInput(target) {
     return;
   }
 
+  enhance(target, prefix, preview);
+}
+
+// The input hands its files to hidden fields in the preview pane, so it
+// stops carrying a name itself.
+function enhance(target, prefix, preview) {
   target.dataset.fileUploadPrefix = prefix;
   applyDefaultSuffix(target, prefix);
   target.removeAttribute("name");
