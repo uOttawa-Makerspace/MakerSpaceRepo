@@ -61,15 +61,16 @@ function wholeNumber(text) {
   return match ? Number(match[1] + match[2].replaceAll("_", "")) : NaN;
 }
 
-// The specifiers from the start field to the end field, or null while either
-// is not a whole number or the start is above the end.
-function requestedRange(modal) {
-  const startInput = modal.querySelector("#newLockerRangeStart");
-  const endInput = modal.querySelector("#newLockerRangeEnd");
-  if (!startInput || !endInput) return null;
+// The whole number in the modal's field, or NaN when the field is missing.
+function fieldNumber(modal, selector) {
+  return wholeNumber(modal.querySelector(selector)?.value ?? "");
+}
 
-  const rangeStart = wholeNumber(startInput.value);
-  const rangeEnd = wholeNumber(endInput.value);
+// The specifiers from the start field to the end field, or null while either
+// is missing or not a whole number, or the start is above the end.
+function requestedRange(modal) {
+  const rangeStart = fieldNumber(modal, "#newLockerRangeStart");
+  const rangeEnd = fieldNumber(modal, "#newLockerRangeEnd");
 
   if (isNaN(rangeStart) || isNaN(rangeEnd) || rangeStart > rangeEnd)
     return null;
