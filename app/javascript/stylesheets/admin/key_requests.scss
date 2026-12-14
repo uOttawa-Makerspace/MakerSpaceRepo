@@ -25,8 +25,16 @@
       }
     }
   }
+}
 
-  body {
+// Every stylesheet is in one bundle, so the printed key pages are picked by
+// their navbar, which carries the controller name.
+@media print {
+  body:where(:has(nav.keys)) {
     padding: 0 !important;
+
+    footer {
+      display: none;
+    }
   }
 }

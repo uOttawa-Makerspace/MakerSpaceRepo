@@ -22,16 +22,21 @@
       margin: 0 auto !important;
     }
   }
+}
 
-  body {
+// Every stylesheet is in one bundle, so the printed report generator page is
+// picked by its navbar, which carries the controller name.
+@media print {
+  body:where(:has(nav.report_generator)) {
     margin: 0 !important;
     padding: 0 !important;
-  }
-  .popular-hour-graph {
-    width: 50% !important;
-  }
 
-  footer {
-    display: none;
+    .popular-hour-graph {
+      width: 50% !important;
+    }
+
+    footer {
+      display: none;
+    }
   }
 }
