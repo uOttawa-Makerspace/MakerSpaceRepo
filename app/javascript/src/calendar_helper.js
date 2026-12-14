@@ -141,7 +141,8 @@ const FORM_MODES = {
 };
 
 // Every type but unavailability is an event.
-const formModeOf = (type) => FORM_MODES[type] ?? FORM_MODES.event;
+const formModeOf = (type) =>
+  type === "unavailability" ? FORM_MODES.unavailability : FORM_MODES.event;
 
 function toggleFormMode(type) {
   const form = eventForm();
