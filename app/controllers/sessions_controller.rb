@@ -28,7 +28,7 @@ class SessionsController < ApplicationController
         format.html { redirect_to(safe_back_to || root_path) }
         format.json do
           render json: {
-                   user: @user.as_json,
+                   user: @user.staff_app_session_json,
                    signed_in: true,
                    token: @user.token
                  }
@@ -88,7 +88,7 @@ class SessionsController < ApplicationController
     if signed_in?
       render json: {
                signed_in: "true",
-               user: @user.as_json,
+               user: @user.staff_app_session_json,
                token: @user.token
              }
     else

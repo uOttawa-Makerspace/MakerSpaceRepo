@@ -944,6 +944,10 @@ class User < ApplicationRecord
   SERIALIZATION_EXCLUDED_ATTRIBUTES = %w[password access_token year_of_study_entered year_of_study_set_on
                                          year_of_study_set_by].freeze
 
+  # What the staff app reads of a user: at login and at the signed-in check, and on a profile page.
+  STAFF_APP_SESSION_FIELDS = %i[id username role].freeze
+  STAFF_APP_PROFILE_FIELDS = %i[id username name email faculty program year_of_study identity role].freeze
+
   def serializable_hash(options = nil)
     options = options ? options.dup : {}
     cc_balance = options.delete(:cc_balance)
@@ -951,6 +955,17 @@ class User < ApplicationRecord
     options[:only] = Array(options[:only]).map(&:to_s) - SERIALIZATION_EXCLUDED_ATTRIBUTES if options[:only]
     options[:except] = Array(options[:except]).map(&:to_s) | SERIALIZATION_EXCLUDED_ATTRIBUTES
     serialize_computed_values(super, cc_balance)
+  end
+
+  def staff_app_session_json
+    serializable_hash(only: STAFF_APP_SESSION_FIELDS)
+  end
+
+  # The profile fields, and the card number of the linked card when there is one.
+  def staff_app_profile_json
+    json = serializable_hash(only: STAFF_APP_PROFILE_FIELDS)
+    json["rfid"] = rfid.serializable_hash(only: [:card_number]) if rfid
+    json
   end
 
   # Lock bookkeeping uses update_columns: a validated update silently fails for a

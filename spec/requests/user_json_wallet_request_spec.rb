@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# The staff app's user JSON (login, check_signed_in, the profile) carries a
-# `wallet` key: the user's CC balance (the cc_moneys sum), an integer like the users.wallet column.
+# The staff app's user JSON (login, check_signed_in, the profile, the dashboard) carries no
+# `wallet` key: the staff app never reads it.
 RSpec.describe "User JSON wallet",
   type: :request,
   mutant_expression: ["SessionsController*", "UsersController*", "StaffDashboardController*"] do
@@ -17,37 +17,17 @@ RSpec.describe "User JSON wallet",
     user.update_columns(wallet: 999) # a stored value that no longer matches the ledger
   end
 
-  def expect_balance(payload, balance)
-    expect(payload["wallet"]).to eq(balance)
-    expect(payload["wallet"]).to be_a(Integer)
-    expect(payload.keys).to include("wallet")
-  end
-
   def login_json!(who)
     post login_authentication_path, params: { username_email: who.username, password: password }, as: :json
   end
 
-  it "login JSON sends the CC balance as wallet" do
+  it "login, the signed-in check and the profile do not send a wallet" do
     login_json!(user)
-    expect_balance(response.parsed_body["user"], 25)
-  end
-
-  it "check_signed_in sends the CC balance as wallet" do
-    login_json!(user)
+    expect(response.parsed_body["user"]).not_to have_key("wallet")
     get check_signed_in_path
-    expect_balance(response.parsed_body["user"], 25)
-  end
-
-  it "the profile JSON sends the CC balance as wallet" do
-    login_json!(user)
+    expect(response.parsed_body["user"]).not_to have_key("wallet")
     get user_path(user.username), as: :json
-    expect_balance(response.parsed_body["user"], 25)
-  end
-
-  it "a user with no CC rows has a wallet of 0" do
-    fresh = create(:user, :regular_user)
-    login_json!(fresh)
-    expect_balance(response.parsed_body["user"], 0)
+    expect(response.parsed_body["user"]).not_to have_key("wallet")
   end
 
   it "the staff dashboard does not send a wallet for its signed-in users" do
