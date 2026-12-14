@@ -154,10 +154,7 @@ export default class extends TypedController {
   fillTimes(entry) {
     if (entry.allDay) {
       this.allDayTarget.checked = true;
-      const startDate = startOfDay(wallFromCalendar(entry.startStr));
-      this.startTimeTarget.value = fieldValue(startDate);
-      this.endTimeTarget.value = fieldValue(startDate + DAY_MS);
-      this.endTimeTarget.disabled = true;
+      this.fillWholeDay(wallFromCalendar(entry.startStr));
     } else {
       const start = wallFromCalendar(entry.startStr);
       this.startTimeTarget.value = fieldValue(start);
@@ -223,13 +220,16 @@ export default class extends TypedController {
   }
 
   snapToAllDay() {
-    const startDate = startOfDay(wallOfField(this.startTimeTarget.value));
+    this.fillWholeDay(wallOfField(this.startTimeTarget.value));
+    if (this.weekly) this.tickOnly(this.startWeekday);
+  }
 
+  // The whole Toronto day of a wall time, with the end locked.
+  fillWholeDay(wallMs) {
+    const startDate = startOfDay(wallMs);
     this.startTimeTarget.value = fieldValue(startDate);
     this.endTimeTarget.value = fieldValue(startDate + DAY_MS);
     this.endTimeTarget.disabled = true;
-
-    if (this.weekly) this.tickOnly(this.startWeekday);
   }
 
   allDayChanged() {
