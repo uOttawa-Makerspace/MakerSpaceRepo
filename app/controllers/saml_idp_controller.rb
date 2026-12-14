@@ -101,10 +101,10 @@ class SamlIdpController < ApplicationController
   # only runs its signature checks on a nil (embedded) or present (external)
   # Signature, so "Signature=" would skip both.
   def saml_binding_params_wellformed?
-    return false unless params.values_at(:Signature, :SigAlg, :RelayState).all? { |v| v.nil? || v.is_a?(String) }
+    return false unless params.values_at(:Signature, :SigAlg, :RelayState).compact.all?(String)
+    return false if %i[Signature SigAlg].any? { |key| params.key?(key) && params[key].blank? }
 
-    %i[Signature SigAlg].none? { |key| params.key?(key) && params[key].blank? } &&
-      (params[:Signature].blank? || params[:SigAlg].present?)
+    params[:Signature].blank? || params[:SigAlg].present?
   end
 
   # The Issuer on assertions. With SAML_IDP_BASE_URL set it is the same value the
@@ -151,25 +151,28 @@ class SamlIdpController < ApplicationController
     return head :bad_request unless raw.is_a?(String) && raw.present?
     return head :bad_request unless saml_binding_params_wellformed?
 
-    begin
-      decode_request(raw, params[:Signature], params[:SigAlg], params[:RelayState])
-      return head :bad_request if saml_request.doctype?
+    status = saml_request_refusal(raw)
+    head status if status
+  end
 
-      valid = valid_saml_request?
-      malformed = saml_request.issuer.blank? || saml_request.errors.include?(:unaccepted_request)
-    rescue *MALFORMED_REQUEST_ERRORS => e # undecodable payload, bad XML, unparseable ACS URL
-      Rails.logger.info("SAML request rejected as malformed: #{e.class}")
-      return head :bad_request
-    rescue SamlIdp::XMLSecurity::SignedDocument::ValidationError => e # digest/fingerprint mismatch: a refusal
-      Rails.logger.warn("SAML request refused: signature invalid (#{e.message.to_s.truncate(100)})")
-      return head :forbidden
-    end
+  # nil when the request may go on, else the status to refuse it with.
+  def saml_request_refusal(raw)
+    decode_request(raw, params[:Signature], params[:SigAlg], params[:RelayState])
+    return :bad_request if saml_request.doctype?
 
+    valid = valid_saml_request?
+    malformed = saml_request.issuer.blank? || saml_request.errors.include?(:unaccepted_request)
     return if valid
-    return head :bad_request if malformed
+    return :bad_request if malformed
 
     Rails.logger.warn("SAML request refused for issuer #{saml_request.issuer.to_s.truncate(200).inspect}: #{saml_request.errors.join(',')}")
-    head :forbidden
+    :forbidden
+  rescue *MALFORMED_REQUEST_ERRORS => e # undecodable payload, bad XML, unparseable ACS URL
+    Rails.logger.info("SAML request rejected as malformed: #{e.class}")
+    :bad_request
+  rescue SamlIdp::XMLSecurity::SignedDocument::ValidationError => e # digest/fingerprint mismatch: a refusal
+    Rails.logger.warn("SAML request refused: signature invalid (#{e.message.to_s.truncate(100)})")
+    :forbidden
   end
 
   # The same refusals the HTML login words (SessionsController#login_authentication),
