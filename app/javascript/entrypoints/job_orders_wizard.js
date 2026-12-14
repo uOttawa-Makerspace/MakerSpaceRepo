@@ -6,22 +6,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const required =
     fileInputContainer.querySelector('input[type="file"]').required;
 
+  const rows = () => fileInputContainer.querySelectorAll(".upload-file-input");
+  // A required form always keeps its last file input.
+  const keepsLastRow = () => required && rows().length === 1;
+
   function updateDeleteButtons() {
-    const inputs = fileInputContainer.querySelectorAll(".upload-file-input");
-    inputs.forEach((div, index) => {
-      const deleteBtn = div.querySelector(".delete-file-button");
-      if (deleteBtn) {
-        deleteBtn.style.display =
-          required && inputs.length === 1 ? "none" : "inline-block";
-      }
+    const display = keepsLastRow() ? "none" : "inline-block";
+    rows().forEach((row) => {
+      const deleteBtn = row.querySelector(".delete-file-button");
+      if (deleteBtn) deleteBtn.style.display = display;
     });
   }
 
   function addDeleteEvent(button) {
     button.addEventListener("click", (e) => {
-      const allInputs =
-        fileInputContainer.querySelectorAll(".upload-file-input");
-      if (required && allInputs.length === 1) return;
+      if (keepsLastRow()) return;
       e.target.closest(".upload-file-input").remove();
       updateDeleteButtons();
     });
