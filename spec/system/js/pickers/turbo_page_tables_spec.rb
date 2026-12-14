@@ -29,7 +29,7 @@ RSpec.describe "Page tables on Turbo visits and on going back", type: :system, s
 
   def expect_second_page_of(id, total:)
     expect_page_of(id, first: 1, last: 10, total: total)
-    find(".dt-paging button", text: "2").click
+    click_in_view(find(".dt-paging button", text: "2"))
     expect_page_of(id, first: 11, last: total, total: total)
   end
 

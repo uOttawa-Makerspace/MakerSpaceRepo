@@ -9,8 +9,13 @@
 # animated, and the press can land while the page is still moving: it hits
 # whatever slid under the pointer and is lost without an error, so no prompt
 # opens and no row is added. Two scrolls would otherwise run:
-# - chromedriver scrolls a button that is out of view before pressing it. An
-#   instant scroll first leaves it nothing to scroll.
+# - chromedriver scrolls a button that is out of view before pressing it. That
+#   scroll is smooth too, so chromedriver reads the button where it was, off
+#   the screen, and after a second of checks gives up with "element click
+#   intercepted" at that point. A plain click on a button below the fold only
+#   passes because Capybara then scrolls instantly and clicks again, which it
+#   cannot do when the failed press took its whole wait. An instant scroll
+#   first leaves chromedriver nothing to scroll.
 # - headless Chrome scrolls the page back to its focused element on the first
 #   mouse input it gets after a page load (a mouse move is enough; later
 #   inputs do not). On a page with an autofocused field that is a long smooth

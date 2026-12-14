@@ -22,7 +22,7 @@ RSpec.describe "Learning module form", type: :system do
   it "creates a module without a photo when the new form is reached through a Turbo visit" do
     open_new_form_through_turbo
     fill_in "repository_title", with: "Turbo module"
-    click_button "Create Learning Module"
+    click_in_view(find_button("Create Learning Module"))
 
     expect_flash("Learning Module has been successfully created.")
     expect(LearningModule.find_by(title: "Turbo module").photos).not_to be_attached
@@ -32,22 +32,22 @@ RSpec.describe "Learning module form", type: :system do
     open_new_form_through_turbo
     expect(page).to have_css("input[type=file].image-upload", count: 1)
 
-    find("#new-photo-input").click
+    click_in_view(find("#new-photo-input"))
     expect(page).to have_css("input[type=file].image-upload", count: 2)
   end
 
   # The browser logs the 422 response of the failed save.
   it "keeps working after a failed save re-renders the form", js_errors: :allow do
     open_new_form_through_turbo
-    click_button "Create Learning Module"
+    click_in_view(find_button("Create Learning Module"))
 
     expect(page).to have_css(".alert", text: /title/i)
     expect(page).to have_button("Create Learning Module", disabled: false)
     expect(LearningModule.count).to eq(0)
 
-    find("#new-photo-input").click
+    click_in_view(find("#new-photo-input"))
     expect(page).to have_css("input[type=file].image-upload", count: 2)
-    check "SCORM package"
+    click_in_view(find_field("SCORM package", checked: false))
     expect(page).to have_css("#scorm-section")
     expect(page).to have_no_css("#regular-files-section")
   end
@@ -55,7 +55,7 @@ RSpec.describe "Learning module form", type: :system do
   it "restores the save button when the page is restored from the history" do
     open_new_form_through_turbo
     fill_in "repository_title", with: "History module"
-    click_button "Create Learning Module"
+    click_in_view(find_button("Create Learning Module"))
     expect_flash("Learning Module has been successfully created.")
 
     page.go_back
@@ -70,7 +70,7 @@ RSpec.describe "Learning module form", type: :system do
 
     expect(page).to have_css("#regular-files-section")
     expect(page).to have_no_css("#scorm-section")
-    check "SCORM package"
+    click_in_view(find_field("SCORM package", checked: false))
     expect(page).to have_css("#scorm-section")
     expect(page).to have_no_css("#regular-files-section")
   end

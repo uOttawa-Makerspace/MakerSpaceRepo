@@ -19,7 +19,7 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
   end
 
   def open_modal(button, selector)
-    click_button button
+    click_in_view(find_button(button))
     wait_for_modal_ready(selector)
   end
 
@@ -157,7 +157,9 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
   describe "row selection and bulk edit" do
     def select_rows(*lockers)
       lockers.each do |l|
-        find("tr[data-locker-id='#{l.id}'] td:first-child").click(:control)
+        cell = find("tr[data-locker-id='#{l.id}'] td:first-child")
+        bring_into_view(cell)
+        cell.click(:control)
       end
     end
 
@@ -174,8 +176,8 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
     end
 
     it "keeps only the last row selected when rows are clicked without a modifier key" do
-      find("tr[data-locker-id='#{l1.id}'] td:first-child").click
-      find("tr[data-locker-id='#{l3.id}'] td:first-child").click
+      click_in_view(find("tr[data-locker-id='#{l1.id}'] td:first-child"))
+      click_in_view(find("tr[data-locker-id='#{l3.id}'] td:first-child"))
       open_modal "Bulk edit", "#lockerBulkEditModal"
       expect(page).to have_css("#lockerBulkEditList li", count: 1, text: "#3")
     end
@@ -209,14 +211,14 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
 
   describe "locker product link" do
     before do
-      find("[data-bs-target='#collapseLockerOptions']").click
+      click_in_view(find("[data-bs-target='#collapseLockerOptions']"))
       expect(page).to have_field("shopifyProductLink")
     end
 
     it "extracts the product id from a pasted link and saves it" do
       fill_in "shopifyProductLink", with: "https://admin.shopify.com/store/x/products/10478024917048"
       expect(page).to have_field("value", with: "10478024917048", readonly: true)
-      find("form[action='/lockers/price'] input[type=submit]").click
+      click_in_view(find("form[action='/lockers/price'] input[type=submit]"))
       wait_until("link not saved") { LockerOption.locker_product_link == "gid://shopify/Product/10478024917048" }
     end
 
@@ -229,7 +231,7 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
   describe "locker sizes" do
     before do
       wait_for_app_js
-      find("[data-bs-target='#collapseLockerOptions']").click
+      click_in_view(find("[data-bs-target='#collapseLockerOptions']"))
       expect(page).to have_text("Create a new locker size")
     end
 
@@ -237,18 +239,18 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
       fill_in "locker_size_size", with: "30x30"
       native = find("form", text: "Create a new locker size").find("#locker_size_shopify_gid", visible: :all)
       wrapper = native.find(:xpath, "following-sibling::div[contains(@class,'ts-wrapper')][1]")
-      wrapper.find(".ts-control").click
+      click_in_view(wrapper.find(".ts-control"))
       wrapper.find(".ts-control input").send_keys("New locker")
       expect(wrapper).to have_css(".ts-dropdown .option", count: 1)
       wrapper.find(".ts-control input").send_keys(:enter)
       expect(wrapper).to have_css(".ts-control .item", text: "New locker")
-      click_button "Create Locker size"
+      click_in_view(find_button("Create Locker size"))
       wait_until("size not created") { LockerSize.exists?(size: "30x30") }
       expect(LockerSize.find_by(size: "30x30").shopify_gid).to eq("gid-new")
     end
 
     it "creates a local size straight from an unlinked store variant" do
-      click_button "Create local size"
+      click_in_view(find_button("Create local size"))
       wait_until("size not created") { LockerSize.exists?(shopify_gid: "gid-new") }
       expect(LockerSize.find_by(shopify_gid: "gid-new").size).to eq("New variant")
     end
@@ -261,7 +263,7 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
     def open_size_controls
       visit lockers_path
       wait_for_app_js
-      find("[data-bs-target='#collapseLockerOptions']").click
+      click_in_view(find("[data-bs-target='#collapseLockerOptions']"))
       expect(page).to have_text("Create a new locker size")
     end
 
