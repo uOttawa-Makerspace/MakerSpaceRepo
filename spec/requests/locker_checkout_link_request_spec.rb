@@ -210,11 +210,12 @@ RSpec.describe "Locker checkout link", type: :request,
     rental = with_checkout(create(:locker_rental, :await_payment, rented_by: owner), old_id, :open)
     rental.update_columns(state: "cancelled", cancelled_at: Time.current)
     fake.draft_pages = [[{ "id" => old_id, "status" => "OPEN", "tags" => [LockerRental.draft_order_operating_tag] }]]
-    served = :not_asked
+    served = nil
+    asked = false
     fake.on_query = lambda do |query, _|
-      next unless query.include?("draftOrderDelete") && served == :not_asked
+      next if asked || !query.include?("draftOrderDelete")
 
-      served = nil
+      asked = true # before asking: checkout_link may query Shopify again
       served = LockerRental.find(rental.id).checkout_link # the commit is done, the sync has not finished
     end
     log_in!(staff)
