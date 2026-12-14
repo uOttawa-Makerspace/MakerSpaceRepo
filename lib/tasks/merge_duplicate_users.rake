@@ -389,9 +389,7 @@ namespace :users do
     connection = ActiveRecord::Base.connection
     user_reference_columns.each do |table, column|
       connection.indexes(table).each do |index|
-        next unless index.unique && index.where.nil? && index.columns.is_a?(Array) && index.columns.include?(column)
-
-        others = index.columns - [column]
+        others = merge_key_columns(index, column)
         next if others.empty?
 
         same_key = others.map do |other|
@@ -402,6 +400,14 @@ namespace :users do
         raise_on_differing_rows(connection, table, column, same_key, primary, duplicate)
       end
     end
+  end
+
+  # The other columns of a whole-table unique index that includes the user column: the key a row of the
+  # duplicate can share with a row of the primary. None for any other index, or one on the user column alone.
+  def merge_key_columns(index, column)
+    return [] unless index.unique && index.where.nil? && index.columns.is_a?(Array) && index.columns.include?(column)
+
+    index.columns - [column]
   end
 
   def same_data_condition(connection, table, column)
@@ -567,39 +573,43 @@ namespace :users do
       end
   end
 
+  # How many rows refer to the user through its associations (the run keeps the user with the most). A row the
+  # user only belongs to (belongs_to) does not count.
   def count_associations(user)
-    count = 0
-    User.reflect_on_all_associations.each do |assoc|
-      next if assoc.macro == :belongs_to
+    User.reflect_on_all_associations.sum { |assoc| association_row_count(user, assoc) }
+  end
 
-      case assoc.macro
-      when :has_many, :has_one
-        if assoc.options[:through]
-          through_assoc = User.reflect_on_association(assoc.options[:through])
-          count +=
-            through_assoc
-              .klass
-              .where(through_assoc.foreign_key => user.id)
-              .count if through_assoc
-        else
-          fk = assoc.foreign_key.to_s
-          count += assoc.klass.where(fk => user.id).count if assoc
-            .klass
-            .column_names
-            .include?(fk)
-        end
-      when :has_and_belongs_to_many
-        join_table = assoc.join_table
-        fk = assoc.foreign_key.to_s
-        count +=
-          ActiveRecord::Base
-            .connection
-            .select_value(
-              "SELECT COUNT(*) FROM #{join_table} WHERE #{fk} = #{user.id}"
-            )
-            .to_i
-      end
+  def association_row_count(user, assoc)
+    case assoc.macro
+    when :has_many, :has_one
+      assoc.options[:through] ? through_row_count(user, assoc) : direct_row_count(user, assoc)
+    when :has_and_belongs_to_many
+      join_row_count(user, assoc)
+    else
+      0
     end
-    count
+  end
+
+  # The rows of the association the through association goes through.
+  def through_row_count(user, assoc)
+    through_assoc = User.reflect_on_association(assoc.options[:through])
+    return 0 unless through_assoc
+
+    through_assoc.klass.where(through_assoc.foreign_key => user.id).count
+  end
+
+  # The rows whose foreign key names the user, when the associated table has that column.
+  def direct_row_count(user, assoc)
+    fk = assoc.foreign_key.to_s
+    return 0 unless assoc.klass.column_names.include?(fk)
+
+    assoc.klass.where(fk => user.id).count
+  end
+
+  def join_row_count(user, assoc)
+    ActiveRecord::Base
+      .connection
+      .select_value("SELECT COUNT(*) FROM #{assoc.join_table} WHERE #{assoc.foreign_key} = #{user.id}")
+      .to_i
   end
 end

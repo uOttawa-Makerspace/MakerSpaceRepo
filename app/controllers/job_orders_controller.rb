@@ -1,4 +1,7 @@
 class JobOrdersController < SessionsController
+  # The customer's answer to a quote (params[:approved]) and the status each one moves the order to.
+  USER_DECISION_STATUSES = { "true" => :waiting_processed, "false" => :declined }.freeze
+
   before_action :no_container, only: :landing
 
   before_action :current_user
@@ -122,13 +125,10 @@ class JobOrdersController < SessionsController
     @token = params[:token]
     @job_order = JobOrder.from_approval_token(@token)
     if @job_order
-      @status = update_status(
+      @status = change_status(
         params[:approved],
         %i[user_approval sent_reminder],
-        :waiting_processed,
-        true,
-        :declined,
-        nil,
+        USER_DECISION_STATUSES,
         actor: @job_order.user,
         approval_token: @token
       )
@@ -141,14 +141,7 @@ class JobOrdersController < SessionsController
   end
 
   def user_approval
-    if update_status(
-         params[:approved],
-         %i[user_approval sent_reminder],
-         :waiting_processed,
-         true,
-         :declined,
-         nil
-       )
+    if change_status(params[:approved], %i[user_approval sent_reminder], USER_DECISION_STATUSES)
       notify_user_decision
     end
 
@@ -164,61 +157,14 @@ class JobOrdersController < SessionsController
   end
 
   def quote
-    error = false
-    mail_failed = false
-
     return flash[:alert] = t("errors.job_orders.quote_choice_missing") if params[:approved].blank?
 
-    if params[:approved] == "true"
-      # ACCEPT JOB. The prices and the new status are one transition: its own transaction, row lock first
-      # (concurrent re-quotes serialize; the status is read under the lock, and a paid order is refused there,
-      # the new quote's draft rule voiding any live Shopify draft (fail closed: if it cannot be deleted
-      # nothing is written: no price, status or email). A refusal is reported by the model, once.
-      result = @job_order.transition!(from: JobOrder.quotable_statuses, to: JobStatus.user_approval,
-                                      actor: @user, expected_status_row_id: form_status_row_id) { apply_quote_params! }
-      unless result.ok?
-        flash[:alert] = refusal_alert(result, requote: true)
-        return redirect_to job_order_path(@job_order.id)
-      end
-      # After the commit: the chat message's notification must not be enqueued by a quote that is rolled back, and
-      # a mail failure must not roll back a quote whose old Shopify draft is already deleted (the restored id would
-      # point at a deleted draft). Staff can use resend_quote_email.
-      @job_order.prefix_file_names
-      post_user_comment
-      begin
-        JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_now
-      rescue StandardError => e
-        report_unexpected(e, job_order_id: @job_order.id, operation: "quote email")
-        mail_failed = true
-      end
-    elsif params[:approved] == "false"
-      # DECLINE JOB. Never once paid (transition! reads the status under the row lock).
-      declined = @job_order.transition!(from: JobOrder.declinable_statuses, to: JobStatus.declined, actor: @user,
-                                         expected_status_row_id: form_status_row_id)
-
-      if declined.ok?
-        post_user_comment
-        JobOrderMailer.send_job_declined(@job_order.id).deliver_now
-      else
-        flash[:alert] = refusal_alert(declined)
-        return redirect_to job_order_path(@job_order.id)
-      end
-    else
-      error = true
-    end
-
-    if mail_failed
-      flash[:alert] = t("job_orders.alerts.quote_saved_email_failed", reference: error_reference)
-    elsif !error
-      flash[:notice] = t(
-        "job_orders.alerts.updated_job_status_to_x",
-        status: @job_order.latest_status.job_status.t_name
-      )
+    case params[:approved]
+    when "true" then accept_quote
+    when "false" then decline_quote
     else
       flash[:alert] = t("errors.job_orders.quote_choice_missing")
-    end
-    respond_to do |format|
-      format.html { redirect_to job_order_path(@job_order.id) }
+      redirect_to_order
     end
   end
 
@@ -237,23 +183,11 @@ class JobOrdersController < SessionsController
   end
 
   def start_processing
-    update_status(
-      params[:start_processing],
-      :waiting_processed,
-      :being_processed,
-      false
-    )
+    update_status(params[:start_processing], :waiting_processed, { "true" => :being_processed })
   end
 
   def processed
-    if update_status(
-         params[:completed],
-         :being_processed,
-         :completed,
-         false,
-         nil,
-         nil
-       ) && params[:completed] == "true"
+    if change_status(params[:completed], :being_processed, { "true" => :completed })
       # Skip payment if the order is $0 (through the same transition rule as any other payment)
       if @job_order.total_price.zero?
         paid = @job_order.transition!(from: JobStatus.completed, to: JobStatus.paid, actor: @user)
@@ -279,7 +213,7 @@ class JobOrdersController < SessionsController
   # Marking an order paid tells the customer it is ready for pickup. Only the transition that actually moves the
   # order from Completed to Paid sends it, so a second click, or the zero-total path in #processed, sends nothing more.
   def paid
-    if update_status(params[:paid], :completed, :paid, false, nil, nil)
+    if change_status(params[:paid], :completed, { "true" => :paid })
       JobOrderMailer.payment_succeeded(@job_order.id).deliver_now
     end
 
@@ -287,12 +221,7 @@ class JobOrdersController < SessionsController
   end
 
   def picked_up
-    update_status(
-      params[:picked_up],
-      :paid,
-      :picked_up,
-      false
-    )
+    update_status(params[:picked_up], :paid, { "true" => :picked_up })
   end
 
   # Only while the customer has a live quote: a reminder re-issues the approve link, so one for an order that went
@@ -621,6 +550,64 @@ class JobOrdersController < SessionsController
     @job_order.staff_comments = staff_comments if staff_comments.is_a?(String) && staff_comments.present?
   end
 
+  # ACCEPT JOB. The prices and the new status are one transition: its own transaction, row lock first
+  # (concurrent re-quotes serialize; the status is read under the lock, and a paid order is refused there,
+  # the new quote's draft rule voiding any live Shopify draft (fail closed: if it cannot be deleted
+  # nothing is written: no price, status or email). A refusal is reported by the model, once.
+  def accept_quote
+    result = @job_order.transition!(from: JobOrder.quotable_statuses, to: JobStatus.user_approval,
+                                    actor: @user, expected_status_row_id: form_status_row_id) { apply_quote_params! }
+    return refuse_quote(result, requote: true) unless result.ok?
+
+    # After the commit: the chat message's notification must not be enqueued by a quote that is rolled back, and
+    # a mail failure must not roll back a quote whose old Shopify draft is already deleted (the restored id would
+    # point at a deleted draft). Staff can use resend_quote_email.
+    @job_order.prefix_file_names
+    post_user_comment
+    if deliver_quote_email
+      notice_status_updated
+    else
+      flash[:alert] = t("job_orders.alerts.quote_saved_email_failed", reference: error_reference)
+    end
+    redirect_to_order
+  end
+
+  # DECLINE JOB. Never once paid (transition! reads the status under the row lock).
+  def decline_quote
+    result = @job_order.transition!(from: JobOrder.declinable_statuses, to: JobStatus.declined, actor: @user,
+                                    expected_status_row_id: form_status_row_id)
+    return refuse_quote(result) unless result.ok?
+
+    post_user_comment
+    JobOrderMailer.send_job_declined(@job_order.id).deliver_now
+    notice_status_updated
+    redirect_to_order
+  end
+
+  def refuse_quote(result, requote: false)
+    flash[:alert] = refusal_alert(result, requote: requote)
+    redirect_to job_order_path(@job_order.id)
+  end
+
+  # Sends the quote email; false (reported) when it could not be sent.
+  def deliver_quote_email
+    JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_now
+    true
+  rescue StandardError => e
+    report_unexpected(e, job_order_id: @job_order.id, operation: "quote email")
+    false
+  end
+
+  def notice_status_updated
+    flash[:notice] = t("job_orders.alerts.updated_job_status_to_x", status: @job_order.latest_status.job_status.t_name)
+  end
+
+  def redirect_to_order
+    respond_to do |format|
+      format.html { redirect_to job_order_path(@job_order.id) }
+    end
+  end
+
   # The customer's comment on a quote or a decline, posted to the order chat. Only after the transition committed:
   # posting the message mails the other participants, which a rolled-back transition must not do.
   def post_user_comment
@@ -661,43 +648,34 @@ class JobOrdersController < SessionsController
   end
 
   # One status transition through JobOrder#transition! (row lock, source state and approve link checked under it).
-  # The statuses are given as JobStatus keys (one or several for `from`) and resolved only when the request asks for
-  # them: a missing row of a status this request does not use never matters.
-  def update_status(
-    param,
-    from_keys,
-    true_status,
-    need_false_status,
-    false_status = nil,
-    redirect_link = job_order_path(@job_order.id),
-    actor: @user,
-    approval_token: nil
-  )
-    # which status was asked for, decided from the param alone
-    asked = param == "true" || (param == "false" && need_false_status)
-    result = if asked
-               to_key = param == "true" ? true_status : false_status
-               @job_order.transition!(from: Array.wrap(from_keys).map { |key| JobStatus.fetch(key) },
-                                      to: to_key && JobStatus.fetch(to_key),
-                                      actor: actor, approval_token: approval_token)
-             else
-               JobOrder::TransitionResult.refused(:not_requested)
-             end
-
+  # The statuses are given as JobStatus keys: `from_keys` one or several, `to_keys` the status asked for by each
+  # value of the param ("true", and "false" where declining is a choice). A param with no entry asks for nothing.
+  # They are resolved only when the request asks for them: a missing row of a status this request does not use
+  # never matters. Returns whether the transition was made.
+  def change_status(param, from_keys, to_keys, actor: @user, approval_token: nil)
+    result = requested_transition(param, from_keys, to_keys, actor: actor, approval_token: approval_token)
     report_status_result(result, rendered: approval_token.present?)
+    result.ok?
+  end
 
-    if redirect_link.nil?
-      result.ok?
-    else
-      redirect_to redirect_link
-    end
+  # A staff row action: the status change, then back to the order page.
+  def update_status(param, from_keys, to_keys)
+    change_status(param, from_keys, to_keys)
+    redirect_to job_order_path(@job_order.id)
+  end
+
+  def requested_transition(param, from_keys, to_keys, actor:, approval_token:)
+    return JobOrder::TransitionResult.refused(:not_requested) unless to_keys.key?(param)
+
+    @job_order.transition!(from: Array.wrap(from_keys).map { |key| JobStatus.fetch(key) },
+                           to: JobStatus.fetch(to_keys[param]), actor: actor, approval_token: approval_token)
   end
 
   # The notice for a made transition; for a refused one the reason, in the alert of the redirect that follows or,
   # for the emailed link's page (it renders instead of redirecting), in @refusal for the page to show.
   def report_status_result(result, rendered:)
     if result.ok?
-      flash[:notice] = t("job_orders.alerts.updated_job_status_to_x", status: @job_order.latest_status.job_status.t_name)
+      notice_status_updated
     else
       @refusal = transition_message(result)
       flash[:alert] = @refusal unless rendered

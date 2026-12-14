@@ -14,6 +14,14 @@ RSpec.describe JobTask, type: :model do
     it { should have_one(:job_task_quote).dependent(:destroy) }
   end
 
+  describe "#design_services?" do
+    it "is true only for a task of the Design Services type" do
+      expect(described_class.new(job_type: JobType.new(name: "Design Services"))).to be_design_services
+      expect(described_class.new(job_type: JobType.new(name: "3D Print"))).not_to be_design_services
+      expect(described_class.new).not_to be_design_services
+    end
+  end
+
   describe "factory" do
     it "creates a task with no job type or service, which the task reports as missing information" do
       task = create(:job_task)

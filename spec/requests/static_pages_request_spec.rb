@@ -961,6 +961,23 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       patch reset_password_path, params: { email: "nobody@example.test" }
       expect(response).to have_http_status(:ok)
     end
+
+    it "looks up no account for an address longer than 254 characters and gives the same answer" do
+      deliveries.clear
+      perform_enqueued_jobs { patch reset_password_path, params: { email: "#{'a' * 250}@example.test" } }
+      expect(response).to have_http_status(:ok)
+      expect(flash[:notice]).to eq("A reset link email has been sent to the email if the account exists.")
+      expect(deliveries).to be_empty
+    end
+
+    it "sends at most three reset mails an hour to one address, with the same answer every time" do
+      user = create(:user, :regular_user)
+      deliveries.clear
+      4.times { perform_enqueued_jobs { patch reset_password_path, params: { email: user.email } } }
+      expect(response).to have_http_status(:ok)
+      expect(flash[:notice]).to eq("A reset link email has been sent to the email if the account exists.")
+      expect(deliveries.size).to eq(3)
+    end
   end
 
   describe "POST /report_repository/:repository_id", mutant_expression: "StaticPagesController#report_repository" do

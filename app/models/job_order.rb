@@ -434,30 +434,39 @@ class JobOrder < ApplicationRecord
   end
 
   def serve_checkout_link(status)
-    # Lock-free fast path (the status is read fresh, #current_status: the cached #latest_status could serve an
-    # invoice for a status that changed on another connection): a COMPLETED order whose stored draft is current (read without a lock) is served by one
-    # fetch. A race with a change that voids the draft is safe: the void deletes it on Shopify, the fetch then finds
-    # nothing and falls through to the locked path. The narrow window is a staff transition still in flight: it
-    # has not yet deleted the draft, so this one fetch can still serve the link. Accepted (security review): that
-    # transaction deletes the draft fail closed, so the link is dead as soon as the transition commits and a
-    # refused transition leaves the order, and so the link, as it was.
-    if status == JobStatus.completed && draft_order_current?
-      state, url = shopify_fail_closed { probe_draft_order }
-      return TransitionResult.done(url) if state == :found
-      return TransitionResult.done(nil) if state == :error
-    end
+    current_draft_link(status) || locked_checkout_link
+  rescue StaleDraftOrderError => e # the fast path's fetch (the locked path maps its own)
+    refuse_from(e, :draft_not_voidable, "checkout_link")
+  end
 
-    # mismatch, legacy draft, or no (live) draft: re-decide everything under the row lock
+  # Lock-free fast path (the status is read fresh, #current_status: the cached #latest_status could serve an
+  # invoice for a status that changed on another connection): a COMPLETED order whose stored draft is current (read without a lock) is served by one
+  # fetch. A race with a change that voids the draft is safe: the void deletes it on Shopify, the fetch then finds
+  # nothing and falls through to the locked path. The narrow window is a staff transition still in flight: it
+  # has not yet deleted the draft, so this one fetch can still serve the link. Accepted (security review): that
+  # transaction deletes the draft fail closed, so the link is dead as soon as the transition commits and a
+  # refused transition leaves the order, and so the link, as it was.
+  # nil when the locked path has to decide.
+  def current_draft_link(status)
+    return unless status == JobStatus.completed && draft_order_current?
+
+    state, url = shopify_fail_closed { probe_draft_order }
+    case state
+    when :found then TransitionResult.done(url)
+    when :error then TransitionResult.done(nil)
+    end # no draft found: nil, so the locked path decides
+  end
+
+  # mismatch, legacy draft, or no (live) draft: re-decide everything under the row lock
+  def locked_checkout_link
     result = locked_operation("checkout_link") { |status| checkout_link_under_lock(status) }
     return result unless result.ok?
 
     url, sent_back = result.value
     JobOrderMailer.send_job_requote_needed(id, "invoice_mismatch").deliver_later if sent_back
     result.with(value: url)
-  rescue StaleDraftOrderError => e # the fast path's fetch (the locked path maps its own)
-    refuse_from(e, :draft_not_voidable, "checkout_link")
   end
-  private :service_price_refusal, :serve_checkout_link
+  private :service_price_refusal, :serve_checkout_link, :current_draft_link, :locked_checkout_link
 
   # The one staleness rule: the stored draft is current only when its fingerprint equals the fingerprint
   # of the order's quote now. A draft without a fingerprint (legacy) is never current.

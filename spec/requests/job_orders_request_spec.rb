@@ -686,6 +686,19 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
         expect(flash[:alert]).to eq(I18n.t("errors.job_orders.quote_choice_missing"))
         expect(status_names(order)).to eq(["Waiting for Staff Approval"])
       end
+
+      it "an approved value other than true or false redirects back with the error and changes nothing" do
+        task = order.job_tasks.first
+        expect do
+          patch_quote order, quote_params(order, task).merge(approved: "maybe")
+        end.not_to(change { ActionMailer::Base.deliveries.size })
+        expect(response).to redirect_to(job_order_path(order))
+        expect(flash[:alert]).to eq(I18n.t("errors.job_orders.quote_choice_missing"))
+        expect(flash[:notice]).to be_nil
+        expect(status_names(order)).to eq(["Waiting for Staff Approval"])
+        expect(task.reload.job_task_quote&.price).not_to eq(124.5)
+        expect(order.reload.chat_messages).to be_empty
+      end
     end
   end
 
