@@ -44,6 +44,8 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
       "Staff::TrainingSessionsController#destroy",
       "Staff::TrainingSessionsController#training_report",
     ] do
+    let!(:trainee_certification) { create(:certification, user: student, training_session: record, training: training) }
+
     let(:calls) do
       {
         index: -> { get staff_training_sessions_path },
@@ -52,7 +54,9 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         show: -> { get staff_training_session_path(record) },
         update: -> { patch staff_training_session_path(record), params: { changed_params: { level: "Advanced" } } },
         certify: -> { post certify_trainees_staff_training_session_path(record) },
-        revoke: -> { delete revoke_certification_staff_training_session_path(record), params: { cert_id: 0 } },
+        revoke: lambda {
+          delete revoke_certification_staff_training_session_path(record), params: { cert_id: trainee_certification.id }
+        },
         destroy: -> { delete staff_training_session_path(record) },
         report: -> { get training_report_staff_training_session_path(record) }
       }
@@ -82,11 +86,12 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
 
     it "bounces a staff member who is not the trainer from show/update/certify/destroy, to the new-session page" do
       sign_in_as(:staff)
-      [calls[:show], calls[:update], calls[:certify], calls[:destroy], calls[:report]].each do |call|
+      [calls[:show], calls[:update], calls[:certify], calls[:revoke], calls[:destroy], calls[:report]].each do |call|
         expect { instance_exec(&call) }.not_to change { [TrainingSession.count, Certification.count, record.reload.level] }
         expect(response).to redirect_to(new_staff_training_session_path)
         expect(flash[:alert]).to eq("Can't access training session")
       end
+      expect(trainee_certification.reload).to be_active
     end
   end
 
@@ -477,7 +482,8 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
 
       it "does not require an exam pass: certification is a manual staff decision" do
         expect(Exam.where(user: student)).to be_empty
-        expect { post certify_trainees_staff_training_session_path(record) }.to change { student.certifications.count }.by(1)
+        expect { post certify_trainees_staff_training_session_path(record) }
+        .to change { student.certifications.count }.by(1)
       end
 
       context "when the instructor is among the trainees" do
@@ -639,6 +645,28 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
       expect(flash[:notice]).to eq("Training session updated succesfully")
       expect(record.reload.user).to eq(new_trainer)
       expect { delete staff_training_session_path(record) }.to change(TrainingSession, :count).by(-1)
+    end
+
+    it "certifies the enrolled trainees of another trainer's session" do
+      record.users << student
+      expect { post certify_trainees_staff_training_session_path(record) }
+        .to change { student.certifications.count }.by(1)
+      expect(response).to redirect_to(staff_dashboard_index_path)
+      expect(flash[:notice]).to start_with("Training Session Completed Successfully")
+    end
+
+    it "revokes a certification of another trainer's session" do
+      cert = create(:certification, user: student, training_session: record, training: training)
+      delete revoke_certification_staff_training_session_path(record), params: { cert_id: cert.id }
+      expect(response).to redirect_to(user_path(student.username))
+      expect(flash[:notice]).to eq("Revoked Successfully")
+      expect(Certification.unscoped.find(cert.id)).not_to be_active
+    end
+
+    it "downloads the report of another trainer's session" do
+      get training_report_staff_training_session_path(record, format: :xlsx)
+      expect(response).to have_http_status(:ok)
+      expect(response.body.bytes.first(2)).to eq([0x50, 0x4b])
     end
 
     it "opens a session whose trainer's account was soft-deleted" do
