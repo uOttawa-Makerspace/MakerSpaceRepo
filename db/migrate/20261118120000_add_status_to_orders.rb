@@ -36,12 +36,14 @@ class AddStatusToOrders < ActiveRecord::Migration[8.1]
 
   private
 
+  # Names sort byte by byte (COLLATE "C"), so the message lists them in the same order on every
+  # PostgreSQL build (glibc and musl order "(no status)" differently against letters).
   def refuse_unmapped_orders
     rows = select_rows(<<~SQL.squish)
       SELECT COALESCE(order_statuses.name, '(no status)'), count(*) FROM orders
       LEFT JOIN order_statuses ON order_statuses.id = orders.order_status_id
       WHERE order_statuses.name IS NULL OR order_statuses.name NOT IN (#{quoted_names})
-      GROUP BY 1 ORDER BY 1
+      GROUP BY 1 ORDER BY COALESCE(order_statuses.name, '(no status)') COLLATE "C"
     SQL
     return if rows.empty?
 
