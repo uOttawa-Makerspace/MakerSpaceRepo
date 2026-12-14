@@ -347,20 +347,14 @@ export default class extends TypedController {
   // The rule as it is stored: the start in Toronto time, the end a UTC stamp.
   buildRule() {
     const frequency = this.frequencyTarget.value;
-    if (frequency === "") {
-      this.ruleFieldTarget.value = "";
-      return;
-    }
-
-    this.ruleFieldTarget.value = storedRule(
-      {
-        freq: RRule[frequency],
-        byweekday: this.dayCheckboxTargets
-          .filter((cb) => cb.checked)
-          .map((cb) => RRule[cb.value]),
-      },
-      wallOfField(this.startTimeTarget.value),
-      this.untilTarget.value,
-    );
+    const byweekday = this.dayCheckboxTargets
+      .filter((cb) => cb.checked)
+      .map((cb) => RRule[cb.value]);
+    const start = wallOfField(this.startTimeTarget.value);
+    const options = { freq: RRule[frequency], byweekday };
+    this.ruleFieldTarget.value =
+      frequency === ""
+        ? ""
+        : storedRule(options, start, this.untilTarget.value);
   }
 }
