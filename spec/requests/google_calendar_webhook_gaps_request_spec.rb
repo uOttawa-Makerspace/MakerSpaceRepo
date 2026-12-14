@@ -43,4 +43,13 @@ RSpec.describe "Google calendar webhook (gaps)", type: :request, mutant_expressi
     expect(response).to have_http_status(:ok)
     expect(response.body).to be_empty
   end
+
+  it "logs an unknown channel id with control characters escaped, on one line" do
+    logged = []
+    allow(Rails.logger).to receive(:warn) { |message| logged << message }
+    post "/google/calendar/webhook",
+         headers: headers.merge("X-Goog-Channel-Id" => "chan-x\nfake", "X-Goog-Channel-Token" => "bad")
+    expect(response).to have_http_status(:unauthorized)
+    expect(logged).to eq(['[GCAL] Unknown channel "chan-x\nfake"'])
+  end
 end
