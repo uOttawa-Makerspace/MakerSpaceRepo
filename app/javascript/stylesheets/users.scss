@@ -17,10 +17,6 @@ section#forgot-password {
   .form-select .dropdown-menu {
     min-width: auto !important;
     width: 100%;
-
-    & > .inner .text {
-      white-space: normal;
-    }
   }
 
   .form-select > .dropdown-toggle {

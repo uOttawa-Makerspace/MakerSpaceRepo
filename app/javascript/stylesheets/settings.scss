@@ -144,21 +144,6 @@ div.panel-title {
   font-size: 35px;
 }
 
-div.section-desc {
-  font:
-    400 1rem "Roboto",
-    sans-serif;
-  width: 100%;
-  padding: 10px 0;
-  margin: 10px 0;
-  color: var(--primary-text);
-
-  & span {
-    font-size: 0.75rem;
-    color: var(--bs-secondary-color);
-  }
-}
-
 /* Edit Column specific overrides */
 div.edit-column {
   grid-column: span 8;

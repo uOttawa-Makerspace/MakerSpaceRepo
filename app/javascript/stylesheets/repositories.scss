@@ -19,8 +19,7 @@ div#dragndrop {
   }
 }
 
-div.repo-image,
-div.repo-file {
+div.repo-image {
   min-height: 150px;
   height: auto;
   max-width: calc(400px + 1rem);
@@ -67,51 +66,5 @@ div#image-container {
         content: "remove";
       }
     }
-  }
-}
-
-div#category-container,
-div#equipment-container {
-  span {
-    display: inline-block;
-    padding: 0.25rem 0.7rem;
-    background-color: #4682b4;
-    color: #eee;
-    font:
-      300 0.8em "Roboto",
-      sans-serif !important;
-    margin-top: 0.2rem;
-    margin-right: 0.2rem;
-    cursor: default;
-  }
-
-  span:hover {
-    background-color: darkred;
-    cursor: not-allowed;
-  }
-}
-
-.repo-form {
-  display: block;
-  padding-bottom: 0.5rem;
-}
-
-.delete-button {
-  font:
-    300 1em "Roboto",
-    sans-serif;
-  padding: 0.4rem 0.6rem;
-  border: none;
-  text-transform: uppercase;
-  color: #777;
-  letter-spacing: 0.15em;
-  border-radius: 10px;
-  background-color: #a61e10;
-  color: #fff;
-  margin-bottom: 20px;
-
-  &:hover {
-    cursor: pointer;
-    color: aquamarine;
   }
 }

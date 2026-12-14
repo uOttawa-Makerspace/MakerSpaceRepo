@@ -7,13 +7,8 @@ $ceed-orange-hover: shade-color($primary, 5%);
 .text-ceed-orange {
   color: var(--primary-text) !important;
 }
-.bg-ceed-orange {
-  background-color: $ceed-orange !important;
-  color: #ffffff !important;
-}
 
-.btn-ceed,
-.btn-ceed-primary {
+.btn-ceed {
   background-color: $ceed-orange;
   border-color: $ceed-orange;
   color: #ffffff;
@@ -235,37 +230,6 @@ section#volunteersIndex {
 // ==========================================================================
 // 3. Shared Components (Tasks & Requests)
 // ==========================================================================
-.page-title {
-  color: var(--primary-text);
-}
-
-.status-tabs-wrapper {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 2px;
-}
-
-.task-status-pills .nav-link.active {
-  background-color: $ceed-orange !important;
-  color: #ffffff !important;
-}
-
-.avatar-circle {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background-color: rgba(226, 73, 41, 0.15);
-  color: var(--primary-text);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.custom-requests-table {
-  min-width: 680px;
-}
 
 .task-grid-card {
   transition:
@@ -333,17 +297,7 @@ section#volunteersIndex {
 // ==========================================================================
 // 5. Dark Mode Adjustments
 // ==========================================================================
-[data-bs-theme="dark"],
-body.dark-mode {
-  .page-title {
-    color: #ff6e4a;
-  }
-
-  .avatar-circle {
-    background-color: rgba(226, 73, 41, 0.25);
-    color: #ff8566;
-  }
-
+[data-bs-theme="dark"] {
   #myCcBlack {
     filter: invert(1) brightness(1.8);
   }

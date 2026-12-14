@@ -40,16 +40,6 @@ section#contact-us {
     font-size: 0.9rem;
   }
 
-  div.column {
-    grid-column: span 4; /* 4 out of 12 = 33.33% width */
-    margin-bottom: 2rem;
-
-    /* Responsive: stack on mobile */
-    @media (max-width: 768px) {
-      grid-column: span 12; /* Full width on mobile */
-    }
-  }
-
   // a:hover {
   //   text-decoration: underline;
   //   color: teal;
