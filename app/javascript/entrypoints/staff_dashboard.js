@@ -30,25 +30,22 @@ function setupModal() {
   return notifyModal;
 }
 
+// Only a popup that was shown has its timer running, so notifyModal is set.
 function hideModal() {
-  if (!modalClicked && notifyModal) {
-    notifyModal.hide();
-  }
+  if (!modalClicked) notifyModal.hide();
+}
+
+function popupSwitchedOff() {
+  return document.querySelector("input#popup_enabled")?.checked === false;
+}
+
+function typingInUserSearch() {
+  const search = document.querySelector("#user_dashboard_select")?.tomselect;
+  return Boolean(search?.isOpen) && search.inputValue() !== "";
 }
 
 function isNotificationDisabled() {
-  const popupEnabledCheck = document.querySelector("input#popup_enabled");
-  if (popupEnabledCheck && !popupEnabledCheck.checked) return true;
-
-  const userSearchBar = document.querySelector("#user_dashboard_select");
-  if (
-    userSearchBar?.tomselect?.isOpen &&
-    userSearchBar.tomselect.inputValue() !== ""
-  ) {
-    return true;
-  }
-
-  return false;
+  return popupSwitchedOff() || typingInUserSearch();
 }
 
 async function refreshCapacity() {
@@ -71,57 +68,67 @@ async function refreshCapacity() {
   }
 }
 
+// The popup's fields are each optional: a missing one is skipped.
+function withElement(id, change) {
+  const el = document.getElementById(id);
+  if (el) change(el);
+}
+
+function setText(id, text) {
+  withElement(id, (el) => (el.innerText = text));
+}
+
+// Shows the first element and hides the second when shown is truthy, and the other way round.
+function showEither(shownId, hiddenId, shown) {
+  withElement(shownId, (el) => (el.style.display = shown ? "block" : "none"));
+  withElement(hiddenId, (el) => (el.style.display = shown ? "none" : "block"));
+}
+
+function showCertifications(names) {
+  const container = document.getElementById("sign-in-certifications");
+  if (!container || !Array.isArray(names)) return;
+
+  const wrapper = document.createElement("span");
+  wrapper.className = "fs-4";
+  names.forEach((name, index) => {
+    if (index > 0) wrapper.append(" ");
+    const badge = document.createElement("span");
+    badge.className = "badge text-bg-light text-black-50";
+    badge.textContent = name;
+    wrapper.append(badge);
+  });
+  container.replaceChildren(wrapper);
+}
+
+function fillPopup(user) {
+  setText("sign-in-username", user.username || "");
+  withElement("sign-in-profile-link", (el) => (el.href = user.username || "#"));
+  setText("sign-in-email", user.email || "");
+  showEither("has-membership", "no-membership", user.membership);
+  setText("sign-in-membership", `Active until ${user.expiration_date || ""}`);
+  showEither("is-student", "not-student", user.is_student);
+  showEither("signed-consent-form", "unsigned-consent-form", user.signed_sheet);
+  showCertifications(user.certification);
+}
+
+function redrawSignedInTable() {
+  const tableEl = document.querySelector("#signed-in-table");
+  if (tableEl && DataTable.isDataTable(tableEl)) {
+    new DataTable(tableEl).draw();
+  }
+}
+
 function userTapIn(user) {
   if (isNotificationDisabled()) return;
 
   const modalInstance = setupModal();
   if (!modalInstance) return;
 
-  const innerBar = document.getElementById("signin-progress-bar");
-  if (innerBar) innerBar.classList.add("moving-progress-bar");
-
-  const setElText = (id, text) => {
-    const el = document.getElementById(id);
-    if (el) el.innerText = text;
-  };
-
-  const toggleEl = (id, show) => {
-    const el = document.getElementById(id);
-    if (el) el.style.display = show ? "block" : "none";
-  };
-
-  setElText("sign-in-username", user.username || "");
-  const profileLink = document.getElementById("sign-in-profile-link");
-  if (profileLink) profileLink.href = user.username || "#";
-
-  setElText("sign-in-email", user.email || "");
-  toggleEl("no-membership", !user.membership);
-  toggleEl("has-membership", user.membership);
-  setElText("sign-in-membership", `Active until ${user.expiration_date || ""}`);
-
-  toggleEl("not-student", !user.is_student);
-  toggleEl("is-student", user.is_student);
-  toggleEl("unsigned-consent-form", !user.signed_sheet);
-  toggleEl("signed-consent-form", user.signed_sheet);
-
-  const certContainer = document.getElementById("sign-in-certifications");
-  if (certContainer && Array.isArray(user.certification)) {
-    const wrapper = document.createElement("span");
-    wrapper.className = "fs-4";
-    user.certification.forEach((name, index) => {
-      if (index > 0) wrapper.append(" ");
-      const badge = document.createElement("span");
-      badge.className = "badge text-bg-light text-black-50";
-      badge.textContent = name;
-      wrapper.append(badge);
-    });
-    certContainer.replaceChildren(wrapper);
-  }
-
-  const tableEl = document.querySelector("#signed-in-table");
-  if (tableEl && DataTable.isDataTable(tableEl)) {
-    new DataTable(tableEl).draw();
-  }
+  withElement("signin-progress-bar", (bar) =>
+    bar.classList.add("moving-progress-bar"),
+  );
+  fillPopup(user);
+  redrawSignedInTable();
 
   modalClicked = false;
   modalInstance.show();
