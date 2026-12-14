@@ -46,7 +46,7 @@ class ApplicationController < ActionController::Base
   helper_method :current_order
 
   def current_order
-    session_order = Order.find_by(id: session[:order_id]) unless session[:order_id].nil?
+    session_order = session[:order_id] && Order.find_by(id: session[:order_id])
     if session_order.present? && current_user.id.present? &&
          session_order.user_id == current_user.id &&
          session_order.in_progress?
