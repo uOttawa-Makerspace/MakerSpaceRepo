@@ -18,6 +18,16 @@ function updatePositions(container) {
     });
 }
 
+// Only a sortable pane is renumbered: an unsortable one keeps the positions
+// the server rendered.
+function isSortable(container) {
+  return container.hasAttribute("data-file-upload-sortable");
+}
+
+function renumber(container) {
+  if (isSortable(container)) updatePositions(container);
+}
+
 //
 // DRAG HANDLE
 //
@@ -49,13 +59,13 @@ function isFileAccepted(file, accept) {
 // BUILD A SINGLE PREVIEW ITEM
 //
 function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
-  const isSortable = previewContainer.hasAttribute("data-file-upload-sortable");
+  const sortable = isSortable(previewContainer);
 
   const preview = document.createElement("div");
   preview.classList.add("file-upload-item-preview");
 
   //  Drag handle (sortable containers only)
-  if (isSortable) preview.appendChild(dragHandle());
+  if (sortable) preview.appendChild(dragHandle());
 
   //  Thumbnail (decorative: the file name beside it names the item)
   const img = document.createElement("img");
@@ -96,7 +106,7 @@ function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
   preview.appendChild(fileInput);
 
   //  Position hidden input (sortable containers only)
-  if (isSortable && fieldSuffix) {
+  if (sortable && fieldSuffix) {
     const posInput = document.createElement("input");
     posInput.type = "hidden";
     posInput.name = `${fieldPrefix}[${itemIndex}][position]`;
@@ -113,12 +123,12 @@ function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
   deleteBtn.addEventListener("click", (e) => {
     e.preventDefault();
     preview.remove();
-    if (isSortable) updatePositions(previewContainer);
+    renumber(previewContainer);
   });
   preview.appendChild(deleteBtn);
 
   previewContainer.appendChild(preview);
-  if (isSortable) updatePositions(previewContainer);
+  renumber(previewContainer);
 }
 
 //
@@ -169,6 +179,7 @@ function setupSortable(container) {
     preventOnFilter: false,
     onEnd: () => updatePositions(container),
   });
+  updatePositions(container);
 }
 
 //
@@ -260,9 +271,7 @@ function setupExistingDeletes(preview) {
       deleteBtn.addEventListener("click", () => {
         box.hidden = true;
         destroyInput.value = true;
-        if (preview.hasAttribute("data-file-upload-sortable")) {
-          updatePositions(preview);
-        }
+        renumber(preview);
       });
     }
   });
@@ -299,10 +308,7 @@ function createFileInput(target) {
   setupExistingDeletes(preview);
 
   // Sortable reordering (gallery images)
-  if (preview.hasAttribute("data-file-upload-sortable")) {
-    setupSortable(preview);
-    updatePositions(preview);
-  }
+  if (isSortable(preview)) setupSortable(preview);
 
   // Drop zone
   const dropZone = target.closest(".file-upload-drop-zone");
