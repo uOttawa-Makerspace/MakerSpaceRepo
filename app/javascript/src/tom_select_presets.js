@@ -59,6 +59,11 @@ function userSearchOption(item) {
   return div;
 }
 
+// The users a server search answers, as the options of a picker that submits
+// the username or the id.
+const byUsername = (user) => ({ id: user.username, name: user.name });
+const byId = (user) => ({ id: user.id, name: user.name });
+
 // The user search of the staff dashboard, the print failed form and the
 // repository page: users by username, from the third character.
 function userSearch(el) {
@@ -72,12 +77,7 @@ function userSearch(el) {
     plugins: el.multiple ? ["remove_button"] : [],
     searchPlaceholder: "Choose User...",
     searchOnKeyUp: true,
-    ...remoteSearch(
-      "/users/search",
-      (user) => ({ id: user.username, name: user.name }),
-      3,
-      { clearFirst: true },
-    ),
+    ...remoteSearch("/users/search", byUsername, 3, { clearFirst: true }),
     render: { item: userSearchItem, option: userSearchOption },
   };
 }
@@ -94,11 +94,7 @@ function newStaff() {
     hideSelected: true,
     plugins: ["remove_button"],
     closeAfterSelect: false,
-    ...remoteSearch(
-      "/repositories/populate_users",
-      (user) => ({ id: user.username, name: user.name }),
-      2,
-    ),
+    ...remoteSearch("/repositories/populate_users", byUsername, 2),
     render: {
       item: (item, escape) => `<div class="ts-item">
           <a class="ms-1" href="/${escape(item.id)}">${escape(item.name)}</a>
@@ -120,11 +116,7 @@ function kitUser() {
     options: [],
     maxOptions: 5,
     searchOnKeyUp: true,
-    ...remoteSearch(
-      "/project_kits/populate_kit_users",
-      (user) => ({ id: user.id, name: user.name }),
-      3,
-    ),
+    ...remoteSearch("/project_kits/populate_kit_users", byId, 3),
   };
 }
 
@@ -195,11 +187,7 @@ function volunteerUser() {
     maxOptions: 5,
     searchPlaceholder: "Choose User...",
     searchOnKeyUp: true,
-    ...remoteSearch(
-      "/volunteers/populate_users",
-      (user) => ({ id: user.id, name: user.name }),
-      3,
-    ),
+    ...remoteSearch("/volunteers/populate_users", byId, 3),
   };
 }
 
