@@ -23,10 +23,10 @@ export default defineConfig({
       reporter: ["text-summary", "json-summary", "html"],
       // the floor of the measured figures; raise them as coverage rises
       thresholds: {
-        lines: 96.7,
-        branches: 94.3,
-        functions: 97.1,
-        statements: 96.6,
+        lines: 97.6,
+        branches: 97.8,
+        functions: 98.0,
+        statements: 97.7,
       },
     },
   },
