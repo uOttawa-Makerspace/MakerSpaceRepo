@@ -213,8 +213,12 @@ export default class extends TypedController {
       wallOfField(this.startTimeTarget.value) <
       wallOfField(this.endTimeTarget.value);
     this.timeErrorTarget.classList.toggle("d-none", valid);
-    this.saveButtonTarget.disabled = !valid;
-    this.saveButtonTarget.classList.toggle("disabled", !valid);
+    this.enableSave(valid);
+  }
+
+  enableSave(on) {
+    this.saveButtonTarget.disabled = !on;
+    this.saveButtonTarget.classList.toggle("disabled", !on);
   }
 
   startChanged() {
@@ -295,8 +299,7 @@ export default class extends TypedController {
     this.allDayTarget.checked = false;
     this.endTimeTarget.disabled = false;
     this.timeErrorTarget.classList.add("d-none");
-    this.saveButtonTarget.disabled = false;
-    this.saveButtonTarget.classList.remove("disabled");
+    this.enableSave(true);
     // close the recurrence options
     showIf(this.optionsTarget, false);
     showIf(this.weeklyOptionsTarget, false);
