@@ -78,10 +78,10 @@ function setText(id, text) {
   withElement(id, (el) => (el.innerText = text));
 }
 
-// Shows the first element and hides the second when shown is truthy, and the other way round.
-function showEither(shownId, hiddenId, shown) {
-  withElement(shownId, (el) => (el.style.display = shown ? "block" : "none"));
-  withElement(hiddenId, (el) => (el.style.display = shown ? "none" : "block"));
+// Shows one of two elements, by whether on is truthy.
+function showEither(idWhenOn, idWhenOff, on) {
+  withElement(idWhenOn, (el) => (el.style.display = on ? "block" : "none"));
+  withElement(idWhenOff, (el) => (el.style.display = on ? "none" : "block"));
 }
 
 function showCertifications(names) {
