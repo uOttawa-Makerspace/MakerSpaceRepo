@@ -139,14 +139,7 @@ function saveLockerSize() {
   if (spinner) spinner.hidden = false;
 
   saveField(this, `/lockers/${this.dataset.lockerSizeFor}`)
-    .then(() => {
-      if (checkmark) {
-        checkmark.hidden = false;
-        setTimeout(() => {
-          checkmark.hidden = true;
-        }, 1500);
-      }
-    })
+    .then(() => flashShown(checkmark, 1500))
     .catch((error) => showSaveFailure(this, error))
     .finally(() => {
       if (spinner) spinner.hidden = true;
@@ -191,6 +184,12 @@ function showSaveFailure(field, error) {
 function flashClass(element, className, milliseconds) {
   element.classList.add(className);
   setTimeout(() => element.classList.remove(className), milliseconds);
+}
+
+function flashShown(element, milliseconds) {
+  if (!element) return;
+  element.hidden = false;
+  setTimeout(() => (element.hidden = true), milliseconds);
 }
 
 // Update the cell's data-search attribute so table searching works with the new text immediately
