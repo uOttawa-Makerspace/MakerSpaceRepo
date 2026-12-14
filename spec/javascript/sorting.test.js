@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 await import("../../app/javascript/src/sorting.js");
 
-const table = (rows, attr = "") => `
+const table = (rows) => `
   <table class="t"><tbody>
     <tr><th>head</th></tr>
-    ${rows.map((r) => `<tr><td ${attr.replace("$", r)}>${r}</td><td>x</td></tr>`).join("")}
+    ${rows.map((r) => `<tr><td>${r}</td><td>x</td></tr>`).join("")}
   </tbody></table>`;
 
 const column = () =>
