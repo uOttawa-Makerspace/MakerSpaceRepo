@@ -202,32 +202,32 @@ function setupSortable(container) {
 //
 // DROP ZONE
 //
-function setupDropZone(dropZone, fileInput) {
-  const previewContainer = document.querySelector(
-    fileInput.dataset.fileUploadPreviewSelector,
-  );
+// Drags that carry no files (text, links) are left to the browser
+function onFileDrag(dropZone, type, handler) {
+  dropZone.addEventListener(type, (e) => {
+    if (e.dataTransfer.types.includes("Files")) handler(e);
+  });
+}
+
+function setupDropZone(dropZone, fileInput, previewContainer) {
+  // Entering a child of the zone fires another dragenter before the dragleave
+  // of the zone, so the highlight is cleared only when every enter has left.
   let enterCount = 0;
 
-  dropZone.addEventListener("dragenter", (e) => {
-    if (!e.dataTransfer.types.includes("Files")) return;
+  onFileDrag(dropZone, "dragenter", (e) => {
     e.preventDefault();
     enterCount++;
     dropZone.classList.add("file-upload-drop-active");
   });
 
-  dropZone.addEventListener("dragover", (e) => {
-    if (!e.dataTransfer.types.includes("Files")) return;
+  onFileDrag(dropZone, "dragover", (e) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
   });
 
-  dropZone.addEventListener("dragleave", (e) => {
-    if (!e.dataTransfer.types.includes("Files")) return;
-    enterCount--;
-    if (enterCount <= 0) {
-      enterCount = 0;
-      dropZone.classList.remove("file-upload-drop-active");
-    }
+  onFileDrag(dropZone, "dragleave", () => {
+    enterCount = Math.max(enterCount - 1, 0);
+    if (enterCount === 0) dropZone.classList.remove("file-upload-drop-active");
   });
 
   dropZone.addEventListener("drop", (e) => {
@@ -315,9 +315,7 @@ function createFileInput(target) {
 
   // Drop zone
   const dropZone = target.closest(".file-upload-drop-zone");
-  if (dropZone) {
-    setupDropZone(dropZone, target);
-  }
+  if (dropZone) setupDropZone(dropZone, target, preview);
 }
 
 //
