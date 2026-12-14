@@ -223,6 +223,7 @@ fr:
         not_in_progress: "Ce projet ne peut être soumis que lorsqu'il est en cours."
         submit_invalid: "La soumission n'a pas pu être enregistrée. Vérifiez les types de fichiers permis :"
         submission_not_found: "Cette soumission de projet est introuvable. Elle a peut-être été supprimée."
+        order_cancelled: "Cette soumission appartient à une commande annulée, elle a donc été laissée telle quelle."
         not_waiting: "Cette soumission n'attend plus d'approbation; elle a peut-être déjà été approuvée ou révoquée."
         approve_invalid: "L'approbation n'a pas pu être enregistrée; aucun insigne n'a été attribué :"
         revoke_invalid: "La soumission n'a pas pu être révoquée :"

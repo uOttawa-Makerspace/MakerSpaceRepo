@@ -191,7 +191,11 @@ en:
       email: "Email address"
       submit: "Submit"
   orders:
-    deleted: "The order was deleted and its CCs were given back to the user."
+    cancellation:
+      button: "Cancel"
+      cancelled: "The order was cancelled and its CCs were given back to the user."
+      already_cancelled: "The order was already cancelled."
+      not_completed: "Only an order that was placed can be cancelled."
   activerecord:
     attributes:
       space:

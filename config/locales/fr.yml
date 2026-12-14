@@ -221,7 +221,11 @@ fr:
       email: "Adresse courriel"
       submit: "Soumettre"
   orders:
-    deleted: "La commande a été supprimée et ses CC ont été rendus à l'utilisateur."
+    cancellation:
+      button: "Annuler"
+      cancelled: "La commande a été annulée et ses CC ont été rendus à l'utilisateur."
+      already_cancelled: "La commande était déjà annulée."
+      not_completed: "Seule une commande passée peut être annulée."
   activerecord:
     attributes:
       space:

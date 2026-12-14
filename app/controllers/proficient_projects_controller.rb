@@ -38,6 +38,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def requests
     @order_item_waiting_for_approval =
       OrderItem
+        .standing
         .waiting_for_approval
         .includes(:proficient_project, order: :user, files_attachments: :blob)
         .order(updated_at: :asc)
@@ -265,6 +266,8 @@ class ProficientProjectsController < DevelopmentProgramsController
       flash[:notice] = "The project has been approved!"
     when :not_waiting
       flash[:error] = I18n.t("errors.shop.projects.not_waiting")
+    when :cancelled
+      flash[:error] = I18n.t("errors.shop.projects.order_cancelled")
     else
       flash[:error] = validation_message(result.record, "errors.shop.projects.approve_invalid")
     end
@@ -272,25 +275,36 @@ class ProficientProjectsController < DevelopmentProgramsController
 
   # :awarded, :not_waiting, or the RecordInvalid / RecordNotSaved that rolled the award back.
   def award_result(order_item)
-    order_item.award!(@user, order_item_params) ? :awarded : :not_waiting
+    return :awarded if order_item.award!(@user, order_item_params)
+
+    order_item.errors.added?(:order, :cancelled) ? :cancelled : :not_waiting
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
     e
   end
 
-  # Revokes a submission waiting for approval, then mails the result.
+  # Revokes a submission waiting for approval, then mails the result. A submission in any other state, one
+  # of a cancelled order, or one that fails validation, revokes nothing and says which.
   def revoke(order_item)
-    revoked = nil
-    order_item.with_lock do
-      revoked = order_item.update(order_item_params.merge(status: "Revoked")) if order_item.status == "Waiting for approval"
-    end
-    if revoked
+    case (result = revoke_result(order_item))
+    when :revoked
       MsrMailer.send_results_pp(order_item, order_item.order.user, "Failed").deliver_now
       flash[:alert_yellow] = "The project has been revoked."
-    elsif revoked.nil?
+    when :not_waiting
       flash[:error] = I18n.t("errors.shop.projects.not_waiting")
+    when :cancelled
+      flash[:error] = I18n.t("errors.shop.projects.order_cancelled")
     else
-      flash[:error] = validation_message(order_item, "errors.shop.projects.revoke_invalid")
+      flash[:error] = validation_message(result.record, "errors.shop.projects.revoke_invalid")
     end
+  end
+
+  # :revoked, :not_waiting, :cancelled, or the RecordInvalid / RecordNotSaved that rolled the revoke back.
+  def revoke_result(order_item)
+    return :revoked if order_item.reject!(order_item_params)
+
+    order_item.errors.added?(:order, :cancelled) ? :cancelled : :not_waiting
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
+    e
   end
 
   # Saves the new project with its requirements and photos in one transaction: :created,

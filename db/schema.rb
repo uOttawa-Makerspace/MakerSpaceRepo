@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_20_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1004,6 +1004,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100000) do
   end
 
   create_table "orders", id: :serial, force: :cascade do |t|
+    t.datetime "cancelled_at"
+    t.integer "cancelled_by_id"
     t.datetime "created_at", precision: nil, null: false
     t.integer "order_status_id"
     t.string "status", default: "in_progress", null: false
@@ -1011,6 +1013,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100000) do
     t.decimal "total", precision: 12, scale: 3
     t.datetime "updated_at", precision: nil, null: false
     t.integer "user_id"
+    t.index ["cancelled_by_id"], name: "index_orders_on_cancelled_by_id"
     t.index ["user_id"], name: "index_orders_on_user_id"
     t.check_constraint "status::text = ANY (ARRAY['in_progress'::character varying, 'completed'::character varying]::text[])", name: "orders_status_check"
   end
@@ -2072,6 +2075,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_20_100000) do
   add_foreign_key "order_items", "proficient_projects"
   add_foreign_key "orders", "order_statuses"
   add_foreign_key "orders", "users"
+  add_foreign_key "orders", "users", column: "cancelled_by_id"
   add_foreign_key "payment_ledger_entries", "payment_ledger_entries", column: ["reversed_entry_id", "provider", "provider_ref", "reversed_entry_kind"], primary_key: ["id", "provider", "provider_ref", "kind"], name: "fk_payment_ledger_entries_reversed_entry"
   add_foreign_key "photos", "learning_modules"
   add_foreign_key "photos", "proficient_projects"

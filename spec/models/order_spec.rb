@@ -259,13 +259,20 @@ RSpec.describe Order, type: :model do
   end
 
   describe "dependent destroy" do
-    it "destroys items and cc_moneys with the order, but not the user's other cc_moneys" do
+    it "refuses to destroy an order that has CC money rows: the order, its items and every row stay" do
       order = Order.create!(user: user)
       add_item(order, 10)
       CcMoney.create!(user: user, cc: -10, order: order)
-      kept = CcMoney.create!(user: user, cc: 5)
-      expect { order.destroy }.to change(OrderItem, :count).by(-1).and change(CcMoney, :count).by(-1)
-      expect(CcMoney.exists?(kept.id)).to be(true)
+      CcMoney.create!(user: user, cc: 5)
+      expect { expect(order.destroy).to be(false) }
+        .to not_change(Order, :count).and not_change(OrderItem, :count).and not_change(CcMoney, :count)
+      expect(order.errors[:base]).to be_present
+    end
+
+    it "destroys an order with items and no CC money rows" do
+      order = Order.create!(user: user)
+      add_item(order, 10)
+      expect { order.destroy }.to change(Order, :count).by(-1).and change(OrderItem, :count).by(-1)
     end
   end
 

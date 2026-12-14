@@ -3,7 +3,6 @@
 class OrdersController < DevelopmentProgramsController
   before_action :with_development_header
   before_action :check_wallet, only: :create
-  before_action :check_permission, only: :destroy
 
   def index
     # Listed orders show their stored subtotal (Order#subtotal of a completed order): no per-row
@@ -53,13 +52,6 @@ class OrdersController < DevelopmentProgramsController
     refuse_checkout(unexpected_error_message)
   end
 
-  def destroy
-    @order = Order.find(params[:id])
-    @order.destroy
-    flash[:notice] = t("orders.deleted")
-    redirect_to orders_path
-  end
-
   private
 
   # After the commit: an SMTP failure cannot undo a completed, paid order. Reported; the error class only is logged.
@@ -104,11 +96,5 @@ class OrdersController < DevelopmentProgramsController
     return if current_user.get_total_cc >= total
 
     refuse_checkout(t_shop(:not_enough_ccs))
-  end
-
-  def check_permission
-    return if current_user.admin?
-    flash[:alert] = "You can't perform this action"
-    redirect_back(fallback_location: root_path)
   end
 end

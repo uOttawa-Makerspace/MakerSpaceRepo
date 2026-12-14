@@ -223,6 +223,7 @@ en:
         not_in_progress: "This project can only be submitted while it is in progress."
         submit_invalid: "The submission could not be saved. Check the allowed file types:"
         submission_not_found: "That project submission was not found. It may have been removed."
+        order_cancelled: "That submission belongs to a cancelled order, so it was left as it is."
         not_waiting: "That submission is no longer waiting for approval; it may already have been approved or revoked."
         approve_invalid: "The approval could not be saved, so no badge was awarded:"
         revoke_invalid: "The submission could not be revoked:"
