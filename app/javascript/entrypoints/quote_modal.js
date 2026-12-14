@@ -38,27 +38,31 @@ function centsText(amount, target) {
 
 const NONE = { value: 0 };
 
+const sum = (amounts) => amounts.reduce((total, amount) => total + amount, 0);
+const feeMillionths = (el) => cents(el) * MILLIONTHS_PER_CENT;
+
 // One task card in millionths: the base fee, quantity times price, and options.
 function cardMillionths(card) {
-  const qty = toUnits(parseVal(card.querySelector(".service-qty") || NONE), 4);
-  const price = cents(card.querySelector(".service-price") || NONE);
-  let total =
-    cents(card.querySelector(".base-fee") || NONE) * MILLIONTHS_PER_CENT;
-  total += qty * price;
-  card.querySelectorAll(".option-price").forEach((opt) => {
-    total += cents(opt) * MILLIONTHS_PER_CENT;
-  });
-  return total;
+  const field = (selector) => card.querySelector(selector) || NONE;
+  const qty = toUnits(parseVal(field(".service-qty")), 4);
+  const price = cents(field(".service-price"));
+  const options = [...card.querySelectorAll(".option-price")];
+  return sum([
+    feeMillionths(field(".base-fee")),
+    qty * price,
+    ...options.map(feeMillionths),
+  ]);
 }
 
 function calculateTotal() {
-  let total = 0;
-  document.querySelectorAll(".card").forEach((card) => {
-    total += cardMillionths(card);
-  });
-  document.querySelectorAll(".line-item .line-item-price").forEach((input) => {
-    total += cents(input) * MILLIONTHS_PER_CENT;
-  });
+  const cards = [...document.querySelectorAll(".card")];
+  const lineItems = [
+    ...document.querySelectorAll(".line-item .line-item-price"),
+  ];
+  const total = sum([
+    ...cards.map(cardMillionths),
+    ...lineItems.map(feeMillionths),
+  ]);
 
   const totalValue = document.getElementById("quote-total-value");
   totalValue.textContent = centsText(
