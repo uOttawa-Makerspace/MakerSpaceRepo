@@ -164,61 +164,14 @@ class JobOrdersController < SessionsController
   end
 
   def quote
-    error = false
-    mail_failed = false
-
     return flash[:alert] = t("errors.job_orders.quote_choice_missing") if params[:approved].blank?
 
-    if params[:approved] == "true"
-      # ACCEPT JOB. The prices and the new status are one transition: its own transaction, row lock first
-      # (concurrent re-quotes serialize; the status is read under the lock, and a paid order is refused there,
-      # the new quote's draft rule voiding any live Shopify draft (fail closed: if it cannot be deleted
-      # nothing is written: no price, status or email). A refusal is reported by the model, once.
-      result = @job_order.transition!(from: JobOrder.quotable_statuses, to: JobStatus.user_approval,
-                                      actor: @user, expected_status_row_id: form_status_row_id) { apply_quote_params! }
-      unless result.ok?
-        flash[:alert] = refusal_alert(result, requote: true)
-        return redirect_to job_order_path(@job_order.id)
-      end
-      # After the commit: the chat message's notification must not be enqueued by a quote that is rolled back, and
-      # a mail failure must not roll back a quote whose old Shopify draft is already deleted (the restored id would
-      # point at a deleted draft). Staff can use resend_quote_email.
-      @job_order.prefix_file_names
-      post_user_comment
-      begin
-        JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_now
-      rescue StandardError => e
-        report_unexpected(e, job_order_id: @job_order.id, operation: "quote email")
-        mail_failed = true
-      end
-    elsif params[:approved] == "false"
-      # DECLINE JOB. Never once paid (transition! reads the status under the row lock).
-      declined = @job_order.transition!(from: JobOrder.declinable_statuses, to: JobStatus.declined, actor: @user,
-                                         expected_status_row_id: form_status_row_id)
-
-      if declined.ok?
-        post_user_comment
-        JobOrderMailer.send_job_declined(@job_order.id).deliver_now
-      else
-        flash[:alert] = refusal_alert(declined)
-        return redirect_to job_order_path(@job_order.id)
-      end
-    else
-      error = true
-    end
-
-    if mail_failed
-      flash[:alert] = t("job_orders.alerts.quote_saved_email_failed", reference: error_reference)
-    elsif !error
-      flash[:notice] = t(
-        "job_orders.alerts.updated_job_status_to_x",
-        status: @job_order.latest_status.job_status.t_name
-      )
+    case params[:approved]
+    when "true" then accept_quote
+    when "false" then decline_quote
     else
       flash[:alert] = t("errors.job_orders.quote_choice_missing")
-    end
-    respond_to do |format|
-      format.html { redirect_to job_order_path(@job_order.id) }
+      redirect_to_order
     end
   end
 
@@ -623,6 +576,64 @@ class JobOrdersController < SessionsController
 
   # The customer's comment on a quote or a decline, posted to the order chat. Only after the transition committed:
   # posting the message mails the other participants, which a rolled-back transition must not do.
+  # ACCEPT JOB. The prices and the new status are one transition: its own transaction, row lock first
+  # (concurrent re-quotes serialize; the status is read under the lock, and a paid order is refused there,
+  # the new quote's draft rule voiding any live Shopify draft (fail closed: if it cannot be deleted
+  # nothing is written: no price, status or email). A refusal is reported by the model, once.
+  def accept_quote
+    result = @job_order.transition!(from: JobOrder.quotable_statuses, to: JobStatus.user_approval,
+                                    actor: @user, expected_status_row_id: form_status_row_id) { apply_quote_params! }
+    return refuse_quote(result, requote: true) unless result.ok?
+
+    # After the commit: the chat message's notification must not be enqueued by a quote that is rolled back, and
+    # a mail failure must not roll back a quote whose old Shopify draft is already deleted (the restored id would
+    # point at a deleted draft). Staff can use resend_quote_email.
+    @job_order.prefix_file_names
+    post_user_comment
+    if deliver_quote_email
+      notice_status_updated
+    else
+      flash[:alert] = t("job_orders.alerts.quote_saved_email_failed", reference: error_reference)
+    end
+    redirect_to_order
+  end
+
+  # DECLINE JOB. Never once paid (transition! reads the status under the row lock).
+  def decline_quote
+    result = @job_order.transition!(from: JobOrder.declinable_statuses, to: JobStatus.declined, actor: @user,
+                                    expected_status_row_id: form_status_row_id)
+    return refuse_quote(result) unless result.ok?
+
+    post_user_comment
+    JobOrderMailer.send_job_declined(@job_order.id).deliver_now
+    notice_status_updated
+    redirect_to_order
+  end
+
+  def refuse_quote(result, requote: false)
+    flash[:alert] = refusal_alert(result, requote: requote)
+    redirect_to job_order_path(@job_order.id)
+  end
+
+  # Sends the quote email; false (reported) when it could not be sent.
+  def deliver_quote_email
+    JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_now
+    true
+  rescue StandardError => e
+    report_unexpected(e, job_order_id: @job_order.id, operation: "quote email")
+    false
+  end
+
+  def notice_status_updated
+    flash[:notice] = t("job_orders.alerts.updated_job_status_to_x", status: @job_order.latest_status.job_status.t_name)
+  end
+
+  def redirect_to_order
+    respond_to do |format|
+      format.html { redirect_to job_order_path(@job_order.id) }
+    end
+  end
+
   def post_user_comment
     return if params[:user_comments].blank?
 
