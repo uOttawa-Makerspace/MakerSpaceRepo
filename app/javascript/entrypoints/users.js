@@ -89,12 +89,10 @@ function bindRoleButtons() {
   if (!staffSpaceChanger) return;
 
   document.querySelectorAll(".role-button").forEach((button) => {
+    // A regular user has no staff spaces to change.
     button.addEventListener("click", (e) => {
-      if (e.target.value === "regular_user") {
-        staffSpaceChanger.style.display = "none";
-      } else {
-        staffSpaceChanger.style.display = "block";
-      }
+      const regularUser = e.target.value === "regular_user";
+      staffSpaceChanger.style.display = regularUser ? "none" : "block";
     });
   });
 }
