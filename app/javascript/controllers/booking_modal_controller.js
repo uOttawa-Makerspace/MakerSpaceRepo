@@ -197,8 +197,7 @@ export default class extends AccessorController {
       method === "POST"
         ? this.newBooking()
         : this.payload(this.subspaceTarget.value);
-    const successText = success && this.toast.text(success);
-    this.send(method, path, currentTarget, booking, successText);
+    this.send(method, path, currentTarget, booking, this.toast.text(success));
   }
 
   // A new booking is in the room the address names, and may start a series.
@@ -216,7 +215,7 @@ export default class extends AccessorController {
   // A JSON request with the CSRF token; a delete has no data, so no body. The
   // button is disabled while it runs, and successText, when given, is shown
   // once the save worked.
-  send(method, url, button, data, successText = "") {
+  send(method, url, button, data, successText) {
     button?.setAttribute("disabled", "");
     const request = new Request(url, {
       method,
