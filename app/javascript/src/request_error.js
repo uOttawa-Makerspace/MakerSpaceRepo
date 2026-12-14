@@ -30,6 +30,11 @@ export function serverError(body, fallback) {
 // An error whose message is already translated text for the user, never a browser exception message.
 export class RequestFailed extends Error {}
 
+// A header of the response, empty when it has none.
+function header(response, name) {
+  return response.headers?.get(name) ?? "";
+}
+
 // Sends the request and reads the whole answer: { ok, contentType, text, requestId }. When the request or the
 // reading of its body fails (server unreachable, connection dropped), throws a RequestFailed carrying
 // `networkText` (the page's translated text unless given).
@@ -47,8 +52,8 @@ export async function requestResult(
     const response = await fetch(input, init);
     return {
       ok: response.ok,
-      contentType: response.headers?.get("content-type") ?? "",
-      requestId: response.headers?.get("X-Request-Id") ?? "",
+      contentType: header(response, "content-type"),
+      requestId: header(response, "X-Request-Id"),
       text: await response.text(),
     };
   } catch {
