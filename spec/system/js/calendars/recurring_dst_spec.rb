@@ -92,8 +92,10 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
     format(pages.fetch(page_kind)[:occurrence], weeks.fetch(week)[:change_day])
   end
 
+  # The calendars draw an event at opacity 0 and fade it in on the next animation frame, so an event matched with
+  # visible: :all can still be transparent, and its visible text empty. This waits until the occurrence is shown.
   def change_day_event(page_kind, week)
-    page.find(occurrence_css(page_kind, week), text: pages.fetch(page_kind)[:title], visible: :all)
+    page.find(occurrence_css(page_kind, week), text: pages.fetch(page_kind)[:title])
   end
 
   def open_change_day_event(page_kind, week)
@@ -142,7 +144,7 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
 
         it "draws the 02:30 series on the change day and fills the form with that occurrence's time", js: true, skip_bullet: true do
           open_calendar(page_kind, week)
-          expect(change_day_event(page_kind, week).text).to include(change_day_time.delete_prefix("0"))
+          expect(change_day_event(page_kind, week)).to have_text(change_day_time.delete_prefix("0"))
           open_change_day_event(page_kind, week)
 
           expect(field_value("start_time_field")).to eq("2027-03-14T#{change_day_time}")
