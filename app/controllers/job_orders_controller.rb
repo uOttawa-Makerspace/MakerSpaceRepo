@@ -666,9 +666,8 @@ class JobOrdersController < SessionsController
   def requested_transition(param, from_keys, to_keys, actor:, approval_token:)
     return JobOrder::TransitionResult.refused(:not_requested) unless to_keys.key?(param)
 
-    to_key = to_keys[param]
     @job_order.transition!(from: Array.wrap(from_keys).map { |key| JobStatus.fetch(key) },
-                           to: to_key && JobStatus.fetch(to_key), actor: actor, approval_token: approval_token)
+                           to: JobStatus.fetch(to_keys[param]), actor: actor, approval_token: approval_token)
   end
 
   # The notice for a made transition; for a refused one the reason, in the alert of the redirect that follows or,
