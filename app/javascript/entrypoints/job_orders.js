@@ -114,12 +114,15 @@ function setUpAdminFilters(dt) {
   const filterTags = document.getElementById("filter-tags");
 
   function applyFilters() {
-    const selected = filters.map(({ checkboxes }) => checkedValues(checkboxes));
-    filters.forEach(({ column, regex, term = (t) => t }, i) => {
-      dt.column(column).search(term(selected[i].join("|")), regex, false);
-    });
+    const selected = filters.flatMap(
+      ({ checkboxes, column, regex, term = (t) => t }) => {
+        const values = checkedValues(checkboxes);
+        dt.column(column).search(term(values.join("|")), regex, false);
+        return values;
+      },
+    );
     dt.draw();
-    updateFilterDisplay(activeFiltersContainer, filterTags, selected.flat());
+    updateFilterDisplay(activeFiltersContainer, filterTags, selected);
   }
 
   document.getElementById("date_range").addEventListener("change", (e) => {
