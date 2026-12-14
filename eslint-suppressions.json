@@ -34,7 +34,7 @@
   },
   "app/javascript/entrypoints/users.js": {
     "no-unused-vars": {
-      "count": 3
+      "count": 1
     }
   },
   "app/javascript/src/accordion-load.js": {

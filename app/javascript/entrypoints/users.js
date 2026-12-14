@@ -22,22 +22,22 @@ function restorePreviousAnchor() {
   }
 }
 
-function bindAdminSubTabs() {
-  const adminTabPane = document.getElementById("adminTabPane");
-  if (!adminTabPane) return;
-
-  // Get all admin sub tabs
-  adminTabPane.querySelectorAll(".nav-link").forEach((el) => {
-    // on click, change hash
-    el.addEventListener("click", (ev) => {
-      showInAddress(el.getAttribute("href"));
+// Puts each tab's link in the address when it is clicked and, when asked,
+// opens the tab the address names.
+function bindTabLinks(container, opensFromAddress) {
+  container.querySelectorAll(".nav-link").forEach((link) => {
+    link.addEventListener("click", () => {
+      showInAddress(link.getAttribute("href"));
     });
-
-    // If hash linking to this tab, click
-    if (window.location.hash == el.getAttribute("href")) {
-      el.click();
+    if (opensFromAddress && link.getAttribute("href") == window.location.hash) {
+      link.click();
     }
   });
+}
+
+function bindAdminSubTabs() {
+  const adminTabPane = document.getElementById("adminTabPane");
+  if (adminTabPane) bindTabLinks(adminTabPane, true);
 }
 
 // Opens the outer admin tab and keeps the admin sub tab in the address.
@@ -47,28 +47,19 @@ function openAdminTab(adminTab) {
   showInAddress(subTabHash);
 }
 
+// Only links within #myTab open from the address: a hash must not click any
+// link on the page.
 function bindProfileTabs() {
-  // Find hash and manually click on load
-  // this only finds links within the #myTab element
-  // because having random links be clicked via a hash is a security nightmare
   const profileTablist = document.getElementById("myTab");
   if (!profileTablist) return;
 
-  // Find admin tab, exists if user is an admin
+  // The admin tab is there for admins only.
   const adminTab = profileTablist.querySelector("#admin-tab");
   if (adminTab) bindAdminSubTabs();
 
   // An "#admin-..." address names an admin sub tab, inside the admin tab.
   const adminAddress = window.location.hash.startsWith("#admin-");
-  profileTablist.querySelectorAll(".nav-link").forEach((el) => {
-    // Add the hash on click on any outer tab
-    el.addEventListener("click", (ev) => {
-      showInAddress(el.getAttribute("href"));
-    });
-    if (!adminAddress && el.getAttribute("href") == window.location.hash) {
-      el.click();
-    }
-  });
+  bindTabLinks(profileTablist, !adminAddress);
   if (adminAddress && adminTab) openAdminTab(adminTab);
 }
 
