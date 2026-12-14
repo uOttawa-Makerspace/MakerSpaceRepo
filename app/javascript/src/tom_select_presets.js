@@ -252,7 +252,7 @@ const PRESETS = {
 // The preset's settings for the select; none when the select names no preset.
 export function tomSelectPreset(name, el) {
   if (!name) return {};
-  const preset = Object.hasOwn(PRESETS, name) && PRESETS[name];
-  if (!preset) throw new Error(`Unknown tom-select preset "${name}"`);
-  return preset(el);
+  if (!Object.hasOwn(PRESETS, name))
+    throw new Error(`Unknown tom-select preset "${name}"`);
+  return PRESETS[name](el);
 }
