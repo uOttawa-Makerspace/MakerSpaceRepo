@@ -5,9 +5,8 @@ require "rails_helper"
 # The Info-ZIP Unicode Path extra field lookup of one zip entry, read directly from the extra bytes
 # (the extractor specs cover it through whole archives).
 RSpec.describe ScormExtractor::PackagePath, "#unicode_path" do
-  Extra = Struct.new(:to_c_dir_bin, :to_local_bin)
-  Entry = Struct.new(:extra)
-
+  let(:extra_class) { Struct.new(:to_c_dir_bin, :to_local_bin) }
+  let(:entry_class) { Struct.new(:extra) }
   let(:raw) { "legacy.html" }
   let(:utf8) { "ünï.html" }
 
@@ -17,12 +16,12 @@ RSpec.describe ScormExtractor::PackagePath, "#unicode_path" do
   end
 
   def unicode_path(central = "", local = "")
-    entry = Entry.new({ unknown: Extra.new(central.b, local.b) })
+    entry = entry_class.new({ unknown: extra_class.new(central.b, local.b) })
     described_class.allocate.send(:unicode_path, entry, raw)
   end
 
   it "has no name when the entry has no unknown extra fields" do
-    expect(described_class.allocate.send(:unicode_path, Entry.new({}), raw)).to be_nil
+    expect(described_class.allocate.send(:unicode_path, entry_class.new({}), raw)).to be_nil
   end
 
   it "has no name when neither extra block holds a field" do
