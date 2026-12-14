@@ -21,29 +21,23 @@ export function timesShown() {
   return [start, end, allDay].join("|");
 }
 
-// -------------------
+const byId = (id) => document.getElementById(id);
+const eventForm = () => document.querySelector("#eventModal form");
+
 // Reset modal to clean state
-// -------------------
 function resetModalState() {
-  const form = document.querySelector("#eventModal form");
-  delete document.getElementById("keep_series_times").dataset.filled;
-  const saveButton = document.getElementById("save_button");
-  const saveButtonContainer = document.getElementById("save_button_container");
-  const eventTypeSelect = document.getElementById("event_type_select");
-  const staffSelect = document.getElementById("staff_select");
+  const form = eventForm();
+  delete byId("keep_series_times").dataset.filled;
 
   // Save button back in its own container, labelled for a new draft
-  if (!saveButtonContainer.contains(saveButton)) {
-    saveButtonContainer.appendChild(saveButton);
-  }
-  saveButton.value = "Save Draft";
-  document.getElementById("update_dropdown").style.display = "none";
+  positionSaveButton(false, false);
 
   // Back to the form for a new event: no PATCH/DELETE method, the create address
   form.querySelector('input[name="_method"]')?.remove();
   form.action = "/admin/events";
 
   // Event type unlocked, and its unavailability marks removed
+  const eventTypeSelect = byId("event_type_select");
   eventTypeSelect.disabled = false;
   eventTypeSelect.value = "";
   eventTypeSelect.parentElement.querySelector(".lock-indicator")?.remove();
@@ -51,63 +45,42 @@ function resetModalState() {
     .querySelector('input[name="staff_unavailability[event_type]"]')
     ?.remove();
 
-  // Staff select empty and multiple
-  staffSelect.innerHTML = "";
-  staffSelect.setAttribute("multiple", "multiple");
-  staffSelect.name = "staff_select[]";
+  byId("staff_select").innerHTML = "";
+  [
+    "recurrence_frequency",
+    "recurrence_rule_field",
+    "recurrence_until",
+    "title",
+    "description",
+  ].forEach((id) => (byId(id).value = ""));
+  document.querySelectorAll(".dayCheckbox").forEach((cb) => {
+    cb.checked = false;
+  });
+  byId("all_day_checkbox").checked = false;
+  byId("end_time_field").disabled = false;
+  byId("update_this").checked = true;
 
-  // Reset recurrence fields
-  const frequency = document.querySelector("#recurrence_frequency");
-  const options = document.querySelector("#recurrence_options");
-  const weeklyOptions = document.querySelector("#weekly_options");
-  const untilInput = document.querySelector("#recurrence_until");
-  const ruleField = document.querySelector("#recurrence_rule_field");
-  const dayCheckboxes = [...document.querySelectorAll(".dayCheckbox")];
+  // Repeat options, training fields and the publish/delete footer hidden
+  [
+    "recurrence_options",
+    "weekly_options",
+    "training-fields",
+    "publish_and_delete_forms",
+    "publish_form",
+    "unpublish_form",
+    "delete_following_form",
+    "delete_all_form",
+  ].forEach((id) => (byId(id).style.display = "none"));
 
-  if (frequency) frequency.value = "";
-  if (options) options.style.display = "none";
-  if (weeklyOptions) weeklyOptions.style.display = "none";
-  if (ruleField) ruleField.value = "";
-  if (untilInput) untilInput.value = "";
-  dayCheckboxes.forEach((cb) => (cb.checked = false));
+  byId("eventModalLabel").textContent = "Add Event";
 
-  // Reset other form fields
-  const titleField = document.getElementById("title");
-  const descField = document.getElementById("description");
-  const allDayCheckbox = document.getElementById("all_day_checkbox");
-  const endTimeField = document.getElementById("end_time_field");
-  const trainingFields = document.getElementById("training-fields");
-
-  if (titleField) titleField.value = "";
-  if (descField) descField.value = "";
-  if (allDayCheckbox) allDayCheckbox.checked = false;
-  if (endTimeField) endTimeField.disabled = false;
-  if (trainingFields) trainingFields.style.display = "none";
-
-  // Reset update scope radio buttons
-  const updateThis = document.getElementById("update_this");
-  if (updateThis) updateThis.checked = true;
-
-  // Hide publish/delete footer
-  document.getElementById("publish_and_delete_forms").style.display = "none";
-  document.getElementById("publish_form").style.display = "none";
-  document.getElementById("unpublish_form").style.display = "none";
-  document.getElementById("delete_following_form").style.display = "none";
-  document.getElementById("delete_all_form").style.display = "none";
-
-  // Reset modal title
-  document.getElementById("eventModalLabel").textContent = "Add Event";
-
-  // Reset form scope to event
+  // Field names for an event, the staff select multiple
   setFormScope("event");
 }
 
-// -------------------
 // Helper to switch input names between "event[name]" and "staff_unavailability[name]"
-// -------------------
 function setFormScope(scope) {
   const form = document.querySelector("#eventModal form");
-  if (!form) return;
 
   // Define field mappings
   const fieldMappings = {
@@ -140,94 +113,82 @@ function setFormScope(scope) {
     `${scope}[space_id]`;
 }
 
-// -------------------
-// Helper to toggle between Event Mode and Unavailability Mode
-// -------------------
+// Event and unavailability modes: the field names, the create address unless a
+// record is being edited, and what opening a record of the type shows.
+const FORM_MODES = {
+  unavailability: {
+    scope: "staff_unavailability",
+    recordPath: "/unavailabilities",
+    createPath: "/staff/unavailabilities",
+    addressOf: (eventImpl) =>
+      `/staff/unavailabilities/${eventImpl._def.extendedProps.recordId}`,
+    editLabel: "Edit Unavailability",
+    showType: () => lockEventType(),
+    staffOf: (props) => [unavailableUser(props)],
+    publishable: false,
+  },
+  event: {
+    scope: "event",
+    recordPath: "/events/",
+    createPath: "/admin/events",
+    addressOf: (eventImpl) =>
+      `/admin/events/${eventImpl.id.replace("event-", "")}`,
+    editLabel: "Edit Event",
+    showType: (props) => listenToEventType(props.eventType),
+    staffOf: (props) => props.assignedUsers,
+    publishable: true,
+  },
+};
+
+// Every type but unavailability is an event.
+const formModeOf = (type) =>
+  type === "unavailability" ? FORM_MODES.unavailability : FORM_MODES.event;
+
 function toggleFormMode(type) {
-  const form = document.querySelector("#eventModal form");
-  const trainingFields = document.getElementById("training-fields");
-
-  // Reset visibility
-  if (trainingFields) trainingFields.style.display = "none";
-
-  if (type === "unavailability") {
-    // UNAVAILABILITY MODE
-    const methodInput = form?.querySelector('input[name="_method"]');
-    if (!form.action.includes("/unavailabilities") && !methodInput) {
-      form.action = "/staff/unavailabilities";
-    }
-
-    // Change Input Scoping
-    setFormScope("staff_unavailability");
-  } else {
-    // EVENT MODE
-    const methodInput = form?.querySelector('input[name="_method"]');
-    if (!form.action.includes("/events/") && !methodInput) {
-      form.action = "/admin/events";
-    }
-
-    // Change Input Scoping
-    setFormScope("event");
-
-    if (type === "training" && trainingFields) {
-      trainingFields.style.display = "block";
-    }
+  const form = eventForm();
+  const mode = formModeOf(type);
+  const editing = form.querySelector('input[name="_method"]');
+  if (!editing && !form.action.includes(mode.recordPath)) {
+    form.action = mode.createPath;
   }
+  setFormScope(mode.scope);
+  byId("training-fields").style.display =
+    type === "training" ? "block" : "none";
 }
 
-// -------------------
-// Helper to lock/unlock event type dropdown
-// -------------------
-function setEventTypeLock(isLocked) {
-  const form = document.querySelector("#eventModal form");
-  const eventTypeSelect = document.getElementById("event_type_select");
-  if (!eventTypeSelect) return;
+// Lock the event type of an unavailability: the select disabled, the type sent
+// in a hidden field instead, and a note saying why
+function lockEventType() {
+  const eventTypeSelect = byId("event_type_select");
+  eventTypeSelect.value = "unavailability";
+  eventTypeSelect.disabled = true;
 
-  const eventTypeContainer =
-    eventTypeSelect.closest(".mb-3") || eventTypeSelect.parentElement;
+  const hiddenTypeInput = document.createElement("input");
+  hiddenTypeInput.type = "hidden";
+  hiddenTypeInput.name = "staff_unavailability[event_type]";
+  hiddenTypeInput.id = "event_type_hidden";
+  hiddenTypeInput.value = "unavailability";
+  eventForm().appendChild(hiddenTypeInput);
 
-  if (isLocked) {
-    eventTypeSelect.disabled = true;
-
-    // Add hidden input for form submission
-    let hiddenTypeInput = form?.querySelector(
-      'input[name="staff_unavailability[event_type]"]',
-    );
-    if (!hiddenTypeInput && form) {
-      hiddenTypeInput = document.createElement("input");
-      hiddenTypeInput.type = "hidden";
-      hiddenTypeInput.name = "staff_unavailability[event_type]";
-      hiddenTypeInput.id = "event_type_hidden";
-      hiddenTypeInput.value = "unavailability";
-      form.appendChild(hiddenTypeInput);
-    }
-
-    // Add visual indicator
-    let lockIndicator = eventTypeContainer?.querySelector(".lock-indicator");
-    if (!lockIndicator && eventTypeContainer) {
-      lockIndicator = document.createElement("small");
-      lockIndicator.className = "lock-indicator text-muted d-block mt-1";
-      lockIndicator.textContent = "🔒 Unavailability type cannot be changed";
-      eventTypeContainer.appendChild(lockIndicator);
-    }
-  } else {
-    eventTypeSelect.disabled = false;
-
-    // Remove hidden type input
-    const hiddenTypeInput = form?.querySelector(
-      'input[name="staff_unavailability[event_type]"]',
-    );
-    if (hiddenTypeInput) hiddenTypeInput.remove();
-
-    // Remove lock indicator
-    const lockIndicator = eventTypeContainer?.querySelector(".lock-indicator");
-    if (lockIndicator) lockIndicator.remove();
-  }
+  const lockIndicator = document.createElement("small");
+  lockIndicator.className = "lock-indicator text-muted d-block mt-1";
+  lockIndicator.textContent = "🔒 Unavailability type cannot be changed";
+  eventTypeSelect.parentElement.appendChild(lockIndicator);
 }
 
-// -------------------
+// The event type select replaced by a copy without the listeners of an
+// earlier opening, showing `type` and switching the form when it changes.
+function listenToEventType(type) {
+  const eventTypeSelect = byId("event_type_select");
+  const newSelect = eventTypeSelect.cloneNode(true);
+  eventTypeSelect.replaceWith(newSelect);
+  newSelect.value = type;
+  newSelect.addEventListener("change", (e) => {
+    toggleFormMode(e.target.value);
+  });
+}
+
 // Position save button correctly based on recurrence
-// -------------------
 export function positionSaveButton(hasRecurrence, isEditing) {
   const saveButton = document.getElementById("save_button");
   const saveButtonContainer = document.getElementById("save_button_container");
@@ -253,24 +214,12 @@ function moveInto(container, element) {
   if (container && !container.contains(element)) container.appendChild(element);
 }
 
-// -------------------
 // Full Calendar Event Helpers
-// -------------------
 export function addEventClick() {
   // Reset everything first
   resetModalState();
 
-  // Set up event type change listener
-  const eventTypeSelect = document.getElementById("event_type_select");
-  if (eventTypeSelect) {
-    // Clone to remove old listeners
-    const newSelect = eventTypeSelect.cloneNode(true);
-    eventTypeSelect.parentNode.replaceChild(newSelect, eventTypeSelect);
-
-    newSelect.addEventListener("change", (e) => {
-      toggleFormMode(e.target.value);
-    });
-  }
+  listenToEventType("");
 
   // Default state
   toggleFormMode("shift");
@@ -292,7 +241,7 @@ export function eventClick(eventImpl) {
 // without its pencil mark.
 function storedTitle(event) {
   if ("title" in event.extendedProps) return event.extendedProps.title ?? "";
-  return event.title.replace(/✎/g, "").trim() || "";
+  return event.title.replace(/✎/g, "").trim();
 }
 
 const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
@@ -332,198 +281,130 @@ function fillRepeatFields({ frequency, weekdays, until }, startWall) {
     ? "block"
     : "none";
   weekdays.forEach((day) => {
-    const box = document.getElementById(`day_${day}`);
-    if (box) box.checked = weekly;
+    document.getElementById(`day_${day}`).checked = weekly;
   });
   document.querySelector("#recurrence_until").value = untilDate;
 }
 
 function openEventForEditing(eventImpl) {
   const event = eventImpl._def;
-  const id = eventImpl.id.replace("event-", "");
-  const isUnavailability = event.extendedProps.eventType === "unavailability";
-  const [recordPath, scope] = isUnavailability
-    ? [
-        `/staff/unavailabilities/${event.extendedProps.recordId}`,
-        "staff_unavailability",
-      ]
-    : [`/admin/events/${id}`, "event"];
-
+  const props = event.extendedProps;
   // Only edit events with an eventType
-  if (!event.extendedProps.eventType) return;
+  if (!props.eventType) return;
 
-  // Reset modal first
+  const mode = formModeOf(props.eventType);
+  const recordPath = mode.addressOf(eventImpl);
+
   resetModalState();
+  editRecordAt(recordPath);
+  byId("eventModalLabel").textContent = mode.editLabel;
+  mode.showType(props);
+  toggleFormMode(props.eventType);
 
-  const form = document.querySelector("#eventModal form");
+  const start = fillTimes(eventImpl);
+  byId("title").value = storedTitle(event);
+  byId("description").value = props.description || "";
+  const series = seriesOf(event);
+  if (series) fillRepeatFields(series, start);
+  fillTraining(props);
+  fillStaff(mode.staffOf(props));
 
-  // SETUP FORM ACTION & METHOD
+  positionSaveButton(Boolean(series), true);
+  showPublication(recordPath, props.draft, mode.publishable);
+  showDeletion(recordPath, Boolean(series), deletionStart(eventImpl));
+
+  new Modal(byId("eventModal")).show();
+}
+
+// The form sends a PATCH to the record.
+function editRecordAt(recordPath) {
+  const form = eventForm();
   form.action = recordPath;
-  setFormScope(scope);
-
-  // Add PATCH method
   const methodInput = document.createElement("input");
   methodInput.type = "hidden";
   methodInput.name = "_method";
   methodInput.value = "patch";
   form.appendChild(methodInput);
+}
 
-  // 2. SET MODAL TITLE
-  document.getElementById("eventModalLabel").textContent = isUnavailability
-    ? "Edit Unavailability"
-    : "Edit Event";
-
-  // 3. HANDLE EVENT TYPE DROPDOWN
-  const eventTypeSelect = document.getElementById("event_type_select");
-  if (eventTypeSelect) {
-    if (isUnavailability) {
-      eventTypeSelect.value = "unavailability";
-      setEventTypeLock(true);
-    } else {
-      eventTypeSelect.value = event.extendedProps.eventType || "other";
-      setEventTypeLock(false);
-
-      // Clone and add listener
-      const newSelect = eventTypeSelect.cloneNode(true);
-      eventTypeSelect.parentNode.replaceChild(newSelect, eventTypeSelect);
-      newSelect.value = event.extendedProps.eventType || "other";
-      newSelect.addEventListener("change", (e) => {
-        toggleFormMode(e.target.value);
-      });
-    }
-  }
-
-  // Trigger form mode
-  toggleFormMode(
-    isUnavailability
-      ? "unavailability"
-      : event.extendedProps.eventType || "other",
-  );
-
-  // TIME FIELDS, in Toronto wall-clock time like the calendar
-  const startTimeField = document.getElementById("start_time_field");
-  const endTimeField = document.getElementById("end_time_field");
-  const allDayCheckbox = document.getElementById("all_day_checkbox");
-
+// The time fields, in Toronto wall-clock time like the calendar, as the
+// dialog filled them; returns the wall start.
+function fillTimes(eventImpl) {
   const start = wallFromCalendar(eventImpl.startStr);
-  allDayCheckbox.checked = eventImpl.allDay;
-  endTimeField.disabled = eventImpl.allDay;
-  startTimeField.value = fieldValue(start);
-  endTimeField.value = fieldValue(
+  const end =
     eventImpl.allDay && !eventImpl.end
       ? start + DAY_MS
-      : wallEnd(eventImpl.endStr, start),
-  );
-  document.getElementById("keep_series_times").dataset.filled = timesShown();
+      : wallEnd(eventImpl.endStr, start);
+  byId("all_day_checkbox").checked = eventImpl.allDay;
+  byId("end_time_field").disabled = eventImpl.allDay;
+  byId("start_time_field").value = fieldValue(start);
+  byId("end_time_field").value = fieldValue(end);
+  byId("keep_series_times").dataset.filled = timesShown();
+  return start;
+}
 
-  // TITLE & DESCRIPTION
-  document.getElementById("title").value = storedTitle(event);
-  document.getElementById("description").value =
-    event.extendedProps.description || "";
+function fillTraining(props) {
+  if (props.eventType !== "training") return;
+  byId("training_select").value = props.trainingId || "";
+  byId("language_select").value = props.language || "";
+  byId("course_select").value = props.course_name?.id || "";
+}
 
-  // RECURRENCE
-  const series = seriesOf(event);
-  if (series) fillRepeatFields(series, start);
+// The owner of an unavailability, named without the note in brackets.
+function unavailableUser(props) {
+  return { id: props.userId, name: props.name?.split("(")[0].trim() || "User" };
+}
 
-  // TRAINING FIELDS
-  const trainingFields = document.getElementById("training-fields");
-  if (event.extendedProps.eventType === "training") {
-    trainingFields.style.display = "block";
-    document.getElementById("training_select").value =
-      event.extendedProps.trainingId || "";
-    document.getElementById("language_select").value =
-      event.extendedProps.language || "";
-    document.getElementById("course_select").value =
-      event.extendedProps.course_name?.id || "";
-  }
-
-  // STAFF SELECTION
-  const staffSelect = document.getElementById("staff_select");
+function fillStaff(assignedUsers) {
+  const staffSelect = byId("staff_select");
   staffSelect.innerHTML = "";
-
-  const assignedUsers = isUnavailability
-    ? [
-        {
-          id: event.extendedProps.userId,
-          name: event.extendedProps.name?.split("(")[0]?.trim() || "User",
-        },
-      ]
-    : event.extendedProps.assignedUsers || [];
-
-  assignedUsers.forEach((staff) => {
+  (assignedUsers || []).forEach((staff) => {
     const option = document.createElement("option");
     option.value = staff.id;
     option.textContent = staff.name;
     option.selected = true;
     staffSelect.appendChild(option);
   });
+}
 
-  // Handle Single vs Multi select again to be safe
-  if (isUnavailability) {
-    staffSelect.removeAttribute("multiple");
-    staffSelect.name = "staff_unavailability[user_id]";
-  } else {
-    staffSelect.setAttribute("multiple", "multiple");
-    staffSelect.name = "staff_select[]";
-  }
-
-  // POSITION SAVE BUTTON
-  const hasRecurrence = Boolean(series);
-  positionSaveButton(hasRecurrence, true);
-
-  // HANDLE PUBLISH BUTTON (events only)
-  const publishForm = document.getElementById("publish_form");
-  if (event.extendedProps.draft && !isUnavailability) {
-    publishForm.action = `/admin/events/${id}/publish`;
-    publishForm.style.display = "block";
-  } else {
-    publishForm.style.display = "none";
-  }
-
-  // HANDLE UNPUBLISH BUTTON (published events only)
-  const unpublishForm = /** @type {HTMLFormElement} */ (
-    document.getElementById("unpublish_form")
+// Publish for a draft event, unpublish for a published one, neither for an
+// unavailability.
+function showPublication(recordPath, draft, publishable) {
+  showForm("publish_form", publishable && draft, `${recordPath}/publish`);
+  showForm(
+    "unpublish_form",
+    publishable && !draft,
+    `${recordPath}/publication`,
   );
-  if (!event.extendedProps.draft && !isUnavailability) {
-    unpublishForm.action = `/admin/events/${id}/publication`;
-    unpublishForm.style.display = "block";
-  } else {
-    unpublishForm.style.display = "none";
-  }
+}
 
-  // HANDLE DELETE BUTTONS
-  document.getElementById("publish_and_delete_forms").style.display = "flex";
+function showForm(id, shown, action) {
+  const form = byId(id);
+  if (shown) form.action = action;
+  form.style.display = shown ? "block" : "none";
+}
 
-  const singleForm = document.getElementById("delete_single_form");
-  const followingForm = document.getElementById("delete_following_form");
-  const allForm = document.getElementById("delete_all_form");
+// The start of the clicked occurrence for deletion: its instant as the feed
+// sent it (unavailabilities) or as the calendar draws it (events).
+function deletionStart(eventImpl) {
+  return (
+    eventImpl._def.extendedProps.occurrenceStart ??
+    new Date(instantFromCalendar(eventImpl.startStr)).toISOString()
+  );
+}
 
-  if (hasRecurrence) {
-    followingForm.style.display = "block";
-    allForm.style.display = "block";
-  } else {
-    followingForm.style.display = "none";
-    allForm.style.display = "none";
-  }
-
-  // Set start_date for deletion: the instant of the clicked occurrence, as the
-  // feed sent it (unavailabilities) or as the calendar draws it (events)
-  const startDateValue =
-    event.extendedProps.occurrenceStart ??
-    new Date(instantFromCalendar(eventImpl.startStr)).toISOString();
-  document.querySelectorAll(".delete_start_date").forEach((e) => {
-    e.value = startDateValue;
+// The delete choices: "this and following" and "all" only for a series.
+function showDeletion(recordPath, repeats, startDate) {
+  byId("publish_and_delete_forms").style.display = "flex";
+  ["delete_following_form", "delete_all_form"].forEach((id) => {
+    byId(id).style.display = repeats ? "block" : "none";
   });
-
-  // Set form actions
-  singleForm.action =
-    followingForm.action =
-    allForm.action =
-      `${recordPath}/delete_with_scope`;
-
-  // SHOW MODAL
-  const modal = new Modal(document.getElementById("eventModal"));
-  modal.show();
+  document.querySelectorAll(".delete_start_date").forEach((input) => {
+    input.value = startDate;
+  });
+  ["delete_single_form", "delete_following_form", "delete_all_form"].forEach(
+    (id) => (byId(id).action = `${recordPath}/delete_with_scope`),
+  );
 }
 
 export function eventCreate(info) {

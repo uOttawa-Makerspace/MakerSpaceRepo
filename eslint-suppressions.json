@@ -22,11 +22,6 @@
       "count": 1
     }
   },
-  "app/javascript/src/calendar_helper.js": {
-    "complexity": {
-      "count": 4
-    }
-  },
   "app/javascript/src/effects.js": {
     "no-unused-vars": {
       "count": 5
