@@ -24,9 +24,7 @@ export function timesShown() {
 const byId = (id) => document.getElementById(id);
 const eventForm = () => document.querySelector("#eventModal form");
 
-// -------------------
 // Reset modal to clean state
-// -------------------
 function resetModalState() {
   const form = eventForm();
   delete byId("keep_series_times").dataset.filled;
@@ -80,9 +78,7 @@ function resetModalState() {
   setFormScope("event");
 }
 
-// -------------------
 // Helper to switch input names between "event[name]" and "staff_unavailability[name]"
-// -------------------
 function setFormScope(scope) {
   const form = document.querySelector("#eventModal form");
 
@@ -117,12 +113,8 @@ function setFormScope(scope) {
     `${scope}[space_id]`;
 }
 
-// -------------------
-// Helper to toggle between Event Mode and Unavailability Mode: the field names,
-// and the create address unless a record is being edited
-// -------------------
-// Opening a record also takes its address, dialog title, type select, staff
-// and whether it can be published from its mode.
+// Event and unavailability modes: the field names, the create address unless a
+// record is being edited, and what opening a record of the type shows.
 const FORM_MODES = {
   unavailability: {
     scope: "staff_unavailability",
@@ -163,10 +155,8 @@ function toggleFormMode(type) {
     type === "training" ? "block" : "none";
 }
 
-// -------------------
 // Lock the event type of an unavailability: the select disabled, the type sent
 // in a hidden field instead, and a note saying why
-// -------------------
 function lockEventType() {
   const eventTypeSelect = byId("event_type_select");
   eventTypeSelect.value = "unavailability";
@@ -197,9 +187,7 @@ function listenToEventType(type) {
   });
 }
 
-// -------------------
 // Position save button correctly based on recurrence
-// -------------------
 export function positionSaveButton(hasRecurrence, isEditing) {
   const saveButton = document.getElementById("save_button");
   const saveButtonContainer = document.getElementById("save_button_container");
@@ -225,9 +213,7 @@ function moveInto(container, element) {
   if (container && !container.contains(element)) container.appendChild(element);
 }
 
-// -------------------
 // Full Calendar Event Helpers
-// -------------------
 export function addEventClick() {
   // Reset everything first
   resetModalState();

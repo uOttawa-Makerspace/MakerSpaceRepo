@@ -73,9 +73,7 @@ onPageLoad("#eventModal", () => {
   let rankings = 0;
   let tomSelect;
 
-  // ---------------------------------------
   // Helper functions
-  // ---------------------------------------
   // The form fields hold Toronto wall-clock times, like the calendar.
   const endsAfterStart = () =>
     wallOfField(endTimeField.value) > wallOfField(startTimeField.value);
@@ -121,16 +119,11 @@ onPageLoad("#eventModal", () => {
     }
   }
 
-  function clearWeekdays() {
-    dayCheckboxes.forEach((checkbox) => {
-      checkbox.checked = false;
-    });
-  }
-
+  const clearWeekdays = () =>
+    dayCheckboxes.forEach((checkbox) => (checkbox.checked = false));
   // Ticks the box of the weekday of a wall time.
-  function tickWeekday(wallMs) {
-    dayCheckboxes[new Date(wallMs).getUTCDay()].checked = true;
-  }
+  const tickWeekday = (wallMs) =>
+    (dayCheckboxes[new Date(wallMs).getUTCDay()].checked = true);
 
   // The UTC stamp of the instant of a Toronto wall time, as the server takes it.
   const instantStamp = (wallMs) =>
@@ -284,9 +277,7 @@ onPageLoad("#eventModal", () => {
     return regex.test(title);
   }
 
-  // ---------------------------------------
   // Event listeners
-  // ---------------------------------------
   allDayCheckbox.addEventListener("change", () => {
     if (allDayCheckbox.checked) {
       snapToAllDay();
