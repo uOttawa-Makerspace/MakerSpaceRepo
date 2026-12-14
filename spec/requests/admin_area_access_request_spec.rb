@@ -30,6 +30,15 @@ RSpec.describe "Admin area access", type: :request, mutant_expression: "AdminAre
         expect(response).to redirect_to("/")
       end
 
+      it "sends a volunteer to the home page" do
+        volunteer = create(:user, :regular_user)
+        create(:program, :volunteer_program, user: volunteer)
+        post login_authentication_path, params: { username_email: volunteer.username, password: "asa32A353#" }
+        get instance_exec(&path)
+
+        expect(response).to redirect_to("/")
+      end
+
       it "sends staff to the home page" do
         sign_in_as(:staff)
         get instance_exec(&path)

@@ -220,4 +220,21 @@ RSpec.describe "Admin uni programs import", type: :request, mutant_expression: "
     expect(response).not_to have_http_status(:ok)
     expect(UniProgram.pluck(:program)).to eq(["MyString"])
   end
+
+  %i[guest staff].each do |role|
+    it "refuses #{role} and leaves the programs unchanged" do
+      create(:uni_program, faculty: "Engineering")
+      sign_in_as(role)
+      before_state = UniProgram.order(:program).map(&:attributes)
+
+      upload csv("Physics,Master's,Engineering,Physics")
+
+      if role == :guest
+        expect_admin_area_bounce(guest: true)
+      else
+        expect(response).to redirect_to("/")
+      end
+      expect(UniProgram.order(:program).map(&:attributes)).to eq(before_state)
+    end
+  end
 end
