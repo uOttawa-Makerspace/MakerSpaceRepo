@@ -21,11 +21,10 @@ class SearchController < SessionsController
   end
 
   def search
-    scope = Repository.public_repos.with_card_data
+    # The chosen sort comes first; fuzzy_search adds its closest-title order after it, as a tie-break.
+    scope = Repository.public_repos.with_card_data.order([sort_order].to_h)
 
     scope = scope.fuzzy_search(@query) if @query
-
-    scope = scope.order([sort_order].to_h)
 
     if signed_in? && params[:liked].present?
       scope = scope.includes(:likes).where(likes: { user_id: @user.id })
