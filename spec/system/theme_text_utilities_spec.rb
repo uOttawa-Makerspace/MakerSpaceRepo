@@ -32,6 +32,7 @@ RSpec.describe "Theme colours of Bootstrap utilities", type: :system, skip_bulle
       document.documentElement.setAttribute("data-bs-theme", arguments[0]);
       document.body.insertAdjacentHTML("beforeend", arguments[1]);
     JS
+    expect(page).to have_css("html[data-bs-theme='#{theme}']")
     expect(page).to have_css("#utility-sample")
   end
 
