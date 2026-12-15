@@ -16,7 +16,7 @@ $link-decoration: none;
 $accordion-button-bg: rgba(0, 0, 0, 0.03);
 $accordion-button-active-bg: rgba(0, 0, 0, 0.03);
 
-@import "../stylesheets/tokens/bootstrap";
+@import "../stylesheets/tokens/index";
 
 // One breakpoint above Bootstrap's xxl. The main navbar expands from xl (1200px);
 // below xxxl it uses tighter padding and shows its theme, language, username and CC items as
@@ -50,10 +50,6 @@ $grid-breakpoints: (
 .btn-primary {
   --bs-btn-color: white;
 }
-
-// The purpose tokens, and the dark theme's overrides of them.
-@import "../stylesheets/tokens/semantic";
-@import "../stylesheets/tokens/themes";
 
 [data-bs-theme="dark"] {
   --bs-primary-text-emphasis: var(--mr-color-action-text);

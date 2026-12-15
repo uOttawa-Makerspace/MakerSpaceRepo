@@ -58,13 +58,9 @@ main[tabindex="-1"]:focus {
 // The success variable is not inherited, so it colours the matching element
 // only, as a colour declaration would: success text nested inside a tinted
 // element keeps its own colour.
-@property --mr-color-success-text {
-  syntax: "*";
-  inherits: false;
-}
 [data-bs-theme="dark"] .text-success,
 .text-success:is(.bg-success-subtle, .bg-opacity-10) {
-  --mr-color-success-text: var(--bs-success-text-emphasis);
+  --mr-color-utility-success-text: var(--bs-success-text-emphasis);
 }
 [data-bs-theme="dark"] .btn-outline-success {
   --bs-btn-color: var(--bs-success-text-emphasis);

@@ -5,10 +5,12 @@
 // The number in a name is the colour's darkness: 1000 minus ten times its CIE
 // lightness (L*), rounded. A larger number is a darker colour, so a new colour
 // slots into its family without renaming the others, and two colours in one
-// family never share a name. Equal colours written differently (#fff, #FFF,
+// family never share a name. The number is an identifier, not a promise: a primitive may
+// be re-pointed to a new value (the name then no longer matches the darkness, and renaming
+// it is optional). Equal colours written differently (#fff, #FFF,
 // #ffffff) are one entry.
 //
-// Read from Sass with mr-palette("orange-471"); tokens/_semantic.scss writes every
+// Read from Sass with mr-palette("orange-471"); tokens/_palette.scss writes every
 // entry out as a --mr-<name> custom property.
 $mr-palette: (
   "white": #fff,
@@ -80,3 +82,13 @@ $mr-palette: (
   }
   @return map-get($mr-palette, $name);
 }
+
+// The brand colours, each named once, by palette key. The Sass variables Bootstrap
+// reads (tokens/_bootstrap.scss) and the purpose tokens (tokens/_semantic.scss,
+// _themes.scss) are both derived from these keys, so they cannot drift apart.
+$mr-action-key: "orange-471"; // brand fill, light theme
+$mr-action-dark-key: "orange-503"; // brand fill, dark theme (white text on it 4.53:1)
+$mr-action-text-key: "orange-543"; // orange used as text on light backgrounds
+$mr-action-text-dark-key: "orange-364"; // orange used as text on dark backgrounds
+$mr-text-secondary-key: "grey-528"; // muted grey text and white-on-grey controls
+$mr-text-secondary-dark-key: "grey-341"; // muted grey text on the dark theme

@@ -1,5 +1,3 @@
-@import "primitives";
-
 // Purpose tokens: what a colour is for. Stylesheets and components use these and
 // nothing else (no hex literal, no --mr-<family>-<number> primitive). Each token
 // points at a primitive, and the dark theme overrides tokens in _themes.scss, never
@@ -19,19 +17,23 @@
 // steps) hold the colour that page used before tokens existed, unchanged in both
 // themes. They are candidates to merge into the shared tokens once a colour
 // decision allows changing how those pages look.
-:root {
-  // The palette, written out once from the Sass map.
-  @each $name, $value in $mr-palette {
-    --mr-#{$name}: #{$value};
-  }
+// Bootstrap's .text-success reads this variable (tokens/_utilities.scss). It is
+// not inherited, so it colours the matching element only, as a colour declaration
+// would: success text nested inside a tinted element keeps its own colour. The
+// rules that set it are in accessibility.scss.
+@property --mr-color-utility-success-text {
+  syntax: "*";
+  inherits: false;
+}
 
+:root {
   // Brand orange. The fill is the brand colour on the light theme (_themes.scss sets
   // the darker fill white text needs on the dark theme); action-text is the orange
   // used as text.
-  --mr-color-action: var(--mr-orange-471);
-  --mr-color-action-text: var(--mr-orange-543);
-  --mr-color-action-text-on-dark: var(--mr-orange-364);
-  --mr-color-text-secondary: var(--mr-grey-528);
+  --mr-color-action: var(--mr-#{$mr-action-key});
+  --mr-color-action-text: var(--mr-#{$mr-action-text-key});
+  --mr-color-action-text-on-dark: var(--mr-#{$mr-action-text-dark-key});
+  --mr-color-text-secondary: var(--mr-#{$mr-text-secondary-key});
 
   // Keyboard focus ring (3:1 against the page, WCAG 2.2 SC 1.4.11); the inverse one
   // is drawn on the orange navbar and the black footer.
