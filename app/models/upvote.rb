@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
 class Upvote < ApplicationRecord
-  belongs_to :user, optional: true
+  belongs_to :user
   belongs_to :comment, optional: true
 
   validates :comment_id, uniqueness: { scope: :user_id }
-  validates :user_id, presence: true
 
   def self.voted?(user_id, comment_id)
     find_by(comment_id: comment_id, user_id: user_id).present?

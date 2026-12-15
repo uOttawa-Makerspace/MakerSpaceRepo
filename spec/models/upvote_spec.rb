@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe Upvote, type: :model do
   describe "Association" do
     context "belongs_to" do
-      it { should belong_to(:user).without_validating_presence }
+      it { should belong_to(:user) }
       it { should belong_to(:comment).without_validating_presence }
     end
   end
@@ -14,8 +14,10 @@ RSpec.describe Upvote, type: :model do
       it { should validate_uniqueness_of(:comment_id).scoped_to(:user_id) }
     end
 
-    context "user_id" do
-      it { should validate_presence_of(:user_id) }
+    context "user" do
+      it "is valid with a user and a comment that are not saved yet" do
+        expect(build(:upvote)).to be_valid
+      end
     end
   end
 
@@ -142,8 +144,9 @@ RSpec.describe Upvote, type: :model do
     end
   end
 
+  # Only a record built in code can miss its user: the controllers pass the signed-in user.
   describe "messages for a missing user" do
-    { en: ["User This field is required."], fr: ["User Ce champ est requis."] }.each do |locale, messages|
+    { en: ["User must exist"], fr: ["User doit exister"] }.each do |locale, messages|
       it "names the user in #{locale}" do
         record = Upvote.new(comment: create(:comment))
         I18n.with_locale(locale) { record.validate }
