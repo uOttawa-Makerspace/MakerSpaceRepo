@@ -290,6 +290,19 @@ RSpec.describe "Model callback side effects" do
                                                 "and destroyed here: #{(listed & not_fully_run).to_sentence}"
   end
 
+  it "reports a delivered mail, an enqueued mail, an enqueued job and an HTTP request" do
+    user = create(:user)
+    ModelCallbackSideEffects.clear
+    MsrMailer.confirm_password_change(user).deliver_now
+    MsrMailer.confirm_password_change(user).deliver_later
+    FailedJobCleanupJob.perform_later
+    expect { Net::HTTP.get(URI("https://control.example.com/")) }.to raise_error(WebMock::NetConnectNotAllowedError)
+
+    effects = ModelCallbackSideEffects.external_effects
+    expect(effects).to include(a_string_starting_with("mail delivered:"), "mail enqueued: ApplicationMailDeliveryJob",
+                               "job enqueued: FailedJobCleanupJob", a_string_starting_with("HTTP GET https://control.example.com/"))
+  end
+
   ModelCallbackSideEffects.exercised_models.each do |model|
     it "creates, updates, touches and destroys #{model.name} without external effects", :aggregate_failures do
       record = ModelCallbackSideEffects.build(model)
