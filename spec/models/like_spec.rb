@@ -102,4 +102,14 @@ RSpec.describe Like, type: :model do
       expect(Like.count).to eq(1)
     end
   end
+
+  describe "messages for a missing user" do
+    { en: ["User This field is required."], fr: ["User Ce champ est requis."] }.each do |locale, messages|
+      it "names the user in #{locale}" do
+        record = Like.new(repository: create(:repository))
+        I18n.with_locale(locale) { record.validate }
+        I18n.with_locale(locale) { expect(record.errors.full_messages).to eq(messages) }
+      end
+    end
+  end
 end

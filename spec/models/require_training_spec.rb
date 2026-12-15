@@ -52,4 +52,17 @@ RSpec.describe RequireTraining, type: :model do
       expect { rt.training.destroy }.to change(RequireTraining, :count).by(-1)
     end
   end
+
+  describe "messages for a missing training" do
+    {
+      en: ["Training A training must be selected"],
+      fr: ["Training Une formation doit être sélectionnée"]
+    }.each do |locale, messages|
+      it "asks for a training in #{locale}" do
+        record = RequireTraining.new(volunteer_task: create(:volunteer_task))
+        I18n.with_locale(locale) { record.validate }
+        I18n.with_locale(locale) { expect(record.errors.full_messages).to eq(messages) }
+      end
+    end
+  end
 end

@@ -23,4 +23,17 @@ RSpec.describe JobServiceGroup, type: :model do
       it { should validate_presence_of(:job_type_id) }
     end
   end
+
+  describe "messages for a missing job type" do
+    {
+      en: ["Job type This field is required."],
+      fr: ["Type de commande Ce champ est requis."]
+    }.each do |locale, messages|
+      it "names the job type in #{locale}" do
+        record = JobServiceGroup.new(name: "Group")
+        I18n.with_locale(locale) { record.validate }
+        I18n.with_locale(locale) { expect(record.errors.full_messages).to eq(messages) }
+      end
+    end
+  end
 end

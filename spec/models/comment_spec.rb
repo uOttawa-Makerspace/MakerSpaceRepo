@@ -25,4 +25,17 @@ RSpec.describe Comment, type: :model do
       it { should validate_presence_of(:repository_id) }
     end
   end
+
+  describe "messages for a missing author or repository" do
+    {
+      en: ["User This field is required.", "Repository This field is required."],
+      fr: ["User Ce champ est requis.", "Repository Ce champ est requis."]
+    }.each do |locale, messages|
+      it "names both in #{locale}" do
+        comment = Comment.new(content: "Nice work")
+        I18n.with_locale(locale) { comment.validate }
+        I18n.with_locale(locale) { expect(comment.errors.full_messages).to eq(messages) }
+      end
+    end
+  end
 end
