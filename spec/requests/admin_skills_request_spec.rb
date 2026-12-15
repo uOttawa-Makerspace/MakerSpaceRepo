@@ -248,6 +248,17 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
         expect(flash[:alert]).to be_nil
       end
 
+      it "deletes a skill type that no training uses, leaving other skill types' trainings alone" do
+        other = create(:skill, name: "Welding")
+        training = create(:training, skill: other)
+
+        expect { perform }.to change(Skill, :count).by(-1)
+
+        expect(Skill.where(id: skill.id)).not_to exist
+        expect(training.reload.skill_id).to eq(other.id)
+        expect(flash[:notice]).to eq("Skill Deleted successfully")
+      end
+
       it "keeps the trainings of a deleted skill type, without a skill" do
         training = create(:training, skill:)
 
