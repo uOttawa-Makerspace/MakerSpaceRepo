@@ -72,8 +72,8 @@ $grid-breakpoints: (
 }
 
 // .text-primary is the text orange in both themes (--primary-text). The other
-// variables are set on the dark theme only, in section 5 and accessibility.scss;
-// on the light theme Bootstrap's own colours apply.
+// variables are set on the dark theme only, in sections 1 and 5 and in
+// accessibility.scss; on the light theme Bootstrap's own colours apply.
 $utilities: utility-variables(
   "color",
   (
@@ -83,6 +83,13 @@ $utilities: utility-variables(
     "danger": --utility-text-danger,
     "dark": --utility-text-dark,
     "muted": --utility-text-muted,
+  )
+);
+$utilities: utility-variables(
+  "background-color",
+  (
+    "light": --utility-bg-light,
+    "white": --utility-bg-white,
   )
 );
 
@@ -545,10 +552,9 @@ trix-toolbar .trix-button-group--file-tools {
   // Read by .text-dark and .text-muted (see the utility variables in section 1).
   --utility-text-dark: var(--bs-gray-300);
   --utility-text-muted: var(--bs-gray-500);
-  .bg-light,
-  .bg-white {
-    background-color: var(--bs-tertiary-bg) !important;
-  }
+  // Read by .bg-light and .bg-white (see the utility variables in section 1).
+  --utility-bg-light: var(--bs-tertiary-bg);
+  --utility-bg-white: var(--bs-tertiary-bg);
 
   .card,
   .modal-content {
