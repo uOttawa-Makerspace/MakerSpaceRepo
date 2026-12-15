@@ -17,17 +17,17 @@
     <%= render 'layouts/header' %>
     <main class="help-grid" id="main-content" tabindex="-1">
       <%= yield %>
-      <div class="help-side-panel">
-        <div class="title"><%= t('licenses.sidebar.title') %></div>
+      <nav class="help-side-panel" aria-labelledby="help-side-title">
+        <div class="title" id="help-side-title"><%= t('licenses.sidebar.title') %></div>
         <ul>
-          <%= tag.li(link_to(t('licenses.sidebar.cca'), licenses_cca_path)) %>
-          <%= tag.li(link_to(t('licenses.sidebar.ccasa'), licenses_ccasa_path)) %>
-          <%= tag.li(link_to(t('licenses.sidebar.ccand'), licenses_ccand_path)) %>
-          <%= tag.li(link_to(t('licenses.sidebar.ccanc'), licenses_ccanc_path)) %>
-          <%= tag.li(link_to(t('licenses.sidebar.ancsa'), licenses_ancsa_path)) %>
-          <%= tag.li(link_to(t('licenses.sidebar.ancnd'), licenses_ancnd_path)) %>
+          <%= tag.li(help_side_link(t('licenses.sidebar.cca'), licenses_cca_path)) %>
+          <%= tag.li(help_side_link(t('licenses.sidebar.ccasa'), licenses_ccasa_path)) %>
+          <%= tag.li(help_side_link(t('licenses.sidebar.ccand'), licenses_ccand_path)) %>
+          <%= tag.li(help_side_link(t('licenses.sidebar.ccanc'), licenses_ccanc_path)) %>
+          <%= tag.li(help_side_link(t('licenses.sidebar.ancsa'), licenses_ancsa_path)) %>
+          <%= tag.li(help_side_link(t('licenses.sidebar.ancnd'), licenses_ancnd_path)) %>
         </ul>
-      </div>
+      </nav>
     </main>
     <%= render 'layouts/footer' %>
     <%= render 'layouts/accessibility_widget' %>

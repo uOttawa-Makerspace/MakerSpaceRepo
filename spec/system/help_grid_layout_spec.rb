@@ -91,6 +91,15 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
       expect(content["right"]).to be <= viewport - 12
     end
 
+    it "marks the current page in the list" do
+      visit getting_started_cr_path
+      expect(page).to have_css(".help-side-panel a[aria-current='page'][href='#{getting_started_cr_path}']")
+      expect(page).to have_css(".help-side-panel a[aria-current]", count: 1)
+      current = ".help-side-panel a[aria-current='page']"
+      other = ".help-side-panel a[href='#{getting_started_sua_path}']"
+      expect(style_of(current, "fontWeight")).not_to eq(style_of(other, "fontWeight"))
+    end
+
     it "keeps the side panel on the right of the content on a 1280px desktop, with readable links and note" do
       at_width(1280)
       visit getting_started_sua_path

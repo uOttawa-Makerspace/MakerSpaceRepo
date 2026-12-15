@@ -66,6 +66,11 @@
       color: var(--mr-color-accent);
     }
 
+    a[aria-current="page"] {
+      font-weight: 700;
+      color: var(--mr-color-text-strong);
+    }
+
     &:last-child {
       /*border-bottom: 1px solid #aaa;*/
       padding-bottom: 1.2rem;
