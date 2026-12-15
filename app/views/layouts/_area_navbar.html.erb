@@ -3,7 +3,7 @@
     small screens. The block gives the menu's content. %>
 <nav class="navbar navbar-expand-xl navbar-staff shadow-sm">
   <div class="container-fluid px-2 px-sm-3 px-xl-2 px-xxl-4">
-    <a class="navbar-brand text-nowrap me-2 me-xxl-3" href="<%= brand_path %>"><%= brand %></a>
+    <a class="navbar-brand text-nowrap me-2 me-xxl-3" href="<%= brand_link %>"><%= brand %></a>
     <button class="navbar-toggler ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#<%= menu_id %>" aria-controls="<%= menu_id %>" aria-expanded="false" aria-label="<%= local_assigns.fetch(:toggle_label) { t('common.names.toggle_navigation') } %>">
       <span class="navbar-toggler-icon"></span>
     </button>

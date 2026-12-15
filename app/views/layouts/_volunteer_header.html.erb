@@ -1,6 +1,6 @@
 <%= render layout: 'layouts/area_navbar',
            locals: { brand: t('volunteers.navbar.brand_html'),
-                     brand_path: volunteers_path,
+                     brand_link: volunteers_path,
                      menu_id: 'volunteerNavbarContent' } do %>
   <% if current_user_volunteer? && !current_user.staff? %>
     <ul class="navbar-nav me-auto align-items-xl-center">

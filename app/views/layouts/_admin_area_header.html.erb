@@ -1,6 +1,6 @@
 <%= render layout: 'layouts/area_navbar',
            locals: { brand: safe_join(["Admin ", tag.strong("Area")]),
-                     brand_path: admin_settings_path,
+                     brand_link: admin_settings_path,
                      menu_id: 'adminNavbarContent' } do %>
   <ul class="navbar-nav me-auto align-items-xl-center">
     <li class="nav-item dropdown">
