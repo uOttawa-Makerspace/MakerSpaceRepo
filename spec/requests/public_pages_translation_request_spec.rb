@@ -106,9 +106,9 @@ RSpec.describe "Public pages in English and French",
       expect(text).to include(
         "Setting Up An Account",
         "If you don't have a MakerRepo account yet, just head on over to makerepo.com/new or click the Sign Up button on the home page.",
-        "Create a short, memorable repository name. All of your own repository names must be unique and must not contain special characters with the exception of a hyphen. For example, \"hello-world\".",
+        "Choose a username. Your username must be unique (upper and lower case count as the same), use only letters (accented letters are allowed) and numbers, and be at most 20 characters long. A few names the site uses itself, such as \"admin\", are not available. For example, \"johndoe\".",
         "Enter in a valid email address. For example, \"johndoe@example.com\".",
-        "Enter in your password. Your password must contain: 10 characters, 5 unique characters, and not be a commonly used password.",
+        "Enter in your password. Your password must contain: at least 8 characters, including 5 different characters, and must not be a commonly used password or contain your username or email address.",
         "Signing up and creating a MakerRepo account is totally free! After you sign up, please be sure to complete your profile.",
         "Help Center / Getting Started", "Setting up an account", "Creating a repository",
         "If any error occurs, or if you would like to make a suggestion, do not hesitate to contact us."
