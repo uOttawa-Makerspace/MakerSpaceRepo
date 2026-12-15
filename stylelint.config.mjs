@@ -29,7 +29,25 @@ export default {
     "at-rule-descriptor-no-unknown": true,
     "at-rule-descriptor-value-no-unknown": true,
     "at-rule-no-deprecated": true,
-    "at-rule-prelude-no-invalid": [true, { ignoreAtRules: ["media"] }],
+    // The core rule cannot read Sass's own at-rules, such as @function's
+    // signature, so it checks the CSS at-rules only.
+    "at-rule-prelude-no-invalid": [
+      true,
+      {
+        ignoreAtRules: [
+          "media",
+          "function",
+          "mixin",
+          "include",
+          "if",
+          "else",
+          "each",
+          "return",
+          "use",
+          "forward",
+        ],
+      },
+    ],
     "block-no-empty": true,
     "color-no-invalid-hex": true,
     "comment-no-empty": true,
