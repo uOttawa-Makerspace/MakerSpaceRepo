@@ -379,6 +379,20 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       expect(image["sizes"]).to be_present
     end
 
+    it "describes the site for search results in the page head" do
+      get root_path
+      descriptions = Nokogiri::HTML(response.body).css('head meta[name="description"]').map { |m| m["content"] }
+      expect(descriptions).to eq(["MakerRepo is the uOttawa Makerspace's platform. " \
+                                  "Share and download projects for 3D printers, CNCs, Arduino and much more!"])
+    end
+
+    it "describes the site in French when the page is in French" do
+      get root_path, params: { locale: "fr" }
+      descriptions = Nokogiri::HTML(response.body).css('head meta[name="description"]').map { |m| m["content"] }
+      expect(descriptions).to eq([I18n.t("common.meta_description", locale: :fr)])
+      expect(descriptions.first).to start_with("MakerRepo est la plateforme")
+    end
+
     it "lists contact infos flagged show_hours (name order)" do
       create(:contact_info, name: "Zeta Lab", show_hours: true)
       create(:contact_info, name: "Alpha Lab", show_hours: true)

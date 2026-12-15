@@ -48,6 +48,13 @@ RSpec.describe "Getting started help pages", type: :request do
         end
       end
 
+      it "describes the site for search results in the page head, in the page's language" do
+        [getting_started_sua_path, getting_started_cr_path].each do |path|
+          descriptions = help_doc(path, locale).css('head meta[name="description"]').map { |m| m["content"] }
+          expect(descriptions).to eq([I18n.t("common.meta_description", locale: locale)])
+        end
+      end
+
       it "lists the account steps as an ordered list of 4 steps, screenshots inside their step" do
         doc = help_doc(getting_started_sua_path, locale)
         expect(doc.css("section#help dl")).to be_empty
