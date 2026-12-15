@@ -3,8 +3,6 @@ class LockersController < AdminAreaController
   prepend_before_action :signed_in
   before_action :locker_queries, only: %i[show update]
 
-  helper_method :rental_state_icon
-
   def index
     load_index_page
   end
@@ -191,16 +189,5 @@ class LockersController < AdminAreaController
   def locker_params
     # Permit the new notes and audience fields for unassigned lockers
     params.require(:locker).permit(:locker_size_id, :specifier, :available, :notes, :audience)
-  end
-
-  def rental_state_icon(state)
-    case state
-    when 'active'
-      'fa-lock'
-    when 'cancelled'
-      'fa-regular fa-clock text-danger'
-    else
-      ''
-    end
   end
 end
