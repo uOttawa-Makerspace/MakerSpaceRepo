@@ -233,6 +233,22 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
 
     it_behaves_like "an admin-only action"
 
+    { guest: true, regular: false, staff: false }.each do |role, guest|
+      it "sends a #{role} away and keeps the skill type and its trainings" do
+        training = create(:training, skill:)
+        unused = create(:skill, name: "Welding")
+        sign_in_as(role)
+
+        delete admin_skill_path(unused)
+        expect_admin_area_bounce(guest:)
+        perform
+        expect_admin_area_bounce(guest:)
+
+        expect(Skill.where(id: [skill.id, unused.id]).count).to eq(2)
+        expect(training.reload.skill_id).to eq(skill.id)
+      end
+    end
+
     context "as an admin" do
       before { sign_in_as(:admin) }
 
@@ -248,12 +264,41 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
         expect(flash[:alert]).to be_nil
       end
 
-      it "keeps the trainings of a deleted skill type, without a skill" do
+      it "deletes a skill type that no training uses, leaving other skill types' trainings alone" do
+        other = create(:skill, name: "Welding")
+        training = create(:training, skill: other)
+
+        expect { perform }.to change(Skill, :count).by(-1)
+
+        expect(Skill.where(id: skill.id)).not_to exist
+        expect(training.reload.skill_id).to eq(other.id)
+        expect(flash[:notice]).to eq("Skill Deleted successfully")
+      end
+
+      it "refuses to delete a skill type that trainings use, and says why" do
         training = create(:training, skill:)
 
-        perform
+        expect { perform }.not_to change(Skill, :count)
 
-        expect(training.reload.skill_id).to be_nil
+        expect(training.reload.skill_id).to eq(skill.id)
+        expect(response).to redirect_to(admin_skills_path)
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq(
+          "The skill type was not deleted. This skill type can't be deleted while trainings use it. " \
+          "Move them to another skill type first."
+        )
+      end
+
+      it "says why in French" do
+        create(:training, skill:)
+
+        delete admin_skill_path(skill, fr)
+
+        expect(Skill.where(id: skill.id)).to exist
+        expect(flash[:alert]).to eq(
+          "Le type de compétence n'a pas été supprimé. Ce type de compétence ne peut pas être supprimé tant que " \
+          "des formations l'utilisent. Déplacez-les d'abord vers un autre type de compétence."
+        )
       end
 
       it "says so in French" do

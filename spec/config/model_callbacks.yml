@@ -36,8 +36,6 @@
 - { model: Repository, kind: before, event: save, method: block, category: normalise }
 - { model: Repository, kind: before, event: create, method: block, category: normalise }
 - { model: Repository, kind: before, event: update, method: block, category: normalise }
-# Clears trainings.skill_id before the skill row goes (what dependent: :nullify does).
-- { model: Skill, kind: before, event: destroy, method: remove_training_relation, category: internal_record }
 - { model: Space, kind: before, event: destroy, method: refuse_deletion_while_history_exists, category: refuse_delete }
 - { model: StaffSpace, kind: before, event: save, method: ensure_color, category: normalise }
 - { model: TrainingSession, kind: before, event: save, method: check_course, category: normalise }

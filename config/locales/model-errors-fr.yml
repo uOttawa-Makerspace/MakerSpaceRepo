@@ -117,6 +117,11 @@ fr:
             base:
               restrict_dependent_destroy:
                 has_many: "Cette formation a des séances ou des projets et ne peut pas être supprimée."
+        skill:
+          attributes:
+            base:
+              restrict_dependent_destroy:
+                has_many: "Ce type de compétence ne peut pas être supprimé tant que des formations l'utilisent. Déplacez-les d'abord vers un autre type de compétence."
         printer_type:
           attributes:
             base:
