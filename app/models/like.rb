@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
 class Like < ApplicationRecord
-  belongs_to :user, optional: true
+  belongs_to :user
   belongs_to :repository, -> { including_hidden }, optional: true
 
   validates :repository_id, uniqueness: { scope: :user_id }
-  validates :user_id, presence: true
 
   # Gives the like and counts it on the repository in the same transaction. False when the user already liked the
   # repository: a repeated click, or two simultaneous requests of which the unique index lets only one through.
