@@ -371,11 +371,11 @@ u {
 }
 
 .x-button {
-  color: #af0000;
+  color: var(--mr-color-status-bad-text);
   font-size: 1.4em;
 }
 .check-button {
-  color: #006200;
+  color: var(--mr-color-status-ok-text);
   font-size: 1.4em;
 }
 .youtube-embed {

@@ -7,7 +7,7 @@
 }
 
 .spinner > div {
-  background-color: #cd5c5c;
+  background-color: var(--mr-color-status-bad);
   height: 100%;
   width: 6px;
   display: inline-block;

@@ -129,7 +129,7 @@ div.approved {
 }
 
 div.declined {
-  color: #ff0000;
+  color: var(--mr-color-declined);
   font-weight: 500;
   i {
     padding-right: 5px;

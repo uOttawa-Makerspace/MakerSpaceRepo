@@ -128,7 +128,7 @@ div.repo-info-item {
       padding-right: 6px;
     }
     &:hover {
-      color: #cd5c5c;
+      color: var(--mr-color-status-bad);
     }
   }
 }

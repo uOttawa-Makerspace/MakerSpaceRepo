@@ -7,13 +7,13 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-radius: 3px;
-  background-color: #53be6a;
+  background-color: var(--mr-color-status-ok-strong);
   color: var(--mr-color-ink);
   margin-bottom: 10px;
 
   &:hover {
     cursor: pointer;
-    background-color: darken(#53be6a, 5%);
+    background-color: darken(mr-palette("green-307"), 5%);
   }
 
   // Grey variant keeps white text (4.95:1 on the muted grey).
@@ -31,12 +31,12 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-radius: 3px;
-  background-color: #a61e10;
+  background-color: var(--mr-color-status-bad-strong);
   color: var(--mr-color-text-on-fill);
 
   &:hover {
     cursor: pointer;
-    background-color: darken(#a61e10, 5%);
+    background-color: darken(mr-palette("red-639"), 5%);
   }
 }
 
@@ -81,7 +81,7 @@ table {
       color: var(--mr-color-ink);
     }
     .destroy-button {
-      background-color: #a61e10;
+      background-color: var(--mr-color-status-bad-strong);
       color: var(--mr-color-text-on-fill);
     }
   }
@@ -122,7 +122,7 @@ table {
     height: 3.5rem;
     line-height: 3.5rem !important;
     font-size: 1.25rem;
-    background-color: #5cb85c;
+    background-color: var(--mr-color-status-ok);
     color: var(--mr-color-text-on-fill);
     z-index: 2;
     text-align: center;
@@ -141,7 +141,7 @@ table {
       300 1.1rem "Roboto",
       sans-serif;
     line-height: 2rem !important;
-    background-color: #cd5c5c;
+    background-color: var(--mr-color-status-bad);
     color: var(--mr-color-text-on-fill);
     z-index: 2;
     text-align: center;

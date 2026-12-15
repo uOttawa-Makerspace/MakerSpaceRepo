@@ -33,7 +33,7 @@ h1.title {
   & ~ section .form-select {
     .ts-dropdown-content div[data-value="clear"],
     .ts-control div[data-value="clear"] {
-      color: #dc3545 !important;
+      color: var(--mr-color-danger) !important;
     }
   }
 }

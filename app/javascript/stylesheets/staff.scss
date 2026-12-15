@@ -74,7 +74,7 @@ div#notice {
     300 1.1rem "Roboto",
     sans-serif;
   line-height: 2rem !important;
-  background-color: #5cb85c;
+  background-color: var(--mr-color-status-ok);
   color: var(--mr-color-text-on-fill);
   z-index: 2;
   text-align: center;
@@ -93,7 +93,7 @@ div#alert {
     300 1.1rem "Roboto",
     sans-serif;
   line-height: 2rem !important;
-  background-color: #cd5c5c;
+  background-color: var(--mr-color-status-bad);
   color: var(--mr-color-text-on-fill);
   z-index: 2;
   text-align: center;

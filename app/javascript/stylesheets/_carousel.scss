@@ -12,7 +12,7 @@
 }
 
 .file-upload-drop-zone.file-upload-drop-active {
-  border-color: #0d6efd;
+  border-color: var(--mr-color-selection);
   background-color: rgba(13, 110, 253, 0.04);
 }
 
@@ -106,7 +106,7 @@
 /* Ghost: the semi-transparent placeholder left behind */
 .file-upload-dragging {
   opacity: 0.35;
-  box-shadow: 0 0 0 2px #0d6efd;
+  box-shadow: 0 0 0 2px var(--mr-color-selection);
 }
 
 /* Chosen: the item you've picked up (before it starts moving) */
@@ -128,9 +128,9 @@
   font-size: 0.7rem;
   padding: 0.15rem 0.5rem;
   margin-top: 0.25rem;
-  color: #dc3545;
+  color: var(--mr-color-danger);
   background: transparent;
-  border: 1px solid #dc3545;
+  border: 1px solid var(--mr-color-danger);
   border-radius: 0.25rem;
   cursor: pointer;
   transition:
@@ -138,7 +138,7 @@
     color 0.15s;
 }
 .file-upload-item-delete:hover {
-  background: #dc3545;
+  background: var(--mr-color-danger);
   color: var(--mr-color-text-on-fill);
 }
 
@@ -211,7 +211,7 @@
 }
 .carousel-thumbnail.active {
   opacity: 1;
-  border-color: #0d6efd;
+  border-color: var(--mr-color-selection);
 }
 .carousel-thumbnail img {
   width: 100%;

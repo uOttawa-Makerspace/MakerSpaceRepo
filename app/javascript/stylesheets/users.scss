@@ -51,7 +51,7 @@ section#forgot-password {
   label.required::after,
   span.required::after {
     content: "*";
-    color: #aa0000;
+    color: var(--mr-color-required-mark);
     margin-left: 0.25rem;
   }
 
