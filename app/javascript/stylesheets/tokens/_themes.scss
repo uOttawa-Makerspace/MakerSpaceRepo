@@ -21,14 +21,13 @@
   --mr-color-border-control: var(--mr-grey-513);
 
   // Utility feeds: read by Bootstrap's .text-*, .bg-* and .border-primary utilities
-  // (tokens/_utilities.scss). text, surface-raised, danger-text and success-text have a
-  // value on the dark theme only, on purpose: on the light theme the utilities keep
-  // Bootstrap's own value, which also carries the opacity utilities. Do not use them in
-  // a rule until the light value is set too.
-  --mr-color-text: var(--mr-grey-103);
+  // (tokens/_utilities.scss). They are not general colours: do not use them in a rule.
+  // They are set on the dark theme only, on purpose: on the light theme the
+  // utilities keep Bootstrap's own value, which also carries the opacity utilities.
+  --mr-color-utility-text: var(--mr-grey-103);
   --mr-color-utility-text-muted: var(--mr-grey-267);
-  --mr-color-surface-raised: var(--mr-grey-804);
+  --mr-color-utility-surface-raised: var(--mr-grey-804);
   --mr-color-utility-action-border: var(--mr-color-action-text);
   // Danger text: Bootstrap's lighter emphasis shade, readable on the dark page.
-  --mr-color-danger-text: var(--bs-danger-text-emphasis);
+  --mr-color-utility-danger-text: var(--bs-danger-text-emphasis);
 }

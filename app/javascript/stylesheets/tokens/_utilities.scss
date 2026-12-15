@@ -49,17 +49,17 @@ $utilities: map-merge(
         (
           "primary": "--mr-color-action-text",
           "secondary": "--mr-color-text-muted",
-          "success": "--mr-color-success-text",
-          "danger": "--mr-color-danger-text",
-          "dark": "--mr-color-text",
+          "success": "--mr-color-utility-success-text",
+          "danger": "--mr-color-utility-danger-text",
+          "dark": "--mr-color-utility-text",
           "muted": "--mr-color-utility-text-muted",
         )
       ),
     "background-color": utility-variables(
         "background-color",
         (
-          "light": "--mr-color-surface-raised",
-          "white": "--mr-color-surface-raised",
+          "light": "--mr-color-utility-surface-raised",
+          "white": "--mr-color-utility-surface-raised",
         )
       ),
     "border-color": utility-variables(

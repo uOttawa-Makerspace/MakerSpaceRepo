@@ -26,7 +26,7 @@
 // not inherited, so it colours the matching element only, as a colour declaration
 // would: success text nested inside a tinted element keeps its own colour. The
 // rules that set it are in accessibility.scss.
-@property --mr-color-success-text {
+@property --mr-color-utility-success-text {
   syntax: "*";
   inherits: false;
 }
