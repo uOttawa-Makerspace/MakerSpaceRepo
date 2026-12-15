@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "app/javascript/src/manage_calendar_events.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
   "app/javascript/src/photo_gallery.js": {
     "no-unused-vars": {
       "count": 1

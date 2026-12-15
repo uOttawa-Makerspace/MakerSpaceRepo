@@ -378,7 +378,7 @@ onPageLoad("#eventModal", () => {
     tomSelect = null;
   });
   // Set values on modal open
-  modal.addEventListener("show.bs.modal", (e) => {
+  modal.addEventListener("show.bs.modal", () => {
     if (!startTimeField.value) {
       const now = wallOfField("");
       const nextHour = now - (now % HOUR_MS) + HOUR_MS;
@@ -394,7 +394,7 @@ onPageLoad("#eventModal", () => {
   });
 
   // Before form submission, send the instants of the Toronto times
-  document.getElementById("eventForm").addEventListener("submit", (e) => {
+  document.getElementById("eventForm").addEventListener("submit", () => {
     buildRule();
     const keepTimes = document.getElementById("keep_series_times");
     // sent ("1") only while the times are as the dialog filled them
