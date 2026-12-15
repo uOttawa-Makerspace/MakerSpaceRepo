@@ -3,10 +3,18 @@
 require "rails_helper"
 
 # The help layouts (licences and getting started) render <main class="help-grid">.
-# Its 12-column grid, width limit and white card come from licenses.scss.
+# Its 12-column grid, width limit and card colours come from licenses.scss.
 RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
   def style_of(selector, property)
     page.evaluate_script("getComputedStyle(document.querySelector(#{selector.to_json}))[#{property.to_json}]")
+  end
+
+  # With no theme cookie the page starts dark (shared/_theme_init), so colour pins set the theme.
+  def visit_in_theme(path, theme)
+    visit "/robots.txt"
+    page.driver.browser.manage.add_cookie(name: "theme", value: theme, path: "/")
+    visit path
+    expect(page).to have_css("html[data-bs-theme='#{theme}']")
   end
 
   def rect_of(selector)
@@ -19,7 +27,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
   end
 
   it "lays the licence page out as a limited-width grid with a side panel" do
-    visit licenses_cca_path
+    visit_in_theme(licenses_cca_path, "light")
     expect(page).to have_css("main.help-grid .help-side-panel")
     expect(style_of("main.help-grid", "display")).to eq("grid")
     expect(style_of("main.help-grid", "maxWidth")).to eq("1120px")
@@ -41,20 +49,31 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
   end
 
   it "spans the full grid width with readable text on getting started pages" do
-    visit getting_started_cr_path
+    visit_in_theme(getting_started_cr_path, "light")
     expect(page).to have_css("main.help-grid > div.contact")
     expect(rect_of("main.help-grid > div.contact")["width"]).to be >= rect_of("main.help-grid > section#help")["width"]
-    expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(85, 85, 85)")
+    expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(112, 112, 112)")
   end
 
-  it "keeps the contact note dark on the white card in the dark theme" do
-    visit "/robots.txt"
-    page.driver.browser.manage.add_cookie(name: "theme", value: "dark", path: "/")
-    visit getting_started_cr_path
-    expect(page).to have_css("html[data-bs-theme='dark']")
-    expect(style_of("main.help-grid > div.contact", "color")).not_to eq(style_of("body", "color"))
-    expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(85, 85, 85)")
-    expect(style_of("main.help-grid", "backgroundColor")).to eq("rgb(255, 255, 255)")
+  it "shows headings in the body text colour and underlined orange links" do
+    visit_in_theme(licenses_cca_path, "light")
+    expect(page).to have_css("section#help a")
+    expect(style_of("section#help div.title", "color")).to eq("rgb(33, 37, 41)")
+    expect(style_of("section#help div.title", "borderBottomColor")).to eq("rgb(196, 60, 31)")
+    expect(style_of("section#help div.sub-title", "color")).to eq("rgb(33, 37, 41)")
+    expect(style_of("section#help", "color")).to eq("rgb(33, 37, 41)")
+    expect(style_of("section#help a", "color")).to eq("rgb(196, 60, 31)")
+    expect(style_of("section#help a", "textDecorationLine")).to eq("underline")
+  end
+
+  it "follows the dark theme on the help card, with readable text and links" do
+    visit_in_theme(getting_started_cr_path, "dark")
+    expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(160, 160, 160)")
+    expect(style_of("main.help-grid > div.contact a", "color")).to eq("rgb(255, 107, 74)")
+    expect(style_of("main.help-grid > div.contact a", "textDecorationLine")).to eq("underline")
+    expect(style_of("main.help-grid", "backgroundColor")).to eq("rgb(33, 37, 41)")
+    expect(style_of("section#help div.title", "color")).to eq("rgb(222, 226, 230)")
+    expect(style_of("section#help", "color")).to eq("rgb(222, 226, 230)")
     expect(rect_of("main.help-grid > div.contact")["bottom"]).to be <= rect_of("main.help-grid")["bottom"]
   end
 
@@ -98,6 +117,15 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
       current = ".help-side-panel a[aria-current='page']"
       other = ".help-side-panel a[href='#{getting_started_sua_path}']"
       expect(style_of(current, "fontWeight")).not_to eq(style_of(other, "fontWeight"))
+    end
+
+    it "underlines a side list link only while it is hovered" do
+      visit getting_started_cr_path
+      link = ".help-side-panel a[href='#{getting_started_sua_path}']"
+      expect(style_of(link, "textDecorationLine")).to eq("none")
+      find(link).hover
+      expect(page).to have_css("#{link}:hover")
+      expect(style_of(link, "textDecorationLine")).to eq("underline")
     end
 
     it "keeps the side panel on the right of the content on a 1280px desktop, with readable links and note" do

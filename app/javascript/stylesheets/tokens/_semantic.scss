@@ -45,6 +45,10 @@
   --mr-color-text-muted: var(--mr-#{$mr-text-secondary-key});
   // Divider and card edge (decorative); a control boundary uses border-control.
   --mr-color-border: var(--mr-grey-103);
+  // Page and card background: white on the light theme, the dark page colour on the
+  // dark theme (text 15.43:1 / 11.85:1, text-muted 4.95:1 / 5.90:1, action-text
+  // 5.23:1 / 5.48:1).
+  --mr-color-surface: var(--mr-white);
 
   // Keyboard focus ring (3:1 against the page, WCAG 2.2 SC 1.4.11); the inverse one
   // is drawn on the orange navbar and the black footer.
