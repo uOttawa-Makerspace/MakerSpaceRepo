@@ -227,18 +227,22 @@ describe("direct upload details", () => {
     expect($("send").value).toBe("Save");
   });
 
-  it("puts the file name into the progress box as markup", () => {
+  it("puts the file name into the progress box as text", () => {
     init(7, "<b id='bold'>x</b>.zip");
-    expect($("bold").textContent).toBe("x");
+    expect($("bold")).toBeNull();
+    expect($("direct-upload-7").textContent).toContain(
+      "<b id='bold'>x</b>.zip",
+    );
   });
 
-  it("puts the error into the failure message as markup", () => {
+  it("puts the error into the failure message as text", () => {
     init();
     fire($("pkg"), "direct-upload:error", {
       id: 7,
       error: "<i id='why'>bad</i>",
     });
-    expect($("why").textContent).toBe("bad");
+    expect($("why")).toBeNull();
+    expect($("direct-upload-7").textContent).toContain("<i id='why'>bad</i>");
   });
 
   it("leaves a button whose text was never saved as it is on failure", () => {
