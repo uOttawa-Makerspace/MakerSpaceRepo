@@ -41,7 +41,7 @@ A new route also gets its row in `spec/fixtures/role_matrix.yml`; `spec/controll
 
 - An intermittent failure is a bug in the spec or in the app (a read before the page updated, a race between two requests), never "load". Find the root cause.
 - Never add a retry, a `sleep`, a longer timeout or a weaker assertion to make it pass.
-- Use the `fix-flaky-spec` skill.
+- Use the `fix-flaky-spec` skill (`.claude/skills/fix-flaky-spec/SKILL.md`).
 
 ## Outside services
 

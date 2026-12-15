@@ -21,7 +21,7 @@ Read this before you branch, commit or describe a pull request. The "Commits and
 
 ## Splitting a change
 
-Use the `split-change` skill when a branch holds more than one root cause.
+Use the `split-change` skill (`.claude/skills/split-change/SKILL.md`) when a branch holds more than one root cause.
 
 ## Pull request descriptions
 

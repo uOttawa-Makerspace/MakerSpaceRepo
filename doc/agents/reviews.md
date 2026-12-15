@@ -1,6 +1,6 @@
 # Reviewing a change
 
-Read this before you review a change here, whether you are a person or one of the reviewer agents (`code-reviewer`, `security-reviewer`, `style-reviewer`). Code, security and style are reviewed separately: never combine the code review and the security review in one pass or one agent.
+Read this before you review a change here, whether you are a person or one of the reviewer agents in `.claude/agents/`. Code, security and style are reviewed separately: never combine the code review and the security review in one pass or one agent.
 
 ## Read first
 

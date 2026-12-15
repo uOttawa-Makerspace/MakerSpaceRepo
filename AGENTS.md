@@ -14,6 +14,8 @@ The rules in this file are the hard ones. These pages add how to follow them; th
 
 A folder with its own `AGENTS.md` adds rules for that folder. Every `AGENTS.md` has a `CLAUDE.md` beside it that holds only `@AGENTS.md`: write instructions in `AGENTS.md`. Personal instructions go in `AGENTS.local.md` at the root, which is git-ignored.
 
+Shared reviewer agents live in `.claude/agents/` (code, security and style, always run as separate agents) and shared skills in `.claude/skills/` (`verify-change`, `split-change`, `fix-flaky-spec`). Before handing work back, run the `verify-change` skill.
+
 ## Stack
 
 - Rails 8.1, Ruby 4.0, PostgreSQL 17, Solid Queue (jobs and recurring tasks in `config/recurring.yml`), Solid Cache, Solid Cable.
