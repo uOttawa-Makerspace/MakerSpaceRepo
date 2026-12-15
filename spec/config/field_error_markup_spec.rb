@@ -31,9 +31,9 @@ RSpec.describe FieldErrorMarkup do
     expect(html.css(".invalid-feedback").map(&:text)).to eq(["is too long, is reserved"])
   end
 
-  it "shows the messages of a field without an id, with nothing to link them" do
+  it "marks a field without an id as invalid and shows its messages, with nothing to link them" do
     html = Nokogiri::HTML5.fragment(view.text_field(:user, :name, object: user, id: nil))
-    expect(html.at_css("input").to_h.slice("aria-invalid", "aria-describedby")).to eq({})
+    expect(html.at_css("input").to_h.slice("aria-invalid", "aria-describedby")).to eq("aria-invalid" => "true")
     expect(html.at_css(".invalid-feedback").to_h).to eq("class" => "invalid-feedback")
   end
 

@@ -11,19 +11,26 @@ module FieldErrorMarkup
   # html_tag is the one tag the form builder wrote (already escaped); messages are its attribute's errors.
   def wrap(view, html_tag, messages)
     html_tag = html_tag.to_str
-    return mark_invalid(html_tag, nil) if html_tag.start_with?("<label")
+    return mark_invalid(html_tag) if html_tag.start_with?("<label")
 
     field_id = html_tag[OPENING_TAG][/\sid="([^"]+)"/, 1]
     error_id = "#{field_id}_error" if field_id
     feedback = view.tag.div(view.sanitize(messages.join(", ")), class: "invalid-feedback", id: error_id)
-    mark_invalid(html_tag, error_id) + feedback
+    mark_invalid(html_tag) { |opening| invalid_field(opening, error_id) } + feedback
   end
 
-  def mark_invalid(html_tag, error_id)
+  # Adds is-invalid to the tag's opening, then whatever the block adds.
+  def mark_invalid(html_tag)
     html_tag.sub(OPENING_TAG) do |opening|
       opening = with_class(opening)
-      error_id ? add_attribute(described_by(opening, error_id), 'aria-invalid="true"') : opening
+      block_given? ? yield(opening) : opening
     end.html_safe # rubocop:disable Rails/OutputSafety -- the builder's escaped tag with fixed attributes added
+  end
+
+  # A field is always aria-invalid; its messages are linked only when they have an id to link to.
+  def invalid_field(opening, error_id)
+    opening = add_attribute(opening, 'aria-invalid="true"')
+    error_id ? described_by(opening, error_id) : opening
   end
 
   def with_class(opening)
