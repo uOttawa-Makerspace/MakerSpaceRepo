@@ -233,6 +233,22 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
 
     it_behaves_like "an admin-only action"
 
+    { guest: true, regular: false, staff: false }.each do |role, guest|
+      it "sends a #{role} away and keeps the skill type and its trainings" do
+        training = create(:training, skill:)
+        unused = create(:skill, name: "Welding")
+        sign_in_as(role)
+
+        delete admin_skill_path(unused)
+        expect_admin_area_bounce(guest:)
+        perform
+        expect_admin_area_bounce(guest:)
+
+        expect(Skill.where(id: [skill.id, unused.id]).count).to eq(2)
+        expect(training.reload.skill_id).to eq(skill.id)
+      end
+    end
+
     context "as an admin" do
       before { sign_in_as(:admin) }
 
