@@ -13,6 +13,8 @@
 
 [data-bs-theme="dark"] {
   --focus-ring-color: #6ea8fe;
+  // Danger text on the dark theme: see "Text colours" below.
+  --utility-text-danger: var(--bs-danger-text-emphasis);
 }
 
 .navbar :is(.navbar-brand, .nav-link, .navbar-toggler, .btn),
@@ -68,16 +70,13 @@ main[tabindex="-1"]:focus {
 .text-success:is(.bg-success-subtle, .bg-opacity-10) {
   --utility-text-success: var(--bs-success-text-emphasis);
 }
-[data-bs-theme="dark"] {
-  --utility-text-danger: var(--bs-danger-text-emphasis);
-  .btn-outline-success {
-    --bs-btn-color: var(--bs-success-text-emphasis);
-    --bs-btn-border-color: var(--bs-success-text-emphasis);
-  }
-  .btn-outline-danger {
-    --bs-btn-color: var(--bs-danger-text-emphasis);
-    --bs-btn-border-color: var(--bs-danger-text-emphasis);
-  }
+[data-bs-theme="dark"] .btn-outline-success {
+  --bs-btn-color: var(--bs-success-text-emphasis);
+  --bs-btn-border-color: var(--bs-success-text-emphasis);
+}
+[data-bs-theme="dark"] .btn-outline-danger {
+  --bs-btn-color: var(--bs-danger-text-emphasis);
+  --bs-btn-border-color: var(--bs-danger-text-emphasis);
 }
 
 // White text on the brand orange fill (#e24829) is 4.04:1: below 4.5:1, so it

@@ -10,9 +10,6 @@
   "app/javascript/stylesheets/accessibility.scss": {
     "no-descending-specificity": {
       "count": 2
-    },
-    "no-duplicate-selectors": {
-      "count": 1
     }
   },
   "app/javascript/stylesheets/actiontext.scss": {
