@@ -31,8 +31,10 @@ module ModelCallbacks
     YAML.load_file(LIST)
   end
 
-  # Every callback declared under app/, as model, kind, event and method.
-  def found
+  # Every callback each model declares itself (not inherited), as [entry, location of its code]. The location is
+  # nil when the code cannot be found: a symbol naming no method, a proc without a source, an object without the
+  # callback method.
+  def declared
     Rails.application.eager_load!
     ActiveRecord::Base.descendants.select(&:name).flat_map { |model| declared_by(model) }
   end
@@ -40,11 +42,20 @@ module ModelCallbacks
   def declared_by(model)
     EVENTS.flat_map do |event|
       model.__callbacks.fetch(event, []).filter_map do |callback|
-        next if inherited?(model, event, callback) || !in_app?(source(model, callback))
+        next if inherited?(model, event, callback)
 
-        entry(model, event, callback)
+        [entry(model, event, callback), source(model, callback)]
       end
     end
+  end
+
+  # Every callback declared under app/, as model, kind, event and method.
+  def found(callbacks = declared)
+    callbacks.filter_map { |entry, location| entry if in_app?(location) }
+  end
+
+  def unknown_sources(callbacks = declared)
+    callbacks.filter_map { |entry, location| entry if location.nil? }
   end
 
   def entry(model, event, callback)
@@ -101,7 +112,18 @@ end
 
 RSpec.describe "Model callbacks" do
   let(:listed) { ModelCallbacks.listed }
-  let(:found) { ModelCallbacks.found }
+  let(:declared) { ModelCallbacks.declared }
+  let(:found) { ModelCallbacks.found(declared) }
+
+  it "finds the code of every callback" do
+    unknown = ModelCallbacks.unknown_sources(declared)
+
+    expect(unknown).to be_empty, <<~MESSAGE
+      Unknown source: the code of these callbacks cannot be found, so this spec cannot tell whether they are
+      the app's. Name a method that exists, or use a block:
+      #{unknown.map { |entry| ModelCallbacks.yaml_line(entry) }.join("\n")}
+    MESSAGE
+  end
 
   it "lists every callback under app/" do
     unlisted = ModelCallbacks.beyond(found, listed.map { |entry| entry.except("category") })
