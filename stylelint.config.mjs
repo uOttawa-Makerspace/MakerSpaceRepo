@@ -3,42 +3,23 @@
 // names). It does not enforce style or ordering, and it does not count hex
 // colours or !important: spec/config/style_ratchet_spec.rb does that.
 //
-// The rules are written out here instead of extending a shared config, so no
-// other package is needed. Only rules with no violations in the current
-// stylesheets are on. Off until the stylesheets are fixed (each fix changes
-// how pages look, so it needs screenshots): no-invalid-position-at-import-rule
-// (Sass @import after rules; goes with moving to @use),
-// no-descending-specificity, no-duplicate-selectors,
-// declaration-block-no-duplicate-properties,
-// declaration-block-no-shorthand-property-overrides,
-// font-family-no-missing-generic-family-keyword, property-no-deprecated,
-// declaration-property-value-keyword-no-deprecated.
-// declaration-property-value-no-unknown stays off: it cannot read Sass
-// variables and functions, and its Sass-aware version needs another package.
-
-// Sass at-rules that plain CSS does not know.
-const sassAtRules = [
-  "use",
-  "forward",
-  "mixin",
-  "include",
-  "extend",
-  "if",
-  "else",
-  "each",
-  "for",
-  "while",
-  "function",
-  "return",
-  "content",
-  "debug",
-  "warn",
-  "error",
-  "at-root",
-];
+// The rules are written out here instead of extending a shared config. The
+// stylelint-scss plugin supplies the Sass-aware versions of the rules that
+// cannot read Sass syntax (at-rules, functions, property values) and a few
+// Sass-only checks.
+//
+// Cases that existed when a rule was turned on are recorded in
+// stylelint-suppressions.json, so only new cases fail; doc/maintenance.md
+// ("Stylesheet lint") has the workflow. Fixing a recorded case changes how
+// pages look, so each fix needs before and after screenshots.
+//
+// no-invalid-position-at-import-rule stays off until the stylesheets move
+// from Sass @import to @use: Sass allows @import after rules (64 of them
+// today), and @use must come first, so the rule only fits after that move.
 
 export default {
   customSyntax: "postcss-scss",
+  plugins: ["stylelint-scss"],
   rules: {
     // !default and !global are Sass variable flags
     "annotation-no-unknown": [
@@ -48,14 +29,20 @@ export default {
     "at-rule-descriptor-no-unknown": true,
     "at-rule-descriptor-value-no-unknown": true,
     "at-rule-no-deprecated": true,
-    "at-rule-no-unknown": [true, { ignoreAtRules: sassAtRules }],
     "at-rule-prelude-no-invalid": [true, { ignoreAtRules: ["media"] }],
     "block-no-empty": true,
     "color-no-invalid-hex": true,
     "comment-no-empty": true,
     "custom-property-no-missing-var-function": true,
     "declaration-block-no-duplicate-custom-properties": true,
+    "declaration-block-no-duplicate-properties": [
+      true,
+      { ignore: ["consecutive-duplicates-with-different-syntaxes"] },
+    ],
+    "declaration-block-no-shorthand-property-overrides": true,
+    "declaration-property-value-keyword-no-deprecated": true,
     "font-family-no-duplicate-names": true,
+    "font-family-no-missing-generic-family-keyword": true,
     "function-calc-no-unspaced-operator": true,
     "function-linear-gradient-no-nonstandard-direction": true,
     "keyframe-block-no-duplicate-selectors": true,
@@ -66,11 +53,14 @@ export default {
     "media-type-no-deprecated": true,
     "named-grid-areas-no-invalid": true,
     "nesting-selector-no-missing-scoping-root": true,
+    "no-descending-specificity": true,
     "no-duplicate-at-import-rules": true,
+    "no-duplicate-selectors": true,
     "no-empty-source": true,
     "no-invalid-double-slash-comments": true,
     "no-invalid-position-declaration": true,
     "no-irregular-whitespace": true,
+    "property-no-deprecated": true,
     "property-no-unknown": true,
     "selector-anb-no-unmatchable": true,
     "selector-no-deprecated": true,
@@ -85,5 +75,26 @@ export default {
     ],
     "syntax-string-no-invalid": true,
     "unit-no-unknown": true,
+
+    // Sass-aware rules (stylelint-scss)
+    "scss/at-if-no-null": true,
+    "scss/at-mixin-no-risky-nesting-selector": true,
+    "scss/at-rule-no-unknown": true,
+    "scss/declaration-nested-properties-no-divided-groups": true,
+    "scss/declaration-property-value-no-unknown": true,
+    "scss/dimension-no-non-numeric-values": true,
+    "scss/dollar-variable-no-missing-interpolation": true,
+    "scss/function-no-unknown": [
+      true,
+      // Bootstrap's colour functions, loaded with Bootstrap's Sass in application.scss
+      { ignoreFunctions: ["shade-color", "tint-color", "shift-color"] },
+    ],
+    "scss/function-quote-no-quoted-strings-inside": true,
+    "scss/function-unquote-no-unquoted-strings-inside": true,
+    "scss/no-duplicate-dollar-variables": true,
+    "scss/no-duplicate-load-rules": true,
+    "scss/no-duplicate-mixins": true,
+    "scss/no-unused-private-members": true,
+    "scss/operator-no-unspaced": true,
   },
 };
