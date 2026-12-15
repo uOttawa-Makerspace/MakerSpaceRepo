@@ -87,8 +87,11 @@ RSpec.describe "Browser start failures", type: :system, skip_bullet: true do
     false
   end
 
+  # Kills the process the pid file names. An empty or missing file names none:
+  # pid 0 would signal this process's whole group.
   def kill(pid_file)
-    Process.kill("KILL", pid_file.read.to_i) if pid_file.exist?
+    pid = pid_file.exist? ? pid_file.read.to_i : 0
+    Process.kill("KILL", pid) if pid.positive?
   rescue Errno::ESRCH
     nil
   end
