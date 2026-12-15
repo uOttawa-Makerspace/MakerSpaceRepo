@@ -13,7 +13,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     page.evaluate_script(<<~JS)
       (function () {
         var r = document.querySelector(#{selector.to_json}).getBoundingClientRect();
-        return { left: r.left, right: r.right, width: r.width };
+        return { left: r.left, right: r.right, width: r.width, bottom: r.bottom };
       })()
     JS
   end
@@ -54,5 +54,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     expect(page).to have_css("html[data-bs-theme='dark']")
     expect(style_of("main.help-grid > div.contact", "color")).not_to eq(style_of("body", "color"))
     expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(85, 85, 85)")
+    expect(style_of("main.help-grid", "backgroundColor")).to eq("rgb(255, 255, 255)")
+    expect(rect_of("main.help-grid > div.contact")["bottom"]).to be <= rect_of("main.help-grid")["bottom"]
   end
 end

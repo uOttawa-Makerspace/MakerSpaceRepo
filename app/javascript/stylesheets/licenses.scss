@@ -10,7 +10,7 @@
   /* Add Grid for layout */
   display: grid;
   grid-template-columns: repeat(12, 1fr);
-  gap: 3%;
+  column-gap: 3%;
 
   div.contact {
     grid-column: 1 / -1;
