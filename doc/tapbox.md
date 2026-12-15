@@ -34,7 +34,6 @@ exposed endpoints:
 - `/rfid/card_number` is a POST endpoint that notifies the server of a user
   tapping their card. It has two callers and no CSRF token is needed (JSON,
   not cookie-authenticated for readers):
-
   - **Tap boxes (frozen firmware).** JSON `{"rfid": "<card serial>", "mac_address": "<reader mac>"}`
     with no credentials. Accepted only if `mac_address` belongs to a `PiReader`
     that an admin registered **and associated with a space**. The reader's
@@ -61,7 +60,7 @@ exposed endpoints:
   are stored as lower-case `aa:bb:cc:dd:ee:ff`.
 
   Rate limits (per minute): 60 per (reader MAC + source IP) or per staff user,
-  600 per source IP, and 10 *rejected* (401) taps per source IP.
+  600 per source IP, and 10 _rejected_ (401) taps per source IP.
 
 Past that, there are some private helper functions used to prevent duplicate
 sessions and sign out of old sessions.
