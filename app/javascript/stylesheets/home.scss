@@ -107,7 +107,7 @@ section#home {
     }
 
     .subtext {
-      color: var(--secondary-text);
+      color: var(--mr-color-text-secondary);
     }
   }
 
@@ -124,7 +124,7 @@ section#home {
     border-radius: 15px;
     color: inherit;
     &:hover {
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
       border-color: $primary;
     }
     p {

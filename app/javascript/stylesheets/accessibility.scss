@@ -13,8 +13,6 @@
 
 [data-bs-theme="dark"] {
   --focus-ring-color: #6ea8fe;
-  // Danger text on the dark theme: see "Text colours" below.
-  --utility-text-danger: var(--bs-danger-text-emphasis);
 }
 
 .navbar :is(.navbar-brand, .nav-link, .navbar-toggler, .btn),
@@ -57,18 +55,18 @@ main[tabindex="-1"]:focus {
 // but not on the dark page, so the dark theme uses Bootstrap's own lighter text
 // shades (#75b798 6.6:1 and #ea868f 6.1:1 on #212529). Success text on a pale
 // green tint uses the dark emphasis shade in both themes. .text-success and
-// .text-danger read these variables (utility-variables() in application.scss).
+// .text-danger read these variables (utility-variables() in tokens/_utilities.scss).
 //
 // The success variable is not inherited, so it colours the matching element
 // only, as a colour declaration would: success text nested inside a tinted
 // element keeps its own colour.
-@property --utility-text-success {
+@property --mr-color-success-text {
   syntax: "*";
   inherits: false;
 }
 [data-bs-theme="dark"] .text-success,
 .text-success:is(.bg-success-subtle, .bg-opacity-10) {
-  --utility-text-success: var(--bs-success-text-emphasis);
+  --mr-color-success-text: var(--bs-success-text-emphasis);
 }
 [data-bs-theme="dark"] .btn-outline-success {
   --bs-btn-color: var(--bs-success-text-emphasis);
@@ -154,7 +152,7 @@ main[tabindex="-1"]:focus {
 // Its hover, checked and active states fill with the brand orange and show white
 // text, which the large bold size above covers.
 .btn.btn-outline-primary {
-  --bs-btn-color: var(--primary-text);
+  --bs-btn-color: var(--mr-color-action-text);
 }
 
 // Links inside running text (a paragraph, list item or table cell in the page

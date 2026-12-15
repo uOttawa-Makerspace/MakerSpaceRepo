@@ -156,7 +156,7 @@ RSpec.describe "Theme colour contrast" do
   end
 
   it "draws outline buttons in the darker text orange at rest" do
-    expect(css_declarations(".btn.btn-outline-primary")).to include("--bs-btn-color" => "var(--primary-text)")
+    expect(css_declarations(".btn.btn-outline-primary")).to include("--bs-btn-color" => "var(--mr-color-action-text)")
   end
 
   it "expands the main navbar from 1200px and shows some items as icons up to 1600px" do
@@ -170,25 +170,26 @@ end
 
 RSpec.describe "Dark theme overrides" do
   let(:application) { Rails.root.join("app/javascript/entrypoints/application.scss").read }
-  let(:dark_block) { application[/\[data-bs-theme="dark"\] \{\n  --primary-text:.*?\n\}\n/m] }
+  let(:themes) { Rails.root.join("app/javascript/stylesheets/tokens/_themes.scss").read }
+  let(:dark_block) { application[/\[data-bs-theme="dark"\] \{\n  --bs-primary-text-emphasis:.*?\n\}\n/m] }
 
   def rule(selector)
     dark_block[/^  #{Regexp.escape(selector)} \{\n(.*?)^  \}/m, 1] || raise("no #{selector} rule in the dark block")
   end
 
-  it "sets the root text variables to the light shades" do
-    expect(dark_block).to match(/^  --primary-text: #\{\$primary-text-dark\};/)
-    expect(dark_block).to match(/^  --secondary-text: #\{\$secondary-text-dark\};/)
-    expect(dark_block).to match(/^  --bs-primary-text-emphasis: #\{\$primary-text-dark\};/)
+  it "sets the text tokens to the light shades" do
+    expect(themes).to match(/^  --mr-color-action-text: var\(--mr-orange-364\);/)
+    expect(themes).to match(/^  --mr-color-text-secondary: var\(--mr-grey-341\);/)
+    expect(dark_block).to match(/^  --bs-primary-text-emphasis: var\(--mr-color-action-text\);/)
   end
 
   it "uses the light shades for each outline button" do
-    expect(rule(".btn-outline-primary")).to match(/--bs-btn-color: #\{\$primary-text-dark\};.*--bs-btn-border-color: #\{\$primary-text-dark\};/m)
-    expect(rule(".btn-outline-secondary")).to match(/--bs-btn-color: #\{\$secondary-text-dark\};.*--bs-btn-border-color: #\{\$secondary-text-dark\};/m)
+    expect(rule(".btn-outline-primary")).to match(/--bs-btn-color: var\(--mr-color-action-text\);.*--bs-btn-border-color: var\(--mr-color-action-text\);/m)
+    expect(rule(".btn-outline-secondary")).to match(/--bs-btn-color: var\(--mr-color-text-secondary\);.*--bs-btn-border-color: var\(--mr-color-text-secondary\);/m)
   end
 
   it "sets both link-primary states and keeps disabled dropdown items disabled" do
-    expect(rule(".link-primary")).to match(/color: var\(--primary-text\) !important;.*&:hover,.*color: #\{tint-color/m)
+    expect(rule(".link-primary")).to match(/color: var\(--mr-color-action-text\) !important;.*&:hover,.*color: #\{tint-color/m)
     dropdown = application[/^\[data-bs-theme="dark"\] \.dropdown-item \{\n(.*?)^\}/m, 1]
     expect(dropdown).to match(/&:disabled \{\n\s+color: var\(--bs-dropdown-link-disabled-color\)/)
   end

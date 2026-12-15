@@ -51,18 +51,12 @@ $grid-breakpoints: (
   --bs-btn-color: white;
 }
 
+// The purpose tokens, and the dark theme's overrides of them.
 @import "../stylesheets/tokens/semantic";
 @import "../stylesheets/tokens/themes";
 
-// Orange used as text: a darker shade on light pages, a lighter one on the dark theme.
-:root {
-  --primary-text: #{$primary-text};
-  --secondary-text: #{$secondary};
-}
 [data-bs-theme="dark"] {
-  --primary-text: #{$primary-text-dark};
-  --secondary-text: #{$secondary-text-dark};
-  --bs-primary-text-emphasis: #{$primary-text-dark};
+  --bs-primary-text-emphasis: var(--mr-color-action-text);
 
   // The orange fill on the dark theme is darker than on the light theme, so white
   // text on it reaches 4.5:1. Bootstrap bakes these colours in at compile time,
@@ -100,28 +94,26 @@ $grid-breakpoints: (
   // Bootstrap draws these with the background shades; on the dark page they
   // need the lighter text shades to stay readable.
   .btn-outline-primary {
-    --bs-btn-color: #{$primary-text-dark};
-    --bs-btn-border-color: #{$primary-text-dark};
+    --bs-btn-color: var(--mr-color-action-text);
+    --bs-btn-border-color: var(--mr-color-action-text);
     --bs-btn-hover-bg: #{$primary-dark};
     --bs-btn-hover-border-color: #{$primary-dark};
     --bs-btn-active-bg: #{$primary-dark};
     --bs-btn-active-border-color: #{$primary-dark};
   }
   .btn-outline-secondary {
-    --bs-btn-color: #{$secondary-text-dark};
-    --bs-btn-border-color: #{$secondary-text-dark};
+    --bs-btn-color: var(--mr-color-text-secondary);
+    --bs-btn-border-color: var(--mr-color-text-secondary);
   }
   // Bootstrap bakes in a dark hover shade for .link-primary, so both states are
   // set here: the text shade, and a lighter tint on hover and focus.
   .link-primary {
-    color: var(--primary-text) !important;
+    color: var(--mr-color-action-text) !important;
     &:hover,
     &:focus {
       color: #{tint-color($primary-text-dark, 20%)} !important;
     }
   }
-  // Read by Bootstrap's .border-primary (see utility-variables() above).
-  --utility-border-primary: var(--primary-text);
 }
 
 // Dropdown items are bold and grey, and muted on the dark theme. The dark theme
@@ -133,7 +125,7 @@ $grid-breakpoints: (
   color: $secondary;
 }
 [data-bs-theme="dark"] .dropdown-item {
-  color: var(--secondary-text);
+  color: var(--mr-color-text-secondary);
   &.disabled,
   &:disabled {
     color: var(--bs-dropdown-link-disabled-color);
@@ -507,13 +499,6 @@ trix-toolbar .trix-button-group--file-tools {
     display: unset;
   }
 
-  // Read by Bootstrap's text and background utilities (see utility-variables()
-  // in section 1).
-  --utility-text-dark: var(--bs-gray-300);
-  --utility-text-muted: var(--bs-gray-500);
-  --utility-bg-light: var(--bs-tertiary-bg);
-  --utility-bg-white: var(--bs-tertiary-bg);
-
   .card,
   .modal-content {
     --bs-card-title-color: #fff;
@@ -527,7 +512,7 @@ trix-toolbar .trix-button-group--file-tools {
   .accordion {
     --bs-accordion-btn-bg: var(--bs-tertiary-bg);
     --bs-accordion-active-bg: var(--bs-body-bg);
-    --bs-accordion-active-color: var(--primary-text);
+    --bs-accordion-active-color: var(--mr-color-action-text);
   }
   // On the dark theme such a header also keeps the accordion text colour.
   .accordion-button.btn {

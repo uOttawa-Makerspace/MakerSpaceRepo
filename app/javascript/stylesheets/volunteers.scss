@@ -5,7 +5,7 @@ $ceed-orange: $primary;
 $ceed-orange-hover: shade-color($primary, 5%);
 
 .text-ceed-orange {
-  color: var(--primary-text) !important;
+  color: var(--mr-color-action-text) !important;
 }
 
 .btn-ceed {
@@ -27,7 +27,7 @@ $ceed-orange-hover: shade-color($primary, 5%);
 }
 
 .btn-outline-ceed {
-  color: var(--primary-text);
+  color: var(--mr-color-action-text);
   border: 1px solid $ceed-orange;
   background-color: transparent;
   transition: all 0.2s ease;
@@ -42,7 +42,7 @@ $ceed-orange-hover: shade-color($primary, 5%);
 }
 
 .hover-orange:hover {
-  color: var(--primary-text) !important;
+  color: var(--mr-color-action-text) !important;
 }
 
 // ==========================================================================
@@ -67,7 +67,7 @@ section#volunteersIndex {
     border-radius: 50%;
     background-color: rgba(226, 73, 41, 0.12);
     border: 1px solid rgba(226, 73, 41, 0.25);
-    color: var(--primary-text);
+    color: var(--mr-color-action-text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -264,7 +264,7 @@ section#volunteersIndex {
 
   &.multi .ts-control > div {
     background: rgba(226, 73, 41, 0.15);
-    color: var(--primary-text);
+    color: var(--mr-color-action-text);
     border: 1px solid rgba(226, 73, 41, 0.3);
     border-radius: 50rem;
     padding: 2px 8px;
@@ -272,7 +272,7 @@ section#volunteersIndex {
 
     .remove {
       border-left-color: rgba(226, 73, 41, 0.3);
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
     }
   }
 }
@@ -289,7 +289,7 @@ section#volunteersIndex {
     &.active,
     &:hover {
       background-color: rgba(226, 73, 41, 0.12);
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
     }
   }
 }

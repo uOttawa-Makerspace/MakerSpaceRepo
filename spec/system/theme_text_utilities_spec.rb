@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Bootstrap's text, background and border utilities take the app's theme
-# colours from CSS variables (utility-variables() in application.scss), not
+# colours from CSS variables (utility-variables() in tokens/_utilities.scss), not
 # from !important overrides. Pinned as computed colours of sample markup on the
 # login page, in both themes.
 RSpec.describe "Theme colours of Bootstrap utilities", type: :system, skip_bullet: true do
