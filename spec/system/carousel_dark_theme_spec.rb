@@ -12,7 +12,7 @@ RSpec.describe "Gallery arrows in the dark theme", type: :system, skip_bullet: t
   end
 
   def visit_dark(path)
-    visit "/robots.txt"
+    visit "/robots.txt" # a cookie can only be set once the browser has a page on the app's domain
     page.driver.browser.manage.add_cookie(name: "theme", value: "dark", path: "/")
     visit path
     expect(page).to have_css("html[data-bs-theme='dark']")
@@ -27,8 +27,11 @@ RSpec.describe "Gallery arrows in the dark theme", type: :system, skip_bullet: t
 
   it "keeps the project proposal gallery arrows white" do
     proposal = create(:project_proposal, :with_repo_files, :approved)
-    proposal.photos.attach(io: Rails.root.join("spec/support/assets/avatar.png").open, filename: "second.png", 
-content_type: "image/png")
+    proposal.photos.attach(
+      io: Rails.root.join("spec/support/assets/avatar.png").open,
+      filename: "second.png",
+      content_type: "image/png"
+    )
     log_in_as(create(:user, :admin), to: root_path)
     visit_dark project_proposal_path(proposal)
     expect(page).to have_css("#proposalCarousel .carousel-control-next", visible: :all)
