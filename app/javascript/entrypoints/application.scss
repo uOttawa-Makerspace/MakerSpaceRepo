@@ -53,8 +53,14 @@ $grid-breakpoints: (
 // variable instead of overriding the !important utility class.
 @function utility-variables($name, $variables) {
   $utility: map-get($utilities, $name);
+  @if not $utility {
+    @error "Bootstrap has no `#{$name}` utility.";
+  }
   $values: map-get($utility, values);
   @each $key, $variable in $variables {
+    @if not map-has-key($values, $key) {
+      @error "Bootstrap's `#{$name}` utility has no `#{$key}` value.";
+    }
     $values: map-merge(
       $values,
       (
