@@ -44,3 +44,16 @@ RSpec.describe "Icon font faces" do
     expect(icon_faces).to all(include("font-display:swap"))
   end
 end
+
+RSpec.describe "Roboto font faces" do
+  let(:faces) { compiled_css.scan(/@font-face\{[^}]*\}/).grep(/font-family:"?Roboto"?[;}]/) }
+
+  it "offer the WOFF2 file first, keeping the TTF as a second source" do
+    expect(faces.size).to eq(2)
+    faces.each do |face|
+      sources = face[/src:([^;}]*)/, 1].scan(/url\(([^)]*)\)\s*format\(["']?(\w+)/)
+      expect(sources.map(&:last)).to eq(%w[woff2 truetype])
+      expect(sources.first.first).to end_with(".woff2")
+    end
+  end
+end
