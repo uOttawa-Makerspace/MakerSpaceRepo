@@ -35,10 +35,10 @@ Request: `{ "space_id": 3 }` (an integer, or a numeric string). Sets the caller'
 
 200: `{ "id": 3, "name": "Makerspace" }`
 
-| Status    | `error.code`                    | When                                                                                                                                      |
-| --------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 401 / 403 | `unauthenticated` / `forbidden` | No token / not staff                                                                                                                      |
-| 404       | `not_found`                     | No such space (legacy: 500)                                                                                                               |
-| 422       | `parameter_missing`             | `space_id` absent or null                                                                                                                 |
-| 422       | `validation_failed`             | `space_id` is not an integer or numeric string (`fields.space_id`)                                                                        |
-| 400       | `bad_request`                   | Malformed JSON                                                                                                                            |
+| Status    | `error.code`                    | When                                                               |
+| --------- | ------------------------------- | ------------------------------------------------------------------ |
+| 401 / 403 | `unauthenticated` / `forbidden` | No token / not staff                                               |
+| 404       | `not_found`                     | No such space (legacy: 500)                                        |
+| 422       | `parameter_missing`             | `space_id` absent or null                                          |
+| 422       | `validation_failed`             | `space_id` is not an integer or numeric string (`fields.space_id`) |
+| 400       | `bad_request`                   | Malformed JSON                                                     |

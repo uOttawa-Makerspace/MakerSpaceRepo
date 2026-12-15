@@ -13,7 +13,7 @@ en:
       recently_updated: "Recently Updated"
     explore:
       heading: "Explore recent repositories"
-      results_title: "Search results for \"%{query}\""
+      results_title: 'Search results for "%{query}"'
       results_heading: "Search results for %{query}"
       query_label: "Project title or description"
       query_placeholder: "Project title or description..."
@@ -71,7 +71,7 @@ fr:
       recently_updated: "Récemment mis à jour"
     explore:
       heading: "Parcourir les dépôts récents"
-      results_title: "Résultats de recherche pour \"%{query}\""
+      results_title: 'Résultats de recherche pour "%{query}"'
       results_heading: "Résultats de recherche pour %{query}"
       query_label: "Titre ou description du projet"
       query_placeholder: "Titre ou description du projet..."
