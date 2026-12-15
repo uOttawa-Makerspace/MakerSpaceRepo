@@ -3,7 +3,7 @@ import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import "../src/file_upload.js";
 
 const bindAddLink = oncePerElement((button) =>
-  button.addEventListener("click", function (event) {
+  button.addEventListener("click", function () {
     let listItem = document.createElement("li");
     let listDiv = document.createElement("div");
     let listInput = document.createElement("input");
@@ -18,14 +18,14 @@ const bindAddLink = oncePerElement((button) =>
 );
 
 const bindRemoveLink = oncePerElement((button) =>
-  button.addEventListener("click", function (event) {
+  button.addEventListener("click", function () {
     let listItem = document.getElementsByClassName("main_ul")[0].lastChild;
     document.getElementsByClassName("main_ul")[0].removeChild(listItem);
   }),
 );
 
 const bindSaveForLater = oncePerElement((button) =>
-  button.addEventListener("click", function (event) {
+  button.addEventListener("click", function () {
     let past_exp = document.getElementById("project_proposal_past_experiences");
     let past_exp_add = past_exp.value + "|";
     while (document.getElementsByClassName("main_ul")[0].lastChild) {
@@ -92,7 +92,7 @@ const bindSubmitChecks = oncePerElement((form) =>
 const showSavedLinks = oncePerElement((savedLinks) => {
   const list = document.getElementsByClassName("main_ul")[0];
   if (list.children.length > 0) return;
-  let urls = savedLinks.value.split(/[\|,]/);
+  let urls = savedLinks.value.split(/[|,]/);
   console.log(urls);
   if (urls[0] != "") {
     for (let i = 1; i < urls.length; i++) {

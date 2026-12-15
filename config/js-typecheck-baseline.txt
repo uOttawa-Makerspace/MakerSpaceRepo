@@ -181,7 +181,7 @@
 9	app/javascript/src/manage_calendar_events.js	TS2339	Property 'value' does not exist on type 'Element'.
 23	app/javascript/src/manage_calendar_events.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/src/photo_gallery.js	TS2339	Property 'src' does not exist on type 'HTMLElement'.
-1	app/javascript/src/photo_gallery.js	TS2345	Argument of type '(itemData: SlideData, index: number) => { src: any; width: string; height: string; }' is not assignable to parameter of type '(itemData: SlideData, index: number) => SlideData'.
+1	app/javascript/src/photo_gallery.js	TS2345	Argument of type '(itemData: SlideData) => { src: any; width: string; height: string; }' is not assignable to parameter of type '(itemData: SlideData, index: number) => SlideData'.
 1	app/javascript/src/sorting.js	TS2339	Property 'findSession' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/src/sorting.js	TS2339	Property 'selectAll' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/src/sorting.js	TS2339	Property 'sortTable' does not exist on type 'Window & typeof globalThis'.

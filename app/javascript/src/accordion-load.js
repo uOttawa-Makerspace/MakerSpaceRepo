@@ -18,7 +18,7 @@ document.addEventListener("turbo:load", () => {
   if (storageString) {
     try {
       storage = JSON.parse(storageString);
-    } catch (e) {
+    } catch {
       storage = {};
     }
     Object.keys(storage).forEach(function (item) {

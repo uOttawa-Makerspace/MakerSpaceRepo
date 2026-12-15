@@ -3,48 +3,5 @@
     "no-unused-vars": {
       "count": 2
     }
-  },
-  "app/javascript/entrypoints/discount_codes.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "app/javascript/entrypoints/project_proposals.js": {
-    "no-unused-vars": {
-      "count": 3
-    },
-    "no-useless-escape": {
-      "count": 1
-    }
-  },
-  "app/javascript/src/accordion-load.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "app/javascript/src/effects.js": {
-    "no-unused-vars": {
-      "count": 5
-    }
-  },
-  "app/javascript/src/header.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "app/javascript/src/manage_calendar_events.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  },
-  "app/javascript/src/photo_gallery.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "app/javascript/src/scorm_commit_service.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
   }
 }

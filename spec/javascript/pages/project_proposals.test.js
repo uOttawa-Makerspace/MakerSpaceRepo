@@ -98,6 +98,16 @@ describe("past experience links", () => {
     expect(links()[0].placeholder).toBe("Ajoutez un lien / Add a link");
   });
 
+  it("splits saved links only at bars and commas, not at a backslash", async () => {
+    await load(`<ul class="main_ul"></ul>
+      <input id="ignore_past_experiences" value="notes|https://a\\b|https://c,https://d">`);
+    expect(links().map((i) => i.value)).toEqual([
+      "https://a\\b",
+      "https://c",
+      "https://d",
+    ]);
+  });
+
   it("restores nothing when there are no saved links", async () => {
     await load(
       `<ul class="main_ul"></ul><input id="ignore_past_experiences" value="">`,
@@ -186,7 +196,9 @@ describe("attachments", () => {
       const clone = rows[1];
       expect(clone.querySelector("input").value).toBe("");
       expect(clone.children[1].className).toBe("btn btn-danger");
-      expect(clone.children[1].children[0].className).toBe("fa-solid fa-trash-can");
+      expect(clone.children[1].children[0].className).toBe(
+        "fa-solid fa-trash-can",
+      );
 
       clone.children[1].children[0].click();
       expect(document.querySelectorAll(".input-group")).toHaveLength(1);
