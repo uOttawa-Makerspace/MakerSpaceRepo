@@ -204,21 +204,21 @@ module SniffedUploadValidation
     data
   end
 
-  # Class names are matched at rescue time: aws-sdk-s3 is `require: false`, so the Aws
+  # Class names are matched at rescue time (StorageErrors): aws-sdk-s3 is `require: false`, so the Aws
   # constants may not exist when this module loads.
-  EMPTY_OBJECT_ERROR_NAMES = %w[Aws::S3::Errors::InvalidRange Aws::S3::Errors::NoSuchKey].freeze
+  EMPTY_OBJECT_ERROR_NAMES = %w[Aws::S3::Errors::InvalidRange].freeze
   AWS_ERROR_BASES = %w[Aws::Errors::ServiceError Seahorse::Client::NetworkingError].freeze
 
   # An empty or missing stored object is an expected case: unreadable, not reported.
   def empty_object_error?(error)
-    error.is_a?(ActiveStorage::FileNotFoundError) || (error.class.ancestors.map(&:name) & EMPTY_OBJECT_ERROR_NAMES).any?
+    StorageErrors.missing_file?(error) || StorageErrors.named?(error, EMPTY_OBJECT_ERROR_NAMES)
   end
 
   # Errors from the storage service or the network while reading the stored object.
   # Anything else is a bug and is re-raised.
   def storage_error?(error)
     [ActiveStorage::Error, SystemCallError, IOError, Timeout::Error, SocketError, OpenSSL::SSL::SSLError].any? { |k| error.is_a?(k) } ||
-      (error.class.ancestors.map(&:name) & AWS_ERROR_BASES).any?
+      StorageErrors.named?(error, AWS_ERROR_BASES)
   end
 
   # A missing or zero-byte object (S3 416 InvalidRange) is unreadable; a service/network

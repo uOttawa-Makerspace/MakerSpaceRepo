@@ -115,6 +115,17 @@ RSpec.describe Repository::ZipCache do
       expect(zipped([["gone.txt", gone], ["kept.txt", kept]])).to eq([1, ["kept.txt"]])
     end
 
+    it "skips a file that S3 reports gone part-way through its download, matching the S3 error by name" do
+      stub_const("Aws::S3::Errors::NoSuchKey", Class.new(StandardError))
+      kept = attach("kept.txt", "here")
+      gone = attach("gone.txt", "first part")
+      allow(gone).to receive(:download) do |&block|
+        block.call("first part")
+        raise Aws::S3::Errors::NoSuchKey, "gone"
+      end
+      expect(zipped([["gone.txt", gone], ["kept.txt", kept]])).to eq([1, ["kept.txt"]])
+    end
+
     it "lets an error that is not a missing file through unchanged" do
       file = attach("a.txt", "data")
       allow(file).to receive(:download).and_raise(IOError, "boom")
