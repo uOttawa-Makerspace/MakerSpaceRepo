@@ -1,4 +1,3 @@
-import "datatables.net-bs5/css/dataTables.bootstrap5.min.css";
 import { bindInputRows } from "../src/input_rows.js";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";

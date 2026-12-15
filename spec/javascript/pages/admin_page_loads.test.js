@@ -12,7 +12,11 @@ vi.mock("sortablejs", () => ({
     }
   },
 }));
-vi.mock("datatables.net-bs5", () => ({ default: class {} }));
+vi.mock("datatables.net-bs5", () => ({
+  default: class {
+    static ext = {};
+  },
+}));
 
 const $ = (id) => document.getElementById(id);
 

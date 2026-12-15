@@ -1,5 +1,4 @@
 import { Controller } from "@hotwired/stimulus";
-import "datatables.net-bs5/css/dataTables.bootstrap5.min.css";
 import { pageTable } from "../src/page_table.js";
 
 // Stimulus defines the target accessors at runtime; this tells the type checker.

@@ -21,7 +21,7 @@ vi.mock("datatables.net-bs5", () => ({
       tables.push(table);
       return table;
     },
-    { isDataTable: (el) => Boolean(el.built) },
+    { ext: {}, isDataTable: (el) => Boolean(el.built) },
   ),
 }));
 vi.mock("datatables.net-bs5/css/dataTables.bootstrap5.min.css", () => ({}));

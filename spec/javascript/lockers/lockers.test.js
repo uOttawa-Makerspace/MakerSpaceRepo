@@ -5,7 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // test never touch them.
 vi.mock("bootstrap", () => ({ Tooltip: class {} }));
 vi.mock("tom-select", () => ({ default: class {} }));
-vi.mock("datatables.net-bs5", () => ({ default: class {} }));
+vi.mock("datatables.net-bs5", () => ({
+  default: class {
+    static ext = {};
+  },
+}));
 vi.mock("datatables.net-select-bs5", () => ({}));
 vi.mock("../../../app/javascript/src/csrf", () => ({
   csrfHeaders: () => ({}),
