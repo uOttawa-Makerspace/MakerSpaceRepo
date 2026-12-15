@@ -20,16 +20,6 @@
       "count": 1
     }
   },
-  "app/javascript/stylesheets/development_programs.scss": {
-    "scss/declaration-property-value-no-unknown": {
-      "count": 1
-    }
-  },
-  "app/javascript/stylesheets/faq.scss": {
-    "scss/declaration-property-value-no-unknown": {
-      "count": 1
-    }
-  },
   "app/javascript/stylesheets/get_involved.scss": {
     "no-descending-specificity": {
       "count": 1
