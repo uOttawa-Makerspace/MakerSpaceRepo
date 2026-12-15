@@ -111,18 +111,6 @@ class LearningModule < ApplicationRecord
 
   default_scope { order(:order) }
 
-  def scorm_asset_url(relative_path)
-    if relative_path.include?('..')
-      raise ArgumentError, 'Path traversal detected'
-    end
-
-    Rails.application.routes.url_helpers.scorm_asset_learning_area_url(
-      self,
-      path: relative_path,
-      host: Rails.application.credentials.host
-    )
-  end
-
   # The status column defaults to pending, so it only means something for a
   # module that has a package.
   def scorm_stalled?

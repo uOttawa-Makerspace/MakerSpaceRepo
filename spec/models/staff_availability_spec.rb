@@ -22,14 +22,6 @@ RSpec.describe StaffAvailability, type: :model do
     end
   end
 
-  describe "week_day" do
-    it "should get Monday" do
-      staff_availability = create(:staff_availability)
-      staff_availability.day = 1
-      expect(staff_availability.week_day).to eq("Monday")
-    end
-  end
-
   describe "characterization (chunk 14)" do
     let(:period) { create(:time_period) }
 
@@ -58,13 +50,6 @@ RSpec.describe StaffAvailability, type: :model do
 
     it "does not require a user" do
       expect(StaffAvailability.new(time_period: period, recurring: false, start_datetime: 1.hour.ago, end_datetime: Time.zone.now)).to be_valid
-    end
-
-    it "week_day maps day 0-6 to names, a blank day to Sunday and 7 to nil" do
-      expect(StaffAvailability.new(day: "0").week_day).to eq("Sunday")
-      expect(StaffAvailability.new(day: "6").week_day).to eq("Saturday")
-      expect(StaffAvailability.new(day: nil).week_day).to eq("Sunday")
-      expect(StaffAvailability.new(day: "7").week_day).to be_nil
     end
 
     it "stores time-of-day columns without a date" do

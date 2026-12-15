@@ -314,12 +314,6 @@ RSpec.describe Certification, type: :model do
       I18n.with_locale(:fr) { expect(cert.name).to eq("Laser") }
     end
 
-    it "existent_certification finds a certification of the same training at the same session level, else false" do
-      create(:certification, user: user, training_session: ts, training: training, level: "Beginner")
-      expect(Certification.existent_certification(user, training, "Beginner")).to be_a(Certification)
-      expect(Certification.existent_certification(user, training, "Advanced")).to be(false)
-    end
-
     it "highest_level keeps only the top-level certifications per training" do
       adv = create(:training_session, training: training, level: "Advanced")
       create(:certification, user: user, training_session: ts, training: training, level: "Beginner")

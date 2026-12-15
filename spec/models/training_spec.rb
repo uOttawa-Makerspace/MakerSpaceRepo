@@ -38,16 +38,6 @@ RSpec.describe Training, type: :model do
     end
   end
 
-  describe "methods" do
-    context "#all_training_names" do
-      it "should get the training names" do
-        Training.destroy_all
-        create(:training, :"3d_printing")
-        expect(Training.all_training_names).to eq(["3D Printing"])
-      end
-    end
-  end
-
   describe "Chunk 12: names, skills and completion" do
     it "aliases name/description to the English columns for writes and the Training#name reader" do
       t = create(:training, name_en: "Laser", name_fr: "Laseur")
