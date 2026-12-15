@@ -50,6 +50,15 @@ RSpec.describe "Messages for a missing parent", type: :request,
         expect(group.reload.job_type_id).to be_present
       end
     end
+
+    # Job types are never deleted through the site, so only a hand-made request names one that does not exist.
+    it "says the job type is required when the one given does not exist" do
+      missing_id = create(:job_type).tap(&:destroy!).id
+      expect do
+        post admin_job_service_groups_path, params: { job_service_group: { name: "Group", job_type_id: missing_id } }
+      end.not_to change(JobServiceGroup, :count)
+      expect(flash[:alert]).to eq("The service group was not created. Job type This field is required.")
+    end
   end
 
   describe "a video with no project or module, or both" do

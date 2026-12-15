@@ -18,9 +18,13 @@ RSpec.describe JobServiceGroup, type: :model do
       it { should validate_uniqueness_of(:name) }
     end
 
-    context "job_type_id" do
+    context "job_type" do
       subject { build :job_service_group }
-      it { should validate_presence_of(:job_type_id) }
+      it { should validate_presence_of(:job_type) }
+
+      it "is valid with a job type that is not saved yet" do
+        expect(build(:job_service_group)).to be_valid
+      end
     end
   end
 

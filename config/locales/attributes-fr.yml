@@ -97,6 +97,7 @@ fr:
         text_field: Saisie de texte
         name: Nom
         job_type_id: Type de commande
+        job_type: Type de commande
       job_option:
         name: Nom
         fee: Frais
