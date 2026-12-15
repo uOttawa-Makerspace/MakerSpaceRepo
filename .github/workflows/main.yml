@@ -329,6 +329,8 @@ jobs:
         run: |
           yarn lint:js
           yarn lint:css
+          yarn lint:css:prune
+          git diff --exit-code -- stylelint-suppressions.json || { echo "::error::stylelint-suppressions.json lists cases that are fixed. Run yarn lint:css:prune and commit the file."; exit 1; }
           yarn typecheck:js
 
       - name: Run JavaScript unit tests with coverage thresholds

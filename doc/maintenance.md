@@ -142,7 +142,18 @@ Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs f
 
 ### Stylesheet lint
 
-`yarn lint:css` runs stylelint over the stylesheets in `app/javascript` and `app/components` (`.scss` and `.css`, read with the `postcss-scss` parser). The `js` CI job runs it after `yarn lint:js`. The rules are in `stylelint.config.mjs`, written out there rather than taken from a shared config. They catch mistakes only: unknown properties, units and at-rules, invalid hex colours, duplicate custom properties, empty blocks, invalid selectors and media queries, broken grid area names. They do not enforce style or ordering, and they do not count hex colours or `!important`; `spec/config/style_ratchet_spec.rb` does that. A rule is turned on only when no stylesheet breaks it. The comment at the top of the config lists the useful rules that are still off because current stylesheets break them. Fixing those changes how pages look, so each fix needs before and after screenshots, and turns its rule on in the same change.
+`yarn lint:css` runs stylelint over the stylesheets in `app/javascript` and `app/components` (`.scss` and `.css`, read with the `postcss-scss` parser, with the `stylelint-scss` plugin for the Sass-aware rules). The `js` CI job runs it after `yarn lint:js`. The rules are in `stylelint.config.mjs`, written out there rather than taken from a shared config. They catch mistakes only: unknown properties, values, functions, units and at-rules, invalid hex colours, duplicate properties, selectors, variables and mixins, shorthands that override earlier longhands, deprecated properties and keywords, selectors that lose to an earlier, more specific one. They do not enforce style or ordering, and they do not count hex colours or `!important`; `spec/config/style_ratchet_spec.rb` does that.
+
+Cases that existed when a rule was turned on are recorded, as a count per file and rule, in `stylelint-suppressions.json` (stylelint's suppressions feature, which it marks experimental and announces with a warning on every run). A file may keep up to its recorded count; one more case of that rule in that file and every case of it there is reported, so new cases fail. Fixing a recorded case changes how pages look, so each fix needs before and after screenshots. Do not use `stylelint --fix` on recorded cases for the same reason.
+
+When a recorded case is fixed, stylelint itself still passes and leaves the file as it is (ESLint, by contrast, fails on suppressions that no longer occur). The CI step runs `yarn lint:css:prune` after `yarn lint:css` passes and fails when `stylelint-suppressions.json` changes. So a fix commits the lowered counts:
+
+1. Fix the case and run `yarn lint:css`; it must pass.
+2. Run `yarn lint:css:prune` and commit the rewritten `stylelint-suppressions.json` with the fix.
+
+`yarn lint:css:prune` is `stylelint --suppress`: it records every problem it finds. Once `yarn lint:css` passes, that only lowers counts. Run while `yarn lint:css` fails, it would record the new cases as well, so never use it to make a failing lint pass. The file is in `.prettierignore` because stylelint writes it.
+
+`no-invalid-position-at-import-rule` stays off until the stylesheets move from Sass `@import` to `@use`; the config says why.
 
 ### JavaScript coverage
 
