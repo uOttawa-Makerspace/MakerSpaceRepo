@@ -1,12 +1,6 @@
 class PopularHour < ApplicationRecord
   belongs_to :space, optional: true
 
-  def self.from_space(space_id)
-    space = Space.find_by(id: space_id)
-    return if space.blank?
-    PopularHour.where(space: space).order(day: :asc, hour: :asc)
-  end
-
   LIVE_SINCE_KEY = "popular_hours_live_since"
   LIVE_THROUGH_KEY = "popular_hours_live_through"
 

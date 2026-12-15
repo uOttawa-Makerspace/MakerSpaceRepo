@@ -10,11 +10,7 @@ class Question < ApplicationRecord
   LEVELS = %w[Beginner Intermediate Advanced]
   MINIMUM_ANSWERS = 2
 
-  has_many :exam_responses, through: :exam_questions do
-    def find_by_user(user)
-      joins(:exam).where("exams.user_id": user.id)
-    end
-  end
+  has_many :exam_responses, through: :exam_questions
 
   def response_for_exam(exam)
     exam_responses.joins(:exam).find_by("exams.id": exam.id)

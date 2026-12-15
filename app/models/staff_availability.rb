@@ -10,8 +10,4 @@ class StaffAvailability < ApplicationRecord
 
   validates :start_time, :end_time, :day, presence: true, if: :recurring?
   validates :start_datetime, :end_datetime, presence: true, unless: :recurring?
-
-  def week_day
-    Date::DAYNAMES[day.to_i]
-  end
 end

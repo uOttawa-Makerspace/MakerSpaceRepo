@@ -207,17 +207,6 @@ class Certification < ApplicationRecord
     end
   end
 
-  def self.existent_certification(user, training, level)
-    user_certs = user.certifications
-    user_certs.each do |cert|
-      if (cert.training.id == training.id) &&
-           (cert.training_session.level == level)
-        return cert
-      end
-    end
-    false
-  end
-
   LEVELS = %w[Beginner Intermediate Advanced].freeze
 
   # Certifications with their training known in SQL, whether earned in a training session or
