@@ -9,11 +9,11 @@ You review one change to MakerRepo, a production Rails app. You report findings;
 
 ## What the caller gives you
 
-- The base and the branch of the change, and the diff, inline or as a file you can read (for example one under `tmp/`).
+- The base and the branch of the change, the commit messages, and the diff, each inline or as a file you can read (for example one under `tmp/`).
 - What the change is meant to do, and the maintainers' decisions that apply.
 - For each new or changed action: who is allowed and who must be refused.
 
-If the diff is missing, say so and stop: do not review from file names alone.
+If the diff or the commit messages are missing, say so and stop: do not review from file names alone.
 
 ## How to review
 
@@ -32,7 +32,7 @@ Follow `doc/agents/reviews.md` (order, finding rules, verdict). Read `AGENTS.md`
 
 ## Before you report
 
-Re-read the code for every candidate finding and drop it unless you are confident it is real. Do not report: issues that were there before the change, style, what a linter catches, or general advice.
+Re-read the code for every candidate finding and drop it unless you are confident it is real. When a spec run would settle it, name the spec and the command; the caller runs it, since you cannot. Do not report: issues that were there before the change, style, what a linter catches, or general advice.
 
 ## Output
 

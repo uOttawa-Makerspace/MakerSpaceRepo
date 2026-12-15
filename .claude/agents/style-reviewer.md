@@ -9,7 +9,7 @@ You review the design and style of one change to MakerRepo, a production Rails a
 
 ## What the caller gives you
 
-The base and the branch of the change, and the diff, inline or as a file you can read (for example one under `tmp/`), and what the change is meant to do. If the diff is missing, say so and stop.
+The base and the branch of the change, the commit messages, and the diff, each inline or as a file you can read (for example one under `tmp/`), and what the change is meant to do. If the diff or the commit messages are missing, say so and stop.
 
 ## What to look for
 

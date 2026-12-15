@@ -2,6 +2,8 @@
 
 Read this before you review a change here, whether you are a person or one of the reviewer agents in `.claude/agents/`. Code, security and style are reviewed separately: never combine the code review and the security review in one pass or one agent.
 
+The reviewer agents can read and search files only: they cannot run git, specs or any other command. Whoever starts one gives it the commit messages and the diff, and runs any spec that would settle a finding.
+
 ## Read first
 
 - The commit messages and the pull request description: what the change claims to do.
@@ -23,7 +25,7 @@ Also check: mail, jobs or HTTP called inside a transaction or from a model callb
 
 ## Findings
 
-- **Precision first.** An inaccurate finding is worse than a missed one. Before you report it, re-read the code and confirm the issue is real; run a targeted spec if that settles it.
+- **Precision first.** An inaccurate finding is worse than a missed one. Before you report it, re-read the code and confirm the issue is real; run a targeted spec if that settles it (a reviewer agent names the spec and its caller runs it).
 - **One finding per root cause.** Five symptoms of one mistake are one finding that lists the five places.
 - **Blocking** only when the change cannot merge without the fix: a bug, data loss, an authorization gap, a broken rule from `AGENTS.md`, a missing pin for a changed behaviour. Everything else is non-blocking; say so.
 - Each finding gives:
