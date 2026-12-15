@@ -29,6 +29,45 @@ RSpec.describe "GET /admin/design_day/data", type: :request, mutant_expression: 
     )
   end
 
+  context "with floorplans and schedules" do
+    let!(:row) do
+      DesignDay.create!(day: Date.new(2026, 3, 14), sheet_key: "KEY123", is_live: true, show_floorplans: true)
+    end
+
+    def attach_floorplan(filename, **metadata)
+      row.floorplans.attach(io: File.open(Rails.root.join("spec/support/assets/test.png")), filename: filename,
+                            content_type: "image/png", metadata: metadata)
+    end
+
+    it "answers each floorplan's url and title in upload order, and the schedules" do
+      attach_floorplan("level1.png", floorplan_title: "Level 1")
+      attach_floorplan("atrium.png", floorplan_title: "Atrium")
+      schedule = row.design_day_schedules.create!(start: "09:00", end: "10:00", ordering: 1, title_en: "Setup",
+                                                  title_fr: "Installation", event_for: :judge)
+      get "/admin/design_day/data"
+      expect(response.parsed_body.except("floorplan_urls", "design_day_schedules")).to eq(
+        "id" => row.id, "day" => "2026-03-14", "is_live" => true, "sheet_key" => "KEY123", "show_floorplans" => true,
+        "show_floorplans_day2" => true, "semester" => "winter", "year" => 2026,
+        "floorplan_titles" => ["Level 1", "Atrium"]
+      )
+      expect(response.parsed_body["floorplan_urls"])
+        .to match([%r{\Ahttp://www\.example\.com/rails/active_storage/disk/.+/level1\.png\z},
+                   %r{\Ahttp://www\.example\.com/rails/active_storage/disk/.+/atrium\.png\z}])
+      expect(response.parsed_body["design_day_schedules"]).to contain_exactly(
+        include("id" => schedule.id, "design_day_id" => row.id, "event_for" => "judge", "ordering" => 1,
+                "title_en" => "Setup", "title_fr" => "Installation")
+      )
+    end
+
+    it "reads the same number of rows whatever the number of floorplans" do
+      attach_floorplan("level1.png")
+      one = count_queries { get "/admin/design_day/data" }
+      3.times { |i| attach_floorplan("plan#{i}.png") }
+      expect(count_queries { get "/admin/design_day/data" }).to eq(one)
+      expect(response.parsed_body["floorplan_urls"].size).to eq(4)
+    end
+  end
+
   it "still creates the row when an admin opens the form" do
     DesignDay.unscoped.delete_all
     sign_in_as(:admin)

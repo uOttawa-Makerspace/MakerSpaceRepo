@@ -13,6 +13,11 @@ RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api
 
   def body = response.parsed_body
 
+  def attach_floorplan(design_day, filename, **metadata)
+    design_day.floorplans.attach(io: File.open(Rails.root.join("spec/support/assets/test.png")), filename: filename,
+                                 content_type: "image/png", metadata: metadata)
+  end
+
   after do
     DesignDay.unscoped.find_each(&:destroy)
   end
@@ -61,6 +66,28 @@ RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api
       get "/api/v1/design_day"
       ActiveSupport::Notifications.unsubscribe(sub)
       expect(queries).to be_empty
+    end
+
+    it "answers the whole body: each floorplan's url, title and day in upload order" do
+      design_day.floorplans.first.blob.update!(metadata: { floorplan_title: "Level 1", floorplan_day: "1" })
+      attach_floorplan(design_day, "atrium.png", floorplan_title: "Atrium", floorplan_day: "2")
+      get "/api/v1/design_day"
+      expect(body.except("floorplan_urls")).to eq(
+        "year" => 2026, "semester" => "winter", "day" => "2026-03-14", "sheet_key" => "KEY123",
+        "show_floorplans" => true, "show_floorplans_day2" => true,
+        "floorplan_titles" => ["Level 1", "Atrium"], "floorplan_days" => [1, 2]
+      )
+      expect(body["floorplan_urls"]).to match([%r{\Ahttp://www\.example\.com/rails/active_storage/disk/.+/floorplan\.png\z},
+                                               %r{\Ahttp://www\.example\.com/rails/active_storage/disk/.+/atrium\.png\z}])
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
+    it "reads the same number of rows whatever the number of floorplans" do
+      one = count_queries { get "/api/v1/design_day" }
+      3.times { |i| attach_floorplan(design_day, "plan#{i}.png") }
+      expect(count_queries { get "/api/v1/design_day" }).to eq(one)
+      expect(body["floorplan_urls"].size).to eq(4)
+      expect(one).to eq(3)
     end
 
     it "ignores a Bearer token and any cookie" do

@@ -19,9 +19,9 @@ class DesignDay < ApplicationRecord
   end
 
   # The row that is saved, or an unsaved default with the values instance would create.
-  # Reads use this so they never write.
+  # Reads use this so they never write. Floorplans come with it, so listing them reads no row per floorplan.
   def self.current
-    first || new(day: Time.zone.today, sheet_key: "", is_live: false)
+    with_attached_floorplans.first || new(day: Time.zone.today, sheet_key: "", is_live: false)
   end
 
   def can_be_published?
