@@ -75,6 +75,17 @@ RSpec.describe Event, type: :model do
         .to include(:start_time, :end_time, :created_by_id, :space_id, :event_type, :created_by, :space)
     end
 
+    {
+      en: ["Created by must exist", "Space must exist", "Created by This field is required.", "Space This field is required."],
+      fr: ["Créé par doit exister", "Espace doit exister", "Créé par Ce champ est requis.", "Espace Ce champ est requis."]
+    }.each do |locale, messages|
+      it "names a missing creator and space in #{locale}" do
+        event = build_event(created_by: nil, space: nil)
+        I18n.with_locale(locale) { event.validate }
+        I18n.with_locale(locale) { expect(event.errors.full_messages).to eq(messages) }
+      end
+    end
+
     it "requires the start to be before the end" do
       event = build_event(end_time: Time.utc(2027, 4, 1, 14, 0))
       expect(event).not_to be_valid
