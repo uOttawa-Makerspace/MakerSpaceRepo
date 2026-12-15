@@ -10,12 +10,9 @@ RSpec.describe "Factories" do
 
   around { |example| travel_to(Time.zone.local(2026, 3, 10, 12)) { example.run } }
 
-  # These models still check a parent's id rather than the parent, so a record built with parents that are not
-  # saved yet is not valid; their factories are built with the parents created, as create would.
-  #   event: the extra id checks repeat the required created_by and space with a second message the admin
-  #     calendar shows, so dropping them would change what it says.
-  #   job_order_status: job order history, not changed yet.
-  def built_with_created_parents?(factory) = %i[event job_order_status].include?(factory.name)
+  # Job order history still checks its status and user ids rather than the records, so a row built with parents that
+  # are not saved yet is not valid; its factory is built with the parents created, as create would.
+  def built_with_created_parents?(factory) = factory.name == :job_order_status
 
   # Why the factory's built record is not valid (nil when it is), read inside a transaction that is rolled back.
   def build_problem(factory)
