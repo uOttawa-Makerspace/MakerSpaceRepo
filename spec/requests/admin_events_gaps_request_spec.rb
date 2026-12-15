@@ -107,7 +107,7 @@ RSpec.describe "Admin events gaps",
       expect do
         post admin_events_path, params: { event: event_attrs(space_id: "") }
       end.not_to change(Event, :count)
-      expect(flash[:alert]).to eq("Failed to create event: Space must exist and Space This field is required.")
+      expect(flash[:alert]).to eq("Failed to create event: Space must exist")
     end
 
     it "opens the create failure message in French for a French request" do

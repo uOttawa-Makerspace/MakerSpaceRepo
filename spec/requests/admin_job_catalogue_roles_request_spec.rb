@@ -22,7 +22,7 @@ RSpec.describe "Admin job catalogue writes by role", type: :request,
     {
       create_job_type: -> { post admin_job_types_path, params: { job_type: { name: "Nope", service_fee: 1 } } },
       update_job_type: -> { patch admin_job_type_path(job_type), params: { job_type: { name: "Nope" } } },
-      create_group: -> { post admin_job_service_groups_path, params: { job_service_group: { name: "Nope" } } },
+      create_group: -> { post admin_job_service_groups_path, params: { job_service_group: group_params } },
       update_group: -> { patch admin_job_service_group_path(group), params: { job_service_group: { name: "Nope" } } },
       destroy_group: -> { delete admin_job_service_group_path(group) },
       create_service: -> { post admin_job_services_path, params: { job_service: service_params } },
@@ -32,6 +32,11 @@ RSpec.describe "Admin job catalogue writes by role", type: :request,
       update_option: -> { patch admin_job_option_path(option), params: { job_option: { name: "Nope", fee: 99 } } },
       destroy_option: -> { delete admin_job_option_path(option) }
     }
+  end
+
+  # A group an admin could create, so an unchanged catalogue shows the role was refused, not the group.
+  def group_params
+    { name: "Nope", job_type_id: job_type.id }
   end
 
   def service_params
@@ -46,6 +51,11 @@ RSpec.describe "Admin job catalogue writes by role", type: :request,
     user = create(:user, :regular_user)
     create(:program, :volunteer_program, user: user)
     log_in!(user)
+  end
+
+  it "lets an admin make the same group write" do
+    sign_in_as(:admin)
+    expect { instance_exec(&calls[:create_group]) }.to change(JobServiceGroup, :count).by(1)
   end
 
   %i[guest regular volunteer staff].each do |role|

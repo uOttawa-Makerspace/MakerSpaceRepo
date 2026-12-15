@@ -104,7 +104,7 @@ RSpec.describe "Localized model error messages" do
   end
 
   it "localizes the required training message" do
-    expect_messages(RequireTraining.new, :training_id, "A training must be selected", "Une formation doit être sélectionnée")
+    expect_messages(RequireTraining.new, :training, "A training must be selected", "Une formation doit être sélectionnée")
   end
 
   it "localizes the training session messages" do

@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe Upvote, type: :model do
   describe "Association" do
     context "belongs_to" do
-      it { should belong_to(:user).without_validating_presence }
+      it { should belong_to(:user) }
       it { should belong_to(:comment).without_validating_presence }
     end
   end
@@ -14,8 +14,10 @@ RSpec.describe Upvote, type: :model do
       it { should validate_uniqueness_of(:comment_id).scoped_to(:user_id) }
     end
 
-    context "user_id" do
-      it { should validate_presence_of(:user_id) }
+    context "user" do
+      it "is valid with a user and a comment that are not saved yet" do
+        expect(build(:upvote)).to be_valid
+      end
     end
   end
 
@@ -139,6 +141,25 @@ RSpec.describe Upvote, type: :model do
       expect(Upvote.sole.downvote).to be(false)
       expect { Upvote.retract(user, comment, false) }.to raise_error(ActiveRecord::RecordNotFound)
       expect(Upvote.count).to eq(1)
+    end
+  end
+
+  # Only a record built in code can miss its user: the controllers pass the signed-in user.
+  describe "messages for a missing user" do
+    { en: ["User must exist"], fr: ["User doit exister"] }.each do |locale, messages|
+      it "names the user in #{locale}" do
+        record = Upvote.new(comment: create(:comment))
+        I18n.with_locale(locale) { record.validate }
+        I18n.with_locale(locale) { expect(record.errors.full_messages).to eq(messages) }
+      end
+    end
+  end
+
+  describe "a upvote whose user deleted their account later" do
+    it "can still be saved" do
+      record = create(:upvote)
+      record.user.soft_delete!
+      expect(record.reload.update(updated_at: 1.minute.from_now)).to be(true)
     end
   end
 end

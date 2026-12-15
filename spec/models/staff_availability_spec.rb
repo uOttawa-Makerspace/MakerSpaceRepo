@@ -28,8 +28,11 @@ RSpec.describe StaffAvailability, type: :model do
     it "requires a time period" do
       record = StaffAvailability.new(recurring: true, day: "1", start_time: "09:00", end_time: "10:00")
       expect(record).not_to be_valid
-      expect(record.errors[:time_period]).to include("must exist")
-      expect(record.errors[:time_period_id]).to eq(["This field is required."])
+      expect(record.errors.full_messages).to eq(["Time period must exist"])
+    end
+
+    it "is valid with a user and a time period that are not saved yet" do
+      expect(build(:staff_availability)).to be_valid
     end
 
     it "recurring records need day, start_time and end_time but not datetimes" do

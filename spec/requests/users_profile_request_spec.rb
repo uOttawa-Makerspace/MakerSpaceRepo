@@ -1176,7 +1176,10 @@ RSpec.describe "Users profile (HTTP contract)",
 
     it "likes lists the signed-in user's own likes, never the deleted user's, for staff and admin too" do
       theirs = create(:repository, user_id: other.id, title: "Deleted Fan Pick", share_type: "public")
+      # Liked while the account was active, deleted after: a deleted account cannot like anything.
+      gone.restore!
       Like.create!(user_id: gone.id, repository_id: theirs.id)
+      gone.soft_delete!
       mine = create(:repository, user_id: other.id, title: "Staff Pick", share_type: "public")
       [staff, admin].each do |viewer|
         Like.create!(user_id: viewer.id, repository_id: mine.id)

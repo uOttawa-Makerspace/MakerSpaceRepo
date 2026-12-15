@@ -10,7 +10,7 @@ class JobServiceGroup < ApplicationRecord
   has_many :job_services
 
   validates :name, presence: true, uniqueness: true
-  validates :job_type_id, presence: true
+  validates :job_type, presence: true
   validate :job_type_kept_while_used, on: :update, if: :job_type_id_changed?
 
   enum :text_field, { false: 0, true: 1, option: 2 }, prefix: true, validate: { allow_nil: true }
