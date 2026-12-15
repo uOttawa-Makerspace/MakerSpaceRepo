@@ -4,7 +4,7 @@
   margin-right: auto;
 
   background-color: var(--mr-color-surface);
-  color: var(--mr-color-text-muted);
+  color: var(--mr-color-text);
   padding-bottom: 1rem;
 
   /* Add Grid for layout */
@@ -16,6 +16,7 @@
     grid-column: 1 / -1;
     padding-top: 2rem;
     font-size: 0.875rem;
+    color: var(--mr-color-text-muted);
 
     a {
       color: var(--mr-color-action-text);

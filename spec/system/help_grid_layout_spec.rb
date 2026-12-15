@@ -61,6 +61,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     expect(style_of("section#help div.title", "color")).to eq("rgb(33, 37, 41)")
     expect(style_of("section#help div.title", "borderBottomColor")).to eq("rgb(196, 60, 31)")
     expect(style_of("section#help div.sub-title", "color")).to eq("rgb(33, 37, 41)")
+    expect(style_of("section#help", "color")).to eq("rgb(33, 37, 41)")
     expect(style_of("section#help a", "color")).to eq("rgb(196, 60, 31)")
     expect(style_of("section#help a", "textDecorationLine")).to eq("underline")
   end
@@ -72,6 +73,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     expect(style_of("main.help-grid > div.contact a", "textDecorationLine")).to eq("underline")
     expect(style_of("main.help-grid", "backgroundColor")).to eq("rgb(33, 37, 41)")
     expect(style_of("section#help div.title", "color")).to eq("rgb(222, 226, 230)")
+    expect(style_of("section#help", "color")).to eq("rgb(222, 226, 230)")
     expect(rect_of("main.help-grid > div.contact")["bottom"]).to be <= rect_of("main.help-grid")["bottom"]
   end
 
