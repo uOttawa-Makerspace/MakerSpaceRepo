@@ -49,9 +49,14 @@ section#contact-us {
     font-size: 20px;
     color: var(--mr-color-accent-dark);
     line-height: 10mm;
-    white-space: nowrap;
     padding-bottom: 10px;
-    text-align: center;
-    display: inline-block;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1.8rem;
+
+    a {
+      white-space: nowrap;
+    }
   }
 }
