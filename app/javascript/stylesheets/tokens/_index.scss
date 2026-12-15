@@ -2,7 +2,7 @@
 // variables Bootstrap reads, then the custom properties (palette, purpose tokens, dark
 // theme). Page stylesheets, and the standalone volunteer transcript, that only need the
 // Sass variables import "tokens/bootstrap".
-@import "bootstrap";
+@import "./bootstrap";
 @import "palette";
 @import "semantic";
 @import "themes";
