@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "app/javascript/src/accordion-load.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "app/javascript/src/effects.js": {
     "no-unused-vars": {
       "count": 5
