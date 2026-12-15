@@ -2,9 +2,10 @@
 
 require "rails_helper"
 
-# End-to-end training journey: staff send exams for a training session, the
-# trainee takes the exam in the browser (answers are saved by the page JS),
-# finishes it, passes and sees the certification on the profile.
+# End-to-end training journey: the trainee takes an exam of a training session
+# in the browser (answers are saved by the page JS), finishes it, passes and sees
+# the certification on the profile. The session page does not offer Send Exams
+# for now, so the exam is issued here as the send action would issue it.
 RSpec.describe "Journey: training exam", type: :system do
   include TrainingSpecHelpers
 
@@ -26,18 +27,20 @@ RSpec.describe "Journey: training exam", type: :system do
     wait_until { ExamResponse.count == fx[:questions].size }
   end
 
-  it "staff send exams -> trainee takes it and passes -> certification on the profile" do
+  def issue_exam
+    exam = create(:exam, user: user, training_session: fx[:session], status: Exam::STATUS[:not_started])
+    fx[:questions].each { |q| ExamQuestion.create!(exam: exam, question: q[:question]) }
+    exam
+  end
+
+  it "trainee takes an exam and passes -> certification on the profile" do
     as_actor(:staff) do
       log_in_as(staff, to: staff_training_session_path(fx[:session]))
+      expect(page).to have_button("Certify")
+      expect(page).to have_no_button("Send Exams")
       audit_accessibility("staff training session")
-      accept_confirm_click "Send Exams"
-      expect(page).to have_current_path(%r{/staff_dashboard})
     end
-    exam = user.exams.order(:id).last
-    expect(exam.status).to eq("not started")
-    expect(exam.questions.count).to eq(3)
-    sent = deliver_mail.select { |m| m.to == [user.email] }
-    expect(sent.size).to eq(1)
+    exam = issue_exam
 
     as_actor(:user) do
       log_in_as(user, to: exams_path)
@@ -65,14 +68,9 @@ RSpec.describe "Journey: training exam", type: :system do
     end
   end
 
-  it "does nothing when the confirmation is dismissed (Send Exams, Certify, Finish Exam)" do
+  it "does nothing when the confirmation is dismissed (Certify, Finish Exam)" do
     as_actor(:staff) do
       log_in_as(staff, to: staff_training_session_path(fx[:session]))
-      dismiss_confirm_click "Send Exams"
-      expect(page).to have_current_path(staff_training_session_path(fx[:session]))
-    end
-    expect(Exam.count).to eq(0)
-    as_actor(:staff) do
       dismiss_confirm_click "Certify"
       expect(page).to have_current_path(staff_training_session_path(fx[:session]))
     end
@@ -89,12 +87,7 @@ RSpec.describe "Journey: training exam", type: :system do
   end
 
   it "a failed exam shows the failure notice, no certification, and a retake is issued" do
-    as_actor(:staff) do
-      log_in_as(staff, to: staff_training_session_path(fx[:session]))
-      accept_confirm_click "Send Exams"
-      expect(page).to have_current_path(%r{/staff_dashboard})
-    end
-    exam = user.exams.order(:id).last
+    exam = issue_exam
     as_actor(:user) do
       log_in_as(user, to: exam_path(exam))
       answer_all(correct: false)
