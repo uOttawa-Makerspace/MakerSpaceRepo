@@ -10,8 +10,9 @@
 //
 // Cases that existed when a rule was turned on are recorded in
 // stylelint-suppressions.json, so only new cases fail; doc/maintenance.md
-// ("Stylesheet lint") has the workflow. Fixing a recorded case changes how
-// pages look, so each fix needs before and after screenshots.
+// ("Stylesheet lint") has the workflow. Fixing a recorded case can change how
+// pages look, so each fix shows the compiled CSS changes nothing, or comes
+// with before and after screenshots.
 //
 // no-invalid-position-at-import-rule stays off until the stylesheets move
 // from Sass @import to @use: Sass allows @import after rules (64 of them
