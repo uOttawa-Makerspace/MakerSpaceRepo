@@ -5,7 +5,8 @@ require "rails_helper"
 # The footer's link columns must stay inside the footer's padding box (the edge
 # where its overflow is clipped) and inside the viewport. Because the footer
 # clips its overflow, an overflowing link is hidden rather than causing a
-# horizontal scroll bar.
+# horizontal scroll bar. Links are blocks as wide as their column, so the text
+# itself is measured with a range.
 RSpec.describe "Footer layout", type: :system, skip_bullet: true do
   def open_footer(width, locale)
     page.driver.browser.manage.window.resize_to(width, 900)
@@ -21,7 +22,9 @@ RSpec.describe "Footer layout", type: :system, skip_bullet: true do
         var left = Math.max(0, box.left);
         var right = Math.min(document.documentElement.clientWidth, box.right);
         return Array.from(footer.querySelectorAll("a")).filter(function (a) {
-          var r = a.getBoundingClientRect();
+          var range = document.createRange();
+          range.selectNodeContents(a);
+          var r = range.getBoundingClientRect();
           return r.left < left - 0.5 || r.right > right + 0.5;
         }).map(function (a) { return a.textContent.trim(); });
       })()
