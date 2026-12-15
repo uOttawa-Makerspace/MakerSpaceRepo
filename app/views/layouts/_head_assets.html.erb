@@ -2,7 +2,10 @@
     current and the next page differ, so every layout renders these, in this order, from this one partial: a visit
     between pages of different layouts then stays in one document (unless a page adds tracked tags of its own).
     For staff and admins the marker is tracked too, so a Turbo visit from a page that loaded the accessibility
-    widget (one opened before they signed in) starts a fresh document and the widget script stops. %>
+    widget (one opened before they signed in) starts a fresh document and the widget script stops.
+    The font preload is not tracked. It lets the browser fetch the regular Roboto face, at the URL the stylesheet's
+    @font-face asks for, before it has parsed the stylesheet, so text is first drawn in Roboto. %>
+<link rel="preload" href="<%= vite_asset_path 'fonts/Roboto-VariableFont_wdth,wght.woff2' %>" as="font" type="font/woff2" crossorigin>
 <%= vite_javascript_tag 'application', 'data-turbo-track': 'reload' %>
 <%= vite_stylesheet_tag 'application.scss', 'data-turbo-track': 'reload' %>
 <% unless accessibility_widget? %>

@@ -162,12 +162,16 @@ $grid-breakpoints: (
 // =============================================================================
 // 3. Custom Fonts
 // =============================================================================
+// WOFF2 first: about half the size of the TTF. The regular face is preloaded
+// in layouts/_head_assets so text is drawn in Roboto from the first paint.
 @font-face {
   font-family: "Roboto";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/Roboto-VariableFont_wdth,wght.ttf") format("truetype");
+  src:
+    url("../fonts/Roboto-VariableFont_wdth,wght.woff2") format("woff2"),
+    url("../fonts/Roboto-VariableFont_wdth,wght.ttf") format("truetype");
 }
 
 @font-face {
@@ -175,8 +179,9 @@ $grid-breakpoints: (
   font-style: italic;
   font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/Roboto-Italic-VariableFont_wdth,wght.ttf")
-    format("truetype");
+  src:
+    url("../fonts/Roboto-Italic-VariableFont_wdth,wght.woff2") format("woff2"),
+    url("../fonts/Roboto-Italic-VariableFont_wdth,wght.ttf") format("truetype");
 }
 
 // =============================================================================
