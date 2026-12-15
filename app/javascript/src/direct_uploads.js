@@ -58,7 +58,7 @@ addEventListener("direct-upload:initialize", (event) => {
     `
     <div id="direct-upload-${id}" class="direct-upload my-2 p-2 border rounded bg-body-tertiary">
       <div class="d-flex justify-content-between small mb-1">
-        <span class="direct-upload__filename fw-bold text-truncate" style="max-width: 80%;">${file.name}</span>
+        <span class="direct-upload__filename fw-bold text-truncate" style="max-width: 80%;"></span>
         <span id="direct-upload-percent-${id}" class="text-muted">0%</span>
       </div>
       <div class="progress" style="height: 10px;">
@@ -67,6 +67,9 @@ addEventListener("direct-upload:initialize", (event) => {
     </div>
   `,
   );
+  document
+    .getElementById(`direct-upload-${id}`)
+    .querySelector(".direct-upload__filename").textContent = file.name;
 });
 
 addEventListener("direct-upload:start", (event) => {
@@ -85,13 +88,23 @@ addEventListener("direct-upload:progress", (event) => {
   if (percentElement) percentElement.textContent = `${Math.round(progress)}%`;
 });
 
+// The message names the uploaded file, so it is added as text, never as markup.
+const errorLine = (message) => {
+  const line = document.createElement("div");
+  line.className = "text-danger small";
+  const icon = document.createElement("i");
+  icon.className = "fa fa-exclamation-triangle";
+  line.append(icon, ` Direct upload failed: ${message}`);
+  return line;
+};
+
 addEventListener("direct-upload:error", (event) => {
   event.preventDefault();
   const { id, error } = event.detail;
   const element = document.getElementById(`direct-upload-${id}`);
   if (element) {
     element.classList.add("border-danger");
-    element.innerHTML = `<div class="text-danger small"><i class="fa fa-exclamation-triangle"></i> Direct upload failed: ${error}</div>`;
+    element.replaceChildren(errorLine(error));
   }
   submitButtons(event.target).forEach((btn) => {
     btn.disabled = false;

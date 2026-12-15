@@ -159,6 +159,41 @@ describe("direct upload progress", () => {
     expect($("btn").innerHTML).toBe("Create <b>it</b>");
   });
 
+  it("shows the failure as a red line with a warning icon", () => {
+    init();
+    fire($("pkg"), "direct-upload:error", { id: 7, error: "Network down" });
+    const box = $("direct-upload-7");
+    expect(box.children).toHaveLength(1);
+    const line = box.firstElementChild;
+    expect(line.tagName).toBe("DIV");
+    expect(line.className).toBe("text-danger small");
+    expect(line.children).toHaveLength(1);
+    expect(line.firstElementChild.tagName).toBe("I");
+    expect(line.firstElementChild.className).toBe("fa fa-exclamation-triangle");
+    expect(line.firstElementChild.textContent).toBe("");
+    expect(line.textContent).toBe(" Direct upload failed: Network down");
+  });
+
+  it("shows a failure message naming a file with markup as text", () => {
+    init();
+    const message = 'Error storing "<img src=x>photo.zip".';
+    fire($("pkg"), "direct-upload:error", { id: 7, error: message });
+    const line = $("direct-upload-7").firstElementChild;
+    expect(line.textContent).toBe(` Direct upload failed: ${message}`);
+    expect(line.querySelectorAll("*")).toHaveLength(1);
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("shows a file name with markup as text in the progress bar", () => {
+    fire($("pkg"), "direct-upload:initialize", {
+      id: 7,
+      file: { name: "<b>bold</b>.zip" },
+    });
+    const name = $("direct-upload-7").querySelector(".direct-upload__filename");
+    expect(name.textContent).toBe("<b>bold</b>.zip");
+    expect(name.children).toHaveLength(0);
+  });
+
   it("copes with a failure for an unknown upload outside a form", () => {
     document.body.innerHTML = '<input type="file" id="pkg">';
     fire($("pkg"), "direct-upload:error", { id: 5, error: "x" });
