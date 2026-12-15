@@ -3,8 +3,8 @@
   margin-left: auto;
   margin-right: auto;
 
-  background-color: var(--mr-color-paper);
-  color: var(--mr-color-text-soft);
+  background-color: var(--mr-color-surface);
+  color: var(--mr-color-text-muted);
   padding-bottom: 1rem;
 
   /* Add Grid for layout */
@@ -18,7 +18,8 @@
     font-size: 0.875rem;
 
     a {
-      color: var(--mr-color-accent-steel);
+      color: var(--mr-color-action-text);
+      text-decoration: underline;
     }
   }
 }
@@ -28,16 +29,16 @@
 
   position: relative;
   padding: 3rem 0;
-  color: var(--mr-color-text-strong);
-  border-left: 1px solid var(--mr-color-border-strong);
+  color: var(--mr-color-text);
+  border-left: 1px solid var(--mr-color-border);
 
   div.title {
-    color: var(--mr-color-text-soft);
+    color: var(--mr-color-text-muted);
     font:
       700 1.2rem "Roboto",
       helvetica,
       sans-serif;
-    border-bottom: 1px solid var(--mr-color-border-strong);
+    border-bottom: 1px solid var(--mr-color-border);
     padding-left: 1rem;
     padding-bottom: 1rem;
     margin-bottom: 1rem;
@@ -46,7 +47,7 @@
       transition: 200ms linear;
 
       &:hover {
-        color: var(--mr-color-accent);
+        text-decoration: underline;
       }
     }
   }
@@ -59,16 +60,16 @@
       sans-serif;
     padding: 0.5rem 0;
     padding-left: 1rem;
-    color: var(--mr-color-text-faint);
+    color: var(--mr-color-text-muted);
     display: block;
 
     a:hover {
-      color: var(--mr-color-accent);
+      text-decoration: underline;
     }
 
     a[aria-current="page"] {
       font-weight: 700;
-      color: var(--mr-color-text-strong);
+      color: var(--mr-color-text);
     }
 
     &:last-child {
@@ -81,13 +82,13 @@
 section#help {
   grid-column: span 8;
 
-  background-color: var(--mr-color-paper);
+  background-color: var(--mr-color-surface);
   /*padding: 2rem 0;*/
 
   div.title {
-    color: var(--mr-color-accent-dark);
+    color: var(--mr-color-text);
     max-width: 40vmax;
-    border-bottom: 2px solid var(--mr-color-accent-dark);
+    border-bottom: 2px solid var(--mr-color-action-text);
     font-size: 1.5rem;
     font-weight: 700;
     padding: 3rem 0 0.75rem;
@@ -99,12 +100,15 @@ section#help {
       400 1.5rem "Roboto",
       helvetica,
       sans-serif;
-    color: var(--mr-color-accent-dark);
+    color: var(--mr-color-text);
     padding: 2rem 0 1rem;
   }
 
+  // Links in the running text are underlined: colour alone does not set them apart
+  // (WCAG 1.4.1).
   a {
-    color: var(--mr-color-accent-steel);
+    color: var(--mr-color-action-text);
+    text-decoration: underline;
   }
 
   img {
