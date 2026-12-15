@@ -171,12 +171,6 @@ module ModelCallbackSideEffects
     "PaymentLedgerEntry" => "a ledger row, read-only once saved"
   }.freeze
 
-
-  # Factories left out, and why.
-  SKIPPED_FACTORIES = {
-    print_order_message: "its model was removed when the print order tables were archived"
-  }.freeze
-
   module_function
 
   # Every model whose class is defined under app/.
@@ -203,8 +197,7 @@ module ModelCallbackSideEffects
 
   # One factory per model: the one named after the model, else the first defined.
   def factories
-    @factories ||= FactoryBot.factories.reject { |factory| SKIPPED_FACTORIES.key?(factory.name) }
-                             .group_by(&:build_class)
+    @factories ||= FactoryBot.factories.group_by(&:build_class)
                              .to_h { |model, candidates| [model, main_factory(model, candidates)] }
   end
 
