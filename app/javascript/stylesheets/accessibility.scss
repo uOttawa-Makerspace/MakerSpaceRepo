@@ -51,23 +51,25 @@ main[tabindex="-1"]:focus {
 }
 
 // Text colours with enough contrast (WCAG 1.4.3, 4.5:1 for normal text).
-// Orange text: the dark orange on light pages, the light orange on the dark theme.
-.text-primary {
-  --bs-text-opacity: 1;
-  color: var(--primary-text) !important;
-}
-
 // Bootstrap's success and danger text colours (#198754, #dc3545) pass on white
 // but not on the dark page, so the dark theme uses Bootstrap's own lighter text
 // shades (#75b798 6.6:1 and #ea868f 6.1:1 on #212529). Success text on a pale
-// green tint uses the dark emphasis shade in both themes.
+// green tint uses the dark emphasis shade in both themes. .text-success and
+// .text-danger read these variables (utility-variables() in application.scss).
+//
+// The success variable is not inherited, so it colours the matching element
+// only, as a colour declaration would: success text nested inside a tinted
+// element keeps its own colour.
+@property --utility-text-success {
+  syntax: "*";
+  inherits: false;
+}
+[data-bs-theme="dark"] .text-success,
+.text-success:is(.bg-success-subtle, .bg-opacity-10) {
+  --utility-text-success: var(--bs-success-text-emphasis);
+}
 [data-bs-theme="dark"] {
-  .text-success {
-    color: var(--bs-success-text-emphasis) !important;
-  }
-  .text-danger {
-    color: var(--bs-danger-text-emphasis) !important;
-  }
+  --utility-text-danger: var(--bs-danger-text-emphasis);
   .btn-outline-success {
     --bs-btn-color: var(--bs-success-text-emphasis);
     --bs-btn-border-color: var(--bs-success-text-emphasis);
@@ -76,9 +78,6 @@ main[tabindex="-1"]:focus {
     --bs-btn-color: var(--bs-danger-text-emphasis);
     --bs-btn-border-color: var(--bs-danger-text-emphasis);
   }
-}
-.text-success:is(.bg-success-subtle, .bg-opacity-10) {
-  color: var(--bs-success-text-emphasis) !important;
 }
 
 // White text on the brand orange fill (#e24829) is 4.04:1: below 4.5:1, so it
@@ -135,16 +134,19 @@ main[tabindex="-1"]:focus {
 }
 
 // Active pill tabs fill with the orange. The size applies to every pill so the
-// tabs do not change size when selected; the weight is needed only when active
-// and overrides the fw-semibold utility, which is declared important.
+// tabs do not change size when selected. Pills are semibold, and bold when active,
+// through Bootstrap's nav link weight variable.
+.nav-pills {
+  --bs-nav-link-font-weight: #{$font-weight-semibold};
+}
 .nav-pills .nav-link {
   font-size: $large-text-size;
   &.active {
-    font-weight: 700 !important;
+    --bs-nav-link-font-weight: #{$font-weight-bold};
   }
 }
 .nav-pills .show > .nav-link {
-  font-weight: 700 !important;
+  --bs-nav-link-font-weight: #{$font-weight-bold};
 }
 
 // An outline button's resting text is orange on the page: the darker text orange.

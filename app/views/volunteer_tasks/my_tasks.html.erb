@@ -118,7 +118,7 @@
     <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4">
       <ul class="nav nav-pills gap-2" id="myTasksTab" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2 <%= 'active' if default_tab == 'active' %>"
+          <button class="nav-link d-inline-flex align-items-center gap-2 <%= 'active' if default_tab == 'active' %>"
                   id="active-tasks-tab"
                   data-bs-toggle="pill"
                   data-bs-target="#active-tasks-pane"
@@ -134,7 +134,7 @@
           </button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2 <%= 'active' if default_tab == 'completed' %>"
+          <button class="nav-link d-inline-flex align-items-center gap-2 <%= 'active' if default_tab == 'completed' %>"
                   id="completed-tasks-tab"
                   data-bs-toggle="pill"
                   data-bs-target="#completed-tasks-pane"

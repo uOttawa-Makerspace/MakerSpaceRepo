@@ -71,7 +71,7 @@ RSpec.describe "Style ratchets" do
       "use an existing SCSS variable or CSS custom property (Bootstrap's or ours) instead of a new literal."
     ],
     "!important in stylesheets" => [
-      74, StyleRatchet.stylesheets, :importants,
+      58, StyleRatchet.stylesheets, :importants,
       "raise the selector's specificity, or set the Bootstrap variable the rule overrides, instead of !important."
     ],
     "Inline styles in view and component templates" => [

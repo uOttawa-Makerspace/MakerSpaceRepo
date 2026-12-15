@@ -11,6 +11,10 @@ $headings-font-weight: 600; // heavier than Bootstrap's 500
 // Links are not underlined by default (this covers .btn-link too); links in
 // running text are underlined in accessibility.scss.
 $link-decoration: none;
+// Accordion headers have a faint grey tint, open or closed (the dark theme sets
+// its own in section 5).
+$accordion-button-bg: rgba(0, 0, 0, 0.03);
+$accordion-button-active-bg: rgba(0, 0, 0, 0.03);
 
 $utilities: (
   "overflow": (
@@ -33,6 +37,78 @@ $grid-breakpoints: (
   xxl: 1400px,
   xxxl: 1600px,
 );
+
+// Bootstrap's configuration, loaded early for utility-variables() below;
+// bootstrap.scss loads it again, which emits nothing and keeps the changes.
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/utilities";
+
+// Makes each listed value of a Bootstrap utility read a CSS variable first and
+// fall back to Bootstrap's own value, so a theme sets the colour by setting the
+// variable instead of overriding the !important utility class.
+@function utility-variables($name, $variables) {
+  $utility: map-get($utilities, $name);
+  @if not $utility {
+    @error "Bootstrap has no `#{$name}` utility.";
+  }
+  $values: map-get($utility, values);
+  @each $key, $variable in $variables {
+    @if not map-has-key($values, $key) {
+      @error "Bootstrap's `#{$name}` utility has no `#{$key}` value.";
+    }
+    $values: map-merge(
+      $values,
+      (
+        $key: var(#{$variable}, #{map-get($values, $key)}),
+      )
+    );
+  }
+  @return map-merge(
+    $utilities,
+    (
+      $name: map-merge(
+          $utility,
+          (
+            values: $values,
+          )
+        ),
+    )
+  );
+}
+
+// .text-primary and .text-secondary use the app's text colours in both themes
+// (--primary-text, --secondary-text). The other variables are set on the dark
+// theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's own
+// colours apply.
+$utilities: utility-variables(
+  "color",
+  (
+    "primary": --primary-text,
+    "secondary": --secondary-text,
+    "success": --utility-text-success,
+    "danger": --utility-text-danger,
+    "dark": --utility-text-dark,
+    "muted": --utility-text-muted,
+  )
+);
+$utilities: utility-variables(
+  "background-color",
+  (
+    "light": --utility-bg-light,
+    "white": --utility-bg-white,
+  )
+);
+$utilities: utility-variables(
+  "border-color",
+  (
+    "primary": --utility-border-primary,
+  )
+);
+
 @import "bootstrap/scss/bootstrap";
 
 // Orange used as text: a darker shade on light pages, a lighter one on the dark theme.
@@ -101,12 +177,8 @@ $grid-breakpoints: (
       color: #{tint-color($primary-text-dark, 20%)} !important;
     }
   }
-  .border-primary {
-    border-color: var(--primary-text) !important;
-  }
-  .text-secondary {
-    color: var(--secondary-text) !important;
-  }
+  // Read by Bootstrap's .border-primary (see utility-variables() above).
+  --utility-border-primary: var(--primary-text);
   // Muted colour for items. It is declared before the .dropdown-item rules
   // below, so their hover, active and danger colours still win at equal
   // specificity; disabled items get Bootstrap's disabled colour back.
@@ -456,9 +528,16 @@ trix-toolbar .trix-button-group--file-tools {
   }
 }
 
-.accordion-button {
-  background-color: rgba(0, 0, 0, 0.03) !important;
+// An accordion header that is also a .btn (the learning module track) keeps the
+// accordion background when hovered, focused or pressed.
+.accordion-button.btn {
+  --bs-btn-hover-bg: var(--bs-accordion-btn-bg);
+  --bs-btn-active-bg: var(--bs-accordion-btn-bg);
+  &:not(.collapsed) {
+    --bs-btn-active-bg: var(--bs-accordion-active-bg);
+  }
 }
+
 .form-control,
 .form-select {
   @extend .shadow-sm;
@@ -490,16 +569,12 @@ trix-toolbar .trix-button-group--file-tools {
     display: unset;
   }
 
-  .text-dark {
-    color: var(--bs-gray-300) !important;
-  }
-  .text-muted {
-    color: var(--bs-gray-500) !important;
-  }
-  .bg-light,
-  .bg-white {
-    background-color: var(--bs-tertiary-bg) !important;
-  }
+  // Read by Bootstrap's text and background utilities (see utility-variables()
+  // in section 1).
+  --utility-text-dark: var(--bs-gray-300);
+  --utility-text-muted: var(--bs-gray-500);
+  --utility-bg-light: var(--bs-tertiary-bg);
+  --utility-bg-white: var(--bs-tertiary-bg);
 
   .card,
   .modal-content {
@@ -509,12 +584,20 @@ trix-toolbar .trix-button-group--file-tools {
     border-color: var(--bs-border-color);
   }
 
-  .accordion-button {
-    background-color: var(--bs-tertiary-bg) !important;
-    color: var(--bs-body-color) !important;
+  // Accordion headers: the raised surface when closed, the page colour and the
+  // text orange when open.
+  .accordion {
+    --bs-accordion-btn-bg: var(--bs-tertiary-bg);
+    --bs-accordion-active-bg: var(--bs-body-bg);
+    --bs-accordion-active-color: var(--primary-text);
+  }
+  // On the dark theme such a header also keeps the accordion text colour.
+  .accordion-button.btn {
+    --bs-btn-color: var(--bs-accordion-btn-color);
+    --bs-btn-hover-color: var(--bs-accordion-btn-color);
+    --bs-btn-active-color: var(--bs-accordion-btn-color);
     &:not(.collapsed) {
-      background-color: var(--bs-body-bg) !important;
-      color: var(--primary-text) !important;
+      --bs-btn-active-color: var(--bs-accordion-active-color);
     }
   }
 

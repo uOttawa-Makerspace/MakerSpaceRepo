@@ -1,5 +1,45 @@
 require "rails_helper"
 
+# Pill tab links take their weight from --bs-nav-link-font-weight (accessibility.scss). A font-weight utility on one
+# would win, being !important. Checked in every view, component and helper that builds pills (mentions nav-pills)
+# and in the partials those files render by name. The unit is one HTML start tag (with any ERB inside it), one ERB
+# tag, or one Ruby expression in a .rb file: nav-link and an fw-* class may not appear in the same unit, whatever
+# form the class list takes (string, interpolation, %w[], array, class_names). Class lists built in a variable in
+# one unit and used in another, and pills built in JavaScript, are not seen.
+module PillWeightScan
+  NAV_LINK = /(?<![\w-])nav-link(?![\w-])/
+  WEIGHT = /(?<![\w-])fw-[a-z]/
+  ERB_UNITS = /<[a-zA-Z](?:<%.*?%>|[^<>])*>|<%.*?%>/m
+  RENDERED = %r{render[\s(]+(?:partial:\s*)?["']([\w/]+)["']}
+  ROOT = Rails.root
+
+  def self.pill_files
+    sources = ROOT.glob("app/{views,components,helpers}/**/*.{erb,rb}").select { |p| p.read.include?("nav-pills") }
+    (sources + sources.flat_map { |path| rendered_partials(path) }).uniq
+  end
+
+  def self.rendered_partials(path)
+    path.read.scan(RENDERED).flatten.flat_map do |name|
+      dir = name.include?("/") ? ROOT.join("app/views", File.dirname(name)) : path.dirname
+      dir.glob("_#{File.basename(name)}.*erb")
+    end
+  end
+
+  def self.units(source, erb:) = erb ? source.scan(ERB_UNITS) : ruby_expressions(source)
+
+  # Lines joined until their brackets balance, so a call over several lines is one unit.
+  def self.ruby_expressions(source)
+    depth = 0
+    source.each_line.slice_after { |line| (depth += line.count("([{") - line.count(")]}")) <= 0 }.map(&:join)
+  end
+
+  def self.weighted(source, erb:) = units(source, erb:).select { |unit| unit.match?(NAV_LINK) && unit.match?(WEIGHT) }
+
+  def self.weighted_links(path)
+    weighted(path.read, erb: path.extname == ".erb").map { |unit| "#{path.relative_path_from(ROOT)}: #{unit.squish}" }
+  end
+end
+
 # Pins the WCAG AA contrast of the theme colours declared in the SCSS variable
 # file: 4.5:1 for normal text, 3:1 for large text (bold and at least 14pt, or at
 # least 18pt). White on the brand orange is large-text only, so the large-text
@@ -87,12 +127,21 @@ RSpec.describe "Theme colour contrast" do
       ".btn:is(.btn-primary,.btn-outline-primary):not(.btn-lg)" => { "--bs-btn-font-size" => "1.167rem" },
       ".badge:is(.bg-primary,.text-bg-primary)" => { "font-weight" => "700", "font-size" => "1.167rem" },
       ".fc .fc-button-primary" => { "font-weight" => "700", "font-size" => "1.167rem" },
+      ".nav-pills" => { "--bs-nav-link-font-weight" => "600" },
       ".nav-pills .nav-link" => { "font-size" => "1.167rem" },
-      ".nav-pills .nav-link.active" => { "font-weight" => "700!important" },
-      ".nav-pills .show>.nav-link" => { "font-weight" => "700!important" }
+      ".nav-pills .nav-link.active" => { "--bs-nav-link-font-weight" => "700" },
+      ".nav-pills .show>.nav-link" => { "--bs-nav-link-font-weight" => "700" }
     }.each do |selector, expected|
       expect(css_declarations(selector)).to include(expected), "#{selector} lacks #{expected}"
     end
+    expect(css_declarations(".nav-link")).to include("font-weight" => "var(--bs-nav-link-font-weight)")
+  end
+
+  # A font-weight utility is !important and would beat the bold active pill.
+  it "leaves the weight of pill tab links to the stylesheet" do
+    files = PillWeightScan.pill_files
+    expect(files).not_to be_empty
+    expect(files.flat_map { |path| PillWeightScan.weighted_links(path) }).to eq([])
   end
 
   it "leaves large buttons at their own size and small buttons at their own height" do
@@ -141,5 +190,31 @@ RSpec.describe "Dark theme overrides" do
   it "sets both link-primary states and keeps disabled dropdown items disabled" do
     expect(rule(".link-primary")).to match(/color: var\(--primary-text\) !important;.*&:hover,.*color: #\{tint-color/m)
     expect(rule(".dropdown-item")).to match(/&:disabled \{\n\s+color: var\(--bs-dropdown-link-disabled-color\)/)
+  end
+end
+
+RSpec.describe PillWeightScan do
+  def weighted_erb(source) = described_class.weighted(source, erb: true)
+
+  it "finds a weight utility beside nav-link in every form of class list" do
+    [
+      %(<button class="nav-link fw-semibold">),
+      %(<button class="nav-link <%= "active" if x %> fw-bold">),
+      %(<%= link_to "a", b, class: "nav-link \#{"active" if x} fw-bold" %>),
+      %(<%= link_to "a", b, class: %w[nav-link fw-bold] %>),
+      %(<%= link_to "a", b, class: ["nav-link", "fw-bold"] %>),
+      %(<%= tag.button "a", class: class_names("nav-link", "fw-bold" => x) %>),
+      %(<%= link_to "a",\n  b,\n  class: "fw-bold nav-link" %>)
+    ].each { |source| expect(weighted_erb(source)).not_to be_empty, source }
+  end
+
+  it "reads a Ruby helper call over several lines as one expression" do
+    ruby = %(def pill\n  tag.button("a",\n    class: %w[nav-link fw-bold])\nend\n)
+    expect(described_class.weighted(ruby, erb: false)).not_to be_empty
+  end
+
+  it "leaves nav-link alone in its own tag and similar class names" do
+    erb = %(<li class="fw-bold"><button class="nav-link active">a</button></li><a class="nav-link-x fw-bold">)
+    expect(weighted_erb(erb)).to eq([])
   end
 end
