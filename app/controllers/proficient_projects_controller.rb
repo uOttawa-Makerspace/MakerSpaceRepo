@@ -242,13 +242,6 @@ class ProficientProjectsController < DevelopmentProgramsController
     )
   end
 
-  def training_requirement_params
-    params.require(:training_requirements).permit(
-      :training_requirements_id,
-      :training_requirements_level
-    )
-  end
-
   def order_item_params
     params.require(:order_item).permit(
       :user_comments,
