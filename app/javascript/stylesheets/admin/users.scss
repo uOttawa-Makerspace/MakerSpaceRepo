@@ -89,13 +89,13 @@ section#user-show-admin {
     }
 
     div.status-online {
-      background-color: rgba(25, 135, 84, 0.15);
-      color: var(--mr-color-success);
+      background-color: var(--mr-color-success-surface);
+      color: var(--mr-color-success-text);
     }
 
     div.status-offline {
-      background-color: rgba(220, 53, 69, 0.15);
-      color: var(--mr-color-danger);
+      background-color: var(--mr-color-danger-surface);
+      color: var(--mr-color-danger-text);
     }
   }
 

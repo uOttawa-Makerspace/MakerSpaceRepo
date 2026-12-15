@@ -40,14 +40,14 @@ RSpec.describe "Theme colours of Bootstrap utilities", type: :system, skip_bulle
     page.evaluate_script("getComputedStyle(document.getElementById(#{id.to_json}))[#{property.to_json}]")
   end
 
-  it "uses Bootstrap's colours and the app's text orange on the light theme" do
+  it "uses Bootstrap's colours and the app's text orange, red and green on the light theme" do
     show_sample("light")
     expect(style_of("muted", "color")).to eq("rgba(33, 37, 41, 0.75)")
     expect(style_of("dark", "color")).to eq("rgb(33, 37, 41)")
     expect(style_of("secondary", "color")).to eq("rgb(112, 112, 112)")
     expect(style_of("primary", "color")).to eq("rgb(196, 60, 31)")
-    expect(style_of("success", "color")).to eq("rgb(25, 135, 84)")
-    expect(style_of("danger", "color")).to eq("rgb(220, 53, 69)")
+    expect(style_of("success", "color")).to eq("rgb(20, 108, 67)")
+    expect(style_of("danger", "color")).to eq("rgb(175, 0, 0)")
     expect(style_of("light", "backgroundColor")).to eq("rgb(248, 249, 250)")
     expect(style_of("white", "backgroundColor")).to eq("rgb(255, 255, 255)")
     expect(style_of("border", "borderTopColor")).to eq("rgb(226, 72, 41)")
@@ -71,6 +71,6 @@ RSpec.describe "Theme colours of Bootstrap utilities", type: :system, skip_bulle
   it "darkens success text on a pale green tint, and only that element" do
     show_sample("light")
     expect(style_of("tint", "color")).to eq("rgb(10, 54, 34)")
-    expect(style_of("nested", "color")).to eq("rgb(25, 135, 84)")
+    expect(style_of("nested", "color")).to eq("rgb(20, 108, 67)")
   end
 end

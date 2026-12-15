@@ -6,8 +6,8 @@
 // against the background it is drawn on (WCAG 2.2 SC 1.4.11, 2.4.7, 2.4.11).
 // (--mr-color-focus, with its dark value in tokens/_themes.scss, and
 // --mr-color-text-inverse)
-//   light page (#fff)            #0a58ca  6.5:1
-//   dark page (#212529)          #6ea8fe  6.6:1
+//   light page (#fff)            #0a58ca  6.4:1
+//   dark page (#212529)          #6ea8fe  6.4:1
 //   navbar (#e24829) and footer  #fff     4.0:1 (large text) and 21:1
 :root {
   --focus-ring-color: var(--mr-color-focus);
@@ -49,16 +49,17 @@ main[tabindex="-1"]:focus {
 }
 
 // Text colours with enough contrast (WCAG 1.4.3, 4.5:1 for normal text).
-// Bootstrap's success and danger text colours (#198754, #dc3545) pass on white
-// but not on the dark page, so the dark theme uses Bootstrap's own lighter text
-// shades (#75b798 6.6:1 and #ea868f 6.1:1 on #212529). Success text on a pale
-// green tint uses the dark emphasis shade in both themes. .text-success and
-// .text-danger read these variables (utility-variables() in tokens/_utilities.scss).
+// .text-danger reads --mr-color-danger-text and .text-success reads the feed set
+// here (utility-variables() in tokens/_utilities.scss); both text tokens pass on
+// white and on the dark page. Success text on its own pale green tint uses
+// Bootstrap's emphasis shade instead.
 //
-// The success variable is not inherited, so it colours the matching element
-// only, as a colour declaration would: success text nested inside a tinted
-// element keeps its own colour.
-[data-bs-theme="dark"] .text-success,
+// The success feed is not inherited, so it colours the matching element only, as
+// a colour declaration would: success text nested inside a tinted element keeps
+// its own colour.
+.text-success {
+  --mr-color-utility-success-text: var(--mr-color-success-text);
+}
 .text-success:is(.bg-success-subtle, .bg-opacity-10) {
   --mr-color-utility-success-text: var(--bs-success-text-emphasis);
 }

@@ -38,14 +38,14 @@ tr.file-item {
 span.delete-file-item,
 span.file-remove {
   font-size: 0.7rem;
-  color: var(--mr-color-remove-text);
+  color: var(--mr-color-danger-text);
   cursor: pointer;
   float: right;
 }
 
 span.video-remove {
   font-size: 0.7rem;
-  color: var(--mr-color-remove-text);
+  color: var(--mr-color-danger-text);
   cursor: pointer;
   float: right;
 }
