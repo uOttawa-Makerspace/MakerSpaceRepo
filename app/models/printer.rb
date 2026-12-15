@@ -35,6 +35,12 @@ class Printer < ApplicationRecord
                   .order("printer_sessions.printer_id", created_at: :desc).index_by(&:printer_id)
   end
 
+  # The user of the latest session of each of the printers, keyed by printer id (a printer that
+  # never had a session, or whose latest session has no user, is absent).
+  def self.last_users(printers)
+    last_sessions(printers).transform_values(&:user).compact
+  end
+
   # The latest session of each of the printer types, keyed by type id (a type whose printers never
   # had one is absent), with its printer and user loaded; one query however many types.
   def self.last_sessions_by_type(printer_types)

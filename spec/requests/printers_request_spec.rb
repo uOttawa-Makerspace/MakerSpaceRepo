@@ -216,12 +216,12 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
         expect(rows[2][4]).to include("(1) Other")
       end
 
-      it "gives the Notify failed button the user of an in-use session only" do
+      it "gives the Notify failed button the user of the printer's last session, in use or not" do
         get staff_printers_updates_printers_path
         buttons = Nokogiri::HTML(response.body).css("table.table-0 tbody tr").map do |tr|
           tr.at_css("button.print-failed-button")&.then { |b| [b["data-username"], b["data-printer-number"]] }
         end
-        expect(buttons).to eq([[alice.username, printers[0].id.to_s], nil, ["", printers[2].id.to_s]])
+        expect(buttons).to eq([[alice.username, printers[0].id.to_s], nil, [bob.username, printers[2].id.to_s]])
       end
 
       it "reads printers, sessions and issues in a number of queries that does not grow with the printers" do
@@ -260,6 +260,18 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
       get last_user_assigned_to_printer_printers_path
       expect(response).to have_http_status(:ok)
       expect(json).to eq({})
+    end
+
+    it "gives the user of the latest session by creation time, the user the Notify failed button gets" do
+      earlier = create(:user, :regular_user)
+      later = create(:user, :regular_user)
+      PrinterSession.create!(printer: um2p, user: later, in_use: false, created_at: 1.hour.ago)
+      PrinterSession.create!(printer: um2p, user: earlier, in_use: false, created_at: 1.day.ago)
+      get last_user_assigned_to_printer_printers_path
+      expect(json).to eq(um2p.id.to_s => { "id" => later.id, "username" => later.username, "name" => later.name })
+      get staff_printers_updates_printers_path
+      button = Nokogiri::HTML(response.body).at_css("button.print-failed-button[data-printer-number='#{um2p.id}']")
+      expect(button["data-username"]).to eq(later.username)
     end
 
     it "maps printer ids to the last session user when every printer has one" do

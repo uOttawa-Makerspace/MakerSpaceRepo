@@ -175,13 +175,7 @@ class PrintersController < StaffAreaController
   end
 
   def last_user_assigned_to_printer
-    printer_users = {}
-    Printer.includes(printer_sessions: :user).find_each do |printer|
-      user = printer.printer_sessions.last&.user
-      printer_users[printer.id] = user.slice(:id, :username, :name) if user
-    end
-
-    render json: printer_users
+    render json: Printer.last_users(Printer.all).transform_values { |user| user.slice(:id, :username, :name) }
   end
 
   private
