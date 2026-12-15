@@ -13,7 +13,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     page.evaluate_script(<<~JS)
       (function () {
         var r = document.querySelector(#{selector.to_json}).getBoundingClientRect();
-        return { left: r.left, right: r.right };
+        return { left: r.left, right: r.right, width: r.width };
       })()
     JS
   end
@@ -40,9 +40,19 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     expect(rect_of(".help-side-panel")["left"]).to be >= content["right"]
   end
 
-  it "shows the contact note below the grid columns on getting started pages" do
+  it "spans the full grid width with readable text on getting started pages" do
     visit getting_started_cr_path
     expect(page).to have_css("main.help-grid > div.contact")
-    expect(style_of("main.help-grid > div.contact", "fontSize")).to eq("11.2px")
+    expect(rect_of("main.help-grid > div.contact")["width"]).to be >= rect_of("main.help-grid > section#help")["width"]
+    expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(85, 85, 85)")
+  end
+
+  it "keeps the contact note dark on the white card in the dark theme" do
+    visit "/robots.txt"
+    page.driver.browser.manage.add_cookie(name: "theme", value: "dark", path: "/")
+    visit getting_started_cr_path
+    expect(page).to have_css("html[data-bs-theme='dark']")
+    expect(style_of("main.help-grid > div.contact", "color")).not_to eq(style_of("body", "color"))
+    expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(85, 85, 85)")
   end
 end

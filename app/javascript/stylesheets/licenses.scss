@@ -4,6 +4,7 @@
   margin-right: auto;
 
   background-color: #fff;
+  color: #555;
   padding-bottom: 1rem;
 
   /* Add Grid for layout */
@@ -12,9 +13,8 @@
   gap: 3%;
 
   div.contact {
-    float: left;
+    grid-column: 1 / -1;
     padding-top: 2rem;
-    margin-left: 3%;
     font-size: 0.7rem;
 
     a {
@@ -79,7 +79,6 @@ section#help {
 
   background-color: #fff;
   /*padding: 2rem 0;*/
-  color: #555;
 
   div.title {
     color: #366;
