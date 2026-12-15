@@ -110,14 +110,14 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
         expect { post admin_skills_path, params: { skill: { name: "  " } } }.not_to change(Skill, :count)
 
         expect(response).to redirect_to(admin_skills_path)
-        expect(flash[:alert]).to eq("Input is invalid")
+        expect(flash[:alert]).to eq("The skill type was not created. Name This field is required.")
         expect(flash[:notice]).to be_nil
       end
 
       it "refuses a blank name in French" do
         post admin_skills_path(fr), params: { skill: { name: "" } }
 
-        expect(flash[:alert]).to eq("Les données saisies ne sont pas valides")
+        expect(flash[:alert]).to start_with("Le type de compétence n'a pas été ajouté. ")
       end
 
       it "refuses a request without the skill fields and adds nothing" do
@@ -192,7 +192,7 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
 
         expect(skill.reload.name).to eq("machining")
         expect(response).to redirect_to(admin_skills_path)
-        expect(flash[:alert]).to eq("Input is invalid")
+        expect(flash[:alert]).to eq("The skill type was not renamed. Name This field is required.")
         expect(flash[:notice]).to be_nil
       end
 
@@ -200,7 +200,7 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
         patch admin_skill_path(skill, fr), params: { skill: { name: "" } }
 
         expect(skill.reload.name).to eq("machining")
-        expect(flash[:alert]).to eq("Les données saisies ne sont pas valides")
+        expect(flash[:alert]).to start_with("Le type de compétence n'a pas été renommé. ")
       end
 
       it "refuses a request without the skill fields and keeps the old name" do

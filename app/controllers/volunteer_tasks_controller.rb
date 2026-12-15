@@ -138,7 +138,7 @@ class VolunteerTasksController < SessionsController
     if volunteer_task.destroy
       flash[:notice] = I18n.t("volunteer_area.flash.task_deleted")
     else
-      flash[:alert] = volunteer_task.errors.full_messages.to_sentence.presence || I18n.t("volunteer_area.flash.task_not_deleted")
+      flash[:alert] = validation_message(volunteer_task, "volunteer_area.flash.task_not_deleted")
     end
     redirect_to volunteer_tasks_path
   end

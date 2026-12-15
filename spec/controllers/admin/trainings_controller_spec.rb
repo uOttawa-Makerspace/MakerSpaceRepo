@@ -71,7 +71,7 @@ RSpec.describe Admin::TrainingsController, type: :controller do
         expect do
           post :create, params: { training: training_params }
         end.to change(Training, :count).by(0)
-        expect(flash[:alert]).to eq("Input is invalid")
+        expect(flash[:alert]).to eq("The training was not created. Name en has already been taken")
         expect(response).to have_http_status(422)
       end
     end
@@ -90,7 +90,7 @@ RSpec.describe Admin::TrainingsController, type: :controller do
               }
         expect(response).to have_http_status(422)
         expect(Training.find(@training.id).name_en).to eq(@training.name_en)
-        expect(flash[:alert]).to eq("Input is invalid")
+        expect(flash[:alert]).to eq("The training was not updated. Name en has already been taken")
       end
 
       it "should update the training" do

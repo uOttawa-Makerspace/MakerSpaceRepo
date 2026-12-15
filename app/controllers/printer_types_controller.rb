@@ -33,7 +33,7 @@ class PrinterTypesController < StaffAreaController
     if @printer_type.update(printer_type_params)
       flash[:notice] = "Successfully updated printer model"
     else
-      flash[:alert] = "Failed to update printer model"
+      flash[:alert] = validation_message(@printer_type, "errors.printers.model_not_updated")
     end
     redirect_to printer_types_path
   end

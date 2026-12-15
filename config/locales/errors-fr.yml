@@ -74,6 +74,7 @@ fr:
         text: "Une erreur inattendue a interrompu cette page. Veuillez réessayer. Si le problème persiste, communiquez avec le personnel du makerspace en indiquant la référence ci-dessous."
     faqs:
       not_created: "L'entrée de la FAQ n'a pas été créée."
+      not_updated: "L'entrée de la FAQ n'a pas été modifiée."
     admin:
       still_in_use: "D'autres éléments l'utilisent encore, il a donc été laissé tel quel."
       record_missing: "Un élément auquel il fait référence n'existe plus. Rechargez la page et réessayez."
@@ -102,7 +103,16 @@ fr:
         not_updated: "La séance de formation n'a pas été modifiée."
         not_deleted: "La séance de formation n'a pas été supprimée."
       trainings:
+        not_created: "La formation n'a pas été créée."
+        not_updated: "La formation n'a pas été modifiée."
         not_deleted: "La formation n'a pas été supprimée."
+      skills:
+        not_created: "Le type de compétence n'a pas été ajouté."
+        not_updated: "Le type de compétence n'a pas été renommé."
+      drop_off_locations:
+        not_created: "Le lieu de dépôt n'a pas été ajouté."
+        not_updated: "Le lieu de dépôt n'a pas été renommé."
+        not_deleted: "Le lieu de dépôt n'a pas été supprimé."
       certifications:
         not_updated: "La certification n'a pas été modifiée."
         not_deleted: "La certification n'a pas été supprimée."
@@ -284,6 +294,8 @@ fr:
       issue_not_deleted: "Le problème d'imprimante n'a pas été supprimé."
       issue_delete_admin_only: "Seuls les administrateurs peuvent supprimer les problèmes d'imprimante."
       printer_not_removed: "L'imprimante n'a pas été supprimée."
+      printer_not_updated: "L'imprimante n'a pas été modifiée."
+      model_not_updated: "Le modèle d'imprimante n'a pas été modifié."
       notification_not_sent: "Le problème d'imprimante a été créé, mais le courriel de notification à l'équipe d'entretien n'a pas pu être mis en file d'attente, il n'a donc pas été envoyé."
     help:
       not_received: "Votre demande n'a pas été soumise."

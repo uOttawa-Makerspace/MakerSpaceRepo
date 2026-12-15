@@ -443,7 +443,7 @@ en:
       task_created: "You've successfully created a new Volunteer Task"
       task_updated: "Volunteer task updated"
       task_deleted: "Volunteer Task Deleted"
-      task_not_deleted: "Something went wrong"
+      task_not_deleted: "The volunteer task was not deleted."
       join_added: "An user was successfully joined to this volunteer task."
       join_full: "This task is already full"
       join_remove_refused: "You are not authorized to remove this user from the task."

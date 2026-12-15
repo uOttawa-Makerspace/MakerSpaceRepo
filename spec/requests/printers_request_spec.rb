@@ -159,10 +159,10 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
       expect(um2p.reload.number).to eq("42")
     end
 
-    it "alerts when validation fails (blank number, admin)" do
+    it "says why the update failed (blank number, admin)" do
       sign_in_as(:admin)
       patch printer_path(um2p), params: { printer: { number: "" } }
-      expect(flash[:alert]).to eq("Failed to update printer")
+      expect(flash[:alert]).to eq("The printer was not updated. Number This field is required.")
       expect(um2p.reload.number).to eq("01")
     end
 

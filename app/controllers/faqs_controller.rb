@@ -37,7 +37,7 @@ class FaqsController < SessionsController
       flash[:notice] = "Done"
       redirect_to faqs_path
     else
-      flash[:alert] = "Failed to update entry"
+      flash[:alert] = validation_message(@faq, "errors.faqs.not_updated")
       render :edit, status: :unprocessable_content
     end
   end
