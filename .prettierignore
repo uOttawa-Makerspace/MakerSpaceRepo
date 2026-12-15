@@ -6,3 +6,5 @@ public
 tmp
 # Written by eslint --prune-suppressions; formatting it would make the pruning check see a change
 eslint-suppressions.json
+# Written by stylelint --suppress; formatting it would make the pruning check see a change
+stylelint-suppressions.json

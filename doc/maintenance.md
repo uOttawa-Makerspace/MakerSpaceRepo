@@ -140,6 +140,21 @@ Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs f
 
 `scripts/security_audit.sh` runs the same security checks as CI (Brakeman, bundle-audit, ruby-audit) and lists outdated gems; run it inside the devcontainer before opening a pull request.
 
+### Stylesheet lint
+
+`yarn lint:css` runs stylelint over the stylesheets in `app/javascript` and `app/components` (`.scss` and `.css`, read with the `postcss-scss` parser, with the `stylelint-scss` plugin for the Sass-aware rules). The `js` CI job runs it after `yarn lint:js`. The rules are in `stylelint.config.mjs`, written out there rather than taken from a shared config. They catch mistakes only: unknown properties, values, functions, units and at-rules, invalid hex colours, duplicate properties, selectors, variables and mixins, shorthands that override earlier longhands, deprecated properties and keywords, selectors that lose to an earlier, more specific one. They do not enforce style or ordering, and they do not count hex colours or `!important`; `spec/config/style_ratchet_spec.rb` does that.
+
+Cases that existed when a rule was turned on are recorded, as a count per file and rule, in `stylelint-suppressions.json` (stylelint's suppressions feature, which it marks experimental and announces with a warning on every run). A file may keep up to its recorded count; one more case of that rule in that file and every case of it there is reported, so new cases fail. Fixing a recorded case changes how pages look, so each fix needs before and after screenshots. Do not use `stylelint --fix` on recorded cases for the same reason.
+
+When a recorded case is fixed, stylelint itself still passes and leaves the file as it is (ESLint, by contrast, fails on suppressions that no longer occur). The CI step runs `yarn lint:css:prune` after `yarn lint:css` passes and fails when `stylelint-suppressions.json` changes. So a fix commits the lowered counts:
+
+1. Fix the case and run `yarn lint:css`; it must pass.
+2. Run `yarn lint:css:prune` and commit the rewritten `stylelint-suppressions.json` with the fix.
+
+`yarn lint:css:prune` is `stylelint --suppress`: it records every problem it finds. Once `yarn lint:css` passes, that only lowers counts. Run while `yarn lint:css` fails, it would record the new cases as well, so never use it to make a failing lint pass. The file is in `.prettierignore` because stylelint writes it.
+
+`no-invalid-position-at-import-rule` stays off until the stylesheets move from Sass `@import` to `@use`; the config says why.
+
 ### JavaScript coverage
 
 `yarn test:js:coverage` runs the Vitest unit tests under `spec/javascript` with Istanbul coverage of `app/javascript` and fails when lines, branches, functions or statements fall below the thresholds in `vitest.config.ts`. The `js` CI job runs it. The report (text summary, JSON summary, HTML) is written to `coverage/js`, which is git-ignored. Code reached only by the browser system specs is not counted. A change that raises coverage raises the thresholds to the new floor in the same commit.
