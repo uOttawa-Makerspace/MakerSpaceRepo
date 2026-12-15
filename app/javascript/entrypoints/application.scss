@@ -75,14 +75,15 @@ $grid-breakpoints: (
   );
 }
 
-// .text-primary is the text orange in both themes (--primary-text). The other
-// variables are set on the dark theme only, in sections 1 and 5 and in
-// accessibility.scss; on the light theme Bootstrap's own colours apply.
+// .text-primary and .text-secondary use the app's text colours in both themes
+// (--primary-text, --secondary-text). The other variables are set on the dark
+// theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's own
+// colours apply.
 $utilities: utility-variables(
   "color",
   (
     "primary": --primary-text,
-    "secondary": --utility-text-secondary,
+    "secondary": --secondary-text,
     "success": --utility-text-success,
     "danger": --utility-text-danger,
     "dark": --utility-text-dark,
@@ -173,8 +174,6 @@ $utilities: utility-variables(
   }
   // Read by .border-primary (see the utility variables above).
   --utility-border-primary: var(--primary-text);
-  // Read by .text-secondary (see the utility variables above).
-  --utility-text-secondary: var(--secondary-text);
   // Muted colour for items. It is declared before the .dropdown-item rules
   // below, so their hover, active and danger colours still win at equal
   // specificity; disabled items get Bootstrap's disabled colour back.
