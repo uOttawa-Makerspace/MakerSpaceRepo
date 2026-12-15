@@ -154,7 +154,7 @@ fr:
         email_address: "Adresse courriel"
         username: "Nom d'utilisateur"
         password: "Mot de passe"
-        password_hint: "Votre mot de passe doit comporter 10 caractères, 5 caractères uniques, et ne pas être un mot de passe couramment utilisé."
+        password_hint: "Utilisez de 10 à 256 caractères, dont au moins 5 différents. N'utilisez pas un mot de passe courant, votre nom d'utilisateur, un mot de votre adresse courriel ni « makerepo »."
         password_confirmation: "Confirmation de mot de passe"
         gender: "Genre"
         male: "Homme"
@@ -248,8 +248,6 @@ fr:
               taken: "Ce nom d'utilisateur est déjà utilisé."
               invalid: "Votre nom d'utilisateur peut seulement contenir des caractères alphanumériques."
               too_long: "Votre nom doit comporter moins de %{count} caractères."
-            password:
-              invalid: "Votre mot de passe doit comporter 10 caractères, 5 caractères uniques, et ne pas être un mot de passe couramment utilisé."
             password_confirmation:
               confirmation: "Les mots de passe ne correspondent pas."
             email:

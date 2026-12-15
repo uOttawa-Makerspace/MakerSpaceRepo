@@ -82,7 +82,7 @@ RSpec.describe "Sign-up password storage",
 
     expect { post users_path, params: { user: attrs } }.not_to change(User.unscoped, :count)
     expect(flash[:alert]).to eq("Captcha error, try again.")
-    expect(response.body).to include("Username is reserved")
+    expect(Nokogiri::HTML(response.body).at_css("#user_username_error").text).to eq("is reserved")
   end
 
   it "reports a password confirmation that does not match, and creates nothing" do

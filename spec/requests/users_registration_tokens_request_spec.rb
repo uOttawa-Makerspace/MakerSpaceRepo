@@ -87,7 +87,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
         post users_path, params: { user: registration_params(username: "Admin") }
       }.not_to change(User, :count)
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Username is reserved")
+      expect(Nokogiri::HTML(response.body).at_css("#user_username_error").text).to eq("is reserved")
       expect(deliveries).to be_empty
     end
 

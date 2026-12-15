@@ -124,7 +124,7 @@ en:
         email_address: "Email Address"
         username: "Username"
         password: "Password"
-        password_hint: "Your password must be 10 characters, use 5 unique characters, and not be a commonly used password."
+        password_hint: "Use 10 to 256 characters, with at least 5 different characters. Do not use a common password, your username, a word from your email address, or “makerepo”."
         password_confirmation: "Password Confirmation"
         gender: "Gender"
         male: "Male"
@@ -218,8 +218,6 @@ en:
               taken: "This username is already in use."
               invalid: "Your username may only contain alphanumeric characters."
               too_long: "Your name must be less than %{count} characters."
-            password:
-              invalid: "Your password must contain 10 characters, 5 unique characters, and not be a commonly used password."
             password_confirmation:
               confirmation: "Passwords do not match."
             email:
