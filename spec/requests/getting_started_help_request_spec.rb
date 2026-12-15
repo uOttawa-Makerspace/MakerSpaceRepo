@@ -37,6 +37,24 @@ RSpec.describe "Getting started help pages", type: :request do
         expect(help_doc(getting_started_cr_path, locale).css("section#help img").map { |i| i["alt"] }).to all(be_present).and(have_attributes(size: 2))
       end
 
+      it "gives every screenshot its pixel size, so the steps do not jump, and a smaller copy for phones" do
+        sizes = {getting_started_sua_path => [[1000, 559], [1000, 566]],
+                 getting_started_cr_path => [[1000, 559], [1000, 865]]}
+        sizes.each do |path, expected|
+          images = help_doc(path, locale).css("section#help img")
+          expect(images.map { |i| [i["width"].to_i, i["height"].to_i] }).to eq(expected)
+          expect(images.map { |i| i["srcset"] }).to all(match(/-720w[^ ]*\.jpg 720w, .+-1000w[^ ]*\.jpg 1000w\z/))
+          expect(images.map { |i| i["sizes"] }).to all(be_present)
+        end
+      end
+
+      it "describes the site for search results in the page head, in the page's language" do
+        [getting_started_sua_path, getting_started_cr_path].each do |path|
+          descriptions = help_doc(path, locale).css('head meta[name="description"]').map { |m| m["content"] }
+          expect(descriptions).to eq([I18n.t("common.meta_description", locale: locale)])
+        end
+      end
+
       it "lists the account steps as an ordered list of 4 steps, screenshots inside their step" do
         doc = help_doc(getting_started_sua_path, locale)
         expect(doc.css("section#help dl")).to be_empty

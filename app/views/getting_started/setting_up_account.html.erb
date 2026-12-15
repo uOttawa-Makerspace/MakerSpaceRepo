@@ -6,11 +6,11 @@
       <%= t('getting_started.setting_up_account.sign_up_html',
         new_user_link: link_to('makerepo.com/new', new_user_path),
         home_link: link_to(t('getting_started.setting_up_account.home_link'), root_path)) %>
-      <%= vite_image_tag 'images/signup.jpg', alt: t('common.names.signup_home_screenshot') %>
+      <%= render 'getting_started/screenshot', name: 'signup', alt: t('common.names.signup_home_screenshot'), width: 1000, height: 559 %>
     </li>
     <li>
       <%= t('getting_started.setting_up_account.username_html') %>
-      <%= vite_image_tag 'images/signup2.jpg', alt: t('common.names.signup_form_screenshot') %>
+      <%= render 'getting_started/screenshot', name: 'signup2', alt: t('common.names.signup_form_screenshot'), width: 1000, height: 566 %>
     </li>
     <li><%= t('getting_started.setting_up_account.email_html') %></li>
     <li><%= t('getting_started.setting_up_account.password_html') %></li>

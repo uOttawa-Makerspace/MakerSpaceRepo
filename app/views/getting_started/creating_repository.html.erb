@@ -4,11 +4,11 @@
   <ol class="steps">
     <li>
       <%= t('getting_started.creating_repository.create_button_html') %>
-      <%= vite_image_tag 'images/create.jpg', alt: t('common.names.create_button_screenshot') %>
+      <%= render 'getting_started/screenshot', name: 'create', alt: t('common.names.create_button_screenshot'), width: 1000, height: 559 %>
     </li>
     <li>
       <%= t('getting_started.creating_repository.repository_name_html') %>
-      <%= vite_image_tag 'images/newrepo.jpg', alt: t('common.names.new_repository_screenshot') %>
+      <%= render 'getting_started/screenshot', name: 'newrepo', alt: t('common.names.new_repository_screenshot'), width: 1000, height: 865 %>
     </li>
     <li><%= t('getting_started.creating_repository.description') %></li>
     <li><%= t('getting_started.creating_repository.files') %></li>

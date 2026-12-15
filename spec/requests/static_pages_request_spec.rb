@@ -156,6 +156,15 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
         expect(response.body).to include("https://makerstore.ca/collections/3d-printing")
       end
 
+      it "shows each collection's title once to screen readers: the card image beside it is decorative" do
+        stub_shopify(status: 200, body: shopify_body([node]))
+        get root_path
+        card = Nokogiri::HTML(response.body).css("#storeCarousel a.card").find { |a| a["href"] == "https://makerstore.ca/collections/3d-printing" }
+        expect(card.at_css(".card-title").text).to eq("3D Printing")
+        expect(card.at_css("img")["src"]).to eq("https://cdn.example.test/a.png")
+        expect(card.at_css("img")["alt"]).to eq("")
+      end
+
       it "keeps a link whose collection has no image (image nil)" do
         stub_shopify(status: 200, body: shopify_body([node.merge("image" => nil)]))
         get root_path
@@ -327,6 +336,61 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
         expect(card.text).to include(repo.owner.username)
         expect(card.at_css("img")["src"]).to include("active_storage")
       end
+    end
+
+    it "shows the explore cards' images as decorative beside their titles" do
+      with_photo = create(:repository, title: "Photo Gizmo")
+      without_photo = create(:repository, title: "Plain Gizmo")
+      without_photo.photos.destroy_all
+      get root_path
+      cards = Nokogiri::HTML(response.body).css("#exploreCarousel a.card")
+      [with_photo, without_photo].each do |repo|
+        card = cards.find { |node| node.at_css(".card-title").text == repo.title }
+        expect(card.at_css("img")["alt"]).to eq("")
+      end
+    end
+
+    it "gives the explore placeholder image its pixel size and shows the whole square logo" do
+      create(:repository, title: "Plain Gizmo").photos.destroy_all
+      get root_path
+      cards = Nokogiri::HTML(response.body).css("#exploreCarousel a.card")
+      placeholder = cards.find { |node| node.at_css(".card-title").text == "Plain Gizmo" }.at_css("img")
+      expect(placeholder["src"]).to include("C_square")
+      expect([placeholder["width"], placeholder["height"]]).to eq(%w[273 273])
+      expect(placeholder["class"].split).to include("object-fit-contain")
+    end
+
+    it "gives the Makerstore placeholder card its pixel size and shows the whole square logo" do
+      get root_path
+      card = Nokogiri::HTML(response.body).css("#storeCarousel a.card").find { |a| a["href"] == "https://makerstore.ca" }
+      image = card.at_css("img")
+      expect(image["src"]).to include("C_square")
+      expect([image["width"], image["height"]]).to eq(%w[273 273])
+      expect(image["class"].split).to include("object-fit-contain")
+    end
+
+    it "gives the welcome photo its pixel size and a smaller copy for small screens" do
+      get root_path
+      image = Nokogiri::HTML(response.body).at_css("#home-hours img")
+      expect(image["alt"]).to eq("SITE")
+      expect(image["src"]).to match(%r{/site-(?!800w)[^/]+\.jpg\z})
+      expect([image["width"], image["height"]]).to eq(%w[2000 1333])
+      expect(image["srcset"]).to match(/site-800w[^ ]*\.jpg 800w, .+site[^ ]*\.jpg 2000w\z/)
+      expect(image["sizes"]).to be_present
+    end
+
+    it "describes the site for search results in the page head" do
+      get root_path
+      descriptions = Nokogiri::HTML(response.body).css('head meta[name="description"]').map { |m| m["content"] }
+      expect(descriptions).to eq(["MakerRepo is the uOttawa Makerspace's platform. " \
+                                  "Share and download projects for 3D printers, CNCs, Arduino and much more!"])
+    end
+
+    it "describes the site in French when the page is in French" do
+      get root_path, params: { locale: "fr" }
+      descriptions = Nokogiri::HTML(response.body).css('head meta[name="description"]').map { |m| m["content"] }
+      expect(descriptions).to eq([I18n.t("common.meta_description", locale: :fr)])
+      expect(descriptions.first).to start_with("MakerRepo est la plateforme")
     end
 
     it "lists contact infos flagged show_hours (name order)" do
