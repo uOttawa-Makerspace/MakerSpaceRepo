@@ -185,6 +185,9 @@ a {
 .dropdown-item {
   font-weight: 700;
   color: $secondary;
+  // Equal to Bootstrap's rule on the light theme only. On the dark theme it
+  // keeps white text on the light orange; Bootstrap's rule would show the
+  // dark theme's muted item colour (set above) on the dark orange.
   &:active {
     color: #fff;
     background-color: $primary;
