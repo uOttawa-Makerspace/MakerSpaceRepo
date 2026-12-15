@@ -262,6 +262,12 @@ $dropdown-connection-size: 1rem;
   left: 10%;
 }
 
+// The pointer above sits 1rem over the top of the menu, where an in-page button's
+// menu (2px below its button) would cover the button's label: such menus go without it.
+.dropdown-menu.without-pointer:before {
+  content: none;
+}
+
 .dropdown-menu {
   border-top-color: var(--bs-dropdown-bg);
   border-radius: 4px;

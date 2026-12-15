@@ -13,6 +13,30 @@ RSpec.describe "Linking a card from the staff dashboard", type: :system do
 
   before { LabSession.sign_in(member, space) }
 
+  # The highest point of the open menu, counting a pointer drawn above it, against the bottom of its button.
+  def open_menu_top_and_button_bottom(button_id)
+    page.evaluate_script(<<~JS, button_id)
+      (() => {
+        const button = document.getElementById(arguments[0]);
+        const menu = document.querySelector(`[aria-labelledby="${arguments[0]}"]`);
+        const pointer = getComputedStyle(menu, "::before");
+        const menuTop = menu.getBoundingClientRect().top;
+        const top = pointer.content === "none" || pointer.display === "none" ? menuTop : menuTop + parseFloat(pointer.top);
+        return [top, button.getBoundingClientRect().bottom];
+      })()
+    JS
+  end
+
+  it "opens the menu below its button without covering it" do
+    log_in_as(staff, to: staff_dashboard_index_path(locale: "en"))
+    button_id = "unlinked_card_menu_#{member.id}"
+    find("##{button_id}").click
+    expect(page).to have_css("[aria-labelledby='#{button_id}'].show[data-popper-placement='bottom-start']")
+
+    menu_top, button_bottom = open_menu_top_and_button_bottom(button_id)
+    expect(menu_top).to be >= button_bottom
+  end
+
   it "links the chosen card to the user and drops the menu from their row" do
     log_in_as(staff, to: staff_dashboard_index_path(locale: "en"))
     row = "#signed-in-table tr[data-user-id='#{member.id}']"
