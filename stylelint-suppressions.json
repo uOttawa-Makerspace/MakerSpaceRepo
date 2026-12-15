@@ -28,11 +28,6 @@
       "count": 1
     }
   },
-  "app/javascript/stylesheets/admin.scss": {
-    "declaration-block-no-shorthand-property-overrides": {
-      "count": 3
-    }
-  },
   "app/javascript/stylesheets/development_programs.scss": {
     "scss/declaration-property-value-no-unknown": {
       "count": 1
@@ -71,24 +66,9 @@
       "count": 1
     }
   },
-  "app/javascript/stylesheets/staff.scss": {
-    "declaration-block-no-shorthand-property-overrides": {
-      "count": 3
-    }
-  },
-  "app/javascript/stylesheets/videos.scss": {
-    "declaration-block-no-shorthand-property-overrides": {
-      "count": 1
-    }
-  },
   "app/javascript/stylesheets/admin/users.scss": {
     "no-descending-specificity": {
       "count": 2
-    }
-  },
-  "app/javascript/stylesheets/staff/training_session.scss": {
-    "declaration-block-no-shorthand-property-overrides": {
-      "count": 1
     }
   }
 }
