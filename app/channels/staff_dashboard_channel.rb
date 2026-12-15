@@ -69,7 +69,7 @@ class StaffDashboardChannel < ApplicationCable::Channel
       space: space,
       signed_in_users:
         space.with_signed_in_row_data(
-          User.strict_loading.where(id: LabSession.active.where(space: space.id).select(:user_id))
+          User.strict_loading.includes(:rfid).where(id: LabSession.active.where(space: space.id).select(:user_id))
         ),
       signed_out_users: space.recently_signed_out_users_with_history
     }

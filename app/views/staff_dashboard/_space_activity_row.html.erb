@@ -18,6 +18,11 @@
                 <% end %>
             </p>
         <% end %>
+        <% unless local_assigns[:signed_out] || user.rfid %>
+            <div class="mt-1">
+                <%= render UnlinkedCardMenuComponent.new(user: user, cards: unlinked_cards, menu_id: "unlinked_card_menu_#{user.id}", small: true) %>
+            </div>
+        <% end %>
     </td>
     <td class="align-middle"><%= user.email %></td>
     <% unless local_assigns[:signed_out] %>

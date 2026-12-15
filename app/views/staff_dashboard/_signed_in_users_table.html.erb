@@ -31,7 +31,8 @@
     </thead>
 
     <tbody id="table-js-signed-in">
-        <%= render partial: 'staff_dashboard/space_activity_row', collection: signed_in_users, locals: {space: space} %>
+        <%= render partial: 'staff_dashboard/space_activity_row', collection: signed_in_users,
+                   locals: { space: space, unlinked_cards: Rfid.recent_unset_with_space(first_space: space) } %>
     </tbody>
   </table>
 </div>
