@@ -24,4 +24,19 @@ RSpec.describe Skill, type: :model do
 
     expect(training.reload.skill_id).to be_nil
   end
+
+  it "keeps its trainings when deleted, changing only their skill, and leaves other trainings alone" do
+    skill = create(:skill)
+    other_skill = create(:skill)
+    stamp = Time.zone.local(2026, 1, 5, 9, 0, 0)
+    trainings = create_list(:training, 2, skill:, updated_at: stamp)
+    other_training = create(:training, skill: other_skill, updated_at: stamp)
+
+    expect { skill.destroy! }.not_to change(Training, :count)
+
+    trainings.each do |training|
+      expect(training.reload).to have_attributes(skill_id: nil, updated_at: stamp)
+    end
+    expect(other_training.reload).to have_attributes(skill_id: other_skill.id, updated_at: stamp)
+  end
 end
