@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "app/javascript/src/effects.js": {
-    "no-unused-vars": {
-      "count": 5
-    }
-  },
   "app/javascript/src/header.js": {
     "no-unused-vars": {
       "count": 1
