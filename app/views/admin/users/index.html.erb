@@ -80,7 +80,7 @@
         </thead>
         <% @users.each do |user| %>
           <tr>
-            <td><%= link_to user.username.to_s, admin_user_path(user) %></td>
+            <td><%= link_to user.username.to_s, admin_user_path(user) %><%= render DeletedAccountBadgeComponent.new(user: user) %></td>
             <td><%= user.name %></td>
             <td>
               <% user_sessions = LabSession.where(user_id: user.id) %>

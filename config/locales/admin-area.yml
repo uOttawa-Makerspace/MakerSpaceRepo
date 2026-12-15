@@ -31,6 +31,7 @@ en:
     users:
       rfid_current: "%{card} (current)"
       rfid_unset: "Unset"
+      deleted_badge: "Deleted"
       filters:
         name: "Name"
         email: "Email"
@@ -61,6 +62,8 @@ en:
         no_results: "No results"
       show:
         title: "Show user"
+        deleted_note: "This account is deleted. Its history is kept; restore it from its profile page to change it."
+        open_profile: "Open profile"
         signed_in: "Currently signed in"
         signed_out: "Currently signed out"
         faculty: "Faculty of %{faculty}"
@@ -121,6 +124,7 @@ en:
         no_username: "No username provided"
         renamed: "User renamed successfully"
         no_permission: "You do not have permission to do that!"
+        deleted_account: "This account is deleted. Restore it from its profile page before changing it."
         spaces_changed: "Successfully changed spaces for the user(s)."
     spaces:
       manager: "Spaces Manager"
@@ -377,6 +381,7 @@ fr:
     users:
       rfid_current: "%{card} (actuelle)"
       rfid_unset: "Aucune"
+      deleted_badge: "Supprimé"
       filters:
         name: "Nom"
         email: "Courriel"
@@ -407,6 +412,8 @@ fr:
         no_results: "Aucun résultat"
       show:
         title: "Voir l'utilisateur"
+        deleted_note: "Ce compte est supprimé. Son historique est conservé; restaurez-le depuis sa page de profil pour le modifier."
+        open_profile: "Ouvrir le profil"
         signed_in: "Présent en ce moment"
         signed_out: "Absent en ce moment"
         faculty: "Faculté : %{faculty}"
@@ -467,6 +474,7 @@ fr:
         no_username: "Aucun nom d'utilisateur fourni"
         renamed: "Utilisateur renommé"
         no_permission: "Vous n'avez pas la permission de faire cela!"
+        deleted_account: "Ce compte est supprimé. Restaurez-le depuis sa page de profil avant de le modifier."
         spaces_changed: "Les espaces des utilisateurs ont été modifiés."
     spaces:
       manager: "Gestion des espaces"
