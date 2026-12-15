@@ -33,6 +33,59 @@ $grid-breakpoints: (
   xxl: 1400px,
   xxxl: 1600px,
 );
+
+// Bootstrap's configuration is loaded first so its utility classes can be
+// pointed at the theme colours below; bootstrap.scss loads it again, which
+// keeps these changes and emits no CSS.
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/utilities";
+
+// Makes each listed value of a Bootstrap utility read a CSS variable first and
+// fall back to Bootstrap's own value, so a theme sets the colour by setting the
+// variable instead of overriding the !important utility class.
+@function utility-variables($name, $variables) {
+  $utility: map-get($utilities, $name);
+  $values: map-get($utility, values);
+  @each $key, $variable in $variables {
+    $values: map-merge(
+      $values,
+      (
+        $key: var(#{$variable}, #{map-get($values, $key)}),
+      )
+    );
+  }
+  @return map-merge(
+    $utilities,
+    (
+      $name: map-merge(
+          $utility,
+          (
+            values: $values,
+          )
+        ),
+    )
+  );
+}
+
+// .text-primary is the text orange in both themes (--primary-text). The other
+// variables are set on the dark theme only, in section 5 and accessibility.scss;
+// on the light theme Bootstrap's own colours apply.
+$utilities: utility-variables(
+  "color",
+  (
+    "primary": --primary-text,
+    "secondary": --utility-text-secondary,
+    "success": --utility-text-success,
+    "danger": --utility-text-danger,
+    "dark": --utility-text-dark,
+    "muted": --utility-text-muted,
+  )
+);
+
 @import "bootstrap/scss/bootstrap";
 
 // Orange used as text: a darker shade on light pages, a lighter one on the dark theme.
@@ -104,9 +157,8 @@ $grid-breakpoints: (
   .border-primary {
     border-color: var(--primary-text) !important;
   }
-  .text-secondary {
-    color: var(--secondary-text) !important;
-  }
+  // Read by .text-secondary (see the utility variables in section 1).
+  --utility-text-secondary: var(--secondary-text);
   // Muted colour for items. It is declared before the .dropdown-item rules
   // below, so their hover, active and danger colours still win at equal
   // specificity; disabled items get Bootstrap's disabled colour back.
@@ -490,12 +542,9 @@ trix-toolbar .trix-button-group--file-tools {
     display: unset;
   }
 
-  .text-dark {
-    color: var(--bs-gray-300) !important;
-  }
-  .text-muted {
-    color: var(--bs-gray-500) !important;
-  }
+  // Read by .text-dark and .text-muted (see the utility variables in section 1).
+  --utility-text-dark: var(--bs-gray-300);
+  --utility-text-muted: var(--bs-gray-500);
   .bg-light,
   .bg-white {
     background-color: var(--bs-tertiary-bg) !important;

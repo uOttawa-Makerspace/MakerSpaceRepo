@@ -51,23 +51,17 @@ main[tabindex="-1"]:focus {
 }
 
 // Text colours with enough contrast (WCAG 1.4.3, 4.5:1 for normal text).
-// Orange text: the dark orange on light pages, the light orange on the dark theme.
-.text-primary {
-  --bs-text-opacity: 1;
-  color: var(--primary-text) !important;
-}
+// Orange text (.text-primary) is --primary-text: the dark orange on light pages,
+// the light orange on the dark theme (set in application.scss, section 1).
 
 // Bootstrap's success and danger text colours (#198754, #dc3545) pass on white
 // but not on the dark page, so the dark theme uses Bootstrap's own lighter text
 // shades (#75b798 6.6:1 and #ea868f 6.1:1 on #212529). Success text on a pale
-// green tint uses the dark emphasis shade in both themes.
+// green tint uses the dark emphasis shade in both themes. .text-success and
+// .text-danger read these variables (application.scss, section 1).
 [data-bs-theme="dark"] {
-  .text-success {
-    color: var(--bs-success-text-emphasis) !important;
-  }
-  .text-danger {
-    color: var(--bs-danger-text-emphasis) !important;
-  }
+  --utility-text-success: var(--bs-success-text-emphasis);
+  --utility-text-danger: var(--bs-danger-text-emphasis);
   .btn-outline-success {
     --bs-btn-color: var(--bs-success-text-emphasis);
     --bs-btn-border-color: var(--bs-success-text-emphasis);
@@ -78,7 +72,7 @@ main[tabindex="-1"]:focus {
   }
 }
 .text-success:is(.bg-success-subtle, .bg-opacity-10) {
-  color: var(--bs-success-text-emphasis) !important;
+  --utility-text-success: var(--bs-success-text-emphasis);
 }
 
 // White text on the brand orange fill (#e24829) is 4.04:1: below 4.5:1, so it
