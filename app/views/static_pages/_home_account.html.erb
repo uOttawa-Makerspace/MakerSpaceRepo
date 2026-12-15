@@ -1,0 +1,11 @@
+<div class="card home-card" id="home-create-account">
+  <div class="card-body">
+    <h2 class="fs-4"><%= t('home.account.header') %></h2>
+    <p><%= t('home.account.subtext') %></p>
+    <%= link_to t('home.account.create'), new_user_path, class: 'btn btn-primary w-100' %>
+    <p class="mt-2 mb-0 text-center">
+      <%= t('home.account.have_account') %>
+      <%= link_to t('home.account.sign_in'), login_path, data: { bs_toggle: 'modal', bs_target: '#loginModal' } %>
+    </p>
+  </div>
+</div>

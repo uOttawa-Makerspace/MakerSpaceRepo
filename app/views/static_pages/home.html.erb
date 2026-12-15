@@ -78,6 +78,8 @@
         <% if signed_in? %>
           <%= render partial: 'home_badges' %>
           <%= render partial: 'home_skills' %>
+        <% else %>
+          <%= render partial: 'home_account' %>
         <% end %>
 
         <div class="card home-card" id="home-big-newsletter">

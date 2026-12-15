@@ -552,7 +552,8 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       get root_path
       headings = Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }
       expect(headings).to eq(["Shortcuts", "General Resources", "Welcome to MakerRepo", "Explore", "Makerstore",
-                              "Want to know when our next big event is happening?", "Workshops this week"])
+                              "Create a MakerRepo account", "Want to know when our next big event is happening?",
+                              "Workshops this week"])
       expect(response.body).not_to include('id="home-userinfo"', 'id="home-skills"', I18n.t("home.badges.header"))
     end
 
@@ -1126,6 +1127,50 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("javascript:alert")
       expect(response.body).to include(I18n.t("home.shortcuts.no_recently_opened"))
+    end
+  end
+
+  describe "account and newsletter cards on the homepage", mutant_expression: "StaticPagesController#home" do
+    def home_card_headings
+      Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }
+    end
+
+    it "shows a guest the newsletter card with its sign-up link" do
+      get root_path
+      card = Nokogiri::HTML(response.body).at_css("#home-big-newsletter")
+      expect(card.at_css("h2").text.squish).to eq(I18n.t("home.newsletter.header"))
+      expect(card.at_css("a.btn")["href"]).to eq(I18n.t("home.newsletter.url"))
+    end
+
+    it "shows a signed-in member their usual cards and the newsletter card" do
+      sign_in_as(:regular)
+      get root_path
+      expect(home_card_headings).to match(["Shortcuts", "General Resources", "My Repositories", "Recently Opened",
+                                           a_string_starting_with("Welcome to MakerRepo"), "Explore", "Makerstore",
+                                           "Badges", "Skills",
+                                           "Want to know when our next big event is happening?",
+                                           "Workshops this week"])
+      expect(response.body).to include('id="home-big-newsletter"', 'id="home-userinfo"')
+      expect(response.body).not_to include('id="home-create-account"', I18n.t("home.account.header"))
+    end
+
+    it "shows a guest the account card above the newsletter card, linking to sign-up and sign-in" do
+      get root_path
+      doc = Nokogiri::HTML(response.body)
+      card = doc.at_css("#home-create-account")
+      expect(card.at_css("h2").text.squish).to eq("Create a MakerRepo account")
+      expect(card.at_css("a.btn")["href"]).to eq(new_user_path)
+      expect(card.css("a").map { |link| [link.text.squish, link["href"]] })
+        .to eq([["Create an account", new_user_path], ["Sign in", login_path]])
+      cards = doc.css("#home-create-account, #home-big-newsletter").map { |c| c["id"] }
+      expect(cards).to eq(%w[home-create-account home-big-newsletter])
+    end
+
+    it "shows the account card in French when the page is in French" do
+      get root_path, params: { locale: "fr" }
+      card = Nokogiri::HTML(response.body).at_css("#home-create-account")
+      expect(card.at_css("h2").text.squish).to eq("Créer un compte MakerRepo")
+      expect(card.css("a").map(&:text).map(&:squish)).to eq(["Créer un compte", "Se connecter"])
     end
   end
 end
