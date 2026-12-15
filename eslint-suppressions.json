@@ -5,9 +5,6 @@
     }
   },
   "app/javascript/entrypoints/project_proposals.js": {
-    "no-unused-vars": {
-      "count": 3
-    },
     "no-useless-escape": {
       "count": 1
     }
