@@ -222,6 +222,18 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         expect(response.body).to include(student.name)
       end
 
+      # Exams are not sent from this page for now; the send action itself is unchanged.
+      it "does not offer Send Exams, also when the training has enough questions" do
+        record.users << student
+        # ten questions: the most any environment asks an exam to hold
+        create_list(:question, 10, level: record.level, trainings: [training])
+        send_path = create_from_training_exams_path(training_session_id: record.id)
+        get staff_training_session_path(record)
+        expect(response.body).to include(certify_trainees_staff_training_session_path(record))
+        expect(response.body).not_to include("Send Exams")
+        expect(response.body).not_to include(CGI.escapeHTML(send_path))
+      end
+
       # certify_user returns an existing certification of another
       # session, so the Training's Cert. column looks at the training, not this session.
       it "shows the training in Training's Cert. when the student holds it from another session" do
