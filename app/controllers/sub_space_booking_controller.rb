@@ -557,11 +557,13 @@ class SubSpaceBookingController < SessionsController
   end
 
   # Saves the edit. Once it is saved, the booker is mailed the new details when its times, room, title or
-  # description changed; an edit that changes nothing they were told sends no mail.
+  # description changed; an edit that changes nothing they were told sends no mail. A room block (as saved) is an
+  # admin's closure of the room, not a booking someone is waiting on, so editing one sends no mail.
   def save_update
     details_changing = @sub_space_booking.details_changing?
     saved = @sub_space_booking.update(sub_space_booking_update_params)
-    BookingMailer.send_booking_updated(@sub_space_booking.id).deliver_later if saved && details_changing
+    mail_booker = saved && details_changing && !@sub_space_booking.blocking
+    BookingMailer.send_booking_updated(@sub_space_booking.id).deliver_later if mail_booker
     saved
   end
 

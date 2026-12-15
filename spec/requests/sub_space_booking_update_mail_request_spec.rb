@@ -181,6 +181,29 @@ RSpec.describe "Sub space booking update mail",
       expect(delivered).to be_empty
     end
 
+    it "when an admin moves their own room block" do
+      admin = create(:user, :admin, booking_approval: true, email: "room.admin@example.com")
+      block = create(:sub_space_booking, sub_space: room, user: admin, blocking: true, name: "Closed",
+                                         description: "Maintenance",
+                                         start_time: Time.zone.parse("2027-04-04 10:00"),
+                                         end_time: Time.zone.parse("2027-04-04 12:00"))
+      log_in!(admin)
+      perform_enqueued_jobs do
+        update_booking(block, start_time: "2027-04-04 13:00", end_time: "2027-04-04 15:00", description: "Repairs")
+      end
+
+      expect(block.reload.description).to eq("Repairs")
+      expect(delivered).to be_empty
+    end
+
+    it "when an admin turns another user's booking into a block while moving it" do
+      sign_in_as(:admin)
+      perform_enqueued_jobs { update_booking(**unchanged, blocking: "1", name: "Closed") }
+
+      expect(booking.reload.blocking).to be(true)
+      expect(delivered).to be_empty
+    end
+
     it "when the edit is invalid and nothing is saved" do
       log_in!(owner)
       perform_enqueued_jobs do
