@@ -1,6 +1,6 @@
 # /api/v1 conventions
 
-JSON API for the React frontends (app.makerepo.com, designday.makerepo.com). Contracts live next to this file, one per resource (`session.md`, `users.md`, `spaces.md`, `presence.md`, `rfid.md`, `training_sessions.md`, `printers.md`, `shifts.md`, `design_day.md`, `support_requests.md`, `contact_infos.md`). The legacy HTML/JSON routes keep working until both frontends switch.
+JSON API for the React frontends (app.makerepo.com, designday.makerepo.com). Contracts live next to this file, one per resource (`session.md`, `users.md`, `spaces.md`, `presence.md`, `rfid.md`, `training_sessions.md`, `printers.md`, `shifts.md`, `design_day.md` (with `design_day/sheet`), `support_requests.md`, `contact_infos.md`). The legacy HTML/JSON routes keep working until both frontends switch.
 
 ## Auth
 

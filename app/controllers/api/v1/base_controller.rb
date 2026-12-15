@@ -14,7 +14,7 @@ module Api
     # Errors are always `{error: {code:, message:, fields?:}}` with a real status:
     # 400 bad_request, 406 not_acceptable, 401 unauthenticated, 403 forbidden / space_not_assigned, 404 not_found,
     # 422 validation_failed / parameter_missing, 423 account_locked, 429 rate_limited,
-    # 500 internal_error (see json_internal_errors).
+    # 500 internal_error (see json_internal_errors), 503 sheet_unavailable (GET /api/v1/design_day/sheet).
     # Every error also carries `reference`: the first 8 characters of the request id (X-Request-Id),
     # which finds the request in the logs and in Airbrake.
     class BaseController < ActionController::API

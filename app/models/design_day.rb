@@ -1,6 +1,9 @@
 class DesignDay < ApplicationRecord
   has_many :design_day_schedules, dependent: :destroy
-  has_many_attached :floorplans
+  # Floorplans are uploaded as large scans; :preview is the copy the Design Day app shows in its tiles.
+  has_many_attached :floorplans do |attachable|
+    attachable.variant :preview, ImageVariants.webp(1600, 1600)
+  end
 
   accepts_nested_attributes_for :design_day_schedules,
                                 allow_destroy: true,
@@ -19,9 +22,10 @@ class DesignDay < ApplicationRecord
   end
 
   # The row that is saved, or an unsaved default with the values instance would create.
-  # Reads use this so they never write.
+  # Reads use this so they never write. The floorplan files come with it, so listing them reads no row per
+  # floorplan (not with_attached_floorplans: that also loads the previews, which the legacy data does not use).
   def self.current
-    first || new(day: Time.zone.today, sheet_key: "", is_live: false)
+    includes(floorplans_attachments: :blob).first || new(day: Time.zone.today, sheet_key: "", is_live: false)
   end
 
   def can_be_published?
@@ -49,6 +53,14 @@ class DesignDay < ApplicationRecord
   def floorplan_titles
     if floorplans.attached?
       floorplans.map { |floorplan| floorplan.metadata[:floorplan_title] }
+    end
+  end
+
+  # Queues the making of each floorplan's preview, so the first visitor does not wait for it. Called by the
+  # admin update once the floorplans are saved. The job skips a preview that is already made.
+  def prepare_floorplan_previews_later
+    floorplans.select { |floorplan| ImageVariants.resizable?(floorplan) }.each do |floorplan|
+      ActiveStorage::TransformJob.perform_later(floorplan.blob, floorplan.variant(:preview).variation.transformations)
     end
   end
 

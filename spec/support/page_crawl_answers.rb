@@ -42,10 +42,12 @@ module PageCrawl
       # roles: who the entry applies to; status: an Integer, or :redirect (302 or
       # 303) with `to` matching the redirect's path; path: matches the route spec.
       LISTED = [
-        { path: %r{\A/api/v1/(?!design_day\z|contact_infos\z)}, roles: ALL, status: 401,
+        { path: %r{\A/api/v1/(?!design_day(/sheet)?\z|contact_infos\z)}, roles: ALL, status: 401,
           why: "the API authenticates with a bearer token, not the browser session" },
         { path: %r{\A/api/v1/(design_day|contact_infos)\z}, roles: ALL, status: 200,
           why: "public data for the staff and Design Day apps" },
+        { path: %r{\A/api/v1/design_day/sheet\z}, roles: ALL, status: 503,
+          why: "public, but the test environment has no Google Sheets API key, so there is no sheet copy to serve" },
         { path: %r{\A/(recede|resume|refresh)_historical_location\z}, roles: ALL, status: 404,
           why: "Turbo Native routes come after the /:user_username catch-all, which answers first (no such user)" },
         { path: %r{\A/order_items/:order_item_id/\w+_modal\z}, roles: %i[regular], status: 403,

@@ -791,3 +791,19 @@ The 2026-11-14 backup had 12 spaces with 12 distinct names ignoring case, and 13
 ## Kiosk sign-in log
 
 Every kiosk sign-in or sign-out that changes something writes one row to `kiosk_sign_events` (actor, visitor, space, `sign_in` or `sign_out`, `created_at`) in the same transaction as the lab session change. A sign-in for someone already inside, an unknown visitor or space, and a request with neither action write nothing. Rows are append-only (the model refuses updates and deletes). They are kept one year: `KioskSignEventCleanupJob` (recurring `kiosk_sign_event_cleanup`, daily at 3:15am) deletes rows older than a year in batches with a relation-level delete; running it again deletes nothing more. The table is not read by Power BI. There is no page for it; read it from the Rails console, for example `KioskSignEvent.newest_first.includes(:actor, :visitor, :space).limit(50)`. The migration only creates the table, so it needs no manual step.
+
+### Deploy step: Design Day floorplan previews
+
+`GET /api/v1/design_day` sends `floorplan_preview_urls`, a WebP copy of each floorplan at most 1600 pixels on its longer side (Active Storage variant `:preview`, made with libvips, which the Docker image already has). Saving the Design Day admin form queues the previews (`ActiveStorage::TransformJob` on the `worker`). Floorplans uploaded before this release get theirs on the first request for each preview, which takes about half a second per plan. To make them ahead of the event, once after the deploy, in the `web` container: `bin/rails runner 'DesignDay.current.prepare_floorplan_previews_later'`. It is safe to repeat: a preview already made is skipped. No migration; the previews are new rows in `active_storage_variant_records` and new files in storage, and the original floorplans are not changed.
+
+### Deploy step: Design Day sheet copy (Google Sheets API key)
+
+`GET /api/v1/design_day/sheet` serves the Design Day app a cached copy of the Design Day sheet's tabs (`DD1`, `Other DD1`, `DD2`, `Other DD2`), read from the Google Sheets API at most once a minute for all visitors (`DesignDay::Sheet`, cached in Solid Cache; the last good copy is kept for a day and served when Google fails). It needs a Google API key with the Sheets API enabled, the same kind of key the Design Day app uses in the browser (`REACT_APP_GOOGLE_API_KEY`), restricted to the Sheets API. Set it in the production (and staging) credentials as `google_sheets.api_key`:
+
+```yaml
+production:
+  google_sheets:
+    api_key: <key>
+```
+
+or as the environment variable `GOOGLE_SHEETS_API_KEY` of the `web` container. Without a key the endpoint answers `503 sheet_unavailable` and the Design Day app reads the sheet from Google itself, as before, so the deploy order of the two apps does not matter. The sheet must stay readable by anyone with the link. Check after the deploy (read only): `curl -s https://makerepo.com/api/v1/design_day/sheet | head -c 200` shows `fetched_at` and `tabs`. Failures to read Google are reported to Airbrake as `DesignDay::SheetSource::Error` (warning), at most once every 20 seconds.
