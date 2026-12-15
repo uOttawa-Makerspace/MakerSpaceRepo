@@ -37,6 +37,20 @@ RSpec.describe "Picker page flows", type: :system, skip_bullet: true do
       expect(picker_value("print_failed_message_username")).to eq("")
     end
 
+    it "lets staff replace the filled user by searching for another" do
+      create(:user, :regular_user, username: "zeldaqx")
+      click_button "Notify failed"
+      expect(page).to have_css("#printFailedModal.show")
+      expect(picker_value("print_failed_message_username")).to eq(last_session.user.username)
+      wrapper = find("#print_failed_message_username + .ts-wrapper")
+      wrapper.find(".ts-control").click
+      wrapper.find(".ts-control input").send_keys("zeldaq")
+      wrapper.find(".ts-dropdown .option", text: "zeldaqx").click
+      page.document.synchronize do
+        raise Capybara::ExpectationNotMet, "not replaced" unless picker_value("print_failed_message_username") == "zeldaqx"
+      end
+    end
+
     it "fills in the last user of the printer picked while no user is picked" do
       page.document.synchronize do
         page.execute_script("document.getElementById('printerNumberSelect').tomselect.setValue(arguments[0])", last_session.printer.id.to_s)
