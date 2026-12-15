@@ -107,6 +107,21 @@ section#help {
     max-width: 100%;
     height: auto;
   }
+
+  ol.steps {
+    list-style: decimal outside;
+    padding-left: 1.75rem;
+
+    > li {
+      margin-bottom: 1.5rem;
+      padding-left: 0.25rem;
+    }
+
+    img {
+      display: block;
+      margin-top: 0.75rem;
+    }
+  }
 }
 
 @media screen and (max-width: 700px) {

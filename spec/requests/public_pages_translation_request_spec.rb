@@ -105,11 +105,11 @@ RSpec.describe "Public pages in English and French",
       text = visit(getting_started_sua_path, "en")
       expect(text).to include(
         "Setting Up An Account",
-        "If you don't have an MakerRepo account yet, just head on over to makerepo.com/new or click the Sign Up button on the home page.",
+        "If you don't have a MakerRepo account yet, just head on over to makerepo.com/new or click the Sign Up button on the home page.",
         "Create a short, memorable repository name. All of your own repository names must be unique and must not contain special characters with the exception of a hyphen. For example, \"hello-world\".",
         "Enter in a valid email address. For example, \"johndoe@example.com\".",
         "Enter in your password. Your password must contain: 10 characters, 5 unique characters, and not be a commonly used password.",
-        "Signing up and creating an MakerRepo account is totally free! After you sign up, please be sure to complete your profile and link your MakerRepo account to your Github account.",
+        "Signing up and creating a MakerRepo account is totally free! After you sign up, please be sure to complete your profile and link your MakerRepo account to your GitHub account.",
         "Help Center / Getting Started", "Setting up an account", "Creating a repository",
         "If any error occurs, or if you would like to make a suggestion, do not hesitate to contact us."
       )
@@ -124,12 +124,12 @@ RSpec.describe "Public pages in English and French",
         "In the upper-right corner of any page, click the Create button.",
         "Create a short, memorable repository name. All of your repository names must be unique and must not contain special characters with the exception of a hyphen. For example, \"hello-world\".",
         "Optionally, submit a description of your repository.",
-        "Optionally, create a github repository or link to an existing repository. You must have your account linked to github to have this option.",
-        "Optionally, add files. Files are stored inside of your github repository.",
+        "Optionally, create a GitHub repository or link to an existing repository. You must have your account linked to GitHub to have this option.",
+        "Optionally, add files. Files are stored inside of your GitHub repository.",
         "Submit photos of your projects. A minimum of one photo must be submitted.",
         "Select a category that best fits your repository.",
         "Optionally, add tags.",
-        "Select a license, there are five different license that may be chosen from. For example, the Creative Common - Attribution license."
+        "Select one of the available licenses. For example, the Creative Commons - Attribution license."
       )
     end
 
