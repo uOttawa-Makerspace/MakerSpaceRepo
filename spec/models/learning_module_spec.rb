@@ -119,22 +119,6 @@ RSpec.describe LearningModule, type: :model do
     end
   end
 
-  describe 'Scopes' do
-    context '#filter_by_level' do
-      it 'should only get private repos' do
-        create(:learning_module)
-        create(:learning_module)
-        create(:learning_module, :intermediate)
-        create(:learning_module, :intermediate)
-        create(:learning_module, :advanced)
-        learning_module_count = LearningModule.all.count
-        expect(LearningModule.filter_by_level('Beginner').count).to eq(
-          learning_module_count - 3
-        )
-      end
-    end
-  end
-
   describe 'Model methods' do
     context '#capitalize_title' do
       it 'should capitalize the title' do
@@ -148,38 +132,6 @@ RSpec.describe LearningModule, type: :model do
       it 'should set the order of the Learning Module' do
         expect(create(:learning_module).order).to eq(0)
         expect(create(:learning_module).order).to eq(1)
-      end
-    end
-
-    context '#filter_by_attribute' do
-      before(:each) do
-        create(:learning_module)
-        create(:learning_module)
-        create(:learning_module)
-        create(:learning_module, :intermediate)
-        create(:learning_module, :advanced)
-        create(:learning_module, :advanced)
-      end
-
-      it 'should get the right level' do
-        expect(
-          LearningModule.filter_by_attribute('level', 'Beginner').count
-        ).to eq(3)
-      end
-
-      it 'should get the right category' do
-        expect(
-          LearningModule.filter_by_attribute(
-            'category',
-            Training.last.name
-          ).count
-        ).to eq(1)
-      end
-
-      it 'should get the right search result' do
-        expect(
-          LearningModule.filter_by_attribute('search', 'Beginner').count
-        ).to eq(3)
       end
     end
   end
@@ -281,26 +233,11 @@ RSpec.describe LearningModule, type: :model do
       expect { lm.destroy }.to change(LearningModuleTrack, :count).by(-1)
     end
 
-    it "search filter matches the French title and description too" do
-      by_title = create(:learning_module, title: "Cutting", title_fr: "Découpe")
-      by_description = create(:learning_module, title: "Engraving", description_fr: "<p>Gravure fine</p>")
-      create(:learning_module, title: "Other thing")
-
-      expect(LearningModule.filter_by_attribute("search", "découpe")).to eq([by_title])
-      expect(LearningModule.filter_by_attribute("search", "gravure")).to eq([by_description])
-    end
-
     it "reads the title and description in the requested language, English when the French is blank" do
       lm = create(:learning_module, title: "Cutting", title_fr: "Découpe", description: "<p>Cut</p>", description_fr: " ")
 
       expect([lm.localized_title(:fr), lm.localized_title(:en)]).to eq(%w[Découpe Cutting])
       expect(lm.localized_description(:fr)).to eq("<p>Cut</p>")
-    end
-
-    it "search filter escapes LIKE wildcards" do
-      create(:learning_module, title: "100% pure")
-      create(:learning_module, title: "Other thing")
-      expect(LearningModule.filter_by_attribute("search", "100%").map(&:title)).to eq(["100% pure"])
     end
   end
 end

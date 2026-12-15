@@ -1,5 +1,4 @@
 class LearningModule < ApplicationRecord
-  include Filterable
   include SniffedUploadValidation
   include Translatable
   belongs_to :training, optional: true
@@ -101,7 +100,6 @@ class LearningModule < ApplicationRecord
   before_save :capitalize_title
   before_create :set_order
 
-  scope :filter_by_level, ->(level) { where(level: level) }
   scope :ordered_by_level,
         -> do
           rank =
@@ -203,25 +201,6 @@ class LearningModule < ApplicationRecord
   # that is blank once normalised matches no module, not one that has no shortcut.
   def self.find_by_shortcut!(shortcut)
     where.not(shortcut_name: nil).find_by!(shortcut_name: shortcut)
-  end
-
-  def self.filter_by_attribute(attribute, value)
-    if attribute == 'level'
-      filter_by_level(value)
-    elsif attribute == 'category'
-      joins(:training).where(trainings: { name: value })
-    elsif attribute == 'search'
-      sanitized = sanitize_sql_like(value)
-      # Matches the English or the French title and description.
-      where(
-        'LOWER(title) LIKE LOWER(:term) OR LOWER(title_fr) LIKE LOWER(:term) OR
-        LOWER(level) LIKE LOWER(:term) OR
-        LOWER(description) LIKE LOWER(:term) OR LOWER(description_fr) LIKE LOWER(:term)',
-        term: "%#{sanitized}%"
-      )
-    else
-      self
-    end
   end
 
   def extract_urls

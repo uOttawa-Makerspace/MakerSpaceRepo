@@ -431,10 +431,6 @@ class ProficientProjectsController < DevelopmentProgramsController
     Array(params[name]).flat_map { |v| v.to_s.split(",") }.map(&:strip).reject(&:blank?).map(&:to_i)
   end
 
-  def get_filter_params
-    params.permit(:search, :level, :category, :my_projects, :price)
-  end
-
   def set_drop_off_location
     @drop_off_location = DropOffLocation.all.order(name: :asc)
   end
