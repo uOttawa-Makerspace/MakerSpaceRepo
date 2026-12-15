@@ -110,6 +110,26 @@ RSpec.describe "Repository sort order",
     end
   end
 
+  # The explore and search pages mark the sort applied, newest when none (or an unknown one) was asked for.
+  describe "explore page sort control", mutant_expression: ["SearchController#explore", "SearchController#search"] do
+    def checked_sorts
+      Nokogiri::HTML(response.body).css("input[name=sort][checked]").map { |radio| radio["value"] }
+    end
+
+    {
+      nil => "newest", "newest" => "newest", "most_likes" => "most_likes", "most_makes" => "most_makes",
+      "recently_updated" => "recently_updated", "unknown" => "newest", ["most_likes"] => "newest"
+    }.each do |sort, applied|
+      it "marks #{applied} for #{sort.inspect}" do
+        get explore_path, params: { sort: sort }.compact
+        expect(checked_sorts).to eq([applied])
+
+        get search_path, params: { q: "Liked", sort: sort }.compact
+        expect(checked_sorts).to eq([applied])
+      end
+    end
+  end
+
   describe "liked repositories page sort label", mutant_expression: "UsersController#likes" do
     def sort_label
       Nokogiri::HTML(response.body).at_css("#sort-dropdown-menu").text.squish

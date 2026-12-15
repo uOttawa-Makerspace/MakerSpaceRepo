@@ -31,7 +31,7 @@ end %>
                 <% SearchController::SEARCH_SORT_BY_OPTIONS.each do |sort| %>
                     <div class="form-check">
                         <%= label_tag "sort_#{sort}", t('home.sort')[sort], class: 'form-check-label' %>
-                        <%= radio_button_tag :sort, sort, checked: params[:sort] == sort.to_s, class: 'form-check-input', form: 'SearchForm' %>
+                        <%= radio_button_tag :sort, sort, checked: sort_key == sort.to_s, class: 'form-check-input', form: 'SearchForm' %>
                     </div>
                 <% end %>
             </fieldset>
