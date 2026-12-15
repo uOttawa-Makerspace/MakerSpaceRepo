@@ -133,10 +133,10 @@ RSpec.describe "Admin training area",
           expect(t.list_of_skills_fr).to eq("Conception, Sécurité")
         end
 
-        it "re-renders new with 422 and an alert when the name is missing" do
+        it "re-renders new with 422 and says the name is missing" do
           expect { post admin_trainings_path, params: training_params(name_en: "") }.not_to change(Training, :count)
           expect(response).to have_http_status(:unprocessable_content)
-          expect(flash[:alert]).to eq("Input is invalid")
+          expect(flash[:alert]).to eq("The training was not created. Name en This field is required.")
         end
 
         it "rejects a duplicate English or French name" do
@@ -202,10 +202,10 @@ RSpec.describe "Admin training area",
           expect(training.reload.spaces).to eq([other])
         end
 
-        it "re-renders edit with 422 and an alert when invalid" do
+        it "re-renders edit with 422 and says what is invalid" do
           patch admin_training_path(training), params: training_params(name_fr: "")
           expect(response).to have_http_status(:unprocessable_content)
-          expect(flash[:alert]).to eq("Input is invalid")
+          expect(flash[:alert]).to eq("The training was not updated. Name fr This field is required.")
           expect(training.reload.name_en).to eq("Existing EN")
         end
 

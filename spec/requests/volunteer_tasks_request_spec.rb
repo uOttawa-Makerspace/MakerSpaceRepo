@@ -542,7 +542,9 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
       counts = -> { [VolunteerTask, RequireTraining, VolunteerTaskJoin, VolunteerHour, CcMoney].map(&:count) }
       expect { delete volunteer_task_path(task) }.not_to change(&counts)
       expect(response).to redirect_to(volunteer_tasks_path)
-      expect(flash[:alert]).to eq("This task has approved hours or CC awarded and cannot be deleted.")
+      expect(flash[:alert]).to eq(
+        "The volunteer task was not deleted. This task has approved hours or CC awarded and cannot be deleted."
+      )
       expect(awardee.get_total_hours).to eq(10)
       expect(awardee.get_total_cc).to eq(40)
       expect(awardee.reload.get_total_cc).to eq(40)
@@ -552,6 +554,15 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
       create(:cc_money, volunteer_task: task)
       expect { delete volunteer_task_path(task) }.not_to change(VolunteerTask, :count)
       expect(flash[:alert]).to include("cannot be deleted")
+    end
+
+    it "says in French why the task was not deleted" do
+      create(:cc_money, volunteer_task: task)
+      delete volunteer_task_path(task, locale: "fr")
+      expect(flash[:alert]).to eq(
+        "La tâche de bénévolat n'a pas été supprimée. " \
+        "Cette tâche a des heures approuvées ou des CC attribués et ne peut pas être supprimée."
+      )
     end
 
     it "404s for a missing task" do

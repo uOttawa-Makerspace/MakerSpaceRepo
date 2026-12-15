@@ -155,7 +155,7 @@ RSpec.describe "Admin area pages in French", type: :request,
         "Admin::TimePeriodsController*",
       ] do
       post admin_drop_off_locations_path, params: { name: "" }
-      expect(flash[:alert]).to eq("La saisie est invalide")
+      expect(flash[:alert]).to eq("Le lieu de dépôt n'a pas été ajouté. Name Ce champ est requis.")
 
       post add_category_admin_settings_path, params: { category_option: { name: "Bois" } }
       expect(flash[:notice]).to eq("Catégorie ajoutée!")

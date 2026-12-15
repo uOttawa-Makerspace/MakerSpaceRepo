@@ -22,7 +22,7 @@ class PrintersController < StaffAreaController
     if printer.update(printer_params)
       flash[:notice] = "Printer #{printer.name} updated"
     else
-      flash[:alert] = "Failed to update printer"
+      flash[:alert] = validation_message(printer, "errors.printers.printer_not_updated")
     end
 
     redirect_back fallback_location: printers_path

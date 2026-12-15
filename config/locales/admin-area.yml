@@ -11,7 +11,6 @@ en:
     time_ago: "%{time} ago"
     previous_page: "< Previous page"
     next_page: "Next page >"
-    input_invalid: "Input is invalid"
     home:
       title: "Settings"
       general_settings: "General Settings"
@@ -357,7 +356,6 @@ fr:
     time_ago: "il y a %{time}"
     previous_page: "< Page précédente"
     next_page: "Page suivante >"
-    input_invalid: "Les données saisies ne sont pas valides"
     home:
       title: "Paramètres"
       general_settings: "Paramètres généraux"

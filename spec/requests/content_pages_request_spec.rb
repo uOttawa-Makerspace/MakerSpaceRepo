@@ -520,11 +520,11 @@ RSpec.describe "Content pages (part 2)",
       expect(flash[:alert]).not_to include("successfully")
     end
 
-    it "rejects an invalid update with 422" do
+    it "rejects an invalid update with 422 and says what failed" do
       sign_in_as(:admin)
       patch faq_path(faq1), params: { faq: { title_en: "" } }
       expect(response).to have_http_status(:unprocessable_content)
-      expect(flash[:alert]).to eq("Failed to update entry")
+      expect(flash[:alert]).to eq("The FAQ entry was not updated. Title en This field is required.")
       expect(faq1.reload.title_en).to eq("First?")
     end
 

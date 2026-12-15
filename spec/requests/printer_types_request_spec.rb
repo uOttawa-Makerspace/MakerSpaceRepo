@@ -89,9 +89,9 @@ RSpec.describe "Printer types", type: :request, mutant_expression: "PrinterTypes
       expect(type.reload).to have_attributes(name: "UM2 Plus", available: false)
     end
 
-    it "alerts when the update is invalid" do
+    it "says why the update is invalid" do
       patch printer_type_path(type), params: { printer_type: { name: "" } }
-      expect(flash[:alert]).to eq("Failed to update printer model")
+      expect(flash[:alert]).to eq("The printer model was not updated. Name This field is required.")
       expect(type.reload.name).to eq("Ultimaker 2+")
     end
 

@@ -14,20 +14,12 @@ class Admin::SkillsController < AdminAreaController
 
   def create
     @new_skill = Skill.new(skills_params)
-    if @new_skill.save
-      flash[:notice] = t("admin_area.skills.flash.created")
-    else
-      flash[:alert] = t("admin_area.input_invalid")
-    end
+    flash_write(@new_skill, "skills.not_created", t("admin_area.skills.flash.created")) { @new_skill.save }
     redirect_to admin_skills_path
   end
 
   def update
-    if @skill.update(skills_params)
-      flash[:notice] = t("admin_area.skills.flash.renamed")
-    else
-      flash[:alert] = t("admin_area.input_invalid")
-    end
+    flash_write(@skill, "skills.not_updated", t("admin_area.skills.flash.renamed")) { @skill.update(skills_params) }
     redirect_to admin_skills_path
   end
 
