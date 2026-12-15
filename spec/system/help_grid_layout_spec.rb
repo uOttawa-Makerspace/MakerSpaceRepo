@@ -13,7 +13,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     page.evaluate_script(<<~JS)
       (function () {
         var r = document.querySelector(#{selector.to_json}).getBoundingClientRect();
-        return { left: r.left, right: r.right, width: r.width, bottom: r.bottom };
+        return { left: r.left, right: r.right, width: r.width, top: r.top, bottom: r.bottom, height: r.height };
       })()
     JS
   end
@@ -56,5 +56,60 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(85, 85, 85)")
     expect(style_of("main.help-grid", "backgroundColor")).to eq("rgb(255, 255, 255)")
     expect(rect_of("main.help-grid > div.contact")["bottom"]).to be <= rect_of("main.help-grid")["bottom"]
+  end
+
+  describe "side list of help pages" do
+    def at_width(width)
+      page.driver.browser.manage.window.resize_to(width, 900)
+    end
+
+    def font_px(selector) = style_of(selector, "fontSize").to_f
+
+    it "offers the other getting started pages on a phone, with tappable links" do
+      at_width(390)
+      visit getting_started_sua_path
+      expect(page).to have_link(href: getting_started_cr_path)
+      expect(page).to have_link(href: getting_started_sua_path)
+      expect(rect_of(".help-side-panel a[href='#{getting_started_cr_path}']")["height"]).to be >= 44
+    end
+
+    it "offers every licence page on a phone" do
+      at_width(390)
+      visit licenses_ancnd_path
+      %i[cca ccasa ccand ccanc ancsa ancnd].each do |key|
+        expect(page).to have_link(href: send("licenses_#{key}_path"))
+      end
+    end
+
+    it "insets the text from the screen edge on a phone" do
+      at_width(390)
+      visit licenses_cca_path
+      expect(page).to have_css("main.help-grid > section#help")
+      content = rect_of("main.help-grid > section#help .title")
+      viewport = page.evaluate_script("document.documentElement.clientWidth")
+      expect(content["left"]).to be >= 12
+      expect(content["right"]).to be <= viewport - 12
+    end
+
+    it "marks the current page in the list" do
+      visit getting_started_cr_path
+      expect(page).to have_css(".help-side-panel a[aria-current='page'][href='#{getting_started_cr_path}']")
+      expect(page).to have_css(".help-side-panel a[aria-current]", count: 1)
+      current = ".help-side-panel a[aria-current='page']"
+      other = ".help-side-panel a[href='#{getting_started_sua_path}']"
+      expect(style_of(current, "fontWeight")).not_to eq(style_of(other, "fontWeight"))
+    end
+
+    it "keeps the side panel on the right of the content on a 1280px desktop, with readable links and note" do
+      at_width(1280)
+      visit getting_started_sua_path
+      expect(page).to have_css(".help-side-panel a[href='#{getting_started_cr_path}']")
+      content = rect_of("main.help-grid > section#help")
+      panel = rect_of(".help-side-panel")
+      expect(panel["left"]).to be >= content["right"]
+      expect(panel["top"]).to be < content["bottom"]
+      expect(font_px(".help-side-panel a[href='#{getting_started_cr_path}']")).to be >= 16
+      expect(font_px("main.help-grid > div.contact")).to be_between(14, font_px("main.help-grid > section#help"))
+    end
   end
 end

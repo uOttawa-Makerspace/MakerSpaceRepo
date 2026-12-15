@@ -15,7 +15,7 @@
   div.contact {
     grid-column: 1 / -1;
     padding-top: 2rem;
-    font-size: 0.7rem;
+    font-size: 0.875rem;
 
     a {
       color: var(--mr-color-accent-steel);
@@ -23,7 +23,7 @@
   }
 }
 
-div.help-side-panel {
+.help-side-panel {
   grid-column: span 4; /* 3.5 rounded to 4 */
 
   position: relative;
@@ -54,17 +54,21 @@ div.help-side-panel {
   li {
     transition: 200ms linear;
     font:
-      700 0.7rem "Roboto",
+      400 1rem "Roboto",
       helvetica,
       sans-serif;
     padding: 0.5rem 0;
     padding-left: 1rem;
     color: var(--mr-color-text-faint);
-    text-transform: uppercase;
     display: block;
 
     a:hover {
       color: var(--mr-color-accent);
+    }
+
+    a[aria-current="page"] {
+      font-weight: 700;
+      color: var(--mr-color-text-strong);
     }
 
     &:last-child {
@@ -125,12 +129,36 @@ section#help {
 }
 
 @media screen and (max-width: 700px) {
-  div.help-side-panel {
-    display: none;
+  /* The side list follows the content, full width, with links tall enough to tap. */
+  .help-side-panel {
+    grid-column: span 12;
+    padding: 2rem 0 0;
+    border-left: none;
+
+    ul {
+      padding-left: 0;
+    }
+
+    li {
+      padding: 0 1rem;
+
+      &:last-child {
+        padding-bottom: 0;
+      }
+
+      a {
+        display: flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0.5rem 0;
+      }
+    }
   }
 
-  section#help {
+  section#help,
+  .help-grid div.contact {
     grid-column: span 12;
-    padding: 0;
+    padding-left: 1rem;
+    padding-right: 1rem;
   }
 }
