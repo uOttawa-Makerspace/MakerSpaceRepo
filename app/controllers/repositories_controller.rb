@@ -99,7 +99,7 @@ class RepositoriesController < SessionsController
     end
 
     zip = Repository::ZipCache.new(@repository).fetch
-    # If no files actually existed in S3, there is no zip to send
+    # If none of the files exist in storage, there is no zip to send
     if zip.empty?
       flash[:alert] = "None of the files for this repository could be found in storage."
       return redirect_to repository_path(@repository.user_username, @repository.slug)

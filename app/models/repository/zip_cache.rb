@@ -86,13 +86,14 @@ class Repository::ZipCache
   end
 
   # Writes the entries into a zip streamer, each file straight from storage. A file that vanished from storage since
-  # it was listed is skipped (the streamer leaves it out of the archive). Returns the number written.
+  # it was listed is skipped (the streamer leaves it out of the archive): every storage service reports it as
+  # ActiveStorage::FileNotFoundError. Any other error propagates. Returns the number written.
   def self.write_entries(zip, entries)
     entries.count do |name, attachment|
       zip.write_file(name) { |sink| attachment.download { |chunk| sink << chunk } }
       true
-    rescue ActiveStorage::FileNotFoundError, Aws::S3::Errors::NoSuchKey
-      Rails.logger.warn("Attachment #{attachment.blob&.key} missing in S3, skipping.")
+    rescue ActiveStorage::FileNotFoundError
+      Rails.logger.warn("Attachment #{attachment.blob&.key} missing in storage, skipping.")
       false
     end
   end
@@ -153,7 +154,7 @@ class Repository::ZipCache
   def in_storage?(attachment)
     return true if attachment.blob.service.exist?(attachment.blob.key)
 
-    Rails.logger.warn("Attachment #{attachment.blob.key} missing in S3, skipping.")
+    Rails.logger.warn("Attachment #{attachment.blob.key} missing in storage, skipping.")
     false
   end
 
