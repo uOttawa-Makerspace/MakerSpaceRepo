@@ -184,13 +184,15 @@ RSpec.describe "Theme colour contrast" do
     "dark theme danger text on the raised surface" => ["--mr-color-danger-text", DARK_RAISED, :dark, 4.5],
     "danger text on its tint (offline chip)" => ["--mr-color-danger-text", "--mr-color-danger-surface", :light, 4.5],
     "dark theme danger text on its tint" => ["--mr-color-danger-text", "--mr-color-danger-surface", :dark, 4.5],
-    "success text on white" => ["--mr-color-success-text", "#ffffff", :light, 4.5],
+    "danger text on the sunken surface" => ["--mr-color-danger-text", "--mr-color-surface-sunken", :light, 4.5],
+    ".text-success on its tint (emphasis shade)" => ["--bs-success-text-emphasis", "--bs-success-bg-subtle", :light, 4.5],
+    "dark theme .text-success on its tint" => ["--bs-success-text-emphasis", "--bs-success-bg-subtle", :dark, 4.5],
+    "success text on white" =>["--mr-color-success-text", "#ffffff", :light, 4.5],
     "success text on the tertiary background" => ["--mr-color-success-text", "#f8f9fa", :light, 4.5],
     "dark theme success text on the page" => ["--mr-color-success-text", DARK_PAGE, :dark, 4.5],
     "dark theme success text on the raised surface" => ["--mr-color-success-text", DARK_RAISED, :dark, 4.5],
     "success text on its tint (online chip)" => ["--mr-color-success-text", "--mr-color-success-surface", :light, 4.5],
     "dark theme success text on its tint" => ["--mr-color-success-text", "--mr-color-success-surface", :dark, 4.5],
-    "dark theme danger text on the danger surface" => ["--mr-color-utility-danger-text", "--mr-color-danger-surface", :dark, 4.5],
     "dark theme info colour on the page (non-text)" => ["--mr-color-info", DARK_PAGE, :dark, 3.0],
     "dark theme warning colour on the page (non-text)" => ["--mr-color-warning", DARK_PAGE, :dark, 3.0]
   }.each do |name, (foreground, background, theme, minimum)|
