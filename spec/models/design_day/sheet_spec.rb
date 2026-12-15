@@ -37,15 +37,17 @@ RSpec.describe DesignDay::Sheet, type: :model do
     let(:source) { DesignDay::SheetSource.new }
     let(:batch) { %r{\Ahttps://sheets\.googleapis\.com/v4/spreadsheets/SHEET1/values:batchGet} }
 
-    [[400, "API key not valid. Please pass a valid API key."], [404, "Requested entity was not found."]]
-      .each do |code, message|
-      it "keeps the previous copy and reports the error (#{code})" do
+    [[400, { "error" => { "code" => 400, "message" => "API key not valid. Please pass a valid API key." } }],
+     [404, { "error" => { "code" => 404, "message" => "Requested entity was not found." } }],
+     [400, nil], [400, []], [400, "Bad Request"], [400, { "error" => "Bad Request" }]]
+      .each do |code, error_body|
+      it "keeps the previous copy and reports the error (#{code}, #{error_body.to_json})" do
         ranges = described_class::TABS.map { |tab| { "range" => "'#{tab}'!A1", "values" => [[tab]] } }
         stub_request(:get, batch).to_return(status: 200, body: { "valueRanges" => ranges }.to_json)
         first = sheet.copy
         travel 61.seconds
         stub_request(:get, /sheets\.googleapis\.com/)
-          .to_return(status: code, body: { "error" => { "code" => code, "message" => message } }.to_json)
+          .to_return(status: code, body: error_body.to_json)
         expect(Rails.error).to receive(:report).with(an_instance_of(DesignDay::SheetSource::Error), anything)
         expect(sheet.copy).to eq(first)
         expect(first["tabs"].keys).to eq(described_class::TABS)

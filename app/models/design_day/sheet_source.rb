@@ -82,7 +82,10 @@ class DesignDay
     end
 
     def missing_tab?(response)
-      response.code == "400" && JSON.parse(response.body).dig("error", "message").to_s.match?(MISSING_TAB_MESSAGE)
+      return false unless response.code == "400"
+
+      body = JSON.parse(response.body)
+      body.is_a?(Hash) && body["error"].is_a?(Hash) && body["error"]["message"].to_s.match?(MISSING_TAB_MESSAGE)
     rescue JSON::ParserError
       false
     end
