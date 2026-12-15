@@ -82,7 +82,7 @@
   // FontAwesome draws the icon; serif is the browsers' default fallback.
   font-family: FontAwesome, serif;
   font-size: 1.5rem;
-  color: var(--mr-color-text-placeholder);
+  color: var(--mr-color-text-muted);
 }
 
 /* ================================================================
@@ -148,7 +148,7 @@
 #repositoryCarousel,
 #proposalCarousel {
   .carousel-inner {
-    background: var(--mr-color-fill-dark);
+    background: var(--mr-color-surface-inverse);
     aspect-ratio: 16 / 9;
     overflow: hidden;
   }

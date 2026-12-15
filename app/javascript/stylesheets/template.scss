@@ -13,7 +13,7 @@ div#video-container {
 tr.file-item {
   transition: 200ms linear;
   font-size: 0.8rem;
-  color: var(--mr-color-text-quiet);
+  color: var(--mr-color-text-muted);
   padding: 0.2rem;
   max-width: 400px;
   td:nth-child(1) {
@@ -61,7 +61,7 @@ div.files-show {
   padding: 0;
   margin-bottom: unset;
   font-size: 0.9rem;
-  color: var(--mr-color-text-quiet);
+  color: var(--mr-color-text-muted);
   min-width: 0;
   a {
     text-wrap: nowrap;
