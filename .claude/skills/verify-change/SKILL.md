@@ -22,6 +22,7 @@ Include uncommitted files. Group them: Ruby (`*.rb`, `*.rake`), templates (`app/
 - For each changed Ruby file, find its specs: the spec at the matching path (`app/models/locker_option.rb` to `spec/models/locker_option_spec.rb`), and the specs that name its class, route or message (`grep -rln`).
 - Run them with `CI=1 bundle exec rspec <paths>`. Use `bin/parallel_rspec <paths>` when there are many.
 - A migration: run its spec in `spec/migrations/`.
+- A model changed (`app/models/`): also run `CI=1 bundle exec rspec spec/config`. It holds the callback specs (`spec/config/model_callbacks_spec.rb`, `spec/config/model_callback_side_effects_spec.rb`); a new or changed callback is listed with its category in `spec/config/model_callbacks.yml`.
 - Do not run browser (system) specs unless the change is in a page's behaviour and you were asked to.
 
 ## 3. Linters
