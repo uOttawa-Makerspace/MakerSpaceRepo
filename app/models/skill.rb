@@ -1,14 +1,8 @@
+# A skill type (for example manufacturing or digital) that trainings are grouped under.
 class Skill < ApplicationRecord
-  has_many :trainings
+  # A deleted skill leaves its trainings in place with no skill.
+  has_many :trainings, dependent: :nullify
   has_many :learning_modules, through: :trainings
 
   validates :name, presence: true
-
-  before_destroy :remove_training_relation
-
-  private
-
-  def remove_training_relation
-    self.trainings.update_all(skill_id: nil)
-  end
 end
