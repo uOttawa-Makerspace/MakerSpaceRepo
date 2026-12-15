@@ -89,6 +89,34 @@ RSpec.describe Rfid, type: :model do
     end
   end
 
+  describe ".recent_unset_with_space" do
+    let(:here) { create(:space) }
+    let(:there) { create(:space) }
+    let(:here_reader) { create(:pi_reader, space: here) }
+    let(:there_reader) { create(:pi_reader, space: there) }
+    let!(:newest_there) { create(:rfid, user: nil, mac_address: there_reader.pi_mac_address, updated_at: 1.minute.ago) }
+    let!(:unknown) { create(:rfid, user: nil, mac_address: "de:ad:be:ef:00:09", updated_at: 2.minutes.ago) }
+    let!(:here_card) { create(:rfid, user: nil, mac_address: here_reader.pi_mac_address, updated_at: 3.minutes.ago) }
+    let!(:oldest) { create(:rfid, user: nil, mac_address: here_reader.pi_mac_address, updated_at: 4.minutes.ago) }
+
+    before { create(:rfid, mac_address: here_reader.pi_mac_address, updated_at: Time.current) }
+
+    it "pairs the newest unlinked cards, newest first, with the space of the reader that saw them" do
+      expect(Rfid.recent_unset_with_space(limit: 3)).to eq([[newest_there, there], [unknown, nil], [here_card, here]])
+    end
+
+    it "lists the cards seen at the given space first, each group newest first" do
+      expect(Rfid.recent_unset_with_space(first_space: here)).to eq(
+        [[here_card, here], [oldest, here], [newest_there, there], [unknown, nil]]
+      )
+    end
+
+    it "lists five cards by default" do
+      2.times { create(:rfid, user: nil, updated_at: 10.minutes.ago) }
+      expect(Rfid.recent_unset_with_space.size).to eq(5)
+    end
+  end
+
   describe ".link_to_user!" do
     let(:user) { create(:user, :regular_user) }
 
