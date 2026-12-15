@@ -1,4 +1,4 @@
-<%# The signed-in table, with its count (user_count). The live updates replace it whole (table_broadcast). %>
+<%# The signed-in table, with its count (user_count) and the cards its cardless rows offer (unlinked_cards). The live updates replace it whole (table_broadcast). %>
 <div class="table-responsive" id="signed-in-users" data-controller="datatable">
   <table class="table table-striped" data-datatable-target="table" data-page-length="50" data-responsive="true" data-order="[]" id="signed-in-table">
     <caption id="user-count" class="text-center fs-3" align="top">
@@ -32,7 +32,7 @@
 
     <tbody id="table-js-signed-in">
         <%= render partial: 'staff_dashboard/space_activity_row', collection: signed_in_users,
-                   locals: { space: space, unlinked_cards: Rfid.recent_unset_with_space(first_space: space) } %>
+                   locals: { space: space, unlinked_cards: unlinked_cards } %>
     </tbody>
   </table>
 </div>

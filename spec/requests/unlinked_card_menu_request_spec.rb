@@ -148,6 +148,33 @@ RSpec.describe "Unlinked card menu", type: :request do
       expect(queries.size).to eq(2)
     end
 
+    it "looks no unlinked cards up when every signed-in user has a card" do
+      unlinked_card(reader, 1)
+      create(:rfid, user: cardless)
+      log_in!(staff)
+
+      queries = selects_on("rfids") { get staff_dashboard_index_path }
+
+      expect(response).to have_http_status(:ok)
+      expect(html.css("form[action^='/staff_dashboard/link_rfid']")).to be_empty
+      # the users' cards only
+      expect(queries.size).to eq(1)
+    end
+
+    it "looks no unlinked cards up for the live tables when every signed-in user has a card" do
+      unlinked_card(reader, 1)
+      create(:rfid, user: cardless)
+      log_in!(staff)
+
+      queries = selects_on("rfids") do
+        get staff_dashboard_refresh_tables_path, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+      end
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("/staff_dashboard/link_rfid")
+      expect(queries.size).to eq(1)
+    end
+
     it "keeps the menu when the live tables are sent again" do
       here = unlinked_card(reader, 1)
       log_in!(staff)
@@ -170,6 +197,26 @@ RSpec.describe "Unlinked card menu", type: :request do
       expect(results.size).to eq(2)
       expect(link_forms.map { |form| form["action"] }).to eq([link_path(cardless, here)])
       expect(html.at_css("#unlinked_card_menu_#{carded.id}")).to be_nil
+    end
+
+    it "looks no unlinked cards up when every search result has a card, or there are none" do
+      unlinked_card(reader, 1)
+      log_in!(staff)
+
+      [{ query: "Carded" }, { query: "Nobody Matches This" }, { username: carded.username }].each do |params|
+        queries = selects_on("rfids") { get staff_dashboard_search_path(params) }
+        expect(response).to have_http_status(:ok)
+        expect(queries.grep(/"rfids"."user_id" IS NULL/)).to be_empty
+      end
+    end
+
+    it "offers the menu to a cardless user found by username" do
+      here = unlinked_card(reader, 1)
+      log_in!(staff)
+
+      get staff_dashboard_search_path(username: cardless.username)
+
+      expect(link_forms.map { |form| form["action"] }).to eq([link_path(cardless, here)])
     end
 
     it "sends a regular user away from the dashboard and its search without a menu" do

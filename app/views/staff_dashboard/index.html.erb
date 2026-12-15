@@ -23,7 +23,8 @@
 <div data-controller="stream-refresh" data-stream-refresh-url-value="<%= staff_dashboard_refresh_tables_path %>">
   <%= turbo_stream_from StaffDashboardChannel.table_stream(@space.id) %>
 </div>
-<%= render 'signed_in_users_table', space: @space, signed_in_users: @signed_in_users, user_count: @space.signed_in_users.count %>
+<%= render 'signed_in_users_table', space: @space, signed_in_users: @signed_in_users, unlinked_cards: @unlinked_cards,
+                                   user_count: @space.signed_in_users.count %>
 <hr />
 <%= render 'signed_out_users_table', space: @space, signed_out_users: @signed_out_users %>
 <hr />

@@ -1,5 +1,6 @@
 <%# Replaces each live table whole: its datatable controller destroys the old table and builds the new one. %>
 <%= turbo_stream.replace 'signed-in-users', partial: 'staff_dashboard/signed_in_users_table',
-                                            locals: { space: space, signed_in_users: signed_in_users, user_count: signed_in_users.count } %>
+                                            locals: { space: space, signed_in_users: signed_in_users, unlinked_cards: unlinked_cards,
+                                                       user_count: signed_in_users.count } %>
 <%= turbo_stream.replace 'signed-out-users', partial: 'staff_dashboard/signed_out_users_table',
                                              locals: { space: space, signed_out_users: signed_out_users } %>
