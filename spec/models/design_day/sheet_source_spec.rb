@@ -23,6 +23,10 @@ RSpec.describe DesignDay::SheetSource, type: :model do
     "#{base}/values/#{ERB::Util.url_encode("'#{tab}'")}?key=test-key"
   end
 
+  def google_error(code, message)
+    { status: code, body: { "error" => { "code" => code, "message" => message } }.to_json }
+  end
+
   def range(tab, values = nil)
     { "range" => "'#{tab}'!A1:F9", "values" => values }.compact
   end
@@ -35,10 +39,28 @@ RSpec.describe DesignDay::SheetSource, type: :model do
   end
 
   it "asks for each tab alone when one is missing, and leaves the missing one out" do
-    stub_request(:get, batch_url("DD1", "DD2")).to_return(status: 400, body: "{}")
+    stub_request(:get, batch_url("DD1", "DD2")).to_return(google_error(400, "Unable to parse range: 'DD2'"))
     stub_request(:get, tab_url("DD1")).to_return(status: 200, body: { "values" => [["x"]] }.to_json)
-    stub_request(:get, tab_url("DD2")).to_return(status: 400, body: "{}")
+    stub_request(:get, tab_url("DD2")).to_return(google_error(400, "Unable to parse range: 'DD2'"))
     expect(source.tabs("SHEET1", %w[DD1 DD2])).to eq("DD1" => [["x"]])
+  end
+
+  it "raises an Error when the sheet has none of the tabs" do
+    stub_request(:get, batch_url("DD1", "DD2")).to_return(google_error(400, "Unable to parse range: 'DD1'"))
+    stub_request(:get, tab_url("DD1")).to_return(google_error(400, "Unable to parse range: 'DD1'"))
+    stub_request(:get, tab_url("DD2")).to_return(google_error(400, "Unable to parse range: 'DD2'"))
+    expect { source.tabs("SHEET1", %w[DD1 DD2]) }.to raise_error(described_class::Error, /none of the tabs/)
+  end
+
+  {
+    "a key Google refuses (400)" => [400, "API key not valid. Please pass a valid API key."],
+    "a sheet Google does not have (404)" => [404, "Requested entity was not found."]
+  }.each do |what, (code, message)|
+    it "raises an Error on #{what}, without asking for each tab" do
+      stub_request(:get, batch_url("DD1", "DD2")).to_return(google_error(code, message))
+      expect { source.tabs("SHEET1", %w[DD1 DD2]) }.to raise_error(described_class::Error, /answered #{code}/)
+      expect(a_request(:get, tab_url("DD1"))).not_to have_been_made
+    end
   end
 
   it "quotes a tab name that holds an apostrophe" do

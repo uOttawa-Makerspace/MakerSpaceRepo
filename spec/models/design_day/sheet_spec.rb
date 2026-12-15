@@ -11,7 +11,34 @@ RSpec.describe DesignDay::Sheet, type: :model do
 
   def sheet(key = "SHEET1") = described_class.new(key, cache: cache, source: source)
 
+  around do |example|
+    ENV["GOOGLE_SHEETS_API_KEY"] = "test-key"
+    example.run
+  ensure
+    ENV.delete("GOOGLE_SHEETS_API_KEY")
+  end
+
   before { freeze_time }
+
+  context "when Google refuses the key or does not have the sheet" do
+    let(:source) { DesignDay::SheetSource.new }
+    let(:batch) { %r{\Ahttps://sheets\.googleapis\.com/v4/spreadsheets/SHEET1/values:batchGet} }
+
+    [[400, "API key not valid. Please pass a valid API key."], [404, "Requested entity was not found."]]
+      .each do |code, message|
+      it "keeps the previous copy and reports the error (#{code})" do
+        ranges = described_class::TABS.map { |tab| { "range" => "'#{tab}'!A1", "values" => [[tab]] } }
+        stub_request(:get, batch).to_return(status: 200, body: { "valueRanges" => ranges }.to_json)
+        first = sheet.copy
+        travel 61.seconds
+        stub_request(:get, /sheets\.googleapis\.com/)
+          .to_return(status: code, body: { "error" => { "code" => code, "message" => message } }.to_json)
+        expect(Rails.error).to receive(:report).with(an_instance_of(DesignDay::SheetSource::Error), anything)
+        expect(sheet.copy).to eq(first)
+        expect(first["tabs"].keys).to eq(described_class::TABS)
+      end
+    end
+  end
 
   it "asks Google once for every read in a minute, then once more" do
     allow(source).to receive(:tabs).and_return(tabs)
