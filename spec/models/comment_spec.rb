@@ -38,4 +38,13 @@ RSpec.describe Comment, type: :model do
       end
     end
   end
+
+  describe "a comment whose author or repository is deleted later" do
+    it "can still be saved" do
+      comment = create(:comment)
+      comment.user.soft_delete!
+      comment.repository.update!(deleted: true)
+      expect(comment.reload.update(content: "Edited")).to be(true)
+    end
+  end
 end

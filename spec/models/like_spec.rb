@@ -112,4 +112,12 @@ RSpec.describe Like, type: :model do
       end
     end
   end
+
+  describe "a like whose user deleted their account later" do
+    it "can still be saved" do
+      record = create(:like)
+      record.user.soft_delete!
+      expect(record.reload.update(updated_at: 1.minute.from_now)).to be(true)
+    end
+  end
 end
