@@ -10,6 +10,39 @@ RSpec.describe JobOrderStatus, type: :model do
     end
   end
 
+  describe "required parents" do
+    let(:owner) { create(:user) }
+    let!(:order) { make_job_order!(owner: owner) }
+    let(:status) { JobStatus.draft }
+
+    def messages(record, locale = :en)
+      I18n.with_locale(locale) { record.tap(&:validate).errors.full_messages }
+    end
+
+    it "is valid with a status and a user, with or without an order" do
+      expect(JobOrderStatus.new(job_status: status, user: owner)).to be_valid
+      expect(order.job_order_statuses.build(job_status: status, user: owner)).to be_valid
+    end
+
+    it "is invalid without a status or a user, and says so in both languages" do
+      row = JobOrderStatus.new
+      expect(row).not_to be_valid
+      expect(row.errors.attribute_names).to include(:job_status_id, :user_id)
+      expect(messages(JobOrderStatus.new)).to all(be_present)
+      expect(messages(JobOrderStatus.new, :fr)).to all(be_present)
+      expect(messages(JobOrderStatus.new, :fr)).not_to eq(messages(JobOrderStatus.new))
+    end
+
+    it "stays valid and saves when its user is a deleted account" do
+      row = order.job_order_statuses.create!(job_status: status, user: owner)
+      owner.update_columns(deleted: true)
+      row = JobOrderStatus.find(row.id)
+      expect(row).to be_valid
+      expect(row.update(reason: "owner_change")).to be(true)
+      expect(row.reload.user_id).to eq(owner.id)
+    end
+  end
+
   describe "#acted_for_customer?" do
     let(:owner) { create(:user) }
     let(:staff) { create(:user, :staff) }
