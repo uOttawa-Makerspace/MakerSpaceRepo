@@ -188,7 +188,7 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    BookingMailer.send_booking_approved(sub_space_booking.id).deliver_later
+    mail_decision(:send_booking_approved, [sub_space_booking])
 
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                 notice: t("sub_space_booking.messages.approved", room: sub_space_booking.sub_space.name)
@@ -203,7 +203,7 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    BookingMailer.send_booking_declined(sub_space_booking.id).deliver_later
+    mail_decision(:send_booking_declined, [sub_space_booking])
 
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                 notice: t("sub_space_booking.messages.declined", room: sub_space_booking.sub_space.name)
@@ -224,11 +224,11 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    booking_ids, own = apply_bulk_booking_status(bulk_status)
+    bookings, own = apply_bulk_booking_status(bulk_status)
 
-    mail_bulk_result(bulk_status, booking_ids)
+    mail_bulk_result(bulk_status, bookings)
     set_bulk_result_flash(
-      "bookings", { selected: Array(params[:sub_space_booking_ids]).uniq.size, applied: booking_ids.size, own: own },
+      "bookings", { selected: Array(params[:sub_space_booking_ids]).uniq.size, applied: bookings.size, own: own },
       notice: t(bulk_status == "approve" ? "sub_space_booking.bulk.bookings_approved" : "sub_space_booking.bulk.bookings_declined")
     )
 
@@ -643,7 +643,7 @@ class SubSpaceBookingController < SessionsController
     end
   end
 
-  # Only bookings that are still pending are changed; returns their ids.
+  # Only bookings that are still pending are changed; returns them.
   def apply_bulk_booking_status(bulk_status)
     SubSpaceBooking.transaction do
       pending = SubSpaceBooking.pending.where(id: params[:sub_space_booking_ids]).to_a
@@ -652,7 +652,7 @@ class SubSpaceBookingController < SessionsController
         approvable, own = pending.partition { |booking| booking.approvable_by?(current_user) }
         [approve_bookings(approvable), own.size]
       else
-        [pending.select(&:decline_if_pending!).map(&:id), 0]
+        [pending.select(&:decline_if_pending!), 0]
       end
     end
   end
@@ -662,13 +662,18 @@ class SubSpaceBookingController < SessionsController
     SubSpaceBooking.change_status_of!(bookings, BookingStatus.approved)
     # update_all bypasses validations identically to update_columns
     SubSpaceBooking.where(id: booking_ids).update_all(approved_at: DateTime.now, approved_by_id: current_user.id)
-    booking_ids
+    bookings
   end
 
   # Queues the booker's mail for each booking the bulk action changed.
-  def mail_bulk_result(bulk_status, booking_ids)
-    mailer_method = bulk_status == "approve" ? :send_booking_approved : :send_booking_declined
-    booking_ids.each { |id| BookingMailer.public_send(mailer_method, id).deliver_later }
+  def mail_bulk_result(bulk_status, bookings)
+    mail_decision(bulk_status == "approve" ? :send_booking_approved : :send_booking_declined, bookings)
+  end
+
+  # Queues the booker's approved or declined mail for each booking decided. A room block is an admin closing the
+  # room, not a booking anyone waits on, so deciding one mails nobody (like creating or editing one).
+  def mail_decision(mailer_method, bookings)
+    bookings.reject(&:blocking).each { |booking| BookingMailer.public_send(mailer_method, booking.id).deliver_later }
   end
 
   # Of the `selected` items, `applied` were changed and `own` were the person's own pending ones, left out
