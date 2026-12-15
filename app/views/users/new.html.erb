@@ -26,14 +26,12 @@
           <div class="mb-3">
             <%= form.label :username, t('users.new.form.username'), class: 'required' %>
             <%= form.text_field :username, class: 'form-control', required: true %>
-            <% @new_user.errors.full_messages_for(:username).each do |err| %>
-              <div class="text-danger small mt-1"><%= err %></div>
-            <% end %>
           </div>
 
           <div class="mb-3">
             <%= form.label :password, t('users.new.form.password'), class: 'required' %>
-            <%= form.password_field :password, class: 'form-control', required: true %>
+            <div class="form-text mb-1" id="user_password_hint"><%= t('users.new.form.password_hint') %></div>
+            <%= form.password_field :password, class: 'form-control', required: true, aria: { describedby: 'user_password_hint' } %>
           </div>
 
           <div class="mb-3">
@@ -117,9 +115,6 @@
             <div class="form-check">
               <%= form.check_box :read_and_accepted_waiver_form, class: 'form-check-input', required: true %>
               <%= form.label :read_and_accepted_waiver_form, t('users.new.form.accept_waiver_html') + sanitize('<span class="required"></span>'), class: 'form-check-label' %>
-              <% @new_user.errors[:read_and_accepted_waiver_form].each do |err| %>
-                <%= tag.div(err, class: 'invalid-feedback') %>
-              <% end %>
             </div>
           </div>
           <%= turnstile_tag %>
