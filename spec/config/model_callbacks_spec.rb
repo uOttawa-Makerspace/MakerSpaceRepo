@@ -59,7 +59,24 @@ module ModelCallbacks
   end
 
   def entry(model, event, callback)
-    { "model" => model.name, "kind" => callback.kind.to_s, "event" => event.to_s, "method" => label(callback.filter) }
+    { "model" => model.name, "kind" => callback.kind.to_s, "event" => event.to_s, "method" => label(callback.filter),
+      "conditions" => conditions(callback) }
+  end
+
+  # The if: and unless: conditions the app gave the callback. Those Rails adds itself (for on: :create, and the
+  # one on every after_* callback) are left out: on: names the step the side-effects spec takes anyway.
+  def conditions(callback)
+    { "if" => callback.instance_variable_get(:@if), "unless" => callback.instance_variable_get(:@unless) }
+      .flat_map { |key, list| list.select { |condition| app_condition?(condition) }.map { |c| "#{key} #{label(c)}" } }
+  end
+
+  def app_condition?(condition)
+    condition.is_a?(Symbol) || condition.is_a?(String) || (condition.is_a?(Proc) && in_app?(condition.source_location))
+  end
+
+  # What identifies a callback: model, kind, event and method.
+  def identity(entry)
+    entry.slice("model", "kind", "event", "method")
   end
 
   # A subclass's chain holds the same callback objects as its parent's for what it inherits.
@@ -92,7 +109,7 @@ module ModelCallbacks
 
   def label(filter)
     case filter
-    when Symbol then filter.to_s
+    when Symbol, String then filter.to_s
     when Proc then "block"
     when Module then filter.name
     else filter.class.name
@@ -106,7 +123,7 @@ module ModelCallbacks
   end
 
   def yaml_line(entry, category = "?")
-    "- { #{entry.merge('category' => category).map { |key, value| "#{key}: #{value}" }.join(', ')} }"
+    "- { #{identity(entry).merge('category' => category).map { |key, value| "#{key}: #{value}" }.join(', ')} }"
   end
 end
 
@@ -126,7 +143,8 @@ RSpec.describe "Model callbacks" do
   end
 
   it "lists every callback under app/" do
-    unlisted = ModelCallbacks.beyond(found, listed.map { |entry| entry.except("category") })
+    unlisted = ModelCallbacks.beyond(found.map { |entry| ModelCallbacks.identity(entry) },
+                                     listed.map { |entry| ModelCallbacks.identity(entry) })
 
     expect(unlisted).to be_empty, <<~MESSAGE
       #{ModelCallbacks::RULE}
@@ -136,7 +154,8 @@ RSpec.describe "Model callbacks" do
   end
 
   it "lists no callback that no longer exists" do
-    stale = ModelCallbacks.beyond(listed.map { |entry| entry.except("category") }, found)
+    stale = ModelCallbacks.beyond(listed.map { |entry| ModelCallbacks.identity(entry) },
+                                  found.map { |entry| ModelCallbacks.identity(entry) })
 
     expect(stale).to be_empty, <<~MESSAGE
       These callbacks are listed in spec/config/model_callbacks.yml but no longer exist; remove their lines:
@@ -144,10 +163,23 @@ RSpec.describe "Model callbacks" do
     MESSAGE
   end
 
+  it "says, for every conditional callback, whether the side-effects spec takes it" do
+    covered = listed.select { |entry| entry["covered_by"].present? }.map { |entry| ModelCallbacks.identity(entry) }
+    uncovered = found.select { |entry| entry["conditions"].any? }
+                     .reject { |entry| covered.include?(ModelCallbacks.identity(entry)) }
+
+    expect(uncovered).to be_empty, <<~MESSAGE
+      These callbacks run only under a condition, and spec/config/model_callback_side_effects_spec.rb runs only
+      create, update (updated_at), touch and destroy. Add covered_by to each line in spec/config/model_callbacks.yml:
+      which step meets the condition, or why none does.
+      #{uncovered.map { |entry| "#{ModelCallbacks.yaml_line(entry)} (#{entry['conditions'].join(', ')})" }.join("\n")}
+    MESSAGE
+  end
+
   it "gives every listed callback a known category" do
     unknown = listed.reject { |entry| ModelCallbacks::CATEGORIES.include?(entry["category"]) }
 
-    lines = unknown.map { |entry| ModelCallbacks.yaml_line(entry.except("category"), entry["category"]) }
+    lines = unknown.map { |entry| ModelCallbacks.yaml_line(entry, entry["category"]) }
     expect(unknown).to be_empty, "Unknown categories (use one of #{ModelCallbacks::CATEGORIES.join(', ')}):\n" \
                                  "#{lines.join("\n")}"
   end
