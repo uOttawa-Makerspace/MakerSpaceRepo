@@ -189,7 +189,8 @@ RSpec.describe "Dark theme overrides" do
 
   it "sets both link-primary states and keeps disabled dropdown items disabled" do
     expect(rule(".link-primary")).to match(/color: var\(--primary-text\) !important;.*&:hover,.*color: #\{tint-color/m)
-    expect(rule(".dropdown-item")).to match(/&:disabled \{\n\s+color: var\(--bs-dropdown-link-disabled-color\)/)
+    dropdown = application[/^\[data-bs-theme="dark"\] \.dropdown-item \{\n(.*?)^\}/m, 1]
+    expect(dropdown).to match(/&:disabled \{\n\s+color: var\(--bs-dropdown-link-disabled-color\)/)
   end
 end
 

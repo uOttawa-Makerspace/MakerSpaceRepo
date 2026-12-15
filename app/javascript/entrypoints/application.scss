@@ -111,15 +111,10 @@ $utilities: map-merge(
 @import "bootstrap/scss/bootstrap";
 
 // Bootstrap picks black text on the orange; the other filled buttons already
-// get white from Bootstrap.
+// get white from Bootstrap. This sits before the dark theme block below, whose
+// .btn-primary rule is more specific; the dropdown item rules sit after it.
 .btn-primary {
   --bs-btn-color: white;
-}
-
-// Dropdown items are bold and grey; the dark theme sets its own colour below.
-.dropdown-item {
-  font-weight: 700;
-  color: $secondary;
 }
 
 // Orange used as text: a darker shade on light pages, a lighter one on the dark theme.
@@ -190,15 +185,44 @@ $utilities: map-merge(
   }
   // Read by Bootstrap's .border-primary (see utility-variables() above).
   --utility-border-primary: var(--primary-text);
-  // Muted colour for items. It is declared before the .dropdown-item rules
-  // below, so their hover, active and danger colours still win at equal
-  // specificity; disabled items get Bootstrap's disabled colour back.
-  .dropdown-item {
-    color: var(--secondary-text);
-    &.disabled,
-    &:disabled {
-      color: var(--bs-dropdown-link-disabled-color);
-    }
+}
+
+// Dropdown items are bold and grey, and muted on the dark theme. The dark theme
+// rule comes before the state rules below, so their hover, active and danger
+// colours still win at equal specificity; disabled items get Bootstrap's
+// disabled colour back.
+.dropdown-item {
+  font-weight: 700;
+  color: $secondary;
+}
+[data-bs-theme="dark"] .dropdown-item {
+  color: var(--secondary-text);
+  &.disabled,
+  &:disabled {
+    color: var(--bs-dropdown-link-disabled-color);
+  }
+}
+// The pressed colours equal Bootstrap's rule on the light theme only. On the
+// dark theme they keep white text on $primary; Bootstrap's rule would show the
+// muted item colour on $primary-dark, so using Bootstrap's colours instead
+// would visibly change pressed items on the dark theme.
+.dropdown-item:active {
+  color: #fff;
+  background-color: $primary;
+}
+.dropdown-item:hover {
+  color: #fff;
+  background-color: $secondary;
+}
+.dropdown-item.active {
+  color: #fff;
+  background-color: var(--bs-secondary);
+}
+.dropdown-item.dropdown-item-danger {
+  color: var(--bs-danger);
+  &:hover {
+    color: #fff;
+    background-color: var(--bs-danger);
   }
 }
 
@@ -263,31 +287,6 @@ p {
 }
 a {
   transition: color 100ms;
-}
-
-// Dropdown item states (the items' weight and resting colour are set in section 1).
-// The pressed colours equal Bootstrap's rule on the light theme only. On the dark theme it
-// keeps white text on $primary; Bootstrap's rule would show the dark theme's
-// muted item colour (set above) on $primary-dark, so using Bootstrap's
-// colours instead would visibly change pressed items on the dark theme.
-.dropdown-item:active {
-  color: #fff;
-  background-color: $primary;
-}
-.dropdown-item:hover {
-  color: #fff;
-  background-color: $secondary;
-}
-.dropdown-item.active {
-  color: #fff;
-  background-color: var(--bs-secondary);
-}
-.dropdown-item.dropdown-item-danger {
-  color: var(--bs-danger);
-  &:hover {
-    color: #fff;
-    background-color: var(--bs-danger);
-  }
 }
 
 details {
