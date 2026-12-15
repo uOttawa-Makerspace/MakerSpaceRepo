@@ -18,7 +18,7 @@
 
   // Grey variant keeps white text (4.95:1 on the muted grey).
   &.bg-secondary {
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
   }
 }
 
@@ -32,7 +32,7 @@
   letter-spacing: 0.05em;
   border-radius: 3px;
   background-color: var(--mr-color-status-bad-strong);
-  color: var(--mr-color-text-on-fill);
+  color: var(--mr-color-text-on-action);
 
   &:hover {
     cursor: pointer;
@@ -82,7 +82,7 @@ table {
     }
     .destroy-button {
       background-color: var(--mr-color-status-bad-strong);
-      color: var(--mr-color-text-on-fill);
+      color: var(--mr-color-text-on-action);
     }
   }
 
@@ -123,7 +123,7 @@ table {
     line-height: 3.5rem !important;
     font-size: 1.25rem;
     background-color: var(--mr-color-status-ok);
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
     z-index: 2;
     text-align: center;
   }
@@ -142,7 +142,7 @@ table {
       sans-serif;
     line-height: 2rem !important;
     background-color: var(--mr-color-status-bad);
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
     z-index: 2;
     text-align: center;
   }

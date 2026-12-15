@@ -50,7 +50,7 @@ section#user-show-admin {
     transition: 100ms linear;
     display: inline-block;
     background-color: var(--mr-color-accent-slate);
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
     padding: 0.25rem 0.75rem;
     border: 2px solid var(--mr-color-accent-slate);
     border-radius: 4px;
@@ -211,7 +211,7 @@ table.locations {
   td.current,
   td.current:hover {
     background-color: var(--bs-primary);
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
   }
 }
 

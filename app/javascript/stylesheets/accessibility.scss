@@ -5,7 +5,7 @@
 // Keyboard focus ring. Every ring colour below has at least 3:1 contrast
 // against the background it is drawn on (WCAG 2.2 SC 1.4.11, 2.4.7, 2.4.11).
 // (--mr-color-focus, with its dark value in tokens/_themes.scss, and
-// --mr-color-focus-on-fill)
+// --mr-color-text-inverse)
 //   light page (#fff)            #0a58ca  6.5:1
 //   dark page (#212529)          #6ea8fe  6.6:1
 //   navbar (#e24829) and footer  #fff     4.0:1 (large text) and 21:1
@@ -15,7 +15,7 @@
 
 .navbar :is(.navbar-brand, .nav-link, .navbar-toggler, .btn),
 footer {
-  --focus-ring-color: var(--mr-color-focus-on-fill);
+  --focus-ring-color: var(--mr-color-text-inverse);
 }
 
 // :focus-visible shows the ring for keyboard focus only, so a mouse click looks

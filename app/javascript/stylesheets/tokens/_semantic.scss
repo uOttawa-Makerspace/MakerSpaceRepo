@@ -9,14 +9,19 @@
 // grey) and below.
 //
 //   --mr-color-action-text on white       5.23:1
-//   --mr-color-action-text-on-dark on black   7.45:1
-//   --mr-color-text-secondary on white    4.95:1
+//   --mr-color-action-text-inverse on black   7.45:1
+//   --mr-color-text-muted on white    4.95:1
 //   --mr-color-focus on white             6.4:1 (3:1 needed for a focus ring)
+//
+// Naming: text-* is text, surface-* a background, border-* a line, and a -text or
+// -surface suffix is the text and the tint of a status colour (danger-text,
+// danger-surface).
 //
 // Tokens named for one page or one control (accent, status, border and text grey
 // steps) hold the colour that page used before tokens existed, unchanged in both
 // themes. They are candidates to merge into the shared tokens once a colour
 // decision allows changing how those pages look.
+//
 // Bootstrap's .text-success reads this variable (tokens/_utilities.scss). It is
 // not inherited, so it colours the matching element only, as a colour declaration
 // would: success text nested inside a tinted element keeps its own colour. The
@@ -32,24 +37,38 @@
   // used as text.
   --mr-color-action: var(--mr-#{$mr-action-key});
   --mr-color-action-text: var(--mr-#{$mr-action-text-key});
-  --mr-color-action-text-on-dark: var(--mr-#{$mr-action-text-dark-key});
-  --mr-color-text-secondary: var(--mr-#{$mr-text-secondary-key});
+  // Orange text on an always-black surface (the footer).
+  --mr-color-action-text-inverse: var(--mr-#{$mr-action-text-dark-key});
+  --mr-color-text-muted: var(--mr-#{$mr-text-secondary-key});
 
   // Keyboard focus ring (3:1 against the page, WCAG 2.2 SC 1.4.11); the inverse one
   // is drawn on the orange navbar and the black footer.
   --mr-color-focus: var(--mr-blue-599);
-  --mr-color-focus-on-fill: var(--mr-white);
+  // White on an always-dark surface; also the focus ring drawn on the orange navbar and
+  // the black footer.
+  --mr-color-text-inverse: var(--mr-white);
 
-  // Status colours
+  // Status colours. The -text and -surface variants (tint behind the text) and info and
+  // warning are Bootstrap's own alert colours; nothing reads them until a component does.
   --mr-color-danger: var(--mr-red-503);
+  --mr-color-danger-surface: var(--mr-red-113);
   --mr-color-success: var(--mr-green-503);
+  --mr-color-success-surface: var(--mr-green-102);
+  --mr-color-info: var(--mr-cyan-248);
+  --mr-color-info-text: var(--mr-cyan-687);
+  --mr-color-info-surface: var(--mr-cyan-61);
+  --mr-color-warning: var(--mr-yellow-185);
+  --mr-color-warning-text: var(--mr-yellow-657);
+  --mr-color-warning-surface: var(--mr-yellow-41);
   --mr-color-selection: var(--mr-blue-501);
 
   // Surfaces and text that keep one colour in both themes (a white card on the dark
   // page stays white).
   --mr-color-paper: var(--mr-white);
   --mr-color-ink: var(--mr-black);
-  --mr-color-text-on-fill: var(--mr-white);
+  // A background that stays dark in both themes (footer, volunteer banner pill).
+  --mr-color-surface-inverse: var(--mr-black);
+  --mr-color-text-on-action: var(--mr-white);
   --mr-color-text-on-dark: var(--mr-grey-12);
   --mr-color-text-on-light: var(--mr-grey-856);
   --mr-color-text-on-accent-soft: var(--mr-grey-59);
@@ -57,6 +76,10 @@
   --mr-color-fill-dark-alt: var(--mr-grey-868);
   --mr-color-surface-pale: var(--mr-grey-21);
   --mr-color-surface-tab: var(--mr-grey-85);
+  // The grey active tab and other sunken fills.
+  --mr-color-surface-sunken: var(--mr-grey-67);
+  // Boundary of a control or drop zone (3:1 on white, WCAG 1.4.11).
+  --mr-color-border-control: var(--mr-grey-387);
 
   // Grey text steps, darkest first
   --mr-color-text-strong: var(--mr-grey-788);
