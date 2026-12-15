@@ -66,7 +66,6 @@ app/views/layouts/_header.html.erb
 app/views/layouts/_photoswipe.html.erb
 app/views/layouts/_quick_access_link.html.erb
 app/views/layouts/_staff_area_header.html.erb
-app/views/layouts/_sub_space_header.html.erb
 app/views/layouts/admin_area.html.erb
 app/views/layouts/staff_area.html.erb
 app/views/makes/new.html.erb
@@ -139,11 +138,6 @@ app/views/static_pages/get_involved.html.erb
 app/views/static_pages/home.html.erb
 app/views/static_pages/labs.html.erb
 app/views/static_pages/resources.html.erb
-app/views/sub_space_booking/_admin.html.erb
-app/views/sub_space_booking/_approve_recurring_modal.html.erb
-app/views/sub_space_booking/_book_modal.html.erb
-app/views/sub_space_booking/edit.html.erb
-app/views/sub_space_booking/index.html.erb
 app/views/template/file.html.erb
 app/views/users/_flag.html.erb
 app/views/users/_membership_tag.html.erb

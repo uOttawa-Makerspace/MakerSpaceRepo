@@ -747,11 +747,11 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
     it "pins the exact 5-entry legend in order" do
       expect(described_class.color_legend).to eq(
         [
-          { id: "your_pending_bookings", name: "Your Pending Bookings", color: "#B5A500" },
-          { id: "your_confirmed_bookings", name: "Your Confirmed Bookings", color: "#49794b" },
-          { id: "other_pending_bookings", name: "Other Pending Bookings", color: "#FFA500" },
-          { id: "other_confirmed_bookings", name: "Other Confirmed Bookings", color: "#497979" },
-          { id: "blocking_booking", name: "Blocking Bookings", color: "#ABABABFF" }
+          { id: "your_pending_bookings", color: "#B5A500" },
+          { id: "your_confirmed_bookings", color: "#49794b" },
+          { id: "other_pending_bookings", color: "#FFA500" },
+          { id: "other_confirmed_bookings", color: "#497979" },
+          { id: "blocking_booking", color: "#ABABABFF" }
         ]
       )
     end

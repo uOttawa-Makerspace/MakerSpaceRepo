@@ -31,3 +31,4 @@ ignore_missing:
 # Keys looked up by a gem, not by app code, so the scanner cannot see their use.
 ignore_unused:
   - "password_validator.*" # nobspw_rails7 password strength messages
+  - "sub_space_booking.legend.*" # one per SubSpaceBooking::COLOR_LEGEND id, looked up by id

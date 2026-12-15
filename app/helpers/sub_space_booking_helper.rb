@@ -13,6 +13,14 @@ module SubSpaceBookingHelper
     rules
   end
 
+  # One booking of a recurring series as the approval modal lists it: its day, and its start and end times.
+  def booking_series_label(booking)
+    t("sub_space_booking.recurring_modal.date_label",
+      day: l(booking.start_time, format: :booking_series_day),
+      from: l(booking.start_time, format: :booking_series_clock),
+      to: l(booking.end_time, format: :booking_series_clock))
+  end
+
   private
 
   def booking_approval_rule(room)
