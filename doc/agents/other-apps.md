@@ -27,4 +27,4 @@ Read this before you change a route, a controller's JSON response, a serializer,
 
 ## Design Day code in this repository
 
-Design Day code in this repository is hands-off until the maintainers say otherwise: do not change it, even to tidy it. `AGENTS.md` lists the files.
+The Design Day code here (`app/controllers/admin/design_days_controller.rb`, `app/controllers/api/v1/design_days_controller.rb`, `app/models/design_day.rb`, `app/models/design_day_schedule.rb`, `app/serializers/api/v1/design_day_serializer.rb`, `app/views/admin/design_days/` and `app/javascript/entrypoints/design_days.js`) may be changed like any other code. The data the Design Day site reads, from `/api/v1` and from the admin area's data endpoint, is a contract with that site: change it only together with design-day-react.
