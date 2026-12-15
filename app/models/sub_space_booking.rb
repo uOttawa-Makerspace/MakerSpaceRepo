@@ -276,6 +276,12 @@ class SubSpaceBooking < ApplicationRecord
     times_changing? || will_save_change_to_sub_space_id?
   end
 
+  # Whether this save changes what the booker was told about the booking: its times, its room, its title or its
+  # description (the booker is mailed the new details). Whether it blocks the room is not the booker's concern.
+  def details_changing?
+    moving? || will_save_change_to_name? || will_save_change_to_description?
+  end
+
   # Whether an admin block in this booking's room, other than this booking, overlaps its times (the zoned
   # instants the model stores, compared with the stored UTC instants of the blocks).
   def overlaps_block?

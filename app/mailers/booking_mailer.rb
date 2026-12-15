@@ -24,13 +24,13 @@ class BookingMailer < ApplicationMailer
   end
 
   def send_booking_approved(booking_id)
-    @booking = SubSpaceBooking.find(booking_id)
-    @sub_space = SubSpace.find(@booking.sub_space_id)
-    @email = @booking.user.email
+    mail_booking_details(booking_id, :approved)
+  end
 
-    return if @email.blank?
-
-    mail(to: @email)
+  # Tells the booker that their booking's times, room, title or description changed, with the new details. The same
+  # mail as send_booking_approved, with the "updated" wording.
+  def send_booking_updated(booking_id)
+    mail_booking_details(booking_id, :updated)
   end
 
   # Tells the booker that staff declined the booking. French first, then English, like the access mails.
@@ -78,6 +78,19 @@ class BookingMailer < ApplicationMailer
   end
 
   private
+
+  # The booking's details mailed to the booker; status (:approved or :updated) picks the wording in the
+  # send_booking_approved template, and the subject comes from the calling action.
+  def mail_booking_details(booking_id, status)
+    @booking = SubSpaceBooking.find(booking_id)
+    @sub_space = SubSpace.find(@booking.sub_space_id)
+    @email = @booking.user&.email
+    @status = status
+
+    return if @email.blank?
+
+    mail(to: @email, template_name: "send_booking_approved")
+  end
 
   # Where a mail to the requester goes: nil, so nothing is sent, when the account was deleted or
   # has no email.

@@ -340,6 +340,11 @@ fr:
       hello: "Bonjour %{name},"
       body: "Votre réservation dans %{room} pour %{description} du %{start} au %{end} a été approuvée."
       why_received: "Vous avez reçu ce courriel parce que votre réservation a été approuvée."
+      # The same mail sent by send_booking_updated, when the booking's times, room, title or description change
+      updated_body: "Votre réservation dans %{room} pour %{description} du %{start} au %{end} a été modifiée."
+      updated_why_received: "Vous avez reçu ce courriel parce que votre réservation a été modifiée."
+    send_booking_updated:
+      subject: "Réservation modifiée"
     send_booking_approval_request_approved:
       subject: "Demande d'accès aux réservations acceptée"
       hello: "Bonjour %{name},"

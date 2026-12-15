@@ -171,11 +171,7 @@ class SubSpaceBookingController < SessionsController
     refusal = update_refusal(@sub_space_booking)
     return render_update_limit_error(refusal) if refusal
 
-    if @sub_space_booking.update(sub_space_booking_update_params)
-      render_updated
-    else
-      render_update_invalid
-    end
+    save_update ? render_updated : render_update_invalid
   end
 
   def approve
@@ -558,6 +554,15 @@ class SubSpaceBookingController < SessionsController
     return slot_taken_failure if booking.moving? && booking.overlaps_block?
 
     room_limit_failure(booking) if !@user.admin? && booking.times_changing?
+  end
+
+  # Saves the edit. Once it is saved, the booker is mailed the new details when its times, room, title or
+  # description changed; an edit that changes nothing they were told sends no mail.
+  def save_update
+    details_changing = @sub_space_booking.details_changing?
+    saved = @sub_space_booking.update(sub_space_booking_update_params)
+    BookingMailer.send_booking_updated(@sub_space_booking.id).deliver_later if saved && details_changing
+    saved
   end
 
   def refuse_approved_edit
