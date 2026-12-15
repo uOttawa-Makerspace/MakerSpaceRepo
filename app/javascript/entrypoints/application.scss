@@ -38,9 +38,8 @@ $grid-breakpoints: (
   xxxl: 1600px,
 );
 
-// Bootstrap's configuration is loaded first so its utility classes can be
-// pointed at the theme colours below; bootstrap.scss loads it again, which
-// keeps these changes and emits no CSS.
+// Bootstrap's configuration, loaded early for utility-variables() below;
+// bootstrap.scss loads it again, which emits nothing and keeps the changes.
 @import "bootstrap/scss/functions";
 @import "bootstrap/scss/variables";
 @import "bootstrap/scss/variables-dark";
@@ -178,7 +177,7 @@ $utilities: utility-variables(
       color: #{tint-color($primary-text-dark, 20%)} !important;
     }
   }
-  // Read by .border-primary (see the utility variables above).
+  // Read by Bootstrap's .border-primary (see utility-variables() above).
   --utility-border-primary: var(--primary-text);
   // Muted colour for items. It is declared before the .dropdown-item rules
   // below, so their hover, active and danger colours still win at equal
@@ -570,10 +569,10 @@ trix-toolbar .trix-button-group--file-tools {
     display: unset;
   }
 
-  // Read by .text-dark and .text-muted (see the utility variables in section 1).
+  // Read by Bootstrap's text and background utilities (see utility-variables()
+  // in section 1).
   --utility-text-dark: var(--bs-gray-300);
   --utility-text-muted: var(--bs-gray-500);
-  // Read by .bg-light and .bg-white (see the utility variables in section 1).
   --utility-bg-light: var(--bs-tertiary-bg);
   --utility-bg-white: var(--bs-tertiary-bg);
 
