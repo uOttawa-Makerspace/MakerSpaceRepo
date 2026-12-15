@@ -460,7 +460,10 @@ class SubSpaceBookingController < SessionsController
     end
   end
 
+  # A room block is an admin closing the room, not a booking anyone waits on or is told about: it mails nobody.
   def send_booking_created_mail(booking)
+    return if booking.blocking
+
     if booking.pending?
       BookingMailer.send_booking_needs_approval(booking.id).deliver_later
     else # approved: a new booking is saved as pending or approved
