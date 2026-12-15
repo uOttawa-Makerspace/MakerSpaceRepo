@@ -10,7 +10,7 @@
                     <% @recent_projects.take(8).each do |project| %>
                         <%= link_to repository_path(project.user_username, project.slug), class: 'card link-dark', target: '_blank', rel: 'noopener' do %>
                             <% if project.photos.empty? %>
-                                <%= vite_image_tag 'images/C_square.png', alt: '', width: 273, height: 273, class: 'card-img-top object-fit-cover', loading: 'lazy' %>
+                                <%= vite_image_tag 'images/C_square.png', alt: '', width: 273, height: 273, class: 'card-img-top object-fit-contain', loading: 'lazy' %>
                             <% else %>
                                 <%= image_tag image_at_size(project.photos.first.image, :explore), alt: '', class: 'card-img-top object-fit-cover', loading: 'lazy' %>
                             <% end %>

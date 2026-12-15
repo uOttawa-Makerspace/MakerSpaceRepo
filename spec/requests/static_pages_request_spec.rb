@@ -350,23 +350,23 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       end
     end
 
-    it "gives the explore placeholder image its pixel size and keeps it square" do
+    it "gives the explore placeholder image its pixel size and shows the whole square logo" do
       create(:repository, title: "Plain Gizmo").photos.destroy_all
       get root_path
       cards = Nokogiri::HTML(response.body).css("#exploreCarousel a.card")
       placeholder = cards.find { |node| node.at_css(".card-title").text == "Plain Gizmo" }.at_css("img")
       expect(placeholder["src"]).to include("C_square")
       expect([placeholder["width"], placeholder["height"]]).to eq(%w[273 273])
-      expect(placeholder["class"].split).to include("object-fit-cover")
+      expect(placeholder["class"].split).to include("object-fit-contain")
     end
 
-    it "gives the Makerstore placeholder card its pixel size and keeps it square" do
+    it "gives the Makerstore placeholder card its pixel size and shows the whole square logo" do
       get root_path
       card = Nokogiri::HTML(response.body).css("#storeCarousel a.card").find { |a| a["href"] == "https://makerstore.ca" }
       image = card.at_css("img")
       expect(image["src"]).to include("C_square")
       expect([image["width"], image["height"]]).to eq(%w[273 273])
-      expect(image["class"].split).to include("object-fit-cover")
+      expect(image["class"].split).to include("object-fit-contain")
     end
 
     it "gives the welcome photo its pixel size and a smaller copy for small screens" do
