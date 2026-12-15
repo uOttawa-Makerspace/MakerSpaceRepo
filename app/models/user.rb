@@ -1264,10 +1264,6 @@ class User < ApplicationRecord
     programs.reload.pluck(:program_type)
   end
 
-  def staff_in_space?
-    staff_spaces.exists?
-  end
-
   # The spaces this user may switch the staff dashboard to: every space for staff and admins, whatever spaces they
   # are assigned to (assignments set calendar colours and shift lists, not where staff may work).
   def workable_spaces
@@ -1297,14 +1293,6 @@ class User < ApplicationRecord
 
   def internal?
     INTERNAL_IDENTITIES.include?(identity)
-  end
-
-  def return_program_status
-    {
-      volunteer: volunteer_program?,
-      dev: dev_program?,
-      teams: teams_program?
-    }
   end
 
   # ============================================
@@ -1349,10 +1337,6 @@ class User < ApplicationRecord
   # Instance Methods - Certifications & Training
   # ============================================
 
-  def get_certifications_names
-    certifications.map(&:get_name_en)
-  end
-
   # Trainings with no active certification, whether it was earned in a training
   # session or through a proficient project. One query; a certification with
   # neither (legacy/orphaned rows) simply holds no training.
@@ -1391,10 +1375,6 @@ class User < ApplicationRecord
   # ============================================
   # Instance Methods - Volunteer
   # ============================================
-
-  def get_volunteer_tasks_from_volunteer_joins
-    volunteer_task_joins.joined.includes(:volunteer_task).map(&:volunteer_task)
-  end
 
   def get_total_cc
     cc_moneys.sum(:cc)
