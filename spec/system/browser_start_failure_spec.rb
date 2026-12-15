@@ -6,6 +6,8 @@ require "rails_helper"
 # timeout, or Chrome may not start. Each example runs in a session of its own,
 # so the worker's shared browser is untouched.
 RSpec.describe "Browser start failures", type: :system, skip_bullet: true do
+  include ChromedriverPortHold
+
   around do |example|
     Dir.mktmpdir("browser-start") do |dir|
       @dir = Pathname(dir)
@@ -41,7 +43,7 @@ RSpec.describe "Browser start failures", type: :system, skip_bullet: true do
       chrome = page.driver.options[:options]
       real_binary = chrome.binary
       chrome.binary = script("chrome", "exit 1")
-      held_port = bind_lowest_free_port
+      held_port = hold_lowest_free_port
       begin
         expect { visit "/" }.to raise_error(Selenium::WebDriver::Error::SessionNotCreatedError)
       ensure
@@ -53,6 +55,21 @@ RSpec.describe "Browser start failures", type: :system, skip_bullet: true do
       expect(page.evaluate_script("1 + 1")).to eq(2)
     ensure
       page.driver.quit
+    end
+  end
+
+  # A port held while another worker's chromedriver starts can be the one that
+  # chromedriver was given; it then fails to bind and its start times out. Here
+  # the example holds Selenium's start lock, as a starting chromedriver does.
+  it "holds a port only while no chromedriver is starting" do
+    start_lock = Selenium::WebDriver::SocketLock.new(
+      Selenium::WebDriver::Chrome::Service::DEFAULT_PORT - 1, Selenium::WebDriver::ServiceManager::SOCKET_LOCK_TIMEOUT
+    )
+    stub_const("Selenium::WebDriver::ServiceManager::SOCKET_LOCK_TIMEOUT", 0)
+
+    start_lock.locked do
+      expect { hold_lowest_free_port&.close }
+        .to raise_error(Selenium::WebDriver::Error::WebDriverError, /unable to bind to locking port/)
     end
   end
 
@@ -74,16 +91,5 @@ RSpec.describe "Browser start failures", type: :system, skip_bullet: true do
     Process.kill("KILL", pid_file.read.to_i) if pid_file.exist?
   rescue Errno::ESRCH
     nil
-  end
-
-  # Binds the lowest port from chromedriver's default upward that is free on
-  # 127.0.0.1. Binding is the check, so no other process can take the port
-  # between finding it and holding it.
-  def bind_lowest_free_port
-    (Selenium::WebDriver::Chrome::Service::DEFAULT_PORT..).each do |port|
-      return TCPServer.new("127.0.0.1", port)
-    rescue Errno::EADDRINUSE
-      next
-    end
   end
 end
