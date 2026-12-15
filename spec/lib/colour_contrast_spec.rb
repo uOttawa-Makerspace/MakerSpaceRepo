@@ -98,10 +98,13 @@ RSpec.describe "Theme colour contrast" do
   end
 
   # A font-weight utility is !important and would beat the bold active pill.
+  # Class lists in markup (class="...") and in Ruby helpers (class: "...").
   it "leaves the weight of pill tab links to the stylesheet" do
-    pills = Rails.root.glob("app/{views,components}/**/*.erb").map(&:read).grep(/nav-pills/)
-    expect(pills).not_to be_empty
-    pills.each { |view| expect(view).not_to match(/class="nav-link[^"]*\bfw-/) }
+    sources = Rails.root.glob("app/{views,components,helpers}/**/*.{erb,rb}").map(&:read).grep(/nav-pills/)
+    expect(sources).not_to be_empty
+    class_lists = sources.flat_map { |source| source.scan(/class(?:=|:\s*)(["'])(.*?)\1/m).map(&:last) }
+    weighted = class_lists.select { |list| list.match?(/(?<![\w-])nav-link(?![\w-])/) && list.match?(/(?<![\w-])fw-/) }
+    expect(weighted).to eq([])
   end
 
   it "leaves large buttons at their own size and small buttons at their own height" do
