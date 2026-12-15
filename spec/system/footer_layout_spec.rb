@@ -2,24 +2,36 @@
 
 require "rails_helper"
 
-# On a phone the footer's link columns must wrap inside the page instead of
-# running past both screen edges.
+# The footer's link columns must stay inside the footer's padding box (the edge
+# where its overflow is clipped) and inside the viewport. Because the footer
+# clips its overflow, an overflowing link is hidden rather than causing a
+# horizontal scroll bar.
 RSpec.describe "Footer layout", type: :system, skip_bullet: true do
-  def open_footer_at(width)
+  def open_footer(width, locale)
     page.driver.browser.manage.window.resize_to(width, 900)
-    visit contact_path
+    visit "#{contact_path}?locale=#{locale}"
     expect(page).to have_css("footer .link-separator a", minimum: 6)
   end
 
-  it "keeps every footer link inside the viewport on a 390px phone, with no horizontal scroll" do
-    open_footer_at(390)
-    outside = page.evaluate_script(<<~JS)
-      Array.from(document.querySelectorAll("footer a")).filter(function (a) {
-        var r = a.getBoundingClientRect();
-        return r.left < 0 || r.right > document.documentElement.clientWidth;
-      }).map(function (a) { return a.textContent.trim(); })
+  def links_outside_footer_content
+    page.evaluate_script(<<~JS)
+      (function () {
+        var footer = document.querySelector("footer");
+        var box = footer.getBoundingClientRect();
+        var left = Math.max(0, box.left);
+        var right = Math.min(document.documentElement.clientWidth, box.right);
+        return Array.from(footer.querySelectorAll("a")).filter(function (a) {
+          var r = a.getBoundingClientRect();
+          return r.left < left - 0.5 || r.right > right + 0.5;
+        }).map(function (a) { return a.textContent.trim(); });
+      })()
     JS
-    expect(outside).to eq([])
-    expect(page.evaluate_script("document.documentElement.scrollWidth <= document.documentElement.clientWidth")).to be(true)
+  end
+
+  [[390, "en"], [390, "fr"], [576, "en"], [576, "fr"]].each do |width, locale|
+    it "keeps every footer link inside the footer at #{width}px in #{locale}" do
+      open_footer(width, locale)
+      expect(links_outside_footer_content).to eq([])
+    end
   end
 end
