@@ -45,6 +45,10 @@ RSpec.describe "Repository zip download",
   before { allow(Repository::ZipCache).to receive(:directory).and_return(cache_dir) }
   after { FileUtils.rm_rf(cache_dir.to_s) }
 
+  # Plenty of free disk, so whether a zip is cached never depends on the machine running the spec; the examples
+  # for a full disk stub less.
+  before { allow(Repository::ZipCache).to receive(:free_bytes).and_return(100 * Repository::ZipCache::GIGABYTE) }
+
   # Downloads need a signed-in user; most examples are the owner.
   before { content_login!(owner) }
 
@@ -228,7 +232,6 @@ RSpec.describe "Repository zip download",
   describe "rate limit" do
     before do
       add_file("a.txt")
-      allow(Repository::ZipCache).to receive(:free_bytes).and_return(100 * Repository::ZipCache::GIGABYTE)
     end
 
     it "answers 429 after 20 downloads an hour for a user" do

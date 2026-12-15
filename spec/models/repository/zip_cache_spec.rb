@@ -88,6 +88,51 @@ RSpec.describe Repository::ZipCache do
     end
   end
 
+  describe ".write_entries" do
+    let(:repository) { create(:repository) }
+
+    def attach(name, content)
+      upload = { io: StringIO.new(content), filename: name, content_type: "text/plain" }
+      RepoFile.create!(repository: repository, file: upload).file
+    end
+
+    def zipped(entries)
+      buffer = StringIO.new
+      written = nil
+      ZipKit::Streamer.open(buffer) { |zip| written = described_class.write_entries(zip, entries) }
+      names = []
+      Zip::File.open_buffer(StringIO.new(buffer.string)) { |zip| zip.each { |entry| names << entry.name } }
+      [written, names]
+    end
+
+    # The S3 SDK is loaded only with the S3 service; hiding it makes these examples behave the same whatever ran before.
+    before { hide_const("Aws") }
+
+    it "skips a file that is gone from storage and writes the others" do
+      kept = attach("kept.txt", "here")
+      gone = attach("gone.txt", "soon gone")
+      gone.blob.service.delete(gone.blob.key)
+      expect(zipped([["gone.txt", gone], ["kept.txt", kept]])).to eq([1, ["kept.txt"]])
+    end
+
+    it "skips a file that S3 reports gone part-way through its download, matching the S3 error by name" do
+      stub_const("Aws::S3::Errors::NoSuchKey", Class.new(StandardError))
+      kept = attach("kept.txt", "here")
+      gone = attach("gone.txt", "first part")
+      allow(gone).to receive(:download) do |&block|
+        block.call("first part")
+        raise Aws::S3::Errors::NoSuchKey, "gone"
+      end
+      expect(zipped([["gone.txt", gone], ["kept.txt", kept]])).to eq([1, ["kept.txt"]])
+    end
+
+    it "lets an error that is not a missing file through unchanged" do
+      file = attach("a.txt", "data")
+      allow(file).to receive(:download).and_raise(IOError, "boom")
+      expect { zipped([["a.txt", file]]) }.to raise_error(IOError, "boom")
+    end
+  end
+
   describe ".free_bytes" do
     it "reads the available space of a real directory" do
       allow(described_class).to receive(:free_bytes).and_call_original
