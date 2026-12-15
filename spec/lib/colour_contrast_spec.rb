@@ -194,7 +194,13 @@ RSpec.describe "Theme colour contrast" do
     "success text on its tint (online chip)" => ["--mr-color-success-text", "--mr-color-success-surface", :light, 4.5],
     "dark theme success text on its tint" => ["--mr-color-success-text", "--mr-color-success-surface", :dark, 4.5],
     "dark theme info colour on the page (non-text)" => ["--mr-color-info", DARK_PAGE, :dark, 3.0],
-    "dark theme warning colour on the page (non-text)" => ["--mr-color-warning", DARK_PAGE, :dark, 3.0]
+    "dark theme warning colour on the page (non-text)" => ["--mr-color-warning", DARK_PAGE, :dark, 3.0],
+    "text on the surface (help headings)" => ["--mr-color-text", "--mr-color-surface", :light, 4.5],
+    "dark theme text on the surface" => ["--mr-color-text", "--mr-color-surface", :dark, 4.5],
+    "muted text on the surface (help body text)" => ["--mr-color-text-muted", "--mr-color-surface", :light, 4.5],
+    "dark theme muted text on the surface" => ["--mr-color-text-muted", "--mr-color-surface", :dark, 4.5],
+    "action text on the surface (help links)" => ["--mr-color-action-text", "--mr-color-surface", :light, 4.5],
+    "dark theme action text on the surface" => ["--mr-color-action-text", "--mr-color-surface", :dark, 4.5]
   }.each do |name, (foreground, background, theme, minimum)|
     it "token: #{name} is at least #{minimum}:1" do
       expect(ratio(token_hex(foreground, theme), token_hex(background, theme))).to be >= minimum
