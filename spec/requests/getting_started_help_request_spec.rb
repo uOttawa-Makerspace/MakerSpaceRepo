@@ -67,8 +67,9 @@ RSpec.describe "Getting started help pages", type: :request do
       expect(account_steps[1]).to include("Choose a username.",
                                           "only letters (accented letters are allowed) and numbers",
                                           "at most 20 characters")
-      expect(account_steps[3]).to include("at least 8 characters, including 5 different characters")
-      expect(account_steps.join(" ")).not_to match(/repository name|10 characters/)
+      expect(account_steps[3]).to include("at least 8 characters, including 5 different characters",
+                                          "or contain your username or email address.")
+      expect(account_steps.join(" ")).not_to match(/repository name|10 characters|your name/)
     end
 
     it "reads correctly on the repository page" do
@@ -85,8 +86,9 @@ RSpec.describe "Getting started help pages", type: :request do
       expect(account_steps[1]).to include("Choisissez un nom d'utilisateur.",
                                           "que des lettres (les lettres accentuées sont permises) et des chiffres",
                                           "au plus 20 caractères")
-      expect(account_steps[3]).to include("au moins 8 caractères, dont 5 caractères différents")
-      expect(account_steps.join(" ")).not_to match(/nom de dépôt|10 caractères/)
+      expect(account_steps[3]).to include("au moins 8 caractères, dont 5 caractères différents",
+                                          "ni contenir votre nom d'utilisateur ou votre adresse courriel.")
+      expect(account_steps.join(" ")).not_to match(/nom de dépôt|10 caractères|votre nom,/)
     end
 
     it "reads correctly on the repository page" do
