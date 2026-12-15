@@ -5,6 +5,7 @@ $pagination-border-radius: 0;
 $body-top-padding: 4rem; // Navbar height
 $input-border-radius: 0.25rem !default;
 $enable-negative-margins: true;
+$headings-font-weight: 600;
 // Links are not underlined by default (this covers .btn-link too); links in
 // running text are underlined in accessibility.scss.
 $link-decoration: none;
@@ -173,14 +174,6 @@ body {
 
 h1 {
   font-size: 2.25rem;
-}
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-weight: 600;
 }
 p {
   margin: 0.5rem 0;
