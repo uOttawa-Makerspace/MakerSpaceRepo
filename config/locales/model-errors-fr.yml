@@ -319,3 +319,16 @@ fr:
       messages:
         upload_too_large: "%{filename} est trop volumineux (maximum : %{max_size})"
         upload_type_not_allowed: "%{filename} a un type de fichier non autorisé (%{detected_type})"
+  # Password strength messages (see model-errors-en.yml). They read after the attribute name
+  # ("Mot de passe est trop court").
+  password_validator:
+    name_included_in_password: "ressemble trop à votre nom"
+    username_included_in_password: "ressemble trop à votre nom d'utilisateur"
+    email_included_in_password: "ressemble trop à votre adresse courriel"
+    domain_included_in_password: "ressemble trop à ce nom de domaine"
+    password_too_short: "est trop court"
+    password_too_long: "est trop long"
+    not_enough_unique_characters: "ne contient pas assez de caractères différents"
+    password_not_allowed: "n'est pas autorisé"
+    password_too_common: "est trop courant"
+    fallback: "n'est pas valide"

@@ -28,3 +28,6 @@ ignore_missing:
   # Defined in Ruby (config/locales/number.rb), which i18n-tasks does not read.
   all:
     - date.day_ordinal
+# Keys looked up by a gem, not by app code, so the scanner cannot see their use.
+ignore_unused:
+  - "password_validator.*" # nobspw_rails7 password strength messages
