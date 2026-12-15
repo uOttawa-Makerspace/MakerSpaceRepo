@@ -279,7 +279,8 @@ class StaffDashboardController < StaffAreaController
     end
     respond_to do |format|
       format.html do
-        @users = @users.includes(:lab_sessions, :rfid) if @query.present?
+        @users = @users.includes(:rfid)
+        @users = @users.includes(:lab_sessions) if @query.present?
         @unlinked_cards = @space.unlinked_cards_for(@users)
       end
       format.json { render json: @users.as_json(only: SEARCH_JSON_FIELDS) }
