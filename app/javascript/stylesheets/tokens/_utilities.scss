@@ -34,9 +34,8 @@
 // can only change a utility Bootstrap already has, not one added here.
 // .text-primary, .text-secondary and .text-dark use the app's text colours in both
 // themes (--mr-color-action-text, --mr-color-text-muted, --mr-color-text). The other
-// tokens are set on the dark
-// theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's own
-// colours apply.
+// tokens are set on the dark theme only, in section 5 and accessibility.scss;
+// elsewhere Bootstrap's own colours apply.
 $utilities: map-merge(
   $utilities,
   (
