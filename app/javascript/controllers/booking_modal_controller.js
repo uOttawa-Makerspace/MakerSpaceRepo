@@ -29,7 +29,8 @@ export default class extends AccessorController {
     "subspace", "recurring", "recurringField", "recurringEnd", "recurringType",
     "blocking", "submit", "part", "feedback",
   ];
-  static values = { mode: String };
+  // The modal's translated titles, for a new booking and for an existing one.
+  static values = { mode: String, newTitle: String, updateTitle: String };
   static outlets = ["booking-calendar", "booking-toast"];
 
   connect() {
@@ -70,7 +71,7 @@ export default class extends AccessorController {
   showMode(mode) {
     this.modeValue = mode;
     this.titleTarget.innerText =
-      mode === "new" ? "New Booking" : "Update Booking";
+      mode === "new" ? this.newTitleValue : this.updateTitleValue;
     this.partTargets.forEach(
       (part) => (part.hidden = !part.dataset.modes.split(" ").includes(mode)),
     );

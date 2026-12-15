@@ -395,6 +395,14 @@ describe("new booking", () => {
     expect($("bookModal").classList.contains("show")).toBe(false);
   });
 
+  it("titles the modal with the page's own texts", async () => {
+    const cal = await boot();
+    $("bookModal").dataset.bookingModalNewTitleValue = "Nouvelle réservation";
+    cal.options.customButtons.book.click();
+
+    expect($("bookingModalLabel").innerText).toBe("Nouvelle réservation");
+  });
+
   it("titles the partly booked toast with the page's own text", async () => {
     const cal = await boot();
     $("booking_toast").dataset.partlyDoneTitle = "Réservation en partie faite";

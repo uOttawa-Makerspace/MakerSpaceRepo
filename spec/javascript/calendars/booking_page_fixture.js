@@ -38,7 +38,7 @@ const ATTRIBUTES = {
   toast_title: 'data-booking-toast-target="title"',
   toast_text: 'data-booking-toast-target="text"',
   bookModal:
-    'data-controller="booking-modal" data-booking-modal-booking-calendar-outlet="#booked-calendar" data-booking-modal-booking-toast-outlet="#booking_toast"',
+    'data-controller="booking-modal" data-booking-modal-booking-calendar-outlet="#booked-calendar" data-booking-modal-booking-toast-outlet="#booking_toast" data-booking-modal-new-title-value="New Booking" data-booking-modal-update-title-value="Update Booking"',
   bookingModalLabel: modal("title"),
   sub_space_booking_id: modal("id"),
   "book-name": modal("name"),
