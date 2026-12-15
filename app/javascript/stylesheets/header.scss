@@ -129,6 +129,14 @@
     object-fit: cover;
   }
 
+  // The guest's sign-in slot on the collapsed bar starts from zero width and takes the space
+  // left, so the brand, the sign-in link and the toggler always share one line: a flex item
+  // wraps by its starting size, and a wider font would otherwise push the toggler down.
+  .navbar-sign-in {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
   .navbar-brand {
     font-size: 1.4rem;
     @media (min-width: 1400px) {
