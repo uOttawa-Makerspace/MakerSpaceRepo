@@ -111,21 +111,6 @@ section#home {
     }
   }
 
-  #home-skills {
-    .skill-name p {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .skill-pill {
-      font-size: 0.8rem;
-      background-color: var(--bs-secondary-bg);
-      border-radius: 15px;
-      padding: 5px;
-    }
-  }
-
   #home-big-newsletter {
     h2 {
       font-size: 1.4em;
@@ -161,6 +146,21 @@ section#home {
     .workshop-title {
       font-weight: 700;
       font-size: 1.1rem;
+    }
+  }
+
+  #home-skills {
+    .skill-name p {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .skill-pill {
+      font-size: 0.8rem;
+      background-color: var(--bs-secondary-bg);
+      border-radius: 15px;
+      padding: 5px;
     }
   }
 

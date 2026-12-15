@@ -2,34 +2,6 @@
 
 section#getInvolved,
 section#resources {
-  #jumbotron {
-    text-align: center;
-    width: 100%;
-    background-position: center;
-    &.jumbotron-get-involved {
-      background-image:
-        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-        url("../images/get_involved/jumbotron.png");
-    }
-    &.jumbotron-resources {
-      background-image:
-        linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.4)),
-        url("../images/resources/jumbotron.png");
-    }
-    background-size: cover;
-    background-color: $primary;
-    margin: 0;
-    padding: 10% 15% 10% 15%;
-    h1 {
-      color: white;
-      //font-size: 5rem;
-      font-weight: 700;
-    }
-    p {
-      color: white;
-      //font-size: 2rem;
-    }
-  }
   .section-image {
     align-content: center;
     h2 {
@@ -69,6 +41,34 @@ section#resources {
     }
   }
 
+  #jumbotron {
+    text-align: center;
+    width: 100%;
+    background-position: center;
+    &.jumbotron-get-involved {
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
+        url("../images/get_involved/jumbotron.png");
+    }
+    &.jumbotron-resources {
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.4)),
+        url("../images/resources/jumbotron.png");
+    }
+    background-size: cover;
+    background-color: $primary;
+    margin: 0;
+    padding: 10% 15% 10% 15%;
+    h1 {
+      color: white;
+      //font-size: 5rem;
+      font-weight: 700;
+    }
+    p {
+      color: white;
+      //font-size: 2rem;
+    }
+  }
   .link-card {
     @include media-breakpoint-up(lg) {
       box-shadow: 4px 4px 8px 2px var(--bs-secondary-bg);

@@ -7,11 +7,10 @@ div#notice {
   right: 0;
   margin: 0 auto;
   height: 2rem;
-  line-height: 2rem !important;
-  font-size: 75%;
   font:
     300 1.1rem "Roboto",
     sans-serif;
+  line-height: 2rem !important;
   background-color: #5cb85c;
   color: #fff;
   z-index: 2;
@@ -27,10 +26,10 @@ div#alert {
   right: 0;
   margin: 0 auto;
   height: 2rem;
-  line-height: 2rem !important;
   font:
     300 1.1rem "Roboto",
     sans-serif;
+  line-height: 2rem !important;
   background-color: #cd5c5c;
   color: #fff;
   z-index: 2;

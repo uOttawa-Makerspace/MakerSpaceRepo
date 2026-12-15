@@ -10,8 +10,9 @@
 //
 // Cases that existed when a rule was turned on are recorded in
 // stylelint-suppressions.json, so only new cases fail; doc/maintenance.md
-// ("Stylesheet lint") has the workflow. Fixing a recorded case changes how
-// pages look, so each fix needs before and after screenshots.
+// ("Stylesheet lint") has the workflow. Fixing a recorded case can change how
+// pages look, so each fix shows the compiled CSS changes nothing, or comes
+// with before and after screenshots.
 //
 // no-invalid-position-at-import-rule stays off until the stylesheets move
 // from Sass @import to @use: Sass allows @import after rules (64 of them
@@ -29,7 +30,25 @@ export default {
     "at-rule-descriptor-no-unknown": true,
     "at-rule-descriptor-value-no-unknown": true,
     "at-rule-no-deprecated": true,
-    "at-rule-prelude-no-invalid": [true, { ignoreAtRules: ["media"] }],
+    // The core rule cannot read Sass's own at-rules, such as @function's
+    // signature, so it checks the CSS at-rules only.
+    "at-rule-prelude-no-invalid": [
+      true,
+      {
+        ignoreAtRules: [
+          "media",
+          "function",
+          "mixin",
+          "include",
+          "if",
+          "else",
+          "each",
+          "return",
+          "use",
+          "forward",
+        ],
+      },
+    ],
     "block-no-empty": true,
     "color-no-invalid-hex": true,
     "comment-no-empty": true,
@@ -86,12 +105,25 @@ export default {
     "scss/dollar-variable-no-missing-interpolation": true,
     "scss/function-no-unknown": [
       true,
-      // Bootstrap's colour functions, loaded with Bootstrap's Sass in application.scss
-      { ignoreFunctions: ["shade-color", "tint-color", "shift-color"] },
+      // Bootstrap's colour functions, loaded with Bootstrap's Sass in
+      // application.scss, and utility-variables(), the @function defined there.
+      {
+        ignoreFunctions: [
+          "shade-color",
+          "tint-color",
+          "shift-color",
+          "utility-variables",
+        ],
+      },
     ],
     "scss/function-quote-no-quoted-strings-inside": true,
     "scss/function-unquote-no-unquoted-strings-inside": true,
-    "scss/no-duplicate-dollar-variables": true,
+    // A variable updated inside an @each loop, such as $values in
+    // utility-variables() in application.scss, is the usual Sass way to build a map.
+    "scss/no-duplicate-dollar-variables": [
+      true,
+      { ignoreInsideAtRules: ["each"] },
+    ],
     "scss/no-duplicate-load-rules": true,
     "scss/no-duplicate-mixins": true,
     "scss/no-unused-private-members": true,
