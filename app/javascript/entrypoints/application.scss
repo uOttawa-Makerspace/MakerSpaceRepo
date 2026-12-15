@@ -5,6 +5,9 @@ $pagination-border-radius: 0;
 $body-top-padding: 4rem; // Navbar height
 $input-border-radius: 0.25rem !default;
 $enable-negative-margins: true;
+// Links are not underlined by default (this covers .btn-link too); links in
+// running text are underlined in accessibility.scss.
+$link-decoration: none;
 
 $utilities: (
   "overflow": (
@@ -183,7 +186,6 @@ p {
   margin: 0.5rem 0;
 }
 a {
-  text-decoration: none;
   transition: color 100ms;
 }
 
@@ -344,9 +346,6 @@ $dropdown-connection-size: 1rem;
 // get white from Bootstrap.
 .btn-primary {
   --bs-btn-color: white;
-}
-.btn-link {
-  text-decoration: none;
 }
 .tags > a {
   color: #fff !important;
