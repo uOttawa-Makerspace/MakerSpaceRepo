@@ -4,11 +4,6 @@
       "count": 2
     }
   },
-  "app/javascript/entrypoints/discount_codes.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "app/javascript/entrypoints/project_proposals.js": {
     "no-unused-vars": {
       "count": 3
