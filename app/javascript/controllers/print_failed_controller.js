@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus";
 
 // The print failed form of the printer usage log. A Notify failed button fills
-// it with the user and printer of its row. Picking a printer while no user is
-// picked fills in the user of that printer's last session.
+// it with its row's printer and the user of that printer's last session, in use
+// or not. Picking a printer while no user is picked fills in the same user.
 export default class extends Controller {
   static targets = ["user", "printer", "notes"];
 
@@ -21,9 +21,9 @@ export default class extends Controller {
       );
   }
 
-  // A Notify failed button: its row's user and printer, and empty notes. The
-  // user is left empty when the printer has no session in use. The button's
-  // data attributes are read as text.
+  // A Notify failed button: its row's last user and printer, and empty notes.
+  // The user is left empty when the printer's last session has no user. The
+  // button's data attributes are read as text.
   fill(event) {
     const { username, printerNumber } = event.currentTarget.dataset;
     const { userTarget, printerTarget, notesTarget } = /** @type {any} */ (

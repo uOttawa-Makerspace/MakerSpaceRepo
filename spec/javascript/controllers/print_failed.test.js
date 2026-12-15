@@ -130,10 +130,8 @@ describe("print failed form", () => {
     expect($("notes").value).toBe("");
   });
 
-  it("leaves the user empty for a Notify failed button of a printer not in use", async () => {
-    const { user, printer } = await mount(
-      lastUsers({ 5: { username: "ann", name: "Ann" } }),
-    );
+  it("leaves the user empty for a Notify failed button of a printer without a last user", async () => {
+    const { user, printer } = await mount(lastUsers({}));
     user.addOption({ id: "earlier", name: "Earlier" });
     user.value = "earlier";
     $("notify-idle").click();

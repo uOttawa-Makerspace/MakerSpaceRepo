@@ -27,14 +27,14 @@ RSpec.describe "Picker page flows", type: :system, skip_bullet: true do
       expect(picker_value("printerNumberSelect")).to eq(last_session.printer.id.to_s)
     end
 
-    it "leaves the user empty when the printer's last session is not in use" do
+    it "fills in the printer's last user when its last session is no longer in use" do
       last_session.update!(in_use: false)
       visit staff_printers_updates_printers_path
       expect(page).to have_css("#print_failed_message_username.tomselected", visible: :all)
       click_button "Notify failed"
       expect(page).to have_css("#printFailedModal.show")
       expect(picker_value("printerNumberSelect")).to eq(last_session.printer.id.to_s)
-      expect(picker_value("print_failed_message_username")).to eq("")
+      expect(picker_value("print_failed_message_username")).to eq(last_session.user.username)
     end
 
     it "lets staff replace the filled user by searching for another" do
