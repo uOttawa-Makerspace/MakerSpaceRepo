@@ -325,9 +325,10 @@ jobs:
       - name: Install Node dependencies
         run: yarn install --frozen-lockfile --prefer-offline
 
-      - name: Lint JavaScript and stylesheets, type-check JavaScript
+      - name: Lint JavaScript, check formatting, lint stylesheets, type-check JavaScript
         run: |
           yarn lint:js
+          yarn prettier:check
           yarn lint:css
           yarn lint:css:prune
           git diff --exit-code -- stylelint-suppressions.json || { echo "::error::stylelint-suppressions.json lists cases that are fixed. Run yarn lint:css:prune and commit the file."; exit 1; }
