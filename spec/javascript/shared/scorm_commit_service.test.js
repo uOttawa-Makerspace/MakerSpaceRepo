@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { disposeBootstrapComponents } from "../../../app/javascript/src/bootstrap_components.js";
 import { ScormCommitService } from "../../../app/javascript/src/scorm_commit_service.js";
 
 class FakeXhr {
@@ -37,7 +38,13 @@ beforeEach(() => {
     '<meta name="csrf-token" content="tok"><meta name="csrf-param" content="authenticity_token">';
 });
 
-afterEach(() => vi.unstubAllGlobals());
+// A failed commit shows a toast, which fades in on a Bootstrap timer that
+// outlives the example. Leave the page as Turbo does, so the fade ends here and
+// not after the test file's window is gone.
+afterEach(() => {
+  disposeBootstrapComponents();
+  vi.unstubAllGlobals();
+});
 
 const params = { cmi: { suspend_data: "abc" } };
 const stubBeacon = (impl) =>
