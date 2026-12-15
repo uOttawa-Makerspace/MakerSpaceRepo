@@ -158,8 +158,6 @@ fr:
         space: Espace
         start_time: Heure de début
         end_time: Heure de fin
-        created_by_id: Créé par
-        space_id: Espace
         event_type: Type d'événement
         training_id: Formation
         recurrence_rule: Règle de récurrence

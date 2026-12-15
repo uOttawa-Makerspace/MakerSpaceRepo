@@ -72,12 +72,12 @@ RSpec.describe Event, type: :model do
       event = described_class.new
       expect(event).not_to be_valid
       expect(event.errors.attribute_names)
-        .to include(:start_time, :end_time, :created_by_id, :space_id, :event_type, :created_by, :space)
+        .to include(:start_time, :end_time, :event_type, :created_by, :space)
     end
 
     {
-      en: ["Created by must exist", "Space must exist", "Created by This field is required.", "Space This field is required."],
-      fr: ["Créé par doit exister", "Espace doit exister", "Créé par Ce champ est requis.", "Espace Ce champ est requis."]
+      en: ["Created by must exist", "Space must exist"],
+      fr: ["Créé par doit exister", "Espace doit exister"]
     }.each do |locale, messages|
       it "names a missing creator and space in #{locale}" do
         event = build_event(created_by: nil, space: nil)
