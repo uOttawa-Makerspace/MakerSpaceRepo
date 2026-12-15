@@ -40,6 +40,7 @@ RSpec.describe "Repository sort order",
 
   {
     "explore page" => ->(params) { get explore_path, params: params },
+    "search page without a query" => ->(params) { get search_path, params: params },
     "project proposal page" => ->(params) { get project_proposal_path(proposal), params: params },
     "liked repositories page" => lambda do |params|
       repos.each { |repo| Like.create!(user_id: owner.id, repository_id: repo.id) }
@@ -57,6 +58,55 @@ RSpec.describe "Repository sort order",
           expect(titles_in_order(response.body)).to eq(order)
         end
       end
+    end
+  end
+
+  # With a search text the chosen sort orders the results; how close a title is to the text only breaks ties.
+  describe "search page with a query", mutant_expression: "SearchController#search" do
+    let!(:repos) do
+      {
+        "Lamp" => { like: 0, make: 0, created_at: 3.days.ago, updated_at: 4.days.ago },
+        "Lamp Stand" => { like: 1, make: 9, created_at: 2.days.ago, updated_at: 2.days.ago },
+        "Tall Lamp Stand Kit" => { like: 9, make: 1, created_at: 1.day.ago, updated_at: 3.days.ago }
+      }.map do |title, attrs|
+        create(:repository, owner: owner, title: title, share_type: "public").tap { |repo| repo.update!(attrs) }
+      end
+    end
+
+    def card_titles
+      Nokogiri::HTML(response.body).css(".card-body p.fw-bolder").map { |title| title.text.squish }
+    end
+
+    {
+      nil => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"],
+      "newest" => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"],
+      "most_likes" => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"],
+      "most_makes" => ["Lamp Stand", "Tall Lamp Stand Kit", "Lamp"],
+      "recently_updated" => ["Lamp Stand", "Tall Lamp Stand Kit", "Lamp"],
+      "unknown" => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"]
+    }.each do |sort, order|
+      it "orders the matches by #{sort.inspect}" do
+        get search_path, params: { q: "Lamp", sort: sort }.compact
+
+        expect(response).to have_http_status(:ok)
+        expect(card_titles).to eq(order)
+      end
+    end
+
+    it "puts the closest title first among matches the sort ranks equal" do
+      repos.each { |repo| repo.update!(like: 5) }
+
+      get search_path, params: { q: "Lamp", sort: "most_likes" }
+
+      expect(card_titles).to eq(["Lamp", "Lamp Stand", "Tall Lamp Stand Kit"])
+    end
+
+    it "keeps the other filters and pages by 12" do
+      12.times { |n| create(:repository, owner: owner, title: "Lamp Shade #{n}", share_type: "public") }
+
+      get search_path, params: { q: "Lamp", sort: "most_makes", page: 2 }
+
+      expect(card_titles.size).to eq(3)
     end
   end
 
