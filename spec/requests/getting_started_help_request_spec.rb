@@ -62,6 +62,15 @@ RSpec.describe "Getting started help pages", type: :request do
       expect(text).not_to include("an MakerRepo")
     end
 
+    it "describes choosing a username, not a repository name, and the real username and password rules" do
+      account_steps = steps(help_doc(getting_started_sua_path, "en")).map { |li| li.text.squish }
+      expect(account_steps[1]).to include("Choose a username.",
+                                          "only letters (accented letters are allowed) and numbers",
+                                          "at most 20 characters")
+      expect(account_steps[3]).to include("at least 8 characters, including 5 different characters")
+      expect(account_steps.join(" ")).not_to match(/repository name|10 characters/)
+    end
+
     it "reads correctly on the repository page" do
       text = help_doc(getting_started_cr_path, "en").text.squish
       expect(text).to include("Select one of the available licenses. For example, the Creative Commons - Attribution license.")
@@ -71,6 +80,15 @@ RSpec.describe "Getting started help pages", type: :request do
   end
 
   describe "French copy" do
+    it "describes choosing a username, not a repository name, and the real username and password rules" do
+      account_steps = steps(help_doc(getting_started_sua_path, "fr")).map { |li| li.text.squish }
+      expect(account_steps[1]).to include("Choisissez un nom d'utilisateur.",
+                                          "que des lettres (les lettres accentuées sont permises) et des chiffres",
+                                          "au plus 20 caractères")
+      expect(account_steps[3]).to include("au moins 8 caractères, dont 5 caractères différents")
+      expect(account_steps.join(" ")).not_to match(/nom de dépôt|10 caractères/)
+    end
+
     it "reads correctly on the repository page" do
       text = help_doc(getting_started_cr_path, "fr").text.squish
       expect(text).to include("Choisissez l'une des licences proposées. Par exemple, la licence Creative Commons - Attribution.")
