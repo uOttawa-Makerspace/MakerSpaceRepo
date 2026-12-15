@@ -10,11 +10,6 @@
       "count": 1
     }
   },
-  "app/javascript/stylesheets/_carousel.scss": {
-    "font-family-no-missing-generic-family-keyword": {
-      "count": 1
-    }
-  },
   "app/javascript/stylesheets/accessibility.scss": {
     "no-descending-specificity": {
       "count": 2
@@ -35,9 +30,6 @@
   },
   "app/javascript/stylesheets/faq.scss": {
     "scss/declaration-property-value-no-unknown": {
-      "count": 1
-    },
-    "font-family-no-missing-generic-family-keyword": {
       "count": 1
     }
   },

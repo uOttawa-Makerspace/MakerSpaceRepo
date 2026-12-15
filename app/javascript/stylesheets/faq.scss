@@ -21,7 +21,8 @@ section#faq {
       &::before {
         // Fontawesome really sucks dude
         color: var(--primary-text);
-        font-family: FontAwesome;
+        // FontAwesome draws the icon; serif is the browsers' default fallback.
+        font-family: FontAwesome, serif;
         content: "\f047 ";
       }
       cursor: grab;

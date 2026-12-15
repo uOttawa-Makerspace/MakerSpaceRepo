@@ -79,7 +79,8 @@
 }
 .file-upload-item-preview .file-upload-preview-failed::after {
   content: "\f15b";
-  font-family: FontAwesome;
+  // FontAwesome draws the icon; serif is the browsers' default fallback.
+  font-family: FontAwesome, serif;
   font-size: 1.5rem;
   color: #adb5bd;
 }
