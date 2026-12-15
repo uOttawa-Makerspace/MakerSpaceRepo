@@ -87,25 +87,25 @@ $grid-breakpoints: (
 $utilities: utility-variables(
   "color",
   (
-    "primary": --primary-text,
-    "secondary": --secondary-text,
-    "success": --utility-text-success,
-    "danger": --utility-text-danger,
-    "dark": --utility-text-dark,
-    "muted": --utility-text-muted,
+    "primary": "--primary-text",
+    "secondary": "--secondary-text",
+    "success": "--utility-text-success",
+    "danger": "--utility-text-danger",
+    "dark": "--utility-text-dark",
+    "muted": "--utility-text-muted",
   )
 );
 $utilities: utility-variables(
   "background-color",
   (
-    "light": --utility-bg-light,
-    "white": --utility-bg-white,
+    "light": "--utility-bg-light",
+    "white": "--utility-bg-white",
   )
 );
 $utilities: utility-variables(
   "border-color",
   (
-    "primary": --utility-border-primary,
+    "primary": "--utility-border-primary",
   )
 );
 
