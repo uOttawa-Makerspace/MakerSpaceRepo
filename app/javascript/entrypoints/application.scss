@@ -16,13 +16,6 @@ $link-decoration: none;
 $accordion-button-bg: rgba(0, 0, 0, 0.03);
 $accordion-button-active-bg: rgba(0, 0, 0, 0.03);
 
-$utilities: (
-  "overflow": (
-    property: overflow,
-    values: visible hidden clip scroll auto,
-  ),
-);
-
 @import "../stylesheets/shared/variables";
 
 // One breakpoint above Bootstrap's xxl. The main navbar expands from xl (1200px);
@@ -47,9 +40,9 @@ $grid-breakpoints: (
 @import "bootstrap/scss/mixins";
 @import "bootstrap/scss/utilities";
 
-// Makes each listed value of a Bootstrap utility read a CSS variable first and
-// fall back to Bootstrap's own value, so a theme sets the colour by setting the
-// variable instead of overriding the !important utility class.
+// Returns Bootstrap's `$name` utility with each listed value reading a CSS
+// variable first and falling back to Bootstrap's own value, so a theme sets the
+// colour by setting the variable instead of overriding the !important utility class.
 @function utility-variables($name, $variables) {
   $utility: map-get($utilities, $name);
   @if not $utility {
@@ -68,44 +61,50 @@ $grid-breakpoints: (
     );
   }
   @return map-merge(
-    $utilities,
+    $utility,
     (
-      $name: map-merge(
-          $utility,
-          (
-            values: $values,
-          )
-        ),
+      values: $values,
     )
   );
 }
 
-// .text-primary and .text-secondary use the app's text colours in both themes
-// (--primary-text, --secondary-text). The other variables are set on the dark
-// theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's own
-// colours apply.
-$utilities: utility-variables(
-  "color",
+// The app's changes to Bootstrap's utilities, made once Bootstrap has built its
+// map. .text-primary and .text-secondary use the app's text colours in both
+// themes (--primary-text, --secondary-text). The other variables are set on the
+// dark theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's
+// own colours apply.
+$utilities: map-merge(
+  $utilities,
   (
-    "primary": "--primary-text",
-    "secondary": "--secondary-text",
-    "success": "--utility-text-success",
-    "danger": "--utility-text-danger",
-    "dark": "--utility-text-dark",
-    "muted": "--utility-text-muted",
-  )
-);
-$utilities: utility-variables(
-  "background-color",
-  (
-    "light": "--utility-bg-light",
-    "white": "--utility-bg-white",
-  )
-);
-$utilities: utility-variables(
-  "border-color",
-  (
-    "primary": "--utility-border-primary",
+    // Adds .overflow-clip.
+    "overflow": (
+        property: overflow,
+        values: visible hidden clip scroll auto,
+      ),
+    "color": utility-variables(
+        "color",
+        (
+          "primary": "--primary-text",
+          "secondary": "--secondary-text",
+          "success": "--utility-text-success",
+          "danger": "--utility-text-danger",
+          "dark": "--utility-text-dark",
+          "muted": "--utility-text-muted",
+        )
+      ),
+    "background-color": utility-variables(
+        "background-color",
+        (
+          "light": "--utility-bg-light",
+          "white": "--utility-bg-white",
+        )
+      ),
+    "border-color": utility-variables(
+        "border-color",
+        (
+          "primary": "--utility-border-primary",
+        )
+      )
   )
 );
 

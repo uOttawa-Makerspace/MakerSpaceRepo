@@ -91,7 +91,12 @@ export default {
     ],
     "scss/function-quote-no-quoted-strings-inside": true,
     "scss/function-unquote-no-unquoted-strings-inside": true,
-    "scss/no-duplicate-dollar-variables": true,
+    // A variable updated inside an @each loop, such as $values in
+    // utility-variables() in application.scss, is the usual Sass way to build a map.
+    "scss/no-duplicate-dollar-variables": [
+      true,
+      { ignoreInsideAtRules: ["each"] },
+    ],
     "scss/no-duplicate-load-rules": true,
     "scss/no-duplicate-mixins": true,
     "scss/no-unused-private-members": true,
