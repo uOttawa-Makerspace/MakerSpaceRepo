@@ -5,9 +5,6 @@
     },
     "no-duplicate-selectors": {
       "count": 1
-    },
-    "property-no-deprecated": {
-      "count": 1
     }
   },
   "app/javascript/stylesheets/accessibility.scss": {
