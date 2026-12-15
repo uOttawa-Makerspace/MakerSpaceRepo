@@ -89,49 +89,11 @@ module ModelCallbackBuilds
   }.freeze
 end
 
-# How a record is built for the models whose factory does not build a valid record on its own.
+# How a record is built for the models whose factory cannot give an unsaved record.
 module ModelCallbackFactoryFixes
-  def self.create(...) = FactoryBot.create(...)
-
   BUILDS = {
-    # name and description are set only by its traits
-    "BookingStatus" => -> { FactoryBot.build(:booking_status, :pending) },
-    "JobOrderStatus" => lambda {
-      FactoryBot.build(:job_order_status, job_status: create(:job_status), user: create(:user))
-    },
-    "JobTaskQuote" => -> { FactoryBot.build(:job_task_quote, job_task: create(:job_task)) },
-    "JobTaskQuoteOption" => lambda {
-      FactoryBot.build(:job_task_quote_option, job_task_quote: create(:job_task_quote, job_task: create(:job_task)))
-    },
-    "Key" => -> { FactoryBot.build(:key, space: create(:space)) },
-    "KeyCertification" => -> { FactoryBot.build(:key_certification, user: create(:user)) },
-    "KeyRequest" => lambda {
-      FactoryBot.build(:key_request, :all_questions_answered, user: create(:user), supervisor: create(:user, :staff),
-                                                              space: create(:space))
-    },
-    "KeyTransaction" => lambda {
-      FactoryBot.build(:key_transaction, user: create(:user), key: create(:key, space: create(:space)))
-    },
-    "OpeningHour" => -> { FactoryBot.build(:opening_hour, contact_info: create(:contact_info)) },
-    # number and printer type are set only by its traits
-    "Printer" => -> { FactoryBot.build(:printer, :Random) },
     # the factory finds or creates the row while it builds; the record here is new
-    "PrinterType" => -> { PrinterType.new(FactoryBot.attributes_for(:printer_type, :Random)) },
-    # its default program type is a random word, which the database check refuses
-    "Program" => -> { FactoryBot.build(:program, :volunteer_program) },
-    "QuickAccessLink" => -> { FactoryBot.build(:quick_access_link, :root, user: create(:user)) },
-    "StaffAvailabilityException" => lambda {
-      FactoryBot.build(:staff_availability_exception, staff_availability: create(:staff_availability),
-                                                      start_at: Time.current)
-    },
-    "StaffExternalUnavailability" => lambda {
-      FactoryBot.build(:staff_external_unavailability, user: create(:user, :staff),
-                                                       ics_url: "https://calendar.example.com/staff.ics")
-    },
-    "StaffNeededCalendar" => lambda {
-      FactoryBot.build(:staff_needed_calendar, calendar_url: "https://calendar.example.com/needed.ics")
-    },
-    "WalkInSafetySheet" => -> { FactoryBot.build(:walk_in_safety_sheet, :is_adult, user: create(:user)) }
+    "PrinterType" => -> { PrinterType.new(FactoryBot.attributes_for(:printer_type)) }
   }.freeze
 end
 
