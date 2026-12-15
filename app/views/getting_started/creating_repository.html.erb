@@ -12,13 +12,13 @@
     </li>
     <li><%= t('getting_started.creating_repository.description') %></li>
     <li><%= t('getting_started.creating_repository.github_html',
-              account_link: link_to(t('getting_started.creating_repository.account_link'), '#')) %></li>
+              account_link: t('getting_started.creating_repository.account_link')) %></li>
     <li><%= t('getting_started.creating_repository.files') %></li>
     <li><%= t('getting_started.creating_repository.photos_html') %></li>
     <li><%= t('getting_started.creating_repository.category') %></li>
     <li><%= t('getting_started.creating_repository.tags') %></li>
     <li><%= t('getting_started.creating_repository.license_html',
-              license_link: link_to(t('getting_started.creating_repository.license_link'))) %></li>
+              license_link: link_to(t('getting_started.creating_repository.license_link'), licenses_cca_path)) %></li>
   </ol>
 
 </section>

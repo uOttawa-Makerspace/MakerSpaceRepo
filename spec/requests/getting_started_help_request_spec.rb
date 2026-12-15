@@ -20,6 +20,12 @@ RSpec.describe "Getting started help pages", type: :request do
         end
       end
 
+      it "links the licence example to the Creative Commons - Attribution page and leaves no dead links" do
+        doc = page(getting_started_cr_path, locale)
+        expect(doc.css("section#help a").map { |a| a["href"] }).to eq([licenses_cca_path])
+        expect(page(getting_started_sua_path, locale).css("section#help a").map { |a| a["href"] }).to eq([new_user_path, root_path])
+      end
+
       it "keeps the screenshots with their alt text" do
         expect(page(getting_started_sua_path, locale).css("section#help img").map { |i| i["alt"] }).to all(be_present).and(have_attributes(size: 2))
         expect(page(getting_started_cr_path, locale).css("section#help img").map { |i| i["alt"] }).to all(be_present).and(have_attributes(size: 2))
