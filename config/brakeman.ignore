@@ -54,13 +54,13 @@
     {
       "warning_type": "Cross-Site Scripting",
       "warning_code": 4,
-      "fingerprint": "d2084acd5a3bc14b0cad602e3a864c3a09783c9bc7e176ccc56b508c9264822b",
+      "fingerprint": "88a325323e4a6e8345c7b8020003c12e2a7c77faadd4d415c36b16489a42e3a8",
       "check_name": "LinkToHref",
       "message": "Potentially unsafe model attribute in `link_to` href",
       "file": "app/views/admin/users/show.html.erb",
-      "line": 47,
+      "line": 61,
       "link": "https://brakemanscanner.org/docs/warning_types/link_to_href",
-      "code": "link_to(User.find(params[:id]).url.sub(/\\Ahttps?:\\/\\//i, \"\").to_s, User.find(params[:id]).url)",
+      "code": "link_to(User.including_deleted.find(params[:id]).url.sub(/\\Ahttps?:\\/\\//i, \"\").to_s, User.including_deleted.find(params[:id]).url)",
       "render_path": [
         {
           "type": "controller",
@@ -78,7 +78,7 @@
         "type": "template",
         "template": "admin/users/show"
       },
-      "user_input": "User.find(params[:id]).url",
+      "user_input": "User.including_deleted.find(params[:id]).url",
       "confidence": "Weak",
       "note": "The link is only rendered when the address starts with http or https."
     }

@@ -167,10 +167,10 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
       expect(response).to have_http_status(:ok)
     end
 
-    it "index hides soft-deleted users (default scope)" do
+    it "index lists soft-deleted users too" do
       gone = create(:user, :regular_user, deleted: true)
       get admin_users_path
-      expect(response.body).not_to include(gone.username)
+      expect(response.body).to include(gone.username)
     end
 
     # N+1 pinned
@@ -224,13 +224,13 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
       expect(response.body).to include("about 3 hours ago")
     end
 
-    it "search with no hit renders 200 (empty), and soft-deleted users are never hits" do
+    it "search with no hit renders 200 (empty), and soft-deleted users are hits too" do
       get search_admin_users_path(q: "zzznomatchzzz")
       expect(response).to have_http_status(:ok)
       gone = create(:user, :regular_user, deleted: true, name: "Ghostly Gus")
       get search_admin_users_path(q: gone.username)
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("Ghostly Gus")
+      expect(response.body).to include("Ghostly Gus")
     end
 
     it "search rejects an unknown sort" do
@@ -239,12 +239,12 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
       expect(flash[:alert]).to eq("Invalid parameters!")
     end
 
-    it "show renders for any user and 404s for a soft-deleted user" do
+    it "show renders for any user, soft-deleted ones included" do
       get admin_user_path(target)
       expect(response).to have_http_status(:ok)
       gone = create(:user, :regular_user, deleted: true)
       get admin_user_path(gone)
-      expect(response).to have_http_status(:not_found)
+      expect(response).to have_http_status(:ok)
     end
 
     it "show gives visit times in the app time zone (Toronto), whatever the server's own zone" do

@@ -2,6 +2,7 @@
 
 class Admin::UsersController < AdminAreaController
   before_action :load_user, only: %i[show edit update change_email]
+  before_action :refuse_deleted_user, only: %i[edit update change_email]
   before_action :require_admin, only: %i[update change_email rename_user delete_repository delete_user restore_user toggle_lock_user set_role manage_roles]
   # delete_user re-checks the admin's own password: counted in the same budget as change_password and
   # change_email (ReauthThrottle), so re-entered passwords share one attempt limit.
@@ -283,8 +284,16 @@ class Admin::UsersController < AdminAreaController
   # User Loading
   # ============================================
 
+  # Deleted accounts are listed on the admin pages, so their admin page opens too.
   def load_user
-    @edit_admin_user = User.find(params[:id])
+    @edit_admin_user = User.including_deleted.find(params[:id])
+  end
+
+  # A deleted account is only read here: it is restored from its profile page before anything is changed.
+  def refuse_deleted_user
+    return unless @edit_admin_user.deleted?
+
+    redirect_to admin_user_path(@edit_admin_user), alert: t("admin_area.users.flash.deleted_account")
   end
 
   def load_signed_in_users
@@ -319,7 +328,7 @@ class Admin::UsersController < AdminAreaController
       params[:direction] = "desc"
     end
 
-    @pagy, @users = pagy(order_users(User.all), limit: 20)
+    @pagy, @users = pagy(order_users(User.including_deleted), limit: 20)
   end
 
   # Orders a user list by the whitelisted sort column. "Signed in" sorts by each user's newest
@@ -343,7 +352,7 @@ class Admin::UsersController < AdminAreaController
   def search_users(query, filter)
     sanitized_query = "%#{ActiveRecord::Base.sanitize_sql_like(query)}%"
 
-    base_scope = User.includes(:lab_sessions)
+    base_scope = User.including_deleted.includes(:lab_sessions)
 
     scope = case filter
             when "Name"
