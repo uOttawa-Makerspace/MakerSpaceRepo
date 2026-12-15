@@ -129,16 +129,19 @@ main[tabindex="-1"]:focus {
 }
 
 // Active pill tabs fill with the orange. The size applies to every pill so the
-// tabs do not change size when selected; the weight is needed only when active
-// and overrides the fw-semibold utility, which is declared important.
+// tabs do not change size when selected. Pills are semibold, and bold when active,
+// through Bootstrap's nav link weight variable.
+.nav-pills {
+  --bs-nav-link-font-weight: #{$font-weight-semibold};
+}
 .nav-pills .nav-link {
   font-size: $large-text-size;
   &.active {
-    font-weight: 700 !important;
+    --bs-nav-link-font-weight: #{$font-weight-bold};
   }
 }
 .nav-pills .show > .nav-link {
-  font-weight: 700 !important;
+  --bs-nav-link-font-weight: #{$font-weight-bold};
 }
 
 // An outline button's resting text is orange on the page: the darker text orange.

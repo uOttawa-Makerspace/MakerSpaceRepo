@@ -87,12 +87,21 @@ RSpec.describe "Theme colour contrast" do
       ".btn:is(.btn-primary,.btn-outline-primary):not(.btn-lg)" => { "--bs-btn-font-size" => "1.167rem" },
       ".badge:is(.bg-primary,.text-bg-primary)" => { "font-weight" => "700", "font-size" => "1.167rem" },
       ".fc .fc-button-primary" => { "font-weight" => "700", "font-size" => "1.167rem" },
+      ".nav-pills" => { "--bs-nav-link-font-weight" => "600" },
       ".nav-pills .nav-link" => { "font-size" => "1.167rem" },
-      ".nav-pills .nav-link.active" => { "font-weight" => "700!important" },
-      ".nav-pills .show>.nav-link" => { "font-weight" => "700!important" }
+      ".nav-pills .nav-link.active" => { "--bs-nav-link-font-weight" => "700" },
+      ".nav-pills .show>.nav-link" => { "--bs-nav-link-font-weight" => "700" }
     }.each do |selector, expected|
       expect(css_declarations(selector)).to include(expected), "#{selector} lacks #{expected}"
     end
+    expect(css_declarations(".nav-link")).to include("font-weight" => "var(--bs-nav-link-font-weight)")
+  end
+
+  # A font-weight utility is !important and would beat the bold active pill.
+  it "leaves the weight of pill tab links to the stylesheet" do
+    pills = Rails.root.glob("app/{views,components}/**/*.erb").map(&:read).grep(/nav-pills/)
+    expect(pills).not_to be_empty
+    pills.each { |view| expect(view).not_to match(/class="nav-link[^"]*\bfw-/) }
   end
 
   it "leaves large buttons at their own size and small buttons at their own height" do
