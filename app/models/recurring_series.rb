@@ -95,6 +95,14 @@ class RecurringSeries
     starts.map { |start| occurrence_at(start, entry) }.select { |occurrence| window.overlaps?(occurrence.starts_at, occurrence.ends_at) }.to_a
   end
 
+  # The first occurrence the rule makes from the series start on, an excluded one included: where an iCalendar copy
+  # of the series must start, since iCalendar counts its start as an occurrence even when the rule does not make it
+  # (a series moved to another weekday keeps its old start date). Nil when the rule makes none.
+  def first_occurrence
+    start = starts_between(@starts_at, @starts_at.advance(years: MAX_YEARS), Set.new).first
+    start && occurrence_at(start, nil)
+  end
+
   private
 
   # What a start needs to become an occurrence: all-day or not, and how far it reaches.
@@ -115,14 +123,14 @@ class RecurringSeries
   # series start is the gem's; only a series that starts at the second 01:30 of a
   # fall-back night needs the explicit mapping below, because the gem resolves
   # that wall time to the first instant and would otherwise drop the start.
-  def starts_between(from, to)
+  def starts_between(from, to, excluded = @excluded)
     body = rule_body
     start = walk_start(from, body)
     rule = RRule::Rule.new(body, dtstart: start, tzid: @zone.tzinfo.name, max_year: [start.year + MAX_YEARS, to.year + 1].min)
     rule.each(floor_date: from + (@gem_start - @starts_at)).lazy
         .take_while { |time| time <= to }
         .map { |time| time == @gem_start ? @starts_at : time.in_time_zone(@zone) }
-        .select { |time| time >= from && !@excluded.include?(time.to_i) }
+        .select { |time| time >= from && !excluded.include?(time.to_i) }
   end
 
   # Where the gem starts walking: the series start with COUNT (the count is taken from it). Without, the

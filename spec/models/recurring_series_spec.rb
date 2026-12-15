@@ -328,4 +328,23 @@ RSpec.describe RecurringSeries do
       expect(starting(described_class.for_record(unavailability), at(2027, 3, 1), at(2027, 4, 1)).occurrences.size).to eq(2)
     end
   end
+
+  describe "#first_occurrence" do
+    it "is the first start the rule makes from the series start, at the series' Toronto time of day and length" do
+      first = series("RRULE:FREQ=WEEKLY;BYDAY=MO", at(2027, 3, 12, 10), at(2027, 3, 12, 11)).first_occurrence
+      expect([first.starts_at.iso8601, first.ends_at.iso8601])
+        .to eq(%w[2027-03-15T10:00:00-04:00 2027-03-15T11:00:00-04:00])
+    end
+
+    it "is the series start when the rule makes it, even when it is excluded" do
+      rule = "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3\nEXDATE:20270308T150000Z"
+      excluded = series(rule, at(2027, 3, 8, 10), at(2027, 3, 8, 11))
+      expect(excluded.first_occurrence.starts_at.iso8601).to eq("2027-03-08T10:00:00-05:00")
+    end
+
+    it "is nil when the rule ends before it makes an occurrence" do
+      ended = series("RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270309T000000Z", at(2027, 3, 10, 10), at(2027, 3, 10, 11))
+      expect(ended.first_occurrence).to be_nil
+    end
+  end
 end
