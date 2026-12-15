@@ -12,16 +12,22 @@ require "yaml"
 # - every reviewer agent and skill has the frontmatter Claude Code needs, and the agents are read-only;
 # - .claude/settings.json holds only deny rules, and the ones that keep agents off staging, master and production.
 #
-# A path reference is a backticked span (outside fenced code blocks) that:
-# - contains a slash and nothing but letters, digits, `_`, `-`, `.` and slashes (so no spaces, `*`, `<x>`, `:line`);
-# - starts with one of ROOTS, the repository's top-level folders (so `refs/heads/staging` or `/api/v1` are not paths);
-# - is not under the git-ignored private folders and is not a `.local.` file, which a clean checkout does not have.
+# A path reference is a backticked span (outside fenced code blocks), with any `:line` or `:line-line` suffix
+# removed, that is either:
+# - a path: a slash and nothing but letters, digits, `_`, `-`, `.` and slashes (so no spaces, `*`, `<x>`), starting
+#   with one of ROOTS, the repository's top-level folders (so `refs/heads/staging` or `/api/v1` are not paths); or
+# - a bare root file name: ROOT_FILES or a name ending in one of ROOT_FILE_EXTENSIONS (`Gemfile.lock`, `AGENTS.md`).
+# Spans under the git-ignored private folders and `.local.` files are skipped: a clean checkout does not have them.
 module AgentInstructions
   ROOT = File.expand_path("../..", __dir__)
   ROOTS = %w[.claude .github app bin config db doc lib public scripts spec].freeze
+  ROOT_FILES = %w[Gemfile Dockerfile Rakefile Procfile].freeze
+  ROOT_FILE_EXTENSIONS = %w[.md .yml .yaml .json .lock .rb .js .ts].freeze
   NESTED_DIRS = "{app,bin,config,db,doc,lib,public,scripts,spec}"
   PRIVATE = %r{\Adoc/(?:flows|refactor)(?:/|\z)}
   PATH_SHAPE = %r{\A[\w.-]+(?:/[\w.-]+)+/?\z}
+  FILE_NAME_SHAPE = /\A[\w.-]+\z/
+  LINE_SUFFIX = /:\d+(?:-\d+)?\z/
   FENCED_BLOCK = /^\s*```.*?^\s*```/m
   BACKTICKED = /`([^`\n]+)`/
   READ_ONLY_TOOLS = %w[Read Grep Glob].freeze
@@ -34,13 +40,21 @@ module AgentInstructions
     "Bash(gh pr merge *)", "Bash(*RAILS_ENV=production*)"
   ].freeze
 
-  def self.path_reference?(span)
-    span.match?(PATH_SHAPE) && ROOTS.include?(span.split("/").first) && !span.match?(PRIVATE) &&
-      !span.include?(".local.")
+  def self.reference(span)
+    candidate = span.sub(LINE_SUFFIX, "")
+    candidate if (repo_path?(candidate) || root_file?(candidate)) && public_path?(candidate)
   end
 
+  def self.repo_path?(span) = span.match?(PATH_SHAPE) && ROOTS.include?(span.split("/").first)
+
+  def self.root_file?(span)
+    span.match?(FILE_NAME_SHAPE) && (ROOT_FILES.include?(span) || ROOT_FILE_EXTENSIONS.include?(File.extname(span)))
+  end
+
+  def self.public_path?(span) = !span.match?(PRIVATE) && !span.include?(".local.")
+
   def self.path_references(text)
-    text.gsub(FENCED_BLOCK, "").scan(BACKTICKED).flatten.select { |span| path_reference?(span) }.uniq
+    text.gsub(FENCED_BLOCK, "").scan(BACKTICKED).flatten.filter_map { |span| reference(span) }.uniq
   end
 
   def self.private_tracked?(path)
@@ -86,19 +100,30 @@ RSpec.describe "Agent instructions" do
   describe "what counts as a path reference" do
     it "takes repository paths under a top-level folder, files and folders alike" do
       %w[app/models/pi_reader.rb doc/agents/ .claude/skills/verify-change/SKILL.md spec/javascript/].each do |span|
-        expect(AgentInstructions.path_reference?(span)).to be(true), span
+        expect(AgentInstructions.reference(span)).to eq(span)
       end
     end
 
-    it "skips commands, routes, globs, placeholders, line numbers, branch names and bare file names" do
+    it "drops a line or line range suffix" do
+      expect(AgentInstructions.reference("app/models/user.rb:12")).to eq("app/models/user.rb")
+      expect(AgentInstructions.reference("app/models/user.rb:12-30")).to eq("app/models/user.rb")
+    end
+
+    it "takes bare file names, which must then be in the repository root" do
+      %w[Gemfile.lock docker-compose.production.yml CLAUDE.md AGENTS.md Gemfile].each do |span|
+        expect(AgentInstructions.reference(span)).to eq(span)
+      end
+    end
+
+    it "skips commands, routes, globs, placeholders, branch names and words" do
       ["bundle info --path <gem>", "/api/v1", "/rfid/card_number", "app/views/**/*.erb", "spec/<x>",
-       "app/models/x.rb:12", "refs/heads/staging", "fix/<description>", "AGENTS.md", "git push origin staging"]
-        .each { |span| expect(AgentInstructions.path_reference?(span)).to be(false), span }
+       "refs/heads/staging", "fix/<description>", "git push origin staging", "staging", "vite_ruby", "*.rb"]
+        .each { |span| expect(AgentInstructions.reference(span)).to be_nil, span }
     end
 
     it "skips the private folders and local files, which a clean checkout does not have" do
-      %w[doc/flows/ doc/flows/README.md doc/refactor .claude/settings.local.json].each do |span|
-        expect(AgentInstructions.path_reference?(span)).to be(false), span
+      %w[doc/flows/ doc/flows/README.md doc/refactor .claude/settings.local.json AGENTS.local.md].each do |span|
+        expect(AgentInstructions.reference(span)).to be_nil, span
       end
     end
 
