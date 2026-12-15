@@ -3,7 +3,7 @@
 # A dropdown for a user who has no card: one button per unlinked card that links that card to
 # the user through the staff dashboard's link action, saying where and how long ago the card was
 # last tapped. cards are Rfid.recent_unset_with_space pairs. The menu is a fixed-position popup so
-# a scrolling table does not clip it, and has no pointer, which would cover its button.
+# a scrolling table does not clip it.
 class UnlinkedCardMenuComponent < ViewComponent::Base
   def initialize(user:, cards:, menu_id:, small: false)
     super()

@@ -28,8 +28,7 @@ RSpec.describe UnlinkedCardMenuComponent, type: :component do
       ["Tapped at Makerspace 3 minutes ago", "Tapped at unknown about 1 hour ago"]
     )
     expect(page).to have_css("button#menu_#{user.id}.btn-outline-danger", text: "RFID card not set")
-    # no pointer above the menu: it would cover the button
-    expect(page).to have_css(".dropdown-menu.without-pointer[aria-labelledby='menu_#{user.id}']", visible: :all)
+    expect(page).to have_css(".dropdown-menu[aria-labelledby='menu_#{user.id}']", visible: :all)
   end
 
   it "is full size by default and small when asked" do

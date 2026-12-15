@@ -3,7 +3,7 @@
           aria-expanded="false" data-bs-popper-config='{"strategy":"fixed"}'>
     <i class="fa-solid fa-ban"></i> <%= t('users.unlinked_card_menu.not_set') %>
   </button>
-  <div class="dropdown-menu without-pointer" aria-labelledby="<%= menu_id %>">
+  <div class="dropdown-menu" aria-labelledby="<%= menu_id %>">
     <h5 class="dropdown-header text-center"><%= t('users.unlinked_card_menu.recent_cards') %></h5>
     <% cards.each do |card, space| %>
       <%= button_to card_label(card, space), link_path(card), method: :put, class: 'dropdown-item' %>
