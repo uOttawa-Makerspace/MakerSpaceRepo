@@ -8,7 +8,7 @@
   letter-spacing: 0.05em;
   border-radius: 3px;
   background-color: #53be6a;
-  color: #000;
+  color: var(--mr-color-ink);
   margin-bottom: 10px;
 
   &:hover {
@@ -18,7 +18,7 @@
 
   // Grey variant keeps white text (4.95:1 on the muted grey).
   &.bg-secondary {
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
   }
 }
 
@@ -32,7 +32,7 @@
   letter-spacing: 0.05em;
   border-radius: 3px;
   background-color: #a61e10;
-  color: #fff;
+  color: var(--mr-color-text-on-fill);
 
   &:hover {
     cursor: pointer;
@@ -78,11 +78,11 @@ table {
 
     .visit-button {
       background-color: #5f9ea0;
-      color: #000;
+      color: var(--mr-color-ink);
     }
     .destroy-button {
       background-color: #a61e10;
-      color: #fff;
+      color: var(--mr-color-text-on-fill);
     }
   }
 
@@ -123,7 +123,7 @@ table {
     line-height: 3.5rem !important;
     font-size: 1.25rem;
     background-color: #5cb85c;
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
     z-index: 2;
     text-align: center;
   }
@@ -142,7 +142,7 @@ table {
       sans-serif;
     line-height: 2rem !important;
     background-color: #cd5c5c;
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
     z-index: 2;
     text-align: center;
   }

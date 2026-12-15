@@ -3,7 +3,7 @@
 div#show-photo {
   width: 100%;
   aspect-ratio: 16 / 10;
-  border: 1px solid var(--bs-border-color, #eee);
+  border: 1px solid var(--bs-border-color, var(--mr-color-text-on-accent-soft));
   border-radius: 8px;
   overflow: hidden;
   background-color: var(--bs-tertiary-bg);
@@ -60,7 +60,7 @@ div.repo-info-item {
     font-weight: 600;
     i {
       padding-right: 5px;
-      color: #777;
+      color: var(--mr-color-text-faint);
     }
     &:hover {
       color: #5f9ea0;
@@ -68,7 +68,7 @@ div.repo-info-item {
   }
 
   div.date {
-    color: var(--bs-secondary-color, #777);
+    color: var(--bs-secondary-color, var(--mr-color-text-faint));
   }
 
   span.license {
@@ -79,7 +79,7 @@ div.repo-info-item {
   span.tags {
     display: inline-block;
     background-color: #4682b4;
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
     margin-top: 0.2rem;
     border-radius: 4px;
 
@@ -122,7 +122,7 @@ div.repo-info-item {
 
   div.report {
     transition: 100ms linear;
-    color: #888;
+    color: var(--mr-color-text-faintest);
     cursor: pointer;
     i {
       padding-right: 6px;

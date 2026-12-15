@@ -30,7 +30,7 @@ table.admin-table {
 }
 
 section#user-show-admin {
-  background-color: var(--bs-body-bg, #fff);
+  background-color: var(--bs-body-bg, var(--mr-color-paper));
   padding-bottom: 2rem;
   width: 100%;
   max-width: 1140px;
@@ -50,7 +50,7 @@ section#user-show-admin {
     transition: 100ms linear;
     display: inline-block;
     background-color: #789;
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
     padding: 0.25rem 0.75rem;
     border: 2px solid #789;
     border-radius: 4px;
@@ -107,18 +107,18 @@ section#user-show-admin {
       @media (min-width: 768px) {
         font-size: 2rem;
       }
-      color: var(--bs-heading-color, #333);
+      color: var(--bs-heading-color, var(--mr-color-text-strong));
       font-weight: 700;
     }
 
     div.username {
       font-size: 1.15rem;
-      color: var(--bs-secondary-color, #555);
+      color: var(--bs-secondary-color, var(--mr-color-text-soft));
       padding-bottom: 1rem;
     }
 
     div.user-info {
-      color: var(--bs-secondary-color, #777);
+      color: var(--bs-secondary-color, var(--mr-color-text-faint));
       padding-bottom: 0.75rem;
 
       i,
@@ -157,7 +157,7 @@ section#user-show-admin {
       display: inline-block;
       padding: 0.25rem 0.7rem;
       background-color: #4682b4;
-      color: #eee;
+      color: var(--mr-color-text-on-accent-soft);
       font:
         300 0.8em "Roboto",
         sans-serif !important;
@@ -211,14 +211,14 @@ table.locations {
   td.current,
   td.current:hover {
     background-color: var(--bs-primary);
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
   }
 }
 
 table.pagination {
   margin-top: 10px;
   width: 100%;
-  color: var(--bs-secondary-color, #666);
+  color: var(--bs-secondary-color, var(--mr-color-text-quiet));
   font-size: 0.9rem;
   td {
     width: 50%;

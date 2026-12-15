@@ -12,7 +12,7 @@ div#notice {
     sans-serif;
   line-height: 2rem !important;
   background-color: #5cb85c;
-  color: #fff;
+  color: var(--mr-color-text-on-fill);
   z-index: 2;
   text-align: center;
 }
@@ -31,7 +31,7 @@ div#alert {
     sans-serif;
   line-height: 2rem !important;
   background-color: #cd5c5c;
-  color: #fff;
+  color: var(--mr-color-text-on-fill);
   z-index: 2;
   text-align: center;
 }

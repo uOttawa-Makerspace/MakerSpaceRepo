@@ -17,7 +17,7 @@
 
 .navbar :is(.navbar-brand, .nav-link, .navbar-toggler, .btn),
 footer {
-  --focus-ring-color: #fff;
+  --focus-ring-color: var(--mr-color-focus-on-fill);
 }
 
 // :focus-visible shows the ring for keyboard focus only, so a mouse click looks
@@ -43,9 +43,9 @@ main[tabindex="-1"]:focus {
   left: 0.5rem;
   z-index: 2000;
   padding: 0.75rem 1rem;
-  background: #fff;
-  color: #000;
-  border: 2px solid #000;
+  background: var(--mr-color-paper);
+  color: var(--mr-color-ink);
+  border: 2px solid var(--mr-color-ink);
   border-radius: 0.25rem;
   font-weight: 600;
 }

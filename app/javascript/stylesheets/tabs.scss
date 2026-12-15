@@ -2,6 +2,6 @@
 // A candidate for a design token (e.g. $nav-tabs-link-active-bg) later.
 .nav-tabs .nav-link.active,
 .nav-tabs .nav-item.show .nav-link {
-  background-color: #e7e7e7;
-  color: #212529;
+  background-color: var(--mr-color-surface-tab);
+  color: var(--mr-color-text-on-light);
 }

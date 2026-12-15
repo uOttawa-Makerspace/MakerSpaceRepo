@@ -67,7 +67,7 @@ RSpec.describe "Style ratchets" do
   # name => [stored count, files, counter, how to fix]
   ratchets = {
     "Hex colour literals in stylesheets outside tokens/" => [
-      198, StyleRatchet.stylesheets.grep_v(StyleRatchet::TOKENS), :hex_colours,
+      104, StyleRatchet.stylesheets.grep_v(StyleRatchet::TOKENS), :hex_colours,
       "use an existing SCSS variable or CSS custom property (Bootstrap's or ours) instead of a new literal."
     ],
     "!important in stylesheets" => [

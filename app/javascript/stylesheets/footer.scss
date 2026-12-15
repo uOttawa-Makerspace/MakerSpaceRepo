@@ -4,15 +4,15 @@ footer {
   overflow: clip;
   //margin-top: 3rem;
   //font-size: 1rem;
-  color: #fff;
-  background-color: #000;
+  color: var(--mr-color-text-on-fill);
+  background-color: var(--mr-color-ink);
   padding: 5% 8% 3% 8%;
   // Icons
   .fa-brands {
     font-size: 1.5rem;
     padding: 1rem;
     &:hover {
-      color: #fff;
+      color: var(--mr-color-text-on-fill);
     }
   }
 
@@ -25,7 +25,7 @@ footer {
     color: $primary-text-dark;
   }
   a:hover {
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
   }
 
   .brand-tagline {

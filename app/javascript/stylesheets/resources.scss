@@ -16,7 +16,7 @@ section#resources {
   .room-pill {
     background-color: #f2994a; /* Default button color */
     border-color: #f2994a; /* Match border color */
-    color: #fff; /* White text color */
+    color: var(--mr-color-text-on-fill); /* White text color */
 
     border-radius: 40px;
     width: 100%;

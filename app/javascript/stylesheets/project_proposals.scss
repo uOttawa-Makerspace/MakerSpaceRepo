@@ -111,7 +111,7 @@
 
   i {
     padding-right: 5px;
-    color: #777;
+    color: var(--mr-color-text-faint);
   }
 
   &:hover {
@@ -124,7 +124,7 @@ div.approved {
   font-weight: 500;
   i {
     padding-right: 5px;
-    color: #777;
+    color: var(--mr-color-text-faint);
   }
 }
 
@@ -133,7 +133,7 @@ div.declined {
   font-weight: 500;
   i {
     padding-right: 5px;
-    color: #777;
+    color: var(--mr-color-text-faint);
   }
 }
 

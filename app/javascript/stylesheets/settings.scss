@@ -126,7 +126,7 @@ div.waiver-button {
   letter-spacing: 0.15em;
   border-radius: 2px;
   background-color: #5f9ea0;
-  color: #fff;
+  color: var(--mr-color-text-on-fill);
 
   margin-bottom: 20px;
   transition: background-color 0.2s;
