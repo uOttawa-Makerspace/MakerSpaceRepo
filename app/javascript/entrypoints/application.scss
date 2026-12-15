@@ -5,7 +5,7 @@ $pagination-border-radius: 0;
 $body-top-padding: 4rem; // Navbar height
 $input-border-radius: 0.25rem !default;
 $enable-negative-margins: true;
-// These two live here, not in shared/_variables.scss, so the standalone
+// These two live here, not in tokens/_bootstrap.scss, so the standalone
 // volunteer transcript stylesheet keeps Bootstrap's defaults.
 $headings-font-weight: 600; // heavier than Bootstrap's 500
 // Links are not underlined by default (this covers .btn-link too); links in
@@ -16,7 +16,7 @@ $link-decoration: none;
 $accordion-button-bg: rgba(0, 0, 0, 0.03);
 $accordion-button-active-bg: rgba(0, 0, 0, 0.03);
 
-@import "../stylesheets/shared/variables";
+@import "../stylesheets/tokens/bootstrap";
 
 // One breakpoint above Bootstrap's xxl. The main navbar expands from xl (1200px);
 // below xxxl it uses tighter padding and shows its theme, language, username and CC items as
@@ -40,75 +40,7 @@ $grid-breakpoints: (
 @import "bootstrap/scss/mixins";
 @import "bootstrap/scss/utilities";
 
-// Returns Bootstrap's `$name` utility with each listed value reading a CSS
-// variable first and falling back to Bootstrap's own value, so a theme sets the
-// colour by setting the variable instead of overriding the !important utility class.
-@function utility-variables($name, $variables) {
-  $utility: map-get($utilities, $name);
-  @if not $utility {
-    @error "Bootstrap has no `#{$name}` utility.";
-  }
-  $values: map-get($utility, values);
-  @each $key, $variable in $variables {
-    @if not map-has-key($values, $key) {
-      @error "Bootstrap's `#{$name}` utility has no `#{$key}` value.";
-    }
-    $values: map-merge(
-      $values,
-      (
-        $key: var(#{$variable}, #{map-get($values, $key)}),
-      )
-    );
-  }
-  @return map-merge(
-    $utility,
-    (
-      values: $values,
-    )
-  );
-}
-
-// The app's changes to Bootstrap's utilities, made once Bootstrap has built its
-// map. utility-variables() reads $utilities as it was before this merge, so it
-// can only change a utility Bootstrap already has, not one added here.
-// .text-primary and .text-secondary use the app's text colours in both themes
-// (--primary-text, --secondary-text). The other variables are set on the dark
-// theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's own
-// colours apply.
-$utilities: map-merge(
-  $utilities,
-  (
-    // Adds .overflow-clip.
-    "overflow": (
-        property: overflow,
-        values: visible hidden clip scroll auto,
-      ),
-    "color": utility-variables(
-        "color",
-        (
-          "primary": "--primary-text",
-          "secondary": "--secondary-text",
-          "success": "--utility-text-success",
-          "danger": "--utility-text-danger",
-          "dark": "--utility-text-dark",
-          "muted": "--utility-text-muted",
-        )
-      ),
-    "background-color": utility-variables(
-        "background-color",
-        (
-          "light": "--utility-bg-light",
-          "white": "--utility-bg-white",
-        )
-      ),
-    "border-color": utility-variables(
-        "border-color",
-        (
-          "primary": "--utility-border-primary",
-        )
-      )
-  )
-);
+@import "../stylesheets/tokens/utilities";
 
 @import "bootstrap/scss/bootstrap";
 
@@ -118,6 +50,9 @@ $utilities: map-merge(
 .btn-primary {
   --bs-btn-color: white;
 }
+
+@import "../stylesheets/tokens/semantic";
+@import "../stylesheets/tokens/themes";
 
 // Orange used as text: a darker shade on light pages, a lighter one on the dark theme.
 :root {

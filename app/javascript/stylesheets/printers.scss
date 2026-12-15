@@ -1,7 +1,7 @@
 // Place all the styles related to the Printers controller here.
 // They will automatically be included in application.css.
 // You can use Sass (SCSS) here: http://sass-lang.com/
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 h1.title {
   color: var(--primary-text);

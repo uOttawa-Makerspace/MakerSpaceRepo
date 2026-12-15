@@ -1,0 +1,24 @@
+// The dark theme: overrides of purpose tokens (_semantic.scss) and nothing else.
+// A token not set here keeps its light value.
+//
+// Contrast on the dark page (#212529): --mr-color-action-text 5.48:1,
+// --mr-color-text-secondary 5.90:1 (5.09:1 on the raised surface #2b3035),
+// --mr-color-focus 6.4:1.
+[data-bs-theme="dark"] {
+  // The orange fill is darker than on the light theme so white text on it reaches
+  // 4.5:1 (4.53:1).
+  --mr-color-action: var(--mr-orange-503);
+  --mr-color-action-text: var(--mr-orange-364);
+  --mr-color-text-secondary: var(--mr-grey-341);
+  --mr-color-focus: var(--mr-blue-316);
+
+  // Read by Bootstrap's text, background and border utilities (tokens/_utilities.scss).
+  // They are set on the dark theme only, on purpose: on the light theme the
+  // utilities keep Bootstrap's own value, which also carries the opacity utilities.
+  --mr-color-text: var(--mr-grey-103);
+  --mr-color-text-muted: var(--mr-grey-267);
+  --mr-color-surface-raised: var(--mr-grey-804);
+  --mr-color-action-border: var(--mr-color-action-text);
+  // Danger text: Bootstrap's lighter emphasis shade, readable on the dark page.
+  --mr-color-danger-text: var(--bs-danger-text-emphasis);
+}

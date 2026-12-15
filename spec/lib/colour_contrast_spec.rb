@@ -48,16 +48,16 @@ end
 RSpec.describe "Theme colour contrast" do
   def styles = Rails.root.join("app/javascript/stylesheets")
 
+  # The Sass colour variables as hex values: each is a palette entry (tokens/_primitives.scss)
+  # named in tokens/_bootstrap.scss.
   def variables
-    @variables ||=
-      styles
-        .join("shared/_variables.scss")
-        .read
-        .scan(/^\$([\w-]+):\s*(#\h{6});/)
-        .to_h
+    @variables ||= begin
+      palette = styles.join("tokens/_primitives.scss").read.scan(/^\s*"([\w-]+)":\s*(#\h{6}),/).to_h
+      variables_file.scan(/^\$([\w-]+):\s*mr-palette\("([\w-]+)"\);/).to_h { |name, key| [name, palette.fetch(key)] }
+    end
   end
 
-  def variables_file = styles.join("shared/_variables.scss").read
+  def variables_file = styles.join("tokens/_bootstrap.scss").read
 
   def rgb(hex) = hex.delete("#").scan(/../).map { |c| c.hex / 255.0 }
 
