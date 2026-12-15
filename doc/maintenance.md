@@ -140,6 +140,10 @@ Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs f
 
 `scripts/security_audit.sh` runs the same security checks as CI (Brakeman, bundle-audit, ruby-audit) and lists outdated gems; run it inside the devcontainer before opening a pull request.
 
+### Stylesheet lint
+
+`yarn lint:css` runs stylelint over the stylesheets in `app/javascript` and `app/components` (`.scss` and `.css`, read with the `postcss-scss` parser). The `js` CI job runs it after `yarn lint:js`. The rules are in `stylelint.config.mjs`, written out there rather than taken from a shared config. They catch mistakes only: unknown properties, units and at-rules, invalid hex colours, duplicate custom properties, empty blocks, invalid selectors and media queries, broken grid area names. They do not enforce style or ordering, and they do not count hex colours or `!important`; `spec/config/style_ratchet_spec.rb` does that. A rule is turned on only when no stylesheet breaks it. The comment at the top of the config lists the useful rules that are still off because current stylesheets break them. Fixing those changes how pages look, so each fix needs before and after screenshots, and turns its rule on in the same change.
+
 ### JavaScript coverage
 
 `yarn test:js:coverage` runs the Vitest unit tests under `spec/javascript` with Istanbul coverage of `app/javascript` and fails when lines, branches, functions or statements fall below the thresholds in `vitest.config.ts`. The `js` CI job runs it. The report (text summary, JSON summary, HTML) is written to `coverage/js`, which is git-ignored. Code reached only by the browser system specs is not counted. A change that raises coverage raises the thresholds to the new floor in the same commit.

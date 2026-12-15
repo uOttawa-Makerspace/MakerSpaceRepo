@@ -325,9 +325,10 @@ jobs:
       - name: Install Node dependencies
         run: yarn install --frozen-lockfile --prefer-offline
 
-      - name: Lint and type-check JavaScript
+      - name: Lint JavaScript and stylesheets, type-check JavaScript
         run: |
           yarn lint:js
+          yarn lint:css
           yarn typecheck:js
 
       - name: Run JavaScript unit tests with coverage thresholds
