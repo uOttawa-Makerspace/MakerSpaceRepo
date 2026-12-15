@@ -96,6 +96,14 @@ RSpec.describe "Sub space booking update mail",
       expect(text_of(delivered.sole)).to include("for Monthly build on April 03, 2027 10:00")
     end
 
+    it "mails the booker when a description is added to a booking that had none" do
+      booking.update_column(:description, nil) # rubocop:disable Rails/SkipsModelValidations -- a row the form could not make
+      log_in!(owner)
+      perform_enqueued_jobs { update_booking(**unchanged, description: "Weekly build") }
+
+      expect(text_of(delivered.sole)).to include("Your booking in Laser Room for Weekly build")
+    end
+
     it "mails the booker when only the title changes" do
       log_in!(owner)
       perform_enqueued_jobs { update_booking(**unchanged, name: "Robot Club B") }
@@ -160,6 +168,16 @@ RSpec.describe "Sub space booking update mail",
       perform_enqueued_jobs { update_booking(**unchanged, blocking: "1") }
 
       expect(booking.reload.blocking).to be(true)
+      expect(delivered).to be_empty
+    end
+
+    it "when a booking with no stored description is saved with an empty one (refused as invalid)" do
+      booking.update_column(:description, nil) # rubocop:disable Rails/SkipsModelValidations -- a row the form could not make
+      log_in!(owner)
+      perform_enqueued_jobs { update_booking(**unchanged, description: "") }
+
+      expect(response).to have_http_status(:ok)
+      expect(booking.reload.description).to be_nil
       expect(delivered).to be_empty
     end
 
