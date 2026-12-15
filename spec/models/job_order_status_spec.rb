@@ -6,7 +6,8 @@ RSpec.describe JobOrderStatus, type: :model do
   describe "Association" do
     context "belongs_to" do
       it { should belong_to(:job_order).without_validating_presence }
-      it { should belong_to(:job_status).without_validating_presence }
+      it { should belong_to(:job_status) }
+      it { should belong_to(:user) }
     end
   end
 
@@ -24,22 +25,31 @@ RSpec.describe JobOrderStatus, type: :model do
       expect(order.job_order_statuses.build(job_status: status, user: owner)).to be_valid
     end
 
+    it "is valid with a status and a user that are not saved yet" do
+      expect(JobOrderStatus.new(job_status: build(:job_status), user: build(:user))).to be_valid
+    end
+
     it "is invalid without a status or a user, and says so in both languages" do
       row = JobOrderStatus.new
       expect(row).not_to be_valid
-      expect(row.errors.attribute_names).to include(:job_status_id, :user_id)
+      expect(row.errors.attribute_names).to include(:job_status, :user)
       expect(messages(JobOrderStatus.new)).to all(be_present)
       expect(messages(JobOrderStatus.new, :fr)).to all(be_present)
       expect(messages(JobOrderStatus.new, :fr)).not_to eq(messages(JobOrderStatus.new))
     end
 
-    it "stays valid and saves when its user is a deleted account" do
+    it "is invalid when its status or user no longer exists" do
+      expect(JobOrderStatus.new(job_status_id: 0, user: owner)).not_to be_valid
+      expect(JobOrderStatus.new(job_status: status, user_id: 0)).not_to be_valid
+    end
+
+    it "keeps its user_id when the user is later deleted, with no user but a display_user" do
       row = order.job_order_statuses.create!(job_status: status, user: owner)
       owner.update_columns(deleted: true)
       row = JobOrderStatus.find(row.id)
-      expect(row).to be_valid
-      expect(row.update(reason: "owner_change")).to be(true)
-      expect(row.reload.user_id).to eq(owner.id)
+      expect(row.user_id).to eq(owner.id)
+      expect(row.user).to be_nil
+      expect(row.display_user).to eq(User.unscoped.find(owner.id))
     end
   end
 
