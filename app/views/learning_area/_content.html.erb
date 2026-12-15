@@ -72,7 +72,7 @@
         <ul class="list-group list-group-flush">
             <% learning_module.project_files.each do |file| %>
                 <li class="list-group-item d-flex align-items-center gap-2 px-0">
-                    <i class="fa fa-file-o"></i>
+                    <i class="fa-regular fa-file"></i>
                     <%= link_to file.filename.to_s, url_for(file) %>
                     <span class="small ms-auto"><%= t('learning_area.content.file_size_kb', size: (file.byte_size / 1000.0).round(1)) %></span>
                 </li>

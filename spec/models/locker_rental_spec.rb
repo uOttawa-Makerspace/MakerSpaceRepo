@@ -1048,7 +1048,7 @@ RSpec.describe LockerRental, type: :model do
   describe "#state_icon / .state_icon" do
     it "maps states to font-awesome classes" do
       expect(LockerRental.state_icon("active")).to eq("fa-lock")
-      expect(LockerRental.state_icon("cancelled")).to eq("fa-clock-o text-danger")
+      expect(LockerRental.state_icon("cancelled")).to eq("fa-regular fa-clock text-danger")
       expect(LockerRental.state_icon("reviewing")).to eq("")
       expect(LockerRental.state_icon("await_payment")).to eq("")
       expect(build(:locker_rental, :active).state_icon).to eq("fa-lock")

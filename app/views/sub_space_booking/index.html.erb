@@ -25,7 +25,7 @@
       <% end %>
       <ul class="nav nav-tabs nav-fill mb-4 border-bottom-0 shadow-sm rounded bg-body" id="booking-tab-list" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-bold text-uppercase active" id="booking-calendar-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-calendar-tab" type="button" role="tab"><i class="fa fa-calendar me-2"></i> Book Room</button>
+          <button class="nav-link fw-bold text-uppercase active" id="booking-calendar-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-calendar-tab" type="button" role="tab"><i class="fa-solid fa-calendar-days me-2"></i> Book Room</button>
         </li>
         <li class="nav-item" role="presentation">
           <button class="nav-link fw-bold text-uppercase" id="booking-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-tab" type="button" role="tab"><i class="fa fa-list me-2"></i> My Bookings</button>
@@ -67,7 +67,7 @@
               <%= render partial: 'book_modal' %>
            <% else %>
              <div class="alert alert-warning text-center rounded-3 shadow-sm py-4">
-               <i class="fa fa-hand-pointer-o fa-2x mb-2"></i>
+               <i class="fa-regular fa-hand-pointer fa-2x mb-2"></i>
                <h5>Please select a room to view the availability calendar.</h5>
              </div>
            <% end %>

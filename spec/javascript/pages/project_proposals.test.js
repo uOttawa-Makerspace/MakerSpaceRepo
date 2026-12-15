@@ -186,7 +186,7 @@ describe("attachments", () => {
       const clone = rows[1];
       expect(clone.querySelector("input").value).toBe("");
       expect(clone.children[1].className).toBe("btn btn-danger");
-      expect(clone.children[1].children[0].className).toBe("fa fa-trash");
+      expect(clone.children[1].children[0].className).toBe("fa-solid fa-trash-can");
 
       clone.children[1].children[0].click();
       expect(document.querySelectorAll(".input-group")).toHaveLength(1);
@@ -213,7 +213,7 @@ describe("attachments", () => {
     "%s rows a page restored from the cache comes back with can be removed",
     async (id) => {
       await load(
-        `<div class="wrap"><div class="input-group"><input type="file"><button type="button" id="${id}" class="btn btn-success"><i class="fa fa-plus"></i></button></div><div class="input-group"><input type="file"><button type="button" class="btn btn-danger"><i class="fa fa-trash"></i></button></div></div>`,
+        `<div class="wrap"><div class="input-group"><input type="file"><button type="button" id="${id}" class="btn btn-success"><i class="fa fa-plus"></i></button></div><div class="input-group"><input type="file"><button type="button" class="btn btn-danger"><i class="fa-solid fa-trash-can"></i></button></div></div>`,
       );
       document.querySelector(".btn-danger i").click();
       expect(document.querySelectorAll(".input-group")).toHaveLength(1);

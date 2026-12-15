@@ -198,7 +198,7 @@ class LockersController < AdminAreaController
     when 'active'
       'fa-lock'
     when 'cancelled'
-      'fa-clock-o text-danger'
+      'fa-regular fa-clock text-danger'
     else
       ''
     end

@@ -33,7 +33,7 @@
               <%= f.file_field :user_files, required: is_required, multiple: false, name: 'job_task[user_files][]', class: 'form-control' %>
               <% unless is_required %>
                 <button class="btn btn-danger delete-file-button" type="button">
-                  <i class="fa fa-trash"></i>
+                  <i class="fa-solid fa-trash-can"></i>
                 </button>
               <% end %>
             </div>
@@ -148,7 +148,7 @@
         <div class="form-group col-lg-6 mx-auto">
           <br>
           <div class="alert alert-warning">
-            <i class="fa fa-warning"></i> <%= sanitize @job_type.localized_comments %>
+            <i class="fa-solid fa-triangle-exclamation"></i> <%= sanitize @job_type.localized_comments %>
           </div>
         </div>
       <% end %>
@@ -169,7 +169,7 @@
 <div class="upload-file-input mb-2 gap-2" id="new-file-input" style="display: none;">
   <input type="file" name="job_task[user_files][]" class="form-control" />
   <button class="btn btn-danger delete-file-button" type="button">
-    <i class="fa fa-trash"></i>
+    <i class="fa-solid fa-trash-can"></i>
   </button>
 </div>
 
