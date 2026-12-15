@@ -18,7 +18,7 @@ module PageCrawl
         [%r{\A/volunteers/}, "Volunteer Program pages"],
         [%r{\A/(questions|printer_issues|key_requests|key_certifications)(/|\z)}, "staff and admin pages"],
         [%r{\A/locker_rentals/(admin|expired|assign_locker)\z}, "staff locker pages"],
-        [%r{\A/project_kits/(new|populate_kit_users)\z}, "staff kit pages"],
+        [%r{\A/project_kits/(new|populate_kit_users)\z}, "admin kit pages"],
         [%r{\A/kiosk(/|\z)}, "kiosk screens (grant_access: staff and admins)"],
         [%r{\A/rfid/get_unset_rfids\z}, "reader data (signed_in and grant_access)"],
         [%r{\A/(coupon_codes|videos|printer_types|lockers)(/|\z)}, "admin management pages"],
@@ -108,8 +108,8 @@ module PageCrawl
           why: "the proposal is not public; the public list is shown instead" },
 
         # Redirects to another page of the app: the controller's own check, named in the reason
-        { path: %r{\A/project_kits/(new|populate_kit_users)\z}, roles: %i[regular], status: :redirect,
-          to: %r{\A/project_kits\z}, why: "staff and admins add kits" },
+        { path: %r{\A/project_kits/(new|populate_kit_users)\z}, roles: %i[regular staff], status: :redirect,
+          to: %r{\A/project_kits\z}, why: "admins add kits" },
         { path: %r{\A/job_orders/(:id|:job_order_id/(invoice|task/:id/edit))\z}, roles: %i[regular], status: :redirect,
           to: %r{\A/job_orders/new\z}, why: "the order belongs to another user" },
         { path: %r{\A/project_proposals/:id(/edit)?\z}, roles: %i[regular staff], status: :redirect,
