@@ -5,6 +5,8 @@ require "rails_helper"
 # A Chrome tab can die (renderer crash). Resetting the dead session fails the
 # example that was running, and the examples after it get a fresh browser.
 RSpec.describe "Browser recovery after a tab crash", type: :system, order: :defined, skip_bullet: true do
+  include ChromedriverPortHold
+
   it "reports the crash on reset and then works on a fresh session", js: true do
     visit "/"
     expect(page).to have_css("body")
@@ -28,7 +30,7 @@ RSpec.describe "Browser recovery after a tab crash", type: :system, order: :defi
   # chromedriver's port.
   it "starts the fresh session on the replacement chromedriver's port", js: true do
     using_session(:replaced_chromedriver) do
-      held_port = bind_lowest_free_port
+      held_port = hold_lowest_free_port
       begin
         visit "/"
       ensure
@@ -44,17 +46,6 @@ RSpec.describe "Browser recovery after a tab crash", type: :system, order: :defi
       expect(page.evaluate_script("1 + 1")).to eq(2)
     ensure
       page.driver.quit
-    end
-  end
-
-  # Binds the lowest port from chromedriver's default upward that is free on
-  # 127.0.0.1. Binding is the check, so no other process can take the port
-  # between finding it and holding it.
-  def bind_lowest_free_port
-    (Selenium::WebDriver::Chrome::Service::DEFAULT_PORT..).each do |port|
-      return TCPServer.new("127.0.0.1", port)
-    rescue Errno::EADDRINUSE
-      next
     end
   end
 

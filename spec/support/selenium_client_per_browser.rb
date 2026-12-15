@@ -9,9 +9,18 @@
 # other workers' chromedrivers move around), the new session request goes to
 # the old, stopped chromedriver and fails with "Connection refused".
 #
-# Quitting the browser also drops its client, so the next browser builds its
-# own, connected to its own chromedriver.
+# Quitting the browser, or failing to start one, also drops its client, so the
+# next browser builds its own, connected to its own chromedriver. A start that
+# fails after its session request (Chrome did not start) has already opened the
+# connection to a chromedriver that Selenium then stops.
 module SeleniumClientPerBrowser
+  def browser
+    super
+  rescue StandardError
+    options.delete(:http_client)
+    raise
+  end
+
   def quit
     super
   ensure
