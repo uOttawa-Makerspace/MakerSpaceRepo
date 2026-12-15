@@ -310,6 +310,11 @@ en:
       hello: "Hello %{name},"
       body: "Your booking in %{room} for %{description} on %{start} to %{end} has been approved."
       why_received: "You have received this email because your booking has been approved."
+      # The same mail sent by send_booking_updated, when the booking's times, room, title or description change
+      updated_body: "Your booking in %{room} for %{description} on %{start} to %{end} has been updated."
+      updated_why_received: "You have received this email because your booking was changed."
+    send_booking_updated:
+      subject: "Booking updated"
     send_booking_approval_request_approved:
       subject: "Booking approval request accepted"
       hello: "Hello %{name},"

@@ -171,11 +171,7 @@ class SubSpaceBookingController < SessionsController
     refusal = update_refusal(@sub_space_booking)
     return render_update_limit_error(refusal) if refusal
 
-    if @sub_space_booking.update(sub_space_booking_update_params)
-      render_updated
-    else
-      render_update_invalid
-    end
+    save_update ? render_updated : render_update_invalid
   end
 
   def approve
@@ -464,7 +460,10 @@ class SubSpaceBookingController < SessionsController
     end
   end
 
+  # A room block is an admin closing the room, not a booking anyone waits on or is told about: it mails nobody.
   def send_booking_created_mail(booking)
+    return if booking.blocking
+
     if booking.pending?
       BookingMailer.send_booking_needs_approval(booking.id).deliver_later
     else # approved: a new booking is saved as pending or approved
@@ -558,6 +557,17 @@ class SubSpaceBookingController < SessionsController
     return slot_taken_failure if booking.moving? && booking.overlaps_block?
 
     room_limit_failure(booking) if !@user.admin? && booking.times_changing?
+  end
+
+  # Saves the edit. Once it is saved, the booker is mailed the new details when its times, room, title or
+  # description changed; an edit that changes nothing they were told sends no mail. A room block (as saved) is an
+  # admin's closure of the room, not a booking someone is waiting on, so editing one sends no mail.
+  def save_update
+    details_changing = @sub_space_booking.details_changing?
+    saved = @sub_space_booking.update(sub_space_booking_update_params)
+    mail_booker = saved && details_changing && !@sub_space_booking.blocking
+    BookingMailer.send_booking_updated(@sub_space_booking.id).deliver_later if mail_booker
+    saved
   end
 
   def refuse_approved_edit

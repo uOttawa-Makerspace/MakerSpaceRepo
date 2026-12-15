@@ -238,6 +238,47 @@ RSpec.describe BookingMailer, :booking_clock, type: :mailer do
     end
   end
 
+  describe ".send_booking_updated" do
+    it "mails the booker the booking's details with the updated wording, in the default language" do
+      I18n.with_locale(:fr) do
+        deliver_later_and_perform { described_class.send_booking_updated(booking.id).deliver_later }
+      end
+
+      mail = delivered.sole
+      expect(mail.to).to eq([booker.email])
+      expect(mail.subject).to eq("Booking updated")
+      body = text_of(mail)
+      expect(body).to include("Hello Pat Booker,")
+      expect(body).to include(
+        "Your booking in Laser Room for Weekly build on " \
+        "March 03, 2027 10:00 to March 03, 2027 11:30 has been updated."
+      )
+      expect(body).to include("You have received this email because your booking was changed.")
+      expect(body).not_to include("approved", "Bonjour")
+    end
+
+    it "is written in French for a booker who saved French" do
+      booker.update!(locale: "fr")
+      described_class.send_booking_updated(booking.id).deliver_now
+
+      mail = delivered.sole
+      expect(mail.subject).to eq("Réservation modifiée")
+      body = text_of(mail)
+      expect(body).to include(
+        "Votre réservation dans Laser Room pour Weekly build " \
+        "du 03 mars 2027 à 10:00 au 03 mars 2027 à 11:30 a été modifiée."
+      )
+      expect(body).to include("Vous avez reçu ce courriel parce que votre réservation a été modifiée.")
+      expect(body).not_to include("approuvée")
+    end
+
+    it "sends nothing when the booking has no user" do
+      booking.update!(user: nil)
+      described_class.send_booking_updated(booking.id).deliver_now
+      expect(delivered).to be_empty
+    end
+  end
+
   describe ".send_booking_declined" do
     it "mails the booker in French then English" do
       described_class.send_booking_declined(booking.id).deliver_now
