@@ -5,6 +5,9 @@ FactoryBot.define do
     initialize_with do
       PrinterType.find_or_create_by(name: name, short_form: short_form)
     end
+    sequence(:name) { |n| "Printer type #{n}" }
+    sequence(:short_form) { |n| "PT#{n}" }
+
     trait :UM2P do
       name { "Ultimaker 2+" }
       short_form { "UM2P" }

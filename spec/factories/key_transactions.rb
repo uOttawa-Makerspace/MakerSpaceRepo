@@ -1,5 +1,7 @@
 FactoryBot.define do
   factory :key_transaction do
+    association :user
+    association :key
     deposit_amount { 20 }
 
     trait :returned do

@@ -19,7 +19,7 @@ RSpec.describe KeyCertification, type: :model do
       end
 
       it "should be invalid since user is not present" do
-        sc = build(:key_certification)
+        sc = build(:key_certification, user: nil)
         expect(sc.valid?).to be_falsey
       end
     end

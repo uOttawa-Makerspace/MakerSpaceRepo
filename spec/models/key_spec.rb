@@ -67,7 +67,7 @@ RSpec.describe Key, type: :model do
       end
 
       it "should not be valid because it's a regular key" do
-        key = build(:key, :inventory_status, :regular_key_type)
+        key = build(:key, :inventory_status, :regular_key_type, space: nil)
         expect(key.valid?).to be_falsey
       end
     end
@@ -207,7 +207,8 @@ RSpec.describe Key, type: :model do
   describe ".with_keycodes" do
     it "returns the keys with the spaces of the regular ones already read, giving each its keycode" do
       regular = create(:key, :regular_key_type, space: create(:space))
-      keycard = create(:key, :keycard_key_type)
+      # a keycard with a space, so the spec shows that space is left unread
+      keycard = create(:key, :keycard_key_type, space: create(:space))
 
       keys = Key.where(id: [regular.id, keycard.id]).order(:id).with_keycodes
 
