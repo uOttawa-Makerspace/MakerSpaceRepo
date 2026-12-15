@@ -108,7 +108,7 @@ RSpec.describe "Public pages in English and French",
         "If you don't have a MakerRepo account yet, just head on over to makerepo.com/new or click the Sign Up button on the home page.",
         "Choose a username. Your username must be unique (upper and lower case count as the same), use only letters (accented letters are allowed) and numbers, and be at most 20 characters long. A few names the site uses itself, such as \"admin\", are not available. For example, \"johndoe\".",
         "Enter in a valid email address. For example, \"johndoe@example.com\".",
-        "Enter in your password. Your password must contain: at least 8 characters, including 5 different characters, and must not be a commonly used password or contain your username or email address.",
+        "Enter in your password. Your password must contain: at least 10 characters, including 5 different characters, and must not be a commonly used password or contain your username or email address.",
         "Signing up and creating a MakerRepo account is totally free! After you sign up, please be sure to complete your profile.",
         "Help Center / Getting Started", "Setting up an account", "Creating a repository",
         "If any error occurs, or if you would like to make a suggestion, do not hesitate to contact us."
