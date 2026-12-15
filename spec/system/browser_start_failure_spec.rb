@@ -3,8 +3,8 @@
 require "rails_helper"
 
 # A browser start can fail: chromedriver may not answer within Selenium's start
-# timeout. Each example runs in a session of its own, so the worker's shared
-# browser is untouched.
+# timeout, or Chrome may not start. Each example runs in a session of its own,
+# so the worker's shared browser is untouched.
 RSpec.describe "Browser start failures", type: :system, skip_bullet: true do
   around do |example|
     Dir.mktmpdir("browser-start") do |dir|
@@ -32,6 +32,30 @@ RSpec.describe "Browser start failures", type: :system, skip_bullet: true do
     end
   end
 
+  # The first start fails after its session request reached chromedriver. Holding
+  # the lowest free port meanwhile, then freeing it, makes the next chromedriver
+  # take a lower port than the stopped one. Without a client per browser, the
+  # next visit fails with "Connection refused" on the stopped chromedriver's port.
+  it "starts the next browser on its own chromedriver after a failed start", js: true do
+    using_session(:chrome_failed_to_start) do
+      chrome = page.driver.options[:options]
+      real_binary = chrome.binary
+      chrome.binary = script("chrome", "exit 1")
+      held_port = bind_lowest_free_port
+      begin
+        expect { visit "/" }.to raise_error(Selenium::WebDriver::Error::SessionNotCreatedError)
+      ensure
+        held_port.close
+        chrome.binary = real_binary
+      end
+
+      visit "/"
+      expect(page.evaluate_script("1 + 1")).to eq(2)
+    ensure
+      page.driver.quit
+    end
+  end
+
   def script(name, *lines)
     @dir.join(name).tap do |path|
       path.write(["#!/bin/sh", *lines, ""].join("\n"))
@@ -50,5 +74,16 @@ RSpec.describe "Browser start failures", type: :system, skip_bullet: true do
     Process.kill("KILL", pid_file.read.to_i) if pid_file.exist?
   rescue Errno::ESRCH
     nil
+  end
+
+  # Binds the lowest port from chromedriver's default upward that is free on
+  # 127.0.0.1. Binding is the check, so no other process can take the port
+  # between finding it and holding it.
+  def bind_lowest_free_port
+    (Selenium::WebDriver::Chrome::Service::DEFAULT_PORT..).each do |port|
+      return TCPServer.new("127.0.0.1", port)
+    rescue Errno::EADDRINUSE
+      next
+    end
   end
 end
