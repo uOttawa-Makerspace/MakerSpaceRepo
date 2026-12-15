@@ -243,11 +243,6 @@ module ApplicationHelper
     render partial: "partials/streaming", locals: { url: url, title: title }
   end
 
-  def load_rakes
-    require "rake"
-    MakerSpaceRepo::Application.load_tasks if Rake::Task.tasks.empty?
-  end
-
   def no_container
     @no_container = true
   end

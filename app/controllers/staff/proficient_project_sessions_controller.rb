@@ -8,13 +8,4 @@ class Staff::ProficientProjectSessionsController < StaffDashboardController
       flash[:alert] = 
 "Only admin members or staff members may view the session."
   end
-
-  def proficient_project_session_params
-    params.require(:proficient_project_session).permit(
-      :certification_id,
-      :proficient_project_id,
-      :level,
-      :user_id
-    )
-  end
 end

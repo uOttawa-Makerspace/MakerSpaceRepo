@@ -2,7 +2,6 @@
 require "uri"
 
 class ProficientProject < ApplicationRecord
-  include Filterable
   include Translatable
   # Each session holds the certification it awarded, so a project with sessions cannot be deleted.
   has_many :proficient_project_sessions, dependent: :restrict_with_error
@@ -42,29 +41,8 @@ class ProficientProject < ApplicationRecord
   # optional, and localized_title / localized_description fall back to English when the French is blank.
   translates :title, :description, prefix: "localized_", bare_en: true
 
-  scope :filter_by_level, ->(level) { where(level: level) }
-
   def capitalize_title
     self.title = title.capitalize if title
-  end
-
-  def self.filter_by_attribute(attribute, value)
-    if attribute == "level"
-      filter_by_level(value)
-    elsif attribute == "category"
-      joins(:training).where(trainings: { name: value })
-    elsif attribute == "search"
-      sanitized = sanitize_sql_like(value)
-      # Matches the English or the French title and description.
-      where(
-        "LOWER(title) LIKE LOWER(:term) OR LOWER(title_fr) LIKE LOWER(:term) OR
-        LOWER(level) LIKE LOWER(:term) OR
-        LOWER(description) LIKE LOWER(:term) OR LOWER(description_fr) LIKE LOWER(:term)",
-        term: "%#{sanitized}%"
-      )
-    else
-      self
-    end
   end
 
   # Pairs each submitted training id with the level sent beside it. Lists of different lengths (a training

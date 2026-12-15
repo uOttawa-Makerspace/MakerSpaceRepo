@@ -349,14 +349,6 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(pp.extract_valid_urls).to eq(%w[https://wiki.makerepo.com/a https://x.wiki.makerepo.com/c])
     end
 
-    it "filter_by_attribute price is no longer a filter (the proficient column is gone): it returns the class unchanged" do
-      expect(ProficientProject.filter_by_attribute("price", "Paid")).to eq(ProficientProject)
-    end
-
-    it "filter_by_attribute with an unknown attribute returns the class unchanged" do
-      expect(ProficientProject.filter_by_attribute("zzz", "x")).to eq(ProficientProject)
-    end
-
     it "deleting a project cascades to its requirements and to the requirements that name it as required" do
       a = create(:proficient_project)
       b = create(:proficient_project)

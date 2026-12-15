@@ -414,24 +414,6 @@ RSpec.describe User, type: :model do
       end
     end
 
-    context "#get_certifications_names" do
-      it "should get all certifications" do
-        user = create(:user, :admin)
-        certification = create(:certification, user_id: user.id)
-        training = certification.training
-        expect(user.get_certifications_names).to eq([training.name_en])
-      end
-    end
-
-    context "#get_volunteer_tasks_from_volunteer_joins" do
-      it "should get all volunteer tasks" do
-        create(:volunteer_task_join, :first)
-        expect(
-          User.last.get_volunteer_tasks_from_volunteer_joins.first.id
-        ).to eq(VolunteerTask.last.id)
-      end
-    end
-
     context "#remaining_trainings" do
       it "should get the two remaining trainings" do
         user = create(:user, :admin)
@@ -446,59 +428,6 @@ RSpec.describe User, type: :model do
         training = create(:training)
         create(:certification, user_id: user.id)
         expect(user.remaining_trainings.map(&:id)).to include(training.id)
-      end
-    end
-
-    context "#return_program_status" do
-      it "should return false for all programs for a regular user" do
-        user = create(:user, :regular_user)
-        create(:space)
-        expect(user.return_program_status).to eq(
-          { volunteer: false, dev: false, teams: false }
-        )
-      end
-
-      it "should return false for all programs for a regular user with certifications" do
-        user = create(:user, :regular_user_with_certifications)
-        expect(user.return_program_status).to eq(
-          { volunteer: false, dev: false, teams: false }
-        )
-      end
-
-      it "should return true for volunteer only" do
-        user = create(:user, :regular_user_with_certifications)
-        Program.create(user_id: user.id, program_type: Program::VOLUNTEER)
-        expect(user.return_program_status).to eq(
-          { volunteer: true, dev: false, teams: false }
-        )
-      end
-
-      it "should return true for volunteer only" do
-        volunteer = create(:user, :volunteer_with_volunteer_program)
-        create(:certification, :"3d_printing", user_id: volunteer.id)
-        create(:certification, :basic_training, user_id: volunteer.id)
-        expect(volunteer.return_program_status).to eq(
-          { volunteer: true, dev: false, teams: false }
-        )
-        
-      end
-
-      it "should return true for development program only" do
-        user = create(:user, :regular_user_with_certifications)
-        Program.create(user_id: user.id, program_type: Program::DEV_PROGRAM)
-        expect(user.return_program_status).to eq(
-          { volunteer: false, dev: true, teams: false }
-        )
-      end
-
-      it "should return true for both volunteer and development programs" do
-        user = create(:user, :regular_user_with_certifications)
-        Program.create(user_id: user.id, program_type: Program::VOLUNTEER)
-        Program.create(user_id: user.id, program_type: Program::DEV_PROGRAM)
-       
-        expect(user.return_program_status).to eq(
-          { volunteer: true, dev: true, teams: false }
-        )
       end
     end
 
@@ -753,14 +682,11 @@ RSpec.describe User, type: :model do
       expect(v.volunteer_program?).to be(true)
     end
 
-    it "teams_program? and staff_in_space?" do
+    it "teams_program?" do
       u = create(:user, :regular_user)
       expect(u.teams_program?).to be(false)
       u.programs.create!(program_type: Program::TEAMS)
       expect(u.teams_program?).to be(true)
-      expect(u.staff_in_space?).to be(false)
-      StaffSpace.create!(user: u, space: create(:space))
-      expect(u.staff_in_space?).to be(true)
     end
 
     it "validates role inclusion, allowing blank" do

@@ -73,25 +73,6 @@ RSpec.describe ProficientProject, type: :model do
     end
   end
 
-  describe "Scopes" do
-    context "#filter_by_level" do
-      it "should only get private repos" do
-        # Create exactly what we need for THIS test
-        beginner_count = 2
-        create_list(:proficient_project, beginner_count)
-        create_list(:proficient_project, 2, :intermediate)
-        create(:proficient_project, :advanced)
-        
-        total_count = ProficientProject.count
-        intermediate_and_advanced_count = 3
-        
-        expect(ProficientProject.filter_by_level("Beginner").count).to eq(
-          total_count - intermediate_and_advanced_count
-        )
-      end
-    end
-  end
-
   describe "Model methods" do
     context "title case" do
       it "is normalised before the uniqueness check" do
@@ -129,45 +110,7 @@ RSpec.describe ProficientProject, type: :model do
       end
     end
 
-    context "#filter_by_attribute" do
-      # Add cleanup to ensure clean slate
-      before(:each) do
-        ProficientProject.destroy_all
-        
-        create_list(:proficient_project, 3) # 3 Beginners (default)
-        create(:proficient_project, :intermediate)
-        create_list(:proficient_project, 2, :advanced)
-      end
-
-      it "should get the right level" do
-        expect(
-          ProficientProject.filter_by_attribute("level", "Beginner").count
-        ).to eq(3)
-      end
-
-      it "should get the right category" do
-        expect(
-          ProficientProject.filter_by_attribute(
-            "category",
-            Training.last.name
-          ).count
-        ).to eq(1)
-      end
-
-      it "should get the right search result" do
-        expect(
-          ProficientProject.filter_by_attribute("search", "Intermediate").count
-        ).to eq(1)
-      end
-
-      it "matches the French title and description in a search too" do
-        by_title = create(:proficient_project, title: "Coaster", title_fr: "Sous-verre")
-        by_description = create(:proficient_project, title: "Tag", description_fr: "<p>Gravure fine</p>")
-
-        expect(ProficientProject.filter_by_attribute("search", "sous-verre")).to eq([by_title])
-        expect(ProficientProject.filter_by_attribute("search", "gravure")).to eq([by_description])
-      end
-
+    context "localized title and description" do
       it "reads the title and description in the requested language, English when the French is blank" do
         pp = create(:proficient_project, title: "Coaster", title_fr: "Sous-verre", description: "<p>Cut</p>",
                                          description_fr: "")

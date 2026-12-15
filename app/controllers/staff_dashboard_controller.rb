@@ -437,13 +437,4 @@ class StaffDashboardController < StaffAreaController
       signed_sheet: WalkInSafetySheet.exists?(user_id: latest.id)
     }
   end
-
-  def update_lab_session
-    current_sesh =
-      current_user.lab_sessions.where("sign_out_time > ?", Time.zone.now).last
-    return unless current_sesh.present?
-      current_sesh.sign_out_time = Time.zone.now
-      current_sesh.save
-    
-  end
 end

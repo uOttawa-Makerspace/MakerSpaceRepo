@@ -242,13 +242,6 @@ class ProficientProjectsController < DevelopmentProgramsController
     )
   end
 
-  def training_requirement_params
-    params.require(:training_requirements).permit(
-      :training_requirements_id,
-      :training_requirements_level
-    )
-  end
-
   def order_item_params
     params.require(:order_item).permit(
       :user_comments,
@@ -436,10 +429,6 @@ class ProficientProjectsController < DevelopmentProgramsController
   # Record ids ticked for removal on the edit form: a comma-joined string (or a list).
   def ticked_ids(name)
     Array(params[name]).flat_map { |v| v.to_s.split(",") }.map(&:strip).reject(&:blank?).map(&:to_i)
-  end
-
-  def get_filter_params
-    params.permit(:search, :level, :category, :my_projects, :price)
   end
 
   def set_drop_off_location
