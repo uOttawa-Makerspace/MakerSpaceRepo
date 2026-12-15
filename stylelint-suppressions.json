@@ -1,50 +1,12 @@
 {
   "app/javascript/entrypoints/application.scss": {
-    "no-descending-specificity": {
-      "count": 4
-    },
     "no-duplicate-selectors": {
-      "count": 1
-    }
-  },
-  "app/javascript/stylesheets/accessibility.scss": {
-    "no-descending-specificity": {
-      "count": 2
-    }
-  },
-  "app/javascript/stylesheets/actiontext.scss": {
-    "no-descending-specificity": {
-      "count": 1
-    }
-  },
-  "app/javascript/stylesheets/get_involved.scss": {
-    "no-descending-specificity": {
-      "count": 1
-    }
-  },
-  "app/javascript/stylesheets/home.scss": {
-    "no-descending-specificity": {
-      "count": 1
-    }
-  },
-  "app/javascript/stylesheets/licenses.scss": {
-    "no-descending-specificity": {
-      "count": 3
-    }
-  },
-  "app/javascript/stylesheets/project_proposals.scss": {
-    "no-descending-specificity": {
       "count": 1
     }
   },
   "app/javascript/stylesheets/repository_show.scss": {
     "declaration-property-value-keyword-no-deprecated": {
       "count": 1
-    }
-  },
-  "app/javascript/stylesheets/admin/users.scss": {
-    "no-descending-specificity": {
-      "count": 2
     }
   }
 }

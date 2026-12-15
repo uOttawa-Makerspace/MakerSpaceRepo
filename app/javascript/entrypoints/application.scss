@@ -110,6 +110,18 @@ $utilities: map-merge(
 
 @import "bootstrap/scss/bootstrap";
 
+// Bootstrap picks black text on the orange; the other filled buttons already
+// get white from Bootstrap.
+.btn-primary {
+  --bs-btn-color: white;
+}
+
+// Dropdown items are bold and grey; the dark theme sets its own colour below.
+.dropdown-item {
+  font-weight: 700;
+  color: $secondary;
+}
+
 // Orange used as text: a darker shade on light pages, a lighter one on the dark theme.
 :root {
   --primary-text: #{$primary-text};
@@ -253,31 +265,28 @@ a {
   transition: color 100ms;
 }
 
-.dropdown-item {
-  font-weight: 700;
-  color: $secondary;
-  // Equal to Bootstrap's rule on the light theme only. On the dark theme it
-  // keeps white text on $primary; Bootstrap's rule would show the dark theme's
-  // muted item colour (set above) on $primary-dark, so using Bootstrap's
-  // colours instead would visibly change pressed items on the dark theme.
-  &:active {
-    color: #fff;
-    background-color: $primary;
-  }
+// Dropdown item states (the items' weight and resting colour are set in section 1).
+// The pressed colours equal Bootstrap's rule on the light theme only. On the dark theme it
+// keeps white text on $primary; Bootstrap's rule would show the dark theme's
+// muted item colour (set above) on $primary-dark, so using Bootstrap's
+// colours instead would visibly change pressed items on the dark theme.
+.dropdown-item:active {
+  color: #fff;
+  background-color: $primary;
+}
+.dropdown-item:hover {
+  color: #fff;
+  background-color: $secondary;
+}
+.dropdown-item.active {
+  color: #fff;
+  background-color: var(--bs-secondary);
+}
+.dropdown-item.dropdown-item-danger {
+  color: var(--bs-danger);
   &:hover {
     color: #fff;
-    background-color: $secondary;
-    &.dropdown-item-danger {
-      color: #fff;
-      background-color: var(--bs-danger);
-    }
-  }
-  &.active {
-    color: #fff;
-    background-color: var(--bs-secondary);
-  }
-  &.dropdown-item-danger {
-    color: var(--bs-danger);
+    background-color: var(--bs-danger);
   }
 }
 
@@ -410,11 +419,6 @@ $dropdown-connection-size: 1rem;
   }
 }
 
-// Bootstrap picks black text on the orange; the other filled buttons already
-// get white from Bootstrap.
-.btn-primary {
-  --bs-btn-color: white;
-}
 .tags > a {
   color: #fff !important;
 }
@@ -599,6 +603,9 @@ trix-toolbar .trix-button-group--file-tools {
     }
   }
 
+  .ts-dropdown .option {
+    color: var(--bs-body-color);
+  }
   .ts-wrapper .option:nth-child(even) {
     background-color: var(--bs-tertiary-bg);
   }
@@ -609,13 +616,10 @@ trix-toolbar .trix-button-group--file-tools {
     color: var(--bs-body-color);
     border-color: var(--bs-border-color);
   }
-  .ts-dropdown .option {
+  .ts-dropdown .option.active,
+  .ts-dropdown .option:hover {
+    background-color: var(--bs-secondary-bg);
     color: var(--bs-body-color);
-    &.active,
-    &:hover {
-      background-color: var(--bs-secondary-bg);
-      color: var(--bs-body-color);
-    }
   }
   .ts-dropdown .optgroup-header {
     background-color: var(--bs-tertiary-bg);
