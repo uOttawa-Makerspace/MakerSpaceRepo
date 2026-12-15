@@ -41,7 +41,6 @@ Shared reviewer agents live in `.claude/agents/` (code, security and style, alwa
 ## Hands-off code
 
 - Card readers (tap boxes): what readers send to `/rfid/card_number` and what they get back, in `app/controllers/rfid_controller.rb`, `app/services/rfid_tap.rb` and `app/models/pi_reader.rb` (see `doc/tapbox.md`). The reader software belongs to another team. Do not change the request, the response or the reader data this app keeps without the maintainers' approval.
-- Design Day: `app/controllers/admin/design_days_controller.rb`, `app/controllers/api/v1/design_days_controller.rb`, `app/models/design_day.rb`, `app/models/design_day_schedule.rb`, `app/serializers/api/v1/design_day_serializer.rb`, `app/views/admin/design_days/` (which has its own `AGENTS.md`) and `app/javascript/entrypoints/design_days.js`. Do not change them until the maintainers say otherwise.
 
 ## How to change code
 
