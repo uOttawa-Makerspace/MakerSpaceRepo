@@ -14,7 +14,7 @@ module Api
         sheet = DesignDay::Sheet.current
         return render_error(:not_found, "No Design Day sheet is set", status: :not_found) unless sheet.configured?
 
-        copy = DesignDay::SheetSource.configured? && sheet.copy
+        copy = sheet.copy
         return render_error(:sheet_unavailable, "The Design Day sheet cannot be read right now",
                             status: :service_unavailable) unless copy
 

@@ -20,6 +20,19 @@ RSpec.describe DesignDay::Sheet, type: :model do
 
   before { freeze_time }
 
+  it "has no copy, and does not ask Google, without an API key" do
+    ENV.delete("GOOGLE_SHEETS_API_KEY")
+    allow(source).to receive(:tabs)
+    expect(sheet.copy).to be_nil
+    expect(source).not_to have_received(:tabs)
+  end
+
+  it "treats a copy whose time cannot be read as stale" do
+    allow(source).to receive(:tabs).and_return(tabs)
+    cache.write(%w[design_day_sheet SHEET1], { "fetched_at" => "not a time", "tabs" => {} })
+    expect(sheet.copy).to eq("fetched_at" => Time.current.iso8601, "tabs" => tabs)
+  end
+
   context "when Google refuses the key or does not have the sheet" do
     let(:source) { DesignDay::SheetSource.new }
     let(:batch) { %r{\Ahttps://sheets\.googleapis\.com/v4/spreadsheets/SHEET1/values:batchGet} }

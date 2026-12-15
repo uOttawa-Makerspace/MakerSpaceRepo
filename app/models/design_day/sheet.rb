@@ -32,8 +32,10 @@ class DesignDay
     end
 
     # { "fetched_at" => ISO 8601 time, "tabs" => { tab name => rows of cells } }. A tab the sheet does not have is
-    # left out. Nil when there is no copy yet and Google cannot be asked right now.
+    # left out. Nil when there is no copy yet and Google cannot be asked right now, or when no API key is set.
     def copy
+      return unless SheetSource.configured?
+
       cached = @cache.read(cache_key)
       return cached if fresh?(cached)
 
@@ -46,8 +48,12 @@ class DesignDay
       ["design_day_sheet", sheet_key]
     end
 
+    # A copy whose time cannot be read is stale.
     def fresh?(cached)
-      cached.present? && Time.iso8601(cached["fetched_at"]) > FRESH_FOR.ago
+      fetched_at = Time.iso8601(cached["fetched_at"].to_s) if cached.is_a?(Hash)
+      fetched_at.present? && fetched_at > FRESH_FOR.ago
+    rescue ArgumentError
+      false
     end
 
     def claim_refresh
