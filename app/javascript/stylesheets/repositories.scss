@@ -25,7 +25,7 @@ div.repo-image {
   max-width: calc(400px + 1rem);
   border-radius: 3px;
   background-color: rgba(250, 250, 250, 0.7);
-  border: 1px dashed var(--mr-color-border-strong);
+  border: 1px dashed var(--mr-color-border-control);
   position: relative;
   background-size: cover;
 }
@@ -57,7 +57,7 @@ div#image-container {
       right: 5%;
       padding: 1% 5%;
       color: var(--mr-color-text-on-action);
-      background-color: var(--mr-color-fill-dark-alt);
+      background-color: var(--mr-color-surface-inverse);
       cursor: pointer;
       &:after {
         font:

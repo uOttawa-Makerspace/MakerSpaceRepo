@@ -60,7 +60,7 @@ div.repo-info-item {
     font-weight: 600;
     i {
       padding-right: 5px;
-      color: var(--mr-color-text-faint);
+      color: var(--mr-color-text-muted);
     }
     &:hover {
       color: var(--mr-color-accent);
@@ -122,7 +122,7 @@ div.repo-info-item {
 
   div.report {
     transition: 100ms linear;
-    color: var(--mr-color-text-faintest);
+    color: var(--mr-color-text-muted);
     cursor: pointer;
     i {
       padding-right: 6px;

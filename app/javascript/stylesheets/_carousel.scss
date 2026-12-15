@@ -82,7 +82,7 @@
   // FontAwesome draws the icon; serif is the browsers' default fallback.
   font-family: FontAwesome, serif;
   font-size: 1.5rem;
-  color: var(--mr-color-text-placeholder);
+  color: var(--mr-color-text-muted);
 }
 
 /* ================================================================
@@ -147,8 +147,12 @@
    ================================================================ */
 #repositoryCarousel,
 #proposalCarousel {
+  // The slides sit on an always-dark panel, so the white arrows stay white: Bootstrap's
+  // dark theme inverts them (it assumes light slides), which made them black on black.
+  --bs-carousel-control-icon-filter: none;
+
   .carousel-inner {
-    background: var(--mr-color-fill-dark);
+    background: var(--mr-color-surface-inverse);
     aspect-ratio: 16 / 9;
     overflow: hidden;
   }
