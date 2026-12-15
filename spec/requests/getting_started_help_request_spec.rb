@@ -26,6 +26,12 @@ RSpec.describe "Getting started help pages", type: :request do
         expect(page(getting_started_sua_path, locale).css("section#help a").map { |a| a["href"] }).to eq([new_user_path, root_path])
       end
 
+      it "no longer mentions GitHub" do
+        [getting_started_sua_path, getting_started_cr_path].each do |path|
+          expect(page(path, locale).text).not_to match(/github/i)
+        end
+      end
+
       it "keeps the screenshots with their alt text" do
         expect(page(getting_started_sua_path, locale).css("section#help img").map { |i| i["alt"] }).to all(be_present).and(have_attributes(size: 2))
         expect(page(getting_started_cr_path, locale).css("section#help img").map { |i| i["alt"] }).to all(be_present).and(have_attributes(size: 2))
@@ -39,12 +45,12 @@ RSpec.describe "Getting started help pages", type: :request do
         expect(steps(doc).map { |li| li.css("img").size }).to eq([1, 1, 0, 0])
       end
 
-      it "lists the repository steps as an ordered list of 9 steps, screenshots inside their step" do
+      it "lists the repository steps as an ordered list of 8 steps, screenshots inside their step" do
         doc = page(getting_started_cr_path, locale)
         expect(doc.css("section#help dl")).to be_empty
         expect(doc.css("section#help ol").size).to eq(1)
-        expect(steps(doc).size).to eq(9)
-        expect(steps(doc).map { |li| li.css("img").size }).to eq([1, 1, 0, 0, 0, 0, 0, 0, 0])
+        expect(steps(doc).size).to eq(8)
+        expect(steps(doc).map { |li| li.css("img").size }).to eq([1, 1, 0, 0, 0, 0, 0, 0])
       end
     end
   end
@@ -59,8 +65,8 @@ RSpec.describe "Getting started help pages", type: :request do
     it "reads correctly on the repository page" do
       text = page(getting_started_cr_path, "en").text.squish
       expect(text).to include("Select one of the available licenses. For example, the Creative Commons - Attribution license.")
-      expect(text).to include("create a GitHub repository", "linked to GitHub", "stored inside of your GitHub repository")
-      expect(text).not_to include("Creative Common -", "five different license", "github")
+      expect(text).to include("Optionally, add files. Submit photos")
+      expect(text).not_to include("Creative Common -", "five different license")
     end
   end
 
