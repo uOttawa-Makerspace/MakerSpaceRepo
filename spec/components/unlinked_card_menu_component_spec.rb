@@ -31,6 +31,19 @@ RSpec.describe UnlinkedCardMenuComponent, type: :component do
     expect(page).to have_css(".dropdown-menu[aria-labelledby='menu_#{user.id}']", visible: :all)
   end
 
+  it "says so when no card is unlinked, and offers none" do
+    render_inline(described_class.new(user: user, cards: [], menu_id: "menu_#{user.id}"))
+
+    expect(page).to have_css(".dropdown-menu .dropdown-item-text", text: "No recent unlinked cards", visible: :all)
+    expect(page).to have_no_css("form", visible: :all)
+  end
+
+  it "has no empty-list line when it lists cards" do
+    render_menu
+
+    expect(page).to have_no_css(".dropdown-item-text", visible: :all)
+  end
+
   it "is full size by default and small when asked" do
     render_menu
     expect(page).to have_no_css("button.btn-sm")

@@ -53,12 +53,13 @@ RSpec.describe "Unlinked card menu", type: :request do
       )
     end
 
-    it "shows an empty menu when no card is unlinked" do
+    it "says there are no recent unlinked cards when none is unlinked" do
       log_in!(create(:user, :staff, space: space))
 
       get user_path(cardless.username)
 
       expect(html.at_css("#rfidUnregisterMenu").text.strip).to eq("RFID card not set")
+      expect(html.at_css(".dropdown-menu .dropdown-item-text").text.strip).to eq("No recent unlinked cards")
       expect(link_forms).to be_empty
     end
 

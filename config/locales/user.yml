@@ -5,6 +5,7 @@ en:
       recent_cards: Recent non-registered cards
       tapped_at: "Tapped at %{space} %{time} ago"
       unknown_space: unknown
+      none: No recent unlinked cards
     show:
       more_info: More information
       joined_on: Joined on
@@ -70,6 +71,7 @@ fr:
       recent_cards: Cartes récentes non enregistrées
       tapped_at: "Passée à %{space} il y a %{time}"
       unknown_space: lieu inconnu
+      none: Aucune carte récente non associée
     show:
       more_info: Plus d'information
       joined_on: Inscrit le

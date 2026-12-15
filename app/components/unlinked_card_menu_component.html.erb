@@ -8,5 +8,8 @@
     <% cards.each do |card, space| %>
       <%= button_to card_label(card, space), link_path(card), method: :put, class: 'dropdown-item' %>
     <% end %>
+    <% if cards.empty? %>
+      <p class="dropdown-item-text text-body-secondary mb-0"><%= t('users.unlinked_card_menu.none') %></p>
+    <% end %>
   </div>
 </div>
