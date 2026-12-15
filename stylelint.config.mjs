@@ -86,8 +86,16 @@ export default {
     "scss/dollar-variable-no-missing-interpolation": true,
     "scss/function-no-unknown": [
       true,
-      // Bootstrap's colour functions, loaded with Bootstrap's Sass in application.scss
-      { ignoreFunctions: ["shade-color", "tint-color", "shift-color"] },
+      // Bootstrap's colour functions, loaded with Bootstrap's Sass in
+      // application.scss, and utility-variables(), the @function defined there.
+      {
+        ignoreFunctions: [
+          "shade-color",
+          "tint-color",
+          "shift-color",
+          "utility-variables",
+        ],
+      },
     ],
     "scss/function-quote-no-quoted-strings-inside": true,
     "scss/function-unquote-no-unquoted-strings-inside": true,
