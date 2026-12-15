@@ -106,7 +106,7 @@
 
 .username {
   transition: 100ms linear;
-  color: #19c1a5 !important;
+  color: var(--mr-color-accent-bright) !important;
   font-weight: 500;
 
   i {
@@ -115,12 +115,12 @@
   }
 
   &:hover {
-    color: #5f9ea0;
+    color: var(--mr-color-accent);
   }
 }
 
 div.approved {
-  color: #19c1a5;
+  color: var(--mr-color-accent-bright);
   font-weight: 500;
   i {
     padding-right: 5px;

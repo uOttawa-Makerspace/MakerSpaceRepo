@@ -14,17 +14,19 @@ section#resources {
     background-color: $primary;
   }
   .room-pill {
-    background-color: #f2994a; /* Default button color */
-    border-color: #f2994a; /* Match border color */
-    color: var(--mr-color-text-on-fill); /* White text color */
+    // Default button colour, matching border, white text
+    background-color: var(--mr-color-resource-action);
+    border-color: var(--mr-color-resource-action);
+    color: var(--mr-color-text-on-fill);
 
     border-radius: 40px;
     width: 100%;
     padding: 1rem;
 
     &:hover {
-      background-color: #e67e22; /* Darker orange on hover */
-      border-color: #e67e22;
+      // Darker orange on hover
+      background-color: var(--mr-color-resource-action-hover);
+      border-color: var(--mr-color-resource-action-hover);
     }
   }
 }

@@ -3,7 +3,7 @@
 div#show-photo {
   width: 100%;
   aspect-ratio: 16 / 10;
-  border: 1px solid var(--bs-border-color, var(--mr-color-text-on-accent-soft));
+  border: 1px solid var(--bs-border-color);
   border-radius: 8px;
   overflow: hidden;
   background-color: var(--bs-tertiary-bg);
@@ -56,29 +56,29 @@ div.repo-info-item {
 
   div.name {
     transition: 100ms linear;
-    color: #19c1a5;
+    color: var(--mr-color-accent-bright);
     font-weight: 600;
     i {
       padding-right: 5px;
       color: var(--mr-color-text-faint);
     }
     &:hover {
-      color: #5f9ea0;
+      color: var(--mr-color-accent);
     }
   }
 
   div.date {
-    color: var(--bs-secondary-color, var(--mr-color-text-faint));
+    color: var(--bs-secondary-color);
   }
 
   span.license {
-    color: #5f9ea0;
+    color: var(--mr-color-accent);
     font-size: 0.85rem;
   }
 
   span.tags {
     display: inline-block;
-    background-color: #4682b4;
+    background-color: var(--mr-color-accent-steel);
     color: var(--mr-color-text-on-fill);
     margin-top: 0.2rem;
     border-radius: 4px;

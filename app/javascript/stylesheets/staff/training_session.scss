@@ -55,7 +55,7 @@ table {
   }
 
   .link-table {
-    color: var(--bs-link-color, #366);
+    color: var(--bs-link-color);
     text-align: center;
   }
 
@@ -77,7 +77,7 @@ table {
     }
 
     .visit-button {
-      background-color: #5f9ea0;
+      background-color: var(--mr-color-accent);
       color: var(--mr-color-ink);
     }
     .destroy-button {
@@ -89,8 +89,8 @@ table {
   div#sesh-users {
     visibility: hidden;
     width: 150px;
-    background-color: var(--bs-tertiary-bg, #c2d6d6);
-    color: var(--bs-body-color, #366);
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
     border: 1px solid var(--bs-border-color);
     text-align: center;
     border-radius: 6px;

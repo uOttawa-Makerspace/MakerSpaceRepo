@@ -22,7 +22,7 @@ footer {
 
   // The footer is black in both themes, so links in it use the light orange.
   p a {
-    color: $primary-text-dark;
+    color: var(--mr-color-action-text-on-dark);
   }
   a:hover {
     color: var(--mr-color-text-on-fill);
@@ -52,7 +52,7 @@ footer {
       color: white;
       font-weight: 700;
       &:hover {
-        color: $primary-text-dark;
+        color: var(--mr-color-action-text-on-dark);
       }
     }
   }

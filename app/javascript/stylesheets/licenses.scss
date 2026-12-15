@@ -18,7 +18,7 @@
     font-size: 0.7rem;
 
     a {
-      color: #4682b4;
+      color: var(--mr-color-accent-steel);
     }
   }
 }
@@ -46,7 +46,7 @@ div.help-side-panel {
       transition: 200ms linear;
 
       &:hover {
-        color: #5f9ea0;
+        color: var(--mr-color-accent);
       }
     }
   }
@@ -64,7 +64,7 @@ div.help-side-panel {
     display: block;
 
     a:hover {
-      color: #5f9ea0;
+      color: var(--mr-color-accent);
     }
 
     &:last-child {
@@ -81,9 +81,9 @@ section#help {
   /*padding: 2rem 0;*/
 
   div.title {
-    color: #366;
+    color: var(--mr-color-accent-dark);
     max-width: 40vmax;
-    border-bottom: 2px solid #366;
+    border-bottom: 2px solid var(--mr-color-accent-dark);
     font-size: 1.5rem;
     font-weight: 700;
     padding: 3rem 0 0.75rem;
@@ -95,12 +95,12 @@ section#help {
       400 1.5rem "Roboto",
       helvetica,
       sans-serif;
-    color: #366;
+    color: var(--mr-color-accent-dark);
     padding: 2rem 0 1rem;
   }
 
   a {
-    color: #4682b4;
+    color: var(--mr-color-accent-steel);
   }
 
   img {
