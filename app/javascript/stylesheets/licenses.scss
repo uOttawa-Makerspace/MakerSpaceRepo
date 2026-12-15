@@ -15,7 +15,7 @@
   div.contact {
     grid-column: 1 / -1;
     padding-top: 2rem;
-    font-size: 0.7rem;
+    font-size: 0.875rem;
 
     a {
       color: var(--mr-color-accent-steel);
@@ -54,13 +54,12 @@ div.help-side-panel {
   li {
     transition: 200ms linear;
     font:
-      700 0.7rem "Roboto",
+      400 1rem "Roboto",
       helvetica,
       sans-serif;
     padding: 0.5rem 0;
     padding-left: 1rem;
     color: var(--mr-color-text-faint);
-    text-transform: uppercase;
     display: block;
 
     a:hover {

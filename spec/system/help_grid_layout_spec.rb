@@ -13,7 +13,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     page.evaluate_script(<<~JS)
       (function () {
         var r = document.querySelector(#{selector.to_json}).getBoundingClientRect();
-        return { left: r.left, right: r.right, width: r.width, bottom: r.bottom };
+        return { left: r.left, right: r.right, width: r.width, top: r.top, bottom: r.bottom, height: r.height };
       })()
     JS
   end
@@ -56,5 +56,25 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
     expect(style_of("main.help-grid > div.contact", "color")).to eq("rgb(85, 85, 85)")
     expect(style_of("main.help-grid", "backgroundColor")).to eq("rgb(255, 255, 255)")
     expect(rect_of("main.help-grid > div.contact")["bottom"]).to be <= rect_of("main.help-grid")["bottom"]
+  end
+
+  describe "side list of help pages" do
+    def at_width(width)
+      page.driver.browser.manage.window.resize_to(width, 900)
+    end
+
+    def font_px(selector) = style_of(selector, "fontSize").to_f
+
+    it "keeps the side panel on the right of the content on a 1280px desktop, with readable links and note" do
+      at_width(1280)
+      visit getting_started_sua_path
+      expect(page).to have_css(".help-side-panel a[href='#{getting_started_cr_path}']")
+      content = rect_of("main.help-grid > section#help")
+      panel = rect_of(".help-side-panel")
+      expect(panel["left"]).to be >= content["right"]
+      expect(panel["top"]).to be < content["bottom"]
+      expect(font_px(".help-side-panel a[href='#{getting_started_cr_path}']")).to be >= 16
+      expect(font_px("main.help-grid > div.contact")).to be_between(14, font_px("main.help-grid > section#help"))
+    end
   end
 end
