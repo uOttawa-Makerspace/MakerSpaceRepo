@@ -72,7 +72,7 @@ RSpec.describe "Admin key pages", type: :system, skip_bullet: true do
 
   describe "edit key form" do
     let!(:regular) { create(:key, :regular_key_type, :unknown_status, number: 5, space: space) }
-    let!(:card) { create(:key, :keycard_key_type, :inventory_status, number: 6, custom_keycode: "C-6", space: nil) }
+    let!(:card) { create(:key, :keycard_key_type, :inventory_status, number: 6, custom_keycode: "C-6") }
 
     before { log_in_as(admin) }
 
