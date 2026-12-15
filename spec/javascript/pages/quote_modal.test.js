@@ -161,14 +161,14 @@ describe("quote modal line items", () => {
     <div class="line-item">
       <input name="job_quote_line_items[0][description]" value="Glue">
       <input class="money-input line-item-price" name="job_quote_line_items[0][price]" value="2.50">
-      <button class="line-item-delete" type="button"><i class="fa fa-trash"></i></button>
+      <button class="line-item-delete" type="button"><i class="fa-solid fa-trash-can"></i></button>
     </div>
   </div>
   <button type="button" id="new-line-item"></button>
   <div class="line-item" id="new-line-item-template" style="display: none;">
     <input name="job_quote_line_items[__INDEX__][description]" value="template">
     <input class="money-input line-item-price" name="job_quote_line_items[__INDEX__][price]" value="9">
-    <button class="line-item-delete" type="button"><i class="fa fa-trash"></i></button>
+    <button class="line-item-delete" type="button"><i class="fa-solid fa-trash-can"></i></button>
   </div>
   <span id="quote-total-value"></span>
 </div>`;

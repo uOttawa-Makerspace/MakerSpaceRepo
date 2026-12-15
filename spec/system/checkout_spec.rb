@@ -56,7 +56,7 @@ RSpec.describe "Checkout", type: :system do
         expect(row).to have_css("td:nth-child(2)", text: "1")
         expect(row).to have_css("td:nth-child(3)", text: "40")
         expect(row).to have_css("td:nth-child(4)", text: "40")
-        expect(row).to have_css("form button.btn-danger i.fa-trash")
+        expect(row).to have_css("form button.btn-danger i.fa-trash-can")
       end
       expect(page).to have_text("Order Subtotal")
       expect(page).to have_css("button[aria-label^='Confirm order, the total is 40']")

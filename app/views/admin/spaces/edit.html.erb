@@ -70,7 +70,7 @@
             <%= text_field_tag 'staff_needed_calendar[]', snc.calendar_url, { id: "staff_needed_calendar_url_#{i}", class: 'form-control', placeholder: t('admin_area.spaces.edit.calendar_url_placeholder'), aria: { label: t('admin_area.spaces.edit.calendar_url_placeholder') } } %>
             <%= select_tag 'staff_needed_calendar_role[]', options_for_select([[t('admin_area.spaces.edit.no_role'), ''], [t('admin_area.spaces.edit.open_hours'), 'open_hours']], snc.role), id: "staff_needed_calendar_role_#{i}", class: "form-select w-25", aria: { label: t('common.names.calendar_role') } %>
             <button class="btn btn-danger snc-delete-button ms-2" type="button" aria-label="<%= t('common.delete') %>">
-              <i class="fa fa-trash"></i>
+              <i class="fa-solid fa-trash-can"></i>
             </button>
           </div>
         <% end %>
@@ -86,7 +86,7 @@
       <%= text_field_tag 'staff_needed_calendar[]', nil, { id: nil, class: 'form-control', placeholder: t('admin_area.spaces.edit.calendar_url_placeholder'), aria: { label: t('admin_area.spaces.edit.calendar_url_placeholder') } } %>
       <%= select_tag 'staff_needed_calendar_role[]', options_for_select([[t('admin_area.spaces.edit.no_role'), ''], [t('admin_area.spaces.edit.open_hours'), 'open_hours']]), id: nil, class: "form-select w-25", aria: { label: t('common.names.calendar_role') } %>
       <button class="btn btn-danger snc-delete-button ms-2" type="button" aria-label="<%= t('common.delete') %>">
-        <i class="fa fa-trash"></i>
+        <i class="fa-solid fa-trash-can"></i>
       </button>
     </div>
   </div>

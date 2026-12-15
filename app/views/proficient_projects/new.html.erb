@@ -60,7 +60,7 @@
                       <%= select_tag :training_requirements_id, options_for_select(@trainings.collect{ |t| [t.name_en, t.id] }), name: 'training_requirements_id[]' %>
                       <%= select_tag :training_requirements_level, options_for_select(@training_levels), name: 'training_requirements_level[]' %>
                       <button class="btn btn-danger tr-delete-button ms-2" type="button">
-                        <i class="fa fa-trash"></i>
+                        <i class="fa-solid fa-trash-can"></i>
                       </button>
                     </div>
                   <% end %>
@@ -115,7 +115,7 @@
               <%= select_tag :training_requirements_level, options_for_select(@training_levels), name: 'training_requirements_level[]' %>
               
                 <button class="btn btn-danger tr-delete-button ms-2" type="button">
-                <i class="fa fa-trash"></i>
+                <i class="fa-solid fa-trash-can"></i>
               </button>
             </div>
 </section>

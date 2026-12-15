@@ -1,7 +1,7 @@
 <% if volunteer_tasks.empty? %>
   <div class="text-center py-5 card bg-body border shadow-sm rounded-4 p-4">
     <div class="mb-3 text-body-secondary">
-      <i class="fa fa-folder-open-o fa-3x"></i>
+      <i class="fa-regular fa-folder-open fa-3x"></i>
     </div>
     <p class="fs-6 text-body-secondary mb-0"><%= empty_message %></p>
   </div>
@@ -29,7 +29,7 @@
             <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
               <span class="badge bg-body-secondary text-body-secondary border text-uppercase"><%= task_category_name(vt.category, vt.category.capitalize) %></span>
               <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                <i class="fa fa-map-marker me-1"></i><%= vt.space.try(:name)&.capitalize || t('volunteer_area.shared.general') %>
+                <i class="fa-solid fa-location-dot me-1"></i><%= vt.space.try(:name)&.capitalize || t('volunteer_area.shared.general') %>
               </span>
             </div>
 

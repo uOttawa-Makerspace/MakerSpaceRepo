@@ -75,7 +75,7 @@
                         <% else %>
                             <%= hidden_field_tag 'learning_module[videos][]', nil %>
                         <% end %>
-                        <i class="fa fa-file-video-o"></i>
+                        <i class="fa-regular fa-file-video"></i>
                         <span class="small flex-grow-1"><%= video.filename %></span>
                         <span class="small"><%= t('learning_area.form.file_size_mb', size: (video.byte_size / 1.megabyte).round(1)) %></span>
                         <button type="button" class="btn btn-danger btn-sm video-remove" data-action="learning-module-form#removeVideo" aria-label="<%= t('common.names.remove_video') %>">&times;</button>
