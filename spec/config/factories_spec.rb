@@ -33,6 +33,10 @@ RSpec.describe "Factories" do
     FactoryBot.use_parent_strategy = parent_strategy
   end
 
+  it "finds the factories it checks" do
+    expect(FactoryBot.factories.count).to be > 100
+  end
+
   it "builds a valid record from every factory" do
     invalid = FactoryBot.factories.filter_map do |factory|
       problem = build_problem(factory)
