@@ -319,3 +319,16 @@ en:
       messages:
         upload_too_large: "%{filename} is too large (maximum is %{max_size})"
         upload_type_not_allowed: "%{filename} has a file type that is not allowed (%{detected_type})"
+  # Password strength messages. The nobspw_rails7 password validator looks each up as password_validator.<reason>
+  # and adds it to the password attribute, so it reads after the attribute name ("Password is too short").
+  password_validator:
+    name_included_in_password: "is too similar to your name"
+    username_included_in_password: "is too similar to your username"
+    email_included_in_password: "is too similar to your email"
+    domain_included_in_password: "is too similar to this domain name"
+    password_too_short: "is too short"
+    password_too_long: "is too long"
+    not_enough_unique_characters: "does not have enough unique characters"
+    password_not_allowed: "is not allowed"
+    password_too_common: "is too common"
+    fallback: "is not valid"
