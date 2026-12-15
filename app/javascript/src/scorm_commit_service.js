@@ -50,7 +50,7 @@ export class ScormCommitService {
     );
     try {
       xhr.send(JSON.stringify(params));
-    } catch (e) {
+    } catch {
       showFailure(pageText("requestNetwork"));
       return this.failure;
     }
@@ -85,7 +85,7 @@ export class ScormCommitService {
   queueBeacon(url, body) {
     try {
       return navigator.sendBeacon(url, body);
-    } catch (e) {
+    } catch {
       return false;
     }
   }

@@ -3,10 +3,5 @@
     "no-unused-vars": {
       "count": 2
     }
-  },
-  "app/javascript/src/scorm_commit_service.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
   }
 }
