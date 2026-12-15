@@ -78,6 +78,15 @@ RSpec.describe "Require trainings", type: :request, mutant_expression: "RequireT
         expect(flash[:alert]).to start_with("The required training was not added to this volunteer task. ")
       end
 
+      it "asks for a training when the chosen one was deleted after the page was shown" do
+        gone = { require_training: { volunteer_task_id: task.id, training_id: training.id } }
+        training.destroy!
+        expect { post require_trainings_path, params: gone, headers: back }.not_to change(RequireTraining, :count)
+        expect(response).to redirect_to("/volunteer_tasks")
+        expect(flash[:alert])
+          .to eq("The required training was not added to this volunteer task. Training A training must be selected")
+      end
+
       it "saves nothing and alerts when no task id is given" do
         missing = { require_training: { training_id: training.id } }
         expect { post require_trainings_path, params: missing, headers: back }.not_to change(RequireTraining, :count)

@@ -88,8 +88,8 @@ en:
               blank: "A name is required for the space"
         require_training:
           attributes:
-            training_id:
-              blank: "A training must be selected"
+            training:
+              required: "A training must be selected"
         training_session:
           locked_once_awarded: "The training, level and trainer cannot be changed once the session has awarded certifications."
           attributes:
