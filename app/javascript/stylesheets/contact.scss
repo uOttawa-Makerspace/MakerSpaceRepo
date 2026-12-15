@@ -50,12 +50,13 @@ section#contact-us {
     color: var(--mr-color-accent-dark);
     line-height: 10mm;
     padding-bottom: 10px;
-    text-align: center;
-    display: inline-block;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1.8rem;
 
     a {
       white-space: nowrap;
-      margin: 0 0.5rem;
     }
   }
 }
