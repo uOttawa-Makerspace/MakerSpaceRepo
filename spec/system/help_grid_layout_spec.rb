@@ -31,7 +31,7 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
 
   it "keeps getting started screenshots inside the content column" do
     visit getting_started_sua_path
-    expect(page).to have_css("main.help-grid section#help dd img")
+    expect(page).to have_css("main.help-grid section#help ol.steps li img")
     content = rect_of("main.help-grid > section#help")
     limit = content["right"] + 1
     script = "Array.from(document.querySelectorAll('section#help img'))" \
