@@ -543,7 +543,9 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       end
 
       # A linked calendar that cannot be read never fails the feed: the staff member's own unavailabilities and the
-      # calendars that did load are still sent, and the one that failed is named in the header.
+      # calendars that did load are still sent, and the one that failed is named in the header. Each case is asked for
+      # once, except a redirect loop, which is followed until the redirect limit runs out.
+      fetches = Hash.new(1).merge("redirects forever" => IcsFetcher::MAX_REDIRECTS + 1)
       {
         "answers 404" => ->(url) { stub_ics(url, status: 404) },
         "answers 500" => ->(url) { stub_ics(url, status: 500) },
@@ -570,6 +572,7 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
             expect(response.parsed_body.map { |row| row["title"] }).to contain_exactly(own.title, "External - Class")
             expect(JSON.parse(response.headers["X-Failed-Calendars"])).to eq(["broken.example.org"])
             expect(response.body + response.headers.to_h.to_s).not_to include("secret-broken")
+            expect(WebMock).to have_requested(:get, broken).times(fetches[failure])
           end
         end
       end
@@ -591,7 +594,15 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       # WebMock, can see this; in production the same link either loads or is named in the header (above).
       it "fails the request for a linked calendar no spec stubbed, rather than reaching the network" do
         StaffExternalUnavailability.create!(user: staff, ics_url: "https://unstubbed.example.org/a.ics")
-        get_feed
+        env_config = Rails.application.env_config
+        previous = env_config.slice("action_dispatch.show_exceptions", "action_dispatch.show_detailed_exceptions")
+        begin
+          env_config["action_dispatch.show_exceptions"] = :all
+          env_config["action_dispatch.show_detailed_exceptions"] = true
+          get_feed
+        ensure
+          env_config.merge!(previous)
+        end
 
         expect(WebMock::NetConnectNotAllowedError.ancestors).not_to include(StandardError)
         expect(response).to have_http_status(:internal_server_error)
