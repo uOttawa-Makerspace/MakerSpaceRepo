@@ -3,7 +3,7 @@
 // primary colour is set to the CEED text orange from the shared variables,
 // which also colours the title and the header rule. The rest of its
 // page-specific styles stay inline in the view.
-@import "../stylesheets/shared/variables";
+@import "../stylesheets/tokens/bootstrap";
 $primary: $primary-text;
 @import "bootstrap/scss/bootstrap";
 @import "@fortawesome/fontawesome-free/css/all.min.css";

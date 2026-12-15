@@ -106,13 +106,15 @@ export default {
     "scss/function-no-unknown": [
       true,
       // Bootstrap's colour functions, loaded with Bootstrap's Sass in
-      // application.scss, and utility-variables(), the @function defined there.
+      // application.scss, and the @functions defined in tokens/: utility-variables()
+      // and mr-palette().
       {
         ignoreFunctions: [
           "shade-color",
           "tint-color",
           "shift-color",
           "utility-variables",
+          "mr-palette",
         ],
       },
     ],

@@ -1,4 +1,4 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 section#developmentIndex {
   .jumbotron.developmentJumbotron {
@@ -24,7 +24,7 @@ section#developmentIndex {
     text-align: center;
     color: white;
     &:hover {
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
       outline: 2px solid $primary;
     }
     font-size: 2rem;
@@ -38,7 +38,7 @@ section#developmentIndex {
       max-width: 30%;
     }
     p {
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
       padding: 1rem;
       max-height: 100vh;
       font-size: 1.3rem;

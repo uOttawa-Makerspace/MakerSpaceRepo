@@ -1,10 +1,10 @@
 // Place all the styles related to the Printers controller here.
 // They will automatically be included in application.css.
 // You can use Sass (SCSS) here: http://sass-lang.com/
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 h1.title {
-  color: var(--primary-text);
+  color: var(--mr-color-action-text);
   padding-bottom: 0.5rem;
   text-align: center;
   max-width: 32rem;
@@ -16,16 +16,16 @@ h1.title {
 
 .username {
   transition: 100ms linear;
-  color: #19c1a5;
+  color: var(--mr-color-accent-bright);
   font-weight: 500;
 
   i {
     padding-right: 5px;
-    color: #777;
+    color: var(--mr-color-text-faint);
   }
 
   &:hover {
-    color: #5f9ea0;
+    color: var(--mr-color-accent);
   }
 }
 
@@ -33,7 +33,7 @@ h1.title {
   & ~ section .form-select {
     .ts-dropdown-content div[data-value="clear"],
     .ts-control div[data-value="clear"] {
-      color: #dc3545 !important;
+      color: var(--mr-color-danger) !important;
     }
   }
 }

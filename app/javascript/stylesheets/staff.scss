@@ -37,7 +37,7 @@ h1.modal-title {
 div.panel-title:hover {
   padding-left: 5px;
   &:hover:not(.vp-button) {
-    border-left: 5px solid #5f9ea0;
+    border-left: 5px solid var(--mr-color-accent);
   }
 }
 
@@ -74,8 +74,8 @@ div#notice {
     300 1.1rem "Roboto",
     sans-serif;
   line-height: 2rem !important;
-  background-color: #5cb85c;
-  color: #fff;
+  background-color: var(--mr-color-status-ok);
+  color: var(--mr-color-text-on-fill);
   z-index: 2;
   text-align: center;
 }
@@ -93,8 +93,8 @@ div#alert {
     300 1.1rem "Roboto",
     sans-serif;
   line-height: 2rem !important;
-  background-color: #cd5c5c;
-  color: #fff;
+  background-color: var(--mr-color-status-bad);
+  color: var(--mr-color-text-on-fill);
   z-index: 2;
   text-align: center;
 }

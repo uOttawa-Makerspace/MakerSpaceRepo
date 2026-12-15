@@ -1,4 +1,4 @@
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 /* --- LAYOUT WRAPPER --- */
 div.setting-grid {
@@ -125,8 +125,8 @@ div.waiver-button {
   text-transform: uppercase;
   letter-spacing: 0.15em;
   border-radius: 2px;
-  background-color: #5f9ea0;
-  color: #fff;
+  background-color: var(--mr-color-accent);
+  color: var(--mr-color-text-on-fill);
 
   margin-bottom: 20px;
   transition: background-color 0.2s;
@@ -134,7 +134,7 @@ div.waiver-button {
   // A darker teal on hover: white text on it is 4.89:1.
   &:hover {
     cursor: pointer;
-    background-color: #497979;
+    background-color: var(--mr-color-accent-deep);
   }
 }
 
@@ -179,7 +179,7 @@ div.edit-column {
     /* Hover State */
     &:hover {
       background-color: var(--bs-tertiary-bg);
-      color: #5f9ea0;
+      color: var(--mr-color-accent);
       text-decoration: none;
       border-left-color: rgba(95, 158, 160, 0.3);
     }
@@ -188,7 +188,7 @@ div.edit-column {
     background-color: var(--bs-tertiary-bg);
     color: var(--bs-body-color);
     font-weight: 500;
-    border-left-color: #5f9ea0;
+    border-left-color: var(--mr-color-accent);
     z-index: 2;
   }
 

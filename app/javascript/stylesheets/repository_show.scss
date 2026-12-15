@@ -1,9 +1,9 @@
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 div#show-photo {
   width: 100%;
   aspect-ratio: 16 / 10;
-  border: 1px solid var(--bs-border-color, #eee);
+  border: 1px solid var(--bs-border-color);
   border-radius: 8px;
   overflow: hidden;
   background-color: var(--bs-tertiary-bg);
@@ -56,30 +56,30 @@ div.repo-info-item {
 
   div.name {
     transition: 100ms linear;
-    color: #19c1a5;
+    color: var(--mr-color-accent-bright);
     font-weight: 600;
     i {
       padding-right: 5px;
-      color: #777;
+      color: var(--mr-color-text-faint);
     }
     &:hover {
-      color: #5f9ea0;
+      color: var(--mr-color-accent);
     }
   }
 
   div.date {
-    color: var(--bs-secondary-color, #777);
+    color: var(--bs-secondary-color);
   }
 
   span.license {
-    color: #5f9ea0;
+    color: var(--mr-color-accent);
     font-size: 0.85rem;
   }
 
   span.tags {
     display: inline-block;
-    background-color: #4682b4;
-    color: #fff;
+    background-color: var(--mr-color-accent-steel);
+    color: var(--mr-color-text-on-fill);
     margin-top: 0.2rem;
     border-radius: 4px;
 
@@ -122,13 +122,13 @@ div.repo-info-item {
 
   div.report {
     transition: 100ms linear;
-    color: #888;
+    color: var(--mr-color-text-faintest);
     cursor: pointer;
     i {
       padding-right: 6px;
     }
     &:hover {
-      color: #cd5c5c;
+      color: var(--mr-color-status-bad);
     }
   }
 }

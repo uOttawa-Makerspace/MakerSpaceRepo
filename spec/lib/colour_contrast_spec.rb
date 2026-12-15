@@ -40,24 +40,66 @@ module PillWeightScan
   end
 end
 
+# The purpose tokens as the page receives them, read from the compiled CSS.
+module ThemeTokens
+  # The custom properties the page receives, read from the compiled CSS: :root for the light
+  # theme, then the dark theme's overrides on top.
+  def token_maps
+    @token_maps ||= begin
+      light = {}
+      dark = {}
+      compiled_css.scan(/([^{}]*)\{([^{}]*)\}/).each do |selectors, body|
+        list = selectors.split(",").map(&:strip)
+        in_light = list.include?(":root")
+        in_dark = list.include?("[data-bs-theme=dark]")
+        next unless in_light || in_dark
+
+        body.split(";").each do |declaration|
+          name, value = declaration.split(":", 2).map(&:strip)
+          next unless name&.start_with?("--")
+
+          light[name] = value if in_light
+          dark[name] = value
+        end
+      end
+      { light: light, dark: dark }
+    end
+  end
+
+  # A purpose token (or a #hex) as #rrggbb in a theme, following its var() chain.
+  def token_hex(name, theme)
+    return name if name.start_with?("#")
+
+    map = token_maps.fetch(theme)
+    value = map.fetch(name)
+    value = map.fetch(value[/\Avar\((--[\w-]+)\)\z/, 1]) while value.match?(/\Avar\(/)
+    value.match?(/\A#\h{3}\z/) ? "##{value.delete('#').chars.map { |c| c * 2 }.join}" : value
+  end
+end
+
 # Pins the WCAG AA contrast of the theme colours declared in the SCSS variable
 # file: 4.5:1 for normal text, 3:1 for large text (bold and at least 14pt, or at
 # least 18pt). White on the brand orange is large-text only, so the large-text
 # rules that make it bold and big enough are pinned here too. Pure arithmetic,
 # no browser.
 RSpec.describe "Theme colour contrast" do
+  include ThemeTokens
+
   def styles = Rails.root.join("app/javascript/stylesheets")
 
+  # The Sass colour variables as hex values: each is a palette entry (tokens/_primitives.scss),
+  # named directly or through a brand key (tokens/_bootstrap.scss).
   def variables
-    @variables ||=
-      styles
-        .join("shared/_variables.scss")
-        .read
-        .scan(/^\$([\w-]+):\s*(#\h{6});/)
-        .to_h
+    @variables ||= begin
+      palette = styles.join("tokens/_primitives.scss").read.scan(/^\s*"([\w-]+)":\s*(#\h{6}),/).to_h
+      keys = styles.join("tokens/_primitives.scss").read.scan(/^\$mr-([\w-]+)-key:\s*"([\w-]+)";/).to_h
+      variables_file.scan(/^\$([\w-]+):\s*mr-palette\((?:"([\w-]+)"|\$mr-([\w-]+)-key)\);/).to_h do |name, key, brand|
+        [name, palette.fetch(key || keys.fetch(brand))]
+      end
+    end
   end
 
-  def variables_file = styles.join("shared/_variables.scss").read
+  def variables_file = styles.join("tokens/_bootstrap.scss").read
 
   def rgb(hex) = hex.delete("#").scan(/../).map { |c| c.hex / 255.0 }
 
@@ -93,6 +135,44 @@ RSpec.describe "Theme colour contrast" do
     it "#{name} is at least #{minimum}:1" do
       colour = ->(key) { key.start_with?("#") ? key : variables.fetch(key) }
       expect(ratio(colour.call(fg), colour.call(bg))).to be >= minimum
+    end
+  end
+
+  # The same text and surface pairs, on the purpose tokens the pages actually read, per theme.
+  # Backgrounds are page colours (white, Bootstrap's dark page and raised surface, the footer's
+  # black) or tokens. Large text and focus rings need 3:1, other text 4.5:1.
+  DARK_PAGE = "#212529".freeze
+  DARK_RAISED = "#2b3035".freeze
+  {
+    "action text on white" => ["--mr-color-action-text", "#ffffff", :light, 4.5],
+    "secondary text on white" => ["--mr-color-text-secondary", "#ffffff", :light, 4.5],
+    "secondary text on the tertiary background" => ["--mr-color-text-secondary", "#f7f7f7", :light, 4.5],
+    "focus ring on white" => ["--mr-color-focus", "#ffffff", :light, 3.0],
+    "white text on the action fill (large text)" => ["--mr-color-text-on-fill", "--mr-color-action", :light, 3.0],
+    "focus ring on the action fill (navbar)" => ["--mr-color-focus-on-fill", "--mr-color-action", :light, 3.0],
+    "focus ring on the footer (black)" => ["--mr-color-focus-on-fill", "#000000", :light, 3.0],
+    "orange text on the footer (black)" => ["--mr-color-action-text-on-dark", "#000000", :light, 4.5],
+    "dark theme action text on the page" => ["--mr-color-action-text", DARK_PAGE, :dark, 4.5],
+    "dark theme action text on the raised surface" => ["--mr-color-action-text", DARK_RAISED, :dark, 4.5],
+    "dark theme secondary text on the page" => ["--mr-color-text-secondary", DARK_PAGE, :dark, 4.5],
+    "dark theme secondary text on the raised surface" => ["--mr-color-text-secondary", DARK_RAISED, :dark, 4.5],
+    "dark theme focus ring on the page" => ["--mr-color-focus", DARK_PAGE, :dark, 3.0],
+    "white text on the dark theme action fill" => ["--mr-color-text-on-fill", "--mr-color-action", :dark, 4.5],
+    "orange text on the footer in the dark theme" => ["--mr-color-action-text-on-dark", "#000000", :dark, 4.5]
+  }.each do |name, (foreground, background, theme, minimum)|
+    it "token: #{name} is at least #{minimum}:1" do
+      expect(ratio(token_hex(foreground, theme), token_hex(background, theme))).to be >= minimum
+    end
+  end
+
+  it "gives the purpose tokens the same colours as the Sass variables Bootstrap reads" do
+    {
+      ["--mr-color-action", :light] => "primary", ["--mr-color-action-text", :light] => "primary-text",
+      ["--mr-color-text-secondary", :light] => "secondary", ["--mr-color-action", :dark] => "primary-dark",
+      ["--mr-color-action-text", :dark] => "primary-text-dark", ["--mr-color-text-secondary", :dark] => "secondary-text-dark",
+      ["--mr-color-action-text-on-dark", :light] => "primary-text-dark"
+    }.each do |(token, theme), variable|
+      expect(token_hex(token, theme)).to eq(variables.fetch(variable)), "#{token} (#{theme}) differs from $#{variable}"
     end
   end
 
@@ -156,7 +236,7 @@ RSpec.describe "Theme colour contrast" do
   end
 
   it "draws outline buttons in the darker text orange at rest" do
-    expect(css_declarations(".btn.btn-outline-primary")).to include("--bs-btn-color" => "var(--primary-text)")
+    expect(css_declarations(".btn.btn-outline-primary")).to include("--bs-btn-color" => "var(--mr-color-action-text)")
   end
 
   it "expands the main navbar from 1200px and shows some items as icons up to 1600px" do
@@ -169,26 +249,28 @@ RSpec.describe "Theme colour contrast" do
 end
 
 RSpec.describe "Dark theme overrides" do
+  include ThemeTokens
+
   let(:application) { Rails.root.join("app/javascript/entrypoints/application.scss").read }
-  let(:dark_block) { application[/\[data-bs-theme="dark"\] \{\n  --primary-text:.*?\n\}\n/m] }
+  let(:dark_block) { application[/\[data-bs-theme="dark"\] \{\n  --bs-primary-text-emphasis:.*?\n\}\n/m] }
 
   def rule(selector)
     dark_block[/^  #{Regexp.escape(selector)} \{\n(.*?)^  \}/m, 1] || raise("no #{selector} rule in the dark block")
   end
 
-  it "sets the root text variables to the light shades" do
-    expect(dark_block).to match(/^  --primary-text: #\{\$primary-text-dark\};/)
-    expect(dark_block).to match(/^  --secondary-text: #\{\$secondary-text-dark\};/)
-    expect(dark_block).to match(/^  --bs-primary-text-emphasis: #\{\$primary-text-dark\};/)
+  it "sets the text tokens to the light shades" do
+    expect(token_hex("--mr-color-action-text", :dark)).to eq("#ff6b4a")
+    expect(token_hex("--mr-color-text-secondary", :dark)).to eq("#a0a0a0")
+    expect(dark_block).to match(/^  --bs-primary-text-emphasis: var\(--mr-color-action-text\);/)
   end
 
   it "uses the light shades for each outline button" do
-    expect(rule(".btn-outline-primary")).to match(/--bs-btn-color: #\{\$primary-text-dark\};.*--bs-btn-border-color: #\{\$primary-text-dark\};/m)
-    expect(rule(".btn-outline-secondary")).to match(/--bs-btn-color: #\{\$secondary-text-dark\};.*--bs-btn-border-color: #\{\$secondary-text-dark\};/m)
+    expect(rule(".btn-outline-primary")).to match(/--bs-btn-color: var\(--mr-color-action-text\);.*--bs-btn-border-color: var\(--mr-color-action-text\);/m)
+    expect(rule(".btn-outline-secondary")).to match(/--bs-btn-color: var\(--mr-color-text-secondary\);.*--bs-btn-border-color: var\(--mr-color-text-secondary\);/m)
   end
 
   it "sets both link-primary states and keeps disabled dropdown items disabled" do
-    expect(rule(".link-primary")).to match(/color: var\(--primary-text\) !important;.*&:hover,.*color: #\{tint-color/m)
+    expect(rule(".link-primary")).to match(/color: var\(--mr-color-action-text\) !important;.*&:hover,.*color: #\{tint-color/m)
     dropdown = application[/^\[data-bs-theme="dark"\] \.dropdown-item \{\n(.*?)^\}/m, 1]
     expect(dropdown).to match(/&:disabled \{\n\s+color: var\(--bs-dropdown-link-disabled-color\)/)
   end

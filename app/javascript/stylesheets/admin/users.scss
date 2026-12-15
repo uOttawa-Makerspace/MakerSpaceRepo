@@ -3,10 +3,10 @@ table.admin-table {
   border-collapse: collapse;
 
   th {
-    background-color: var(--bs-tertiary-bg, #c2d6d6);
-    color: var(--bs-body-color, #366);
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
     padding: 8px;
-    border: 1px solid var(--bs-border-color, #ddd);
+    border: 1px solid var(--bs-border-color);
 
     a {
       text-decoration: underline;
@@ -16,7 +16,7 @@ table.admin-table {
 
   td {
     padding: 8px 10px;
-    border: 1px solid var(--bs-border-color, #ddd);
+    border: 1px solid var(--bs-border-color);
   }
 
   tr.current-session {
@@ -30,7 +30,7 @@ table.admin-table {
 }
 
 section#user-show-admin {
-  background-color: var(--bs-body-bg, #fff);
+  background-color: var(--bs-body-bg);
   padding-bottom: 2rem;
   width: 100%;
   max-width: 1140px;
@@ -49,10 +49,10 @@ section#user-show-admin {
   a.edit-user-link {
     transition: 100ms linear;
     display: inline-block;
-    background-color: #789;
-    color: #fff;
+    background-color: var(--mr-color-accent-slate);
+    color: var(--mr-color-text-on-fill);
     padding: 0.25rem 0.75rem;
-    border: 2px solid #789;
+    border: 2px solid var(--mr-color-accent-slate);
     border-radius: 4px;
     margin-bottom: 1rem;
     align-self: flex-start;
@@ -90,12 +90,12 @@ section#user-show-admin {
 
     div.status-online {
       background-color: rgba(25, 135, 84, 0.15);
-      color: #198754;
+      color: var(--mr-color-success);
     }
 
     div.status-offline {
       background-color: rgba(220, 53, 69, 0.15);
-      color: #dc3545;
+      color: var(--mr-color-danger);
     }
   }
 
@@ -107,23 +107,23 @@ section#user-show-admin {
       @media (min-width: 768px) {
         font-size: 2rem;
       }
-      color: var(--bs-heading-color, #333);
+      color: var(--bs-heading-color);
       font-weight: 700;
     }
 
     div.username {
       font-size: 1.15rem;
-      color: var(--bs-secondary-color, #555);
+      color: var(--bs-secondary-color);
       padding-bottom: 1rem;
     }
 
     div.user-info {
-      color: var(--bs-secondary-color, #777);
+      color: var(--bs-secondary-color);
       padding-bottom: 0.75rem;
 
       i,
       span {
-        color: var(--primary-text);
+        color: var(--mr-color-action-text);
         padding-right: 0.5rem;
         font-size: 1.25rem;
       }
@@ -149,15 +149,15 @@ section#user-show-admin {
 
     .title {
       font-size: 1.5rem;
-      color: var(--bs-heading-color, #366);
+      color: var(--bs-heading-color);
       margin-bottom: 1rem;
     }
 
     span.certification {
       display: inline-block;
       padding: 0.25rem 0.7rem;
-      background-color: #4682b4;
-      color: #eee;
+      background-color: var(--mr-color-accent-steel);
+      color: var(--mr-color-text-on-accent-soft);
       font:
         300 0.8em "Roboto",
         sans-serif !important;
@@ -174,14 +174,14 @@ section#user-show-admin {
 
     .title {
       font-size: 1.5rem;
-      color: var(--bs-heading-color, #366);
+      color: var(--bs-heading-color);
       margin-bottom: 1rem;
     }
 
     .subtitle {
       margin-top: 1rem;
       font-size: 1.2rem;
-      color: var(--bs-secondary-color, #366);
+      color: var(--bs-secondary-color);
       margin-bottom: 0.5rem;
     }
   }
@@ -203,22 +203,22 @@ table.locations {
   td {
     text-align: center;
     padding: 6px 10px;
-    background-color: var(--bs-tertiary-bg, #f0f5f5);
-    color: var(--bs-body-color, #366);
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
     border-radius: 4px;
     border: 1px solid var(--bs-border-color, transparent);
   }
   td.current,
   td.current:hover {
     background-color: var(--bs-primary);
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
   }
 }
 
 table.pagination {
   margin-top: 10px;
   width: 100%;
-  color: var(--bs-secondary-color, #666);
+  color: var(--bs-secondary-color);
   font-size: 0.9rem;
   td {
     width: 50%;

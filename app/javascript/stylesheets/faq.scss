@@ -1,4 +1,4 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 section#faq {
   #faqJumbotron {
@@ -20,7 +20,7 @@ section#faq {
     .accordion-button {
       &::before {
         // Fontawesome really sucks dude
-        color: var(--primary-text);
+        color: var(--mr-color-action-text);
         // FontAwesome draws the icon; serif is the browsers' default fallback.
         font-family: FontAwesome, serif;
         content: "\f047 ";

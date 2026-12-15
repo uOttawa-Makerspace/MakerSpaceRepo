@@ -1,4 +1,4 @@
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 .profile-img {
   height: 20em;
@@ -8,10 +8,10 @@
 }
 
 .profile-head h5 {
-  color: #333;
+  color: var(--mr-color-text-strong);
 }
 .profile-head h6 {
-  color: #0062cc;
+  color: var(--mr-color-accent-blue-deep);
 }
 
 #myTab.nav-tabs {

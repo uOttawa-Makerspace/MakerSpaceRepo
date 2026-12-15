@@ -5,7 +5,7 @@ $pagination-border-radius: 0;
 $body-top-padding: 4rem; // Navbar height
 $input-border-radius: 0.25rem !default;
 $enable-negative-margins: true;
-// These two live here, not in shared/_variables.scss, so the standalone
+// These two live here, not in tokens/_bootstrap.scss, so the standalone
 // volunteer transcript stylesheet keeps Bootstrap's defaults.
 $headings-font-weight: 600; // heavier than Bootstrap's 500
 // Links are not underlined by default (this covers .btn-link too); links in
@@ -16,7 +16,7 @@ $link-decoration: none;
 $accordion-button-bg: rgba(0, 0, 0, 0.03);
 $accordion-button-active-bg: rgba(0, 0, 0, 0.03);
 
-@import "../stylesheets/shared/variables";
+@import "../stylesheets/tokens/index";
 
 // One breakpoint above Bootstrap's xxl. The main navbar expands from xl (1200px);
 // below xxxl it uses tighter padding and shows its theme, language, username and CC items as
@@ -40,75 +40,7 @@ $grid-breakpoints: (
 @import "bootstrap/scss/mixins";
 @import "bootstrap/scss/utilities";
 
-// Returns Bootstrap's `$name` utility with each listed value reading a CSS
-// variable first and falling back to Bootstrap's own value, so a theme sets the
-// colour by setting the variable instead of overriding the !important utility class.
-@function utility-variables($name, $variables) {
-  $utility: map-get($utilities, $name);
-  @if not $utility {
-    @error "Bootstrap has no `#{$name}` utility.";
-  }
-  $values: map-get($utility, values);
-  @each $key, $variable in $variables {
-    @if not map-has-key($values, $key) {
-      @error "Bootstrap's `#{$name}` utility has no `#{$key}` value.";
-    }
-    $values: map-merge(
-      $values,
-      (
-        $key: var(#{$variable}, #{map-get($values, $key)}),
-      )
-    );
-  }
-  @return map-merge(
-    $utility,
-    (
-      values: $values,
-    )
-  );
-}
-
-// The app's changes to Bootstrap's utilities, made once Bootstrap has built its
-// map. utility-variables() reads $utilities as it was before this merge, so it
-// can only change a utility Bootstrap already has, not one added here.
-// .text-primary and .text-secondary use the app's text colours in both themes
-// (--primary-text, --secondary-text). The other variables are set on the dark
-// theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's own
-// colours apply.
-$utilities: map-merge(
-  $utilities,
-  (
-    // Adds .overflow-clip.
-    "overflow": (
-        property: overflow,
-        values: visible hidden clip scroll auto,
-      ),
-    "color": utility-variables(
-        "color",
-        (
-          "primary": "--primary-text",
-          "secondary": "--secondary-text",
-          "success": "--utility-text-success",
-          "danger": "--utility-text-danger",
-          "dark": "--utility-text-dark",
-          "muted": "--utility-text-muted",
-        )
-      ),
-    "background-color": utility-variables(
-        "background-color",
-        (
-          "light": "--utility-bg-light",
-          "white": "--utility-bg-white",
-        )
-      ),
-    "border-color": utility-variables(
-        "border-color",
-        (
-          "primary": "--utility-border-primary",
-        )
-      )
-  )
-);
+@import "../stylesheets/tokens/utilities";
 
 @import "bootstrap/scss/bootstrap";
 
@@ -119,31 +51,24 @@ $utilities: map-merge(
   --bs-btn-color: white;
 }
 
-// Orange used as text: a darker shade on light pages, a lighter one on the dark theme.
-:root {
-  --primary-text: #{$primary-text};
-  --secondary-text: #{$secondary};
-}
 [data-bs-theme="dark"] {
-  --primary-text: #{$primary-text-dark};
-  --secondary-text: #{$secondary-text-dark};
-  --bs-primary-text-emphasis: #{$primary-text-dark};
+  --bs-primary-text-emphasis: var(--mr-color-action-text);
 
   // The orange fill on the dark theme is darker than on the light theme, so white
   // text on it reaches 4.5:1. Bootstrap bakes these colours in at compile time,
   // so each component that fills with the primary colour is set here.
-  --bs-primary: #{$primary-dark};
+  --bs-primary: var(--mr-color-action);
   --bs-primary-rgb:
     #{red($primary-dark)}, #{green($primary-dark)}, #{blue($primary-dark)};
-  --bs-nav-pills-link-active-bg: #{$primary-dark};
-  --bs-dropdown-link-active-bg: #{$primary-dark};
-  --bs-pagination-active-bg: #{$primary-dark};
-  --bs-pagination-active-border-color: #{$primary-dark};
-  --bs-list-group-active-bg: #{$primary-dark};
-  --bs-list-group-active-border-color: #{$primary-dark};
+  --bs-nav-pills-link-active-bg: var(--mr-color-action);
+  --bs-dropdown-link-active-bg: var(--mr-color-action);
+  --bs-pagination-active-bg: var(--mr-color-action);
+  --bs-pagination-active-border-color: var(--mr-color-action);
+  --bs-list-group-active-bg: var(--mr-color-action);
+  --bs-list-group-active-border-color: var(--mr-color-action);
   .btn-primary {
-    --bs-btn-bg: #{$primary-dark};
-    --bs-btn-border-color: #{$primary-dark};
+    --bs-btn-bg: var(--mr-color-action);
+    --bs-btn-border-color: var(--mr-color-action);
     --bs-btn-focus-shadow-rgb: #{to-rgb(
         mix(color-contrast($primary-dark), $primary-dark, 15%)
       )};
@@ -151,42 +76,40 @@ $utilities: map-merge(
     --bs-btn-hover-border-color: #{shade-color($primary-dark, 20%)};
     --bs-btn-active-bg: #{shade-color($primary-dark, 20%)};
     --bs-btn-active-border-color: #{shade-color($primary-dark, 25%)};
-    --bs-btn-disabled-bg: #{$primary-dark};
-    --bs-btn-disabled-border-color: #{$primary-dark};
+    --bs-btn-disabled-bg: var(--mr-color-action);
+    --bs-btn-disabled-border-color: var(--mr-color-action);
   }
   .form-check-input:checked {
-    background-color: #{$primary-dark};
-    border-color: #{$primary-dark};
+    background-color: var(--mr-color-action);
+    border-color: var(--mr-color-action);
   }
   .progress-bar {
-    background-color: #{$primary-dark};
+    background-color: var(--mr-color-action);
   }
 
   // Bootstrap draws these with the background shades; on the dark page they
   // need the lighter text shades to stay readable.
   .btn-outline-primary {
-    --bs-btn-color: #{$primary-text-dark};
-    --bs-btn-border-color: #{$primary-text-dark};
-    --bs-btn-hover-bg: #{$primary-dark};
-    --bs-btn-hover-border-color: #{$primary-dark};
-    --bs-btn-active-bg: #{$primary-dark};
-    --bs-btn-active-border-color: #{$primary-dark};
+    --bs-btn-color: var(--mr-color-action-text);
+    --bs-btn-border-color: var(--mr-color-action-text);
+    --bs-btn-hover-bg: var(--mr-color-action);
+    --bs-btn-hover-border-color: var(--mr-color-action);
+    --bs-btn-active-bg: var(--mr-color-action);
+    --bs-btn-active-border-color: var(--mr-color-action);
   }
   .btn-outline-secondary {
-    --bs-btn-color: #{$secondary-text-dark};
-    --bs-btn-border-color: #{$secondary-text-dark};
+    --bs-btn-color: var(--mr-color-text-secondary);
+    --bs-btn-border-color: var(--mr-color-text-secondary);
   }
   // Bootstrap bakes in a dark hover shade for .link-primary, so both states are
   // set here: the text shade, and a lighter tint on hover and focus.
   .link-primary {
-    color: var(--primary-text) !important;
+    color: var(--mr-color-action-text) !important;
     &:hover,
     &:focus {
       color: #{tint-color($primary-text-dark, 20%)} !important;
     }
   }
-  // Read by Bootstrap's .border-primary (see utility-variables() above).
-  --utility-border-primary: var(--primary-text);
 }
 
 // Dropdown items are bold and grey, and muted on the dark theme. The dark theme
@@ -198,7 +121,7 @@ $utilities: map-merge(
   color: $secondary;
 }
 [data-bs-theme="dark"] .dropdown-item {
-  color: var(--secondary-text);
+  color: var(--mr-color-text-secondary);
   &.disabled,
   &:disabled {
     color: var(--bs-dropdown-link-disabled-color);
@@ -209,21 +132,21 @@ $utilities: map-merge(
 // muted item colour on $primary-dark, so using Bootstrap's colours instead
 // would visibly change pressed items on the dark theme.
 .dropdown-item:active {
-  color: #fff;
+  color: var(--mr-color-text-on-fill);
   background-color: $primary;
 }
 .dropdown-item:hover {
-  color: #fff;
+  color: var(--mr-color-text-on-fill);
   background-color: $secondary;
 }
 .dropdown-item.active {
-  color: #fff;
+  color: var(--mr-color-text-on-fill);
   background-color: var(--bs-secondary);
 }
 .dropdown-item.dropdown-item-danger {
   color: var(--bs-danger);
   &:hover {
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
     background-color: var(--bs-danger);
   }
 }
@@ -421,7 +344,7 @@ $dropdown-connection-size: 1rem;
 }
 
 .tags > a {
-  color: #fff !important;
+  color: var(--mr-color-text-on-fill) !important;
 }
 u {
   display: inline-block;
@@ -444,11 +367,11 @@ u {
 }
 
 .x-button {
-  color: #af0000;
+  color: var(--mr-color-status-bad-text);
   font-size: 1.4em;
 }
 .check-button {
-  color: #006200;
+  color: var(--mr-color-status-ok-text);
   font-size: 1.4em;
 }
 .youtube-embed {
@@ -490,7 +413,7 @@ trix-toolbar .trix-button-group--file-tools {
 .padding-10 {
   .btn-primary,
   .btn-info {
-    color: #fff;
+    color: var(--mr-color-text-on-fill);
   }
 }
 
@@ -572,16 +495,9 @@ trix-toolbar .trix-button-group--file-tools {
     display: unset;
   }
 
-  // Read by Bootstrap's text and background utilities (see utility-variables()
-  // in section 1).
-  --utility-text-dark: var(--bs-gray-300);
-  --utility-text-muted: var(--bs-gray-500);
-  --utility-bg-light: var(--bs-tertiary-bg);
-  --utility-bg-white: var(--bs-tertiary-bg);
-
   .card,
   .modal-content {
-    --bs-card-title-color: #fff;
+    --bs-card-title-color: var(--mr-color-text-on-fill);
     --bs-card-color: var(--bs-body-color);
     background-color: var(--bs-body-bg);
     border-color: var(--bs-border-color);
@@ -592,7 +508,7 @@ trix-toolbar .trix-button-group--file-tools {
   .accordion {
     --bs-accordion-btn-bg: var(--bs-tertiary-bg);
     --bs-accordion-active-bg: var(--bs-body-bg);
-    --bs-accordion-active-color: var(--primary-text);
+    --bs-accordion-active-color: var(--mr-color-action-text);
   }
   // On the dark theme such a header also keeps the accordion text colour.
   .accordion-button.btn {
@@ -671,7 +587,7 @@ trix-toolbar .trix-button-group--file-tools {
       &.fc-button-active {
         background-color: var(--bs-primary);
         border-color: var(--bs-primary);
-        color: #fff;
+        color: var(--mr-color-text-on-fill);
       }
     }
   }
@@ -711,7 +627,7 @@ trix-toolbar .trix-button-group--file-tools {
       }
       &.selected {
         background: var(--bs-primary);
-        color: #fff;
+        color: var(--mr-color-text-on-fill);
       }
     }
   }
