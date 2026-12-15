@@ -2,7 +2,7 @@
 
 module GoogleCalendar
   # Builds the Google Calendar event sent for an Event: title, description, times, time zone, attendees and the
-  # recurrence lines.
+  # recurrence lines. A series starts at its first occurrence.
   class EventPayload
     TIME_ZONE = "America/Toronto"
     LANGUAGES = { "en" => "English", "fr" => "French" }.freeze
@@ -12,19 +12,26 @@ module GoogleCalendar
     end
 
     def build
+      lines = recurrence_lines
+      starts_at, ends_at = times(lines)
       gcal_event = Google::Apis::CalendarV3::Event.new(
         summary: @event.display_title(include_draft_indicator: false),
         description: description,
-        start: event_time(@event.start_time),
-        end: event_time(@event.end_time),
+        start: event_time(starts_at),
+        end: event_time(ends_at),
         attendees: attendees
       )
-      lines = recurrence_lines
       gcal_event.recurrence = lines if lines.any?
       gcal_event
     end
 
     private
+
+    # A series is sent from its first occurrence (RecurringSeries#first_occurrence), a one-off at its own times.
+    def times(lines)
+      first = lines.any? && RecurringSeries.for_record(@event).first_occurrence
+      first ? [first.starts_at, first.ends_at] : [@event.start_time, @event.end_time]
+    end
 
     def event_time(time)
       Google::Apis::CalendarV3::EventDateTime.new(date_time: time.iso8601, time_zone: TIME_ZONE)
