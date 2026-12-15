@@ -340,10 +340,9 @@ $dropdown-connection-size: 1rem;
   }
 }
 
-.btn-primary,
-.btn-secondary,
-.btn-success,
-.btn-danger {
+// Bootstrap picks black text on the orange; the other filled buttons already
+// get white from Bootstrap.
+.btn-primary {
   --bs-btn-color: white;
 }
 .btn-link {
@@ -411,17 +410,13 @@ trix-toolbar .trix-button-group--file-tools {
   height: auto;
 }
 
-.button-color {
-  .btn-primary {
-    color: #fff;
-  }
-  .btn-success {
-    color: #fff;
-  }
+// In the padded page wrappers below, primary and info buttons keep white text
+// in every state. Bootstrap gives them black text: primary when hovered,
+// pressed or disabled, info always.
+.padding,
+.padding-10 {
+  .btn-primary,
   .btn-info {
-    color: #fff;
-  }
-  .btn-danger {
     color: #fff;
   }
 }
@@ -438,7 +433,6 @@ trix-toolbar .trix-button-group--file-tools {
     padding-left: 20%;
     padding-right: 20%;
   }
-  @extend .button-color;
 }
 
 .padding-10 {
@@ -452,7 +446,6 @@ trix-toolbar .trix-button-group--file-tools {
     padding-left: 10%;
     padding-right: 10%;
   }
-  @extend .button-color;
 }
 
 .fc th {
