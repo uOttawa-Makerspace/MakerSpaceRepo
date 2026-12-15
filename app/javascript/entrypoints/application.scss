@@ -5,6 +5,12 @@ $pagination-border-radius: 0;
 $body-top-padding: 4rem; // Navbar height
 $input-border-radius: 0.25rem !default;
 $enable-negative-margins: true;
+// These two live here, not in shared/_variables.scss, so the standalone
+// volunteer transcript stylesheet keeps Bootstrap's defaults.
+$headings-font-weight: 600; // heavier than Bootstrap's 500
+// Links are not underlined by default (this covers .btn-link too); links in
+// running text are underlined in accessibility.scss.
+$link-decoration: none;
 
 $utilities: (
   "overflow": (
@@ -171,25 +177,20 @@ body {
 h1 {
   font-size: 2.25rem;
 }
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-weight: 600;
-}
 p {
   margin: 0.5rem 0;
 }
 a {
-  text-decoration: none;
   transition: color 100ms;
 }
 
 .dropdown-item {
   font-weight: 700;
   color: $secondary;
+  // Equal to Bootstrap's rule on the light theme only. On the dark theme it
+  // keeps white text on $primary; Bootstrap's rule would show the dark theme's
+  // muted item colour (set above) on $primary-dark, so using Bootstrap's
+  // colours instead would visibly change pressed items on the dark theme.
   &:active {
     color: #fff;
     background-color: $primary;
@@ -340,14 +341,10 @@ $dropdown-connection-size: 1rem;
   }
 }
 
-.btn-primary,
-.btn-secondary,
-.btn-success,
-.btn-danger {
+// Bootstrap picks black text on the orange; the other filled buttons already
+// get white from Bootstrap.
+.btn-primary {
   --bs-btn-color: white;
-}
-.btn-link {
-  text-decoration: none;
 }
 .tags > a {
   color: #fff !important;
@@ -411,17 +408,14 @@ trix-toolbar .trix-button-group--file-tools {
   height: auto;
 }
 
-.button-color {
-  .btn-primary {
-    color: #fff;
-  }
-  .btn-success {
-    color: #fff;
-  }
+// In the padded page wrappers below, primary and info buttons keep white text
+// in every state. Bootstrap gives them black text: primary when hovered,
+// pressed or disabled, info always. White on .btn-info is about 1.8:1, below
+// WCAG AA; it is kept to preserve the current look until a colour decision.
+.padding,
+.padding-10 {
+  .btn-primary,
   .btn-info {
-    color: #fff;
-  }
-  .btn-danger {
     color: #fff;
   }
 }
@@ -438,7 +432,6 @@ trix-toolbar .trix-button-group--file-tools {
     padding-left: 20%;
     padding-right: 20%;
   }
-  @extend .button-color;
 }
 
 .padding-10 {
@@ -452,7 +445,6 @@ trix-toolbar .trix-button-group--file-tools {
     padding-left: 10%;
     padding-right: 10%;
   }
-  @extend .button-color;
 }
 
 .fc th {
