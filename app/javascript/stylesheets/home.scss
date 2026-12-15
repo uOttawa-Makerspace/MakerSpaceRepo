@@ -7,14 +7,19 @@ section#home {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
 
+    // Phones swipe or use the arrow buttons; the bar only adds a stray strip.
+    @media (max-width: 767.98px) {
+      scrollbar-width: none;
+    }
+
     .card {
       width: 16rem;
-      max-width: 85vw;
+      max-width: 100%;
       .card-img-top {
         height: 16rem;
       }
       scroll-snap-align: start;
-      flex: 0 0 15rem;
+      flex: 0 0 min(15rem, 100%);
       .card-body {
         text-align: center;
       }
