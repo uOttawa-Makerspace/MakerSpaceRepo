@@ -55,7 +55,7 @@ document.addEventListener("turbo:load", function () {
             name: title,
             path: path,
           }),
-        }).then((response) => {
+        }).then(() => {
           Turbo.visit(window.location.href);
         });
       });
