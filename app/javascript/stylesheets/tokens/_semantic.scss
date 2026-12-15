@@ -39,7 +39,12 @@
   --mr-color-action-text: var(--mr-#{$mr-action-text-key});
   // Orange text on an always-black surface (the footer).
   --mr-color-action-text-inverse: var(--mr-#{$mr-action-text-dark-key});
+  // Body text and muted text: the two grey text steps. The old grey steps below
+  // (text-strong to text-placeholder) are kept until every use reads one of these two.
+  --mr-color-text: var(--mr-grey-856);
   --mr-color-text-muted: var(--mr-#{$mr-text-secondary-key});
+  // Divider and card edge (decorative); a control boundary uses border-control.
+  --mr-color-border: var(--mr-grey-103);
 
   // Keyboard focus ring (3:1 against the page, WCAG 2.2 SC 1.4.11); the inverse one
   // is drawn on the orange navbar and the black footer.
