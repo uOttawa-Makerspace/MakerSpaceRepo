@@ -5,7 +5,9 @@ $pagination-border-radius: 0;
 $body-top-padding: 4rem; // Navbar height
 $input-border-radius: 0.25rem !default;
 $enable-negative-margins: true;
-$headings-font-weight: 600;
+// These two live here, not in shared/_variables.scss, so the standalone
+// volunteer transcript stylesheet keeps Bootstrap's defaults.
+$headings-font-weight: 600; // heavier than Bootstrap's 500
 // Links are not underlined by default (this covers .btn-link too); links in
 // running text are underlined in accessibility.scss.
 $link-decoration: none;
@@ -186,8 +188,9 @@ a {
   font-weight: 700;
   color: $secondary;
   // Equal to Bootstrap's rule on the light theme only. On the dark theme it
-  // keeps white text on the light orange; Bootstrap's rule would show the
-  // dark theme's muted item colour (set above) on the dark orange.
+  // keeps white text on $primary; Bootstrap's rule would show the dark theme's
+  // muted item colour (set above) on $primary-dark, so using Bootstrap's
+  // colours instead would visibly change pressed items on the dark theme.
   &:active {
     color: #fff;
     background-color: $primary;
@@ -407,7 +410,8 @@ trix-toolbar .trix-button-group--file-tools {
 
 // In the padded page wrappers below, primary and info buttons keep white text
 // in every state. Bootstrap gives them black text: primary when hovered,
-// pressed or disabled, info always.
+// pressed or disabled, info always. White on .btn-info is about 1.8:1, below
+// WCAG AA; it is kept to preserve the current look until a colour decision.
 .padding,
 .padding-10 {
   .btn-primary,
