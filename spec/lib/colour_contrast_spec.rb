@@ -145,20 +145,36 @@ RSpec.describe "Theme colour contrast" do
   DARK_RAISED = "#2b3035".freeze
   {
     "action text on white" => ["--mr-color-action-text", "#ffffff", :light, 4.5],
-    "secondary text on white" => ["--mr-color-text-secondary", "#ffffff", :light, 4.5],
-    "secondary text on the tertiary background" => ["--mr-color-text-secondary", "#f7f7f7", :light, 4.5],
+    "secondary text on white" => ["--mr-color-text-muted", "#ffffff", :light, 4.5],
+    "secondary text on the tertiary background" => ["--mr-color-text-muted", "#f7f7f7", :light, 4.5],
     "focus ring on white" => ["--mr-color-focus", "#ffffff", :light, 3.0],
-    "white text on the action fill (large text)" => ["--mr-color-text-on-fill", "--mr-color-action", :light, 3.0],
-    "focus ring on the action fill (navbar)" => ["--mr-color-focus-on-fill", "--mr-color-action", :light, 3.0],
-    "focus ring on the footer (black)" => ["--mr-color-focus-on-fill", "#000000", :light, 3.0],
-    "orange text on the footer (black)" => ["--mr-color-action-text-on-dark", "#000000", :light, 4.5],
+    "white text on the action fill (large text)" => ["--mr-color-text-on-action", "--mr-color-action", :light, 3.0],
+    "focus ring on the action fill (navbar)" => ["--mr-color-text-inverse", "--mr-color-action", :light, 3.0],
+    "focus ring on the footer (black)" => ["--mr-color-text-inverse", "#000000", :light, 3.0],
+    "orange text on the footer (black)" => ["--mr-color-action-text-inverse", "#000000", :light, 4.5],
     "dark theme action text on the page" => ["--mr-color-action-text", DARK_PAGE, :dark, 4.5],
     "dark theme action text on the raised surface" => ["--mr-color-action-text", DARK_RAISED, :dark, 4.5],
-    "dark theme secondary text on the page" => ["--mr-color-text-secondary", DARK_PAGE, :dark, 4.5],
-    "dark theme secondary text on the raised surface" => ["--mr-color-text-secondary", DARK_RAISED, :dark, 4.5],
+    "dark theme secondary text on the page" => ["--mr-color-text-muted", DARK_PAGE, :dark, 4.5],
+    "dark theme secondary text on the raised surface" => ["--mr-color-text-muted", DARK_RAISED, :dark, 4.5],
     "dark theme focus ring on the page" => ["--mr-color-focus", DARK_PAGE, :dark, 3.0],
-    "white text on the dark theme action fill" => ["--mr-color-text-on-fill", "--mr-color-action", :dark, 4.5],
-    "orange text on the footer in the dark theme" => ["--mr-color-action-text-on-dark", "#000000", :dark, 4.5]
+    "white text on the dark theme action fill" => ["--mr-color-text-on-action", "--mr-color-action", :dark, 4.5],
+    "orange text on the footer in the dark theme" => ["--mr-color-action-text-inverse", "#000000", :dark, 4.5],
+    "inverse text on the inverse surface" => ["--mr-color-text-inverse", "--mr-color-surface-inverse", :light, 4.5],
+    "inverse text on the inverse surface in the dark theme" => ["--mr-color-text-inverse", "--mr-color-surface-inverse", :dark, 4.5],
+    "white text on the success fill" => ["--mr-color-text-on-action", "--mr-color-success", :light, 4.5],
+    "white text on the danger fill" => ["--mr-color-text-on-action", "--mr-color-danger", :light, 4.5],
+    "text on the sunken surface (grey active tab)" => ["--mr-color-text-on-light", "--mr-color-surface-sunken", :light, 4.5],
+    "dark theme text on the sunken surface" => ["--mr-color-text", "--mr-color-surface-sunken", :dark, 4.5],
+    "dark theme text on the raised surface" => ["--mr-color-text", "--mr-color-surface-raised", :dark, 4.5],
+    "control border on white (non-text, WCAG 1.4.11)" => ["--mr-color-border-control", "#ffffff", :light, 3.0],
+    "dark theme control border on the page (non-text)" => ["--mr-color-border-control", DARK_PAGE, :dark, 3.0],
+    "info text on the info surface" => ["--mr-color-info-text", "--mr-color-info-surface", :light, 4.5],
+    "dark theme info text on the info surface" => ["--mr-color-info-text", "--mr-color-info-surface", :dark, 4.5],
+    "warning text on the warning surface" => ["--mr-color-warning-text", "--mr-color-warning-surface", :light, 4.5],
+    "dark theme warning text on the warning surface" => ["--mr-color-warning-text", "--mr-color-warning-surface", :dark, 4.5],
+    "dark theme danger text on the danger surface" => ["--mr-color-danger-text", "--mr-color-danger-surface", :dark, 4.5],
+    "dark theme info colour on the page (non-text)" => ["--mr-color-info", DARK_PAGE, :dark, 3.0],
+    "dark theme warning colour on the page (non-text)" => ["--mr-color-warning", DARK_PAGE, :dark, 3.0]
   }.each do |name, (foreground, background, theme, minimum)|
     it "token: #{name} is at least #{minimum}:1" do
       expect(ratio(token_hex(foreground, theme), token_hex(background, theme))).to be >= minimum
@@ -168,9 +184,9 @@ RSpec.describe "Theme colour contrast" do
   it "gives the purpose tokens the same colours as the Sass variables Bootstrap reads" do
     {
       ["--mr-color-action", :light] => "primary", ["--mr-color-action-text", :light] => "primary-text",
-      ["--mr-color-text-secondary", :light] => "secondary", ["--mr-color-action", :dark] => "primary-dark",
-      ["--mr-color-action-text", :dark] => "primary-text-dark", ["--mr-color-text-secondary", :dark] => "secondary-text-dark",
-      ["--mr-color-action-text-on-dark", :light] => "primary-text-dark"
+      ["--mr-color-text-muted", :light] => "secondary", ["--mr-color-action", :dark] => "primary-dark",
+      ["--mr-color-action-text", :dark] => "primary-text-dark", ["--mr-color-text-muted", :dark] => "secondary-text-dark",
+      ["--mr-color-action-text-inverse", :light] => "primary-text-dark"
     }.each do |(token, theme), variable|
       expect(token_hex(token, theme)).to eq(variables.fetch(variable)), "#{token} (#{theme}) differs from $#{variable}"
     end
@@ -260,13 +276,13 @@ RSpec.describe "Dark theme overrides" do
 
   it "sets the text tokens to the light shades" do
     expect(token_hex("--mr-color-action-text", :dark)).to eq("#ff6b4a")
-    expect(token_hex("--mr-color-text-secondary", :dark)).to eq("#a0a0a0")
+    expect(token_hex("--mr-color-text-muted", :dark)).to eq("#a0a0a0")
     expect(dark_block).to match(/^  --bs-primary-text-emphasis: var\(--mr-color-action-text\);/)
   end
 
   it "uses the light shades for each outline button" do
     expect(rule(".btn-outline-primary")).to match(/--bs-btn-color: var\(--mr-color-action-text\);.*--bs-btn-border-color: var\(--mr-color-action-text\);/m)
-    expect(rule(".btn-outline-secondary")).to match(/--bs-btn-color: var\(--mr-color-text-secondary\);.*--bs-btn-border-color: var\(--mr-color-text-secondary\);/m)
+    expect(rule(".btn-outline-secondary")).to match(/--bs-btn-color: var\(--mr-color-text-muted\);.*--bs-btn-border-color: var\(--mr-color-text-muted\);/m)
   end
 
   it "sets both link-primary states and keeps disabled dropdown items disabled" do

@@ -11,7 +11,7 @@ $ceed-orange-hover: shade-color($primary, 5%);
 .btn-ceed {
   background-color: $ceed-orange;
   border-color: $ceed-orange;
-  color: var(--mr-color-text-on-fill);
+  color: var(--mr-color-text-on-action);
   font-weight: 700;
   transition: all 0.2s ease-in-out;
 
@@ -20,7 +20,7 @@ $ceed-orange-hover: shade-color($primary, 5%);
   &:active {
     background-color: $ceed-orange-hover;
     border-color: $ceed-orange-hover;
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
     transform: translateY(-2px);
     box-shadow: 0 4px 15px rgba(226, 73, 41, 0.4);
   }
@@ -37,7 +37,7 @@ $ceed-orange-hover: shade-color($primary, 5%);
   &:active {
     background-color: $ceed-orange;
     border-color: $ceed-orange;
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
   }
 }
 
@@ -81,7 +81,7 @@ section#volunteersIndex {
 
   .ceed-card-header {
     background-color: $ceed-orange;
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
     padding: 1rem 1.3rem;
     font-weight: 700;
     font-size: 1.1rem;
@@ -188,7 +188,7 @@ section#volunteersIndex {
     }
 
     .btn-banner-pill {
-      background-color: var(--mr-color-ink);
+      background-color: var(--mr-color-surface-inverse);
       color: var(--mr-color-text-on-dark);
       border: 1px solid rgba(255, 255, 255, 0.15);
       border-radius: 50rem;

@@ -33,7 +33,7 @@
 // map. utility-variables() reads $utilities as it was before this merge, so it
 // can only change a utility Bootstrap already has, not one added here.
 // .text-primary and .text-secondary use the app's text colours in both themes
-// (--mr-color-action-text, --mr-color-text-secondary). The other tokens are set on the dark
+// (--mr-color-action-text, --mr-color-text-muted). The other tokens are set on the dark
 // theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's own
 // colours apply.
 $utilities: map-merge(
@@ -48,18 +48,18 @@ $utilities: map-merge(
         "color",
         (
           "primary": "--mr-color-action-text",
-          "secondary": "--mr-color-text-secondary",
-          "success": "--mr-color-utility-success-text",
-          "danger": "--mr-color-utility-danger-text",
-          "dark": "--mr-color-utility-text",
+          "secondary": "--mr-color-text-muted",
+          "success": "--mr-color-success-text",
+          "danger": "--mr-color-danger-text",
+          "dark": "--mr-color-text",
           "muted": "--mr-color-utility-text-muted",
         )
       ),
     "background-color": utility-variables(
         "background-color",
         (
-          "light": "--mr-color-utility-surface-raised",
-          "white": "--mr-color-utility-surface-raised",
+          "light": "--mr-color-surface-raised",
+          "white": "--mr-color-surface-raised",
         )
       ),
     "border-color": utility-variables(

@@ -98,8 +98,8 @@ $grid-breakpoints: (
     --bs-btn-active-border-color: var(--mr-color-action);
   }
   .btn-outline-secondary {
-    --bs-btn-color: var(--mr-color-text-secondary);
-    --bs-btn-border-color: var(--mr-color-text-secondary);
+    --bs-btn-color: var(--mr-color-text-muted);
+    --bs-btn-border-color: var(--mr-color-text-muted);
   }
   // Bootstrap bakes in a dark hover shade for .link-primary, so both states are
   // set here: the text shade, and a lighter tint on hover and focus.
@@ -121,7 +121,7 @@ $grid-breakpoints: (
   color: $secondary;
 }
 [data-bs-theme="dark"] .dropdown-item {
-  color: var(--mr-color-text-secondary);
+  color: var(--mr-color-text-muted);
   &.disabled,
   &:disabled {
     color: var(--bs-dropdown-link-disabled-color);
@@ -132,21 +132,21 @@ $grid-breakpoints: (
 // muted item colour on $primary-dark, so using Bootstrap's colours instead
 // would visibly change pressed items on the dark theme.
 .dropdown-item:active {
-  color: var(--mr-color-text-on-fill);
+  color: var(--mr-color-text-on-action);
   background-color: $primary;
 }
 .dropdown-item:hover {
-  color: var(--mr-color-text-on-fill);
+  color: var(--mr-color-text-on-action);
   background-color: $secondary;
 }
 .dropdown-item.active {
-  color: var(--mr-color-text-on-fill);
+  color: var(--mr-color-text-on-action);
   background-color: var(--bs-secondary);
 }
 .dropdown-item.dropdown-item-danger {
   color: var(--bs-danger);
   &:hover {
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
     background-color: var(--bs-danger);
   }
 }
@@ -344,7 +344,7 @@ $dropdown-connection-size: 1rem;
 }
 
 .tags > a {
-  color: var(--mr-color-text-on-fill) !important;
+  color: var(--mr-color-text-on-action) !important;
 }
 u {
   display: inline-block;
@@ -413,7 +413,7 @@ trix-toolbar .trix-button-group--file-tools {
 .padding-10 {
   .btn-primary,
   .btn-info {
-    color: var(--mr-color-text-on-fill);
+    color: var(--mr-color-text-on-action);
   }
 }
 
@@ -497,7 +497,7 @@ trix-toolbar .trix-button-group--file-tools {
 
   .card,
   .modal-content {
-    --bs-card-title-color: var(--mr-color-text-on-fill);
+    --bs-card-title-color: var(--mr-color-text-on-action);
     --bs-card-color: var(--bs-body-color);
     background-color: var(--bs-body-bg);
     border-color: var(--bs-border-color);
@@ -587,7 +587,7 @@ trix-toolbar .trix-button-group--file-tools {
       &.fc-button-active {
         background-color: var(--bs-primary);
         border-color: var(--bs-primary);
-        color: var(--mr-color-text-on-fill);
+        color: var(--mr-color-text-on-action);
       }
     }
   }
@@ -627,7 +627,7 @@ trix-toolbar .trix-button-group--file-tools {
       }
       &.selected {
         background: var(--bs-primary);
-        color: var(--mr-color-text-on-fill);
+        color: var(--mr-color-text-on-action);
       }
     }
   }
