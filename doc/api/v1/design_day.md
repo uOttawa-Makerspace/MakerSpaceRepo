@@ -17,7 +17,9 @@ Public configuration for the Design Day app. Replaces `GET /admin/design_day/dat
   "floorplan_urls": ["https://.../floorplan.png"],
   "floorplan_titles": ["Level 1"],
   "floorplan_days": [1],
-  "floorplan_preview_urls": ["https://.../rails/active_storage/representations/proxy/.../floorplan.png"]
+  "floorplan_preview_urls": [
+    "https://.../rails/active_storage/representations/proxy/.../floorplan.png"
+  ]
 }
 ```
 
