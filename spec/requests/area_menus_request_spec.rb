@@ -79,6 +79,32 @@ RSpec.describe "Development program and staff area menus", type: :request do
     end
   end
 
+  describe "development program page link boxes" do
+    def box_paths
+      Nokogiri::HTML(response.body).css("#developmentIndex .linkBox a[href^='/']").map { |link| link["href"] }.uniq
+    end
+
+    %i[regular volunteer staff admin].each do |role|
+      it "offers #{role} the list of all proficient projects, and every link it shows opens" do
+        sign_in_with_role(role)
+        get development_programs_path
+        paths = box_paths
+        expect(paths).to include(proficient_projects_path)
+        expect_every_link_opens(paths)
+      end
+    end
+
+    it "offers the requests and new project links to an admin, and requests only to staff" do
+      sign_in_with_role(:admin)
+      get development_programs_path
+      expect(box_paths).to include(requests_proficient_projects_path, new_proficient_project_path)
+      sign_in_with_role(:staff)
+      get development_programs_path
+      expect(box_paths).to include(requests_proficient_projects_path)
+      expect(box_paths).not_to include(new_proficient_project_path)
+    end
+  end
+
   describe "staff area menu" do
     %i[staff admin].each do |role|
       it "shows #{role} only links that open" do
