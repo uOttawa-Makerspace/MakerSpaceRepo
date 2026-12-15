@@ -52,22 +52,38 @@ RSpec.describe "Page-scoped styles", type: :system, skip_bullet: true do
   end
 
   describe "the active tab" do
-    it "is grey with dark text on the report generator's reports" do
-      create(:space, name: "Makerspace")
-      log_in_as(admin, to: admin_report_generator_index_path(report_type: "frequent_visitors"))
-      expect(page).to have_css("#frequent_visitors_tabs .nav-link.active")
-      expect(style_of("#frequent_visitors_tabs .nav-link.active", "backgroundColor")).to eq("rgb(231, 231, 231)")
-      expect(style_of("#frequent_visitors_tabs .nav-link.active", "color")).to eq("rgb(33, 37, 41)")
+    # The sunken surface with body text: light grey on the light theme, dark grey on the dark theme.
+    let(:tab_colours) do
+      {
+        "light" => { background: "rgb(233, 236, 239)", text: "rgb(33, 37, 41)" },
+        "dark" => { background: "rgb(52, 58, 64)", text: "rgb(222, 226, 230)" }
+      }
     end
 
-    it "is grey with dark text on a tab bar on another page, in either theme" do
+    def visit_in_theme(path, theme)
+      page.driver.browser.manage.add_cookie(name: "theme", value: theme, path: "/")
+      visit path
+    end
+
+    it "is grey with body text on the report generator's reports, in either theme" do
+      create(:space, name: "Makerspace")
+      path = admin_report_generator_index_path(report_type: "frequent_visitors")
+      log_in_as(admin, to: path)
+      tab_colours.each do |theme, colours|
+        visit_in_theme(path, theme)
+        expect(page).to have_css("html[data-bs-theme='#{theme}'] #frequent_visitors_tabs .nav-link.active")
+        expect(style_of("#frequent_visitors_tabs .nav-link.active", "backgroundColor")).to eq(colours[:background])
+        expect(style_of("#frequent_visitors_tabs .nav-link.active", "color")).to eq(colours[:text])
+      end
+    end
+
+    it "is grey with body text on a tab bar on another page, in either theme" do
       log_in_as(admin, to: user_path(admin.username))
-      %w[light dark].each do |theme|
-        page.driver.browser.manage.add_cookie(name: "theme", value: theme, path: "/")
-        visit user_path(admin.username)
+      tab_colours.each do |theme, colours|
+        visit_in_theme(user_path(admin.username), theme)
         expect(page).to have_css("html[data-bs-theme='#{theme}'] #home-tab.active")
-        expect(style_of("#home-tab", "backgroundColor")).to eq("rgb(231, 231, 231)")
-        expect(style_of("#home-tab", "color")).to eq("rgb(33, 37, 41)")
+        expect(style_of("#home-tab", "backgroundColor")).to eq(colours[:background])
+        expect(style_of("#home-tab", "color")).to eq(colours[:text])
       end
     end
   end
