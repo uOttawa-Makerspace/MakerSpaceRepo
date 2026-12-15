@@ -248,8 +248,6 @@ fr:
               taken: "Ce nom d'utilisateur est déjà utilisé."
               invalid: "Votre nom d'utilisateur peut seulement contenir des caractères alphanumériques."
               too_long: "Votre nom doit comporter moins de %{count} caractères."
-            password:
-              invalid: "Votre mot de passe doit comporter 10 caractères, 5 caractères uniques, et ne pas être un mot de passe couramment utilisé."
             password_confirmation:
               confirmation: "Les mots de passe ne correspondent pas."
             email:
