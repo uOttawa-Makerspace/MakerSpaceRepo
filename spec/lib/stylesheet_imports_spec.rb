@@ -34,3 +34,13 @@ RSpec.describe "Links in running text" do
     expect(rule).to start_with("main ")
   end
 end
+
+RSpec.describe "Icon font faces" do
+  let(:faces) { compiled_css.scan(/@font-face\{[^}]*\}/) }
+  let(:icon_faces) { faces.grep(/font-family:"?Font ?Awesome/) }
+
+  it "let the page draw before the icon fonts arrive, each icon appearing as its font loads" do
+    expect(icon_faces.size).to be >= 3
+    expect(icon_faces).to all(include("font-display:swap"))
+  end
+end
