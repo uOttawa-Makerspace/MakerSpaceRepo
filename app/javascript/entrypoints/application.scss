@@ -69,10 +69,12 @@ $grid-breakpoints: (
 }
 
 // The app's changes to Bootstrap's utilities, made once Bootstrap has built its
-// map. .text-primary and .text-secondary use the app's text colours in both
-// themes (--primary-text, --secondary-text). The other variables are set on the
-// dark theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's
-// own colours apply.
+// map. utility-variables() reads $utilities as it was before this merge, so it
+// can only change a utility Bootstrap already has, not one added here.
+// .text-primary and .text-secondary use the app's text colours in both themes
+// (--primary-text, --secondary-text). The other variables are set on the dark
+// theme only, in section 5 and accessibility.scss; elsewhere Bootstrap's own
+// colours apply.
 $utilities: map-merge(
   $utilities,
   (
