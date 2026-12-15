@@ -30,7 +30,7 @@ RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api
       expect(response).to have_http_status(:ok)
       expect(response.headers["Set-Cookie"]).to be_nil
       expect(body.keys).to eq(%w[year semester day sheet_key show_floorplans show_floorplans_day2 floorplan_urls
-                                 floorplan_titles floorplan_days])
+                                 floorplan_titles floorplan_days floorplan_preview_urls])
       expect(body).to include("year" => 2026, "semester" => "winter", "day" => "2026-03-14",
                               "sheet_key" => "KEY123", "show_floorplans" => true)
       expect(body["floorplan_urls"].size).to eq(1)
@@ -72,7 +72,7 @@ RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api
       design_day.floorplans.first.blob.update!(metadata: { floorplan_title: "Level 1", floorplan_day: "1" })
       attach_floorplan(design_day, "atrium.png", floorplan_title: "Atrium", floorplan_day: "2")
       get "/api/v1/design_day"
-      expect(body.except("floorplan_urls")).to eq(
+      expect(body.except("floorplan_urls", "floorplan_preview_urls")).to eq(
         "year" => 2026, "semester" => "winter", "day" => "2026-03-14", "sheet_key" => "KEY123",
         "show_floorplans" => true, "show_floorplans_day2" => true,
         "floorplan_titles" => ["Level 1", "Atrium"], "floorplan_days" => [1, 2]
@@ -80,6 +80,34 @@ RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api
       expect(body["floorplan_urls"]).to match([%r{\Ahttp://www\.example\.com/rails/active_storage/disk/.+/floorplan\.png\z},
                                                %r{\Ahttp://www\.example\.com/rails/active_storage/disk/.+/atrium\.png\z}])
       expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
+    it "sends a preview of each floorplan, in the same order, that does not expire" do
+      attach_floorplan(design_day, "atrium.png")
+      get "/api/v1/design_day"
+      previews = body["floorplan_preview_urls"]
+      expect(previews).to match([%r{\Ahttp://www\.example\.com/rails/active_storage/representations/proxy/.+/floorplan\.png\z},
+                                 %r{\Ahttp://www\.example\.com/rails/active_storage/representations/proxy/.+/atrium\.png\z}])
+      travel 1.day do
+        get "/api/v1/design_day"
+        expect(body["floorplan_preview_urls"]).to eq(previews)
+      end
+    end
+
+    it "serves the preview as a WebP of at most 1600 pixels, cacheable by anyone" do
+      get "/api/v1/design_day"
+      get body["floorplan_preview_urls"].first
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("image/webp")
+      expect(response.headers["Cache-Control"]).to include("public")
+      image = Vips::Image.new_from_buffer(response.body, "")
+      expect([image.width, image.height].max).to be <= 1600
+    end
+
+    it "sends the file itself as the preview of a floorplan that is not resized" do
+      design_day.floorplans.attach(io: StringIO.new("%PDF-1.4"), filename: "plan.pdf", content_type: "application/pdf")
+      get "/api/v1/design_day"
+      expect(body["floorplan_preview_urls"].last).to match(%r{/rails/active_storage/blobs/proxy/.+/plan\.pdf\z})
     end
 
     it "reads the same number of rows whatever the number of floorplans" do
@@ -99,7 +127,8 @@ RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api
   it "answers empty arrays, and writes nothing, when no design day exists" do
     expect { get "/api/v1/design_day" }.not_to change(DesignDay.unscoped, :count)
     expect(response).to have_http_status(:ok)
-    expect(body).to include("floorplan_urls" => [], "floorplan_titles" => [], "floorplan_days" => [], "sheet_key" => "",
+    expect(body).to include("floorplan_urls" => [], "floorplan_titles" => [], "floorplan_days" => [],
+                            "floorplan_preview_urls" => [], "sheet_key" => "",
                             "show_floorplans_day2" => false)
   end
 

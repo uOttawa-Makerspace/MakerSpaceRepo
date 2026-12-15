@@ -16,11 +16,14 @@ Public configuration for the Design Day app. Replaces `GET /admin/design_day/dat
   "show_floorplans_day2": true,
   "floorplan_urls": ["https://.../floorplan.png"],
   "floorplan_titles": ["Level 1"],
-  "floorplan_days": [1]
+  "floorplan_days": [1],
+  "floorplan_preview_urls": ["https://.../rails/active_storage/representations/proxy/.../floorplan.png"]
 }
 ```
 
 - Design day spans two days. `show_floorplans` is the day 1 switch, `show_floorplans_day2` the day 2 switch. `floorplan_days[i]` (`1` or `2`) is the day of `floorplan_urls[i]`; floorplans uploaded before days existed are day `1`. Both fields were added additively.
+
+- `floorplan_preview_urls[i]` is a downsized copy of `floorplan_urls[i]` (WebP, at most 1600 pixels on its longer side) for tiles and thumbnails; the lightbox keeps `floorplan_urls`. Unlike `floorplan_urls` (storage links valid a few minutes), preview URLs do not expire and are served with a public cache header, so browsers and the CDN can keep them. A floorplan that is not a PNG, JPEG, GIF or WebP is its own preview (a proxy URL to the file). The previews are made when an admin saves the Design Day form; a preview not made yet is made on its first request. Added additively.
 
 - Exactly these keys. Not sent (the app never read them): `id`, `is_live`, timestamps.
 - `schedules` was removed: the student and judge schedules now live in the Google Sheet (`sheet_key`) and the Design Day app reads them from there. This is a deliberate exception to the additive-only rule; the Design Day app, the only client, stopped reading `schedules` before the field was dropped. The legacy endpoint still sends `design_day_schedules`.
