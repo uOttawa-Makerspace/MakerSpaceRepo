@@ -8,6 +8,7 @@ Read this before you branch, commit or describe a pull request. The "Commits and
 - Hotfixes branch off `staging`. Pull requests target `staging`. Maintainers merge `staging` into `master`.
 - Agents never push to `staging` or `master`, never force-push, never merge a pull request, and never comment on pull requests or issues unless a person asked for that comment.
 - Push a branch only when a person asked you to.
+- `.claude/settings.json` denies the usual forms of these pushes, force pushes, remote branch deletes, `gh pr merge` and commands run with `RAILS_ENV=production`. Those rules match command text only; they are a guard, not a boundary. A plain `git push` while `staging` or `master` is checked out names no branch, so no rule can catch it: never push from those branches.
 
 ## Commits
 

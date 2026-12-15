@@ -10,7 +10,7 @@ require "yaml"
 # - nothing private or personal is tracked (doc/flows/, doc/refactor/, *.local.md, .claude/settings.local.json);
 # - the root CLAUDE.md loads AGENTS.md and AGENTS.local.md, and every nested CLAUDE.md is exactly `@AGENTS.md`;
 # - every reviewer agent and skill has the frontmatter Claude Code needs, and the agents are read-only;
-# - .claude/settings.json holds only deny rules, and the ones that keep agents off staging, master and production.
+# - .claude/settings.json holds only deny rules, and they deny and allow the commands in the tables below.
 #
 # A path reference is a backticked span (outside fenced code blocks), with any `:line` or `:line-line` suffix
 # removed, that is either:
@@ -18,6 +18,12 @@ require "yaml"
 #   with one of ROOTS, the repository's top-level folders (so `refs/heads/staging` or `/api/v1` are not paths); or
 # - a bare root file name: ROOT_FILES or a name ending in one of ROOT_FILE_EXTENSIONS (`Gemfile.lock`, `AGENTS.md`).
 # Spans under the git-ignored private folders and `.local.` files are skipped: a clean checkout does not have them.
+#
+# The deny rules are read with a small model of the matching rules documented for Claude Code permissions
+# (code.claude.com/docs/en/permissions): `*` matches any text; a trailing ` *` that is the only wildcard also
+# matches the bare command; a command is split on `&&`, `||`, `;`, `|`, `&` and newlines outside quotes and a deny
+# rule applies to any part; a deny rule also matches a part after its leading variable assignments and the
+# wrappers `timeout`, `time`, `nice`, `nohup` are stripped. The model is ours, not Claude Code's matcher.
 module AgentInstructions
   ROOT = File.expand_path("../..", __dir__)
   ROOTS = %w[.claude .github app bin config db doc lib public scripts spec].freeze
@@ -33,12 +39,9 @@ module AgentInstructions
   READ_ONLY_TOOLS = %w[Read Grep Glob].freeze
   NESTED_CLAUDE = "@AGENTS.md\n"
   ROOT_CLAUDE = "@AGENTS.md\n@AGENTS.local.md\n"
-  REQUIRED_DENIES = [
-    "Bash(git push * staging)", "Bash(git push *:staging)", "Bash(git push *:refs/heads/staging)",
-    "Bash(git push * master)", "Bash(git push *:master)", "Bash(git push *:refs/heads/master)",
-    "Bash(git push --force*)", "Bash(git push * --force*)", "Bash(git push -f *)", "Bash(git push * -f *)",
-    "Bash(gh pr merge *)", "Bash(*RAILS_ENV=production*)"
-  ].freeze
+  SHELL_TOKEN = /'[^']*'|"(?:\\.|[^"\\])*"|&&|\|\||\|&|[;|&\n]|[^'"&|;\n]+|['"]/
+  SEPARATOR = /\A(?:&&|\|\||\|&|[;|&\n])\z/
+  LEADING_PREFIXES = /\A(?:(?:\w+=\S*|timeout \S+|time|nice|nohup)\s+)+/
 
   def self.reference(span)
     candidate = span.sub(LINE_SUFFIX, "")
@@ -93,6 +96,25 @@ module AgentInstructions
   def self.frontmatter(path)
     match = read(path).match(/\A---\n(.*?)\n---\n/m)
     match ? YAML.safe_load(match[1]) : {}
+  end
+
+  def self.deny_rules = JSON.parse(read(".claude/settings.json")).dig("permissions", "deny")
+
+  def self.denied?(command, rules = deny_rules)
+    subcommands(command).any? do |part|
+      [part, part.sub(LEADING_PREFIXES, "")].uniq.any? { |text| rules.any? { |rule| rule_matches?(rule, text) } }
+    end
+  end
+
+  def self.subcommands(command)
+    command.scan(SHELL_TOKEN).slice_when { |a, b| a.match?(SEPARATOR) || b.match?(SEPARATOR) }
+      .map { |tokens| tokens.join.strip }.reject { |part| part.empty? || part.match?(SEPARATOR) }
+  end
+
+  def self.rule_matches?(rule, text)
+    pattern = rule[/\ABash\((.*)\)\z/m, 1].sub(/:\*\z/, " *")
+    regexp = Regexp.new("\\A#{pattern.split("*", -1).map { |part| Regexp.escape(part) }.join(".*")}\\z", Regexp::MULTILINE)
+    text.match?(regexp) || (pattern.end_with?(" *") && pattern.count("*") == 1 && text == pattern.delete_suffix(" *"))
   end
 end
 
@@ -199,15 +221,67 @@ RSpec.describe "Agent instructions" do
   end
 
   describe ".claude/settings.json" do
+    # Commands the deny rules must refuse, read with the documented matching rules (see the top of this file).
+    denied = [
+      "git push origin staging", "git push -u origin master", "git push origin HEAD:staging",
+      "git push origin wt/x:refs/heads/master", "git -C /rails push origin staging",
+      "git -c push.default=current push origin HEAD:master", "timeout 30 git push origin staging",
+      "git push --force origin fix/x", "git push origin fix/x --force-with-lease", "git push -f origin fix/x",
+      "git -C . push -f origin fix/x", "git push origin +fix/x", "git -C . push origin +fix/x",
+      "git push origin --delete fix/x", "git push -d origin fix/x", "git push origin :fix/x",
+      "git -C . push origin --delete fix/x", "gh pr merge 2041 --squash",
+      "RAILS_ENV=production bin/rails c", "cd /rails && RAILS_ENV=production bin/rails db:migrate",
+      "echo ok; RACK_ENV=production bundle exec rackup", "export RAILS_ENV=production",
+      "env RAILS_ENV=production bin/rails runner 'p 1'", "bin/rails db:migrate RAILS_ENV=production",
+      "docker compose -f docker-compose.production.yml exec -e RAILS_ENV=production web bin/rails c",
+      "docker run --env=RACK_ENV=production app",
+      "docker exec app sh -c 'cd /rails && RAILS_ENV=production bin/rails c'",
+      "bin/rails console -e production", "bundle exec rails db:migrate --environment=production",
+      "rails runner --environment production 'p 1'",
+      # Accepted over-block: inside `docker … sh -c` the rule cannot tell a search from an assignment.
+      "docker exec app sh -c 'grep -rn RAILS_ENV=production config'"
+    ]
+    # Commands the deny rules must leave alone.
+    allowed = [
+      "git push origin fix/calendar-dates", "git push -u origin fix/staging-notes", "git push origin HEAD:fix/x",
+      "git -C /rails push origin fix/x", "git fetch origin staging", "git log --oneline origin/staging..HEAD",
+      "git diff origin/master", "git rebase --onto staging fix/a fix/b", "gh pr view 2041",
+      'git commit -m "Deploy sets RAILS_ENV=production through compose"',
+      'grep -rn "RAILS_ENV=production" doc Dockerfile', "grep -rn RAILS_ENV=production config",
+      "RAILS_ENV=test bundle exec rake parallel:setup", "bin/rails c -e test", "bin/rails runner -e development 'p 1'"
+    ]
+
     let(:settings) { JSON.parse(AgentInstructions.read(".claude/settings.json")) }
 
     it "holds deny rules only" do
       expect(settings.keys).to contain_exactly("$schema", "permissions")
       expect(settings["permissions"].keys).to eq(["deny"])
+      expect(settings["permissions"]["deny"]).to all(start_with("Bash("))
     end
 
-    it "denies pushes to staging and master, force pushes, merging pull requests and production" do
-      expect(settings["permissions"]["deny"]).to include(*AgentInstructions::REQUIRED_DENIES)
+    it "denies pushes to staging and master, force pushes, branch deletes, merging pull requests and production" do
+      expect(denied.reject { |command| AgentInstructions.denied?(command) }).to be_empty
+    end
+
+    it "allows other pushes, reads of staging and master, and commands that only mention production" do
+      expect(allowed.select { |command| AgentInstructions.denied?(command) }).to be_empty
+    end
+
+    describe "the matching model" do
+      it "splits on shell separators outside quotes only" do
+        expect(AgentInstructions.subcommands(%(cd /x && echo "a && b"; ls | wc -l)))
+          .to eq(["cd /x", %(echo "a && b"), "ls", "wc -l"])
+      end
+
+      it "matches a trailing ` *` against the bare command, and `*` against any text" do
+        expect(AgentInstructions.rule_matches?("Bash(gh pr merge *)", "gh pr merge")).to be(true)
+        expect(AgentInstructions.rule_matches?("Bash(git * main)", "git push origin main")).to be(true)
+        expect(AgentInstructions.rule_matches?("Bash(ls *)", "lsof")).to be(false)
+      end
+
+      it "matches a deny rule past leading assignments and wrappers" do
+        expect(AgentInstructions.denied?("FOO=1 timeout 5 rm -rf tmp", ["Bash(rm *)"])).to be(true)
+      end
     end
   end
 end
