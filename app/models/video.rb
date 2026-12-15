@@ -48,7 +48,7 @@ class Video < ApplicationRecord
   end
 
   def single_parent
-    return if proficient_project_id.present? ^ learning_module_id.present?
+    return if proficient_project.present? ^ learning_module.present?
 
     errors.add(:base, "A video belongs to either a proficient project or a learning module")
   end
