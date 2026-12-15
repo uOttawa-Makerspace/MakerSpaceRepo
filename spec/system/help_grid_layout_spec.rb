@@ -119,6 +119,15 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
       expect(style_of(current, "fontWeight")).not_to eq(style_of(other, "fontWeight"))
     end
 
+    it "underlines a side list link only while it is hovered" do
+      visit getting_started_cr_path
+      link = ".help-side-panel a[href='#{getting_started_sua_path}']"
+      expect(style_of(link, "textDecorationLine")).to eq("none")
+      find(link).hover
+      expect(page).to have_css("#{link}:hover")
+      expect(style_of(link, "textDecorationLine")).to eq("underline")
+    end
+
     it "keeps the side panel on the right of the content on a 1280px desktop, with readable links and note" do
       at_width(1280)
       visit getting_started_sua_path

@@ -45,7 +45,6 @@
     margin-bottom: 1rem;
 
     a {
-      transition: 200ms linear;
 
       &:hover {
         text-decoration: underline;
@@ -54,7 +53,6 @@
   }
 
   li {
-    transition: 200ms linear;
     font:
       400 1rem "Roboto",
       helvetica,
