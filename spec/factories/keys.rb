@@ -1,5 +1,6 @@
 FactoryBot.define do
   factory :key do
+    association :space
     sequence(:number) { |n| n }
     custom_keycode { Faker::Alphanumeric.alphanumeric(number: 10) }
 

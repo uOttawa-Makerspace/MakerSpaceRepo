@@ -62,12 +62,12 @@ RSpec.describe Key, type: :model do
       end
 
       it "should be valid because it's a keycard" do
-        key = build(:key, :inventory_status, :keycard_key_type)
+        key = build(:key, :inventory_status, :keycard_key_type, space: nil)
         expect(key.valid?).to be_truthy
       end
 
       it "should not be valid because it's a regular key" do
-        key = build(:key, :inventory_status, :regular_key_type)
+        key = build(:key, :inventory_status, :regular_key_type, space: nil)
         expect(key.valid?).to be_falsey
       end
     end

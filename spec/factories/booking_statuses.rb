@@ -1,5 +1,8 @@
 FactoryBot.define do
   factory :booking_status do
+    sequence(:name) { |n| "Status #{n}" }
+    description { "A booking status." }
+
     trait :pending do
       name { "Pending" }
       description { "The booking is pending staff review." }
