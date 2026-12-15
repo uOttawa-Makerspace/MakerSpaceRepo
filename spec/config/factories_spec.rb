@@ -10,19 +10,30 @@ RSpec.describe "Factories" do
 
   around { |example| travel_to(Time.zone.local(2026, 3, 10, 12)) { example.run } }
 
+  # These models still check a parent's id rather than the parent, so a record built with parents that are not
+  # saved yet is not valid; their factories are built with the parents created, as create would.
+  #   event: the extra id checks repeat the required created_by and space with a second message the admin
+  #     calendar shows, so dropping them would change what it says.
+  #   job_order_status: job order history, not changed yet.
+  def built_with_created_parents?(factory) = %i[event job_order_status].include?(factory.name)
+
   # Why the factory's built record is not valid (nil when it is), read inside a transaction that is rolled back.
-  # Its associations are created, as create would, because some models validate a foreign key column
-  # (user_id, not user), which an unsaved built association leaves empty.
   def build_problem(factory)
     problem = nil
     ActiveRecord::Base.transaction(requires_new: true) do
-      errors = build_with_created_associations(factory).tap(&:validate).errors
+      errors = built(factory).tap(&:validate).errors
       problem = errors.full_messages.to_sentence if errors.any?
       raise ActiveRecord::Rollback
     end
     problem
   rescue StandardError => e
     "#{e.message} (#{e.class})"
+  end
+
+  def built(factory)
+    return build_with_created_associations(factory) if built_with_created_parents?(factory)
+
+    FactoryBot.build(factory.name)
   end
 
   def build_with_created_associations(factory)
