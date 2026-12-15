@@ -136,16 +136,66 @@ RSpec.describe "RFID endpoints", type: :request do
       expect(LabSession.where(user: owner).active.pluck(:space_id)).to eq([space.id])
     end
 
-    # the response carries only `success`, no membership/safety-sheet state of the card owner
-    it "returns only the success string, for sign in and sign out" do
-      tap_card
-      expect(body).to eq(success: "RFID sign in")
-      travel(RfidTap::REPEAT_WINDOW + 1.second)
-      tap_card
-      expect(body).to eq(success: "RFID sign out")
+    # The ESP32 tap box firmware reads `success` and the three flags below (a missing flag reads as false).
+    describe "the tap box response" do
+      let(:none) { { has_membership: false, has_shop_fundamentals: false, signed_consent_form: false } }
+      let(:fundamentals) { create(:training, name_en: "Shop Fundamentals") }
+
+      def tap_in_then_out
+        tap_card
+        signed_in = body
+        travel(RfidTap::REPEAT_WINDOW + 1.second)
+        tap_card
+        [signed_in, body]
+      end
+
+      it "carries success and all three flags false for an owner with no membership, certification or sheet" do
+        expect(tap_in_then_out).to eq([none.merge(success: "RFID sign in"), none.merge(success: "RFID sign out")])
+      end
+
+      it "carries all three flags true, at sign in and sign out, for an owner who has all three" do
+        create(:membership, user: owner, membership_tier: create(:membership_tier), end_date: 10.days.from_now)
+        create(:certification, user: owner, training: fundamentals)
+        create(:walk_in_safety_sheet, :is_adult, user: owner, space: create(:space))
+        all = { has_membership: true, has_shop_fundamentals: true, signed_consent_form: true }
+        expect(tap_in_then_out).to eq([all.merge(success: "RFID sign in"), all.merge(success: "RFID sign out")])
+      end
+
+      it "sets has_membership alone for an active membership" do
+        create(:membership, user: owner, membership_tier: create(:membership_tier), end_date: 10.days.from_now)
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in", has_membership: true))
+      end
+
+      it "sets has_shop_fundamentals alone for a Shop Fundamentals certification, not for another training" do
+        create(:certification, user: owner)
+        create(:certification, user: owner, training: fundamentals)
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in", has_shop_fundamentals: true))
+      end
+
+      it "sets signed_consent_form alone for a walk-in safety sheet" do
+        create(:walk_in_safety_sheet, :is_adult, user: owner, space: space)
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in", signed_consent_form: true))
+      end
+
+      it "carries the flags on a repeat tap inside the repeat window, answered as sign in" do
+        create(:walk_in_safety_sheet, :is_adult, user: owner, space: space)
+        tap_card
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in", signed_consent_form: true))
+      end
+
+      it "keeps has_membership false for a lapsed membership" do
+        create(:membership, user: owner, membership_tier: create(:membership_tier), status: "paid",
+                            start_date: 60.days.ago, end_date: 1.day.ago)
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in"))
+      end
     end
 
-    it "returns only the success string to a staff Bearer JWT too" do
+    it "returns only the success string to a staff Bearer JWT" do
       post rfid_card_number_path, params: { rfid: rfid.card_number, space_id: space.id }, headers: { "Authorization" => "Bearer #{assigned_staff.token}" }, as: :json
       expect(body).to eq(success: "RFID sign in")
     end
@@ -186,14 +236,15 @@ RSpec.describe "RFID endpoints", type: :request do
       away = create(:space)
       expect { tap_card(space_id: away.id) }.to change { LabSession.where(user: owner, space: space).active.count }.from(0).to(1)
       expect(response).to have_http_status(:ok)
-      expect(body).to eq(success: "RFID sign in")
+      expect(body).to eq(success: "RFID sign in", has_membership: false,
+                         has_shop_fundamentals: false, signed_consent_form: false)
     end
 
     it "accepts a staff browser session" do
       log_in!(assigned_staff)
       tap_as({})
       expect(response).to have_http_status(:ok)
-      expect(body[:success]).to eq("RFID sign in")
+      expect(body).to eq(success: "RFID sign in")
     end
 
     %i[regular volunteer].each do |role|
@@ -376,7 +427,8 @@ RSpec.describe "RFID endpoints", type: :request do
       }.to change { TapBoxLog.where(event_type: TapBoxLog::ERROR).count }.by(1)
       expect(TapBoxLog.where(event_type: TapBoxLog::ERROR).last.details["reason"]).to eq("card_tap_job_failure")
       expect(response).to have_http_status(:ok)
-      expect(body).to eq(success: "RFID sign in")
+      expect(body).to eq(success: "RFID sign in", has_membership: false,
+                         has_shop_fundamentals: false, signed_consent_form: false)
     end
 
     it "sends no StaffDashboardChannel broadcast until the job runs" do

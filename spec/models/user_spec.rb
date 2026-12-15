@@ -448,6 +448,45 @@ RSpec.describe User, type: :model do
       end
     end
 
+    context "#shop_fundamentals_certified?" do
+      let(:user) { create(:user, :regular_user) }
+      let(:fundamentals) { create(:training, name_en: "Makerspace Shop Fundamentals") }
+
+      it "is false with no certification, or only one in another training" do
+        expect(user.shop_fundamentals_certified?).to be(false)
+        create(:certification, user: user)
+        expect(user.shop_fundamentals_certified?).to be(false)
+      end
+
+      it "is true for an active certification from a session of a training named Shop Fundamentals, in any case" do
+        fundamentals.update!(name_en: "SHOP FUNDAMENTALS")
+        create(:certification, user: user, training: fundamentals)
+        expect(user.shop_fundamentals_certified?).to be(true)
+      end
+
+      it "is true for a certification earned through a Shop Fundamentals proficient project" do
+        cert = create(:certification, user: user, training_session: nil)
+        create(:proficient_project_session, certification: cert, user: user,
+                                            proficient_project: create(:proficient_project, training: fundamentals))
+        expect(user.shop_fundamentals_certified?).to be(true)
+      end
+
+      it "is false once that certification is deactivated" do
+        cert = create(:certification, user: user, training: fundamentals)
+        cert.deactivate(create(:user, :staff))
+        expect(user.shop_fundamentals_certified?).to be(false)
+      end
+    end
+
+    context "#signed_walk_in_safety_sheet?" do
+      it "is true once the user signed a walk-in safety sheet in any space" do
+        user = create(:user, :regular_user)
+        expect(user.signed_walk_in_safety_sheet?).to be(false)
+        create(:walk_in_safety_sheet, :is_adult, user: user)
+        expect(user.signed_walk_in_safety_sheet?).to be(true)
+      end
+    end
+
     context "#return_program_status" do
       it "should return false for all programs for a regular user" do
         user = create(:user, :regular_user)

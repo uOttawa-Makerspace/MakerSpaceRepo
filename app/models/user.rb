@@ -1284,15 +1284,15 @@ class User < ApplicationRecord
     certifications.map(&:get_name_en)
   end
 
-  # Trainings with no active certification, whether it was earned in a training
-  # session or through a proficient project. One query; a certification with
-  # neither (legacy/orphaned rows) simply holds no training.
+  # Trainings with no active certification (see held_training_ids).
   def remaining_trainings
-    held = certifications
-           .left_joins(:training_session, proficient_project_session: :proficient_project)
-           .pluck("training_sessions.training_id", "proficient_projects.training_id")
-           .flatten.compact
-    Training.all.where.not(id: held)
+    Training.all.where.not(id: held_training_ids)
+  end
+
+  # Holds an active certification in a training whose English name contains "Shop Fundamentals"
+  # (any case), earned in a training session or through a proficient project.
+  def shop_fundamentals_certified?
+    Training.where(id: held_training_ids).where("name_en ILIKE ?", "%shop fundamentals%").exists?
   end
 
   # The training requirements are all met by the given held [training_id, level] pairs; a page
@@ -1360,6 +1360,11 @@ class User < ApplicationRecord
 
   def has_active_membership?
     active_membership.present? && active_membership.active?
+  end
+
+  # Has signed the walk-in safety sheet of at least one space.
+  def signed_walk_in_safety_sheet?
+    walk_in_safety_sheets.exists?
   end
 
   # ============================================
@@ -1513,6 +1518,16 @@ class User < ApplicationRecord
 
     apply_bumped_row(written, { deactivated_at: value })
     true
+  end
+
+  # The ids of the trainings the user holds an active certification in, whether it was earned in
+  # a training session or through a proficient project. One query; a certification with neither
+  # (legacy/orphaned rows) simply holds no training.
+  def held_training_ids
+    certifications
+      .left_joins(:training_session, proficient_project_session: :proficient_project)
+      .pluck("training_sessions.training_id", "proficient_projects.training_id")
+      .flatten.compact
   end
 
   def raise_missing_row!
