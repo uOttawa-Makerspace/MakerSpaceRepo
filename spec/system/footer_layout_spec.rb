@@ -31,6 +31,30 @@ RSpec.describe "Footer layout", type: :system, skip_bullet: true do
     JS
   end
 
+  def desktop_link_layout
+    page.evaluate_script(<<~JS)
+      (function () {
+        var groups = document.querySelectorAll("footer .link-separator");
+        var first = groups[0].getBoundingClientRect();
+        var second = groups[1].getBoundingClientRect();
+        var links = groups[0].closest(".col").getBoundingClientRect();
+        var newsletter = document.querySelector("footer a.btn").closest(".col").getBoundingClientRect();
+        return {
+          groups_share_a_line: Math.abs(first.top - second.top) < 1,
+          second_group_right_of_first: second.left >= first.right,
+          links_below_newsletter: links.top >= newsletter.bottom
+        };
+      })()
+    JS
+  end
+
+  it "puts the links on their own line with both groups side by side at 1280px" do
+    open_footer(1280, "en")
+    expect(desktop_link_layout).to eq(
+      "groups_share_a_line" => true, "second_group_right_of_first" => true, "links_below_newsletter" => true
+    )
+  end
+
   [[390, "en"], [390, "fr"], [576, "en"], [576, "fr"]].each do |width, locale|
     it "keeps every footer link inside the footer at #{width}px in #{locale}" do
       open_footer(width, locale)
