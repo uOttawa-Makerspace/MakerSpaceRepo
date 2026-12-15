@@ -17,8 +17,9 @@ class StaffDashboardController < StaffAreaController
     respond_to do |format|
       format.html do
         @signed_in_users = @space.with_signed_in_row_data(
-          User.where(id: LabSession.active.where(space: @space).select(:user_id))
+          User.includes(:rfid).where(id: LabSession.active.where(space: @space).select(:user_id))
         )
+        @unlinked_cards = @space.unlinked_cards_for(@signed_in_users)
         @signed_out_users = @space.recently_signed_out_users_with_history
         load_table_context
       end
@@ -277,7 +278,11 @@ class StaffDashboardController < StaffAreaController
       @users = User.text_search(@query).order(:updated_at)
     end
     respond_to do |format|
-      format.html { @users = @users.includes(:lab_sessions) if @query.present? }
+      format.html do
+        @users = @users.includes(:rfid)
+        @users = @users.includes(:lab_sessions) if @query.present?
+        @unlinked_cards = @space.unlinked_cards_for(@users)
+      end
       format.json { render json: @users.as_json(only: SEARCH_JSON_FIELDS) }
     end
   end

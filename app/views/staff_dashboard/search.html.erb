@@ -20,7 +20,14 @@
       </thead>
       <% @users.each do |user| %>
         <tr class="sign-in-or-out" id="<%= return_no_waiver_id(user) %>">
-          <td class="sign-in-cell"><%= link_to(tag.drop_username(user.name), user_url(user.username)) %></td>
+          <td class="sign-in-cell">
+            <%= link_to(tag.drop_username(user.name), user_url(user.username)) %>
+            <% unless user.rfid %>
+              <div class="mt-1">
+                <%= render UnlinkedCardMenuComponent.new(user: user, cards: @unlinked_cards, menu_id: "unlinked_card_menu_#{user.id}", small: true) %>
+              </div>
+            <% end %>
+          </td>
           <td class="email-cell"><%= user.email %></td>
           <% lab_sessions = user.lab_sessions.present? %>
           <% signed_in = lab_sessions ? user.lab_sessions.max_by(&:sign_out_time).sign_out_time > Time.zone.now : false %>

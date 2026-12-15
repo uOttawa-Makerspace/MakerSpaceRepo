@@ -252,8 +252,11 @@ div.ts-control span.item {
   display: unset;
 }
 
+// The pointer that joins a header navbar dropdown to the expanded bar (from 1200px). Only the
+// header navbars: a dropdown on the page opens just under its button, and a pointer drawn 1rem
+// above its menu would cover the button's label.
 $dropdown-connection-size: 1rem;
-.dropdown-menu:before {
+.navbar .dropdown-menu:before {
   @extend .d-none;
   @extend .d-xl-block;
   content: "";

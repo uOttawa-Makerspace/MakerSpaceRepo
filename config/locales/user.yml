@@ -1,5 +1,11 @@
 en:
   users:
+    unlinked_card_menu:
+      not_set: RFID card not set
+      recent_cards: Recent non-registered cards
+      tapped_at: "Tapped at %{space} %{time} ago"
+      unknown_space: unknown
+      none: No recent unlinked cards
     show:
       more_info: More information
       joined_on: Joined on
@@ -12,9 +18,7 @@ en:
       edit_profile: Edit profile
       add_flag: Add flag
       rfid_card_set: RFID card set
-      rfid_card_not_set: RFID card not set
       unregister_rfid_card: Unregister RFID card
-      unregistered_cards: Recent non-registered cards
 
       repositories: REPOSITORIES
       makes: MAKES
@@ -62,6 +66,12 @@ en:
 
 fr:
   users:
+    unlinked_card_menu:
+      not_set: Carte RFID non configurée
+      recent_cards: Cartes récentes non enregistrées
+      tapped_at: "Passée à %{space} il y a %{time}"
+      unknown_space: lieu inconnu
+      none: Aucune carte récente non associée
     show:
       more_info: Plus d'information
       joined_on: Inscrit le
@@ -74,9 +84,7 @@ fr:
       edit_profile: Modifier le profil
       add_flag: Ajouter un drapeau
       rfid_card_set: Carte RFID configurée
-      rfid_card_not_set: Carte RFID non configurée
       unregister_rfid_card: Désenregistrer une carte
-      unregistered_cards: Cartes récentes non enregistrées
 
       repositories: PROJETS
       makes: CRÉATIONS

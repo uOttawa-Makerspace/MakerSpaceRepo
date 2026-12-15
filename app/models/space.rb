@@ -127,6 +127,15 @@ class Space < ApplicationRecord
   end
   private :preload_row_data
 
+  # The unlinked cards offered to the rows of these users who have no card
+  # (Rfid.recent_unset_with_space, the cards seen in this space first); none, and no query, when
+  # every user has a card. Reads each user's card, so preload :rfid.
+  def unlinked_cards_for(users)
+    return [] if users.all?(&:rfid)
+
+    Rfid.recent_unset_with_space(first_space: self)
+  end
+
   # Loads what the signed-out dashboard rows read: each user's visits.
   def with_visit_history(users)
     preload_row_data(users, [:lab_sessions])
