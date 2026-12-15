@@ -1128,4 +1128,28 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       expect(response.body).to include(I18n.t("home.shortcuts.no_recently_opened"))
     end
   end
+
+  describe "account and newsletter cards on the homepage", mutant_expression: "StaticPagesController#home" do
+    def home_card_headings
+      Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }
+    end
+
+    it "shows a guest the newsletter card with its sign-up link" do
+      get root_path
+      card = Nokogiri::HTML(response.body).at_css("#home-big-newsletter")
+      expect(card.at_css("h2").text.squish).to eq(I18n.t("home.newsletter.header"))
+      expect(card.at_css("a.btn")["href"]).to eq(I18n.t("home.newsletter.url"))
+    end
+
+    it "shows a signed-in member their usual cards and the newsletter card" do
+      sign_in_as(:regular)
+      get root_path
+      expect(home_card_headings).to match(["Shortcuts", "General Resources", "My Repositories", "Recently Opened",
+                                           a_string_starting_with("Welcome to MakerRepo"), "Explore", "Makerstore",
+                                           "Badges", "Skills",
+                                           "Want to know when our next big event is happening?",
+                                           "Workshops this week"])
+      expect(response.body).to include('id="home-big-newsletter"', 'id="home-userinfo"')
+    end
+  end
 end
