@@ -92,7 +92,7 @@ const bindSubmitChecks = oncePerElement((form) =>
 const showSavedLinks = oncePerElement((savedLinks) => {
   const list = document.getElementsByClassName("main_ul")[0];
   if (list.children.length > 0) return;
-  let urls = savedLinks.value.split(/[\|,]/);
+  let urls = savedLinks.value.split(/[|,]/);
   console.log(urls);
   if (urls[0] != "") {
     for (let i = 1; i < urls.length; i++) {
