@@ -46,14 +46,23 @@ module JourneyHelpers
   end
 
   # The application's JS entry is a deferred module script, so a click made
-  # right after the page appears can beat it. The entry sets this flag as its
-  # last statement, once its Stimulus controllers are registered. The flag
-  # describes the current document only, so it is no wait across a navigation.
-  # Confirm prompts do not use it: a confirming button is rendered disabled and
-  # accept_confirm_click (spec/support/confirm_click_helpers.rb) finds only
-  # enabled buttons.
+  # right after the page appears can beat it. The entry sets appJsReady as its
+  # last statement, once the controllers it bundles are registered. The calendar
+  # and data table controllers are downloaded on demand
+  # (app/javascript/src/on_demand_controllers.js): the controllers the served
+  # page names start downloading before the flag is set, and <html> carries
+  # data-controllers-loading until they are registered, so this waits for both.
+  # The flag describes the current document only, so it is no wait across a
+  # navigation. Confirm prompts do not use it: a confirming button is rendered
+  # disabled and accept_confirm_click (spec/support/confirm_click_helpers.rb)
+  # finds only enabled buttons.
   def wait_for_app_js
-    wait_until("application JS not ready") { page.evaluate_script("document.documentElement.dataset.appJsReady === 'true'") }
+    wait_until("application JS not ready") do
+      page.evaluate_script(<<~JS)
+        document.documentElement.dataset.appJsReady === 'true' &&
+          !document.documentElement.hasAttribute('data-controllers-loading')
+      JS
+    end
   end
 
   # Wait until a Bootstrap modal has FINISHED opening, not just got `.show`.
