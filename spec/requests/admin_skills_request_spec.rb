@@ -259,12 +259,30 @@ RSpec.describe "Admin skill types", type: :request, mutant_expression: "Admin::S
         expect(flash[:notice]).to eq("Skill Deleted successfully")
       end
 
-      it "keeps the trainings of a deleted skill type, without a skill" do
+      it "refuses to delete a skill type that trainings use, and says why" do
         training = create(:training, skill:)
 
-        perform
+        expect { perform }.not_to change(Skill, :count)
 
-        expect(training.reload.skill_id).to be_nil
+        expect(training.reload.skill_id).to eq(skill.id)
+        expect(response).to redirect_to(admin_skills_path)
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq(
+          "The skill type was not deleted. This skill type can't be deleted while trainings use it. " \
+          "Move them to another skill type first."
+        )
+      end
+
+      it "says why in French" do
+        create(:training, skill:)
+
+        delete admin_skill_path(skill, fr)
+
+        expect(Skill.where(id: skill.id)).to exist
+        expect(flash[:alert]).to eq(
+          "Le type de compétence n'a pas été supprimé. Ce type de compétence ne peut pas être supprimé tant que " \
+          "des formations l'utilisent. Déplacez-les d'abord vers un autre type de compétence."
+        )
       end
 
       it "says so in French" do

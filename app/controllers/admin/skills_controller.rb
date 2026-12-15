@@ -35,7 +35,7 @@ class Admin::SkillsController < AdminAreaController
     if @skill.destroy
       flash[:notice] = t("admin_area.skills.flash.deleted")
     else
-      flash[:alert] = t("admin_area.skills.flash.not_deleted")
+      flash[:alert] = validation_message(@skill, "admin_area.skills.flash.not_deleted")
     end
     redirect_to admin_skills_path
   end

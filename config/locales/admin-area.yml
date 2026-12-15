@@ -330,7 +330,7 @@ en:
         created: "Skill added successfully!"
         renamed: "Skill renamed successfully"
         deleted: "Skill Deleted successfully"
-        not_deleted: "An error occured while deleting the skill."
+        not_deleted: "The skill type was not deleted."
     uni_programs:
       download: "Download University Programs"
       upload_intro: "Upload CSV file to update programs. Programs missing from the file are marked inactive and no longer offered on the sign-up and profile forms"
@@ -676,7 +676,7 @@ fr:
         created: "Le type de compétence a été ajouté!"
         renamed: "Le type de compétence a été renommé"
         deleted: "Le type de compétence a été supprimé"
-        not_deleted: "Une erreur s'est produite lors de la suppression du type de compétence."
+        not_deleted: "Le type de compétence n'a pas été supprimé."
     uni_programs:
       download: "Télécharger les programmes universitaires"
       upload_intro: "Téléversez un fichier CSV pour mettre à jour les programmes. Les programmes absents du fichier sont marqués inactifs et ne sont plus offerts dans les formulaires d'inscription et de profil"

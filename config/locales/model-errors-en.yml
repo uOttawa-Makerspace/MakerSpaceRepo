@@ -117,6 +117,11 @@ en:
             base:
               restrict_dependent_destroy:
                 has_many: "This training has sessions or projects and cannot be deleted."
+        skill:
+          attributes:
+            base:
+              restrict_dependent_destroy:
+                has_many: "This skill type can't be deleted while trainings use it. Move them to another skill type first."
         printer_type:
           attributes:
             base:
