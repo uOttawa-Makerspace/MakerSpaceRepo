@@ -1,5 +1,4 @@
 import DataTable from "datatables.net-bs5";
-import "datatables.net-bs5/css/dataTables.bootstrap5.min.css";
 import { onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";
 

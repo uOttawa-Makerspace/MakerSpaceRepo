@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import RubyPlugin from "vite-plugin-ruby";
+import { iconFontDisplay } from "./config/vite/icon_font_display.mjs";
 
 export default defineConfig({
   build: {
@@ -7,6 +8,7 @@ export default defineConfig({
   },
   plugins: [RubyPlugin()],
   css: {
+    postcss: { plugins: [iconFontDisplay] },
     preprocessorOptions: {
       scss: {
         quietDeps: true,

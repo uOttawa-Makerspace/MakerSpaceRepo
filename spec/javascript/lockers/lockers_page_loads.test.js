@@ -14,7 +14,11 @@ vi.mock("tom-select", () => ({
     disable() {}
   },
 }));
-vi.mock("datatables.net-bs5", () => ({ default: class {} }));
+vi.mock("datatables.net-bs5", () => ({
+  default: class {
+    static ext = {};
+  },
+}));
 vi.mock("datatables.net-select-bs5", () => ({}));
 vi.mock("bootstrap", () => ({ Tooltip: class {} }));
 vi.mock("../../../app/javascript/src/csrf", () => ({

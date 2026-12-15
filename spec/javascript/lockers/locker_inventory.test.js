@@ -28,6 +28,7 @@ vi.mock("datatables.net-bs5", () => {
     static isDataTable(el) {
       return tables.some((t) => t.el === el);
     }
+    static ext = {};
     static render = { select: () => "select-renderer" };
     constructor(el, options) {
       this.el = el;

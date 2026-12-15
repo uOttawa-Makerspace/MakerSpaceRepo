@@ -1,5 +1,3 @@
-import "datatables.net-bs5/css/dataTables.bootstrap5.min.css";
-
 document.addEventListener("turbo:load", () => {
   // For user facing locker request form
   let requestedAsSelect = document.getElementById("locker_rental_requested_as");

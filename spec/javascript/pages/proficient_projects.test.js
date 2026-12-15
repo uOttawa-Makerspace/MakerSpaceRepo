@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("datatables.net-bs5", () => ({ default: class {} }));
+vi.mock("datatables.net-bs5", () => ({
+  default: class {
+    static ext = {};
+  },
+}));
 
 const $ = (id) => document.getElementById(id);
 
