@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe DesignDay::Sheet, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
+
+  let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+  let(:source) { instance_double(DesignDay::SheetSource) }
+  let(:tabs) { { "DD1" => [["Category"]], "Other DD1" => [["Role"]] } }
+
+  def sheet(key = "SHEET1") = described_class.new(key, cache: cache, source: source)
+
+  before { freeze_time }
+
+  it "asks Google once for every read in a minute, then once more" do
+    allow(source).to receive(:tabs).and_return(tabs)
+    copies = Array.new(5) { sheet.copy }
+    expect(copies.uniq).to eq([{ "fetched_at" => Time.current.iso8601, "tabs" => tabs }])
+    expect(source).to have_received(:tabs).with("SHEET1", described_class::TABS).once
+    travel 61.seconds
+    sheet.copy
+    expect(source).to have_received(:tabs).twice
+  end
+
+  it "keeps serving the last copy, and reports the error, when Google cannot be read" do
+    allow(source).to receive(:tabs).and_return(tabs)
+    first = sheet.copy
+    travel 61.seconds
+    allow(source).to receive(:tabs).and_raise(DesignDay::SheetSource::Error, "Sheets answered 500")
+    expect(Rails.error).to receive(:report)
+      .with(an_instance_of(DesignDay::SheetSource::Error), hash_including(handled: true))
+    expect(sheet.copy).to eq(first)
+    # Google is not asked again until the claim on the refresh runs out.
+    travel 5.seconds
+    expect(sheet.copy).to eq(first)
+    expect(source).to have_received(:tabs).twice
+  end
+
+  it "serves the copy it has while another request is asking Google" do
+    allow(source).to receive(:tabs).and_return(tabs)
+    first = sheet.copy
+    travel 61.seconds
+    cache.write(["design_day_sheet", "SHEET1", "refresh"], true, expires_in: 20.seconds)
+    expect(sheet.copy).to eq(first)
+    expect(source).to have_received(:tabs).once
+  end
+
+  it "has no copy when Google cannot be read and none was kept" do
+    allow(source).to receive(:tabs).and_raise(DesignDay::SheetSource::Error, "Sheets could not be read")
+    allow(Rails.error).to receive(:report)
+    expect(sheet.copy).to be_nil
+  end
+
+  it "keeps a separate copy for another sheet" do
+    allow(source).to receive(:tabs).and_return(tabs)
+    sheet("SHEET1").copy
+    sheet("SHEET2").copy
+    expect(source).to have_received(:tabs).with("SHEET2", described_class::TABS).once
+  end
+
+  it "is configured only by a sheet id, not a link or a blank" do
+    expect(sheet("1AbC-d_9")).to be_configured
+    expect(sheet("")).not_to be_configured
+    expect(sheet("https://docs.google.com/spreadsheets/d/x/edit")).not_to be_configured
+  end
+
+  it "is the sheet of the current design day, and none without one" do
+    DesignDay.unscoped.delete_all
+    expect(described_class.current).not_to be_configured
+    create(:design_day, sheet_key: "SHEETNOW")
+    expect(described_class.current.sheet_key).to eq("SHEETNOW")
+  ensure
+    DesignDay.unscoped.find_each(&:destroy)
+  end
+end

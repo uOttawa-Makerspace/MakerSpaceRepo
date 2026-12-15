@@ -184,6 +184,7 @@
 "announcements#update": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "api/v1/base#route_not_found": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "api/v1/contact_infos#index": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
+"api/v1/design_day_sheets#show": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "api/v1/design_days#show": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "api/v1/my_spaces#show": { guest: unauthorized, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
 "api/v1/my_spaces#update": { guest: unauthorized, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
