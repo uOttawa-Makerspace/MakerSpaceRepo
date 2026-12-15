@@ -65,6 +65,32 @@ RSpec.describe "Help pages grid layout", type: :system, skip_bullet: true do
 
     def font_px(selector) = style_of(selector, "fontSize").to_f
 
+    it "offers the other getting started pages on a phone, with tappable links" do
+      at_width(390)
+      visit getting_started_sua_path
+      expect(page).to have_link(href: getting_started_cr_path)
+      expect(page).to have_link(href: getting_started_sua_path)
+      expect(rect_of(".help-side-panel a[href='#{getting_started_cr_path}']")["height"]).to be >= 44
+    end
+
+    it "offers every licence page on a phone" do
+      at_width(390)
+      visit licenses_ancnd_path
+      %i[cca ccasa ccand ccanc ancsa ancnd].each do |key|
+        expect(page).to have_link(href: send("licenses_#{key}_path"))
+      end
+    end
+
+    it "insets the text from the screen edge on a phone" do
+      at_width(390)
+      visit licenses_cca_path
+      expect(page).to have_css("main.help-grid > section#help")
+      content = rect_of("main.help-grid > section#help .title")
+      viewport = page.evaluate_script("document.documentElement.clientWidth")
+      expect(content["left"]).to be >= 12
+      expect(content["right"]).to be <= viewport - 12
+    end
+
     it "keeps the side panel on the right of the content on a 1280px desktop, with readable links and note" do
       at_width(1280)
       visit getting_started_sua_path
