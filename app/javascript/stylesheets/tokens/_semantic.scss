@@ -53,11 +53,15 @@
   // the black footer.
   --mr-color-text-inverse: var(--mr-white);
 
-  // Status colours. The -text and -surface variants (tint behind the text) and info and
-  // warning are Bootstrap's own alert colours; nothing reads them until a component does.
+  // Status colours. danger and success are fills (white text on them) and marks;
+  // danger-text and success-text are the same colours as text (7.44:1 and 6.45:1 on
+  // white), and -surface is the tint behind such text. info and warning are
+  // Bootstrap's own alert colours; nothing reads them until a component does.
   --mr-color-danger: var(--mr-red-503);
+  --mr-color-danger-text: var(--mr-red-638);
   --mr-color-danger-surface: var(--mr-red-113);
   --mr-color-success: var(--mr-green-503);
+  --mr-color-success-text: var(--mr-green-600);
   --mr-color-success-surface: var(--mr-green-102);
   --mr-color-info: var(--mr-cyan-248);
   --mr-color-info-text: var(--mr-cyan-687);
