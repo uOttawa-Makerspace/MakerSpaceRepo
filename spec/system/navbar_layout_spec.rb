@@ -126,9 +126,41 @@ RSpec.describe "Main navbar layout", type: :system, skip_bullet: true do
       page.execute_script("document.querySelector('nav.navbar').style.letterSpacing = '0.1em'")
       expect(collapsed_bar_lines).to include("oneLine" => true, "height" => settled_height)
       expect(page).to have_css("#navbar-toggle-button", visible: :visible)
-      label = I18n.t("navbar.sign_in", locale:)
-      expect(page).to have_css(".navbar-sign-in a.nav-link", text: /#{Regexp.escape(label)}/i, visible: :visible)
+      expect(page).to have_css(".navbar-sign-in a.nav-link", text: /#{Regexp.escape(sign_in_label(width, locale))}/i,
+                                                            visible: :visible)
     end
+  end
+
+  # Below 400px the bar shows the short sign-in label (Register is in the sign-in dialog); from
+  # 400px the full one. Only one is displayed, so the link has a single name.
+  [360, 390, 1199].each do |width|
+    %w[en fr].each do |locale|
+      it "shows the #{width < 400 ? 'short' : 'full'} sign-in label uncut at #{width}px in #{locale}" do
+        visit root_path
+        page.driver.browser.manage.add_cookie(name: "theme", value: "light")
+        open_at(width, locale:)
+        expect(collapsed_bar_lines).to include("oneLine" => true)
+        expect(page).to have_css(".navbar-sign-in a.nav-link", visible: :visible)
+        link = page.evaluate_script(<<~JS)
+          (function () {
+            var a = document.querySelector(".navbar-sign-in a.nav-link");
+            return { text: a.innerText.trim(), cut: a.scrollWidth > a.clientWidth };
+          })()
+        JS
+        expect(link).to eq("text" => sign_in_label(width, locale).upcase, "cut" => false)
+      end
+    end
+  end
+
+  it "opens the sign-in dialog, which links to Register, from the short label" do
+    visit root_path
+    open_at(360, locale: "en")
+    find(".navbar-sign-in a.nav-link", text: /\ASign In\z/i).click
+    within("#loginModal") { expect(page).to have_link("Register", href: new_user_path) }
+  end
+
+  def sign_in_label(width, locale)
+    I18n.t(width < 400 ? "sessions.login.sign_in" : "navbar.sign_in", locale:)
   end
 
   def collapsed_bar_lines

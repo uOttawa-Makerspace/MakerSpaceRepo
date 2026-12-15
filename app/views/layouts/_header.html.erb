@@ -4,11 +4,15 @@
             <a class="navbar-brand text-nowrap me-2 me-xxxl-3" href="/"><strong>Maker</strong>Repo</a>
             
             <% unless signed_in? %>
-                <%# Sign in button on mobile navbar line. Its slot takes the space left beside the brand, and the
-                    label is cut short with an ellipsis if it does not fit, so the toggler never wraps to a second
-                    line (not even in the wider fallback font shown before Roboto loads). %>
+                <%# Sign in button on mobile navbar line. Its slot takes the space left beside the brand, so the toggler
+                    never wraps to a second line (not even in the wider fallback font shown before Roboto loads). Below
+                    400px the short label replaces the full one (only one is displayed, so screen readers get one name);
+                    Register stays in the sign-in dialog. The ellipsis is a last resort for a very wide font. %>
                 <div class="navbar-sign-in d-flex d-xl-none justify-content-end me-2">
-                    <a class="nav-link text-truncate text-white fw-bold" data-bs-toggle="modal" data-bs-target="#loginModal" href=""><%= t('navbar.sign_in') %></a>
+                    <a class="nav-link text-truncate text-white fw-bold" data-bs-toggle="modal" data-bs-target="#loginModal" href="">
+                        <span class="navbar-sign-in-full"><%= t('navbar.sign_in') %></span>
+                        <span class="navbar-sign-in-short"><%= t('sessions.login.sign_in') %></span>
+                    </a>
                 </div>
             <% end %>
 
