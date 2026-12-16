@@ -59,10 +59,25 @@ class KeyCertification < ApplicationRecord
     name && public_send(name)
   end
 
+  # Replaces the file in a slot. The record is validated before anything is stored, so a refused upload leaves
+  # the stored file in place; the replaced blob is purged only after the new one is saved.
+  # Returns false (with the reason in errors) when the upload is refused.
   def attach_pdf_file(file_number, uploaded_file)
     attachment = pdf_file_at(file_number)
-    attachment.attach(uploaded_file)
+    replaced = attachment.blob if attachment.attached?
+    return false unless attachment.attach(uploaded_file)
+
     attachment.blob.update(filename: generate_filename(file_number))
+    replaced&.purge_later
+    true
+  end
+
+  # Replaces the file of every slot that has an upload in the given params (keyed pdf_file_1 .. pdf_file_10).
+  # Stops at the first refused upload and returns false; slots replaced before it stay replaced.
+  def attach_pdf_uploads(uploads)
+    PDF_FILE_ATTACHMENTS.all? do |number, param|
+      uploads[param].blank? || attach_pdf_file(number, uploads[param])
+    end
   end
 
   def get_key_certs_attached

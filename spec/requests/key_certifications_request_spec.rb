@@ -85,6 +85,45 @@ RSpec.describe "Key certifications", type: :request,
       expect(key_cert.reload.pdf_file_1.blob.id).not_to eq(first)
     end
 
+    it "purges the replaced blob once the new file is saved" do
+      log_in!(owner)
+      patch key_certification_path(key_cert), params: { pdf_file_1: pdf }
+      first = key_cert.reload.pdf_file_1.blob
+      patch key_certification_path(key_cert), params: { pdf_file_1: fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile2.pdf"), "application/pdf") }
+      perform_enqueued_jobs
+      expect(ActiveStorage::Blob.exists?(first.id)).to be(false)
+      expect(key_cert.reload.pdf_file_1.blob.filename.to_s).to eq("#{owner.name.parameterize}-WHMIS.pdf")
+    end
+
+    context "when the new upload is refused" do
+      let(:not_a_pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png") }
+
+      before do
+        log_in!(owner)
+        patch key_certification_path(key_cert), params: { pdf_file_1: pdf }
+        @stored = key_cert.reload.pdf_file_1.blob
+      end
+
+      it "keeps the stored file and tells the user (html)" do
+        patch key_certification_path(key_cert), params: { pdf_file_1: not_a_pdf }, headers: { "HTTP_REFERER" => "http://www.example.com/x" }
+        perform_enqueued_jobs
+        expect(response).to redirect_to("/x")
+        expect(flash[:alert]).to include("must be a PDF file")
+        expect(flash[:notice]).to be_nil
+        expect(key_cert.reload.pdf_file_1.blob.id).to eq(@stored.id)
+        expect(ActiveStorage::Blob.exists?(@stored.id)).to be(true)
+        expect(@stored.service.exist?(@stored.key)).to be(true)
+      end
+
+      it "keeps the stored file and answers 422 (json)" do
+        patch key_certification_path(key_cert, format: :json), params: { pdf_file_1: not_a_pdf }
+        perform_enqueued_jobs
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(JSON.parse(response.body)["message"]).to include("must be a PDF file")
+        expect(key_cert.reload.pdf_file_1.blob.id).to eq(@stored.id)
+      end
+    end
+
     it "does nothing, silently, for another staff member or an admin (still 200/redirect)" do
       [create(:user, :staff), create(:user, :admin)].each do |other|
         log_in!(other)

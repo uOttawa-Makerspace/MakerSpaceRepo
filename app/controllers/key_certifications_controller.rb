@@ -13,19 +13,20 @@ class KeyCertificationsController < SessionsController
   end
 
   def update
-    if @user.eql?(@key_certification.user)
-      KeyCertification::PDF_FILE_ATTACHMENTS.each do |number, param|
-        next unless params[param]
-
-        @key_certification.pdf_file_at(number).purge
-        @key_certification.attach_pdf_file(number, params[param])
-      end
-    end
+    saved = !@user.eql?(@key_certification.user) || @key_certification.attach_pdf_uploads(params)
 
     respond_to do |format|
-      format.html { redirect_back_or_to @user }
+      format.html do
+        flash[:alert] = @key_certification.errors.full_messages.to_sentence unless saved
+        redirect_back_or_to @user
+      end
       format.json do
-        render json: { message: "Successfully updated key certifications" }
+        if saved
+          render json: { message: "Successfully updated key certifications" }
+        else
+          render json: { message: @key_certification.errors.full_messages.to_sentence },
+                 status: :unprocessable_content
+        end
       end
     end
   end
