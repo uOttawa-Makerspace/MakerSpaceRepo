@@ -33,5 +33,5 @@ class StoreCollection < Data.define(:title, :url, :image_url)
     image = node["image"]
     FeedItems.web_url(image["url"]) if image.is_a?(Hash)
   end
-  private_class_method :text?, :image_url_of
+  private_class_method :from_node, :text?, :image_url_of
 end

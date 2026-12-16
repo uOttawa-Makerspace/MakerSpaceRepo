@@ -33,4 +33,5 @@ module FeedItems
     Rails.error.report(Problem.new(message), handled: true, severity: :warning,
                                              context: { feed: feed, left_out: counts })
   end
+  private_class_method :report_left_out
 end

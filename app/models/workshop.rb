@@ -27,4 +27,5 @@ class Workshop < Data.define(:name, :starts_at, :link, :picture)
     new(name: event["name"], starts_at: Time.zone.at(start_ms.to_i / 1000),
         link: event["link"], picture: event["picture"])
   end
+  private_class_method :from_event
 end
