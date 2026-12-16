@@ -119,7 +119,7 @@ RSpec.describe "exams:check_expired_exams" do
     expired_exam(correct_count: 0).update!(user: create(:user, :regular_user))
     run_task
     ActionMailer::Base.deliveries.clear
-    expect { run_task }.not_to change { [Certification.count, Exam.count, Exam.pluck(:status, :score).sort_by(&:to_s)] }
+    expect { run_task }.not_to(change { [Certification.count, Exam.count, Exam.pluck(:id, :status, :score).sort] })
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 

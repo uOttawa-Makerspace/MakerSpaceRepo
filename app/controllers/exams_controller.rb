@@ -58,44 +58,13 @@ class ExamsController < SessionsController
   end
 
   def finish_exam
-    exam = @exam
-    user = exam.user
-    graded = false
-    empty = false
-    score = nil
-    status = nil
-    # Two concurrent submits both pass only_open_exam: lock the row and check
-    # again inside the lock so only one of them grades (retake, certification).
-    exam.with_lock do
-      next unless exam.open_for_answers?
-      # An exam without questions cannot be graded (a "failed" grade would issue a retake)
-      if exam.exam_questions.none?
-        empty = true
-        next
-      end
-      graded = true
-      score = exam.calculate_score
-      training_session = exam.training_session
-      if score < Exam::SCORE_TO_PASS
-        status = Exam::STATUS[:failed]
-        if user.exams.where(training_session_id: training_session.id).count < 2
-          create_exam_and_exam_questions(user, training_session)
-        end
-      else
-        status = Exam::STATUS[:passed]
-        Certification.certify_user(training_session.id, user.id, training_session.level)
-      end
-      exam.update(status: status, score: score)
-    end
-    if empty
-      flash[:alert] = I18n.t("exams.flash.no_exam_questions")
-      return redirect_to exams_path
-    end
-    return reject_unopen_exam unless graded
+    result = @exam.grade!
+    return reject_unopen_exam if result == :not_open
+    return redirect_to exams_path, alert: I18n.t("exams.flash.no_exam_questions") if result == :empty
 
-    MsrMailer.finishing_exam(user, exam).deliver_now
-    # MsrMailer.exam_results_staff(user, exam).deliver_now
-    flash[:notice] = I18n.t("exams.flash.score.#{status}", score: score)
+    # Only the student is mailed here; exams:check_expired_exams also mails the session's staff member.
+    MsrMailer.finishing_exam(@exam.user, @exam).deliver_now
+    flash[:notice] = I18n.t("exams.flash.score.#{result}", score: @exam.score)
     redirect_to exams_path
   end
 
@@ -107,7 +76,7 @@ class ExamsController < SessionsController
   def create_exams(users, training_session)
     counts = nil
     Exam.transaction do
-      counts = users.map { |user| create_exam_and_exam_questions(user, training_session) }
+      counts = users.map { |user| Exam.issue!(user, training_session) }
       raise ActiveRecord::Rollback if counts.any?(&:zero?)
     end
     counts unless counts.any?(&:zero?)
@@ -115,23 +84,6 @@ class ExamsController < SessionsController
 
   def send_exams(users, training_session)
     users.each { |user| MsrMailer.send_exam(user, training_session).deliver_later }
-  end
-
-  # Returns the number of questions the new exam holds.
-  def create_exam_and_exam_questions(user, training_session)
-    new_exam =
-      user.exams.new(
-        training_session_id: training_session.id,
-        category: training_session.training.name_en,
-        expired_at: DateTime.now + 3.days
-      )
-    new_exam.save!
-    ExamQuestion.create_exam_questions(
-      new_exam.id,
-      new_exam.training.id,
-      $n_exams_question,
-      training_session.level
-    )
   end
 
   def set_exam
