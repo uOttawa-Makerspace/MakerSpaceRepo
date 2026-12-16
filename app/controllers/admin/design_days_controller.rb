@@ -31,7 +31,7 @@ class Admin::DesignDaysController < AdminAreaController
       flash[:notice] = I18n.t("admin_pages.design_days.flash.updated")
       redirect_to admin_design_day_path(day: selected_day)
     else
-      flash[:alert] = I18n.t("admin_pages.design_days.flash.not_updated")
+      flash.now[:alert] = I18n.t("admin_pages.design_days.flash.not_updated")
       render :show, status: :unprocessable_content
     end
   end
