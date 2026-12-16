@@ -71,9 +71,11 @@ table {
       display: inline-block;
     }
 
+    // A secondary action: Bootstrap's secondary grey, one value in both themes
+    // (white text on it 4.95:1).
     .visit-button {
-      background-color: var(--mr-color-accent);
-      color: var(--mr-color-ink);
+      background-color: $secondary;
+      color: var(--mr-color-text-on-action);
     }
     .destroy-button {
       background-color: var(--mr-color-danger);

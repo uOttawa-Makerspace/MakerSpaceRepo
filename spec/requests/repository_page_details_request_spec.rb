@@ -35,10 +35,11 @@ RSpec.describe "Repository page details", type: :request, mutant_expression: "Re
 
       get repository_path(owner.username, repo.slug)
 
-      colours = document.css("#comment-container .comment-upvote").map do |votes|
-        votes.css("button").map { |button| button["style"][/#\h+/] }
+      voted = document.css("#comment-container .comment-upvote").map do |votes|
+        votes.css("button").map { |button| button["class"].split.include?("voted") }
       end
-      expect(colours).to eq([%w[#19c1a5 #999], %w[#999 #19c1a5], %w[#999 #999]])
+      expect(voted).to eq([[true, false], [false, true], [false, false]])
+      expect(document.css("#comment-container .comment-upvote button[style]")).to be_empty
     end
 
     it "leaves a guest turned away from a private repository without it in the recently viewed list" do

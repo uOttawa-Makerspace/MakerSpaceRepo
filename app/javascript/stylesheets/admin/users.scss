@@ -46,23 +46,6 @@ section#user-show-admin {
     gap: 2rem;
   }
 
-  a.edit-user-link {
-    transition: 100ms linear;
-    display: inline-block;
-    background-color: var(--mr-color-accent-slate);
-    color: var(--mr-color-text-on-action);
-    padding: 0.25rem 0.75rem;
-    border: 2px solid var(--mr-color-accent-slate);
-    border-radius: 4px;
-    margin-bottom: 1rem;
-    align-self: flex-start;
-
-    &:hover {
-      background-color: transparent;
-      color: var(--bs-body-color);
-    }
-  }
-
   div.user-avatar {
     width: 100%;
     max-width: 250px;
@@ -156,8 +139,8 @@ section#user-show-admin {
     span.certification {
       display: inline-block;
       padding: 0.25rem 0.7rem;
-      background-color: var(--mr-color-accent-steel);
-      color: var(--mr-color-text-inverse);
+      background-color: var(--mr-color-surface-sunken);
+      color: var(--mr-color-text);
       font:
         300 0.8em "Roboto",
         sans-serif !important;

@@ -7,7 +7,7 @@
     <%= form_tag search_admin_users_path, method: :get do %>
       <%= select_tag 'filter', options_for_select(admin_user_search_filters), prompt: t('common.names.search_by'), aria: { label: t('common.names.search_by') } %>
       <%= text_field_tag 'q', nil, placeholder: t('admin_area.users.index.search_placeholder'), class: 'profile-text' %>
-      <%= submit_tag t('common.names.search'), class: 'save-button fw-bold fs-5' %>
+      <%= submit_tag t('common.names.search'), class: 'save-button btn btn-primary fw-bold fs-5' %>
     <% end %>
   </div>
   <br>

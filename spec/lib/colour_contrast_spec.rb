@@ -162,7 +162,7 @@ RSpec.describe "Theme colour contrast" do
     "inverse text on the inverse surface" => ["--mr-color-text-inverse", "--mr-color-surface-inverse", :light, 4.5],
     "white text on the success fill" => ["--mr-color-text-on-action", "--mr-color-success", :light, 4.5],
     "white text on the danger fill" => ["--mr-color-text-on-action", "--mr-color-danger", :light, 4.5],
-    "text on the sunken surface (grey active tab)" => ["--mr-color-text", "--mr-color-surface-sunken", :light, 4.5],
+    "text on the sunken surface (grey active tab, certification chip)" => ["--mr-color-text", "--mr-color-surface-sunken", :light, 4.5],
     "dark theme text on the sunken surface" => ["--mr-color-text", "--mr-color-surface-sunken", :dark, 4.5],
     "dark theme text on the raised surface" => ["--mr-color-text", "--mr-color-utility-surface-raised", :dark, 4.5],
     "text on white" => ["--mr-color-text", "#ffffff", :light, 4.5],
@@ -200,7 +200,9 @@ RSpec.describe "Theme colour contrast" do
     "muted text on the surface (help side list)" => ["--mr-color-text-muted", "--mr-color-surface", :light, 4.5],
     "dark theme muted text on the surface" => ["--mr-color-text-muted", "--mr-color-surface", :dark, 4.5],
     "action text on the surface (help links)" => ["--mr-color-action-text", "--mr-color-surface", :light, 4.5],
-    "dark theme action text on the surface" => ["--mr-color-action-text", "--mr-color-surface", :dark, 4.5]
+    "dark theme action text on the surface" => ["--mr-color-action-text", "--mr-color-surface", :dark, 4.5],
+    "action text on the tertiary background (settings menu and upload label hover)" =>
+      ["--mr-color-action-text", "#f8f9fa", :light, 4.5]
   }.each do |name, (foreground, background, theme, minimum)|
     it "token: #{name} is at least #{minimum}:1" do
       expect(ratio(token_hex(foreground, theme), token_hex(background, theme))).to be >= minimum

@@ -14,18 +14,14 @@ h1.title {
   border-bottom: 2px solid $secondary;
 }
 
+// A username takes the colour of where it sits: the link colour in a link, the
+// text colour in a cell.
 .username {
-  transition: 100ms linear;
-  color: var(--mr-color-accent-bright);
   font-weight: 500;
 
   i {
     padding-right: 5px;
     color: var(--mr-color-text-muted);
-  }
-
-  &:hover {
-    color: var(--mr-color-accent);
   }
 }
 
