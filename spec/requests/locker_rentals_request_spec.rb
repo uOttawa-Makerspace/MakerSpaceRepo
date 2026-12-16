@@ -1363,6 +1363,36 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       expect(rental.reload.decided_by).to eq(owner)
     end
 
+    it "shows the failure alert on the rendered page only, not on the next page" do
+      rental = create(:locker_rental, :active, rented_by: owner, owned_until: 1.week.ago)
+      allow_any_instance_of(LockerRental).to receive(:extend_until) do |record|
+        record.errors.add(:base, "cannot be extended")
+        false
+      end
+      log_in!(owner)
+
+      patch renew_locker_rental_path(rental)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(I18n.t("errors.lockers.renewal_failed"))
+
+      get locker_rental_path(rental)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(I18n.t("errors.lockers.renewal_failed"))
+    end
+
+    it "shows the cancellation refusal on the rendered page only, not on the next page" do
+      rental = create(:locker_rental, :active, rented_by: owner, owned_until: 1.week.from_now)
+      log_in!(owner)
+
+      patch locker_rental_path(rental), params: { locker_rental: { state: "cancelled" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(I18n.t("errors.lockers.cancel_active"))
+
+      get locker_rental_path(rental)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(I18n.t("errors.lockers.cancel_active"))
+    end
+
     describe "last term's draft when a rental enters await_payment again (one rule, after commit)",
       mutant_expression: ["LockerRentalsController#renew", "LockerRentalsController#update"] do
       let(:old_id) { "gid://shopify/DraftOrder/last-term" }

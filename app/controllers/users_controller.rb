@@ -63,7 +63,7 @@ class UsersController < SessionsController
 
     if !verify_turnstile
       @new_user.validate
-      flash[:alert] = 'Captcha error, try again.'
+      flash.now[:alert] = 'Captcha error, try again.'
       respond_to do |format|
         format.html { render :new, status: :unprocessable_content }
         format.json { render json: {errors: 'captcha failure'}, status: :unprocessable_content }

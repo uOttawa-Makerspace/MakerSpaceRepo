@@ -292,6 +292,15 @@ RSpec.describe "Questions (admin question bank)", type: :request, mutant_express
       expect(flash[:notice]).to eq("Answer added. Please update its content!")
     end
 
+    it "shows the added-answer notice on the edit page only, not on the next page" do
+      get edit_question_path(question, n_answers: 4)
+      expect(response.body).to include("Answer added. Please update its content!")
+
+      get questions_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Answer added. Please update its content!")
+    end
+
     # GET /questions/:id/edit?remove_answer=ID does not destroy anything (removal is DELETE /questions/:id/answers/:answer_id)
     it "does not destroy the answer named by remove_answer on a plain GET" do
       victim = question.answers.where(correct: false).first

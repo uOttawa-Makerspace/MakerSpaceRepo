@@ -1775,6 +1775,17 @@ RSpec.describe "GET /job_orders/new design help card", type: :request, mutant_ex
     expect(response.body).to include('name="redirect_step" id="redirect_step" value="2"')
   end
 
+  it "shows the failure alert on the page that is rendered, and not on the next page" do
+    seed_job_statuses!
+    allow_any_instance_of(JobOrder).to receive(:save).and_return(false)
+    post job_orders_path, params: { job_order: { job_type_id: "" }, redirect_step: 1 }
+    expect(response.body).to include(I18n.t("errors.job_orders.create_failed"))
+
+    get new_job_orders_path
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include(I18n.t("errors.job_orders.create_failed"))
+  end
+
   it "hides the card when there is no Design Services type" do
     JobType.find_by(name: "Ready to Make") || JobType.create!(name: "Ready to Make", description: "r")
     JobType.where(name: "Design Services").destroy_all

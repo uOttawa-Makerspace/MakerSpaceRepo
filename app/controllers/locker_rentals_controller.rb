@@ -129,7 +129,7 @@ class LockerRentalsController < SessionsController
       redirect_to @locker_rental,
                   notice: t('lockers.flash.renewal_started')
     else
-      flash[:alert] = validation_message(@locker_rental, 'errors.lockers.renewal_failed')
+      flash.now[:alert] = validation_message(@locker_rental, 'errors.lockers.renewal_failed')
       render :show, status: :unprocessable_content
     end
   end
@@ -309,7 +309,7 @@ class LockerRentalsController < SessionsController
 
   def state_refused_response
     message = state_refused_message
-    flash[:alert] = message
+    flash.now[:alert] = message
     respond_to do |format|
       format.html { render :show, status: :unprocessable_content }
       format.json { render json: { error: message }, status: :unprocessable_entity }

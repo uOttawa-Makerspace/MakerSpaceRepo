@@ -59,7 +59,7 @@ class QuestionsController < AdminAreaController
       (params[:n_answers].to_i - @question.answers.count).times do
         @question.answers.new(correct: false)
       end
-      flash[:notice] = I18n.t("questions.flash.answer_added")
+      flash.now[:notice] = I18n.t("questions.flash.answer_added")
     end
 
     @answers = @question.answers_in_form_order
