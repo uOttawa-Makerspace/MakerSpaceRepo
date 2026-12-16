@@ -30,15 +30,11 @@ class TrainingSession < ApplicationRecord
 
   default_scope -> { order(updated_at: :desc) }
 
+  # Sessions made on any day from the first to the last, each taken as a
+  # whole day in the app time zone.
   scope :between_dates_picked,
         ->(start_date, end_date) {
-
-          where(
-            "training_sessions.created_at BETWEEN ? AND ?",
-            start_date,
-            end_date
-          )
-
+          where(training_sessions: { created_at: start_date.to_date.beginning_of_day..end_date.to_date.end_of_day })
         }
 
   scope :filter_by_date_range,

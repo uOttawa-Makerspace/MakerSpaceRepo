@@ -449,6 +449,21 @@ RSpec.describe "Admin training area",
           get admin_training_sessions_path(start_date: 12.days.ago.to_date.to_s)
           expect(listed_ids).to match_array([old.id, session_record.id])
         end
+
+        it "takes the picked first and last days as whole days in the app time zone" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            at = ->(time) { create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: time) } }
+            before_first = at.call(Time.zone.local(2026, 6, 9, 21, 0))
+            first_morning = at.call(Time.zone.local(2026, 6, 10, 0, 30))
+            late_last = at.call(Time.zone.local(2026, 6, 12, 23, 30))
+            after_last = at.call(Time.zone.local(2026, 6, 13, 0, 30))
+
+            get admin_training_sessions_path(start_date: "2026-06-10", end_date: "2026-06-12")
+
+            expect(listed_ids).to match_array([first_morning.id, late_last.id])
+            expect(listed_ids).not_to include(before_first.id, after_last.id)
+          end
+        end
       end
 
       describe "PATCH update", mutant_expression: "Admin::TrainingSessionsController#update" do

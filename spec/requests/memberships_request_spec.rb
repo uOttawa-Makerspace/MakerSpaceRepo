@@ -48,6 +48,24 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       expect(response.body).to include("<table")
     end
 
+    it "shows whole-dollar prices with two decimals" do
+      create(:membership_tier, title_en: "1 Day Membership", duration: 1, internal_price: 5, external_price: 10)
+      get memberships_path
+      expect(response.body).to include("<td>$5.00</td>", "<td>$10.00</td>", "<td>$25.00</td>", "<td>$40.00</td>")
+    end
+
+    it "shows prices with cents as the amount, without an extra digit" do
+      create(:membership_tier, title_en: "1 Day Membership", duration: 1, internal_price: 12.25, external_price: 10.5)
+      get memberships_path
+      expect(response.body).to include("<td>$12.25</td>", "<td>$10.50</td>")
+    end
+
+    it "shows prices in the French currency format in French" do
+      create(:membership_tier, title_en: "1 Day Membership", duration: 1, internal_price: 12.25, external_price: 10)
+      get memberships_path(locale: "fr")
+      expect(response.body).to include("<td>12,25 $</td>", "<td>10,00 $</td>", "<td>25,00 $</td>")
+    end
+
     it "renders for a signed-in user" do
       shop_log_in!(user)
       get memberships_path
