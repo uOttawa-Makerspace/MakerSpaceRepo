@@ -46,13 +46,13 @@ RSpec.describe "Admin user search", type: :request, mutant_expression: "Admin::U
   end
 
   it "lists a deleted account" do
-    ada.update_columns(deleted: true)
+    ada.update!(deleted: true)
     search("adafind")
     expect(listed?(ada)).to be(true)
   end
 
   it "ignores accents and surrounding spaces in the term" do
-    ada.update_columns(name: "Adà Findable")
+    ada.update!(name: "Adà Findable")
     search("  ada findable ", "Name")
     expect(listed?(ada)).to be(true)
     expect(listed?(bob)).to be(false)

@@ -74,7 +74,9 @@ class BadgesController < DevelopmentProgramsController
     # Apply user filter if not admin/staff
     certifications = certifications.where(user: @user) unless @user.staff?
 
-    certifications = certifications.matching_text(search_term, "trainings.name_en", "trainings.name_fr", "users.username", "users.name")
+    certifications = certifications.matching_text(
+      search_term, "trainings.name_en", "trainings.name_fr", "users.username", "users.name"
+    )
 
     certifications.order(user_id: :asc)
   end

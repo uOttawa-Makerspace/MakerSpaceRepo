@@ -115,7 +115,8 @@ RSpec.describe Certification, type: :model do
         user = create(:user, name: "Pat Searchable")
         training = create(:training, name_en: "Lathe Basics", name_fr: "Tournage Initial")
         session = create(:training_session, training: training)
-        hit = create(:certification, :inactive, user: user, training_session: session, training: training, demotion_reason: "Misuse")
+        hit = create(:certification, :inactive, user: user, training_session: session, training: training,
+                                           demotion_reason: "Misuse")
         create(:certification, :inactive, user: create(:user, name: "Other Person"))
         create(:certification, user: user, training_session: session, training: training)
 
@@ -127,7 +128,8 @@ RSpec.describe Certification, type: :model do
       end
 
       it "ignores accents and matches wildcard characters literally" do
-        accented = create(:certification, :inactive, user: create(:user, name: "Zoé Lathe"), demotion_reason: "100% rude_ness")
+        accented = create(:certification, :inactive, user: create(:user, name: "Zoé Lathe"),
+                                                    demotion_reason: "100% rude_ness")
         create(:certification, :inactive, user: create(:user, name: "Plain Name"), demotion_reason: "Other")
         expect(Certification.filter_by_attribute("zoe lathe").to_a).to eq([accented])
         expect(Certification.filter_by_attribute("%").to_a).to eq([accented])

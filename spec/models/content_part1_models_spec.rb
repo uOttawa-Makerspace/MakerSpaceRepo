@@ -405,7 +405,8 @@ RSpec.describe "Content models (part 1 characterization)" do
     end
 
     it "search ignores accents and matches wildcard characters literally" do
-      accented = create(:project_proposal, title: "José 100% Done", client: "Acme", description: "plain", username: "u1")
+      accented = create(:project_proposal, title: "José 100% Done", client: "Acme", description: "plain",
+                                          username: "u1")
       miss = create(:project_proposal, title: "Boring Thing", client: "Zed", description: "plain", username: "nobody")
       expect(ProjectProposal.search("jose")).to include(accented)
       expect(ProjectProposal.search("jose")).not_to include(miss)
@@ -414,7 +415,8 @@ RSpec.describe "Content models (part 1 characterization)" do
     end
 
     it "search ranks a title match before a client match before a description match" do
-      by_description = create(:project_proposal, title: "Alpha", client: "Beta", description: "gizmo here", username: "u1")
+      by_description = create(:project_proposal, title: "Alpha", client: "Beta", description: "gizmo here",
+                                               username: "u1")
       by_client = create(:project_proposal, title: "Gamma", client: "Gizmo Corp", description: "plain", username: "u2")
       by_title = create(:project_proposal, title: "Gizmo Maker", client: "Delta", description: "plain", username: "u3")
       expect(ProjectProposal.search("gizmo").to_a).to eq([by_title, by_client, by_description])

@@ -130,7 +130,8 @@ RSpec.describe "Badges, licenses and the development-program pages",
 
     it "search ignores accents and matches wildcard characters literally" do
       accented = create(:user, :regular_user, name: "Zoé 100% Sure", username: "zoesure")
-      create(:certification, user: accented, training_session: session_record, training: training, level: "Intermediate")
+      create(:certification, user: accented, training_session: session_record, training: training,
+                             level: "Intermediate")
       sign_in_as(:staff)
       get search_badges_path(search: "zoe 100")
       expect(response.body).to include("Zoé 100% Sure")
