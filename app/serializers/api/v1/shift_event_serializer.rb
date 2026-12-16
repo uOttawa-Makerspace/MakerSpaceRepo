@@ -22,12 +22,8 @@ module Api
 
       module_function
 
-      def call(**)
-        result(**).items
-      end
-
-      # Same as `call`, but also says whether a cap cut the response short.
-      def result(space:, from:, to:, user_id: nil)
+      # The listed shifts, and whether a cap cut the response short.
+      def result(space:, from:, to:, user_id:)
         colors = StaffSpace.where(space_id: space.id).pluck(:user_id, :color).to_h
         shown, truncated = pick_occurrences(listed_events(space, from, to, user_id), from, to)
         # Assignees are read only for the events that are listed: a series with no occurrence in the window
@@ -67,7 +63,7 @@ module Api
         [shown, truncated]
       end
 
-      def expand(event, from, to, limit = MAX_OCCURRENCES_PER_EVENT)
+      def expand(event, from, to, limit)
         found = RecurringSeries.for_record(event).occurrences_starting_in(from..to, limit: limit)
         occurrences = found.occurrences.map do |occ|
           Occurrence.new(event, "event-#{event.id}-#{occ.starts_at.to_i}", occ.starts_at, occ.ends_at)

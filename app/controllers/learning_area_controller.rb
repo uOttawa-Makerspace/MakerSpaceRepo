@@ -88,9 +88,6 @@ class LearningAreaController < DevelopmentProgramsController
     else
       flash.now[:alert] = validation_message(@learning_module, "errors.learning_area.not_updated")
       @training_categories = Training.all.order(:name).pluck(:name, :id)
-      @files = @learning_module.project_files_attachments.order(created_at: :asc)
-      @photos = @learning_module.photos || []
-      @videos = @learning_module.videos_attachments.order(created_at: :asc)
       render "edit", status: :unprocessable_content
     end
   end

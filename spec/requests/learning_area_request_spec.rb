@@ -440,6 +440,18 @@ RSpec.describe "Learning area", type: :request,
       expect(options.size).to be >= 3
     end
 
+    it "shows the stored photo and video on the edit form shown for a failed update" do
+      learning_module.photos.attach(content_png_upload)
+      learning_module.videos.attach(io: StringIO.new("video bytes"), filename: "demo.mp4", content_type: "video/mp4")
+
+      patch learning_area_path(learning_module), params: { learning_module: { title: "" } }
+
+      page = Nokogiri::HTML5(response.body)
+      kept = page.css("input[type='hidden'][name='learning_module[photos][]']").map { |input| input["value"] }
+      expect(kept.reject(&:blank?).size).to eq(1)
+      expect(page.css(".video-item").map(&:text).join).to include("demo.mp4")
+    end
+
     it "refuses a photo that is not a JPEG, PNG, WebP or GIF image, and keeps the module as it was" do
       learning_module.photos.attach(content_png_upload)
       pdf = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "image/png")
