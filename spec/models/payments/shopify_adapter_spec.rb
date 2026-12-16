@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The Shopify adapter against Shopify stubbed at the HTTP boundary (WebMock): the REAL ShopifyAPI client runs, so what
 # goes on the wire is asserted. The operations it wraps must be byte-for-byte the requests the app sends today.
-RSpec.describe Payments::ShopifyAdapter do
+RSpec.describe Payments::ShopifyAdapter, mutant_expression: "Payments::ShopifyAdapter*" do
   include ShopifyWebhookHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -325,6 +325,16 @@ RSpec.describe Payments::ShopifyAdapter do
         "metafields" => [{ "namespace" => "makerepo", "key" => "job_order_db_reference", "value" => "9",
                            "type" => "number_integer" }]
       )
+    end
+
+    it "names the record in the refusal log line" do
+      arrange_create_refused
+      warned = []
+      allow(Rails.logger).to receive(:warn) { |line = nil| warned << line.to_s }
+      reference = Payments::Reference.new(kind: "membership", record_id: 12)
+      expect { adapter.create_checkout(lines: lines, reference: reference) }.to raise_error(RuntimeError)
+      expect(warned.grep(/\AShopify refused/))
+        .to eq(["Shopify refused draft order creation (membership 12, draft none): boom"])
     end
 
     it "raises with Shopify's reason when it refuses the draft" do

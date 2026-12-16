@@ -5,7 +5,7 @@ require "rails_helper"
 # What Shopify answers can hold a customer's name, email and invoice URL. Every error the adapter raises, and every
 # log line and error report made from one, names the status, counts and field or error-code names, never the
 # answer's text.
-RSpec.describe "Shopify refusals in error messages" do
+RSpec.describe "Shopify refusals in error messages", mutant_expression: "Payments::ShopifyAdapter*" do
   let(:gid) { "gid://shopify/DraftOrder/8101" }
   let(:marker) { "customer.marker@example.test" }
   let(:logged) { [] }
@@ -162,6 +162,34 @@ RSpec.describe "Shopify refusals in error messages" do
     end
   end
 
+  describe "RefusalLog on odd input" do
+    let(:log) { Payments::ShopifyAdapter::RefusalLog }
+
+    def warned = logged.grep(/\AShopify refused/)
+
+    it "writes nothing for no user errors and one line for a single message given bare" do
+      log.call(operation: "op", user_errors: nil)
+      expect(warned).to be_empty
+      log.call(operation: "op", user_errors: "just one")
+      expect(warned).to eq(["Shopify refused op (no record, draft none): just one"])
+    end
+
+    it "writes an empty message for an error object without one" do
+      log.call(operation: "op", user_errors: [{ "field" => ["id"] }], gid: gid, record: "Membership 2")
+      expect(warned).to eq(["Shopify refused op (Membership 2, draft #{gid}): "])
+    end
+
+    it "masks every address and every URL, and trims both ends of the message" do
+      text = "  a@b.test c@d.test http://x.test/1 https://y.test/2  "
+      expect(log.mask(text)).to eq("[email] [email] [url] [url]")
+    end
+
+    it "reads nothing and a number as text" do
+      expect(log.mask(nil)).to eq("")
+      expect(log.mask(42)).to eq("42")
+    end
+  end
+
   describe "a sweep whose listing Shopify refuses" do
     it "writes no answer text to the log, the run report or the error reports" do
       answer("query shopifyOpenDrafts", { "errors" => "#{marker} nope" }, status: 403)
@@ -190,6 +218,12 @@ RSpec.describe "Shopify refusals in error messages" do
       error = raised_by { Payments::ShopifyAdapter.admin_client.query(query: "query x { a }") }
       expect(chain_of(error).size).to eq(1)
       expect(chain_of(error).map(&:message).join).not_to include(marker)
+    end
+
+    it "says only that the answer was not JSON" do
+      stub_raw("<p>#{marker}</p>", status: 400)
+      error = raised_by { Payments::ShopifyAdapter.admin_client.query(query: "query x { a }") }
+      expect(error.message).to eq("Shopify sent an answer that is not JSON")
     end
 
     it "has no cause carrying an answer that is not JSON" do

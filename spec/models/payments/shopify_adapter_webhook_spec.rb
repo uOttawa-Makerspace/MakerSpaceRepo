@@ -4,7 +4,7 @@ require "rails_helper"
 
 # One Shopify order webhook as CustomWebhooksController hands it over (the raw body and the Rack headers): signature
 # first, then the topic, then the order.
-RSpec.describe Payments::ShopifyAdapter::Webhook do
+RSpec.describe Payments::ShopifyAdapter::Webhook, mutant_expression: "Payments::ShopifyAdapter*" do
   let(:secret) { "webhook-secret" }
 
   def hmac(body, key = secret) = Base64.strict_encode64(OpenSSL::HMAC.digest("sha256", key, body))

@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # How every Shopify call reads one answer of the Admin GraphQL client (the client's own HttpResponse).
-RSpec.describe Payments::ShopifyAdapter::Answer do
+RSpec.describe Payments::ShopifyAdapter::Answer, mutant_expression: "Payments::ShopifyAdapter*" do
   def answer(body, code: 200)
     described_class.new(ShopifyAPI::Clients::HttpResponse.new(code: code, headers: {}, body: body))
   end
@@ -43,6 +43,27 @@ RSpec.describe Payments::ShopifyAdapter::Answer do
     it "is empty without errors and for a body that is not a JSON object" do
       expect(answer({ "data" => {} }).error_list).to eq([])
       expect(answer("errors").error_list).to eq([])
+    end
+  end
+
+  describe "#error_codes" do
+    def codes_of(errors) = answer({ "errors" => errors }).error_codes
+
+    it "lists each distinct code once, in the order given" do
+      errors = [{ "extensions" => { "code" => "THROTTLED" } }, { "extensions" => { "code" => "ACCESS_DENIED" } },
+                { "extensions" => { "code" => "THROTTLED" } }]
+      expect(codes_of(errors)).to eq("THROTTLED, ACCESS_DENIED")
+    end
+
+    it "ignores blank codes, errors without extensions and entries that are not objects" do
+      errors = [{ "extensions" => { "code" => "" } }, { "message" => "m" }, "text",
+                { "extensions" => { "code" => "X" } }]
+      expect(codes_of(errors)).to eq("X")
+    end
+
+    it "says no code when none carries a usable one" do
+      expect(codes_of([{ "extensions" => { "code" => "" } }, "text"])).to eq("no code")
+      expect(answer("not an object").error_codes).to eq("no code")
     end
   end
 
