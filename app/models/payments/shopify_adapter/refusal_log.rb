@@ -12,8 +12,8 @@ module Payments
 
       def self.mask(text) = text.to_s.gsub(URL, "[url]").gsub(EMAIL, "[email]")
 
-      # One log line per userError message. `record`: a label for the record the operation is for, e.g. "LockerRental 5" (nil when unknown); `gid`: the
-      # draft's gid (nil when creating: there is none).
+      # One log line per userError message. `record`: a label for the record the operation is for, e.g.
+      # "LockerRental 5" (nil when unknown); `gid`: the draft's gid (nil when creating: there is none).
       def self.call(operation:, user_errors:, gid: nil, record: nil)
         label = record || "no record"
         Array(user_errors).each do |error|

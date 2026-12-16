@@ -137,10 +137,12 @@ RSpec.describe "Shopify refusals in error messages" do
     end
 
     it "logs a refused creation with the record and masks the text, and raises without it" do
-      answer("mutation draftOrderCreate", { "data" => { "draftOrderCreate" => { "draftOrder" => nil, "userErrors" => user_errors } } })
+      create = { "draftOrder" => nil, "userErrors" => user_errors }
+      answer("mutation draftOrderCreate", { "data" => { "draftOrderCreate" => create } })
       message = message_of { draft_orders.create({ input: {} }, record: "locker 3") }
       expect(message).to eq("Shopify Draft Order Creation Failed: 1 user error(s) on id")
-      expect(warned).to eq(["Shopify refused draft order creation (locker 3, draft none): Draft order is locked for [email], see [url]"])
+      expect(warned).to eq(["Shopify refused draft order creation (locker 3, draft none): " \
+                            "Draft order is locked for [email], see [url]"])
     end
 
     it "logs one line per message and nothing when the delete succeeded" do
@@ -149,7 +151,8 @@ RSpec.describe "Shopify refusals in error messages" do
       expect(warned).to be_empty
       expect(Payments::ShopifyAdapter::RefusalLog.mask("a@b.test and http://x.test/y")).to eq("[email] and [url]")
       Payments::ShopifyAdapter::RefusalLog.call(operation: "op", user_errors: [{ "message" => "one" }, "two"])
-      expect(warned).to eq(["Shopify refused op (no record, draft none): one", "Shopify refused op (no record, draft none): two"])
+      expect(warned).to eq(["Shopify refused op (no record, draft none): one",
+                            "Shopify refused op (no record, draft none): two"])
     end
   end
 

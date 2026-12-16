@@ -367,7 +367,7 @@ class LockerRental < ApplicationRecord
     return true unless gid.present? && saved_change_to_state?
     return settle_left_draft(gid) unless cancelled?
 
-    settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}"), new_term: false)
+    settle_removed_draft(gid, remove_draft(gid), new_term: false)
     true
   rescue StandardError => e
     report_checkout_failure(e, 'delete_shopify_draft_order')
@@ -625,11 +625,15 @@ class LockerRental < ApplicationRecord
     @old_draft_queued = queued.exists?
   end
 
+  def remove_draft(gid)
+    Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}")
+  end
+
   # Last term's stored draft with no queued cleanup, removed as on a cancel; nothing to do outside a new term.
   def remove_new_term_draft(gid)
     return unless started_new_term?
 
-    settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}"), new_term: true)
+    settle_removed_draft(gid, remove_draft(gid), new_term: true)
   end
 
   # What the stored draft id becomes after Shopify's answer to the delete (see #sync_shopify_draft_order_after_commit).

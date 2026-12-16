@@ -7,7 +7,8 @@ module Payments
     # delete/fetch under it, DraftStatus reads the status); it changes no record: each caller decides what the outcome means for its own stored id
     # and for its own failure path.
     #
-    #   DraftRemoval.call(gid, record: nil) -> Result(outcome, user_errors)   (record: a label, only for the refusal log line)
+    #   DraftRemoval.call(gid, record: nil) -> Result(outcome, user_errors)
+    #     (record: a label for the refusal log line only)
     #     :deleted    Shopify confirmed the delete (deletedId)
     #     :gone       Shopify refused (a 200 with userErrors and no deletedId) and a fetch shows the draft no longer exists
     #     :completed  Shopify refused and the draft is COMPLETED: it is paid, it became an order, nothing to remove

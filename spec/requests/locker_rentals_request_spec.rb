@@ -2033,7 +2033,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       log_in!(staff)
       ActionMailer::Base.deliveries.clear
       rental.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/6")
-      expect(Payments::ShopifyAdapter::DraftRemoval).to receive(:call).with("gid://shopify/DraftOrder/6", record: anything).once
+      expect(Payments::ShopifyAdapter::DraftRemoval).to receive(:call)
+        .with("gid://shopify/DraftOrder/6", record: anything).once
         .and_return(Payments::ShopifyAdapter::DraftRemoval::Result.new(:deleted, []))
       perform_enqueued_jobs do
         patch locker_rental_path(rental), params: { locker_rental: { state: "cancelled" } }
