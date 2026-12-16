@@ -108,7 +108,7 @@ class Admin::ReportGeneratorController < AdminAreaController
   def spreadsheet_window
     period =
       ReportPeriod.parse(
-        params[:start_date] || '2015-06-01',
+        params[:start_date] || ReportPeriod::RECORDS_START.to_s,
         params[:end_date] || Date.current.to_s
       )
     window = period.window
@@ -272,7 +272,7 @@ class Admin::ReportGeneratorController < AdminAreaController
       return @report_window.begin.to_date..@report_window.end.to_date
     end
 
-    Date.new(2015, 6, 1)..Date.current
+    ReportPeriod::RECORDS_START..Date.current
   end
 
   # Certificates per training session for each month the days overlap that
