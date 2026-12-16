@@ -1,12 +1,1 @@
-{
-  "app/javascript/entrypoints/application.scss": {
-    "no-duplicate-selectors": {
-      "count": 1
-    }
-  },
-  "app/javascript/stylesheets/repository_show.scss": {
-    "declaration-property-value-keyword-no-deprecated": {
-      "count": 1
-    }
-  }
-}
+{}
