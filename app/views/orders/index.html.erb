@@ -13,14 +13,7 @@
           You have no orders. Please check our <%= link_to 'projects', proficient_projects_path, class: 'text-info' %> and add some items to your cart.
         </p>
       <% else %>
-        <div class="apple_pagination text-center mb-3">
-          <% if @pagy.count > 0 %>
-            <small class="text-muted d-block mb-2">
-              Displaying orders <b><%= @pagy.from %></b> - <b><%= @pagy.to %></b> of <b><%= @pagy.count %></b> in total
-            </small>
-          <% end %>
-          <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-        </div>
+        <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.orders')) %>
         <div class="table-responsive">
           <table class="table table-striped">
           <thead class="table-primary">
@@ -64,14 +57,7 @@
             No orders were made.
           </p>
         <% else %>
-          <div class="apple_pagination text-center mb-3">
-            <% if @pagy_all && @pagy_all.count > 0 %>
-              <small class="text-muted d-block mb-2">
-                Displaying orders <b><%= @pagy_all.from %></b> - <b><%= @pagy_all.to %></b> of <b><%= @pagy_all.count %></b> in total
-              </small>
-            <% end %>
-            <%== @pagy_all.series_nav(:bootstrap) if @pagy_all && @pagy_all.pages > 1 %>
-          </div>
+          <%= render PaginationComponent.new(pagy: @pagy_all, noun: t('pagination.nouns.orders')) %>
 
           <div class="table-responsive">
             <table class="table table-striped">

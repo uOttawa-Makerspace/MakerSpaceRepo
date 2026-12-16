@@ -41,8 +41,8 @@ RSpec.describe "Badge list",
         expect(card.at_css("a[href='/adaearner']").text).to eq("Ada Earner")
         expect(card.at_css("a[href='/badges/#{cert.share_token}'] svg title").text).to eq("Laser EN")
         expect(card.css("svg tspan").map { |line| line.text.strip }).to eq(["Laser EN", "II"])
-        expect(response.body.scan("Displaying badges").size).to eq(2)
-        expect(Nokogiri::HTML(response.body).text.squish).to include("Displaying badges 1 - 1 of 1 in total")
+        expect(response.body.scan("Displaying <b>").size).to eq(2)
+        expect(Nokogiri::HTML(response.body).text.squish).to include("Displaying 1 - 1 of 1 badges")
       end
 
       it "shows no badge and no range when there is no badge to show" do
@@ -53,7 +53,7 @@ RSpec.describe "Badge list",
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Badges")
         expect(cards).to be_empty
-        expect(response.body).not_to include("Displaying badges")
+        expect(response.body).not_to include("Displaying")
       end
 
       it "answers with a server error when a badge cannot be drawn instead of answering OK with an error notice" do
@@ -78,7 +78,7 @@ RSpec.describe "Badge list",
       get badges_path
 
       expect(cards.size).to eq(20)
-      expect(Nokogiri::HTML(response.body).text.squish).to include("Displaying badges 1 - 20 of 21 in total")
+      expect(Nokogiri::HTML(response.body).text.squish).to include("Displaying 1 - 20 of 21 badges")
       expect(Nokogiri::HTML(response.body).css("a[href*='page=2']")).to be_present
     end
 
@@ -86,7 +86,7 @@ RSpec.describe "Badge list",
       get badges_path(page: 2)
 
       expect(cards.size).to eq(1)
-      expect(Nokogiri::HTML(response.body).text.squish).to include("Displaying badges 21 - 21 of 21 in total")
+      expect(Nokogiri::HTML(response.body).text.squish).to include("Displaying 21 - 21 of 21 badges")
     end
 
     it "keeps the search term in the link to the next page of a search" do

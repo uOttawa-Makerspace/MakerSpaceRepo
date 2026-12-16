@@ -1,14 +1,7 @@
 <br>
 <h2 style="text-align: center"><b>Badges</b></h2>
 
-<div class="apple_pagination text-center">
-  <% if @pagy.count > 0 %>
-    <small class="text-muted">
-      Displaying badges <b><%= @pagy.from %></b> - <b><%= @pagy.to %></b> of <b><%= @pagy.count %></b> in total
-    </small>
-  <% end %>
-  <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-</div>
+<%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.badges')) %>
 <br>
 
 <div style="width: 100%;" class="row">
@@ -26,11 +19,4 @@
 </div>
 <br>
 
-<div class="apple_pagination text-center">
-  <% if @pagy.count > 0 %>
-    <small class="text-muted">
-      Displaying badges <b><%= @pagy.from %></b> - <b><%= @pagy.to %></b> of <b><%= @pagy.count %></b> in total
-    </small>
-  <% end %>
-  <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-</div>
+<%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.badges')) %>

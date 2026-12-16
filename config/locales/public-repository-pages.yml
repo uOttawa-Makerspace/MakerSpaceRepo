@@ -53,7 +53,6 @@ en:
       none_repositories: "%{username} doesn't have any repositories yet."
       none_makes: "%{username} doesn't have any makes yet."
       none_joined_projects: "%{username} doesn't have any joined projects yet."
-      displaying_html: "Displaying repositories <b>%{from}</b> - <b>%{to}</b> of <b>%{total}</b> in total"
       by_deleted_user: "by [Deleted User]"
 
 fr:
@@ -111,5 +110,4 @@ fr:
       none_repositories: "%{username} n'a pas encore de dépôts."
       none_makes: "%{username} n'a pas encore de créations."
       none_joined_projects: "%{username} n'a pas encore de projets participés."
-      displaying_html: "Affichage des dépôts <b>%{from}</b> - <b>%{to}</b> sur <b>%{total}</b> au total"
       by_deleted_user: "par [utilisateur supprimé]"
