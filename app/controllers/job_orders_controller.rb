@@ -617,8 +617,9 @@ class JobOrdersController < SessionsController
     flash[:alert] = t("job_orders.alerts.reminder_recorded_email_failed", reference: error_reference)
   end
 
-  def notice_status_updated
-    flash[:notice] = t("job_orders.alerts.updated_job_status_to_x", status: @job_order.latest_status.job_status.t_name)
+  def notice_status_updated(rendered: false)
+    status = @job_order.latest_status.job_status.t_name
+    (rendered ? flash.now : flash)[:notice] = t("job_orders.alerts.updated_job_status_to_x", status: status)
   end
 
   def redirect_to_order
@@ -694,7 +695,7 @@ class JobOrdersController < SessionsController
   # for the emailed link's page (it renders instead of redirecting), in @refusal for the page to show.
   def report_status_result(result, rendered:)
     if result.ok?
-      notice_status_updated
+      notice_status_updated(rendered: rendered)
     else
       @refusal = transition_message(result)
       flash[:alert] = @refusal unless rendered

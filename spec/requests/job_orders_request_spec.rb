@@ -1547,6 +1547,15 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
           expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["makerspace@uottawa.ca"], [owner.email]])
         end
 
+        it "shows the status-updated notice on the confirmation page only, not on the next page" do
+          patch user_magic_approval_confirmation_job_orders_path, params: { token: token, approved: "true" }
+          notice = I18n.t("job_orders.alerts.updated_job_status_to_x", status: "Waiting to be Processed")
+          expect(response.body).to include(ERB::Util.html_escape(notice))
+
+          get job_orders_path
+          expect(response.body).not_to include(ERB::Util.html_escape(notice))
+        end
+
         it "denies: appends Declined, notifies staff and confirms to the customer" do
           patch user_magic_approval_confirmation_job_orders_path,
                 params: { token: token, approved: "false" }
