@@ -121,7 +121,9 @@ class SubSpaceBookingController < SessionsController
 
   def bookings
     current_user
-    @viewer_may_open_details = viewer_may_open_details
+    # Only staff and admins may fetch a booking's details (get_sub_space_booking), so the feed tells the page
+    # whether a click can open one.
+    @viewer_may_open_details = @user.staff?
     @bookings = params[:room].present? ? feed_bookings.map { |booking| feed_event(booking) } : []
     # TODO: Allow search by recurring id
     render json: @bookings
@@ -292,12 +294,6 @@ class SubSpaceBookingController < SessionsController
   end
 
   private
-
-  # Only staff and admins may fetch a booking's details (get_sub_space_booking),
-  # so the calendar feed tells the page whether a click can open one.
-  def viewer_may_open_details
-    @user.staff?
-  end
 
   # A delete from the booking page's fetch (JSON) is answered 204 and the page reloads to show the notice; any other
   # request is redirected to the bookings list.
@@ -833,15 +829,16 @@ class SubSpaceBookingController < SessionsController
 
   def user_account
     return if signed_in?
-      redirect_to login_path, alert: t("sub_space_booking.messages.login_required")
-    
+
+    redirect_to login_path, alert: t("sub_space_booking.messages.login_required")
   end
+
   def user_approved
     return if current_user.booking_approval || current_user.admin?
-      redirect_to root_path,
-                  alert: t("sub_space_booking.messages.approval_required")
-    
+
+    redirect_to root_path, alert: t("sub_space_booking.messages.approval_required")
   end
+
   def user_booking_belongs
     unless SubSpaceBooking.find(params[:sub_space_booking_id]).user_id ==
              current_user.id || current_user.admin?

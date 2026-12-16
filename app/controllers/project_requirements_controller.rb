@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class ProjectRequirementsController < ProficientProjectsController
+  # Re-declared on purpose: every action here is admin-only, so this replaces the parent's
+  # ensure_admin filter and its only: list.
   before_action :ensure_admin
   before_action :set_proficient_project, except: :destroy
   def create

@@ -176,9 +176,9 @@ class ExamsController < SessionsController
 
   def grant_access
     return if @exam.user.eql?(current_user) || current_user.staff?
-      flash[:alert] = I18n.t("exams.flash.no_access")
-      redirect_to root_path
-    
+
+    flash[:alert] = I18n.t("exams.flash.no_access")
+    redirect_to root_path
   end
 
   def check_exam_status
