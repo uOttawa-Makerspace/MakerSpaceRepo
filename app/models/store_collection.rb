@@ -7,9 +7,9 @@ class StoreCollection < Data.define(:title, :url, :image_url)
   STORE_COLLECTIONS_URL = "https://makerstore.ca/collections/"
 
   # The usable collections of `nodes`, in their order; the others are left out, logged and reported (FeedItems).
-  # Raises ArgumentError when the nodes are not a list.
+  # Raises FeedItems::Unreadable when the nodes are not a list.
   def self.usable(nodes)
-    raise ArgumentError, "collections is not a list" unless nodes.is_a?(Array)
+    raise FeedItems::Unreadable, "collections is not a list" unless nodes.is_a?(Array)
 
     FeedItems.usable("Shopify collections", nodes.map { |node| from_node(node) })
   end

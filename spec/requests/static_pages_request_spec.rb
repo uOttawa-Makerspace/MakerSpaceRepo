@@ -9,10 +9,11 @@ require "rails_helper"
 # guest has `current_user = User.new`, never nil.
 #
 # The homepage calls two external services (Simpli.events workshops, Shopify
-# collections). Each has a rescue-to-fallback contract: any failure (non-2xx,
-# timeout, garbage JSON, wrong shape) logs and yields [] so the page still
-# renders. spec/support/webmock.rb installs happy-path empty stubs; the
-# examples below re-stub them to exercise each failure mode.
+# collections). A failure of the feed (non-2xx, timeout, garbage JSON, wrong
+# shape) is logged and reported and yields [] so the page still renders
+# (spec/requests/home_feed_fetch_request_spec.rb covers the caching).
+# spec/support/webmock.rb installs happy-path empty stubs; the examples below
+# re-stub them to exercise each failure mode.
 RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesController*" do
   let(:simpli_url) { %r{\Ahttps://simpli\.events/api/organizer/} }
   let(:shopify_url) { %r{\Ahttps://[^/]+\.myshopify\.com/admin/api/} }
@@ -248,18 +249,22 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
           expect(controller_links.size).to eq(1)
         end
 
-        it "logs only the error class when the query fails; an all-digit token never reaches the log" do
+        it "logs and reports only the error class when the query fails; an all-digit token never reaches either" do
           digits = 1_234_567_890_123_456
           stub_only_access_token!(digits)
           logged = []
+          reports = []
           allow(Rails.logger).to receive(:error) { |m = nil, &blk| logged << (m || blk&.call).to_s }
           allow(Rails.logger).to receive(:warn) { |m = nil, &blk| logged << (m || blk&.call).to_s }
-          stub_request(:post, makerspace_url).to_raise(StandardError.new("failed with token #{digits}"))
+          allow(Rails.error).to receive(:report) { |error, **opts| reports << [error.message, opts] }
+          stub_request(:post, makerspace_url).to_raise(SocketError.new("failed with token #{digits}"))
           get root_path
           expect(response).to have_http_status(:ok)
           expect(controller_links).to eq([])
-          expect(logged.join("\n")).to include("Failed to fetch Shopify collections: StandardError")
+          expect(logged.join("\n")).to include("Failed to fetch Shopify collections: SocketError")
           expect(logged.join("\n")).not_to include(digits.to_s)
+          expect(reports.size).to eq(1)
+          expect(reports.inspect).not_to include(digits.to_s)
         end
 
         it "works with only the shop_name and access token present (no api_key or api_version)" do

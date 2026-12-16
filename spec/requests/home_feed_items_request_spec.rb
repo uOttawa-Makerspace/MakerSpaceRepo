@@ -189,7 +189,8 @@ RSpec.describe "Homepage feed items", type: :request do
       get root_path
       expect(response).to have_http_status(:ok)
       expect(store_links).to eq(["https://makerstore.ca"])
-      expect(Rails.logger).to have_received(:error).with("Failed to fetch Shopify collections: ArgumentError")
+      expect(Rails.logger).to have_received(:error)
+        .with("Failed to fetch Shopify collections: collections is not a list")
     end
   end
 end

@@ -70,7 +70,7 @@ RSpec.describe "Shopify calls and the production store", :shopify_context do
       it "shows no homepage collections and sends nothing" do
         stub = stub_any_shop
         allow(Rails.logger).to receive(:error)
-        expect(StaticPagesController.new.send(:home_makerstore_links)).to eq([])
+        expect(StaticPagesController.new.send(:cached_makerstore_links)).to eq([])
         expect(stub).not_to have_been_requested
         expect(Rails.logger).to have_received(:error).with(/ProductionShopRefused/)
       end

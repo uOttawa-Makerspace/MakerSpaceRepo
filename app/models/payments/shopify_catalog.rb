@@ -20,6 +20,13 @@ module Payments
       }
     QUERY
 
+    # What the request for the homepage collections raises when the store, not this code, fails, beside the network
+    # errors (FeedItems.request): an answer the client refuses (HttpResponseError, with MaxHttpRetriesExceededError
+    # under it), a redirect answer HTTParty refuses to follow (HTTParty::ResponseError: RedirectionTooDeep on a loop,
+    # DuplicateLocationHeader) and ShopifyContext::NotConfigured (the production store refused outside production).
+    REQUEST_FAILURES = [ShopifyAPI::Errors::HttpResponseError, HTTParty::ResponseError,
+                        ShopifyContext::NotConfigured].freeze
+
     module_function
 
     # The product `gid` (gid://shopify/Product/...) with its first media and its first 25 variants; nil when Shopify
@@ -74,15 +81,21 @@ module Payments
     # The first 8 collections of the configured store ({ "id", "handle", "description", "title", "image" } nodes),
     # read with only its shop_name and access token, so it needs no credentials api_key or api_version.
     # ensure_setup! only primes Context.api_version for the client; it never raises and its result is ignored, so an
-    # incomplete config behaves as it always did (boot priming, or the client's default). [] without a token, a
-    # shop_name or a 200 answer. Raises what the client raises (outside production, the production store is refused).
+    # incomplete config behaves as it always did (boot priming, or the client's default). [] without a token or a
+    # shop_name; nil when the answer has no collection nodes. Raises FeedItems::Unreadable when the request fails
+    # (network, REQUEST_FAILURES; outside production, the production store is refused) or the answer is not a 200 (the
+    # client passes a 202 or 204 through), and JSON::ParserError for a body that is not JSON.
     def makerstore_collections
       session = makerstore_session
       return [] unless session
 
       ShopifyContext.ensure_setup!
-      answer = ShopifyAdapter::Answer.new(ShopifyAdapter.admin_client(session: session).query(query: COLLECTIONS_QUERY))
-      (answer.data("collections", "nodes") if answer.ok?) || []
+      answer = FeedItems.request(*REQUEST_FAILURES) do
+        ShopifyAdapter::Answer.new(ShopifyAdapter.admin_client(session: session).query(query: COLLECTIONS_QUERY))
+      end
+      raise FeedItems::Unreadable, "HTTP #{answer.code}" unless answer.ok?
+
+      answer.data("collections", "nodes")
     end
 
     # A session for the configured shop with only its access token; nil without either.
