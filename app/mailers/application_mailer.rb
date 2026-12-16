@@ -3,11 +3,6 @@
 class ApplicationMailer < ActionMailer::Base
   include ActionView::Helpers::SanitizeHelper 
   
-  # What delivering a mail right now (deliver_now) raises when the mail server cannot take it: an SMTP refusal
-  # (a module the SMTP errors include), or a network, TLS or timeout failure on the way. Anything else, such as a
-  # template or argument error, is a bug.
-  DELIVERY_ERRORS = [Net::SMTPError, SystemCallError, IOError, SocketError, Timeout::Error, OpenSSL::SSL::SSLError].freeze
-
   default from: "MakerRepo <ceedinfo@makerepo.com>"
   layout "mailer"
 

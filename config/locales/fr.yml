@@ -572,6 +572,7 @@ fr:
       approval_magic_link_expired: "Le lien d'approbation de la commande suivante n'est pas valide ou a expiré. Veuillez vous connecter pour consulter la page des commandes."
       updated_job_status_to_x: "Vous avez mis a jour le status de la commande à : %{status} !"
       quote_saved_email_failed: "Devis enregistré, mais le courriel n'a pas pu être envoyé. Utilisez « Renvoyer le courriel du devis ». Référence : %{reference}."
+      reminder_recorded_email_failed: "Rappel enregistré, mais le courriel n'a pas pu être envoyé. Utilisez « Rappel » de nouveau. Référence : %{reference}."
       payment_link_unavailable: "Le lien de paiement est temporairement indisponible. Veuillez réessayer dans quelques minutes."
       requote_draft_order_failed: "Le devis de cette commande n'a pas pu être mis à jour car son lien de paiement existant n'a pas pu être annulé. Rien n'a été modifié. Veuillez réessayer plus tard. Référence : %{reference}."
       delete_refused:
