@@ -172,7 +172,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
         expect(flash[:alert]).to include("could not be set up because the payment page could not be created", "quote reference")
       end
 
-      it "does not redirect to a payment page address that is not https: it keeps the pending row and shows the failure" do
+      it "refuses a payment page address that is not https, keeps the pending row and shows the failure" do
         admin_client.invoice_url = "http://shop.example.test/invoices/abc"
         expect { post memberships_path, params: { membership: { membership_tier_id: tier.id } } }
           .to change { user.memberships.pending.count }.by(1)
