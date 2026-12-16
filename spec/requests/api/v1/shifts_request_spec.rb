@@ -226,6 +226,29 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request, mutant_expressio
         .with(kind_of(StandardError), handled: true, context: { event_id: ev.id }).once
     end
 
+    [
+      "RRULE:FREQ=DAILY;UNTIL=20261345T000000Z",
+      "RRULE:FREQ=DAILY;UNTIL=20261345",
+      "RRULE:FREQ=DAILY\nEXDATE:20261345T000000Z"
+    ].each do |rule|
+      it "reports #{rule.inspect} as an unsupported rule and falls back to the event once" do
+        ev = stored_shift(rule)
+        allow(Rails.error).to receive(:report).and_call_original
+        shifts(window)
+        expect(response).to have_http_status(:ok)
+        expect(body.map { |r| r["id"] }).to eq(["event-#{ev.id}"])
+        expect(Rails.error).to have_received(:report)
+          .with(kind_of(RecurringSeries::UnsupportedRule), handled: true, context: { event_id: ev.id }).once
+      end
+    end
+
+    it "does not hide an ArgumentError from the expansion itself: the error page is shown" do
+      stored_shift("RRULE:FREQ=DAILY")
+      allow(RecurringSeries).to receive(:for_record).and_raise(ArgumentError, "wrong number of arguments")
+      shifts(window)
+      expect(response).to have_http_status(:internal_server_error)
+    end
+
     it "sends no X-Truncated header and keeps all weekly/daily occurrences otherwise" do
       shift(recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO", start_time: t0, end_time: t0 + 1.hour)
       shift(recurrence_rule: "RRULE:FREQ=DAILY;COUNT=3", start_time: t0, end_time: t0 + 1.hour)

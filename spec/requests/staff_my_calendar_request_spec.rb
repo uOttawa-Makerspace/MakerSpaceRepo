@@ -349,7 +349,22 @@ RSpec.describe "Staff my calendar", type: :request, mutant_expression: "Staff::M
       get feed, params: window
       expect(response.parsed_body.map { |e| e["title"] }).to eq(["Odd"])
       expect(Rails.error).to have_received(:report)
-        .with(kind_of(ArgumentError), hash_including(handled: true, context: hash_including(event_id: event.id))).once
+        .with(kind_of(RecurringSeries::UnsupportedRule), hash_including(handled: true, context: hash_including(event_id: event.id))).once
+    end
+
+    ["RRULE:FREQ=DAILY;UNTIL=20271345T000000Z", "RRULE:FREQ=DAILY;UNTIL=20271345", "RRULE:FREQ=DAILY\nEXDATE:20271345T000000Z"].each do |rule|
+      it "shows the event once for #{rule.inspect}" do
+        event.update_column(:recurrence_rule, rule)
+        get feed, params: window
+        expect(response.parsed_body.map { |e| e["title"] }).to eq(["Odd"])
+      end
+    end
+
+    it "does not hide an ArgumentError from the expansion itself: the error page is shown" do
+      event
+      allow(RecurringSeries).to receive(:for_record).and_raise(ArgumentError, "wrong number of arguments")
+      get feed, params: window
+      expect(response).to have_http_status(:internal_server_error)
     end
 
     it "does not hide a bug in expanding a series: the error page is shown" do

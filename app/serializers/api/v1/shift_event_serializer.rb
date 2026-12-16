@@ -60,10 +60,9 @@ module Api
           format(event, colors, occ.starts_at, occ.ends_at).merge(id: "event-#{event.id}-#{occ.starts_at.to_i}")
         end
         Result.new(items, found.truncated)
-      rescue StandardError => e
-        # A rule the repeat library cannot parse (or any other expansion error): report it, with
-        # the event id only, then show the event once if it is inside the window
-        # (legacy behaviour).
+      rescue *RecurringSeries::UNREADABLE_RULE => e
+        # A stored rule that cannot be expanded: report it, with the event id only, then show
+        # the event once if it is inside the window (legacy behaviour). Any other error is a bug and raises.
         Rails.error.report(e, handled: true, context: { event_id: event.id })
         Result.new(event.start_time >= from && event.end_time <= to ? [format(event, colors)] : [], false)
       end
