@@ -27,8 +27,8 @@ module Payments
   # `lines` are Shopify DraftOrderLineItemInput hashes, passed through unchanged.
   class ShopifyAdapter
     PROVIDER = "shopify"
-    # The marker tag that names the record (each model's draft_marker_name); memberships carry no marker.
-    MARKERS = { "locker" => "locker_rental", "job_order" => "job_order" }.freeze
+    # The marker tag that names the record (each model's draft_marker_name).
+    MARKERS = { "locker" => "locker_rental", "job_order" => "job_order", "membership" => "membership" }.freeze
     CANCEL_OUTCOMES = { deleted: :cancelled, gone: :gone, completed: :already_paid, open: :failed }.freeze
 
     OPEN_CHECKOUT_QUERY = <<~GRAPHQL
@@ -140,7 +140,7 @@ module Payments
       }
     end
 
-    # The operating tag, the record marker (lockers and job orders) and the checkout tag (when the reference has one).
+    # The operating tag, the record marker and the checkout tag (when the reference has one).
     def draft_tags(reference)
       marker = MARKERS[reference.kind]
       [
