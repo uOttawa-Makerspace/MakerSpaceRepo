@@ -47,8 +47,7 @@ module Payments
         }
       QUERY
 
-      # Each method is defined once and called on the module (module_function would add an unused private copy).
-      extend self # rubocop:disable Style/ModuleFunction
+      module_function
 
       # The metafield nodes ({ "namespace", "key", "value" }) of `gid`; [] for no gid.
       def of(gid)
