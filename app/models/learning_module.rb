@@ -1,6 +1,7 @@
 class LearningModule < ApplicationRecord
   include SniffedUploadValidation
   include Translatable
+  include KeepsStoredAttachments
   belongs_to :training, optional: true
 
   # these are conflicting with models with the same name, remove those first

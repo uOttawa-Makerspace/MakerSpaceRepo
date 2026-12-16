@@ -708,6 +708,24 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       )
     end
 
+    it "stores the uploaded files with the submission" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      put complete_project_proficient_projects_path,
+          params: { id: project.id, order_item: { user_comments: "done!", files: [content_pdf_upload] } }
+      expect(oi.reload.status).to eq("Waiting for approval")
+      expect(oi.files.map { |f| f.filename.to_s }).to eq(["RepoFile1.pdf"])
+    end
+
+    it "keeps the submitted files when an admin approves or revokes without sending files" do
+      oi = order_item_for(buyer, status: "Waiting for approval")
+      oi.files.attach(io: StringIO.new("pdf bytes"), filename: "submitted.pdf", content_type: "application/pdf")
+      content_login!(create(:user, :admin))
+      post approve_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "ok" } }
+      expect(oi.reload.status).to eq("Awarded")
+      expect(oi.files.map { |f| f.filename.to_s }).to eq(["submitted.pdf"])
+    end
+
     it "the admin email goes to mtc@uottawa.ca for non-technical skills" do
       training.skill.update!(name: "Professional")
       order_item_for(buyer)
