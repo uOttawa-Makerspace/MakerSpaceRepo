@@ -43,6 +43,16 @@ RSpec.describe "PATCH /admin/design_day", type: :request, mutant_expression: "Ad
       .to eq([["level1.png", "Level 1"], ["atrium.png", "Atrium"], ["test.png", "Annex"]])
   end
 
+  it "tells the admin the configuration was saved, on the page after the save only" do
+    sign_in_as(:admin)
+    patch "/admin/design_day", params: { design_day: { day: "2026-03-14", sheet_key: "KEY123" } }
+    expect(flash[:notice]).to eq(I18n.t("admin_pages.design_days.flash.updated"))
+    follow_redirect!
+    expect(response.body).to include(I18n.t("admin_pages.design_days.flash.updated"))
+    get admin_trainings_path
+    expect(response.body).not_to include(I18n.t("admin_pages.design_days.flash.updated"))
+  end
+
   it "shows the failed-save alert on the rendered form only, not on the next page" do
     sign_in_as(:admin)
     patch "/admin/design_day", params: { design_day: { day: "" } }

@@ -338,6 +338,66 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
     end
   end
 
+  describe "GET index with staff on two spaces" do
+    let(:other_space) { create(:space) }
+    let(:page) { Nokogiri::HTML(response.body) }
+
+    before do
+      log_in!(admin)
+      admin.update!(space_id: space.id)
+      StaffSpace.create!(user: admin, space: space, color: "#111111")
+      @mine = create(:user, :staff, name: "_zeta Mine", username: "zetamine")
+      @mine_row = StaffSpace.create!(user: @mine, space: space, color: "#222222")
+      @beta = create(:user, :staff, name: "Beta Mine", username: "betamine")
+      StaffSpace.create!(user: @beta, space: space, color: "#333333")
+      @other = create(:user, :staff, name: "Other Space Staff")
+      StaffSpace.create!(user: @other, space: other_space, color: "#444444")
+    end
+
+    it "offers the admin only the spaces they are staff in" do
+      get admin_calendar_index_path
+      expect(page.css("select#space_id option").map { [it.text, it["value"].to_i] }).to eq([[space.name, space.id]])
+    end
+
+    it "still says the admin is not assigned when only other staff are on spaces" do
+      StaffSpace.where(user: admin).delete_all
+      get admin_calendar_index_path
+      expect(flash[:alert]).to eq("You are not assigned to any spaces.")
+      expect(page.css("select#space_id option")).to be_empty
+    end
+
+    it "lists the colour of each staff member of the space with their id, name, profile link and colour" do
+      get admin_calendar_index_path
+      input = page.at_css("input#color-#{@mine.id}")
+      expect(input["data-user"]).to eq(@mine.id.to_s)
+      expect(input["value"]).to eq("#222222")
+      expect(page.at_css("input#color-#{@mine.id}").parent.at_css("a")["href"]).to eq("/zetamine")
+      expect(page.css("input.staff_color_select").map { it["data-user"].to_i }).not_to include(@other.id)
+    end
+
+    it "sorts the colours by name ignoring case, with a name that starts with a symbol before the letters" do
+      get admin_calendar_index_path
+      names = page.css("section.colors a").map(&:text)
+      expect(names.index("_zeta Mine")).to be < names.index("Beta Mine")
+    end
+
+    it "fills the event dialog's staff list with the space's staff and their colours" do
+      get admin_calendar_index_path
+      staff = JSON.parse(page.at_css("select#staff_select")["data-staff"])
+      expect(staff.map { it["id"] }).to match_array([admin.id, @mine.id, @beta.id])
+      expect(staff.find { it["id"] == @mine.id }).to include("name" => "_zeta Mine", "color" => "#222222")
+    end
+
+    it "shows the first space's colours and staff to an admin with no space of their own" do
+      admin.update!(space_id: nil)
+      get admin_calendar_index_path
+      shown = page.css("input.staff_color_select").map { it["data-user"].to_i }
+      expect(shown).to match_array([admin.id, @mine.id, @beta.id])
+      expect(JSON.parse(page.at_css("select#staff_select")["data-staff"]).size).to eq(3)
+      expect(page.css("input[name=space_id]").map { it["value"] }.uniq).to eq([space.id.to_s])
+    end
+  end
+
   describe "recurring and external ICS unavailabilities",
     mutant_expression: [
       "Admin::CalendarController#unavailabilities_json",
