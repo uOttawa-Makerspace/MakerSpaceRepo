@@ -22,7 +22,7 @@ class CommentsController < SessionsController
 
   def destroy
     comment = Comment.find(params[:id])
-    if @user.admin? || comment.user == @user
+    if comment.deletable_by?(@user)
       write_flash(comment, "errors.comments.not_deleted", "Comment deleted succesfully") { comment.destroy }
     else
       flash[:alert] = I18n.t("errors.comments.not_yours")

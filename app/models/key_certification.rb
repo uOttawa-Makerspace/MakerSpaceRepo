@@ -1,4 +1,5 @@
 class KeyCertification < ApplicationRecord
+  include Ownable
   belongs_to :user, optional: true
   has_one_attached :pdf_file_1, dependent: :destroy
   has_one_attached :pdf_file_2, dependent: :destroy
@@ -48,6 +49,11 @@ class KeyCertification < ApplicationRecord
   validates :user, presence: true
 
   validate :validate_files
+
+  # Whether the user may open the page: the owner or an admin.
+  def viewable_by?(user)
+    owned_or_administered_by?(user)
+  end
 
   def generate_filename(file_number)
     "#{user.name.parameterize}-#{KeyCertification::FILE_NAMES[file_number - 1]}.pdf"

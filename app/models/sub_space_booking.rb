@@ -1,4 +1,5 @@
 class SubSpaceBooking < ApplicationRecord
+  include Ownable
   include DisplayUser
   include ApprovableByOthers
 
@@ -361,9 +362,18 @@ class SubSpaceBooking < ApplicationRecord
     public || user.admin? || (!blocking && owned_by?(user))
   end
 
-  # Whether the user owns the booking. A booking with no owner belongs to nobody, guests included.
-  def owned_by?(user)
-    user_id.present? && user_id == user.id
+  # Whether the user may delete or change the booking: its owner or an admin.
+  def managed_by?(user)
+    owned_or_administered_by?(user)
+  end
+
+  # Whether the user may open the edit form. A pending booking: its owner or an admin. An approved booking: an
+  # admin. A booking in any other status: anyone.
+  def editable_by?(user)
+    return owned_or_administered_by?(user) if pending?
+    return user.admin? if approved?
+
+    true
   end
 
   def self.color_legend

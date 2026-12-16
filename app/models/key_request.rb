@@ -1,4 +1,5 @@
 class KeyRequest < ApplicationRecord
+  include Ownable
   include DisplayUser
   belongs_to :user, class_name: "User", optional: true
   belongs_to :supervisor, class_name: "User", optional: true
@@ -12,6 +13,11 @@ class KeyRequest < ApplicationRecord
   MAX_DENIAL_REASON_LENGTH = 1000
 
   validates :denial_reason, length: { maximum: MAX_DENIAL_REASON_LENGTH }
+
+  # Whether the user may open the request page: its owner or an admin.
+  def viewable_by?(user)
+    owned_or_administered_by?(user)
+  end
 
   # The owner may change a request while it is being filled in, or after an admin denied it.
   def editable_by_owner?

@@ -673,4 +673,23 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
       expect(ivar(:@completed_task_requests)).to contain_exactly(done)
     end
   end
+
+  describe "who the staff pickers offer",
+    mutant_expression: ["VolunteerTasksController#show", "VolunteerTasksController#edit"] do
+    let!(:other_admin) { create(:user, :admin) }
+    let!(:regular) { create(:user, :regular_user) }
+    let!(:gone_staff) { create(:user, :staff, deleted: true) }
+
+    it "offers staff and admins who are not on the task, never regular users or deleted staff" do
+      vol_login!(staff)
+      get volunteer_task_path(task)
+      names = ivar(:@staff).map(&:last)
+      expect(names).to include(other_admin.id)
+      expect(names).not_to include(regular.id, gone_staff.id)
+      get edit_volunteer_task_path(task)
+      available = ivar(:@staff_available).pluck(:id)
+      expect(available).to include(other_admin.id, staff.id)
+      expect(available).not_to include(regular.id, gone_staff.id)
+    end
+  end
 end

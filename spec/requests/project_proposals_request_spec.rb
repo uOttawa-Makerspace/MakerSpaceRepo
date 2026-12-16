@@ -1508,6 +1508,15 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       end
     end
 
+    it "refuses a member who joined the proposal but does not own it" do
+      ProjectJoin.create!(project_proposal_id: approved.id, user_id: other.id)
+      content_login!(other)
+      expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: approved.id } }
+        .not_to change(ProjectProposal, :count)
+      expect(response).to redirect_to(project_proposals_path)
+      expect(flash[:alert]).to eq("You are not allowed to create a revision of this project proposal.")
+    end
+
     it "lets the owner revise their pending proposal and an admin revise any" do
       content_login!(owner)
       expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: pending.id } }
@@ -1615,6 +1624,19 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
         expect(ProjectJoin.exists?(join.id)).to be(true)
         expect(flash[:alert]).to eq("You can only leave a project you joined yourself.")
       end
+    end
+
+    it "does not let a member who has their own join remove another member's join" do
+      mine = ProjectJoin.create!(project_proposal_id: approved.id, user_id: other.id)
+      join = ProjectJoin.create!(project_proposal_id: approved.id, user_id: owner.id)
+      content_login!(other)
+      expect do
+        delete unjoin_project_proposal_project_proposals_path,
+               params: { project_proposal_id: approved.id, project_join_id: join.id }
+      end.not_to change(ProjectJoin, :count)
+      expect(response).to redirect_to(project_proposal_path(approved))
+      expect(flash[:alert]).to eq("You can only leave a project you joined yourself.")
+      expect(ProjectJoin.where(id: [mine.id, join.id]).count).to eq(2)
     end
 
     it "does not remove a join through a different proposal's URL" do

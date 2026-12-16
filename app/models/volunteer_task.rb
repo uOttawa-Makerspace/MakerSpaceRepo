@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class VolunteerTask < ApplicationRecord
+  include Ownable
   include Translatable
   include RemovableAttachments
 
@@ -38,6 +39,11 @@ class VolunteerTask < ApplicationRecord
   validates :cc, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :joins, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
+
+  # Whether the user may mark the task complete: staff, or the user who created it.
+  def completable_by?(user)
+    owned_or_staffed_by?(user)
+  end
 
   # Awarded means: an approved volunteer hour row, or any CC money row, belongs to the task.
   def awarded?

@@ -1,4 +1,5 @@
 class JobOrder < ApplicationRecord
+  include Ownable
   include PrefixedFileNames
   include ShopifyConcern
 
@@ -191,9 +192,7 @@ class JobOrder < ApplicationRecord
 
   # Who may open the order and use its chat: its owner, staff and admins.
   def accessible_by?(user)
-    return false if user.nil?
-
-    user.staff? || user.id == user_id
+    owned_or_staffed_by?(user)
   end
 
   # Posts +text+ to the order's chat as +sender+ and, when it was saved, emails the other participants. Call it after
@@ -383,13 +382,18 @@ class JobOrder < ApplicationRecord
 
   # Whether `user` is the order's owner and `status` is still one the owner may change (before it is quoted).
   def editable_by_owner?(user, status)
-    self.class.editable_status?(status) && user.id == user_id
+    self.class.editable_status?(status) && owned_by?(user)
   end
 
   # Who may delete this order in `status` (what the order page offers, enforced by #soft_delete!): an admin in any
   # status, the order's owner only while it is editable, nobody else.
   def deletable_by?(user, status)
     user.admin? || editable_by_owner?(user, status)
+  end
+
+  # Whether `user` may create, change and delete this order's tasks: the order's owner or an admin.
+  def tasks_managed_by?(user)
+    owned_or_administered_by?(user)
   end
 
   # DISPLAY ONLY: drives the order page's buttons from #latest_status (preloaded, possibly stale). It gates no write:

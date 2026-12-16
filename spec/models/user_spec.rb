@@ -357,18 +357,6 @@ RSpec.describe User, type: :model do
       end
     end
 
-    context "#volunteer_program?" do
-      it "should return false" do
-        user = create(:user, :regular_user)
-        expect(user.volunteer_program?).to be_falsey
-      end
-
-      it "should return true" do
-        user = create(:user, :volunteer_with_volunteer_program)
-        expect(user.volunteer_program?).to be_truthy
-      end
-    end
-
     context "#dev_program?" do
       it "should return false" do
         user = create(:user, :regular_user)
@@ -744,7 +732,6 @@ RSpec.describe User, type: :model do
       expect(v.volunteer?).to be(false)
       v.programs.create!(program_type: Program::VOLUNTEER)
       expect(v.volunteer?).to be(true)
-      expect(v.volunteer_program?).to be(true)
     end
 
     it "teams_program?" do

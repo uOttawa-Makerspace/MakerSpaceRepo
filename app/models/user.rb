@@ -1223,10 +1223,6 @@ class User < ApplicationRecord
     programs.exists?(program_type: Program::VOLUNTEER)
   end
 
-  def volunteer_program?
-    programs.exists?(program_type: Program::VOLUNTEER)
-  end
-
   def dev_program?
     programs.exists?(program_type: Program::DEV_PROGRAM)
   end

@@ -1,4 +1,6 @@
 class Exam < ApplicationRecord
+  include Ownable
+
   belongs_to :user, optional: true
   belongs_to :training_session, optional: true
   has_many :exam_questions, dependent: :destroy
@@ -20,6 +22,11 @@ class Exam < ApplicationRecord
   # Raised only to be reported (Rails.error.report): a failed exam was due a retake, but the training
   # has no questions at the session's level.
   class RetakeNotIssued < StandardError; end
+
+  # Whether the user may open the exam: its owner, or staff and admins.
+  def viewable_by?(user)
+    owned_or_staffed_by?(user)
+  end
 
   # Creates an exam of the session's training for the user, open for three days (72 hours), with up to
   # $n_exams_question random questions of the session's level. Returns the number of questions it holds;
