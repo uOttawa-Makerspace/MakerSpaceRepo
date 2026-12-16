@@ -1057,6 +1057,23 @@ RSpec.describe User, type: :model do
       expect(User.search("%")).to be_empty
     end
 
+    it ".search with a blank term matches nothing, and strips the term" do
+      expect(User.search(nil)).to be_empty
+      expect(User.search("   ")).to be_empty
+      expect(User.search("  emile ")).to contain_exactly(target)
+    end
+
+    it ".search lists at most 30 users" do
+      create_list(:user, 31, name: "Capped Person")
+      expect(User.search("capped person").to_a.size).to eq(30)
+    end
+
+    it ".directory_search needs three characters after stripping and otherwise matches nothing" do
+      expect(User.directory_search("  em ")).to be_empty
+      expect(User.directory_search(nil)).to be_empty
+      expect(User.directory_search(" emile ")).to contain_exactly(target)
+    end
+
     it ".fuzzy_search matches trigram-similar names and usernames" do
       expect(User.fuzzy_search("Emile Zolla")).to include(target)
     end

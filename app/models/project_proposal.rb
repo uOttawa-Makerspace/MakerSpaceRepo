@@ -4,6 +4,7 @@ class ProjectProposal < ApplicationRecord
   include SniffedUploadValidation
   include DisplayUser
   include Categorizable
+  include SearchableByText
   include RemovableAttachments
 
   belongs_to :user, optional: true
@@ -74,16 +75,15 @@ class ProjectProposal < ApplicationRecord
           q = ActiveRecord::Base.connection.quote("%#{normalized}%")
           n = ActiveRecord::Base.connection.quote(normalized)
 
-          where(<<~SQL, term: "%#{normalized}%", normalized: normalized)
-            LOWER(title) ILIKE :term
-            OR LOWER(client) ILIKE :term
-            OR LOWER(description) ILIKE :term
-            OR LOWER(username) ILIKE :term
-            OR similarity(LOWER(title), :normalized) > 0.15
+          similar = where(<<~SQL, normalized: normalized)
+            similarity(LOWER(title), :normalized) > 0.15
             OR similarity(LOWER(client), :normalized) > 0.15
             OR similarity(LOWER(description), :normalized) > 0.15
             OR similarity(LOWER(username), :normalized) > 0.15
           SQL
+
+          matching_text(normalized, :title, :client, :description, :username)
+            .or(similar)
             .order(Arel.sql("LOWER(title)       ILIKE #{q} DESC"))
             .order(Arel.sql("LOWER(client)      ILIKE #{q} DESC"))
             .order(Arel.sql("LOWER(username)    ILIKE #{q} DESC"))

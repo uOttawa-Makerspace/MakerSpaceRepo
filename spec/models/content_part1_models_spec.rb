@@ -404,6 +404,24 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(ProjectProposal.search(nil).to_a).to include(match, miss)
     end
 
+    it "search ignores accents and matches wildcard characters literally" do
+      accented = create(:project_proposal, title: "José 100% Done", client: "Acme", description: "plain",
+                                          username: "u1")
+      miss = create(:project_proposal, title: "Boring Thing", client: "Zed", description: "plain", username: "nobody")
+      expect(ProjectProposal.search("jose")).to include(accented)
+      expect(ProjectProposal.search("jose")).not_to include(miss)
+      expect(ProjectProposal.search("%").to_a).to eq([accented])
+      expect(ProjectProposal.search("_").to_a).to be_empty
+    end
+
+    it "search ranks a title match before a client match before a description match" do
+      by_description = create(:project_proposal, title: "Alpha", client: "Beta", description: "gizmo here",
+                                               username: "u1")
+      by_client = create(:project_proposal, title: "Gamma", client: "Gizmo Corp", description: "plain", username: "u2")
+      by_title = create(:project_proposal, title: "Gizmo Maker", client: "Delta", description: "plain", username: "u3")
+      expect(ProjectProposal.search("gizmo").to_a).to eq([by_title, by_client, by_description])
+    end
+
     it "enum approved: nil is neither approved nor not_approved; the :approved scope matches 1 only" do
       pending_pp = create(:project_proposal)
       expect([pending_pp.approved?, pending_pp.not_approved?]).to eq([false, false])
