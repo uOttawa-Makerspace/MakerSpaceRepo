@@ -101,7 +101,7 @@ RSpec.describe "Password minimum length",
   describe "an existing account with a password shorter than the minimum" do
     %w[Qz7#kP2v Qz7#kP2v!].each do |short|
       context "of #{short.length} characters" do
-        before { user.update_column(:password, BCrypt::Password.create(short).to_s) } # rubocop:disable Rails/SkipsModelValidations
+        before { user.update_column(:password, BCrypt::Password.create(short).to_s) } # rubocop:disable Rails/SkipsModelValidations -- a row the validations would refuse
 
         it "still signs in on the web" do
           sign_in(user, short)

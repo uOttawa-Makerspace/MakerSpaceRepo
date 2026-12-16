@@ -98,7 +98,7 @@ RSpec.describe User, type: :model do
           expect(user.errors[column]).to be_present
           error = value.nil? ? ActiveRecord::NotNullViolation : ActiveRecord::CheckViolation
           expect do
-            User.transaction(requires_new: true) { user.update_column(column, value) } # rubocop:disable Rails/SkipsModelValidations
+            User.transaction(requires_new: true) { user.update_column(column, value) } # rubocop:disable Rails/SkipsModelValidations -- a stored value the model would refuse, to reach the database constraint
           end.to raise_error(error)
           expect(user.reload.attributes.slice("name", "username")).to eq(stored)
         end

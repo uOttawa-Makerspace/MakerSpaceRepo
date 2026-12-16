@@ -701,7 +701,7 @@ class JobOrder < ApplicationRecord
       next TransitionResult.refused(:not_deletable) unless deletable_by?(actor, status)
 
       settle_draft_order!(status, DELETED)
-      update_columns(is_deleted: true, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      update_columns(is_deleted: true, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- soft delete skips validations and callbacks on purpose, only the flag and timestamp change
       TransitionResult.done
     end
   end

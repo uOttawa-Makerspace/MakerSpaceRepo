@@ -2154,7 +2154,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     mutant_expression: "ProjectProposalsController#create_revision" do
     it "stores no revision and returns to the original with the reasons" do
       # a legacy row stored before the name was required
-      pending.update_columns(username: "") # rubocop:disable Rails/SkipsModelValidations
+      pending.update_columns(username: "") # rubocop:disable Rails/SkipsModelValidations -- a row the validations would refuse
       content_login!(owner)
       expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: pending.id } }
         .not_to change(ProjectProposal, :count)

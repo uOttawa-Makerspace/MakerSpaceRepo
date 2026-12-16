@@ -364,7 +364,7 @@ RSpec.describe ShopOrderAudit do
 
     it "refuses a write made during the run" do
       list_pages([order(1, kind: "locker")])
-      allow_any_instance_of(ShopOrderAudit::Records).to receive(:locker) { CcMoney.create!(user: buyer, cc: 1) } # rubocop:disable RSpec/AnyInstance
+      allow_any_instance_of(ShopOrderAudit::Records).to receive(:locker) { CcMoney.create!(user: buyer, cc: 1) } # rubocop:disable RSpec/AnyInstance -- the locker is looked up on an instance the audit builds itself
 
       expect { run_audit }.to raise_error(ActiveRecord::ReadOnlyError)
       expect(CcMoney.count).to eq(0)

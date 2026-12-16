@@ -38,9 +38,9 @@ RSpec.describe JobOrderMailer, type: :mailer do
   end
 
   it "uses the French names in the French half and the English names in the English half" do
-    group.update_columns(name_fr: "Matériaux") # rubocop:disable Rails/SkipsModelValidations
-    service.update_columns(name_fr: "Plastique PLA") # rubocop:disable Rails/SkipsModelValidations
-    option.update_columns(name_fr: "Polissage") # rubocop:disable Rails/SkipsModelValidations
+    group.update_columns(name_fr: "Matériaux") # rubocop:disable Rails/SkipsModelValidations -- sets the French name behind the loaded records, which the mail reads fresh
+    service.update_columns(name_fr: "Plastique PLA") # rubocop:disable Rails/SkipsModelValidations -- sets the French name behind the loaded records, which the mail reads fresh
+    option.update_columns(name_fr: "Polissage") # rubocop:disable Rails/SkipsModelValidations -- sets the French name behind the loaded records, which the mail reads fresh
 
     french, english = quote_halves
 

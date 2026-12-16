@@ -344,7 +344,7 @@ class JobOrdersController < SessionsController
   def mark_chat_read_by_owner
     return unless current_user.id == @job_order.user_id
 
-    @job_order.chat_messages.unread(current_user).update_all(is_read: true) # rubocop:disable Rails/SkipsModelValidations
+    @job_order.chat_messages.unread(current_user).update_all(is_read: true) # rubocop:disable Rails/SkipsModelValidations -- one bulk write that flags the messages read, without touching timestamps or callbacks
   end
 
   # The order waits on the owner, who is the one viewing it.

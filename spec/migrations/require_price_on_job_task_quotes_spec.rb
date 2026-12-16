@@ -15,7 +15,7 @@ RSpec.describe RequirePriceOnJobTaskQuotes do
   # Writes the row directly: the model refuses a quote without a price, and these examples need one.
   def insert_quote(price)
     row = { job_task_id: job_task.id, price: price, created_at: Time.current, updated_at: Time.current }
-    JobTaskQuote.insert_all!([row]) # rubocop:disable Rails/SkipsModelValidations
+    JobTaskQuote.insert_all!([row]) # rubocop:disable Rails/SkipsModelValidations -- inserts a row the constraint under test rejects
   end
 
   def migrate(direction = :up)

@@ -17,7 +17,7 @@ RSpec.describe "Staff dashboard tables when the live subscription is confirmed",
   # Holds every table stream subscription on the server until the example opens
   # it, so the example can change the space while the page is not subscribed yet.
   before do
-    allow_any_instance_of(Turbo::StreamsChannel).to receive(:subscribed).and_wrap_original do |original| # rubocop:disable RSpec/AnyInstance
+    allow_any_instance_of(Turbo::StreamsChannel).to receive(:subscribed).and_wrap_original do |original| # rubocop:disable RSpec/AnyInstance -- the channel instance is created by the cable server
       subscribe_requests << true
       stream_open.wait(30)
       original.call

@@ -49,7 +49,7 @@ RSpec.describe "Job order catalogue in English and French",
 
   def translate!(blank: false)
     { job_type: job_type, group: group, service: service, option: option }.each do |key, record|
-      record.update_columns(french_texts.fetch(key).transform_values { |value| blank ? " " : value }) # rubocop:disable Rails/SkipsModelValidations
+      record.update_columns(french_texts.fetch(key).transform_values { |value| blank ? " " : value }) # rubocop:disable Rails/SkipsModelValidations -- stores the texts as is, with no timestamp change or normalising
     end
   end
 
@@ -112,7 +112,7 @@ RSpec.describe "Job order catalogue in English and French",
     end
 
     it "keeps the design request step and the job type list working with a French Design Services name" do
-      JobType.design_services.update_columns(name_fr: "Services de conception") # rubocop:disable Rails/SkipsModelValidations
+      JobType.design_services.update_columns(name_fr: "Services de conception") # rubocop:disable Rails/SkipsModelValidations -- stores the text as is, with no timestamp change or normalising
       design = order.job_tasks.create!(title: "Design", job_type: JobType.design_services)
 
       get edit_job_order_job_task_path(order, design, step: 2), params: fr
