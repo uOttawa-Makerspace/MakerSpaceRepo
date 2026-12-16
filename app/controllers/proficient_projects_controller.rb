@@ -46,7 +46,7 @@ class ProficientProjectsController < DevelopmentProgramsController
 
   def new
     @proficient_project = ProficientProject.new
-    @training_levels ||= TrainingSession.return_levels
+    @training_levels ||= TrainingLevel::WITH_GENERAL
     @trainings = Training.all
   end
 
@@ -81,7 +81,7 @@ class ProficientProjectsController < DevelopmentProgramsController
     when :refused
       redirect_to request.path, alert: @photo_refusal
     else
-      @training_levels ||= TrainingSession.return_levels
+      @training_levels ||= TrainingLevel::WITH_GENERAL
       @training_categories = Training.all.order(:name_en).pluck(:name_en, :id)
       @drop_off_location = DropOffLocation.all.order(name: :asc)
       @trainings = Training.all
@@ -111,7 +111,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   end
 
   def edit
-    @training_levels = TrainingSession.return_levels
+    @training_levels = TrainingLevel::WITH_GENERAL
     @trainings = Training.all
     @training_requirements = TrainingRequirement.all.where(proficient_project_id: @proficient_project.id)
   end
@@ -126,7 +126,7 @@ class ProficientProjectsController < DevelopmentProgramsController
     else
       flash[:alert] = validation_message(@proficient_project, "errors.shop.projects.update_invalid")
       @training_categories = Training.all.order(:name_en).pluck(:name_en, :id)
-      @training_levels = TrainingSession.return_levels
+      @training_levels = TrainingLevel::WITH_GENERAL
       @trainings = Training.all
       @drop_off_location = DropOffLocation.all.order(name: :asc)
       @photos = @proficient_project.photos.includes(image_attachment: :blob)

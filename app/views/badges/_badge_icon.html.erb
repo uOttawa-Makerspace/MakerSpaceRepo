@@ -22,14 +22,8 @@
         <% word_wrap_badge_name(name || "").each_with_index do |line, i| %>
             <tspan x="50%" dy="1em"><%= line %></tspan>
         <% end %>
-        <% if level == "none" %>
-            <%# <tspan x="50%" dy="1.1em" font-size="0.6rem">-</tspan> %>
-        <% elsif level == "Beginner" %>
-            <tspan x="50%" dy="1.1em" font-size="0.6rem">I</tspan>
-        <% elsif level == "Intermediate" %>
-            <tspan x="50%" dy="1.1em" font-size="0.6rem">II</tspan>
-        <% else %>
-            <tspan x="50%" dy="1.1em" font-size="0.6rem">III</tspan>
+        <% unless level == "none" %>
+            <tspan x="50%" dy="1.1em" font-size="0.6rem"><%= TrainingLevel.numeral(level) %></tspan>
         <% end %>
     </text>
     <path d="m 6 50

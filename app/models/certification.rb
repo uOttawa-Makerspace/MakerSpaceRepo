@@ -16,7 +16,7 @@ class Certification < ApplicationRecord
   before_validation :assign_share_token, on: :create
   validates :share_token, presence: true, on: :create
 
-  validates :level, inclusion: { in: %w[Beginner Intermediate Advanced] }
+  validates :level, inclusion: { in: TrainingLevel::ALL }
 
   default_scope -> { where(active: true) }
   scope :between_dates_picked,
@@ -145,16 +145,7 @@ class Certification < ApplicationRecord
   end
 
   def get_badge_path
-    case training_session&.level
-    when "Beginner"
-      "images/badges/bronze.png"
-    when "Intermediate"
-      "images/badges/silver.png"
-    when "Advanced"
-      "images/badges/golden.png"
-    else
-      "images/badges/none.png"
-    end
+    "images/badges/#{TrainingLevel.medal(training_session&.level)}.png"
   end
 
   # The user's highest certification in each training they hold one for, with the training and
@@ -207,8 +198,6 @@ class Certification < ApplicationRecord
     end
   end
 
-  LEVELS = %w[Beginner Intermediate Advanced].freeze
-
   # Certifications with their training known in SQL, whether earned in a training session or
   # through a proficient project.
   scope :with_training,
@@ -249,7 +238,7 @@ class Certification < ApplicationRecord
   # A session certification ranks by its session's level, a project-only one by its own level.
   # A level outside Beginner, Intermediate and Advanced has no rank.
   def rank
-    LEVELS.index(training_session_id ? training_session.level : level)
+    TrainingLevel.rank(training_session_id ? training_session.level : level)
   end
 
   def training_known?

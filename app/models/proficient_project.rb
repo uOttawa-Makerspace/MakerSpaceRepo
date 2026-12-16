@@ -35,7 +35,7 @@ class ProficientProject < ApplicationRecord
   validates :title, presence: true
   validates :title, uniqueness: { case_sensitive: false }, if: :will_save_change_to_title?
   # The levels the project form offers; a project saved without a level keeps none.
-  validates :level, inclusion: { in: TrainingSession.return_levels }, allow_nil: true
+  validates :level, inclusion: { in: TrainingLevel::WITH_GENERAL }, allow_nil: true
 
   # The English title and description stay in title / description; title_fr / description_fr are
   # optional, and localized_title / localized_description fall back to English when the French is blank.

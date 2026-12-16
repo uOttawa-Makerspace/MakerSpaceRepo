@@ -7,7 +7,6 @@ class Question < ApplicationRecord
   has_many :exams, through: :exam_questions
   has_many :answers, dependent: :destroy
 
-  LEVELS = %w[Beginner Intermediate Advanced]
   MINIMUM_ANSWERS = 2
 
   has_many :exam_responses, through: :exam_questions
@@ -24,7 +23,7 @@ class Question < ApplicationRecord
   # Rules of the admin question form, checked when a question is created or edited there.
   with_options on: :question_form do
     validates :description, presence: true
-    validates :level, inclusion: { in: LEVELS }
+    validates :level, inclusion: { in: TrainingLevel::ALL }
     validate :answers_have_text
     validate :at_least_two_answers
     validate :exactly_one_correct_answer

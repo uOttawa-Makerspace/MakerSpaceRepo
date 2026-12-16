@@ -32,15 +32,8 @@ class LearningModule < ApplicationRecord
             uniqueness: { case_sensitive: false },
             allow_blank: true
 
-  enum :level,
-       {
-         # AKA 'no level'
-         general: 'General',
-         beginner: 'Beginner',
-         intermediate: 'Intermediate',
-         advanced: 'Advanced'
-       },
-       validate: true
+  # General is no level.
+  enum :level, { general: TrainingLevel::GENERAL, **TrainingLevel.enum_values }, validate: true
 
   # The stored level text ("Beginner"), as the training levels are written; `level` itself reads the key.
   def level_name
