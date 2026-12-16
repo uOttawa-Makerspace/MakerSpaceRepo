@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1847,7 +1847,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
     t.string "locale"
     t.boolean "locked", default: false
     t.datetime "locked_until", precision: nil
-    t.string "name"
+    t.string "name", null: false
     t.string "password"
     t.string "program"
     t.boolean "read_and_accepted_waiver_form", default: false
@@ -1860,7 +1860,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
     t.datetime "updated_at", precision: nil, null: false
     t.string "url"
     t.string "use"
-    t.citext "username"
+    t.citext "username", null: false
     t.integer "wallet", default: 0
     t.string "year_of_study"
     t.string "year_of_study_entered"
@@ -1872,7 +1872,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
     t.index ["space_id"], name: "index_users_on_space_id"
     t.index ["username"], name: "index_users_on_username", opclass: :gin_trgm_ops, using: :gin
     t.check_constraint "locale::text = ANY (ARRAY['en'::character varying, 'fr'::character varying]::text[])", name: "users_locale_supported"
+    t.check_constraint "name IS NOT NULL AND name::text ~ '\\S'::text", name: "users_name_present_check"
     t.check_constraint "role::text = ANY (ARRAY['regular_user'::character varying, 'admin'::character varying, 'staff'::character varying, 'volunteer'::character varying, ''::character varying]::text[])", name: "users_role_check"
+    t.check_constraint "username IS NOT NULL AND username ~ '\\S'::citext", name: "users_username_present_check"
     t.check_constraint "year_of_study_set_by::text = ANY (ARRAY['entered'::character varying, 'backfill_last_run'::character varying, 'backfill_marked_inactive'::character varying]::text[])", name: "users_year_of_study_set_by_known"
   end
 

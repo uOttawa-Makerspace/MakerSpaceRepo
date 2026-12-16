@@ -53,7 +53,7 @@ RSpec.describe "StaffSpaces",
       end
 
       it "promotes a user whose stored record no longer passes validation" do
-        target.update_column(:name, "")
+        target.update_column(:name, "Pat <b>Target</b>") # older rows predate the name format check
         post bulk_add_users_staff_spaces_path, params: params
         expect(target.reload.role).to eq("staff")
       end
