@@ -411,6 +411,22 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
       expect(status_names(waiting)).to eq(["Waiting for User Approval", "Sent a Quote Reminder"])
       expect(deliveries.last.to).to eq([owner.email])
     end
+
+    it "keeps the recorded reminder, tells staff the email was not sent, and reports the error" do
+      waiting = order_with_task!(status_key: :user_approval)
+      session_login!(staff)
+      allow(JobOrderMailer).to receive(:send_job_quote).and_raise(NoMethodError, "undefined method 'x'")
+      allow(Rails.error).to receive(:report)
+      patch job_order_resend_quote_email_path(waiting)
+
+      expect(response).to redirect_to(job_order_path(waiting.id))
+      reference = response.request.request_id.first(8)
+      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.reminder_recorded_email_failed", reference: reference))
+      expect(status_names(waiting)).to eq(["Waiting for User Approval", "Sent a Quote Reminder"])
+      expect(Rails.error).to have_received(:report).with(
+        an_instance_of(NoMethodError), hash_including(handled: true, context: hash_including(job_order_id: waiting.id))
+      )
+    end
   end
 
   # ------------------------------------------------------------- magic links

@@ -232,7 +232,7 @@ class JobOrdersController < SessionsController
     sent = @job_order.transition!(from: [JobStatus.user_approval, JobStatus.sent_reminder],
                                   to: JobStatus.sent_reminder, actor: @user)
     if sent.ok?
-      JobOrderMailer.send_job_quote(@job_order.id, true).deliver_now
+      send_reminder_email
     else
       flash[:alert] = transition_message(sent)
     end
@@ -584,14 +584,26 @@ class JobOrdersController < SessionsController
     redirect_to job_order_path(@job_order.id)
   end
 
-  # Sends the quote email; false (reported) when the mail server could not take it. Any other error is a bug and raises
-  # (the quote is already committed, and staff can resend the email).
   def deliver_quote_email
-    JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_now
+    deliver_quote_mail(false, params[:user_comments])
+  end
+
+  # Sends the quote email (or the reminder); false when it could not be sent. Called only after the change it
+  # announces is committed, so ANY error (the mail server refusing it, or a bug in building the mail) is reported
+  # with the order id and answered with false: staff must learn the change was saved and the email was not, and
+  # the error is reported, not swallowed.
+  def deliver_quote_mail(reminder, comments = nil)
+    JobOrderMailer.send_job_quote(@job_order.id, reminder, comments).deliver_now
     true
-  rescue *ApplicationMailer::DELIVERY_ERRORS => e
+  rescue StandardError => e
     report_unexpected(e, job_order_id: @job_order.id, operation: "quote email")
     false
+  end
+
+  def send_reminder_email
+    return if deliver_quote_mail(true)
+
+    flash[:alert] = t("job_orders.alerts.reminder_recorded_email_failed", reference: error_reference)
   end
 
   def notice_status_updated

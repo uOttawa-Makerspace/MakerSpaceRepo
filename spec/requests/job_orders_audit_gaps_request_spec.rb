@@ -321,14 +321,20 @@ RSpec.describe "JobOrders audit gaps", type: :request,
       expect(status_names(order.reload).last).to eq("Waiting for User Approval")
     end
 
-    it "does not hide a bug in sending the quote email: the error page is shown, and the committed quote stays" do
+    it "tells staff the quote was saved when building the quote email fails (a bug), and reports it" do
       order, task = order_with_draft!
       allow(JobOrderMailer).to receive(:send_job_quote).and_raise(NoMethodError, "undefined method 'x'")
+      allow(Rails.error).to receive(:report)
 
       requote!(order, task, 55)
-      expect(response).to have_http_status(:internal_server_error)
+      expect(response).to redirect_to(job_order_path(order.id))
+      reference = response.request.request_id.first(8)
+      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_saved_email_failed", reference: reference))
       expect(status_names(order.reload).last).to eq("Waiting for User Approval")
       expect(order.total_price).to eq(BigDecimal("55"))
+      expect(Rails.error).to have_received(:report).with(
+        an_instance_of(NoMethodError), hash_including(handled: true, context: hash_including(job_order_id: order.id))
+      )
     end
 
     it "keeps the quote committed (and no dangling draft id) when the email fails after the draft was deleted" do
