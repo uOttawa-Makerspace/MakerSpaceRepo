@@ -40,15 +40,17 @@ class Admin::TrainingSessionsController < AdminAreaController
 
   private
 
-  # The sessions made on the picked days when both a start and an end day were picked. A day that cannot be read
-  # is refused with a message, and the list is then not limited to picked days.
+  # The sessions made on the picked days when both a start and an end day were picked. Days that ReportPeriod
+  # refuses (unreadable, out of its range, or an end before the start) get a message, and the list is then not
+  # limited to picked days.
   def within_picked_days(sessions)
     first_day, last_day = params.values_at(:start_date, :end_date)
     return sessions if first_day.blank? || last_day.blank?
 
-    sessions.created_on_days(first_day.to_s.to_date, last_day.to_s.to_date)
-  rescue Date::Error
-    flash.now[:alert] = t("admin_area.training_sessions.flash.unreadable_dates")
+    period = ReportPeriod.parse(first_day, last_day)
+    sessions.created_on_days(period.first_day, period.last_day)
+  rescue ReportPeriod::Invalid
+    flash.now[:alert] = t("admin_area.training_sessions.flash.unusable_dates")
     sessions
   end
 

@@ -520,14 +520,25 @@ RSpec.describe "Admin training area",
           travel_to Time.zone.local(2026, 6, 20, 12) do
             get admin_training_sessions_path(start_date: "not-a-date", end_date: "2026-06-12")
             expect(response).to have_http_status(:ok)
-            expect(response.body).to include("The start or end date could not be read")
+            expect(response.body).to include("The start and end dates could not be used")
             expect(listed_ids).to eq([session_record.id])
             expect(response.body).to include('value="not-a-date"')
 
             get admin_training_sessions_path(start_date: "2026-06-10", end_date: "2026-02-30", locale: "fr")
             expect(response).to have_http_status(:ok)
-            expect(response.body).to include("La date de début ou de fin ne peut pas être lue")
+            expect(response.body).to include("Les dates de début et de fin ne peuvent pas être utilisées")
             expect(listed_ids).to eq([session_record.id])
+          end
+        end
+
+        it "refuses a picked day out of range, or an end before the start, with the same message and page" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            [%w[275000-01-01 2026-06-12], %w[2026-06-10 99999999-01-01], %w[2026-06-12 2026-06-10]].each do |first, last|
+              get admin_training_sessions_path(start_date: first, end_date: last)
+              expect(response).to have_http_status(:ok)
+              expect(response.body).to include("The start and end dates could not be used")
+              expect(listed_ids).to eq([session_record.id])
+            end
           end
         end
       end
