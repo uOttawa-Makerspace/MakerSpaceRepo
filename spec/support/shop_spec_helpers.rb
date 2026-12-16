@@ -66,6 +66,9 @@ module ShopSpecHelpers
         Response.new(200, { "data" => { "draftOrders" => {
           "nodes" => @draft_pages[index] || [], "pageInfo" => { "hasNextPage" => more, "endCursor" => @fixed_cursor || "page-#{index + 1}" }
         } } })
+      elsif query.include?("collections(first:")
+        # The homepage store collections (Payments::ShopifyCatalog::COLLECTIONS_QUERY): none.
+        Response.new(200, { "data" => { "collections" => { "nodes" => [] } } })
       elsif query.include?("NodeMetafields")
         Response.new(200, { "data" => { "node" => { "metafields" => { "edges" => @metafields.map { |m| { "node" => m } } } } } })
       elsif query.include?("draftOrderCreate")

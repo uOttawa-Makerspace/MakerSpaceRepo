@@ -20,8 +20,14 @@ RSpec.describe "Checkout", type: :system do
 
   # System specs share the app server in-process, so a Net::HTTP#connect guard
   # would also break Capybara's own driver traffic; guard Shopify's client instead.
+  # The homepage's store collections query (shown after login) gets the fake's
+  # empty answer; any other Shopify query raises.
   def block_external_http_for_system!
-    allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new) { raise "Shopify must be stubbed in this example" }
+    guard = ShopSpecHelpers::FakeShopifyAdmin.new
+    guard.on_query = lambda do |query, _variables|
+      raise "Shopify must be stubbed in this example" unless query.include?("collections(first:")
+    end
+    allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new).and_return(guard)
   end
 
   def open_training_accordion
