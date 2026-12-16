@@ -12,6 +12,10 @@
 class Repository::Search
   PAGE = 12
   PREFIX_LENGTH = 3
+  # A long text is cut down before it reaches the database: its first MAX_WORDS words are matched, and its first
+  # MAX_TITLE_TEXT characters are compared with titles.
+  MAX_WORDS = 20
+  MAX_TITLE_TEXT = 200
 
   # Every word's English and French forms, as tsquery text (empty for a word the language ignores), in order.
   WORD_FORMS = <<~SQL.squish
@@ -29,13 +33,15 @@ class Repository::Search
 
   def initialize(text)
     @text = text
+    @title_text = text[0, MAX_TITLE_TEXT]
   end
 
   # The repositories of scope that match, ordered by relevance after any order scope already has.
   def within(scope)
-    every_word = scope.where(MATCH, all_words, @text)
-    matches = every_word.count(:all) >= PAGE ? every_word : scope.where(MATCH, any_word, @text)
-    matches.order(Repository.sanitize_sql_for_order([Arel.sql(RELEVANCE), all_words, @text, any_word, @text]))
+    every_word = scope.where(MATCH, all_words, @title_text)
+    matches = every_word.count(:all) >= PAGE ? every_word : scope.where(MATCH, any_word, @title_text)
+    relevance = [Arel.sql(RELEVANCE), all_words, @title_text, any_word, @title_text]
+    matches.order(Repository.sanitize_sql_for_order(relevance))
   end
 
   private
@@ -57,7 +63,7 @@ class Repository::Search
   end
 
   def words
-    @words ||= @text.scan(/[\p{L}\p{N}]+/)
+    @words ||= @text.scan(/[\p{L}\p{N}]+/).first(MAX_WORDS)
   end
 
   def word_forms

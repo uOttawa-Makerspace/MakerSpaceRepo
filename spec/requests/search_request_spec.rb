@@ -222,6 +222,13 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(repos).to eq([plain, kit])
     end
 
+    it "answers a very long query" do
+      get search_path(q: (["Laser"] * 3000).join(" "))
+
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([pub_laser])
+    end
+
     it "matches without regard to accents, in the query or in the title" do
       accented = create(:repository, title: "Découpe Bois", description: "Planche")
       plain = create(:repository, title: "Decoupe Carton", description: "Boite")

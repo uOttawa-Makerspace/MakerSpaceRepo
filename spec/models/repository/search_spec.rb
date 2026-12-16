@@ -46,6 +46,15 @@ RSpec.describe Repository::Search do
     expect(search("ard kit")).to eq([board])
   end
 
+  it "matches only the first 20 words of a very long text" do
+    drone = repository("Drone", "Carbon frame")
+    robot = repository("Robot", "Servo arm")
+    text = (["drone"] + (["zzz"] * 19) + (["robot"] * 2980)).join(" ")
+
+    expect(search(text)).to eq([drone])
+    expect(search(text)).not_to include(robot)
+  end
+
   it "finds a title close to a mistyped text" do
     basics = repository("Arduino Basics", "Getting started")
 
