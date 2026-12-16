@@ -32,6 +32,14 @@ class TrainingSession < ApplicationRecord
 
   default_scope -> { order(updated_at: :desc) }
 
+  # The first year the date range filter offers; it offers every year from this one to the current one.
+  FIRST_LISTED_YEAR = 2020
+
+  # The years the date range filter offers, newest first, as the strings it sends.
+  def self.listed_years
+    Date.current.year.downto(FIRST_LISTED_YEAR).map(&:to_s)
+  end
+
   scope :filter_by_date_range,
         ->(range) {
           case range
@@ -41,13 +49,11 @@ class TrainingSession < ApplicationRecord
             where("training_sessions.created_at >= ?", 90.days.ago)
           when "1_year"
             where("training_sessions.created_at >= ?", 1.year.ago)
-          when "2024", "2023", "2022", "2021", "2020"
+          when *listed_years
             new_years_day = Date.new(range.to_i)
             created_on_days(new_years_day, new_years_day.end_of_year)
           else
             all
-          end.tap do |scope|
-            Rails.logger.debug "Generated Scope SQL: #{scope.to_sql}"
           end
         }
 

@@ -432,6 +432,20 @@ RSpec.describe "Admin training area",
           end
         end
 
+        it "offers and filters by every year from 2020 to the current one" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            in_2025 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2025, 7, 1, 12)) }
+            get admin_training_sessions_path
+            options = Nokogiri::HTML(response.body).css("select#date_range option").map { |o| o["value"] }
+            expect(options).to eq(%w[30_days 90_days 1_year 2026 2025 2024 2023 2022 2021 2020 all])
+
+            get admin_training_sessions_path(date_range: "2025")
+            expect(listed_ids).to eq([in_2025.id])
+            get admin_training_sessions_path(date_range: "2026")
+            expect(listed_ids).to eq([session_record.id])
+          end
+        end
+
         it "filters by training, trainer and status" do
           other = create(:training_session, user: create(:user, :staff))
           get admin_training_sessions_path(training: session_record.training_id)
