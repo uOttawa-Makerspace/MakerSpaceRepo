@@ -24,8 +24,9 @@ namespace :exams do
           Rails.logger.error message
         when :passed, :failed, :failed_no_questions
           # each mail is its own job, so an address that cannot be reached does not stop the run
-          MsrMailer.finishing_exam(exam.user, exam, retake_possible: result != :failed_no_questions).deliver_later
-          MsrMailer.exam_results_staff(exam.user, exam).deliver_later
+          retake_possible = result != :failed_no_questions
+          MsrMailer.finishing_exam(exam.user, exam, retake_possible:).deliver_later
+          MsrMailer.exam_results_staff(exam.user, exam, retake_possible:).deliver_later
         end
       end
   end
