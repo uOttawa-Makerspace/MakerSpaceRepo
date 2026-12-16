@@ -83,7 +83,6 @@
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'style' does not exist on type 'Node'.
-2	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'focus' does not exist on type 'Element'.
 2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'style' does not exist on type 'Element'.
 1	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'ChildNode'.
@@ -123,7 +122,6 @@
 1	app/javascript/entrypoints/volunteer_task_requests.js	TS2339	Property 'getAttribute' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/volunteer_task_requests.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 1	app/javascript/entrypoints/volunteer_task_requests.js	TS2345	Argument of type 'Location' is not assignable to parameter of type 'string | URL'.
-1	app/javascript/entrypoints/volunteer_tasks.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 2	app/javascript/entrypoints/volunteers.js	TS2304	Cannot find name 'flatpickr'.
 2	app/javascript/src/accordion-load.js	TS2339	Property 'id' does not exist on type 'EventTarget'.
 4	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'Element'.
