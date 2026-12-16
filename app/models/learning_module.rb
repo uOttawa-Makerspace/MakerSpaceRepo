@@ -19,6 +19,8 @@ class LearningModule < ApplicationRecord
                            name_fallback: false
   has_many_attached :project_files # was: has_many :repo_files
   has_many_attached :videos # was: has_many :videos
+  validates_sniffed_upload :project_files, max_size: DOCUMENT_MAX_SIZE
+  validates_sniffed_upload :videos, max_size: VIDEO_MAX_SIZE
 
   # Normalization runs before validation, but we still want to catch if something breaks.
   # A blank shortcut is stored as nil, so any number of modules can go without one.

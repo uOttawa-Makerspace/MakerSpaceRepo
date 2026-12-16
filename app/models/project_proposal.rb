@@ -30,6 +30,8 @@ class ProjectProposal < ApplicationRecord
     attachable.variant :repo_display_wrapper, ImageVariants.webp(450 * 2, 450 * 2)
   end
 
+  validates_sniffed_upload :photos, max_size: IMAGE_MAX_SIZE
+
   has_many_attached :project_files
 
   # project files are checked by sniffed content type and size in the model

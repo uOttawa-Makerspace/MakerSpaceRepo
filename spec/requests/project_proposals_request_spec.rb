@@ -25,6 +25,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
                           equipments: "n/a", project_cost: 10 }.merge(over) }
   end
 
+  # Every blob reads as one byte over the image cap, so no large file is written.
+  def over_image_cap
+    cap = SniffedUploadValidation::IMAGE_MAX_SIZE
+    allow_any_instance_of(ActiveStorage::Blob).to receive(:byte_size).and_return(cap + 1)
+  end
+
   # The id the edit form sends to remove the proposal's photo or file with this file name.
   def photo_id(filename, proposal = pending) = attachment_id(proposal.reload.photos, filename)
 
@@ -777,6 +783,20 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(ProjectProposal.find_by(title: "New Idea").photos.count).to eq(1)
     end
 
+    describe "photos over the image size cap" do
+      before { over_image_cap }
+
+      it "refuses a create whose form photos field holds one, and stores nothing" do
+        expect_create_refused(proposal_params(photos: ["", content_png_upload], categories: %w[a]))
+        expect(response.body).to include("is too large")
+      end
+
+      it "refuses a create whose legacy images field holds one, and stores nothing" do
+        expect_create_refused({ images: [content_png_upload] }.merge(proposal_params(categories: %w[a])))
+        expect(response.body).to include("is too large")
+      end
+    end
+
     it "refuses a create when the model refuses a photo of the legacy images field, and stores nothing" do
       allow_any_instance_of(ActiveStorage::Attached::Many).to receive(:attach).and_return(false)
       expect_create_refused({ images: [content_png_upload] }.merge(proposal_params(categories: %w[a])))
@@ -832,6 +852,29 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(response).to have_http_status(:unprocessable_content)
       expect(pending.reload.title).to eq("Pending One")
       expect(pending.photos).not_to be_attached
+    end
+
+    it "refuses an edit with a photo over the image size cap in either photo field, and saves nothing" do
+      content_login!(owner)
+      over_image_cap
+      [{ project_proposal: { title: "Changed", photos: ["", content_png_upload] } },
+       { project_proposal: { title: "Changed" }, images: [content_png_upload] }].each do |params|
+        patch project_proposal_path(pending.id), params: params
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to include("is too large")
+        expect(pending.reload.title).to eq("Pending One")
+        expect(pending.photos).not_to be_attached
+      end
+    end
+
+    it "saves an edit that sends back a stored photo already over the image size cap" do
+      content_login!(owner)
+      pending.photos.attach(content_png_upload)
+      pending.photos.first.blob.update!(byte_size: SniffedUploadValidation::IMAGE_MAX_SIZE * 2)
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed", photos: ["", pending.photos.first.signed_id] } }
+      expect(pending.reload.title).to eq("Changed")
+      expect(pending.photos.count).to eq(1)
     end
 
     it "re-renders the form with the stored photos when an edit with a new photo is invalid" do

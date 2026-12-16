@@ -1,9 +1,13 @@
 class DesignDay < ApplicationRecord
+  include SniffedUploadValidation
+
   has_many :design_day_schedules, dependent: :destroy
   # Floorplans are uploaded as large scans; :preview is the copy the Design Day app shows in its tiles.
   has_many_attached :floorplans do |attachable|
     attachable.variant :preview, ImageVariants.webp(1600, 1600)
   end
+
+  validates_sniffed_upload :floorplans, max_size: IMAGE_MAX_SIZE
 
   # Floorplans are listed in upload order everywhere: the admin form, the legacy data endpoint and /api/v1, whose
   # titles, days and URLs are parallel lists. has_many_attached gives its attachments no order, so the two

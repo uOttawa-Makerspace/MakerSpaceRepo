@@ -1,4 +1,5 @@
 class Question < ApplicationRecord
+  include SniffedUploadValidation
   include Translatable
   include KeepsStoredAttachments
 
@@ -30,6 +31,7 @@ class Question < ApplicationRecord
     validate :exactly_one_correct_answer
   end
   has_many_attached :images
+  validates_sniffed_upload :images, max_size: IMAGE_MAX_SIZE
   validates :images,
             file_content_type: {
               allow: %w[image/jpeg image/png],

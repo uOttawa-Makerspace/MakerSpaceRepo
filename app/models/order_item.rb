@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class OrderItem < ApplicationRecord
+  include SniffedUploadValidation
+
   WAITING = "Waiting for approval"
   AWARDED = "Awarded"
   REVOKED = "Revoked"
@@ -9,6 +11,7 @@ class OrderItem < ApplicationRecord
   belongs_to :proficient_project, optional: true
   belongs_to :order, optional: true
   has_many_attached :files
+  validates_sniffed_upload :files, max_size: DOCUMENT_MAX_SIZE
   validates :files,
             file_content_type: {
               allow: %w[
