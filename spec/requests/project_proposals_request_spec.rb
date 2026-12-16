@@ -1251,6 +1251,28 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(pending.reload.photos.attachments.map(&:id)).to eq([kept.id])
     end
 
+    it "removes no photo or file of another proposal ticked by id" do
+      theirs = create(:project_proposal, :approved, user: other)
+      attach_png(theirs, "theirs.png")
+      theirs.project_files.attach(io: StringIO.new("theirs"), filename: "theirs.txt", content_type: "text/plain")
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("theirs.png", theirs)],
+                      deletefiles: [file_id("theirs.txt", theirs)] }
+      expect(response).to redirect_to(project_proposal_path(pending.reload))
+      expect(theirs.reload.photos.map { |p| p.filename.to_s }).to eq(["theirs.png"])
+      expect(theirs.project_files.map { |f| f.filename.to_s }).to eq(["theirs.txt"])
+    end
+
+    it "removes the ticked photos when their ids come comma-joined in one value" do
+      attach_png(pending, "one.png")
+      attach_png(pending, "two.png")
+      attach_png(pending, "keep.png")
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" },
+                      deleteimages: "#{photo_id('one.png')},#{photo_id('two.png')}," }
+      expect(photo_names).to eq(["keep.png"])
+    end
+
     it "removes no attachment named by its file name instead of its id" do
       attach_png(pending, "same.png")
       attach_png(pending, "same.png")
@@ -1394,33 +1416,43 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
     it "keeps the revision's file in storage and downloadable when the original drops it" do
       expect(revision.project_files.first.blob_id).to eq(pending.project_files.first.blob_id)
-      patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt")] }
+      perform_enqueued_jobs do
+        patch project_proposal_path(pending.id),
+              params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt")] }
+      end
       expect(pending.reload.project_files.count).to eq(0)
       expect(revision.reload.project_files.map { |f| f.filename.to_s }).to eq(["shared.txt"])
       expect(revision.project_files.first.download).to eq("shared bytes")
     end
 
     it "keeps the revision's photo in storage when the original drops it" do
-      patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("shared.png")] }
+      perform_enqueued_jobs do
+        patch project_proposal_path(pending.id),
+              params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("shared.png")] }
+      end
       expect(pending.reload.photos.count).to eq(0)
       expect(revision.reload.photos.first.download).to eq(File.binread(Rails.root.join("spec/support/assets/avatar.png")))
     end
 
     it "keeps the original's file when the revision drops it" do
-      patch project_proposal_path(revision.id),
-            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt", revision)] }
+      perform_enqueued_jobs do
+        patch project_proposal_path(revision.id),
+              params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt", revision)] }
+      end
       expect(revision.reload.project_files.count).to eq(0)
       expect(pending.reload.project_files.first.download).to eq("shared bytes")
     end
 
     it "purges the stored file once the last proposal using it drops it" do
       blob = pending.project_files.first.blob
-      patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt")] }
-      patch project_proposal_path(revision.id),
-            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt", revision)] }
+      perform_enqueued_jobs do
+        patch project_proposal_path(pending.id),
+              params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt")] }
+      end
+      perform_enqueued_jobs do
+        patch project_proposal_path(revision.id),
+              params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt", revision)] }
+      end
       expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
     end
 

@@ -386,6 +386,20 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(ActiveStorage::Attachment.exists?(video_id)).to be(false)
       end
 
+      it "removes no photo, file or video of another project ticked by id" do
+        elsewhere = create(:proficient_project)
+        photo = create(:photo, proficient_project: elsewhere)
+        file = create(:repo_file, proficient_project: elsewhere)
+        video = create(:video, :with_video, proficient_project: elsewhere)
+        patch proficient_project_path(project),
+              params: project_params.merge(deleteimages: "#{photo.id},", deletefiles: "#{file.id},",
+                                           deletevideos: "#{video.video.first.id},")
+        expect(response).to redirect_to(proficient_project_path(project.id))
+        expect(photo.reload.image).to be_attached
+        expect(file.reload.file).to be_attached
+        expect(video.reload.video).to be_attached
+      end
+
       describe "training requirements", mutant_expression: "ProficientProjectsController#update" do
         let(:t2) { create(:training) }
         let!(:existing) { create(:training_requirement, :"3d_printing", proficient_project: project) }

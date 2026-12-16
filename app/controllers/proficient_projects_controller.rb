@@ -392,7 +392,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def update_media
     update_photos
     update_files
-    update_videos
+    @proficient_project.remove_ticked_videos(params["deletevideos"])
   end
 
   # New photos are added before any ticked one is removed, so a refused photo leaves the existing
@@ -400,12 +400,11 @@ class ProficientProjectsController < DevelopmentProgramsController
   # stored file after the surrounding transaction has committed, so a failed save keeps the files.
   def update_photos
     create_photos
-    @proficient_project.photos.unscope(:order).where(id: ticked_ids("deleteimages")).find_each(&:destroy)
+    @proficient_project.remove_ticked(:photos, params["deleteimages"])
   end
 
   def update_files
-    ticked = ticked_ids("deletefiles")
-    @proficient_project.repo_files.where(id: ticked).find_each(&:destroy)
+    @proficient_project.remove_ticked(:repo_files, params["deletefiles"])
 
     Array(params["files"]).each do |f|
       repo = RepoFile.new(file: f, proficient_project_id: @proficient_project.id)
@@ -414,21 +413,6 @@ class ProficientProjectsController < DevelopmentProgramsController
         :alert
       ] = "Make sure you only upload PDFs for the project files, the PDFs were uploaded"
     end
-  end
-
-  def update_videos
-    ticked = ticked_ids("deletevideos")
-    return if ticked.empty?
-
-    @proficient_project.videos.each do |f|
-      removed = f.video.attachments.where(id: ticked).each(&:destroy)
-      f.destroy if removed.any? && !f.reload.video.attached?
-    end
-  end
-
-  # Record ids ticked for removal on the edit form: a comma-joined string (or a list).
-  def ticked_ids(name)
-    Array(params[name]).flat_map { |v| v.to_s.split(",") }.map(&:strip).reject(&:blank?).map(&:to_i)
   end
 
   def set_drop_off_location

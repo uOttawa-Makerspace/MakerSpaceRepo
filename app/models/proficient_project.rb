@@ -3,6 +3,7 @@ require "uri"
 
 class ProficientProject < ApplicationRecord
   include Translatable
+  include RemovableAttachments
   # Each session holds the certification it awarded, so a project with sessions cannot be deleted.
   has_many :proficient_project_sessions, dependent: :restrict_with_error
   belongs_to :training, optional: true
@@ -69,6 +70,18 @@ class ProficientProject < ApplicationRecord
       training_requirements.reject { |r| wanted.include?([r.training_id, r.level]) }.each(&:destroy)
       kept = training_requirements.reload.map { |r| [r.training_id, r.level] }
       (wanted - kept).each { |id, level| create_training_requirements(id, level) }
+    end
+  end
+
+  # Removes the ticked video files (by attachment id) of the project's own videos; a video left
+  # without a file is removed too.
+  def remove_ticked_videos(ticked)
+    ids = RemovableAttachments.ticked_ids(ticked)
+    return if ids.empty?
+
+    videos.each do |video|
+      removed = video.video.attachments.where(id: ids).destroy_all
+      video.destroy if removed.any? && !video.reload.video.attached?
     end
   end
 
