@@ -528,6 +528,15 @@ RSpec.describe "Content pages (part 2)",
       expect(faq1.reload.title_en).to eq("First?")
     end
 
+    it "shows the update failure alert on the rendered form only, not on the next page" do
+      sign_in_as(:admin)
+      patch faq_path(faq1), params: { faq: { title_en: "" } }
+      expect(response.body).to include("The FAQ entry was not updated.")
+      get faqs_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("The FAQ entry was not updated.")
+    end
+
     it "reorders by the submitted id list, appending unmentioned FAQs" do
       faq3 = create(:faq, order: 3)
       sign_in_as(:admin)
