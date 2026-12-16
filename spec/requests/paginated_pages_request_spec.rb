@@ -21,19 +21,24 @@ RSpec.describe "Paged lists", type: :request do
     doc.css("nav ul.pagination a.page-link").map { |a| a["href"].to_s }.grep(/[?&]#{key}=2(&|\z)/)
   end
 
-  # Gets +path+ for page 1 and page 2 and checks the record texts that +items+ extracts from each.
-  def expect_two_pages(path, limit:, total:, key: "page", params: {}, items:)
-    get path, params: params
-    first_page = instance_exec(&items)
-    expect(first_page.size).to eq(limit)
-    expect(page_link_hrefs(key)).not_to be_empty
-    expect(doc.css("nav ul.pagination li.page-item.active").map { |li| li.text.squish }.uniq).to eq(["1"])
+  def active_pages = doc.css("nav ul.pagination li.page-item.active").map { |li| li.text.squish }.uniq
 
-    get path, params: params.merge(key => 2)
-    second_page = instance_exec(&items)
-    expect(second_page.size).to eq(total - limit)
+  # Gets +path+ for page 1 and page 2 and checks the record texts that +items+ extracts from each.
+  # +sizes+ is [records on page 1, records on page 2].
+  def expect_two_pages(path, sizes, items:, key: "page", params: {})
+    first_page = expect_page(path, 1, sizes.first, items: items, key: key, params: params)
+    expect(page_link_hrefs(key)).not_to be_empty
+    second_page = expect_page(path, 2, sizes.last, items: items, key: key, params: params)
     expect(second_page & first_page).to be_empty
-    expect(doc.css("nav ul.pagination li.page-item.active").map { |li| li.text.squish }.uniq).to eq(["2"])
+  end
+
+  # Gets one page of +path+ and checks its record count and active page link; returns its records.
+  def expect_page(path, number, size, **opts)
+    get path, params: opts[:params].merge(opts[:key] => number)
+    records = instance_exec(&opts[:items])
+    expect(records.size).to eq(size)
+    expect(active_pages).to eq([number.to_s])
+    records
   end
 
   def expect_no_page_links(path, params: {})
@@ -52,7 +57,7 @@ RSpec.describe "Paged lists", type: :request do
     it "lists 20 of a shopper's completed orders a page" do
       21.times { |i| create(:order, :completed, user: shopper, subtotal: i + 1, total: i + 1) }
       sign_in(shopper)
-      expect_two_pages(orders_path, limit: 20, total: 21, items: rows_of)
+      expect_two_pages(orders_path, [20, 1], items: rows_of)
     end
 
     it "pages the admin's all-orders list on its own page key, 20 a page" do
@@ -93,7 +98,7 @@ RSpec.describe "Paged lists", type: :request do
     it "lists 20 of a member's kits a page" do
       kits!(21, member)
       sign_in(member)
-      expect_two_pages(project_kits_path, limit: 20, total: 21, items: rows_of)
+      expect_two_pages(project_kits_path, [20, 1], items: rows_of)
     end
 
     it "pages the admin's all-kits list on its own page key, 20 a page" do
@@ -122,14 +127,15 @@ RSpec.describe "Paged lists", type: :request do
     def earn!(count)
       count.times do |i|
         earner = create(:user, :regular_user, name: format("Earner %02d", i))
-        create(:certification, user: earner, training_session: session_record, training: training, level: "Intermediate")
+        create(:certification, user: earner, training_session: session_record, training: training, 
+level: "Intermediate")
       end
     end
 
     it "lists 20 badges a page, with the range above and below" do
       earn!(21)
       sign_in(admin)
-      expect_two_pages(badges_path, limit: 20, total: 21, items: -> { doc.css(".col-md-3").map { |c| c.text.squish } })
+      expect_two_pages(badges_path, [20, 1], items: -> { doc.css(".col-md-3").map { |c| c.text.squish } })
       get badges_path
       expect(doc.css("ul.pagination").size).to eq(2)
     end
@@ -153,7 +159,7 @@ RSpec.describe "Paged lists", type: :request do
     it "lists 50 a page, with page links above and below" do
       questions!(51)
       sign_in(admin)
-      expect_two_pages(questions_path, limit: 50, total: 51, items: rows_of)
+      expect_two_pages(questions_path, [50, 1], items: rows_of)
       get questions_path
       expect(doc.css("ul.pagination").size).to eq(2)
     end
@@ -170,15 +176,19 @@ RSpec.describe "Paged lists", type: :request do
     let(:training) { create(:training, spaces: [space]) }
     let!(:trainer) { create(:user, :staff).tap { |u| StaffSpace.create!(user: u, space: space) } }
 
+    # The page has a stray closing tag the HTML4 parser mishandles, so rows are read with the HTML5 parser.
+    def session_rows = -> { Nokogiri::HTML5(response.body).css("td.date-cell").map { |td| td.parent.text.squish } }
+
     def sessions!(count)
-      Array.new(count) { |i| create(:training_session, user: trainer, training: training, space: space, level: "Beginner", created_at: (i + 1).minutes.ago) }
+      Array.new(count) do |i|
+ create(:training_session, user: trainer, training: training, space: space, level: "Beginner", 
+created_at: (i + 1).minutes.ago) end
     end
 
-    # The list reads each session's training and users one by one (a known N+1), so Bullet is off here.
-    it "lists 50 a page, with page links above and below", :skip_bullet do
+    it "lists 50 a page, with page links above and below" do
       sessions!(51)
       sign_in(trainer)
-      expect_two_pages(staff_training_sessions_path, limit: 50, total: 51, items: -> { Nokogiri::HTML5(response.body).css("td.date-cell").map { |td| td.parent.text.squish } })
+      expect_two_pages(staff_training_sessions_path, [50, 1], items: session_rows)
       get staff_training_sessions_path
       expect(doc.css("ul.pagination").size).to eq(2)
     end
@@ -204,29 +214,29 @@ RSpec.describe "Paged lists", type: :request do
 
     it "pages the explore list 12 a page" do
       repos!(13)
-      expect_two_pages(explore_path, limit: 12, total: 13, items: titles)
+      expect_two_pages(explore_path, [12, 1], items: titles)
     end
 
     it "pages a search result 12 a page" do
       repos!(13)
-      expect_two_pages(search_path, limit: 12, total: 13, params: { q: "Card Repo" }, items: titles)
+      expect_two_pages(search_path, [12, 1], params: { q: "Card Repo" }, items: titles)
     end
 
     it "pages a category list 12 a page" do
       repos!(13, category: "Mobile")
-      expect_two_pages(category_path(slug: "mobile-development"), limit: 12, total: 13, items: titles)
+      expect_two_pages(category_path(slug: "mobile-development"), [12, 1], items: titles)
     end
 
     it "pages the liked list 12 a page" do
       repos!(13).each { |repo| Like.create!(user_id: viewer.id, repository_id: repo.id) }
       sign_in(viewer)
-      expect_two_pages(likes_user_path(viewer.username), limit: 12, total: 13, items: titles)
+      expect_two_pages(likes_user_path(viewer.username), [12, 1], items: titles)
     end
 
     it "pages a profile's repositories 18 a page and shows the range" do
       repos!(19, owner: viewer, users: [viewer])
       sign_in(viewer)
-      expect_two_pages(user_path(viewer.username), limit: 18, total: 19, items: titles)
+      expect_two_pages(user_path(viewer.username), [18, 1], items: titles)
       get user_path(viewer.username)
       expect(doc.text.squish).to include("Displaying")
     end
@@ -251,7 +261,7 @@ RSpec.describe "Paged lists", type: :request do
     it "lists 50 of a volunteer's hours a page" do
       hours!(51)
       sign_in(volunteer)
-      expect_two_pages(volunteer_hours_path, limit: 50, total: 51, items: rows_of)
+      expect_two_pages(volunteer_hours_path, [50, 1], items: rows_of)
     end
 
     it "shows no page links for a single page" do
@@ -265,13 +275,14 @@ RSpec.describe "Paged lists", type: :request do
     let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
 
     def tasks!(count)
-      Array.new(count) { |i| create(:volunteer_task, title: format("Open Task %02d", i), created_at: (i + 1).minutes.ago) }
+      Array.new(count) do |i|
+ create(:volunteer_task, title: format("Open Task %02d", i), created_at: (i + 1).minutes.ago) end
     end
 
     it "lists 50 open tasks a page on the available page key" do
       tasks!(51)
       sign_in(volunteer)
-      expect_two_pages(volunteer_tasks_path, limit: 50, total: 51, key: "page_available",
+      expect_two_pages(volunteer_tasks_path, [50, 1], key: "page_available",
                        items: -> { doc.css("#available-pane").text.scan(/Open task \d+/i).uniq })
     end
 
@@ -286,13 +297,14 @@ RSpec.describe "Paged lists", type: :request do
     let(:admin) { create(:user, :admin) }
 
     def proposals!(count)
-      Array.new(count) { |i| create(:project_proposal, :approved, title: format("Proposal %02d", i), created_at: (i + 1).minutes.ago) }
+      Array.new(count) do |i|
+ create(:project_proposal, :approved, title: format("Proposal %02d", i), created_at: (i + 1).minutes.ago) end
     end
 
     it "lists 20 a page" do
       proposals!(21)
       sign_in(admin)
-      expect_two_pages(project_proposals_path, limit: 20, total: 21,
+      expect_two_pages(project_proposals_path, [20, 1],
                        items: -> { doc.css("a").map { |a| a.text.squish }.grep(/\AProposal \d+\z/) })
     end
 

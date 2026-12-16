@@ -12,6 +12,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
 
   def index
     scope = TrainingSession.where(user_id: @user.id).order(created_at: :desc)
+                           .preload(:training, :user, :space, :certifications, :users)
     @pagy, @sessions = pagy(scope, limit: 50)
 
     respond_to do |format|
