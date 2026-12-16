@@ -412,4 +412,80 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
       expect(body.size).to eq(4 + 3)
     end
   end
+
+  describe "assignee colours, order and flags of the listed shifts" do
+    let(:ann) { create(:user, :staff, name: "Ann Staff") }
+    let(:bob) { create(:user, :staff, name: "Bob Staff") }
+
+    def colour(user, color) = StaffSpace.find_or_create_by!(user: user, space: space).update!(color: color)
+
+    # the model fills a blank colour in on save, but the column allows NULL and blanks, so older rows can have one
+    def blank_colour(user)
+      StaffSpace.find_or_create_by!(user: user, space: space)
+                .update_columns(color: "") # rubocop:disable Rails/SkipsModelValidations
+    end
+    def background = body.first["extendedProps"]["background"]
+
+    # event_assignments.user_id has no NOT NULL constraint, so legacy rows without a user can exist
+    def assign_nobody(event) = EventAssignment.new(event: event).save!(validate: false)
+
+    it "uses the default colour for an assignee whose colour is blank" do
+      blank_colour(ann)
+      EventAssignment.create!(event: shift, user: ann)
+      shifts(window)
+      expect(background).to eq("linear-gradient(to right, #3788d8 0.0%, #3788d8 100.0%);")
+    end
+
+    it "uses the colours of the space's own staff only" do
+      colour(ann, "#ff0000")
+      StaffSpace.create!(user: bob, space: other_space, color: "#00ff00")
+      ev = shift
+      EventAssignment.create!(event: ev, user: ann)
+      EventAssignment.create!(event: ev, user: bob)
+      shifts(window)
+      expect(background).to eq("linear-gradient(to right, #ff0000 0.0%, #ff0000 50.0%, #3788d8 50.0%, #3788d8 100.0%);")
+    end
+
+    it "gives an assignment without a user no stripe" do
+      colour(ann, "#ff0000")
+      ev = shift
+      assign_nobody(ev)
+      EventAssignment.create!(event: ev, user: ann)
+      shifts(window)
+      expect(background).to eq("linear-gradient(to right, #ff0000 0.0%, #ff0000 100.0%);")
+    end
+
+    it "uses the default colour for a shift whose only assignment has no user" do
+      assign_nobody(shift)
+      shifts(window)
+      expect(response).to have_http_status(:ok)
+      expect(background).to eq("#3788d8")
+    end
+
+    it "flags a shift that fills a whole day as all-day and one that does not as not all-day" do
+      day = t0.in_time_zone.beginning_of_day
+      full = shift(start_time: day + 2.days, end_time: day + 3.days)
+      part = shift(start_time: day + 2.days, end_time: day + 2.days + 12.hours)
+      shifts(window)
+      expect(body.to_h { |r| [r["id"], r["allDay"]] }).to eq("event-#{full.id}" => true, "event-#{part.id}" => false)
+    end
+
+    it "lists shifts by start time, then by creation, whatever the order they were stored in" do
+      late = shift(start_time: t0 + 3.hours, end_time: t0 + 4.hours)
+      first = shift(start_time: t0 + 1.hour, end_time: t0 + 2.hours)
+      same_a = shift(start_time: t0 + 2.hours, end_time: t0 + 3.hours)
+      same_b = shift(start_time: t0 + 2.hours, end_time: t0 + 3.hours)
+      same_a.update!(description: "Edited after the other was created")
+      shifts(window)
+      expect(body.map { |r| r["id"] }).to eq([first, same_a, same_b, late].map { |e| "event-#{e.id}" })
+    end
+
+    it "shows a shift with an empty recurrence rule once, as a one-off event, without reporting a rule error" do
+      ev = shift(recurrence_rule: "")
+      allow(Rails.error).to receive(:report)
+      shifts(window)
+      expect(body.map { |r| r["id"] }).to eq(["event-#{ev.id}"])
+      expect(Rails.error).not_to have_received(:report)
+    end
+  end
 end
