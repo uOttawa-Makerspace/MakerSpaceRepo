@@ -46,7 +46,7 @@ RSpec.describe UsersController, type: :controller do
 
       it "confirms and welcomes a user whose stored record no longer passes validation" do
         user = create(:user, :regular_user_not_confirmed)
-        user.update_column(:name, "")
+        user.update_column(:name, "Pat <b>Member</b>") # older rows predate the name format check
         post :apply_confirmation, params: { token: user.generate_token_for(:email_confirmation) }
         expect(User.find(user.id).confirmed?).to be(true)
         expect(ActionMailer::Base.deliveries.map(&:to).flatten).to eq([user.email])

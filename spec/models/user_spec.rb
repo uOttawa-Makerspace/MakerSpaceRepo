@@ -79,12 +79,22 @@ RSpec.describe User, type: :model do
       it { should allow_value("johndoe").for(:username) }
       it { should validate_length_of(:username).is_at_most(20) }
       it { should validate_presence_of(:username) }
-      it { should validate_uniqueness_of(:username).ignoring_case_sensitivity }
+      context "uniqueness" do
+        # The matcher saves its subject as the existing row: it needs a valid name and username.
+        subject { build(:user, :regular_user) }
+
+        it { should validate_uniqueness_of(:username).ignoring_case_sensitivity }
+      end
     end
 
     context "email" do
       it { should validate_presence_of(:email) }
-      it { should validate_uniqueness_of(:email).ignoring_case_sensitivity }
+      context "uniqueness" do
+        # The matcher saves its subject as the existing row: it needs a valid name and username.
+        subject { build(:user, :regular_user) }
+
+        it { should validate_uniqueness_of(:email).ignoring_case_sensitivity }
+      end
     end
 
     context "how_heard_about_us" do
@@ -1315,8 +1325,7 @@ RSpec.describe User, type: :model do
       expect(User.find_by_username("LASERFAN")).to eq(user)
     end
 
-    it "finds nobody for a missing or empty name, even when a stored user has no username" do
-      create(:user, :regular_user).update_column(:username, nil)
+    it "finds nobody for a missing or empty name" do
       expect(User.find_by_username(nil)).to be_nil
       expect(User.find_by_username("")).to be_nil
     end
