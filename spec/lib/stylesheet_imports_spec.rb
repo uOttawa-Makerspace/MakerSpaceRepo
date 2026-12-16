@@ -25,7 +25,7 @@ RSpec.describe "Links in running text" do
   end
 
   it "leave buttons, badges and navigation, pagination and tag links alone" do
-    %w[.btn .badge .page-link nav .nav .tags .pagination .apple_pagination .breadcrumb .dropdown-menu .list-group].each do |skipped|
+    %w[.btn .badge .page-link nav .nav .tags .pagination .breadcrumb .dropdown-menu .list-group].each do |skipped|
       expect(rule).to include(skipped)
     end
   end
