@@ -314,6 +314,10 @@ en:
       flash:
         updated: "Action completed."
         deleted: "Certification deleted. This action can't be undone"
+    pi_readers:
+      flash:
+        registered: "Reader registered"
+        updated: "Updated successfully"
     skills:
       manager: "Admin's Skill Manager"
       name: "Name"
@@ -663,6 +667,10 @@ fr:
       flash:
         updated: "Action effectuée."
         deleted: "La certification a été supprimée. Cette action est irréversible"
+    pi_readers:
+      flash:
+        registered: "Lecteur enregistré"
+        updated: "Mis à jour"
     skills:
       manager: "Gestion des types de compétences"
       name: "Nom"

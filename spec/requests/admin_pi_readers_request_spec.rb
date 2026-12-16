@@ -31,6 +31,12 @@ RSpec.describe "Admin pi readers",
     expect(pi_reader.reload).to have_attributes(space_id: space.id, pi_location: "Bench 4")
   end
 
+  it "says the reader was updated in French for a French request" do
+    sign_in_as(:admin)
+    patch admin_pi_reader_path(pi_reader), params: params.merge(locale: "fr")
+    expect(flash[:notice]).to eq("Mis à jour")
+  end
+
   it "falls back to root without a referer" do
     sign_in_as(:admin)
     patch admin_pi_reader_path(pi_reader), params: params
@@ -74,6 +80,20 @@ RSpec.describe "Admin pi readers",
       expect(response).to redirect_to(admin_keys_url)
       expect(flash[:notice]).to eq("Reader registered")
       expect(PiReader.last).to have_attributes(pi_mac_address: "aa:bb:cc:00:11:22", space_id: space.id, pi_location: "Door")
+    end
+
+    it "says the reader was registered in French for a French request" do
+      sign_in_as(:admin)
+      post admin_pi_readers_path, params: create_params.merge(locale: "fr")
+      expect(flash[:notice]).to eq("Lecteur enregistré")
+    end
+
+    it "refuses to adopt a legacy row into a missing space in French for a French request" do
+      sign_in_as(:admin)
+      create(:pi_reader, space: nil, pi_location: "old", pi_mac_address: "aa:bb:cc:00:11:22")
+      post admin_pi_readers_path,
+           params: { pi_reader_params: { pi_mac_address: "aa:bb:cc:00:11:22", space_id: 0 }, locale: "fr" }
+      expect(flash[:alert]).to eq("L'espace doit exister")
     end
 
     it "adopts a legacy space-less row with the same normalized mac: assigns space/location, normalizes the mac, no duplicate" do

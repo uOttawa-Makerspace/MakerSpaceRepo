@@ -62,6 +62,12 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(flash[:alert]).to eq("You cannot access this area.")
     end
 
+    it "show says so in French for a French request" do
+      content_sign_in_as(:regular)
+      get proficient_project_path(project), params: { locale: "fr" }
+      expect(flash[:alert]).to eq("Vous ne pouvez pas accéder à cette zone.")
+    end
+
     ["In progress", "Awarded", "Waiting for approval"].each do |status|
       it "show renders for a buyer whose item is '#{status}'" do
         order_item_for(buyer, status: status)
@@ -152,6 +158,11 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(pp.level).to eq("Beginner")
         expect(response).to redirect_to(proficient_project_path(pp.id))
         expect(flash[:notice]).to eq("Proficient Project successfully created.")
+      end
+
+      it "says the project was created in French for a French request" do
+        post proficient_projects_path, params: project_params.merge(locale: "fr")
+        expect(flash[:notice]).to eq("Le projet de compétence a été créé.")
       end
 
       it "renders new with 422 for a blank or duplicate title" do
@@ -285,6 +296,11 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(project.cc).to eq(42)
         expect(response).to redirect_to(proficient_project_path(project.id))
         expect(flash[:notice]).to eq("Proficient Project successfully updated.")
+      end
+
+      it "says the project was updated in French for a French request" do
+        patch proficient_project_path(project), params: project_params(title: "renamed thing").merge(locale: "fr")
+        expect(flash[:notice]).to eq("Le projet de compétence a été mis à jour.")
       end
 
       it "refuses a level the form does not offer with a message and keeps the stored one" do
@@ -462,6 +478,11 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
           .and change(OrderItem, :count).by(-1)
         expect(response).to redirect_to(proficient_projects_path)
         expect(flash[:notice]).to eq("Proficient Project has been successfully deleted.")
+      end
+
+      it "says the project was deleted in French for a French request" do
+        delete proficient_project_path(project), params: { locale: "fr" }
+        expect(flash[:notice]).to eq("Le projet de compétence a été supprimé.")
       end
 
       it "refuses to delete a project whose sessions hold certifications, keeping all of it" do
@@ -674,6 +695,23 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(oi.reload.status).to eq("Waiting for approval")
     end
 
+    it "refuses a regular user in French for a French request" do
+      content_login!(buyer)
+      post approve_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "x" }, locale: "fr" }
+      expect(flash[:alert]).to eq("Seuls les membres du personnel peuvent accéder à cette zone.")
+      expect(oi.reload.status).to eq("Waiting for approval")
+    end
+
+    it "shows the approval on the staff queue in French for a French request" do
+      content_sign_in_as(:admin)
+      post approve_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "ok" }, locale: "fr" }
+      follow_redirect!
+      banners = Nokogiri::HTML(response.body).css("#flash .alert[role=alert]")
+      expect(banners.map { |banner| banner.text.strip }).to eq(["Le projet a été approuvé !"])
+    end
+
     %i[staff admin].each do |role|
       it "#{role}: awards, creates the session and certification, emails 'Passed'" do
         user = content_sign_in_as(role)
@@ -822,6 +860,16 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(response).to redirect_to(requests_proficient_projects_path)
         expect(ActionMailer::Base.deliveries.last.to).to eq([buyer.email])
       end
+    end
+
+    it "shows the revocation as a warning on the staff queue in French for a French request" do
+      content_sign_in_as(:admin)
+      post revoke_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "no" }, locale: "fr" }
+      follow_redirect!
+      banners = Nokogiri::HTML(response.body).css("#flash .alert[role=alert]")
+      expect(banners.map { |banner| banner.text.strip }).to eq(["Le projet a été révoqué."])
+      expect(banners.first[:class]).to include("alert-warning")
     end
 
     ["In progress", "Awarded", "Revoked"].each do |status|

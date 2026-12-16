@@ -169,6 +169,7 @@ en:
       pi_readers:
         not_registered: "The reader was not registered."
         not_updated: "The reader was not updated."
+        space_missing: "Space must exist"
       settings:
         category_in_use: "The category is used by projects, so it was not removed."
         course_not_added: "The course was not added."
@@ -239,6 +240,8 @@ en:
         not_waiting: "That submission is no longer waiting for approval; it may already have been approved or revoked."
         approve_invalid: "The approval could not be saved, so no badge was awarded:"
         revoke_invalid: "The submission could not be revoked:"
+        no_access: "You cannot access this area."
+        staff_only: "Only staff members can access this area."
     lockers:
       range_invalid: "Enter a first and last locker number, the last not smaller than the first"
       not_accepted: "New locker rentals are not currently accepted."
