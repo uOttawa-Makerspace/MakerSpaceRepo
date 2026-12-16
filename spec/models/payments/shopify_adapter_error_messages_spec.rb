@@ -145,6 +145,12 @@ RSpec.describe "Shopify refusals in error messages" do
                             "Draft order is locked for [email], see [url]"])
     end
 
+    it "keeps a message with line breaks on one log line" do
+      message = "first\r\nFAKE line\n\n  more"
+      Payments::ShopifyAdapter::RefusalLog.call(operation: "op", user_errors: [{ "message" => message }])
+      expect(warned).to eq(["Shopify refused op (no record, draft none): first FAKE line more"])
+    end
+
     it "logs one line per message and nothing when the delete succeeded" do
       fake = stub_shopify_admin!
       Payments::ShopifyAdapter::DraftRemoval.call(fake.draft_id)

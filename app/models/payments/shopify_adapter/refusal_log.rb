@@ -10,7 +10,8 @@ module Payments
       EMAIL = /[^\s@<>"',;()]+@[^\s@<>"',;()]+\.[^\s@<>"',;()]+/
       URL = %r{https?://[^\s<>"']+}i
 
-      def self.mask(text) = text.to_s.gsub(URL, "[url]").gsub(EMAIL, "[email]")
+      # Whitespace runs (newlines included) become one space, so a message cannot start a line of its own in the log.
+      def self.mask(text) = text.to_s.gsub(URL, "[url]").gsub(EMAIL, "[email]").gsub(/\s+/, " ").strip
 
       # One log line per userError message. `record`: a label for the record the operation is for, e.g.
       # "LockerRental 5" (nil when unknown); `gid`: the draft's gid (nil when creating: there is none).

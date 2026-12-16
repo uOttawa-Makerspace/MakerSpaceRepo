@@ -60,7 +60,9 @@ class LockerRental
     # The cleanup status: "deleted", "gone" or "paid"; refuses (OrphanDraftRefused) a draft without this environment's
     # locker tag, or in a status that is neither payable nor paid.
     def remove(checkout)
-      answer = LockerRental.settle_orphan_draft(checkout.provider_id, "the draft order is not a locker draft of this environment") do |tags|
+      refusal = "the draft order is not a locker draft of this environment"
+      answer = LockerRental.settle_orphan_draft(checkout.provider_id, refusal,
+                                                record: "LockerRental #{checkout.reference_id}") do |tags|
         LockerRental.draft_order_processable?(tags)
       end
       STATUSES.fetch(answer)
