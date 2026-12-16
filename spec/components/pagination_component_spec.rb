@@ -55,12 +55,6 @@ RSpec.describe PaginationComponent, type: :component do
     expect(page).to have_css("a.page-link[href='/things?page_all=2']")
   end
 
-  it "uses a page parameter given to the component" do
-    render_inline(described_class.new(pagy: pagy_for(25), page_key: "other_page"))
-
-    expect(page).to have_css("a.page-link[href='/things?other_page=2']")
-  end
-
   it "says it in French" do
     I18n.with_locale(:fr) { render_inline(described_class.new(pagy: pagy_for(25), noun: "commandes")) }
 

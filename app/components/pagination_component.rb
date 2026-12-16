@@ -4,14 +4,12 @@
 # Bootstrap page links. The links appear only when the list has more than one page; the line appears
 # whenever a noun is given and the list has records. Renders nothing when there is neither.
 #
-# The page parameter is the one the pagy object was made with (`pagy(scope, page_key: "page_all")`); pass
-# +page_key+ only to override it.
+# The page parameter is the one the pagy object was made with (`pagy(scope, page_key: "page_all")`).
 class PaginationComponent < ViewComponent::Base
-  def initialize(pagy:, noun: nil, page_key: nil)
+  def initialize(pagy:, noun: nil)
     super()
     @pagy = pagy
     @noun = noun
-    @page_key = page_key
   end
 
   def render?
@@ -20,7 +18,7 @@ class PaginationComponent < ViewComponent::Base
 
   private
 
-  attr_reader :pagy, :noun, :page_key
+  attr_reader :pagy, :noun
 
   def links?
     pagy.present? && pagy.pages > 1
@@ -35,7 +33,6 @@ class PaginationComponent < ViewComponent::Base
   end
 
   def links
-    options = page_key ? { page_key: page_key } : {}
-    pagy.series_nav(:bootstrap, **options, aria_label: t("pagination.label"))
+    pagy.series_nav(:bootstrap, aria_label: t("pagination.label"))
   end
 end
