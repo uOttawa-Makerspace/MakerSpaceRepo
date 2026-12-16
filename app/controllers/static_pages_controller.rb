@@ -180,16 +180,16 @@ class StaticPagesController < SessionsController
     end
   end
 
-  # Cached Workshops (SimpliEvents)
+  # Cached Workshops (SimpliEvents; Workshop values)
   def cached_workshops
-    Rails.cache.fetch('SimpliEventsRecentEvents', expires_in: 15.minutes, race_condition_ttl: 15.seconds) do
+    Rails.cache.fetch('HomeWorkshops', expires_in: 15.minutes, race_condition_ttl: 15.seconds) do
       fetch_simpli_events
     end
   end
 
-  # Cached MakerStore Links
+  # Cached MakerStore Links (StoreCollection values)
   def cached_makerstore_links
-    Rails.cache.fetch('ShopifyMakerstoreLinks', expires_in: 1.hour, race_condition_ttl: 15.seconds) do
+    Rails.cache.fetch('HomeStoreCollections', expires_in: 1.hour, race_condition_ttl: 15.seconds) do
       home_makerstore_links
     end
   end
@@ -220,27 +220,15 @@ class StaticPagesController < SessionsController
     response = http.get(uri.request_uri)
     return [] unless response.is_a?(Net::HTTPSuccess)
 
-    data = JSON.parse(response.body)
-    now_ms = Time.current.to_i * 1000
-
-    data['events']
-      .select { |x| x['startTime'] >= now_ms }
-      .sort_by { |x| x['startTime'] }
-      .take(5)
+    Workshop.upcoming(JSON.parse(response.body)['events'])
   rescue StandardError => e
     Rails.logger.error("Failed to fetch SimpliEvents: #{e.message}")
     []
   end
 
-  # The homepage store links: the makerspace store's first collections (Payments::ShopifyCatalog).
+  # The homepage store links: the usable ones of the makerspace store's first collections (Payments::ShopifyCatalog).
   def home_makerstore_links
-    Payments::ShopifyCatalog.makerstore_collections.map do |node|
-      {
-        'title' => node['title'],
-        'url' => "https://makerstore.ca/collections/#{node['handle']}",
-        'image' => node.dig('image', 'url')
-      }
-    end
+    StoreCollection.usable(Payments::ShopifyCatalog.makerstore_collections)
   rescue StandardError => e
     # Class only: a sorbet TypeError (or an HTTP error) message can echo the access token.
     Rails.logger.error("Failed to fetch Shopify collections: #{e.class}")
