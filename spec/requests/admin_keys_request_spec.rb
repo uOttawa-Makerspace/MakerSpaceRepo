@@ -487,7 +487,7 @@ RSpec.describe "Admin keys",
       expect(doc.css("table.key-requests-table-approval tbody tr, table.key-requests-table-approved tbody tr")).to be_empty
     end
 
-    # Bullet's own bookkeeping reads each attachment's blob, which the page does not, so the count runs without it.
+    # Bullet's own bookkeeping reads each attachment's blob, which the page does not, so the query count runs without it.
     it "shows each requester's certificate counts in a number of queries that does not grow with the requests", :aggregate_failures, skip_bullet: true do
       pdf = Rack::Test::UploadedFile.new(StringIO.new("%PDF-1.4"), "application/pdf", original_filename: "cert.pdf")
       add_requests = lambda do

@@ -175,7 +175,7 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
     end
 
     # N+1 pinned
-    it "orders staff by name descending", skip_bullet: true do
+    it "orders staff by name descending" do
       StaffSpace.create!(space: space, color: "#111111",
                               user: create(:user, :staff, name: "Zeta"))
       StaffSpace.create!(space: space, color: "#222222",

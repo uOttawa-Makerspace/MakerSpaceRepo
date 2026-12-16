@@ -150,6 +150,7 @@ class RepositoriesController < SessionsController
   end
 
   def update
+    preload_attachments
     if save_with_categories_and_equipments
       @repository.clear_zip_cache
       flash[:notice] = "Project updated successfully!"
@@ -392,6 +393,31 @@ class RepositoriesController < SessionsController
 
     redirect_to url_for(action: action_name, user_username: username, id: params[:id], only_path: true, **request.query_parameters.symbolize_keys),
                 status: :found
+  end
+
+  # Validating the project files and photos reads each kept one's attachment; load them together. Records the
+  # request is removing are not validated, so their attachments are left alone.
+  def preload_attachments
+    preload_kept(:repo_files, :file_attachment)
+    preload_kept(:photos, :image_attachment)
+  end
+
+  def preload_kept(association, attachment)
+    removed = removed_ids(repository_params["#{association}_attributes"])
+    kept = @repository.public_send(association).reject { |record| removed.include?(record.id) }
+    ActiveRecord::Associations::Preloader.new(records: kept, associations: attachment).call
+  end
+
+  def removed_ids(attributes)
+    nested_entries(attributes).select { |attrs| ActiveModel::Type::Boolean.new.cast(attrs[:_destroy]) }.map { |attrs| attrs[:id].to_i }
+  end
+
+  # Nested attributes arrive keyed by index, as a list, or as a single record with an id.
+  def nested_entries(attributes)
+    return [] if attributes.blank?
+    return Array(attributes) unless attributes.respond_to?(:keys)
+
+    attributes.key?(:id) ? [attributes] : attributes.values
   end
 
   def set_repository

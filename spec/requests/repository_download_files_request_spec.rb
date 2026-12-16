@@ -59,7 +59,7 @@ RSpec.describe "Repository zip download",
   end
 
   # N+1 pinned
-  it "serves a zip of every file to a signed-in user for a public repository", skip_bullet: true do
+  it "serves a zip of every file to a signed-in user for a public repository" do
     add_file("a.txt", content: "AAA")
     add_file("b.txt", content: "BBB")
     delete perform_logout_path
@@ -81,7 +81,7 @@ RSpec.describe "Repository zip download",
   end
 
   # N+1 pinned
-  it "prefixes the index to a duplicate file name", skip_bullet: true do
+  it "prefixes the index to a duplicate file name" do
     add_file("same.txt", content: "one")
     add_file("same.txt", content: "two")
     download
@@ -148,7 +148,7 @@ RSpec.describe "Repository zip download",
   end
 
   # N+1 pinned
-  it "skips missing blobs but zips the rest", skip_bullet: true do
+  it "skips missing blobs but zips the rest" do
     gone = add_file("gone.txt")
     add_file("kept.txt", content: "K")
     gone.file.blob.service.delete(gone.file.blob.key)

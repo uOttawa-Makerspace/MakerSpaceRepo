@@ -591,7 +591,7 @@ RSpec.describe "Admin report generator", type: :request, mutant_expression: "Adm
     end
 
     # N+1 pinned
-    it "the redirected index chain renders the chosen report end to end", skip_bullet: true do
+    it "the redirected index chain renders the chosen report end to end" do
       post admin_report_generator_generate_path,
            params: { range_type: "date_range", from_date: "2026-03-01", to_date: "2026-03-31", type: "trainings" }
       follow_redirect!
@@ -719,14 +719,14 @@ RSpec.describe "Admin report generator", type: :request, mutant_expression: "Adm
       end
 
       # N+1 pinned (the kit report loads proficient_project and user per kit)
-      it "the spreadsheet covers the whole From and To days in Toronto", skip_bullet: true do
+      it "the spreadsheet covers the whole From and To days in Toronto" do
         fetch_xlsx("kit_purchased", range)
         titles = c18_xlsx_sheets(response.body).fetch("Report")[5..].map(&:first)
         expect(titles).to contain_exactly(world[:project].title, "First morning kit", "Last night kit")
       end
 
       # N+1 pinned, as above
-      it "the html report and its download cover the same days", skip_bullet: true do
+      it "the html report and its download cover the same days" do
         post admin_report_generator_generate_path,
              params: { range_type: "date_range", from_date: "2026-03-01", to_date: "2026-03-31", type: "kit_purchased" }
         follow_redirect!

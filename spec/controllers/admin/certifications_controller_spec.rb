@@ -30,7 +30,7 @@ RSpec.describe Admin::CertificationsController, type: :controller do
   end
 
   describe "GET /show" do
-    it "opens the certification of a soft-deleted user", skip_bullet: true do
+    it "opens the certification of a soft-deleted user" do
       @certification.user.soft_delete!
       get :show, params: { id: @certification.id }
       expect(response).to have_http_status(:success)
@@ -39,7 +39,7 @@ RSpec.describe Admin::CertificationsController, type: :controller do
   end
 
   describe "GET /show without a user" do
-    it "is not found", skip_bullet: true do
+    it "is not found" do
       @certification.update_columns(user_id: nil)
       get :show, params: { id: @certification.id }
       expect(response).to have_http_status(:not_found)
@@ -49,13 +49,13 @@ RSpec.describe Admin::CertificationsController, type: :controller do
   describe "without a user" do
     before { @certification.update_columns(user_id: nil) }
 
-    it "does not update (demote or reinstate) the certification", skip_bullet: true do
+    it "does not update (demote or reinstate) the certification" do
       patch :update, params: { id: @certification.id, certification: { active: false, demotion_reason: "x" } }
       expect(response).to have_http_status(:not_found)
       expect(Certification.unscoped.find(@certification.id).active).to be(true)
     end
 
-    it "does not open the demote modal", skip_bullet: true do
+    it "does not open the demote modal" do
       get :open_modal, params: { id: @certification.id }, xhr: true, format: :js
       expect(response).to have_http_status(:not_found)
     end

@@ -139,7 +139,7 @@ class LockersController < AdminAreaController
   # are deleted.
   def bulk_delete_lockers
     refused = []
-    Locker.where(id: params[:id]).find_each { |locker| refused << (locker.specifier.presence || "##{locker.id}") unless locker.destroy }
+    Locker.where(id: params[:id]).includes(:locker_rentals).find_each { |locker| refused << (locker.specifier.presence || "##{locker.id}") unless locker.destroy }
     if refused.empty?
       flash[:notice] = t('lockers.flash.bulk_deleted')
     else

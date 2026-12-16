@@ -6,7 +6,7 @@ require "rails_helper"
 # variables its partials draw from), for populated, repeated and empty data,
 # with and without a date range. Templates are not rendered here; the rendered
 # pages are covered in spec/requests/admin_report_generator_request_spec.rb.
-RSpec.describe Admin::ReportGeneratorController, type: :controller, skip_bullet: true do
+RSpec.describe Admin::ReportGeneratorController, type: :controller do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:march_10) { Time.utc(2026, 3, 10, 15, 0, 0) }

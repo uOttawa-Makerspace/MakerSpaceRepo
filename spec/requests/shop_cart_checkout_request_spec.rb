@@ -93,7 +93,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
     end
 
     # N+1 pinned
-    it "shows the items of the user's trailing in-progress order (no session order id)", skip_bullet: true do
+    it "shows the items of the user's trailing in-progress order (no session order id)" do
       order = cart_for(user, 10, 20)
       shop_log_in!(user)
       get carts_path
@@ -747,7 +747,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
     before { shop_log_in!(user) }
 
     # N+1 pinned
-    it "debits the wallet: one negative cc_money per item, order Completed, total = subtotal", skip_bullet: true do
+    it "debits the wallet: one negative cc_money per item, order Completed, total = subtotal" do
       credit_cc!(user, 100)
       add_to_cart(pp_with_cc(10), quantity: 2)
       add_to_cart(pp_with_cc(15))

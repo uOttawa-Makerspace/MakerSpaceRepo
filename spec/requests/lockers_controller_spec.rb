@@ -394,7 +394,7 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       expect(request.reload.preferred_locker_id).to eq(locker.id)
     end
 
-    it "PATCH bulk_edit bulk_delete does not raise on a locker with no specifier when reporting the refused ones", skip_bullet: true do
+    it "PATCH bulk_edit bulk_delete does not raise on a locker with no specifier when reporting the refused ones" do
       used = create(:locker_rental, :active).locker
       nameless = create(:locker_rental, :active).locker
       nameless.update_columns(specifier: nil)
@@ -403,7 +403,7 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       expect(flash[:alert]).to include(used.specifier).and include("##{nameless.id}")
     end
 
-    it "PATCH bulk_edit bulk_delete refuses, and reports, the lockers with rental history and deletes the others", skip_bullet: true do
+    it "PATCH bulk_edit bulk_delete refuses, and reports, the lockers with rental history and deletes the others" do
       free = create(:locker)
       used = create(:locker_rental, :active).locker
       patch bulk_edit_lockers_path, params: { id: [free.id, used.id], bulk_delete: "1" }

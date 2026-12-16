@@ -779,7 +779,7 @@ RSpec.describe "Admin training area",
       before { log_in!(admin) }
 
       # N+1 pinned
-      it "shows a certification with its earner", skip_bullet: true do
+      it "shows a certification with its earner" do
         get admin_certification_path(cert)
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(student.name)
