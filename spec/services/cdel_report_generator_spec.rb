@@ -119,8 +119,7 @@ RSpec.describe CdelReportGenerator do
     it "certifications has the user columns, then the space, course, level, session date, training and skill" do
       session = create(:training_session, :basic_training, course: "Course One", level: "Beginner",
                                                            created_at: march_10)
-      certification = create(:certification, user: person, training_session: session, training: session.training,
-                                             created_at: march_10)
+      create(:certification, user: person, training_session: session, training: session.training, created_at: march_10)
       header, field = header_and_row(described_class.generate_certifications_report(from, to))
       expect(header).to eq(
         user_columns + %w[spaces.name training_sessions.course training_sessions.level training_sessions.created_at
@@ -133,7 +132,6 @@ RSpec.describe CdelReportGenerator do
         "training_sessions.level" => "Beginner", "training_sessions.created_at" => session.created_at.to_s,
         "trainings.name" => session.training.name, "skills.name" => session.training.skill.name
       )
-      expect(certification.user_id).to eq(person.id)
     end
 
     it "new users has the user columns, then username, dates, use, how they heard and confirmed" do
