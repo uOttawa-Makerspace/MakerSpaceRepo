@@ -207,29 +207,12 @@ class Admin::ReportGeneratorController < AdminAreaController
   def visits_by_hour
     @lab_hash = {}
 
-    lab_sessions =
-      (
-        if @date_specified
-          LabSession.where(created_at: @report_window)
-        else
-          LabSession.all
-        end
-      )
     @spaces = Space.order(:name)
 
-    @lab_hash['all'] = lab_sessions
+    @lab_hash['all'] = in_report_window(LabSession.all)
 
     @spaces.each do |space|
-      sessions =
-        if @date_specified
-          space.lab_sessions.where(
-            created_at: @report_window
-          )
-        else
-          space.lab_sessions
-        end
-
-      @lab_hash[space.name.gsub(' ', '-')] = sessions
+      @lab_hash[space.name.gsub(' ', '-')] = in_report_window(space.lab_sessions)
     end
   end
 
@@ -317,7 +300,7 @@ class Admin::ReportGeneratorController < AdminAreaController
 
   # The records of the scope inside the picked days, or all of them.
   def in_report_window(scope)
-    @date_specified ? scope.where(created_at: @report_window) : scope
+    @date_specified ? scope.where(created_at: @report_window) : scope.all
   end
 
   # The counts of each label, in the order the labels first appear, after
