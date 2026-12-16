@@ -77,6 +77,41 @@ RSpec.describe "Booking access requests", type: :request, mutant_expression: "Su
     expect(response.body).not_to include("Access Pending")
   end
 
+  describe "a refused request", :perform_jobs, mutant_expression: "SubSpaceBookingController#request_access" do
+    def submit(params)
+      ActionMailer::Base.deliveries.clear
+      put request_access_sub_space_booking_index_path, params: params
+    end
+
+    def refusal_saved_and_mailed_nothing
+      expect(UserBookingApproval.where(user: user)).to be_empty
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "saves the request and confirms it when the reason and identity are given" do
+      submit(comments: "Capstone laser cutting", identity: "GNG")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq("Access request submitted successfully.")
+      expect(UserBookingApproval.where(user: user).pluck(:identity, :comments)).to eq([%w[GNG Capstone\ laser\ cutting]])
+      expect(ActionMailer::Base.deliveries.flat_map(&:to)).to eq(["makerlab@uottawa.ca"])
+    end
+
+    it "refuses a reason of only spaces and saves nothing" do
+      submit(comments: "   ", identity: "GNG")
+      refusal_saved_and_mailed_nothing
+    end
+
+    it "refuses a Staff request without a supervisor and saves nothing" do
+      submit(comments: "Capstone laser cutting", identity: "Staff")
+      refusal_saved_and_mailed_nothing
+    end
+
+    it "refuses a Staff request whose supervisor is not staff and saves nothing" do
+      submit(comments: "Capstone laser cutting", identity: "Staff", supervisor: create(:user, :regular_user).id)
+      refusal_saved_and_mailed_nothing
+    end
+  end
+
   describe "the access status line", mutant_expression: "SubSpaceBookingController#index" do
     let(:admin) { create(:user, :admin) }
 
