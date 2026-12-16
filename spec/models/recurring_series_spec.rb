@@ -209,6 +209,24 @@ RSpec.describe RecurringSeries do
         .to raise_error(described_class::UnsupportedRule, /HOURLY/)
     end
 
+    {
+      "an UNTIL that is not a date" => "RRULE:FREQ=DAILY;UNTIL=garbage",
+      "an empty UNTIL" => "RRULE:FREQ=DAILY;UNTIL=",
+      "an UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345T000000Z",
+      "a local UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345T000000",
+      "a date UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345",
+      "an EXDATE with a month 13" => "RRULE:FREQ=DAILY\nEXDATE:20271345T000000Z"
+    }.each do |name, rule|
+      it "refuses #{name} as an unsupported rule, not an argument error" do
+        expect { starting(series(rule, at(2027, 3, 1), at(2027, 3, 2)), at(2027, 3, 1), at(2027, 4, 1)) }
+          .to raise_error(described_class::UnsupportedRule)
+      end
+    end
+
+    it "names the rule errors a caller may fall back on, and not a bare ArgumentError" do
+      expect(described_class::UNREADABLE_RULE).to contain_exactly(RRule::InvalidRRule, described_class::UnsupportedRule)
+    end
+
     it "raises for a rule the library cannot read" do
       expect { starting(series("RRULE:FREQ=DAILY;COUNT=abc", at(2027, 3, 1), at(2027, 3, 2)), at(2027, 3, 1), at(2027, 4, 1)) }
         .to raise_error(RRule::InvalidRRule)
