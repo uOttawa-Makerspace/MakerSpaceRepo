@@ -107,7 +107,20 @@ RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api
     it "sends the file itself as the preview of a floorplan that is not resized" do
       design_day.floorplans.attach(io: StringIO.new("%PDF-1.4"), filename: "plan.pdf", content_type: "application/pdf")
       get "/api/v1/design_day"
-      expect(body["floorplan_preview_urls"].last).to match(%r{/rails/active_storage/blobs/proxy/.+/plan\.pdf\z})
+      expect(body["floorplan_preview_urls"])
+        .to match([%r{/rails/active_storage/representations/proxy/.+/floorplan\.png\z},
+                   %r{/rails/active_storage/blobs/proxy/.+/plan\.pdf\z}])
+    end
+
+    it "sends the floorplans in upload order even when the database reads their rows in another order" do
+      attach_floorplan(design_day, "level2.png", floorplan_title: "Level 2", floorplan_day: "1")
+      attach_floorplan(design_day, "atrium.png", floorplan_title: "Atrium", floorplan_day: "2")
+      store_rows_newest_first(:active_storage_attachments)
+      get "/api/v1/design_day"
+      expect(body["floorplan_titles"]).to eq([nil, "Level 2", "Atrium"])
+      expect(body["floorplan_days"]).to eq([1, 1, 2])
+      expect(body["floorplan_urls"]).to match([%r{/floorplan\.png\z}, %r{/level2\.png\z}, %r{/atrium\.png\z}])
+      expect(body["floorplan_preview_urls"]).to match([%r{/floorplan\.png\z}, %r{/level2\.png\z}, %r{/atrium\.png\z}])
     end
 
     it "reads the same number of rows whatever the number of floorplans" do
