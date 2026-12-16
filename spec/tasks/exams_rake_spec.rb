@@ -144,6 +144,9 @@ RSpec.describe "exams:check_expired_exams" do
     expect { run_task }.not_to change(Exam, :count)
     expect(exam.reload).to have_attributes(status: "failed", score: 0)
     expect(ActionMailer::Base.deliveries.map(&:to)).to contain_exactly([student.email], [fixture[:trainer].email])
+    student_mail = ActionMailer::Base.deliveries.find { |m| m.to == [student.email] }
+    expect(CGI.unescapeHTML(student_mail.body.decoded)).to include("No retake could be sent")
+    expect(CGI.unescapeHTML(student_mail.body.decoded)).not_to include("try one more time")
   end
 
   it "grades every exam and queues each mail on its own when one address cannot be delivered to" do

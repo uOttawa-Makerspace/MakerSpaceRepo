@@ -704,7 +704,9 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
       expect(exam.reload).to have_attributes(status: "failed", score: 0)
       expect(Exam.where(user: student).count).to eq(1)
       expect(deliveries.map { |m| [m.to, m.subject] }).to eq([[[student.email], "You finished your exam"]])
-      expect(CGI.unescapeHTML(deliveries.first.body.decoded)).to include("you will be able to try one more time")
+      body = CGI.unescapeHTML(deliveries.first.body.decoded)
+      expect(body).to include("No retake could be sent because this training has no questions at this level yet.")
+      expect(body).not_to include("try one more time")
     end
 
     it "answers 500 when the result mail is refused, though the grade is saved" do

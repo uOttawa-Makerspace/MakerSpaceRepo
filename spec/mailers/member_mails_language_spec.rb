@@ -121,6 +121,18 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer do
       .to include("Vous avez échoué à l'examen.", "S'il s'agit de votre première tentative", ">Examens</a>")
   end
 
+  it "gives a fail with no retake the no-retake line instead of the retry line, in each language" do
+    english_text = text(deliver { MsrMailer.finishing_exam(english, exam(english, "failed"), retake_possible: false) })
+    expect(english_text).to include("You failed the exam.",
+                                    "No retake could be sent because this training has no questions at this level yet.")
+    expect(english_text).not_to include("If this is your first try")
+    expect(english_text).not_to include("for new exams")
+    french_text = text(deliver { MsrMailer.finishing_exam(french, exam(french, "failed"), retake_possible: false) })
+    expect(french_text).to include("Vous avez échoué à l'examen.", "Aucune reprise n'a pu vous être envoyée")
+    expect(french_text).not_to include("S'il s'agit de votre première tentative")
+    expect(french_text).not_to include(">Examens</a>")
+  end
+
   it "names the status of an exam that is not graded yet, in each language" do
     expect(text(deliver { MsrMailer.finishing_exam(english, exam(english, "incomplete")) }))
       .to include("Your score was 83. You incomplete the exam.")
