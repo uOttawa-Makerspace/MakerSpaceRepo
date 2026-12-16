@@ -122,7 +122,6 @@ en:
         unlocked: "User unlocked!"
         no_username: "No username provided"
         renamed: "User renamed successfully"
-        no_permission: "You do not have permission to do that!"
         deleted_account: "This account is deleted. Restore it from its profile page before changing it."
         spaces_changed: "Successfully changed spaces for the user(s)."
     spaces:
@@ -471,7 +470,6 @@ fr:
         unlocked: "Utilisateur déverrouillé!"
         no_username: "Aucun nom d'utilisateur fourni"
         renamed: "Utilisateur renommé"
-        no_permission: "Vous n'avez pas la permission de faire cela!"
         deleted_account: "Ce compte est supprimé. Restaurez-le depuis sa page de profil avant de le modifier."
         spaces_changed: "Les espaces des utilisateurs ont été modifiés."
     spaces:
