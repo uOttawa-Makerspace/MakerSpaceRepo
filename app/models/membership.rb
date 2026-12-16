@@ -3,6 +3,7 @@ class Membership < ApplicationRecord
   include Checkout
   include Expiry
   include Deduplication
+  include OrphanDraft
 
   belongs_to :user
   belongs_to :membership_tier
