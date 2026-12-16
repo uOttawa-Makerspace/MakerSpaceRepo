@@ -378,6 +378,98 @@ RSpec.describe "Admin training area",
           expect(listed_ids).to match_array([session_record.id, old.id])
         end
 
+        it "widens the window with date_range=90_days, and lists every session with date_range=all" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            sixty = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: 60.days.ago) }
+            old = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: 3.years.ago) }
+            get admin_training_sessions_path(date_range: "90_days")
+            expect(listed_ids).to match_array([session_record.id, sixty.id])
+            get admin_training_sessions_path(date_range: "all")
+            expect(listed_ids).to match_array([session_record.id, sixty.id, old.id])
+          end
+        end
+
+        it "lists the sessions of a year chosen from the year presets" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            in_2023 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2023, 7, 1, 12)) }
+            in_2022 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2022, 7, 1, 12)) }
+            get admin_training_sessions_path(date_range: "2023")
+            expect(listed_ids).to eq([in_2023.id])
+            get admin_training_sessions_path(date_range: "2022")
+            expect(listed_ids).to eq([in_2022.id])
+          end
+        end
+
+        it "takes a year preset as the whole year in the app time zone" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            at = ->(time) { create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: time) } }
+            new_years_eve_before = at.call(Time.zone.local(2022, 12, 31, 21, 0))
+            first_minute = at.call(Time.zone.local(2023, 1, 1, 0, 0))
+            new_years_eve = at.call(Time.zone.local(2023, 12, 31, 12, 0))
+            last_minute = at.call(Time.zone.local(2023, 12, 31, 23, 59))
+
+            get admin_training_sessions_path(date_range: "2023")
+
+            expect(listed_ids).to match_array([first_minute.id, new_years_eve.id, last_minute.id])
+            expect(listed_ids).not_to include(new_years_eve_before.id)
+          end
+        end
+
+        it "lists every session for a date range it does not know, such as a year before the first session" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            old = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2019, 7, 1, 12)) }
+            get admin_training_sessions_path(date_range: "2018")
+            expect(listed_ids).to match_array([session_record.id, old.id])
+          end
+        end
+
+        def date_range_options
+          Nokogiri::HTML(response.body).css("select#date_range option").map { |o| o["value"] }
+        end
+
+        it "offers the recent ranges, every year from the first year with sessions to the current one, newest first, then all" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2017, 3, 1, 12)) }
+            get admin_training_sessions_path
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year] + (2017..2026).map(&:to_s).reverse + %w[all])
+          end
+        end
+
+        it "offers only the current year when there are no sessions" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            session_record.destroy!
+            get admin_training_sessions_path
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year 2026 all])
+          end
+        end
+
+        it "takes a year before 2020 as the whole year in the app time zone" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            at = ->(time) { create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: time) } }
+            eve_before = at.call(Time.zone.local(2016, 12, 31, 21, 0))
+            first_minute = at.call(Time.zone.local(2017, 1, 1, 0, 0))
+            last_evening = at.call(Time.zone.local(2017, 12, 31, 23, 30))
+
+            get admin_training_sessions_path(date_range: "2017")
+
+            expect(listed_ids).to match_array([first_minute.id, last_evening.id])
+            expect(listed_ids).not_to include(eve_before.id)
+          end
+        end
+
+        it "filters by any offered year" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            in_2025 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2025, 7, 1, 12)) }
+            get admin_training_sessions_path
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year 2026 2025 all])
+
+            get admin_training_sessions_path(date_range: "2025")
+            expect(listed_ids).to eq([in_2025.id])
+            get admin_training_sessions_path(date_range: "2026")
+            expect(listed_ids).to eq([session_record.id])
+          end
+        end
+
         it "filters by training, trainer and status" do
           other = create(:training_session, user: create(:user, :staff))
           get admin_training_sessions_path(training: session_record.training_id)
@@ -461,6 +553,32 @@ RSpec.describe "Admin training area",
 
             expect(listed_ids).to match_array([first_morning.id, late_last.id])
             expect(listed_ids).not_to include(before_first.id, after_last.id)
+          end
+        end
+
+        it "refuses a picked day it cannot read with a message, and keeps the page without limiting it to picked days" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            get admin_training_sessions_path(start_date: "not-a-date", end_date: "2026-06-12")
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to include("The start and end dates could not be used")
+            expect(listed_ids).to eq([session_record.id])
+            expect(response.body).to include('value="not-a-date"')
+
+            get admin_training_sessions_path(start_date: "2026-06-10", end_date: "2026-02-30", locale: "fr")
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to include("Les dates de début et de fin ne peuvent pas être utilisées")
+            expect(listed_ids).to eq([session_record.id])
+          end
+        end
+
+        it "refuses a picked day out of range, or an end before the start, with the same message and page" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            [%w[275000-01-01 2026-06-12], %w[2026-06-10 99999999-01-01], %w[2026-06-12 2026-06-10]].each do |first, last|
+              get admin_training_sessions_path(start_date: first, end_date: last)
+              expect(response).to have_http_status(:ok)
+              expect(response.body).to include("The start and end dates could not be used")
+              expect(listed_ids).to eq([session_record.id])
+            end
           end
         end
       end

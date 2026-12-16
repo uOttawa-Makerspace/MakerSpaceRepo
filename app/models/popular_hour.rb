@@ -52,7 +52,7 @@ class PopularHour < ApplicationRecord
   # moment (+historical+) the hour ends at +at+ and a session counts only once it had started, so sessions from
   # after the sample are left out.
   def self.head_count(space, at, historical: false)
-    started = space.lab_sessions.between_dates_picked(at.beginning_of_hour, historical ? at : at.end_of_hour)
+    started = space.lab_sessions.where(created_at: at.beginning_of_hour..(historical ? at : at.end_of_hour))
     present = space.lab_sessions.where("sign_out_time > ?", at)
     present = present.where("COALESCE(sign_in_time, created_at) <= ?", at) if historical
     (started.pluck(:id) | present.pluck(:id)).size
@@ -100,7 +100,7 @@ class PopularHour < ApplicationRecord
     local_time = "created_at AT TIME ZONE 'UTC' AT TIME ZONE ?"
     zone = Time.zone.tzinfo.identifier
     LabSession
-      .between_dates_picked(start_date.beginning_of_day, end_date.end_of_day)
+      .created_on_days(start_date, end_date)
       .where.not(space_id: nil)
       .group(
         :space_id,

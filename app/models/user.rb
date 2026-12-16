@@ -15,6 +15,7 @@ class User < ApplicationRecord
   include YearOfStudy
   include UottawaAffiliation
   include SniffedUploadValidation
+  include DateRangeFilterable
 
   # ============================================
   # Constants
@@ -501,10 +502,6 @@ class User < ApplicationRecord
   end
 
   scope :no_waiver_users, -> { where(read_and_accepted_waiver_form: false) }
-  
-  scope :between_dates_picked, ->(start_date, end_date) {
-    where(created_at: start_date..end_date)
-  }
   
   scope :frequency_between_dates, ->(start_date, end_date) {
     joins(lab_sessions: :space).where(

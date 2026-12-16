@@ -181,25 +181,6 @@ RSpec.describe TrainingSession, type: :model do
         expect(training_session.course).to eq("GNG2101")
       end
     end
-
-    context "#between_dates_picked" do
-      it "should return no training sessions" do
-        start_date = Date.yesterday.beginning_of_day
-        end_date = Date.yesterday.end_of_day
-        expect(
-          TrainingSession.between_dates_picked(start_date, end_date).count
-        ).to eq(1)
-      end
-
-      it "should return one training sessions" do
-        start_date = Date.yesterday.beginning_of_day
-        end_date = Date.tomorrow.end_of_day
-        expect(
-          TrainingSession.between_dates_picked(start_date, end_date).count
-        ).to eq(4)
-      end
-    end
-
   end
 
   describe "Chunk 12: validations and filters" do
@@ -241,6 +222,13 @@ RSpec.describe TrainingSession, type: :model do
       fresh = create(:training_session, level: "Beginner")
       expect(TrainingSession.filter_by_date_range("30_days")).to eq([fresh])
       expect(TrainingSession.filter_by_date_range("all")).to match_array([old, fresh])
+    end
+
+    it "lists the years from the first session of all sessions, also when called on a narrower list" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner").update_columns(created_at: Time.zone.local(2024, 12, 31, 23, 0))
+        expect(TrainingSession.where(id: -1).listed_years).to eq(%w[2026 2025 2024])
+      end
     end
 
     it "orders by updated_at desc by default and filters by trainer and training" do

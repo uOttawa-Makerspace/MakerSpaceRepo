@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class TrainingSession < ApplicationRecord
+  include DateRangeFilterable
+
   belongs_to :training, optional: true
   # The instructor, including one whose account was soft-deleted: past sessions keep their instructor.
   belongs_to :user, -> { including_deleted }, optional: true
@@ -30,15 +32,18 @@ class TrainingSession < ApplicationRecord
 
   default_scope -> { order(updated_at: :desc) }
 
-  # Sessions made on any day from the first to the last, each taken as a
-  # whole day in the app time zone.
-  scope :between_dates_picked,
-        ->(start_date, end_date) {
-          where(training_sessions: { created_at: start_date.to_date.beginning_of_day..end_date.to_date.end_of_day })
-        }
+  # The years the date range filter offers, newest first, as the strings it sends: every year from the first
+  # year with a session to the current one, or only the current year when there are no sessions. One query;
+  # read from all sessions whatever relation it is called on.
+  def self.listed_years
+    first = default_scoped.unscope(:order).minimum(:created_at)&.in_time_zone&.year
+    current = Date.current.year
+    current.downto([first || current, current].min).map(&:to_s)
+  end
 
+  # +years+ is the list the page offers (listed_years); pass it to read it once per request.
   scope :filter_by_date_range,
-        ->(range) {
+        ->(range, years = listed_years) {
           case range
           when "30_days"
             where("training_sessions.created_at >= ?", 30.days.ago)
@@ -46,20 +51,11 @@ class TrainingSession < ApplicationRecord
             where("training_sessions.created_at >= ?", 90.days.ago)
           when "1_year"
             where("training_sessions.created_at >= ?", 1.year.ago)
-          when "2024"
-            where(training_sessions: { created_at: Date.new(2024).all_year })
-          when "2023"
-            where(training_sessions: { created_at: Date.new(2023).all_year })
-          when "2022"
-            where(training_sessions: { created_at: Date.new(2022).all_year })
-          when "2021"
-            where(training_sessions: { created_at: Date.new(2021).all_year })
-          when "2020"
-            where(training_sessions: { created_at: Date.new(2020).all_year })
+          when *years
+            new_years_day = Date.new(range.to_i)
+            created_on_days(new_years_day, new_years_day.end_of_year)
           else
             all
-          end.tap do |scope|
-            Rails.logger.debug "Generated Scope SQL: #{scope.to_sql}"
           end
         }
 

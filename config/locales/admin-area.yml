@@ -291,6 +291,7 @@ en:
       flash:
         updated: "Updated Successfully"
         deleted: "Deleted Successfully"
+        unusable_dates: "The start and end dates could not be used (a date could not be read, is out of range, or the end is before the start), so the list is not limited to the picked days."
     certifications:
       demote_heading_html: "Demote: <b>%{training} - %{level}</b>"
       reason_placeholder: "Write a reason for demotion..."
@@ -645,6 +646,7 @@ fr:
       flash:
         updated: "La séance a été mise à jour"
         deleted: "La séance a été supprimée"
+        unusable_dates: "Les dates de début et de fin ne peuvent pas être utilisées (date illisible ou hors limites, ou fin avant le début) ; la liste n'est donc pas limitée aux jours choisis."
     certifications:
       demote_heading_html: "Rétrograder : <b>%{training} - %{level}</b>"
       reason_placeholder: "Indiquez la raison de la rétrogradation..."

@@ -7,11 +7,7 @@
                                                        [t('admin_area.training_sessions.ranges.30_days'), '30_days'],
                                                        [t('admin_area.training_sessions.ranges.90_days'), '90_days'],
                                                        [t('admin_area.training_sessions.ranges.1_year'), '1_year'],
-                                                       ['2024', '2024'],
-                                                       ['2023', '2023'],
-                                                       ['2022', '2022'],
-                                                       ['2021', '2021'],
-                                                       ['2020', '2020'],
+                                                       *@listed_years.map { |year| [year, year] },
                                                        [t('admin_area.training_sessions.all'), 'all']
                                                      ], selected: params[:date_range] || '30_days'), class: 'form-select' %>
     </div>

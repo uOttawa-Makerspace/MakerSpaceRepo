@@ -195,24 +195,6 @@ RSpec.describe User, type: :model do
       end
     end
 
-    context "#between_dates_picked" do
-      it "should return users between dates" do
-        start_date = Date.new(2020, 1, 1)
-        end_date = Date.new(2020, 12, 31)
-        
-        expect {
-          4.times { create(:user, :regular_user, created_at: Date.new(2020, 6, 15)) }
-        }.to change { User.between_dates_picked(start_date, end_date).count }.by(4)
-      end
-
-      it "should return none for different date range" do
-        start_date = Date.new(2018, 1, 1)
-        end_date = Date.new(2018, 12, 31)
-        
-        expect(User.between_dates_picked(start_date, end_date).count).to eq(0)
-      end
-    end
-
     context "#active" do
       it "should return all active users" do
         initial_count = User.active.count

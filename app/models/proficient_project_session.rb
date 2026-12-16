@@ -9,17 +9,6 @@ class ProficientProjectSession < ApplicationRecord
 
   enum :level, TrainingLevel.enum_values, validate: true
 
-  scope :between_dates_picked,
-        ->(start_date, end_date) {
-
-          where(
-            "training_sessions.created_at BETWEEN ? AND ?",
-            start_date,
-            end_date
-          )
-
-        }
-
   def completed?
     certification.present?
   end

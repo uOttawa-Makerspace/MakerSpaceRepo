@@ -81,33 +81,6 @@ RSpec.describe Certification, type: :model do
   end
 
   describe "Scopes" do
-    context "#between_dates_picked" do
-      it "should return certifications between dates" do
-        freeze_time
-        [Date.yesterday, Date.current, Date.tomorrow].each do |day|
-          create(:certification, created_at: day.end_of_day, updated_at: day.end_of_day)
-        end
-        expect(
-          Certification.between_dates_picked(
-            Date.yesterday.beginning_of_day,
-            Date.current.end_of_day
-          ).count
-        ).to eq(2)
-        expect(
-          Certification.between_dates_picked(
-            3.days.ago.beginning_of_day,
-            2.days.ago.beginning_of_day
-          ).count
-        ).to eq(0)
-        expect(
-          Certification.between_dates_picked(
-            3.days.ago.beginning_of_day,
-            3.days.from_now
-          ).count
-        ).to eq(3)
-      end
-    end
-
     context "#default_scope" do
       it "should return only active certifications" do
         3.times { create(:certification) }
