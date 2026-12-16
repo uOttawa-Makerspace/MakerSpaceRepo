@@ -49,6 +49,12 @@ RSpec.describe "Repository attachments on update", type: :request do
       expect(response.body).not_to include("removed.pdf")
     end
 
+    it "deletes only the marked file when the attributes are sent as a list" do
+      update_repo(repo_files_attributes: [{ id: removed.id, _destroy: "1" }, { id: kept.id }])
+      expect(RepoFile.exists?(removed.id)).to be(false)
+      expect(RepoFile.exists?(kept.id)).to be(true)
+    end
+
     it "keeps every file when none is marked" do
       update_repo(title: "Laser Lamp Two")
       expect(repo.reload.repo_files.count).to eq(2)

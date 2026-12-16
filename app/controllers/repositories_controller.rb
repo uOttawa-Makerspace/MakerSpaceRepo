@@ -409,9 +409,15 @@ class RepositoriesController < SessionsController
   end
 
   def removed_ids(attributes)
-    return [] if attributes.blank?
+    nested_entries(attributes).select { |attrs| ActiveModel::Type::Boolean.new.cast(attrs[:_destroy]) }.map { |attrs| attrs[:id].to_i }
+  end
 
-    attributes.values.select { |attrs| ActiveModel::Type::Boolean.new.cast(attrs[:_destroy]) }.map { |attrs| attrs[:id].to_i }
+  # Nested attributes arrive keyed by index, as a list, or as a single record with an id.
+  def nested_entries(attributes)
+    return [] if attributes.blank?
+    return Array(attributes) unless attributes.respond_to?(:keys)
+
+    attributes.key?(:id) ? [attributes] : attributes.values
   end
 
   def set_repository
