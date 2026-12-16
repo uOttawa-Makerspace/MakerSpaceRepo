@@ -122,7 +122,7 @@ class Membership
     # Deletes the stored draft on Shopify. True when it is deleted or gone. False when it was paid meanwhile, and
     # false (reported) when it is still open or Shopify could not be asked: the draft is then still payable.
     def delete_stale_draft(gid)
-      outcome = Payments::ShopifyAdapter::DraftRemoval.call(gid).outcome
+      outcome = Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}").outcome
       raise "Shopify did not delete the stale draft order #{gid}" if outcome == :open
 
       outcome != :completed

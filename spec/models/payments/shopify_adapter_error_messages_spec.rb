@@ -108,6 +108,51 @@ RSpec.describe "Shopify refusals in error messages" do
     end
   end
 
+  describe "the refusal sentence in the server log" do
+    let(:sentence) { "Draft order is locked for #{marker}, see https://shop.example.test/admin/drafts/9?token=abc" }
+    let(:user_errors) { [{ "field" => ["id"], "message" => sentence }] }
+
+    def warned = logged.grep(/\AShopify refused/)
+
+    it "logs a refused delete with the operation, record and draft, masking the email and the URL" do
+      fake = stub_shopify_admin!
+      fake.delete_user_errors = user_errors
+      result = Payments::ShopifyAdapter::DraftRemoval.call(fake.draft_id, record: "LockerRental 7")
+      expect(result.outcome).to eq(:open)
+      expect(warned).to eq(["Shopify refused draft order delete (LockerRental 7, draft #{fake.draft_id}): " \
+                            "Draft order is locked for [email], see [url]"])
+      expect(everything_said).not_to include(marker, "shop.example.test")
+    end
+
+    it "keeps the sentence out of the refusal, its cause chain, the reports and the run lines" do
+      fake = stub_shopify_admin!
+      fake.delete_user_errors = user_errors
+      error = begin
+        JobOrder.not_deleted_by_shopify!(Payments::ShopifyAdapter::DraftRemoval.call(fake.draft_id).user_errors)
+      rescue JobOrder::StaleDraftOrderError => e
+        e
+      end
+      expect([error, error.cause].compact.map(&:message).join).not_to include("locked", marker)
+      expect(reported.flatten.join).not_to include("locked", marker)
+    end
+
+    it "logs a refused creation with the record and masks the text, and raises without it" do
+      answer("mutation draftOrderCreate", { "data" => { "draftOrderCreate" => { "draftOrder" => nil, "userErrors" => user_errors } } })
+      message = message_of { draft_orders.create({ input: {} }, record: "locker 3") }
+      expect(message).to eq("Shopify Draft Order Creation Failed: 1 user error(s) on id")
+      expect(warned).to eq(["Shopify refused draft order creation (locker 3, draft none): Draft order is locked for [email], see [url]"])
+    end
+
+    it "logs one line per message and nothing when the delete succeeded" do
+      fake = stub_shopify_admin!
+      Payments::ShopifyAdapter::DraftRemoval.call(fake.draft_id)
+      expect(warned).to be_empty
+      expect(Payments::ShopifyAdapter::RefusalLog.mask("a@b.test and http://x.test/y")).to eq("[email] and [url]")
+      Payments::ShopifyAdapter::RefusalLog.call(operation: "op", user_errors: [{ "message" => "one" }, "two"])
+      expect(warned).to eq(["Shopify refused op (no record, draft none): one", "Shopify refused op (no record, draft none): two"])
+    end
+  end
+
   describe "a sweep whose listing Shopify refuses" do
     it "writes no answer text to the log, the run report or the error reports" do
       answer("query shopifyOpenDrafts", { "errors" => "#{marker} nope" }, status: 403)

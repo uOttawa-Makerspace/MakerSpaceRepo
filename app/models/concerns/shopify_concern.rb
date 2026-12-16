@@ -103,7 +103,7 @@ module ShopifyConcern
   # was paid meanwhile (it became an order), needs nothing. A draft Shopify still has open, and any error asking
   # Shopify, is reported and never raised: the caller goes on with the draft the row stores.
   def discard_unused_draft(gid)
-    result = Payments::ShopifyAdapter::DraftRemoval.call(gid)
+    result = Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}")
     return unless result.outcome == :open
 
     raise DraftOrderNotDeleted,

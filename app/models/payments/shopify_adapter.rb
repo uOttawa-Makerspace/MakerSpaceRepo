@@ -84,7 +84,7 @@ module Payments
     end
 
     def create_checkout(lines:, reference:)
-      id, pay_url = DraftOrders.create(draft_input(lines, reference))
+      id, pay_url = DraftOrders.create(draft_input(lines, reference), record: "#{reference.kind} #{reference.record_id}")
       Checkout.new(id: id, pay_url: pay_url)
     end
 

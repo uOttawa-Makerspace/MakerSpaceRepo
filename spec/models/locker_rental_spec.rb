@@ -924,7 +924,7 @@ RSpec.describe LockerRental, type: :model do
     it "saving alone never calls Shopify; the explicit sync destroys the draft only after a save that cancelled" do
       rental = create(:locker_rental, :await_payment)
       rental.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/5")
-      expect(Payments::ShopifyAdapter::DraftRemoval).to receive(:call).with("gid://shopify/DraftOrder/5").once
+      expect(Payments::ShopifyAdapter::DraftRemoval).to receive(:call).with("gid://shopify/DraftOrder/5", record: anything).once
         .and_return(Payments::ShopifyAdapter::DraftRemoval::Result.new(:deleted, []))
       rental.update!(notes: "x")
       expect(rental.sync_shopify_draft_order_after_commit).to be(true) # nothing cancelled: nothing to do
