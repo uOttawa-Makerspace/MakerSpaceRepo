@@ -185,7 +185,7 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
       expect(body.first["title"]).to eq("Shift for Ann Staff")
     end
 
-    it "does not read assignments of events cut off by the item cap" do
+    it "lists only the events within the item cap and marks the list truncated" do
       stub_const("Api::V1::ShiftEventSerializer::MAX_ITEMS", 2)
       kept = Array.new(2) { |i| shift(start_time: t0 + i.hours, end_time: t0 + i.hours + 20.minutes) }
       kept.each { |event| assign(event) }
