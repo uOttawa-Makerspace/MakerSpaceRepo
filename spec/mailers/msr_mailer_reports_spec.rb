@@ -30,6 +30,11 @@ RSpec.describe "MsrMailer report mails", type: :mailer, mutant_expression: "MsrM
         expect([mail.to, mail.bcc, mail.subject]).to eq([["makerspace@uottawa.ca"], ["boss@example.com"], subject])
       end
 
+      it "labels every attachment with the registered xlsx content type" do
+        types = mail.attachments.map { |attachment| attachment.content_type[/\A[^;]+/] }
+        expect(types).to all(eq(SpreadsheetFile::CONTENT_TYPE))
+      end
+
       it "attaches one readable workbook per report, under fixed names" do
         expect(mail.attachments.map(&:filename)).to eq(filenames)
         filenames.each { |name| expect(workbook_parts(mail, name)).to include("xl/workbook.xml") }

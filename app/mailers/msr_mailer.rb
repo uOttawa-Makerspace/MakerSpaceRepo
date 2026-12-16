@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
 class MsrMailer < ApplicationMailer
+  # The report workbooks mailed on a schedule: attachment name and the generator that builds it.
+  REPORT_BUILDERS = {
+    "NewMakerRepoUsers.xlsx" => :generate_new_users_report,
+    "Visitors.xlsx" => :generate_visitors_report,
+    "TrainingAttendees.xlsx" => :generate_training_attendees_report
+  }.freeze
+
   def confirmation_email(user, hash)
     @user = user
     @hash = hash
@@ -118,83 +125,21 @@ class MsrMailer < ApplicationMailer
   end
 
   def send_training_report(to)
-    start_date = 1.week.ago.beginning_of_week
-    end_date = 1.week.ago.end_of_week
-
-    attachments["TrainingAttendees.xlsx"] = {
-      mime_type: "text/xlsx",
-      content:
-        ReportGenerator
-          .generate_training_attendees_report(start_date, end_date)
-          .to_stream
-          .read
-    }
+    attach_reports(1.week.ago.beginning_of_week, 1.week.ago.end_of_week, ["TrainingAttendees.xlsx"])
 
     mail(to: "makerspace@uottawa.ca", subject: "Training Reports", bcc: to)
   end
 
   # @param [Array<String>] to
   def send_monthly_report(to)
-    start_date = 1.month.ago.beginning_of_month
-    end_date = 1.month.ago.end_of_month
-
-    attachments["NewMakerRepoUsers.xlsx"] = {
-      mime_type: "application/xlsx",
-      content:
-        ReportGenerator
-          .generate_new_users_report(start_date, end_date)
-          .to_stream
-          .read
-    }
-    attachments["Visitors.xlsx"] = {
-      mime_type: "application/xlsx",
-      content:
-        ReportGenerator
-          .generate_visitors_report(start_date, end_date)
-          .to_stream
-          .read
-    }
-    attachments["TrainingAttendees.xlsx"] = {
-      mime_type: "text/xlsx",
-      content:
-        ReportGenerator
-          .generate_training_attendees_report(start_date, end_date)
-          .to_stream
-          .read
-    }
+    attach_reports(1.month.ago.beginning_of_month, 1.month.ago.end_of_month)
 
     mail(to: "makerspace@uottawa.ca", subject: "Monthly Reports", bcc: to)
   end
 
   # @param [Array<String>] to
   def send_weekly_report(to)
-    start_date = 1.week.ago.beginning_of_week
-    end_date = 1.week.ago.end_of_week
-
-    attachments["NewMakerRepoUsers.xlsx"] = {
-      mime_type: "application/xlsx",
-      content:
-        ReportGenerator
-          .generate_new_users_report(start_date, end_date)
-          .to_stream
-          .read
-    }
-    attachments["Visitors.xlsx"] = {
-      mime_type: "application/xlsx",
-      content:
-        ReportGenerator
-          .generate_visitors_report(start_date, end_date)
-          .to_stream
-          .read
-    }
-    attachments["TrainingAttendees.xlsx"] = {
-      mime_type: "text/xlsx",
-      content:
-        ReportGenerator
-          .generate_training_attendees_report(start_date, end_date)
-          .to_stream
-          .read
-    }
+    attach_reports(1.week.ago.beginning_of_week, 1.week.ago.end_of_week)
 
     mail(to: "makerspace@uottawa.ca", subject: "Weekly Reports", bcc: to)
   end
@@ -389,6 +334,14 @@ class MsrMailer < ApplicationMailer
   end
 
   private
+
+  # Attaches the named report workbooks (all of them by default) for the period.
+  def attach_reports(start_date, end_date, filenames = REPORT_BUILDERS.keys)
+    filenames.each do |filename|
+      package = ReportGenerator.public_send(REPORT_BUILDERS.fetch(filename), start_date, end_date)
+      attachments[filename] = SpreadsheetFile.new(package, filename).attachment
+    end
+  end
 
   def assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:)
     @account = account
