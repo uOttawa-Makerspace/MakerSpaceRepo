@@ -122,12 +122,18 @@ module Payments
         raise "Network error: Received HTTP #{resp.code} while creating draft order" unless resp.code == 200
 
         user_errors = resp.body.dig("data", "draftOrderCreate", "userErrors")
-        raise "Shopify Draft Order Creation Failed: #{user_errors.map { |e| e['message'] }.join(', ')}" if user_errors.present?
+        raise "Shopify Draft Order Creation Failed: #{describe_user_errors(user_errors)}" if user_errors.present?
 
         draft_order_data = resp.body.dig("data", "draftOrderCreate", "draftOrder")
-        raise "No draft order data received: #{resp.body}" unless draft_order_data
+        raise "No draft order data in the answer to the draft order creation" unless draft_order_data
 
         [draft_order_data["id"], draft_order_data["invoiceUrl"]]
+      end
+
+      # What userErrors say, without their messages (they can quote the draft): how many, and the fields they name.
+      def self.describe_user_errors(user_errors)
+        fields = user_errors.filter_map { |e| Array(e["field"]).join(".").presence if e.is_a?(Hash) }.uniq
+        "#{user_errors.size} user error(s) on #{fields.join(', ').presence || 'no field'}"
       end
 
       # draftOrderDelete for the draft `gid`. Its only caller is DraftRemoval (the one delete-and-classify rule).
@@ -153,7 +159,7 @@ module Payments
                               query: LIST_QUERY, variables: { query: payable_search(tag), first: first, after: after }
                             ))
         raise "Received HTTP #{answer.code} when listing draft orders" unless answer.ok?
-        raise "Shopify errors listing draft orders: #{answer.body['errors']}" if answer.errors?
+        raise "Shopify errors listing draft orders (#{answer.error_codes})" if answer.errors?
 
         page = answer.data("draftOrders")
         raise "No draftOrders in the answer" unless page.is_a?(Hash) && page["nodes"].is_a?(Array) && page["pageInfo"].is_a?(Hash)

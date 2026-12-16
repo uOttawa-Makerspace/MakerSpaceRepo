@@ -107,7 +107,7 @@ module ShopifyConcern
     return unless result.outcome == :open
 
     raise DraftOrderNotDeleted,
-          "Shopify did not delete the unused draft order #{gid}: #{result.user_errors.map { |e| e['message'] }.join(', ')}"
+          "Shopify did not delete the unused draft order #{gid}: #{result.refusal}"
   rescue StandardError => e
     Rails.error.report(e, handled: true, severity: :error,
                           context: { "#{self.class.model_name.singular}_id": id, step: 'delete_unused_shopify_draft_order' })

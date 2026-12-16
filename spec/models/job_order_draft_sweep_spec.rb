@@ -834,7 +834,7 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
       report = sweep(draft_node("gid://shopify/DraftOrder/1", first), draft_node("gid://shopify/DraftOrder/2", second))
 
       expect(report.unresolved.size).to eq(2)
-      expect(report.unresolved.first).to include("gid://shopify/DraftOrder/1", "draft_not_voidable", "cannot delete")
+      expect(report.unresolved.first).to include("gid://shopify/DraftOrder/1", "draft_not_voidable", "1 user error(s) on id")
       expect(shopify.deleted_ids.size).to eq(2) # both were attempted
     end
 

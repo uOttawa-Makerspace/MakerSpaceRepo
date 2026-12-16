@@ -323,7 +323,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
       expect(reports.size).to eq(1)
       error, opts = reports.first
       expect(error).to be_a(LockerRental::DraftOrderNotDeleted)
-      expect(error.message).to eq("Shopify did not delete the unused draft order #{fake.draft_id}: not deletable")
+      expect(error.message).to eq("Shopify did not delete the unused draft order #{fake.draft_id}: 1 user error(s) on id")
       expect(opts).to include(handled: true, severity: :error)
       expect(opts[:context]).to eq(locker_rental_id: rental.id, step: "delete_unused_shopify_draft_order")
     end

@@ -104,7 +104,7 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
     report = described_class.run
     expect(report.counts).to eq("unresolved" => 3)
     expect(report.unresolved).to contain_exactly(
-      a_string_starting_with("checkout #{refused.id}: LockerRental::OrphanDraftRefused: Shopify did not delete the draft order: locked"),
+      "checkout #{refused.id}: LockerRental::OrphanDraftRefused: Shopify did not delete the draft order: 1 user error(s) on id",
       "checkout #{foreign.id}: LockerRental::OrphanDraftRefused: the draft order is not a locker draft of this environment",
       "checkout #{odd.id}: LockerRental::OrphanDraftRefused: the draft order has the unknown status \"SOMETHING_NEW\""
     )

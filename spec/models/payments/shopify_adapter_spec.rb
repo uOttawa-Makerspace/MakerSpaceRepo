@@ -330,7 +330,7 @@ RSpec.describe Payments::ShopifyAdapter do
       arrange_create_refused
       reference = Payments::Reference.new(kind: "membership", record_id: 1)
       expect { adapter.create_checkout(lines: lines, reference: reference) }
-        .to raise_error(RuntimeError, "Shopify Draft Order Creation Failed: boom")
+        .to raise_error(RuntimeError, "Shopify Draft Order Creation Failed: 1 user error(s) on input")
     end
 
     it "raises on an HTTP answer that is not 200, and on an answer without the draft" do

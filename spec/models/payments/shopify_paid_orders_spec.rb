@@ -138,20 +138,14 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
       WebMock.reset!
       answer({ "data" => { "orders" => { "nodes" => [node(1)], "pageInfo" => info } } })
       expect { described_class.page(since: Date.new(2025, 9, 1)) }
-        .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow (#{info.inspect})"),
+        .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow (#{info.class})"),
             info.inspect
     end
 
     WebMock.reset!
     answer({ "data" => { "orders" => { "nodes" => [] } } })
     expect { described_class.page(since: Date.new(2025, 9, 1)) }
-      .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow (nil)")
-  end
-
-  it "quotes at most 80 characters of a malformed page info" do
-    answer({ "data" => { "orders" => { "nodes" => [], "pageInfo" => ["x" * 200] } } })
-    expect { described_class.page(since: Date.new(2025, 9, 1)) }
-      .to raise_error(RuntimeError, /\(\["x{75}\.\.\.\)\z/)
+      .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow (NilClass)")
   end
 
   it "raises when Shopify says more orders follow but the page info has no cursor" do

@@ -435,7 +435,7 @@ class LockerRental < ApplicationRecord
     result = Payments::ShopifyAdapter::DraftRemoval.call(gid)
     return { deleted: :deleted, gone: :cleared, completed: :kept }.fetch(result.outcome) unless result.outcome == :open
 
-    raise OrphanDraftRefused, "Shopify did not delete the draft order: #{result.user_errors.map { |e| e['message'] }.join(', ')}"
+    raise OrphanDraftRefused, "Shopify did not delete the draft order: #{result.refusal}"
   end
   private_class_method :delete_orphan_draft
 
@@ -639,7 +639,7 @@ class LockerRental < ApplicationRecord
     when :completed then settle_paid_draft(gid, new_term:)
     else
       raise DraftOrderNotDeleted,
-            "Shopify did not delete the open draft order #{gid}: #{result.user_errors.map { |e| e['message'] }.join(', ')}"
+            "Shopify did not delete the open draft order #{gid}: #{result.refusal}"
     end
   end
 

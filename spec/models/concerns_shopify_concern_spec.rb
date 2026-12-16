@@ -81,11 +81,11 @@ RSpec.describe ShopifyConcern do
       expect { membership.send(:shopify_draft_order) }.to raise_error(/Network error: Received HTTP 502/)
       fake.status = 200
       fake.user_errors = [{ "message" => "bad tax" }, { "message" => "bad line" }]
-      expect { membership.send(:shopify_draft_order) }.to raise_error("Shopify Draft Order Creation Failed: bad tax, bad line")
+      expect { membership.send(:shopify_draft_order) }.to raise_error("Shopify Draft Order Creation Failed: 2 user error(s) on no field")
       fake.user_errors = []
       no_draft = { "data" => { "draftOrderCreate" => { "draftOrder" => nil, "userErrors" => [] } } }
       allow(fake).to receive(:query).and_return(ShopSpecHelpers::FakeShopifyAdmin::Response.new(200, no_draft))
-      expect { membership.send(:shopify_draft_order) }.to raise_error(/\ANo draft order data received: /)
+      expect { membership.send(:shopify_draft_order) }.to raise_error("No draft order data in the answer to the draft order creation")
       expect(membership.reload.shopify_draft_order_id).to be_nil
     end
 
@@ -160,7 +160,7 @@ RSpec.describe ShopifyConcern do
       expect(reports.size).to eq(1)
       error, options = reports.first
       expect(error).to be_a(ShopifyConcern::DraftOrderNotDeleted)
-      expect(error.message).to eq("Shopify did not delete the unused draft order #{fake.draft_id}: locked, try later")
+      expect(error.message).to eq("Shopify did not delete the unused draft order #{fake.draft_id}: 2 user error(s) on id")
       expect(options).to eq(handled: true, severity: :error,
                             context: { membership_id: membership.id, step: "delete_unused_shopify_draft_order" })
     end

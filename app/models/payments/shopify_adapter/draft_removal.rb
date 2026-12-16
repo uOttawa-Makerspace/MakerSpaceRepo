@@ -15,7 +15,10 @@ module Payments
     #   Raises DraftOrders::Unanswered when the follow-up fetch gets no answer, and propagates any HTTP/config exception: the caller
     #   never learns "gone" or "paid" from an error.
     module DraftRemoval
-      Result = Struct.new(:outcome, :user_errors)
+      Result = Struct.new(:outcome, :user_errors) do
+        # What Shopify's refusal said, without its messages (see DraftOrders.describe_user_errors).
+        def refusal = DraftOrders.describe_user_errors(user_errors)
+      end
 
       def self.call(gid)
         user_errors = []

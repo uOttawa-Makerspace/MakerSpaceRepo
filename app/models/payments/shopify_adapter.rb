@@ -59,7 +59,7 @@ module Payments
         session = ShopifyAPI::Context.active_session
       end
       ShopifyContext.refuse_production_shop!(session.shop)
-      ShopifyAPI::Clients::Graphql::Admin.new(session: session)
+      ShopifyAPI::Clients::Graphql::Admin.new(session: session).extend(ClientErrors)
     end
 
     # A draft's or order's tags as a list of stripped strings, whether Shopify gave an array or a comma-separated
