@@ -452,6 +452,62 @@ RSpec.describe "Learning area", type: :request,
       expect(page.css(".video-item").map(&:text).join).to include("demo.mp4")
     end
 
+    describe "stored project files and videos" do
+      let(:pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }
+
+      def stored_names(attachments)
+        attachments.reload.map { |attachment| attachment.filename.to_s }
+      end
+
+      before do
+        %w[one.txt two.txt].each do |name|
+          learning_module.project_files.attach(io: StringIO.new("bytes of #{name}"), filename: name,
+                                               content_type: "text/plain")
+        end
+        learning_module.videos.attach(io: StringIO.new("video bytes"), filename: "demo.mp4", content_type: "video/mp4")
+      end
+
+      it "keeps the stored project files when a new project file is uploaded" do
+        patch learning_area_path(learning_module), params: { learning_module: { project_files: ["", pdf] } }
+
+        expect(response).to redirect_to(learning_area_path(learning_module.id))
+        expect(stored_names(learning_module.project_files)).to contain_exactly("one.txt", "two.txt", "RepoFile1.pdf")
+      end
+
+      it "keeps the stored project files when the form is saved with no new file" do
+        patch learning_area_path(learning_module),
+              params: { learning_module: { title: "New title", project_files: [""] } }
+
+        expect(learning_module.reload.title).to eq("New title")
+        expect(stored_names(learning_module.project_files)).to contain_exactly("one.txt", "two.txt")
+      end
+
+      it "keeps a stored video that the form submits again, and adds a new video" do
+        signed_id = learning_module.videos.first.signed_id
+        new_video = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "video/mp4")
+
+        patch learning_area_path(learning_module), params: { learning_module: { videos: [signed_id, "", new_video] } }
+
+        expect(learning_module.videos.reload.count).to eq(2)
+        expect(stored_names(learning_module.videos)).to include("demo.mp4")
+      end
+
+      it "keeps the stored video when the form is saved with no new video" do
+        signed_id = learning_module.videos.first.signed_id
+
+        patch learning_area_path(learning_module),
+              params: { learning_module: { title: "New title", videos: [signed_id, ""] } }
+
+        expect(stored_names(learning_module.videos)).to eq(["demo.mp4"])
+      end
+
+      it "removes a video when the form no longer submits it" do
+        patch learning_area_path(learning_module), params: { learning_module: { videos: [""] } }
+
+        expect(learning_module.videos.reload.count).to eq(0)
+      end
+    end
+
     it "refuses a photo that is not a JPEG, PNG, WebP or GIF image, and keeps the module as it was" do
       learning_module.photos.attach(content_png_upload)
       pdf = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "image/png")
