@@ -400,7 +400,6 @@ fr:
       not_authorized: "Vous n'êtes pas autorisé à voir cette page."
       login_required: "Vous devez être connecté pour voir cette page."
       approval_required: "Vous devez être autorisé à réserver pour voir cette page."
-      staff_required: "Vous devez être administrateur ou membre du personnel pour voir cette page."
       owner_required: "Vous devez être le propriétaire de cette réservation ou un administrateur pour la supprimer."
     # Titles of the booking calendar's entries; %{title} = the entry's title
     feed:
@@ -595,7 +594,6 @@ fr:
       pay_magic_link_expired: "Le lien suivant vers le paiement de la commande est invalide ou a expiré. Veuillez vous connecter pour accéder à la page de commande."
       no_permission: "Vous n'avez pas la permission de voir cette commande."
       cannot_edit: "Vous ne pouvez pas modifier cette commande. Veuillez contacter makerspace@uottawa.ca pour obtenir de l'aide."
-      cannot_access_area: "Vous ne pouvez pas accéder à cette zone."
       updated_successfully: "Mis à jour avec succès !"
       action_required_scroll_to_timeline: "Action Requise : Veuillez descendre jusqu'à la section « Chronologie » pour fournir votre contribution. Votre réponse est nécessaire pour continuer. Merci !"
       missing_info: "Votre commande n'est pas soumise ! Il manque des informations requises dans les tâches suivantes :"

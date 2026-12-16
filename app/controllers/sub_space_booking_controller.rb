@@ -1,10 +1,11 @@
 class SubSpaceBookingController < SessionsController
   include AdminOnly
+  include StaffOnly
 
   before_action :no_container
   before_action :user_account
   before_action :user_approved, only: [:create]
-  before_action :user_admin_or_staff,
+  before_action :ensure_staff,
                 only: %i[
                   approve
                   decline
@@ -839,12 +840,6 @@ class SubSpaceBookingController < SessionsController
     return if current_user.booking_approval || current_user.admin?
       redirect_to root_path,
                   alert: t("sub_space_booking.messages.approval_required")
-    
-  end
-  def user_admin_or_staff
-    return if current_user.staff?
-      redirect_to root_path,
-                  alert: t("sub_space_booking.messages.staff_required")
     
   end
   def user_booking_belongs

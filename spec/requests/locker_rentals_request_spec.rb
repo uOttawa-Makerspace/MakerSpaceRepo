@@ -1712,10 +1712,13 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       expect(flash[:alert]).to eq(I18n.t("lockers.held_payments.already_resolved"))
     end
 
-    it "is staff only: the renter and a non-staff user get 403 and nothing changes" do
+    it "is staff only: the renter and a non-staff user are sent home and nothing changes" do
       [rental.rented_by, create(:user, :regular_user)].each do |user|
         log_in!(user)
         patch path, params: { resolution: "refunded" }
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
+        patch path, params: { resolution: "refunded" }, as: :json
         expect(response).to have_http_status(:forbidden)
       end
       expect(payment.reload).to be_held

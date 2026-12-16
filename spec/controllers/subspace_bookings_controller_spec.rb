@@ -46,9 +46,7 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
         @user = create(:user, :regular_user)
         booking = create(:sub_space_booking, sub_space: @subspace, user: @user)
         put :decline, params: { sub_space_booking_id: booking.id }
-        expect(flash[:alert]).to eq(
-          "You must be an admin or staff to view this page."
-        )
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
 
       it "should return 302 and decline the booking" do
@@ -71,9 +69,7 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
         @user = create(:user, :regular_user)
         booking = create(:sub_space_booking, sub_space: @subspace, user: @user)
         put :approve, params: { sub_space_booking_id: booking.id }
-        expect(flash[:alert]).to eq(
-          "You must be an admin or staff to view this page."
-        )
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
       it "should return 302 and approve the booking" do
         @user = create(:user, :admin)
@@ -279,7 +275,9 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
         %w[approve decline].each do |bulk_status|
           put :bulk_approve_decline,
               params: { bulk_status: bulk_status, sub_space_booking_ids: booking_ids }
-          expect(response).to redirect_to(root_path)
+          # the create above was sent as JSON and the format carries over in this controller spec, so the staff
+          # gate answers these as JSON requests
+          expect(response).to have_http_status(:forbidden)
         end
         expect(
           SubSpaceBooking.where(id: booking_ids).order(:id).map { |b| b.booking_status_id }

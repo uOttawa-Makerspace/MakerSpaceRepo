@@ -1,8 +1,8 @@
 require "rails_helper"
 
 # Chunk 12: RequireTrainingsController (training prerequisites of volunteer
-# tasks). Inherits VolunteerAreaAccess#staff_access via VolunteerTasksController: staff or admin only,
-# signed-in others are bounced to root with "You cannot access this area.";
+# tasks). Inherits StaffOnly#ensure_staff via VolunteerTasksController: staff or admin only,
+# signed-in others are bounced to root with "You don't have access to that page.";
 # guests are sent to login.
 
 RSpec.describe "Require trainings", type: :request, mutant_expression: "RequireTrainingsController*" do
@@ -26,7 +26,7 @@ RSpec.describe "Require trainings", type: :request, mutant_expression: "RequireT
       sign_in_as(role)
       expect { post require_trainings_path, params: params }.not_to change(RequireTraining, :count)
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect { post remove_trainings_require_trainings_path, params: params }.not_to change(RequireTraining, :count)
       expect(response).to redirect_to(root_path)
       expect(RequireTraining.exists?(existing.id)).to be(true)

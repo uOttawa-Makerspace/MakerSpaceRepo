@@ -3,6 +3,7 @@
 class UsersController < SessionsController
   include TurnstileHelper
   include RepositorySorting
+  include StaffOnly
   
   before_action :current_user,
                 except: %i[
@@ -409,16 +410,6 @@ class UsersController < SessionsController
     end
     @key_cert = @repo_user.key_certification if @repo_user.key_certification_visible_to?(@user)
     @locker_rentals = @repo_user.locker_rentals.active.includes(:locker).order(:id) if @repo_user.lockers_visible_to?(@user)
-  end
-
-  def ensure_staff
-    return if @user.staff?
-
-    if json_request?
-      head :forbidden
-    else
-      redirect_to root_path, alert: I18n.t('errors.users.staff_only')
-    end
   end
 
   # Keeps the repositories filed under the requested category slugs (one slug or a list). Slugs that are

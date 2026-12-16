@@ -370,7 +370,6 @@ en:
       not_authorized: "You are not authorized to view this page."
       login_required: "You must be logged in to view this page."
       approval_required: "You must be approved to book to view this page."
-      staff_required: "You must be an admin or staff to view this page."
       owner_required: "You must be the owner of this booking or an admin to delete it."
     # Titles of the booking calendar's entries; %{title} = the entry's title
     feed:
@@ -517,7 +516,6 @@ en:
       pay_magic_link_expired: "The following Job Order Payment link is invalid or has expired. Please Sign In to look at the Job Order Page."
       no_permission: "You do not have permission to view this job order."
       cannot_edit: "You cannot edit this Job Order. Please contact makerspace@uottawa.ca for assistance."
-      cannot_access_area: "You cannot access this area."
       updated_successfully: "Updated successfully!"
       action_required_scroll_to_timeline: "Action Required: Please scroll down to the 'Timeline' section to provide your input. Your response is needed to proceed. Thank you!"
       missing_info: "Your job order is not submitted! The following tasks are missing required information:"

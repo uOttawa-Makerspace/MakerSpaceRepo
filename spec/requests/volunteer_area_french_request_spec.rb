@@ -152,7 +152,7 @@ RSpec.describe "Volunteer area in French",
 
     it "refuses a staff page with the message in French" do
       get new_volunteer_task_path(locale: "fr")
-      expect(flash[:alert]).to eq("Vous ne pouvez pas accéder à cette zone.")
+      expect(flash[:alert]).to eq("Vous n'avez pas accès à cette page.")
     end
   end
 end

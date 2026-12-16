@@ -2,9 +2,10 @@
 
 class OrderItemsController < DevelopmentProgramsController
   include AdminOnly
+  include StaffOnly
 
   # Modals are fragments fetched by the staff-only requests page
-  before_action :ensure_staff_modal,
+  before_action :ensure_staff,
                 only: %i[
                   order_item_modal
                   approve_order_item_modal
@@ -136,10 +137,6 @@ class OrderItemsController < DevelopmentProgramsController
 
   def cart_change_refused_message(error)
     I18n.t(error.is_a?(Order::CartClosed) ? "errors.shop.cart_closed" : "errors.shop.cart_busy")
-  end
-
-  def ensure_staff_modal
-    head :forbidden unless current_user.staff?
   end
 
   def order_item_params

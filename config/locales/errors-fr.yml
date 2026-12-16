@@ -304,7 +304,6 @@ fr:
       password_not_changed: "Votre mot de passe n'a pas été modifié :"
       password_not_saved: "Votre nouveau mot de passe n'a pas pu être enregistré en raison d'un problème de notre côté. Rien n'a été modifié. Veuillez réessayer. Si le problème persiste, communiquez avec le personnel du makerspace en indiquant la référence %{reference}."
       programs_not_updated: "Les programmes n'ont pas été modifiés."
-      staff_only: "Vous ne pouvez pas accéder à cette zone."
     repositories:
       not_created: "Le projet n'a pas été créé."
       not_updated: "Le projet n'a pas été modifié."

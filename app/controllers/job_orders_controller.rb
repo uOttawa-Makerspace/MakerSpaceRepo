@@ -1,4 +1,6 @@
 class JobOrdersController < SessionsController
+  include StaffOnly
+
   # The customer's answer to a quote (params[:approved]) and the status each one moves the order to.
   USER_DECISION_STATUSES = { "true" => :waiting_processed, "false" => :declined }.freeze
 
@@ -12,7 +14,7 @@ class JobOrdersController < SessionsController
                   pay
                   landing
                 ]
-  before_action :grant_access,
+  before_action :ensure_staff,
                 only: %w[
                   assign_staff
                   admin
@@ -451,13 +453,6 @@ class JobOrdersController < SessionsController
   # Where the order list is for the current user (an admin's is the admin list).
   def orders_list_path
     @user.admin? ? admin_job_orders_path : job_orders_path
-  end
-
-  def grant_access
-    return if current_user.staff?
-      flash[:alert] = t("job_orders.alerts.cannot_access_area")
-      redirect_to root_path
-    
   end
 
   # The drafts' links read their tasks; the submitted orders' rows read each task's job type too.

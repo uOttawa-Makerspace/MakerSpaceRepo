@@ -379,9 +379,8 @@ RSpec.describe ProficientProjectsController, type: :controller do
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         post :approve_project, format: "js"
-        expect(response).to redirect_to development_programs_path
+        expect(response).to have_http_status(:forbidden)
         expect(OrderItem.last.status).to eq("Waiting for approval")
-        expect(flash[:alert]).to eq("Only staff members can access this area.")
       end
 
       it "should create a new Certification" do

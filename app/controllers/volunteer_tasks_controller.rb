@@ -3,10 +3,11 @@
 class VolunteerTasksController < SessionsController
   include VolunteerTasksHelper
   include VolunteerAreaAccess
+  include StaffOnly
   skip_authorization only: :complete_task,
                      reason: "#{Authorization::ROLLOUT_PENDING}checked by task_owner_or_staff"
   before_action -> { @with_volunteer_header = true }
-  before_action :staff_access, except: %i[show index my_tasks complete_task]
+  before_action :ensure_staff, except: %i[show index my_tasks complete_task]
   before_action :volunteer_access, only: %i[show index my_tasks]
   before_action :signed_in, only: :complete_task
   before_action :task_owner_or_staff, only: :complete_task
