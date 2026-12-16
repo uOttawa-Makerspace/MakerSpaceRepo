@@ -66,7 +66,7 @@ class VolunteerHoursController < VolunteersController
 
     @pagy_new, @new_volunteer_hour_requests = pagy(new_scope, page_key: "new_page", limit: 15)
     @pagy_old, @old_volunteer_hour_requests = pagy(old_scope, page_key: "old_page", limit: 15)
-    @total_volunteer_hour_requests = @new_volunteer_hour_requests.count
+    @total_volunteer_hour_requests = @pagy_new.count
   end
 
   def update_approval

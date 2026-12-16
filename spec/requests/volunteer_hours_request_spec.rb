@@ -761,6 +761,22 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
         expect(response).to have_http_status(:ok)
       end
 
+      it "#{role}: volunteer_hour_requests shows the pending total, not counting processed hours" do
+        3.times { |i| make_hour(approval: nil, total_time: i + 1) }
+        make_hour(approval: true)
+        make_hour(approval: false)
+        vol_sign_in_as(role)
+        get volunteer_hour_requests_volunteer_hours_path
+        expect(response.body).to include("Total volunteer hours requests pending: <b>3</b>")
+      end
+
+      it "#{role}: volunteer_hour_requests shows the pending total across every page" do
+        16.times { |i| make_hour(approval: nil, total_time: i + 1) }
+        vol_sign_in_as(role)
+        get volunteer_hour_requests_volunteer_hours_path
+        expect(response.body).to include("Total volunteer hours requests pending: <b>16</b>")
+      end
+
       it "#{role}: volunteer_hour_per_user renders per-volunteer totals" do
         make_hour(approval: true)
         make_hour(user: other_volunteer, approval: false)
