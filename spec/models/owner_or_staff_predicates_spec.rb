@@ -55,7 +55,7 @@ RSpec.describe "Owner and role predicates", type: :model do
 
     it "lets only admins in once it is approved" do
       allow(booking).to receive_messages(pending?: false, approved?: true)
-      expect(verdicts(booking, :editable_by?)).to eq(owner: false, other: false, staff: false, admin: true, guest: false)
+      expect(verdicts(booking, :editable_by?)).to eq(owner_or_admin.merge(owner: false))
     end
   end
 

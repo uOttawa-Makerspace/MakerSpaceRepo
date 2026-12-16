@@ -674,10 +674,11 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
     end
   end
 
-  describe "who the staff pickers offer", mutant_expression: ["VolunteerTasksController#show", "VolunteerTasksController#edit"] do
+  describe "who the staff pickers offer",
+    mutant_expression: ["VolunteerTasksController#show", "VolunteerTasksController#edit"] do
     let!(:other_admin) { create(:user, :admin) }
     let!(:regular) { create(:user, :regular_user) }
-    let!(:gone_staff) { create(:user, :staff).tap { |u| u.update_columns(deleted: true) } }
+    let!(:gone_staff) { create(:user, :staff, deleted: true) }
 
     it "offers staff and admins who are not on the task, never regular users or deleted staff" do
       vol_login!(staff)

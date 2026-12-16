@@ -140,10 +140,10 @@ class SubSpaceBookingController < SessionsController
   def edit
     @sub_space_booking = SubSpaceBooking.find(params[:sub_space_booking_id])
 
-    unless @sub_space_booking.editable_by?(@user)
-      redirect_to sub_space_booking_index_path,
-                  alert: t("sub_space_booking.messages.edit_refused")
-    end
+    return if @sub_space_booking.editable_by?(@user)
+
+    redirect_to sub_space_booking_index_path,
+                alert: t("sub_space_booking.messages.edit_refused")
   end
 
   def update
@@ -851,11 +851,9 @@ class SubSpaceBookingController < SessionsController
   end
 
   def user_booking_belongs
-    unless SubSpaceBooking.find(params[:sub_space_booking_id]).managed_by?(current_user)
-      redirect_to root_path,
-                  alert:
-                    t("sub_space_booking.messages.owner_required")
-    end
+    return if SubSpaceBooking.find(params[:sub_space_booking_id]).managed_by?(current_user)
+
+    redirect_to root_path, alert: t("sub_space_booking.messages.owner_required")
   end
 
   def sub_space_booking_params
