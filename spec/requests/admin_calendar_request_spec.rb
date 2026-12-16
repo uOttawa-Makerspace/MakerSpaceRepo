@@ -54,6 +54,16 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
     expect(flash[:alert]).to eq("You are not assigned to any spaces.")
   end
 
+  it "shows the no-spaces alert on the calendar page only, not on the next page" do
+    create(:space)
+    log_in!(admin)
+    get admin_calendar_index_path
+    expect(response.body).to include("You are not assigned to any spaces.")
+    get admin_trainings_path
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include("You are not assigned to any spaces.")
+  end
+
   it "shows no loading spinner when the admin has no staffed spaces, since the calendar never loads" do
     create(:space)
     log_in!(admin)
