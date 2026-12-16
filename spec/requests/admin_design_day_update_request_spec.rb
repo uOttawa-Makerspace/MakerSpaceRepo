@@ -63,6 +63,14 @@ RSpec.describe "PATCH /admin/design_day", type: :request, mutant_expression: "Ad
     expect(response.body).not_to include("Failed to update configuration")
   end
 
+  it "re-renders the form, not an error page, when a refused save carried a new floorplan, and stores none" do
+    sign_in_as(:admin)
+    patch "/admin/design_day", params: { design_day: { day: "", floorplans: [upload] } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include("Failed to update configuration")
+    expect(DesignDay.current.floorplans).not_to be_attached
+  end
+
   it "makes no preview, and saves nothing, when a regular user submits the form" do
     DesignDay.instance
     sign_in_as(:regular)
