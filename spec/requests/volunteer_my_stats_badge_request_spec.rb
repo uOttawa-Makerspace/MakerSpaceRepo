@@ -11,6 +11,9 @@ RSpec.describe "Badge icon on the volunteer stats page",
   mutant_expression: ["VolunteersController#my_stats", "User::TrainingProgress*"] do
   let(:user) { create(:user, :volunteer_with_volunteer_program) }
   let(:skill) { create(:skill) }
+  # The page always lists trainings below the volunteer's top level, so the projects and learning
+  # modules preloaded for the next level are read; a page with one Advanced training alone would not.
+  let!(:uncertified_training) { create(:training, skill: skill, name_en: "Drill Press", name_fr: "Perceuse") }
 
   def certify(training, level)
     session = create(:training_session, training: training, level: level)
