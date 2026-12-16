@@ -173,6 +173,17 @@ RSpec.describe "Job order lists: status queries", type: :request, mutant_express
       expect(option_rows).to eq([["Setting option 0", "3D Print Laser Cut"], ["Setting option 1", "Not assigned"]])
     end
 
+    # Rows stored out of id order (as the table holds them after updates and vacuums): the list still follows the ids.
+    it "lists the options in id order whatever order the table stores them in" do
+      session_login!(staff)
+      JobOption.create!(id: 1_000_002, name: "Later option", fee: 3)
+      JobOption.create!(id: 1_000_001, name: "Earlier option", fee: 3)
+
+      get settings_job_orders_path
+
+      expect(option_rows.map(&:first)).to eq(["Earlier option", "Later option"])
+    end
+
     it "reads the options' job types in a number of queries that does not grow with the options" do
       session_login!(staff)
       options!(2)

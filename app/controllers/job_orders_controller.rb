@@ -278,11 +278,11 @@ class JobOrdersController < SessionsController
   end
 
   def settings
-    # Every group and service read once, in creation order, for the job type cards to list.
+    # Every job type, group, service and option read once, in id order (an edit is a new row, so it moves last).
     @service_groups_by_type = JobServiceGroup.not_deleted.order(:id).group_by(&:job_type_id)
     @services_by_group = JobService.not_deleted.not_user_created.order(:id).group_by(&:job_service_group_id)
-    @options = JobOption.not_deleted.preload(:job_types)
-    @job_types = JobType.all
+    @options = JobOption.not_deleted.order(:id).preload(:job_types)
+    @job_types = JobType.order(:id)
   end
 
   def invoice
