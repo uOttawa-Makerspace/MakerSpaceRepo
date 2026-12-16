@@ -47,6 +47,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       "VolunteersController#my_stats",
       "VolunteersController#calendar",
       "VolunteersController#shadowing_shifts",
+      "VolunteerAreaAccess#deny_volunteer_area",
     ] do
     { my_stats: :my_stats_volunteers_path, calendar: :calendar_volunteers_path,
       shadowing_shifts: :shadowing_shifts_volunteers_path }.each do |action, helper|
@@ -521,6 +522,15 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
           .with("2030-05-06T09:00:00", "2030-05-06T11:30:00", volunteer, "makerspace", /\A[0-9a-f]{32}\z/).and_return(event)
         perform_enqueued_jobs { post create_event_volunteers_path, params: params }
         expect(GoogleCalendar::PendingChange.count).to eq(0)
+      end
+
+      it "stores no shift when the record of its pending calendar event cannot be stored" do
+        allow(GoogleCalendar::PendingChange).to receive(:ask_shadow_push)
+          .and_raise(ActiveRecord::StatementInvalid, "insert failed")
+        post create_event_volunteers_path, params: params
+        expect(response).to have_http_status(:internal_server_error)
+        expect(ShadowingHour.count).to eq(0)
+        expect(GoogleCalendar::ShadowingPushJob).not_to have_been_enqueued
       end
 
       it "keeps the shift and tells the staff member when the job cannot be queued; the resend job takes it up later" do
