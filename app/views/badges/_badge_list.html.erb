@@ -15,18 +15,12 @@
   <% @badge_data.each do |badges| %>
     <div class="col-md-3">
       <p style="text-align: center">
-        <% if badges.training.has_badge %>
-          <% if badges.user_id.present? %>
-            <%= link_to(badges.user.name, user_path(badges.user.username)) %>
-          <% else %>
-            <%= badges.user.name %>
-          <% end %>
+        <%= link_to(badges.user.name, user_path(badges.user.username)) %>
       </p>
 
-          <a style="width: 150px;" class="mx-auto w-100!important d-block" target="_blank" href="<%= badge_path(badges.badge_param) %>">
-            <%= render "badge_icon", width: 150, height: 150, level: badges.level, name: badges.training.localized_name, skill: badges.training.skill_id %>
-          </a>
-        <% end %>
+      <a style="width: 150px;" class="mx-auto w-100!important d-block" target="_blank" href="<%= badge_path(badges.badge_param) %>">
+        <%= render "badge_icon", width: 150, height: 150, level: badges.level, name: badges.training.localized_name, skill: badges.training.skill_id %>
+      </a>
     </div>
   <% end %>
 </div>
