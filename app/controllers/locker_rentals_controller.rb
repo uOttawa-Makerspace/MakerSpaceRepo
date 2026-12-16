@@ -113,12 +113,6 @@ class LockerRentalsController < SessionsController
   end
 
   def renew
-    @locker_rental = LockerRental.find(params[:id])
-    unless current_user.staff? || current_user == @locker_rental.rented_by
-      redirect_to locker_rentals_path
-      return
-    end
-
     case renew_under_lock
     when :not_renewable
       redirect_to @locker_rental, alert: t('errors.lockers.not_renewable')

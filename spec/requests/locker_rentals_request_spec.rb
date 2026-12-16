@@ -1483,13 +1483,23 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       expect(rental.reload.state).to eq("active")
     end
 
-    it "redirects strangers away from renewal" do
+    it "redirects strangers away from renewal with the access-denied alert and changes nothing" do
       rental = create(:locker_rental, :active, rented_by: owner, owned_until: 1.week.ago)
+      before_attributes = rental.reload.attributes
       log_in!(other)
+      expect(ShopifyAPI::Clients::Graphql::Admin).not_to receive(:new)
 
       patch renew_locker_rental_path(rental)
       expect(response).to redirect_to(locker_rentals_path)
-      expect(rental.reload.state).to eq("active")
+      expect(flash[:alert]).to eq(I18n.t("lockers.access_denied"))
+      expect(rental.reload.attributes).to eq(before_attributes)
+    end
+
+    it "returns 404 when renewing an unknown rental id" do
+      log_in!(owner)
+
+      patch renew_locker_rental_path(id: 999_999_999)
+      expect(response).to have_http_status(:not_found)
     end
 
     it "staff can renew somebody else's expired rental" do
