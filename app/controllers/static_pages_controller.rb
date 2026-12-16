@@ -185,27 +185,26 @@ class StaticPagesController < SessionsController
 
   # Cached Workshops (SimpliEvents; Workshop values)
   def cached_workshops
-    cached_feed('HomeWorkshops', 'SimpliEvents', expires_in: 15.minutes, failures: FeedItems::FAILURES) do
+    cached_feed('HomeWorkshops', 'SimpliEvents', expires_in: 15.minutes) do
       fetch_simpli_events
     end
   end
 
   # Cached MakerStore Links (StoreCollection values)
   def cached_makerstore_links
-    cached_feed('HomeStoreCollections', 'Shopify collections', expires_in: 1.hour,
-                                                               failures: Payments::ShopifyCatalog::FAILURES) do
+    cached_feed('HomeStoreCollections', 'Shopify collections', expires_in: 1.hour) do
       home_makerstore_links
     end
   end
 
-  # The items the block reads from an outside feed, cached for `expires_in`. When the feed fails (one of `failures`),
+  # The items the block reads from an outside feed, cached for `expires_in`. When the feed fails (FeedItems::FAILURES),
   # the page shows none, the failure is logged and reported (FeedItems.report_unreadable), and that empty list is
   # cached for only UNREADABLE_FEED_TTL: the feed is asked again soon, but not on every request while it is down.
   # Anything else raises.
-  def cached_feed(key, feed, expires_in:, failures:)
+  def cached_feed(key, feed, expires_in:)
     Rails.cache.fetch(key, expires_in: expires_in, race_condition_ttl: 15.seconds) do |_key, options|
       yield
-    rescue *failures => e
+    rescue *FeedItems::FAILURES => e
       options.expires_in = UNREADABLE_FEED_TTL
       FeedItems.report_unreadable(feed, e)
       []
@@ -229,9 +228,10 @@ class StaticPagesController < SessionsController
   end
 
   # The upcoming workshops of the simpli.events organizer feed. Raises FeedItems::Unreadable for an answer other than
-  # success or a body that is not an object, and what Net::HTTP and JSON.parse raise (FeedItems::FAILURES).
+  # success, a network failure (FeedItems.request) or a body that is not an object, and JSON::ParserError for a body
+  # that is not JSON.
   def fetch_simpli_events
-    response = simpli_events_response
+    response = FeedItems.request { simpli_events_response }
     raise FeedItems::Unreadable, "HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess)
 
     # to_s: a 204 has no body, and an empty body is not JSON.

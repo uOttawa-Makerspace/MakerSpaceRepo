@@ -20,10 +20,12 @@ module Payments
       }
     QUERY
 
-    # What makerstore_collections raises when the store, not this code, fails: the feed failures (FeedItems::FAILURES),
-    # an answer the client refuses (HttpResponseError, with MaxHttpRetriesExceededError under it), and
-    # ShopifyContext::NotConfigured (the production store refused outside production).
-    FAILURES = [*FeedItems::FAILURES, ShopifyAPI::Errors::HttpResponseError, ShopifyContext::NotConfigured].freeze
+    # What the request for the homepage collections raises when the store, not this code, fails, beside the network
+    # errors (FeedItems.request): an answer the client refuses (HttpResponseError, with MaxHttpRetriesExceededError
+    # under it), a redirect answer HTTParty refuses to follow (HTTParty::ResponseError: RedirectionTooDeep on a loop,
+    # DuplicateLocationHeader) and ShopifyContext::NotConfigured (the production store refused outside production).
+    REQUEST_FAILURES = [ShopifyAPI::Errors::HttpResponseError, HTTParty::ResponseError,
+                        ShopifyContext::NotConfigured].freeze
 
     module_function
 
@@ -80,15 +82,17 @@ module Payments
     # read with only its shop_name and access token, so it needs no credentials api_key or api_version.
     # ensure_setup! only primes Context.api_version for the client; it never raises and its result is ignored, so an
     # incomplete config behaves as it always did (boot priming, or the client's default). [] without a token or a
-    # shop_name; nil when the answer has no collection nodes. Raises FeedItems::Unreadable for an answer other than 200
-    # (the client passes a 202 or 204 through), and what the client raises (FAILURES; outside production, the
-    # production store is refused).
+    # shop_name; nil when the answer has no collection nodes. Raises FeedItems::Unreadable when the request fails
+    # (network, REQUEST_FAILURES; outside production, the production store is refused) or the answer is not a 200 (the
+    # client passes a 202 or 204 through), and JSON::ParserError for a body that is not JSON.
     def makerstore_collections
       session = makerstore_session
       return [] unless session
 
       ShopifyContext.ensure_setup!
-      answer = ShopifyAdapter::Answer.new(ShopifyAdapter.admin_client(session: session).query(query: COLLECTIONS_QUERY))
+      answer = FeedItems.request(*REQUEST_FAILURES) do
+        ShopifyAdapter::Answer.new(ShopifyAdapter.admin_client(session: session).query(query: COLLECTIONS_QUERY))
+      end
       raise FeedItems::Unreadable, "HTTP #{answer.code}" unless answer.ok?
 
       answer.data("collections", "nodes")

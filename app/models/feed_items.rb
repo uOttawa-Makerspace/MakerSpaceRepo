@@ -7,14 +7,19 @@ module FeedItems
   # Raised only to be reported (Rails.error.report): items of a feed were left out.
   Problem = Class.new(StandardError)
 
-  # A feed's answer that cannot be read as a whole: a status other than success, or a body of the wrong shape. Its
-  # message is written here, never taken from the feed. Also what a failed read is reported as (report_unreadable).
+  # A feed that could not be reached, or whose answer cannot be read as a whole: a network failure (`request`), a
+  # status other than success, or a body of the wrong shape. Its message is written here (an error class name, a status,
+  # a shape), never taken from the feed. Also what a failed read is reported as (report_unreadable).
   Unreadable = Class.new(StandardError)
 
-  # What reading a feed over HTTP raises when the feed, not this code, fails: the network and TLS errors of Net::HTTP
-  # (the list of HTTParty, which the Shopify client sends its requests with and which does not wrap them), a body that
-  # is not JSON, and Unreadable. Anything else is a bug and is not rescued.
-  FAILURES = [Unreadable, JSON::ParserError, *HTTParty::COMMON_NETWORK_ERRORS].freeze
+  # The families of errors the network layer under an HTTP request raises (Net::HTTP, and HTTParty over it, pass them
+  # through): every Errno, closed streams, DNS, timeouts, malformed HTTP, TLS, and gzip bodies Net::HTTP inflates.
+  NETWORK_ERRORS = [SystemCallError, IOError, SocketError, Timeout::Error, Net::ProtocolError, Net::HTTPBadResponse,
+                    Net::HTTPHeaderSyntaxError, OpenSSL::OpenSSLError, Zlib::Error].freeze
+
+  # What a page handles as a failed feed read: Unreadable, and a body that is not JSON. Anything else is a bug and is
+  # not rescued.
+  FAILURES = [Unreadable, JSON::ParserError].freeze
 
   module_function
 
@@ -36,14 +41,24 @@ module FeedItems
     nil
   end
 
+  # The block's result (one HTTP request to a feed). A network error (NETWORK_ERRORS), or one of `also` (what the
+  # client raises for a refused answer), becomes an Unreadable naming only its class: only the request step is wrapped,
+  # so the same kinds of error raised by the code reading the answer still raise.
+  def request(*also)
+    yield
+  rescue *NETWORK_ERRORS, *also => e
+    raise Unreadable, e.class.name
+  end
+
   # Logs and reports, as one handled warning, that `feed` could not be read. Only the error's class is named (or the
   # message of an Unreadable, which is written here): a feed's text, or an HTTP error message that can echo an access
   # token, never reaches the log or the report.
   def report_unreadable(feed, error)
     detail = error.is_a?(Unreadable) ? error.message : error.class.name
     Rails.logger.error("Failed to fetch #{feed}: #{detail}")
-    Rails.error.report(Unreadable.new("#{feed} could not be read: #{detail}"),
-                       handled: true, severity: :warning, context: { feed: feed, error: error.class.name })
+    context = { feed: feed, error: (error.cause || error).class.name }
+    Rails.error.report(Unreadable.new("#{feed} could not be read: #{detail}"), handled: true, severity: :warning,
+                                                                              context: context)
   end
 
   def report_left_out(feed, counts)

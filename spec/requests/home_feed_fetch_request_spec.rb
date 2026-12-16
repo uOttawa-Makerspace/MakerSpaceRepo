@@ -76,6 +76,8 @@ RSpec.describe "Homepage feed fetches", type: :request do
     {
       "the request times out" => [->(stub) { stub.to_timeout }, "Net::OpenTimeout"],
       "the connection is refused" => [->(stub) { stub.to_raise(Errno::ECONNREFUSED) }, "Errno::ECONNREFUSED"],
+      "the network is down" => [->(stub) { stub.to_raise(Errno::ENETDOWN) }, "Errno::ENETDOWN"],
+      "the compressed body cannot be inflated" => [->(stub) { stub.to_raise(Zlib::DataError) }, "Zlib::DataError"],
       "the feed answers 500" => [->(stub) { stub.to_return(status: 500, body: "<p>down</p>") }, "HTTP 500"],
       "the feed answers with a body that is not JSON" =>
         [->(stub) { stub.to_return(status: 200, body: "<html>down</html>") }, "JSON::ParserError"],
@@ -110,6 +112,12 @@ RSpec.describe "Homepage feed fetches", type: :request do
       expect(response).to have_http_status(:internal_server_error)
       expect { get_raising_app_errors(root_path) }.to raise_error(NoMethodError)
     end
+
+    it "raises when the reading code, not the request, raises an error of a network kind" do
+      answer_events
+      allow(Workshop).to receive(:upcoming).and_raise(IOError, "closed stream")
+      expect { get_raising_app_errors(root_path) }.to raise_error(IOError)
+    end
   end
 
   describe "store collections" do
@@ -127,6 +135,10 @@ RSpec.describe "Homepage feed fetches", type: :request do
 
     {
       "the request times out" => [->(stub) { stub.to_timeout }, "Net::OpenTimeout"],
+      "the network is down" => [->(stub) { stub.to_raise(Errno::ENETDOWN) }, "Errno::ENETDOWN"],
+      "the compressed body cannot be inflated" => [->(stub) { stub.to_raise(Zlib::DataError) }, "Zlib::DataError"],
+      "the store redirects in a loop" =>
+        [->(stub) { stub.to_raise(HTTParty::RedirectionTooDeep) }, "HTTParty::RedirectionTooDeep"],
       "the store answers 500" =>
         [->(stub) { stub.to_return(status: 500, body: "<p>down</p>") }, "ShopifyAPI::Errors::HttpResponseError"],
       "the store answers 401" => [->(stub) {
@@ -166,6 +178,12 @@ RSpec.describe "Homepage feed fetches", type: :request do
       get root_path
       expect(response).to have_http_status(:internal_server_error)
       expect { get_raising_app_errors(root_path) }.to raise_error(NoMethodError)
+    end
+
+    it "raises when the reading code, not the request, raises an error of a network kind" do
+      answer_collections
+      allow(StoreCollection).to receive(:usable).and_raise(Errno::ENOENT)
+      expect { get_raising_app_errors(root_path) }.to raise_error(Errno::ENOENT)
     end
   end
 end
