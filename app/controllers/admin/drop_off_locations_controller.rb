@@ -15,13 +15,13 @@ class Admin::DropOffLocationsController < AdminAreaController
   def create
     @new_location = DropOffLocation.new(drop_off_location_params)
     notice = t("admin_pages.drop_off_locations.flash.added")
-    flash_write(@new_location, "drop_off_locations.not_created", notice) { @new_location.save }
+    write_flash(@new_location, "errors.admin.drop_off_locations.not_created", notice) { @new_location.save }
     redirect_to admin_drop_off_locations_path
   end
 
   def update
     notice = t("admin_pages.drop_off_locations.flash.renamed")
-    flash_write(@location, "drop_off_locations.not_updated", notice) do
+    write_flash(@location, "errors.admin.drop_off_locations.not_updated", notice) do
       @location.update(params.expect(drop_off_location: [:name]))
     end
     redirect_to admin_drop_off_locations_path
@@ -29,7 +29,7 @@ class Admin::DropOffLocationsController < AdminAreaController
 
   def destroy
     notice = t("admin_pages.drop_off_locations.flash.deleted")
-    flash_write(@location, "drop_off_locations.not_deleted", notice, destroy: true) { @location.destroy }
+    write_flash(@location, "errors.admin.drop_off_locations.not_deleted", notice, destroy: true) { @location.destroy }
     redirect_to admin_drop_off_locations_path
   end
 

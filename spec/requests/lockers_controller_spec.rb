@@ -205,6 +205,18 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       expect(flash[:alert]).to start_with("Locker #{rental.locker.specifier} was not deleted: ")
     end
 
+    it "DELETE destroy of a locker with history names the locker and the refusal, in French too" do
+      rental = create(:locker_rental, :active)
+      locker = rental.locker
+      delete locker_path(locker)
+      expect(flash[:alert])
+        .to eq("Locker #{locker.specifier} was not deleted: This locker has rental history " \
+               "and cannot be deleted. Mark it as not available instead.")
+      delete locker_path(locker), params: { locale: "fr" }
+      expect(flash[:alert]).to start_with("Le casier #{locker.specifier} n'a pas été supprimé")
+      expect(Locker.exists?(locker.id)).to be(true)
+    end
+
     it "DELETE destroy removes a locker that never had a rental" do
       locker = create(:locker)
       expect { delete locker_path(locker) }.to change(Locker, :count).by(-1)

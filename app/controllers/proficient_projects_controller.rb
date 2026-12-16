@@ -77,7 +77,7 @@ class ProficientProjectsController < DevelopmentProgramsController
     when :created
       create_files
       redirect_to proficient_project_path(@proficient_project.id),
-                  notice: "Proficient Project successfully created."
+                  notice: t("proficient_projects.flash.created")
     when :refused
       redirect_to request.path, alert: @photo_refusal
     else
@@ -95,18 +95,12 @@ class ProficientProjectsController < DevelopmentProgramsController
       respond_to do |format|
         format.html do
           redirect_to proficient_projects_path,
-                      notice: "Proficient Project has been successfully deleted."
+                      notice: t("proficient_projects.flash.deleted")
         end
         format.json { head :no_content }
       end
     else
-      respond_to do |format|
-        format.html do
-          redirect_to proficient_project_path(@proficient_project),
-                      alert: validation_message(@proficient_project, "errors.shop.projects.not_deleted")
-        end
-        format.json { render json: { errors: @proficient_project.errors.full_messages }, status: :unprocessable_content }
-      end
+      refuse_destroy
     end
   end
 
@@ -119,7 +113,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def update
     case save_project_changes
     when :updated
-      flash[:notice] = "Proficient Project successfully updated."
+      flash[:notice] = t("proficient_projects.flash.updated")
       redirect_to proficient_project_path(@proficient_project.id)
     when :refused
       redirect_to edit_proficient_project_path(@proficient_project), alert: @photo_refusal
@@ -170,7 +164,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def approve_project
     order_item = OrderItem.find_by(id: params[:oi_id])
     if order_item.nil?
-      flash[:error] = I18n.t("errors.shop.projects.submission_not_found")
+      flash[:alert] = I18n.t("errors.shop.projects.submission_not_found")
     else
       award(order_item)
     end
@@ -180,7 +174,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def revoke_project
     order_item = OrderItem.find_by(id: params[:oi_id])
     if order_item.nil?
-      flash[:error] = I18n.t("errors.shop.projects.submission_not_found")
+      flash[:alert] = I18n.t("errors.shop.projects.submission_not_found")
     else
       revoke(order_item)
     end
@@ -201,6 +195,17 @@ class ProficientProjectsController < DevelopmentProgramsController
 
   private
 
+  # A project that could not be deleted stays, and says why.
+  def refuse_destroy
+    respond_to do |format|
+      format.html do
+        redirect_to proficient_project_path(@proficient_project),
+                    alert: validation_message(@proficient_project, "errors.shop.projects.not_deleted")
+      end
+      format.json { render json: { errors: @proficient_project.errors.full_messages }, status: :unprocessable_content }
+    end
+  end
+
   def grant_access_to_project
     if current_user
          .order_items
@@ -211,7 +216,7 @@ class ProficientProjectsController < DevelopmentProgramsController
          )
          .blank? && !(current_user.admin? || current_user.staff?)
         redirect_to development_programs_path
-        flash[:alert] = "You cannot access this area."
+        flash[:alert] = t("errors.shop.projects.no_access")
       end
   end
 
@@ -224,7 +229,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def only_staff_access
     return if current_user.staff?
       redirect_to development_programs_path
-      flash[:alert] = "Only staff members can access this area."
+      flash[:alert] = t("errors.shop.projects.staff_only")
   end
 
   def proficient_project_params
@@ -256,13 +261,13 @@ class ProficientProjectsController < DevelopmentProgramsController
     case (result = award_result(order_item))
     when :awarded
       MsrMailer.send_results_pp(order_item, order_item.order.user, "Passed").deliver_now
-      flash[:notice] = "The project has been approved!"
+      flash[:notice] = t("proficient_projects.flash.approved")
     when :not_waiting
-      flash[:error] = I18n.t("errors.shop.projects.not_waiting")
+      flash[:alert] = I18n.t("errors.shop.projects.not_waiting")
     when :cancelled
-      flash[:error] = I18n.t("errors.shop.projects.order_cancelled")
+      flash[:alert] = I18n.t("errors.shop.projects.order_cancelled")
     else
-      flash[:error] = validation_message(result.record, "errors.shop.projects.approve_invalid")
+      flash[:alert] = validation_message(result.record, "errors.shop.projects.approve_invalid")
     end
   end
 
@@ -281,13 +286,13 @@ class ProficientProjectsController < DevelopmentProgramsController
     case (result = revoke_result(order_item))
     when :revoked
       MsrMailer.send_results_pp(order_item, order_item.order.user, "Failed").deliver_now
-      flash[:alert_yellow] = "The project has been revoked."
+      flash[:alert_yellow] = t("proficient_projects.flash.revoked")
     when :not_waiting
-      flash[:error] = I18n.t("errors.shop.projects.not_waiting")
+      flash[:alert] = I18n.t("errors.shop.projects.not_waiting")
     when :cancelled
-      flash[:error] = I18n.t("errors.shop.projects.order_cancelled")
+      flash[:alert] = I18n.t("errors.shop.projects.order_cancelled")
     else
-      flash[:error] = validation_message(result.record, "errors.shop.projects.revoke_invalid")
+      flash[:alert] = validation_message(result.record, "errors.shop.projects.revoke_invalid")
     end
   end
 

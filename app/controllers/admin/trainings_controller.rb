@@ -49,7 +49,7 @@ class Admin::TrainingsController < AdminAreaController
 
   def destroy
     @changed_training = Training.find(params["id"])
-    flash_write(@changed_training, "trainings.not_deleted", t("admin_area.trainings.flash.deleted"), destroy: true) { @changed_training.destroy }
+    write_flash(@changed_training, "errors.admin.trainings.not_deleted", t("admin_area.trainings.flash.deleted"), destroy: true) { @changed_training.destroy }
     redirect_to admin_trainings_path
   end
 

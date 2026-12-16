@@ -2,9 +2,9 @@
 
 require "rails_helper"
 
-# An error flash set before a redirect is shown on the page the redirect lands
-# on, through the shared layouts/flash partial, with the same danger styling,
-# alert role and close button as an alert, and is not shown again afterwards.
+# An error message set as an alert before a redirect is shown on the page the
+# redirect lands on, through the shared layouts/flash partial, with the danger
+# styling, alert role and close button, and is not shown again afterwards.
 RSpec.describe "Error flash messages", type: :request, mutant_expression: "ProficientProjectsController*" do
   include ContentSpecHelpers
 

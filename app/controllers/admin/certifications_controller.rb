@@ -39,7 +39,7 @@ class Admin::CertificationsController < AdminAreaController
   end
 
   def destroy
-    flash_write(@cert, "certifications.not_deleted", t("admin_area.certifications.flash.deleted"), destroy: true) { @cert.destroy }
+    write_flash(@cert, "errors.admin.certifications.not_deleted", t("admin_area.certifications.flash.deleted"), destroy: true) { @cert.destroy }
     redirect_to demotions_admin_certifications_path
   end
 

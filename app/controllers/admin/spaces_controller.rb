@@ -14,7 +14,8 @@ class Admin::SpacesController < AdminAreaController
 
   def create
     space = Space.new(space_params)
-    flash_write(space, "spaces.not_created", t("admin_area.spaces.flash.created")) { space.save_with_popular_hours }
+    write_flash(space, "errors.admin.spaces.not_created",
+                t("admin_area.spaces.flash.created")) { space.save_with_popular_hours }
     redirect_back(fallback_location: root_path)
   end
 
@@ -110,13 +111,13 @@ class Admin::SpacesController < AdminAreaController
     @space = Space.find(params[:space_id])
     max_capacity = params[:max_capacity].to_i
     max_capacity = nil if max_capacity.zero? # 0 is no limit
-    flash_write(@space, "spaces.capacity_not_updated", t("admin_area.spaces.flash.capacity_updated")) { @space.update(max_capacity: max_capacity) }
+    write_flash(@space, "errors.admin.spaces.capacity_not_updated", t("admin_area.spaces.flash.capacity_updated")) { @space.update(max_capacity: max_capacity) }
     redirect_back(fallback_location: root_path)
   end
 
   def update_keycode
     @space = Space.find(params[:space_id])
-    flash_write(@space, "spaces.keycode_not_updated", t("admin_area.spaces.flash.keycode_updated")) { @space.update(keycode: params[:keycode]) }
+    write_flash(@space, "errors.admin.spaces.keycode_not_updated", t("admin_area.spaces.flash.keycode_updated")) { @space.update(keycode: params[:keycode]) }
     redirect_back(fallback_location: root_path)
   end
 
@@ -132,7 +133,7 @@ class Admin::SpacesController < AdminAreaController
     space_manager_join =
       SpaceManagerJoin.new(user_id: @space_manager.id, space_id: @space.id)
 
-    flash_write(space_manager_join, "spaces.manager_not_added", t("admin_area.spaces.flash.manager_added")) { space_manager_join.save }
+    write_flash(space_manager_join, "errors.admin.spaces.manager_not_added", t("admin_area.spaces.flash.manager_added")) { space_manager_join.save }
     redirect_to admin_spaces_path
   end
 

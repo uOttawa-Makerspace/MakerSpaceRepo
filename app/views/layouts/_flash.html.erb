@@ -14,7 +14,7 @@
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="<%= t('common.close') %>"></button>
       <%= sanitize(msg) %>
     </div>
-  <% elsif key == "alert" || key == "error" %>
+  <% elsif key == "alert" %>
     <div class="alert alert-danger alert-dismissible fade show col-md-12 text-center" role="alert">
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="<%= t('common.close') %>"></button>
       <%= sanitize(msg) %>

@@ -457,12 +457,12 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
         expect(second).to be_persisted
       end
 
-      it "updates a tier and flashes success (flash[:success], not notice)" do
+      it "updates a tier and flashes a notice" do
         patch admin_membership_path(tier), params: { membership_tier: {
           title_en: "Renamed", title_fr: "Renomme", internal_price: 10, external_price: 20, duration: 90, hidden: true
         } }
         expect(response).to redirect_to(admin_memberships_path)
-        expect(flash[:success]).to eq("Membership tier updated successfully.")
+        expect(flash[:notice]).to eq("Membership tier updated successfully.")
         tier.reload
         expect([tier.title_en, tier.title_fr, tier.internal_price, tier.external_price, tier.duration, tier.hidden])
           .to eq(["Renamed", "Renomme", 10, 20, 90, true])

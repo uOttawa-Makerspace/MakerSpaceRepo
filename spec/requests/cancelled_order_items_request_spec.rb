@@ -44,7 +44,7 @@ RSpec.describe "Items of a cancelled order",
   it "cannot be approved: no badge, no mail, the item stays as it was" do
     cancel_order
     expect { approve }.not_to(change { [certifications.count, ProficientProjectSession.count] })
-    expect(flash[:error]).to eq(I18n.t("errors.shop.projects.order_cancelled"))
+    expect(flash[:alert]).to eq(I18n.t("errors.shop.projects.order_cancelled"))
     expect(item.reload.status).to eq("Waiting for approval")
     expect(ActionMailer::Base.deliveries).to be_empty
   end
@@ -52,7 +52,7 @@ RSpec.describe "Items of a cancelled order",
   it "cannot be revoked from the requests page: the item stays as it was, no mail" do
     cancel_order
     post revoke_project_proficient_projects_path, params: { oi_id: item.id, order_item: { admin_comments: "no" } }
-    expect(flash[:error]).to eq(I18n.t("errors.shop.projects.order_cancelled"))
+    expect(flash[:alert]).to eq(I18n.t("errors.shop.projects.order_cancelled"))
     expect(item.reload.status).to eq("Waiting for approval")
     expect(ActionMailer::Base.deliveries).to be_empty
   end

@@ -30,9 +30,29 @@ RSpec.describe "Admin membership tier update by role", type: :request,
       patch admin_membership_path(tier), params: change
 
       expect(response).to redirect_to(admin_memberships_path)
-      expect(flash[:success]).to eq(I18n.t("admin_pages.memberships.flash.updated"))
+      expect(flash[:notice]).to eq(I18n.t("admin_pages.memberships.flash.updated"))
       expect(tier.reload).to have_attributes(title_en: "Changed", internal_price: 1, external_price: 2,
                                              duration: 5, hidden: true)
+    end
+
+    it "shows the success message once on the tier list it lands on" do
+      patch admin_membership_path(tier), params: change
+      follow_redirect!
+
+      banners = Nokogiri::HTML(response.body).css("#flash .alert[role=alert]")
+      expect(banners.map { |banner| banner.text.strip }).to eq(["Membership tier updated successfully."])
+      expect(banners.first[:class]).to include("alert-success")
+
+      get admin_memberships_path
+      expect(response.body).not_to include("Membership tier updated successfully.")
+    end
+
+    it "shows the success message in French for a French request" do
+      patch admin_membership_path(tier), params: change.merge(locale: "fr")
+      follow_redirect!
+
+      banners = Nokogiri::HTML(response.body).css("#flash .alert[role=alert]")
+      expect(banners.map { |banner| banner.text.strip }).to eq(["Niveau d'adhésion mis à jour."])
     end
 
     it "keeps the tier and shows the validation message for an invalid value" do
@@ -41,7 +61,7 @@ RSpec.describe "Admin membership tier update by role", type: :request,
 
       expect(response).to redirect_to(admin_memberships_path)
       expect(flash[:alert]).to be_present
-      expect(flash[:success]).to be_nil
+      expect(flash[:notice]).to be_nil
       expect(tier_state).to eq(before_state)
     end
   end
@@ -58,7 +78,7 @@ RSpec.describe "Admin membership tier update by role", type: :request,
       else
         expect_admin_area_bounce(guest: false)
       end
-      expect(flash[:success]).to be_nil
+      expect(flash[:notice]).to be_nil
       expect(tier_state).to eq(before_state)
     end
   end

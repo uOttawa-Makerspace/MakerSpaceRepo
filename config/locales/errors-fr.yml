@@ -169,6 +169,7 @@ fr:
       pi_readers:
         not_registered: "Le lecteur n'a pas été enregistré."
         not_updated: "Le lecteur n'a pas été modifié."
+        space_missing: "L'espace doit exister"
       settings:
         category_in_use: "La catégorie est utilisée par des projets; elle n'a pas été retirée."
         course_not_added: "Le cours n'a pas été ajouté."
@@ -239,6 +240,8 @@ fr:
         not_waiting: "Cette soumission n'attend plus d'approbation; elle a peut-être déjà été approuvée ou révoquée."
         approve_invalid: "L'approbation n'a pas pu être enregistrée; aucun insigne n'a été attribué :"
         revoke_invalid: "La soumission n'a pas pu être révoquée :"
+        no_access: "Vous ne pouvez pas accéder à cette zone."
+        staff_only: "Seuls les membres du personnel peuvent accéder à cette zone."
     lockers:
       range_invalid: "Indiquez un premier et un dernier numéro de casier, le dernier n'étant pas inférieur au premier"
       not_accepted: "Les nouvelles locations de casiers ne sont pas acceptées pour le moment."

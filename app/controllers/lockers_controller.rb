@@ -84,8 +84,7 @@ class LockersController < AdminAreaController
       redirect_to lockers_path
     else
       redirect_to @locker,
-                  alert: "#{I18n.t('errors.lockers.locker_not_deleted', specifier: @locker.specifier)} " \
-                         "#{@locker.errors.full_messages.to_sentence}"
+                  alert: validation_message(@locker, "errors.lockers.locker_not_deleted", specifier: @locker.specifier)
     end
   end
 

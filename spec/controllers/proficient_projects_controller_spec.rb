@@ -459,7 +459,7 @@ level: @proficient_project.level)
         expect(OrderItem.order(updated_at: :desc).first.status).to eq(
           "Waiting for approval"
         )
-        expect(flash[:error]).to eq(
+        expect(flash[:alert]).to eq(
           "That project submission was not found. It may have been removed."
         )
       end
