@@ -392,6 +392,38 @@ RSpec.describe "Admin training area",
           expect(listed_ids).to eq([session_record.id])
         end
 
+        def trainer_options
+          Nokogiri::HTML(response.body).css("select#trainers option").map { |option| [option.text, option["value"]] }
+        end
+
+        it "offers every trainer who ran a session in the trainer filter, by name, and keeps the picked one selected" do
+          later = create(:user, :staff, name: "Zed Trainer")
+          create(:training_session, user: later)
+          create(:user, :staff, name: "Never Trained")
+          trainer.update_columns(name: "Ada Trainer")
+          get admin_training_sessions_path(trainers: later.id)
+          expect(trainer_options).to eq([["All", ""], ["Ada Trainer", trainer.id.to_s], ["Zed Trainer", later.id.to_s]])
+          expect(Nokogiri::HTML(response.body).at_css("select#trainers option[selected]")["value"]).to eq(later.id.to_s)
+        end
+
+        it "leaves trainers with deleted accounts out of the trainer filter" do
+          gone = create(:user, :staff, name: "Gone Trainer")
+          create(:training_session, user: gone)
+          gone.update_columns(deleted: true)
+          get admin_training_sessions_path
+          expect(trainer_options.map(&:last)).not_to include(gone.id.to_s)
+        end
+
+        it "lists the sessions of a trainer whose account is deleted when filtered by them" do
+          gone = create(:user, :staff, name: "Gone Trainer")
+          gone_session = create(:training_session, user: gone)
+          gone.update_columns(deleted: true)
+          get admin_training_sessions_path(trainers: gone.id)
+          expect(response).to have_http_status(:ok)
+          expect(listed_ids).to eq([gone_session.id])
+          expect(response.body).to include("Gone Trainer")
+        end
+
         it "filters by course name" do
           course = CourseName.create!(name: "Pinned course")
           other = create(:training_session, user: create(:user, :staff))
