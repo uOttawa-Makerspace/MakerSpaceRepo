@@ -430,6 +430,20 @@ RSpec.describe Membership, type: :model do
         expect(fake.calls.count { |c| c[:query].include?("draftOrderCreate") }).to eq(1)
       end
 
+      it "labels the refused-delete log line of the old draft with the membership" do
+        Membership.begin_purchase(user, tier.id)
+        reprice!
+        fake.delete_user_errors = [{ "field" => "id", "message" => "not deletable" }]
+        allow(Rails.error).to receive(:report)
+        logged = []
+        allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s }
+
+        Membership.begin_purchase(user, tier.id)
+
+        label = "Membership #{user.memberships.sole.id}, draft #{old_id}"
+        expect(logged.grep(/\AShopify refused/)).to eq(["Shopify refused draft order delete (#{label}): not deletable"])
+      end
+
       it "does not replace a draft that is already paid, whatever its price" do
         Membership.begin_purchase(user, tier.id)
         reprice!

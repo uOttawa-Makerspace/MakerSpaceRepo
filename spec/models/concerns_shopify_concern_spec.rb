@@ -165,6 +165,18 @@ RSpec.describe ShopifyConcern do
                             context: { membership_id: membership.id, step: "delete_unused_shopify_draft_order" })
     end
 
+    it "labels the refused-delete log line of the unused draft with the record" do
+      another_request_stores_its_draft
+      fake.delete_user_errors = [{ "field" => "id", "message" => "locked" }]
+      logged = []
+      allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s }
+
+      membership.checkout_link
+
+      expect(logged.grep(/\AShopify refused/))
+        .to eq(["Shopify refused draft order delete (Membership #{membership.id}, draft #{fake.draft_id}): locked"])
+    end
+
     it "reports, and does not raise, when Shopify cannot be asked to delete the unused draft" do
       another_request_stores_its_draft
       stores_winner = fake.on_query
