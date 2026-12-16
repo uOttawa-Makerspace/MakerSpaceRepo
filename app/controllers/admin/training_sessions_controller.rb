@@ -9,12 +9,7 @@ class Admin::TrainingSessionsController < AdminAreaController
     date_range = params[:date_range].presence || "30_days"
 
     @listed_years = TrainingSession.listed_years
-    @sessions =
-      TrainingSession.filter_by_date_range(date_range, @listed_years).left_outer_joins(
-        :training,
-        :user
-      )
-    @sessions = within_picked_days(@sessions).filtered_by(params)
+    @sessions = within_picked_days(TrainingSession.filter_by_date_range(date_range, @listed_years)).filtered_by(params)
 
     # Trainers with deleted accounts stay in the filter, so their old sessions can still be found.
     @trainers = User.including_deleted.joins(:training_sessions).distinct.order(:name)
