@@ -176,13 +176,9 @@ class Admin::KeysController < AdminAreaController
   end
 
   def failure_message(key, error)
-    detail =
-      if error.is_a?(ActiveRecord::RecordInvalid)
-        error.record.errors.full_messages.to_sentence
-      else
-        error.message
-      end
-    [I18n.t("errors.admin.keys.#{key}"), detail].join(" ")
+    return validation_message(error.record, "errors.admin.keys.#{key}") if error.is_a?(ActiveRecord::RecordInvalid)
+
+    [I18n.t("errors.admin.keys.#{key}"), error.message].join(" ")
   end
 
   def set_key
