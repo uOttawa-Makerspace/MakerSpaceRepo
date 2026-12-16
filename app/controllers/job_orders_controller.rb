@@ -278,7 +278,7 @@ class JobOrdersController < SessionsController
   end
 
   def settings
-    # Every job type, group, service and option read once, in creation order (an edited row keeps its place).
+    # Every job type, group, service and option read once, in id order (an edit is saved as a new row, so it moves last).
     @service_groups_by_type = JobServiceGroup.not_deleted.order(:id).group_by(&:job_type_id)
     @services_by_group = JobService.not_deleted.not_user_created.order(:id).group_by(&:job_service_group_id)
     @options = JobOption.not_deleted.order(:id).preload(:job_types)
