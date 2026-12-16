@@ -29,10 +29,14 @@ RSpec.describe "exams:check_expired_exams" do
     exam
   end
 
-  def run_task
+  def invoke_task
     task = Rake::Task["exams:check_expired_exams"]
     task.reenable
-    perform_enqueued_jobs { task.invoke }
+    task.invoke
+  end
+
+  def run_task
+    perform_enqueued_jobs { invoke_task }
   end
 
   before { ActionMailer::Base.deliveries.clear }
@@ -121,6 +125,33 @@ RSpec.describe "exams:check_expired_exams" do
     ActionMailer::Base.deliveries.clear
     expect { run_task }.not_to(change { [Certification.count, Exam.count, Exam.pluck(:id, :status, :score).sort] })
     expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it "grades a passing exam as passed with no certification when the certification cannot be saved" do
+    exam = expired_exam(correct_count: 3)
+    allow(Certification).to receive(:generate_share_token).and_return(nil)
+    expect { run_task }.not_to change(Certification, :count)
+    expect(exam.reload.status).to eq("passed")
+  end
+
+  it "stops with an error, keeping no grade, when a retake is due but the training has no questions" do
+    exam = expired_exam(correct_count: 0)
+    fixture[:training].questions.clear
+    expect { invoke_task }.to raise_error(RangeError)
+    expect(exam.reload.status).to eq("incomplete")
+    expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it "stops at the first mail that cannot be delivered, leaving later exams ungraded" do
+    first = expired_exam(correct_count: 3)
+    later = expired_exam(correct_count: 3).tap { |e| e.update!(user: create(:user, :regular_user)) }
+    allow_any_instance_of(Mail::TestMailer).to receive(:deliver!).and_wrap_original do |original, mail|
+      raise Net::SMTPFatalError, "mailbox unavailable" if mail.to == [student.email]
+      original.call(mail)
+    end
+    expect { invoke_task }.to raise_error(Net::SMTPFatalError)
+    expect(first.reload.status).to eq("passed")
+    expect(later.reload.status).to eq("incomplete")
   end
 
   it "leaves exams that have not expired alone" do

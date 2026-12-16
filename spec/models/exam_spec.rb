@@ -219,5 +219,20 @@ RSpec.describe Exam, type: :model do
       expect([Certification.count, Exam.count]).to eq([0, 2])
       expect([passed.reload.status, failed.reload.status]).to eq(["not started", "not started"])
     end
+
+    it "passes the exam without a certification when the certification cannot be saved" do
+      exam = exam_with(correct: 3)
+      allow(Certification).to receive(:generate_share_token).and_return(nil)
+      expect { expect(exam.grade!).to eq(:passed) }.not_to change(Certification, :count)
+      expect(exam.reload).to have_attributes(status: "passed", score: 100)
+    end
+
+    it "raises and keeps no grade when a retake is due but the training has no questions at the level" do
+      exam = exam_with(correct: 0)
+      fixture[:training].questions.clear
+      expect { exam.grade! }.to raise_error(RangeError)
+      expect(Exam.where(user:).count).to eq(1)
+      expect(exam.reload).to have_attributes(status: "not started", score: nil)
+    end
   end
 end

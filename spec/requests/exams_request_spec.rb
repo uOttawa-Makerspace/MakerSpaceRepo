@@ -680,6 +680,25 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
       expect(deliveries).to be_empty
     end
 
+    it "shows a pass but certifies nobody when the certification cannot be saved" do
+      exam = new_exam
+      answer_all(exam, correct_count: 3)
+      allow(Certification).to receive(:generate_share_token).and_return(nil)
+      expect { perform_enqueued_jobs { finish(exam) } }.not_to change(Certification, :count)
+      expect(flash[:notice]).to eq("Score: 100. You passed the exam.")
+      expect(exam.reload.status).to eq("passed")
+    end
+
+    it "answers 500 and keeps no grade when a retake is due but the training has no questions" do
+      exam = new_exam
+      fixture[:training].questions.clear
+      perform_enqueued_jobs { finish(exam) }
+      expect(response).to have_http_status(:internal_server_error)
+      expect(exam.reload.status).to eq("not started")
+      expect(Exam.where(user: student).count).to eq(1)
+      expect(deliveries).to be_empty
+    end
+
     it "answers 404 for an unknown exam id and 400-ish ParameterMissing is not used (find(nil))" do
       finish(Exam.new(id: 0))
       expect(response).to have_http_status(:not_found)
