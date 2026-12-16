@@ -216,7 +216,9 @@ describe("staff picker search (the new-staff picker preset)", () => {
     const callback = await load(
       answerWith(200, { users: [{ username: "ab", name: "Abe" }] }),
     );
-    expect(callback).toHaveBeenCalledWith([{ id: "ab", name: "Abe" }]);
+    expect(callback).toHaveBeenCalledWith([
+      { id: "ab", name: "Abe", username: "ab" },
+    ]);
     expect(toasts).toEqual([]);
   });
 

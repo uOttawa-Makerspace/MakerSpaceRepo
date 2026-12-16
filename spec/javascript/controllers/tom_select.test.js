@@ -482,7 +482,7 @@ describe("volunteer user preset", () => {
     );
     const preset = tomSelectPreset("volunteer-user");
     expect(preset).toMatchObject({
-      searchField: ["name"],
+      searchField: ["name", "username"],
       valueField: "id",
       labelField: "name",
       options: [],
@@ -495,6 +495,25 @@ describe("volunteer user preset", () => {
     await vi.waitFor(() =>
       expect(callback).toHaveBeenCalledWith([{ id: 4, name: "Ann" }]),
     );
+  });
+});
+
+// A staff member may type a username as well as a name: the server returns the users matching either,
+// and the picker keeps them instead of filtering them out again by name.
+describe.each([
+  ["kit-user", { id: 4, name: "Ann Lee", username: "alee" }],
+  ["volunteer-user", { id: 4, name: "Ann Lee", username: "alee" }],
+  ["new-staff", { id: "alee", name: "Ann Lee", username: "alee" }],
+])("%s preset keeps a hit found by username", (preset, user) => {
+  it("lists the user for a username that is not part of the name", async () => {
+    vi.stubGlobal("fetch", answer({ users: [user] }));
+    await mount(select("u", `data-tom-select-preset-value="${preset}"`, ""));
+    vi.useFakeTimers();
+    type($("u"), "alee");
+    await vi.waitFor(() =>
+      expect(Object.keys($("u").tomselect.options)).toHaveLength(1),
+    );
+    expect($("u").tomselect.search("alee").items).toHaveLength(1);
   });
 });
 

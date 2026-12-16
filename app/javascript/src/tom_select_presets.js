@@ -61,8 +61,17 @@ function userSearchOption(item) {
 
 // The users a server search answers, as the options of a picker that submits
 // the username or the id.
-const byUsername = (user) => ({ id: user.username, name: user.name });
-const byId = (user) => ({ id: user.id, name: user.name });
+// The username is kept beside the name so a user can be found by either.
+const byUsername = (user) => ({
+  id: user.username,
+  name: user.name,
+  username: user.username,
+});
+const byId = (user) => ({
+  id: user.id,
+  name: user.name,
+  username: user.username,
+});
 
 // The user search of the staff dashboard, the print failed form and the
 // repository page: users by username, from the second character.
@@ -88,7 +97,7 @@ function newStaff() {
   return {
     valueField: "id", // what gets submitted to Rails
     labelField: "name", // what gets displayed
-    searchField: "name",
+    searchField: ["name", "username"],
     options: [],
     maxItems: null,
     hideSelected: true,
@@ -110,7 +119,7 @@ function newStaff() {
 // The user picker of the new project kit form, from the second character.
 function kitUser() {
   return {
-    searchField: ["name"],
+    searchField: ["name", "username"],
     valueField: "id",
     labelField: "name",
     options: [],
@@ -180,7 +189,7 @@ function repositoryUser() {
 // The user picker of the new volunteer event form, from the second character.
 function volunteerUser() {
   return {
-    searchField: ["name"],
+    searchField: ["name", "username"],
     valueField: "id",
     labelField: "name",
     options: [],
