@@ -21,7 +21,8 @@ RSpec.describe JobOrderDraftSweepJob, type: :job do
     allow(Rails.error).to receive(:report) { |error, **_| summaries << error.message }
 
     expect { described_class.perform_now }.not_to raise_error
-    expect(summaries).to contain_exactly(JobOrder::DraftSweep::SUMMARY_MESSAGE, LockerRental::DraftSweep::SUMMARY_MESSAGE)
+    expect(summaries).to contain_exactly(JobOrder::DraftSweep::SUMMARY_MESSAGE, LockerRental::DraftSweep::SUMMARY_MESSAGE,
+                                    Membership::DraftSweep::SUMMARY_MESSAGE)
   end
 
   it "still runs the locker sweep when the job-order sweep raises" do
@@ -44,6 +45,43 @@ RSpec.describe JobOrderDraftSweepJob, type: :job do
 
     described_class.perform_now
 
+    expect(shopify.deleted_ids).to eq([gid])
+  end
+
+  it "also closes the old unreferenced membership drafts" do
+    membership = create(:membership, status: "pending", start_date: nil, end_date: nil)
+    gid = "gid://shopify/DraftOrder/1"
+    shopify.draft_pages = [[{ "id" => gid, "status" => "OPEN", "createdAt" => 2.hours.ago.iso8601,
+                              "tags" => [Membership.draft_order_operating_tag, "membership:#{membership.id}"] }]]
+
+    described_class.perform_now
+
+    expect(shopify.deleted_ids).to eq([gid])
+    expect(membership.reload).to be_pending
+  end
+
+  it "keeps the draft a pending membership stores" do
+    gid = "gid://shopify/DraftOrder/1"
+    membership = create(:membership, status: "pending", start_date: nil, end_date: nil, shopify_draft_order_id: gid)
+    shopify.draft_pages = [[{ "id" => gid, "status" => "OPEN", "createdAt" => 2.hours.ago.iso8601,
+                              "tags" => [Membership.draft_order_operating_tag, "membership:#{membership.id}"] }]]
+
+    described_class.perform_now
+
+    expect(shopify.deleted_ids).to be_empty
+  end
+
+  it "still runs the membership sweep when the job-order sweep is unresolved or skipped, and when the locker one is" do
+    membership = create(:membership, status: "pending", start_date: nil, end_date: nil)
+    gid = "gid://shopify/DraftOrder/1"
+    shopify.draft_pages = [[{ "id" => gid, "status" => "OPEN", "createdAt" => 2.hours.ago.iso8601,
+                              "tags" => [Membership.draft_order_operating_tag, "membership:#{membership.id}"] }]]
+    allow(JobStatus).to receive(:completed).and_raise(JobStatus::Missing)
+    skipped = ShopifyDraftSweep::Report.new(counts: {}, unresolved: [], unresolved_gids: [], skipped: true)
+    allow(LockerRental::DraftSweep).to receive(:run).and_return(skipped)
+    allow(Rails.error).to receive(:report)
+
+    expect { described_class.perform_now }.not_to raise_error
     expect(shopify.deleted_ids).to eq([gid])
   end
 
