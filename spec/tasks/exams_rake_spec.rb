@@ -146,16 +146,17 @@ RSpec.describe "exams:check_expired_exams" do
     expect(ActionMailer::Base.deliveries.map(&:to)).to contain_exactly([student.email], [fixture[:trainer].email])
   end
 
-  it "stops at the first mail that cannot be delivered, leaving later exams ungraded" do
+  it "grades every exam and queues each mail on its own when one address cannot be delivered to" do
     first = expired_exam(correct_count: 3)
     later = expired_exam(correct_count: 3).tap { |e| e.update!(user: create(:user, :regular_user)) }
     allow_any_instance_of(Mail::TestMailer).to receive(:deliver!).and_wrap_original do |original, mail|
       raise Net::SMTPFatalError, "mailbox unavailable" if mail.to == [student.email]
       original.call(mail)
     end
-    expect { invoke_task }.to raise_error(Net::SMTPFatalError)
-    expect(first.reload.status).to eq("passed")
-    expect(later.reload.status).to eq("incomplete")
+    expect { invoke_task }.to have_enqueued_mail(MsrMailer, :finishing_exam).twice
+      .and have_enqueued_mail(MsrMailer, :exam_results_staff).twice
+    expect([first.reload.status, later.reload.status]).to eq(%w[passed passed])
+    expect { perform_enqueued_jobs }.to raise_error(Net::SMTPFatalError)
   end
 
   it "leaves exams that have not expired alone" do

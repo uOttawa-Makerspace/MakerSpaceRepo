@@ -23,8 +23,9 @@ namespace :exams do
           warn message
           Rails.logger.error message
         when :passed, :failed, :failed_no_questions
-          MsrMailer.finishing_exam(exam.user, exam).deliver_now
-          MsrMailer.exam_results_staff(exam.user, exam).deliver_now
+          # each mail is its own job, so an address that cannot be reached does not stop the run
+          MsrMailer.finishing_exam(exam.user, exam).deliver_later
+          MsrMailer.exam_results_staff(exam.user, exam).deliver_later
         end
       end
   end
