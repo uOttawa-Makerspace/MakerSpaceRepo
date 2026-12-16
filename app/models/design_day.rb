@@ -41,14 +41,7 @@ class DesignDay < ApplicationRecord
   end
 
   def semester
-    case day.month
-    when 1..4
-      :winter
-    when 5..8
-      :summer
-    when 9..12
-      :fall
-    end
+    Semester.containing(day).term.to_sym
   end
 
   # day.year
