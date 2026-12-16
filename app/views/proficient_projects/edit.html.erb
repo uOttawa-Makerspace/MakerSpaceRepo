@@ -80,18 +80,18 @@
 
               <%= label_tag :files_, 'Project files', class: 'form-label' %>
               <%= file_field_tag 'files[]', type: :files, multiple: true, class: 'form-control mb-5', aria: { label: t('common.names.project_files') } %>
-              <div id="file-container">
+              <div id="file-container" data-controller="removal-list">
 
                 <% @files.each do |f| %>
-                  <table>
+                  <table data-removal-list-target="item">
                     <tr class="file-item">
                       <td><i class="fa-regular fa-file-text"></i> <%= f.file.filename %></td>
                       <td><span><%= f.file.byte_size / 1000 %> KB</span></td>
-                      <td><span id="<%= f.id %>" class="file-remove">remove</span></td>
+                      <td><span class="file-remove" data-action="click->removal-list#remove" data-removal-list-id-param="<%= f.id %>">remove</span></td>
                     </tr>
                   </table>
                 <% end %>
-                <%= hidden_field_tag 'deletefiles' %>
+                <%= hidden_field_tag 'deletefiles', nil, data: { removal_list_target: 'ids' } %>
               </div>
 
 
@@ -130,14 +130,14 @@
                 </div>
               </div>
 
-              <div id="image-container" class="mx-auto mb-5">
+              <div id="image-container" class="mx-auto mb-5" data-controller="removal-list">
                 <% @photos.each do |img| %>
-                  <div class="image-item">
-                    <span id="<%= img.id %>" class="image-remove"></span>
+                  <div class="image-item" data-removal-list-target="item">
+                    <span class="image-remove" data-action="click->removal-list#remove" data-removal-list-id-param="<%= img.id %>"></span>
                     <%= image_tag img.image, alt: t('common.names.edit_project_picture') %>
                   </div>
                 <% end %>
-                <%= hidden_field_tag 'deleteimages' %>
+                <%= hidden_field_tag 'deleteimages', nil, data: { removal_list_target: 'ids' } %>
               </div>
 
               <div class="text-center">
