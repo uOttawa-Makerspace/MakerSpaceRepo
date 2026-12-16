@@ -231,7 +231,7 @@ RSpec.describe ShopifyDraftSweep, type: :model do
       expect(summary.last).to eq(handled: true, context: {
                                    unresolved_count: 2, unresolved_total: 2, unresolved_draft_order_ids: [gid(1)],
                                    unresolved: ["#{gid(1)} of locker rental ##{rental.id} (draft_not_voidable): " \
-                                                "Shopify did not delete the draft order: locked"],
+                                                "Shopify did not delete the draft order: 1 user error(s) on id"],
                                    counts: { kept: 0, deleted: 0, cleared: 0, unmarked: 0 },
                                    where: "LockerRental::DraftSweep#run"
                                  })

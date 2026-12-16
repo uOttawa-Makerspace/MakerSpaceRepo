@@ -93,21 +93,15 @@ module Payments
         { "title" => item["title"], "quantity" => item["quantity"], "product_id" => item.dig("product", "legacyResourceId").to_i }
       end
 
-      # The error codes only: an error message can quote the search.
       def listed_orders(answer)
         raise "Received HTTP #{answer.code} when listing paid orders" unless answer.ok?
 
-        raise "Shopify errors listing paid orders (#{error_codes(answer)})" if answer.errors?
+        raise "Shopify errors listing paid orders (#{answer.error_codes})" if answer.errors?
 
         orders = answer.data("orders")
         raise "No orders in the answer" unless orders.is_a?(Hash) && orders["nodes"].is_a?(Array)
 
         orders
-      end
-
-      def error_codes(answer)
-        codes = answer.error_list.filter_map { |e| e.is_a?(Hash) ? e.dig("extensions", "code") : nil }.uniq
-        codes.join(", ").presence || "no code"
       end
 
       # nil on the last page. Raises unless the page info says whether more pages follow (Shopify always sends
@@ -116,7 +110,7 @@ module Payments
       def next_cursor(info)
         more = info["hasNextPage"] if info.is_a?(Hash)
         unless [true, false].include?(more)
-          raise "Shopify gave no page info saying whether more paid orders follow (#{info.inspect.truncate(80)})"
+          raise "Shopify gave no page info saying whether more paid orders follow (#{info.class})"
         end
 
         return unless more
@@ -133,7 +127,7 @@ module Payments
 
         [(cost["requestedQueryCost"].to_f - throttle["currentlyAvailable"].to_f) / throttle["restoreRate"].to_f, 0].max
       end
-      private_class_method :payload, :line_item, :listed_orders, :error_codes, :next_cursor, :wait
+      private_class_method :payload, :line_item, :listed_orders, :next_cursor, :wait
     end
   end
 end

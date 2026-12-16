@@ -614,7 +614,7 @@ RSpec.describe JobOrder, type: :model do
 
       it "raises from the concern when Shopify returns user errors" do
         shopify.user_errors = [{ "field" => "x", "message" => "Bad line item" }]
-        expect { order.send(:shopify_draft_order) }.to raise_error(RuntimeError, /Shopify Draft Order Creation Failed: Bad line item/)
+        expect { order.send(:shopify_draft_order) }.to raise_error(RuntimeError, /Shopify Draft Order Creation Failed: 1 user error\(s\) on x/)
       end
 
       it "checkout_link reports and returns nil instead of raising when creation fails" do

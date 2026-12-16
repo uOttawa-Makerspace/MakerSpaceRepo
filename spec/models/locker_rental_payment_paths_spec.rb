@@ -297,7 +297,7 @@ RSpec.describe LockerRental, type: :model do
       expect(reports.size).to eq(1)
       error, opts = reports.first
       expect(error).to be_a(LockerRental::DraftOrderNotDeleted)
-      expect(error.message).to eq("Shopify did not delete the open draft order #{gid}: locked, busy")
+      expect(error.message).to eq("Shopify did not delete the open draft order #{gid}: 2 user error(s) on id")
       expect(opts).to eq(handled: true, severity: :error, context: { locker_rental_id: rental.id, step: "delete_shopify_draft_order" })
     end
 

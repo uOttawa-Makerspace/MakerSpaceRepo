@@ -1010,12 +1010,12 @@ RSpec.describe LockerRental, type: :model do
           expect(reports).to be_empty
         end
 
-        it "a still-open draft is the only real failure: reported (with Shopify's message), id kept, false" do
+        it "a still-open draft is the only real failure: reported (with the count and fields of Shopify's user errors), id kept, false" do
           expect(rental.sync_shopify_draft_order_after_commit).to be(false)
           expect(rental.reload.shopify_draft_order_id).to eq(draft_id)
           expect(reports.size).to eq(1)
           expect(reports.first.first).to be_a(LockerRental::DraftOrderNotDeleted)
-          expect(reports.first.first.message).to include("Draft order is locked")
+          expect(reports.first.first.message).to include("1 user error(s) on")
           expect(reports.first.last[:context]).to include(locker_rental_id: rental.id)
         end
 

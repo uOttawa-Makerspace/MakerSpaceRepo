@@ -182,13 +182,13 @@ RSpec.describe "Job order locked operations", type: :request,
         expect(order.reload.shopify_draft_order_id).to eq(draft_id)
       end
 
-      it "still open on Shopify: refused with Shopify's reason" do
+      it "still open on Shopify: refused, naming the user errors' fields" do
         order = quoted_order!(:completed, draft: true)
 
         result = order.transition!(from: JobStatus.completed, to: JobStatus.declined, actor: staff)
 
         expect(result.reason).to eq(:draft_not_voidable)
-        expect(result.error.message).to include("cannot delete")
+        expect(result.error.message).to include("1 user error(s) on id")
       end
 
       it "the fetch itself fails: refused" do

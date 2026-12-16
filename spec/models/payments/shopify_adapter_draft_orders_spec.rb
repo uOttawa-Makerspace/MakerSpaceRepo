@@ -93,22 +93,22 @@ RSpec.describe Payments::ShopifyAdapter::DraftOrders do
         .to raise_error(RuntimeError, "Network error: Received HTTP 201 while creating draft order")
     end
 
-    it "raises with every user error message" do
+    it "raises with the count and fields of the user errors, not their messages" do
       answer(created(nil, [{ "field" => ["input"], "message" => "bad tax" },
                            { "field" => nil, "message" => "bad line" }]))
       expect { described_class.create(variables) }
-        .to raise_error(RuntimeError, "Shopify Draft Order Creation Failed: bad tax, bad line")
+        .to raise_error(RuntimeError, "Shopify Draft Order Creation Failed: 2 user error(s) on input")
     end
 
     it "raises on user errors even when a draft came back" do
       answer(created({ "id" => gid }, [{ "message" => "bad tax" }]))
-      expect { described_class.create(variables) }.to raise_error(RuntimeError, /Creation Failed: bad tax/)
+      expect { described_class.create(variables) }.to raise_error(RuntimeError, /Creation Failed: 1 user error\(s\) on no field/)
     end
 
-    it "raises, quoting the body, when the answer holds no draft" do
+    it "raises when the answer holds no draft" do
       answer({ "data" => nil })
       expect { described_class.create(variables) }
-        .to raise_error(RuntimeError, 'No draft order data received: {"data" => nil}')
+        .to raise_error(RuntimeError, "No draft order data in the answer to the draft order creation")
     end
   end
 
@@ -175,7 +175,7 @@ RSpec.describe Payments::ShopifyAdapter::DraftOrders do
     it "raises with the errors when Shopify answers with GraphQL errors" do
       answer({ "data" => { "draftOrders" => page }, "errors" => [{ "message" => "Throttled" }] })
       expect { described_class.payable_page(tag: "t", first: 1, after: nil) }
-        .to raise_error(RuntimeError, 'Shopify errors listing draft orders: [{"message" => "Throttled"}]')
+        .to raise_error(RuntimeError, "Shopify errors listing draft orders (no code)")
     end
 
     [

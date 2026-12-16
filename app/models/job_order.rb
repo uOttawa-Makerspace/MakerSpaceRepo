@@ -520,8 +520,8 @@ class JobOrder < ApplicationRecord
 
   # The one place a Shopify draft that could not be settled is raised (fail closed).
   def self.stale_draft!(message, user_errors = [])
-    detail = user_errors.map { |e| e['message'] }.join(', ')
-    raise StaleDraftOrderError, "#{message}#{": #{detail}" if detail.present?}"
+    detail = Payments::ShopifyAdapter::DraftOrders.describe_user_errors(user_errors) if user_errors.any?
+    raise StaleDraftOrderError, [message, detail].compact.join(": ")
   end
 
   def self.not_deleted_by_shopify!(user_errors)

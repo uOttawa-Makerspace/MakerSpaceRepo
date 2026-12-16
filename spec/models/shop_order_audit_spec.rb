@@ -308,7 +308,7 @@ RSpec.describe ShopOrderAudit do
       out = StringIO.new
 
       expect { described_class.run(out: out, pause: ->(_) {}) }
-        .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow ([])")
+        .to raise_error(RuntimeError, "Shopify gave no page info saying whether more paid orders follow (Array)")
       expect(out.string).not_to include("orders listed")
     end
 
