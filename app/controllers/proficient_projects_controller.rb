@@ -87,7 +87,7 @@ class ProficientProjectsController < DevelopmentProgramsController
       @training_categories = Training.all.order(:name_en).pluck(:name_en, :id)
       @drop_off_location = DropOffLocation.all.order(name: :asc)
       @trainings = Training.all
-      flash[:alert] = validation_message(@proficient_project, "errors.shop.projects.create_invalid")
+      flash.now[:alert] = validation_message(@proficient_project, "errors.shop.projects.create_invalid")
       render "new", status: :unprocessable_content
     end
   end
@@ -120,7 +120,7 @@ class ProficientProjectsController < DevelopmentProgramsController
     when :refused
       redirect_to edit_proficient_project_path(@proficient_project), alert: @photo_refusal
     else
-      flash[:alert] = validation_message(@proficient_project, "errors.shop.projects.update_invalid")
+      flash.now[:alert] = validation_message(@proficient_project, "errors.shop.projects.update_invalid")
       @training_categories = Training.all.order(:name_en).pluck(:name_en, :id)
       @training_levels = TrainingLevel::WITH_GENERAL
       @trainings = Training.all

@@ -173,6 +173,18 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(response).to have_http_status(:unprocessable_content)
       end
 
+      it "shows the create and update failure alerts on the rendered form only, not on the next page" do
+        post proficient_projects_path, params: project_params(title: "")
+        expect(response.body).to include("The project could not be created:")
+        get proficient_projects_path
+        expect(response.body).not_to include("The project could not be created:")
+
+        patch proficient_project_path(project), params: project_params(title: "")
+        expect(response.body).to include("The changes could not be saved:")
+        get proficient_projects_path
+        expect(response.body).not_to include("The changes could not be saved:")
+      end
+
       it "refuses a title that differs from an existing one only by letter case" do
         expect { post proficient_projects_path, params: project_params(title: "cool widget") }.not_to change(ProficientProject, :count)
         expect(response).to have_http_status(:unprocessable_content)
