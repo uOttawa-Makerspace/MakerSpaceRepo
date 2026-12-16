@@ -4,12 +4,12 @@
     <div class="col text-center flex-nowrap">
       <div class="row flex-nowrap text-nowrap d-flex justify-content-center">
         <div class="col-auto brand-separator">
-            <p class="brand-tagline">ALIMENTÉ PAR</p>
-            <%= vite_image_tag 'images/logo/CGEC_WHITE.svg', alt: 'CGEC Logo', width: '125px', height: '34px' %>
+            <p class="brand-tagline"><%= t("footer.cgec_tagline") %></p>
+            <%= vite_image_tag 'images/logo/CGEC_WHITE.svg', alt: t('footer.cgec_logo_alt'), width: '125px', height: '34px' %>
         </div>
         <div class="col-auto">
-          <p class="brand-tagline">POWERED BY</p>
-          <%= vite_image_tag 'images/logo/CEED_WHITE.svg', alt: 'CEED Logo', width: '125px', height: '34px' %>
+          <p class="brand-tagline"><%= t("footer.ceed_tagline") %></p>
+          <%= vite_image_tag 'images/logo/CEED_WHITE.svg', alt: t('footer.ceed_logo_alt'), width: '125px', height: '34px' %>
         </div>
       </div>
       <p>
@@ -34,7 +34,7 @@
       <div class="row flex-sm-nowrap justify-content-center">
         <div class="link-separator col-12 col-sm-auto">
           <%= link_to t('footer.contact_us'), contact_path %>
-          <a href="https://www.uottawa.ca/about-us/administration-services/facilities/campus-maps/stem-complex">STEM Building, uOttawa</a>
+          <a href="https://www.uottawa.ca/about-us/administration-services/facilities/campus-maps/stem-complex"><%= t("footer.stem_building") %></a>
           <a href="mailto:ceed@uottawa.ca">ceed@uottawa.ca</a>
         </div>
         <div class="link-separator col-12 col-sm-auto">

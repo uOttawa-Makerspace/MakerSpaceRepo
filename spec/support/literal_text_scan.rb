@@ -5,7 +5,7 @@
 module LiteralTextScan
   # Names and addresses that are the same in every language.
   ALLOWED_LITERALS = ["@uOCEED", "@uoceed", "CEED", "makerepo.com", "MakerRepo.com", "makerepo.com/new", "MakerRepo", "MAKERREPO",
-                      "email@uottawa.ca"].freeze
+                      "email@uottawa.ca", "ceed@uottawa.ca"].freeze
 
   LITERAL_ARGUMENT = /
     (?<helper>link_to|button_to|button_tag|label_tag|submit_tag|provide|tag\.\w+|content_tag|(?<![.\w'"])\w+\.(?:label|submit)\b|

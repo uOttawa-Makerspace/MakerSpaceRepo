@@ -61,10 +61,8 @@ app/views/kiosk/show.html.erb
 app/views/layouts/_accessibility_widget.html.erb
 app/views/layouts/_admin_area_header.html.erb
 app/views/layouts/_development_program_header.html.erb
-app/views/layouts/_footer.html.erb
 app/views/layouts/_header.html.erb
 app/views/layouts/_photoswipe.html.erb
-app/views/layouts/_quick_access_link.html.erb
 app/views/layouts/_staff_area_header.html.erb
 app/views/layouts/admin_area.html.erb
 app/views/layouts/staff_area.html.erb

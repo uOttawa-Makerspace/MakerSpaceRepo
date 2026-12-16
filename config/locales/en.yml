@@ -106,6 +106,17 @@ en:
     newsletter_header: "Stay Connected"
     newsletter_subtext: "Sign up to our newsletter stay up to date with the latest news from CEED."
     copyright_html: 'Copyright &copy; %s <a href="https://www.uottawa.ca/faculty-engineering/centre-entrepreneurship-engineering-design">Centre for Entrepreneurship and Engineering Design</a> and <a href="https://github.com/uOttawa-Makerspace/MakerSpaceRepo/graphs/contributors">MakerRepo Contributors</a>'
+    # The brand taglines are the same in both languages: each names its own logo, CGEC in French and CEED in English
+    cgec_tagline: "ALIMENTÉ PAR"
+    ceed_tagline: "POWERED BY"
+    cgec_logo_alt: "CGEC Logo"
+    ceed_logo_alt: "CEED Logo"
+    # The link to the building's page on the uOttawa campus map
+    stem_building: "STEM Building, uOttawa"
+  # The admin quick access bar under the header: pin or unpin the current page
+  quick_access_link:
+    pin: "Pin Page"
+    unpin: "Unpin Page"
   users:
     uottawa_proof_notice:
       title: "Confirm your uOttawa email address"
