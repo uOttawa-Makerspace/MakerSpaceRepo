@@ -1437,7 +1437,7 @@ RSpec.describe User, type: :model do
       staff = create(:user, :staff)
       existing = KeyCertification.create!(user: staff)
 
-      expect { staff.reload.ensure_key_certification }.not_to change { KeyCertification.pluck(:id, :user_id) }
+      expect { staff.reload.ensure_key_certification }.not_to(change { KeyCertification.pluck(:id, :user_id) })
       expect(staff.reload.key_certification).to eq(existing)
     end
   end
