@@ -222,18 +222,27 @@ class LearningAreaController < DevelopmentProgramsController
     body = []
     # HEAD reads nothing from storage, so a missing file still answers 200 there
     if sent && !request.head?
-      begin
-        body = ScormAssetBody.open(blob, sent)
-      rescue ActiveStorage::FileNotFoundError
-        return scorm_refusal(:not_found)
-      rescue StandardError => e
-        Rails.error.report(e, handled: true, context: { blob_id: blob.id })
-        return scorm_refusal(:internal_server_error)
-      end
+      body = open_scorm_body(blob, sent)
+      return unless body
     end
 
     set_scorm_headers(blob, content_type, sent, range)
     self.response_body = body
+  end
+
+  # The body for the range, or nil after answering a refusal: 404 when the stored file is gone, 500 when the storage
+  # service failed (reported). Any other error is a bug and is not rescued.
+  def open_scorm_body(blob, sent)
+    ScormAssetBody.open(blob, sent)
+  rescue ActiveStorage::FileNotFoundError
+    scorm_refusal(:not_found)
+    nil
+  rescue StandardError => e
+    raise unless StorageErrors.failure?(e) || e.is_a?(ScormAssetBody::ShortRead)
+
+    Rails.error.report(e, handled: true, context: { blob_id: blob.id })
+    scorm_refusal(:internal_server_error)
+    nil
   end
 
   # nil for an empty file: there is nothing to read
