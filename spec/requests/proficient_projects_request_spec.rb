@@ -148,7 +148,31 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(response.body).not_to include("Cc Points")
     end
 
-    describe "create", mutant_expression: "ProficientProjectsController#create" do
+    # The photo refusal examples inside cover the update action as well as create.
+    # Categories and drop-off locations are created out of alphabetical order, so a page that
+    # lists them unsorted shows them in the wrong order.
+    def seed_form_choices
+      create(:training, name_en: "Zulu welding")
+      create(:training, name_en: "Alpha sewing")
+      create(:drop_off_location, name: "Workshop Zed")
+      create(:drop_off_location, name: "Annex Alpha")
+    end
+
+    def form_choices(html)
+      doc = Nokogiri::HTML5(html)
+      categories = doc.css("select#training_id_field option")
+      locations = doc.css("select#proficient_project_drop_off_location_id option")
+      { categories: categories.map { |o| [o.text, o["value"].to_i] },
+        locations: locations.map(&:text) }
+    end
+
+    def expected_form_choices
+      { categories: Training.order(:name_en).pluck(:name_en, :id),
+        locations: ["No Location"] + DropOffLocation.order(:name).pluck(:name) }
+    end
+
+    describe "create",
+             mutant_expression: ["ProficientProjectsController#create", "ProficientProjectsController#update"] do
       before { content_sign_in_as(:admin) }
 
       it "persists, capitalizes the title (before_save) and redirects to the project" do
@@ -171,6 +195,14 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(flash[:alert]).to eq("The project could not be created: Title A title is required.")
         post proficient_projects_path, params: project_params(title: "Cool widget")
         expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "lists the categories and drop-off locations in name order on the form shown for a failed create" do
+        seed_form_choices
+        post proficient_projects_path, params: project_params(title: "")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(form_choices(response.body)).to eq(expected_form_choices)
+        expect(form_choices(response.body)[:categories].size).to be >= 3
       end
 
       it "shows the create and update failure alerts on the rendered form only, not on the next page" do
@@ -328,6 +360,59 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         patch proficient_project_path(project), params: project_params(title: "")
         expect(response).to have_http_status(:unprocessable_content)
         expect(flash[:alert]).to eq("The changes could not be saved: Title A title is required.")
+      end
+
+      it "shows the failure alert on the rendered edit form only, not on the next page" do
+        patch proficient_project_path(project), params: project_params(title: "")
+        expect(response.body).to include("The changes could not be saved:")
+        get proficient_projects_path
+        expect(response.body).not_to include("The changes could not be saved:")
+      end
+
+      it "lists the categories and drop-off locations in name order on the form shown for a failed update" do
+        seed_form_choices
+        patch proficient_project_path(project), params: project_params(title: "")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(form_choices(response.body)).to eq(expected_form_choices)
+        expect(form_choices(response.body)[:categories].size).to be >= 3
+      end
+
+      it "lists the stored photos on a failed update's form, reading their images in a constant number of queries" do
+        create(:photo, proficient_project: project)
+        failed_update = -> { patch proficient_project_path(project), params: project_params(title: "") }
+        few = selects_on("active_storage_blobs", &failed_update)
+        2.times { create(:photo, proficient_project: project) }
+        many = selects_on("active_storage_blobs", &failed_update)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Nokogiri::HTML5(response.body).css("#image-container .image-item").size).to eq(3)
+        expect(many.size).to eq(few.size)
+      end
+
+      # The edit form reads each file's and video's attachment one query at a time (an N+1 that
+      # Bullet reports), so this example runs without Bullet.
+      it "lists the stored files and processed videos, oldest first, on the form shown for a failed update",
+         :skip_bullet do
+        # created newest first, so listing by id would give the wrong order
+        newer = create(:repo_file, proficient_project: project, created_at: 1.day.ago)
+        older = create(:repo_file, proficient_project: project, created_at: 2.days.ago)
+        newer.file.blob.update!(filename: "newer-file.pdf")
+        older.file.blob.update!(filename: "older-file.pdf")
+        # created newest first, so listing by id would give the wrong order
+        later_video = create(:video, :with_video, proficient_project: project, processed: true, created_at: 1.day.ago)
+        earlier_video = create(:video, :with_video, proficient_project: project, processed: true,
+                                                    created_at: 2.days.ago)
+        pending_video = create(:video, :with_video, proficient_project: project, processed: false)
+        later_video.video.first.blob.update!(filename: "later-video.mp4")
+        earlier_video.video.first.blob.update!(filename: "earlier-video.mp4")
+        pending_video.video.first.blob.update!(filename: "pending-video.mp4")
+
+        patch proficient_project_path(project), params: project_params(title: "")
+
+        doc = Nokogiri::HTML5(response.body)
+        listed = ->(container) { doc.css("#{container} td:first-child").map { |td| td.text.strip } }
+        expect(listed.call("#file-container")).to eq(["older-file.pdf", "newer-file.pdf"])
+        expect(listed.call("#video-container")).to eq(["earlier-video.mp4", "later-video.mp4"])
       end
 
       it "adds new images and deletes the ticked image" do

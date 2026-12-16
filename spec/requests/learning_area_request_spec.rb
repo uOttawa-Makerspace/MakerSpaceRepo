@@ -428,6 +428,18 @@ RSpec.describe "Learning area", type: :request,
       expect(response.body).not_to include("The learning module was not updated.")
     end
 
+    it "lists the categories in name order, with their ids, on the edit form shown for a failed update" do
+      create(:training, name_en: "Zulu welding")
+      create(:training, name_en: "Alpha sewing")
+
+      patch learning_area_path(learning_module), params: { learning_module: { title: "" } }
+
+      options = Nokogiri::HTML5(response.body).css("select#learning_module_training_id option")
+      listed = options.map { |option| [option.text, option["value"].to_i] }
+      expect(listed).to eq(Training.order(:name_en).pluck(:name_en, :id))
+      expect(options.size).to be >= 3
+    end
+
     it "refuses a photo that is not a JPEG, PNG, WebP or GIF image, and keeps the module as it was" do
       learning_module.photos.attach(content_png_upload)
       pdf = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "image/png")
