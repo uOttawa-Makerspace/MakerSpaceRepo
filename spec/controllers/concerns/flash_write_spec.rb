@@ -33,28 +33,28 @@ RSpec.describe FlashWrite do
     end
   end
 
-  describe "#flash_write (admin area)" do
+  describe "#write_flash in the admin area" do
     let(:host) { host_of(AdminAreaController) }
 
     it "flashes the notice when the write succeeds" do
-      host.send(:flash_write, record, "time_periods.not_updated", "Saved") { true }
+      host.send(:write_flash, record, "errors.admin.time_periods.not_updated", "Saved") { true }
       expect(flash_of(host)).to eq("notice" => "Saved")
     end
 
     it "flashes the admin sentence and the validation messages when the write fails" do
-      host.send(:flash_write, record, "time_periods.not_updated", "Saved") { false }
+      host.send(:write_flash, record, "errors.admin.time_periods.not_updated", "Saved") { false }
       expect(flash_of(host)).to eq("alert" => "The time period was not updated. Refused for the spec")
     end
 
     it "names the messages of the record that raised RecordInvalid" do
-      host.send(:flash_write, record, "time_periods.not_updated", "Saved") do
+      host.send(:write_flash, record, "errors.admin.time_periods.not_updated", "Saved") do
         raise ActiveRecord::RecordInvalid, other_record
       end
       expect(flash_of(host)).to eq("alert" => "The time period was not updated. The copy was refused")
     end
 
     it "says the record is still in use when the database refuses a delete" do
-      host.send(:flash_write, record, "time_periods.not_deleted", "Gone", destroy: true) do
+      host.send(:write_flash, record, "errors.admin.time_periods.not_deleted", "Gone", destroy: true) do
         raise ActiveRecord::InvalidForeignKey
       end
       expect(flash_of(host))
@@ -62,7 +62,7 @@ RSpec.describe FlashWrite do
     end
 
     it "says a referenced record is missing when the database refuses a save" do
-      host.send(:flash_write, record, "time_periods.not_updated", "Saved") { raise ActiveRecord::InvalidForeignKey }
+      host.send(:write_flash, record, "errors.admin.time_periods.not_updated", "Saved") { raise ActiveRecord::InvalidForeignKey }
       expect(flash_of(host)).to eq(
         "alert" => "The time period was not updated. A record it refers to no longer exists. Reload the page and try again."
       )

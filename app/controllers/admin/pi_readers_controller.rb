@@ -25,13 +25,14 @@ class Admin::PiReadersController < AdminAreaController
     end
 
     reader = PiReader.new(attrs)
-    flash_write(reader, "pi_readers.not_registered", "Reader registered") { reader.save }
+    write_flash(reader, "errors.admin.pi_readers.not_registered", "Reader registered") { reader.save }
     redirect_back(fallback_location: root_path)
   end
 
   def update
     reader = PiReader.find(params[:id])
-    flash_write(reader, "pi_readers.not_updated", "Updated successfully") { reader.update(pi_reader_params) }
+    write_flash(reader, "errors.admin.pi_readers.not_updated",
+                "Updated successfully") { reader.update(pi_reader_params) }
     redirect_back(fallback_location: root_path)
   end
 

@@ -9,7 +9,7 @@ class Admin::KeyTransactionsController < AdminAreaController
     if params.dig(:key_transaction, :deposit_return_date).blank?
       flash[:alert] = I18n.t("errors.admin.key_transactions.return_date_required")
     else
-      flash_write(@key_transaction, "key_transactions.not_updated", I18n.t("admin_pages.key_transactions.flash.updated")) do
+      write_flash(@key_transaction, "errors.admin.key_transactions.not_updated", I18n.t("admin_pages.key_transactions.flash.updated")) do
         @key_transaction.update(key_transaction_params)
       end
     end
