@@ -16,6 +16,7 @@ class User < ApplicationRecord
   include UottawaAffiliation
   include SniffedUploadValidation
   include DateRangeFilterable
+  include SearchableByText
 
   # ============================================
   # Constants
@@ -535,11 +536,11 @@ class User < ApplicationRecord
     joins(:programs).where(programs: { program_type: Program::VOLUNTEER })
   }
 
+  # Name/username lookup, at most 30 users; a blank term matches nothing.
   scope :search, ->(query) {
-    where(
-      'LOWER(UNACCENT(name)) LIKE LOWER(UNACCENT(:query)) OR LOWER(UNACCENT(username)) LIKE LOWER(UNACCENT(:query))',
-      query: "%#{sanitize_sql_like(query)}%"
-    ).limit(30)
+    next none if query.to_s.strip.empty?
+
+    matching_text(query, :name, :username).limit(30)
   }
 
   # Name/username lookup for staff pickers: too-short terms match nothing, so a
@@ -580,15 +581,7 @@ class User < ApplicationRecord
 
   # Staff-facing substring search over name, email and username (accent- and
   # case-insensitive). LIKE wildcards in the query match literally.
-  scope :text_search, ->(query) {
-    pattern = "%#{sanitize_sql_like(query.to_s)}%"
-    where(
-      "LOWER(UNACCENT(name)) like LOWER(UNACCENT(?)) OR
-                           LOWER(UNACCENT(email)) like LOWER(UNACCENT(?)) OR
-                           LOWER(UNACCENT(username)) like LOWER(UNACCENT(?))",
-      pattern, pattern, pattern
-    )
-  }
+  scope :text_search, ->(query) { matching_text(query, :name, :email, :username) }
 
   # Admins who can still sign in. A locked admin (admin lock, or too many failed
   # attempts) cannot sign in (CredentialAuthenticator), so does not count.

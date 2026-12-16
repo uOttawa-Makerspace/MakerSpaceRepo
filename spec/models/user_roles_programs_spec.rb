@@ -193,5 +193,21 @@ RSpec.describe User do
       expect(User.text_search("%")).to contain_exactly(pct)
       expect(User.text_search("_")).not_to include(u)
     end
+
+    it "returns every user for a blank term and strips the term" do
+      u = create(:user, name: "Zoé Findable")
+      expect(User.text_search(nil)).to include(u)
+      expect(User.text_search("  ")).to include(u)
+      expect(User.text_search("  zoe findable  ")).to include(u)
+    end
+
+    it "matches name, email and username regardless of case and accents" do
+      u = create(:user, name: "Zoé Findable", email: "findable.mail@example.test", username: "findableuser")
+      other = create(:user, name: "Nobody Here", email: "nobody@example.test", username: "nobodyhere")
+      %w[ZOE MAIL@EXAMPLE FINDABLEUSER].each do |term|
+        expect(User.text_search(term)).to include(u)
+        expect(User.text_search(term)).not_to include(other)
+      end
+    end
   end
 end

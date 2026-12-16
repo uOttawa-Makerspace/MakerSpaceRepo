@@ -110,6 +110,33 @@ RSpec.describe Certification, type: :model do
           ["This is a reason"]
         )
       end
+
+      it "matches the user name, training names and reason regardless of case, among inactive certifications only" do
+        user = create(:user, name: "Pat Searchable")
+        training = create(:training, name_en: "Lathe Basics", name_fr: "Tournage Initial")
+        session = create(:training_session, training: training)
+        hit = create(:certification, :inactive, user: user, training_session: session, training: training,
+                                           demotion_reason: "Misuse")
+        create(:certification, :inactive, user: create(:user, name: "Other Person"))
+        create(:certification, user: user, training_session: session, training: training)
+
+        ["PAT SEARCH", "lathe", "TOURNAGE", "misuse"].each do |term|
+          expect(Certification.filter_by_attribute(term).to_a).to eq([hit])
+        end
+        expect(Certification.filter_by_attribute("zzzz")).to be_empty
+        expect(Certification.filter_by_attribute("  ").to_a.size).to eq(2)
+      end
+
+      it "ignores accents and matches wildcard characters literally" do
+        accented = create(:certification, :inactive, user: create(:user, name: "Zoé Lathe"),
+                                                    demotion_reason: "100% rude_ness")
+        create(:certification, :inactive, user: create(:user, name: "Plain Name"), demotion_reason: "Other")
+        expect(Certification.filter_by_attribute("zoe lathe").to_a).to eq([accented])
+        expect(Certification.filter_by_attribute("%").to_a).to eq([accented])
+        expect(Certification.filter_by_attribute("_").to_a).to eq([accented])
+        expect(Certification.filter_by_attribute("rude_n").to_a).to eq([accented])
+        expect(Certification.filter_by_attribute("rudexn")).to be_empty
+      end
     end
   end
 

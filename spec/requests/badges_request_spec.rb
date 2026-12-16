@@ -117,6 +117,30 @@ RSpec.describe "Badges, licenses and the development-program pages",
       expect(response.body).not_to include("<html")
     end
 
+    it "search matches the username and the French training name regardless of case, listing badges by user id" do
+      later = create(:user, :regular_user, name: "Quinn Second", username: "quinnsecond")
+      create(:certification, user: later, training_session: session_record, training: training, level: "Intermediate")
+      sign_in_as(:staff)
+      get search_badges_path(search: "QUINNSECOND")
+      expect(response.body).to include("Quinn Second")
+      expect(response.body).not_to include("Ada Earner")
+      get search_badges_path(search: "laser fr")
+      expect(response.body.index("Ada Earner")).to be < response.body.index("Quinn Second")
+    end
+
+    it "search ignores accents and matches wildcard characters literally" do
+      accented = create(:user, :regular_user, name: "Zoé 100% Sure", username: "zoesure")
+      create(:certification, user: accented, training_session: session_record, training: training,
+                             level: "Intermediate")
+      sign_in_as(:staff)
+      get search_badges_path(search: "zoe 100")
+      expect(response.body).to include("Zoé 100% Sure")
+      expect(response.body).not_to include("Ada Earner")
+      get search_badges_path(search: "%")
+      expect(response.body).to include("Zoé 100% Sure")
+      expect(response.body).not_to include("Ada Earner")
+    end
+
     it "answers js for format js" do
       log_in!(earner)
       get badges_path(format: :js), xhr: true

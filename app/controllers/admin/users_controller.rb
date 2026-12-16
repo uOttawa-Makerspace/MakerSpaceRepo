@@ -349,24 +349,16 @@ class Admin::UsersController < AdminAreaController
   # Search
   # ============================================
 
+  SEARCH_COLUMNS = {
+    "Name" => %w[users.name],
+    "Email" => %w[users.email],
+    "Username" => %w[users.username]
+  }.freeze
+
+  # The filter picks one column; without a known filter all three are searched.
   def search_users(query, filter)
-    sanitized_query = "%#{ActiveRecord::Base.sanitize_sql_like(query)}%"
-
-    base_scope = User.including_deleted.includes(:lab_sessions)
-
-    scope = case filter
-            when "Name"
-              base_scope.where("LOWER(name) LIKE LOWER(?)", sanitized_query)
-            when "Email"
-              base_scope.where("LOWER(email) LIKE LOWER(?)", sanitized_query)
-            when "Username"
-              base_scope.where("LOWER(username) LIKE LOWER(?)", sanitized_query)
-            else
-              base_scope.where(
-                "LOWER(name) LIKE LOWER(:q) OR LOWER(email) LIKE LOWER(:q) OR LOWER(username) LIKE LOWER(:q)",
-                q: sanitized_query
-              )
-            end
+    columns = SEARCH_COLUMNS.fetch(filter) { SEARCH_COLUMNS.values.flatten }
+    scope = User.including_deleted.includes(:lab_sessions).matching_text(query, *columns)
 
     pagy(order_users(scope), limit: 20)
   end
