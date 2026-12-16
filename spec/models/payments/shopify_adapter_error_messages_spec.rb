@@ -39,20 +39,20 @@ RSpec.describe "Shopify refusals in error messages" do
                            { "field" => %w[input email], "message" => "#{marker} is invalid" },
                            { "field" => nil, "message" => "Invoice https://shop.example.test/i/#{marker}" }
                          ] } })
-      message = message_of { draft_orders.create({ input: {} }) }
+      message = message_of { draft_orders.create(variables: { input: {} }) }
       expect(message).to eq("Shopify Draft Order Creation Failed: 2 user error(s) on input.email")
     end
 
     it "does not print the answer when it holds no draft" do
       create_answer.call({ "draftOrderCreate" => nil, "customer" => { "email" => marker } })
-      message = message_of { draft_orders.create({ input: {} }) }
+      message = message_of { draft_orders.create(variables: { input: {} }) }
       expect(message).to eq("No draft order data in the answer to the draft order creation")
     end
 
     it "does not carry the answer of a refused status" do
       answer("mutation draftOrderCreate", { "errors" => "#{marker} unknown" }, status: 422)
       error = begin
-        draft_orders.create({ input: {} })
+        draft_orders.create(variables: { input: {} })
       rescue ShopifyAPI::Errors::HttpResponseError => e
         e
       end
@@ -139,7 +139,7 @@ RSpec.describe "Shopify refusals in error messages" do
     it "logs a refused creation with the record and masks the text, and raises without it" do
       create = { "draftOrder" => nil, "userErrors" => user_errors }
       answer("mutation draftOrderCreate", { "data" => { "draftOrderCreate" => create } })
-      message = message_of { draft_orders.create({ input: {} }, record: "locker 3") }
+      message = message_of { draft_orders.create(variables: { input: {} }, record: "locker 3") }
       expect(message).to eq("Shopify Draft Order Creation Failed: 1 user error(s) on id")
       expect(warned).to eq(["Shopify refused draft order creation (locker 3, draft none): " \
                             "Draft order is locked for [email], see [url]"])

@@ -36,7 +36,7 @@ RSpec.describe "Shopify HTTP timeouts", type: :request,
         before { stub_request(:post, shopify_graphql_url).to_raise(timeout) }
 
         it "does not create a draft, and tells the caller" do
-          expect { Payments::ShopifyAdapter::DraftOrders.create(input: {}) }.to raise_error(timeout)
+          expect { Payments::ShopifyAdapter::DraftOrders.create(variables: { input: {} }) }.to raise_error(timeout)
         end
 
         it "does not report a draft as deleted, gone or paid" do

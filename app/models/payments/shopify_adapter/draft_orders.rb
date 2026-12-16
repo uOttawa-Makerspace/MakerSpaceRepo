@@ -117,7 +117,7 @@ module Payments
 
       # draftOrderCreate with `variables` ({ input: DraftOrderInput }). Returns [the draft's gid, its invoice URL] and
       # stores nothing. Raises on anything but HTTP 200, on userErrors, and on an answer without the draft.
-      def self.create(variables, record: nil)
+      def self.create(variables:, record: nil)
         resp = ShopifyAdapter.admin_client.query(query: CREATE_QUERY, variables: variables)
         raise "Network error: Received HTTP #{resp.code} while creating draft order" unless resp.code == 200
 
