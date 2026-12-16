@@ -11,7 +11,7 @@ module JourneyHelpers
     using_session(name) do
       begin
         block.call
-      rescue Exception # rubocop:disable Lint/RescueException
+      rescue Exception # rubocop:disable Lint/RescueException -- screenshots, then re-raises: nothing is swallowed
         # the after hook only snapshots the default session
         begin
           shot = Capybara.save_path.join("actor_#{name}_#{Time.now.to_i}")

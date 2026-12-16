@@ -514,8 +514,8 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
         begin
           report = sweep(*nodes_for(order))
         ensure
-          RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
           ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})") # the failed unlock left it held
+          RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
         end
 
         expect_aborted(report, ActiveRecord::ConnectionFailed, "gone", unexamined: [])
@@ -567,8 +567,8 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
       end
 
       def release_lock!
-        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
         ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
+        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
       end
 
       [Interrupt, SignalException.new("TERM")].each do |signal|
@@ -725,8 +725,8 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
       begin
         expect { report = described_class.run }.not_to raise_error
       ensure
-        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
         ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
+        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
       end
 
       expect(reports.map { |r| r.first.class }).to eq([ArgumentError, ActiveRecord::ConnectionFailed, described_class::Unresolved])

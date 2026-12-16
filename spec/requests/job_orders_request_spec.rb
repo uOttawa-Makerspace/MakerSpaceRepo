@@ -314,7 +314,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
         order = make_job_order!(owner: owner, status_key: :draft)
         second = add_complete_task!(order, "Second task")
         first = add_complete_task!(order, "First task")
-        first.update_columns(created_at: 2.days.ago) # rubocop:disable Rails/SkipsModelValidations
+        first.update!(created_at: 2.days.ago)
         http_login!(owner)
 
         get job_order_path(order)

@@ -88,9 +88,10 @@ RSpec.describe JobOrder, type: :model do
 
     it "is the same for every reader, whatever order a preload came in" do
       loaded = preloaded_in_reverse(order)
-      highest = order.job_order_statuses.reorder(id: :desc).first
+      newest_first = order.job_order_statuses.reorder(id: :desc).to_a
+      highest = newest_first.first
 
-      expect(loaded.job_order_statuses.map(&:id)).to eq([highest.id, highest.id - 1]) # not in id order
+      expect(loaded.job_order_statuses.map(&:id)).to eq(newest_first.map(&:id)) # not in id order
       expect(loaded.latest_status).to eq(highest)
       expect(loaded.latest_status.job_status_id).to eq(JobStatus.draft.id)
       expect(loaded.latest_status.job_status_id).to eq(JobOrder.where(id: order.id).pick(Arel.sql(JobOrder::LATEST_STATUS_ID_SQL)))

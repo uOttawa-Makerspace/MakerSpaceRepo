@@ -9,8 +9,7 @@ module Payments
       # OPEN and INVOICE_SENT drafts are unpaid and payable (the invoice link works). The only statuses a link is served for.
       PAYABLE = %w[OPEN INVOICE_SENT].freeze
 
-      # Each method is defined once and called on the module (module_function would add an unused private copy).
-      extend self # rubocop:disable Style/ModuleFunction
+      module_function
 
       def paid?(draft) = draft["status"] == PAID
 

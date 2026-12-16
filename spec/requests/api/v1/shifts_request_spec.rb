@@ -422,7 +422,7 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
     # the model fills a blank colour in on save, but the column allows NULL and blanks, so older rows can have one
     def blank_colour(user)
       StaffSpace.find_or_create_by!(user: user, space: space)
-                .update_columns(color: "") # rubocop:disable Rails/SkipsModelValidations
+                .update_columns(color: "") # rubocop:disable Rails/SkipsModelValidations -- a blank colour the model would fill in on save
     end
     def background = body.first["extendedProps"]["background"]
 

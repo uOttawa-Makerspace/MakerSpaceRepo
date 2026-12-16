@@ -47,9 +47,13 @@ RSpec.describe "Job order catalogue in English and French",
 
   def page_text = Nokogiri::HTML(response.body).text.squish
 
+  def copied_on_edit?(record) = record.is_a?(CopiesOnEdit)
+
   def translate!(blank: false)
     { job_type: job_type, group: group, service: service, option: option }.each do |key, record|
-      record.update_columns(french_texts.fetch(key).transform_values { |value| blank ? " " : value }) # rubocop:disable Rails/SkipsModelValidations
+      texts = french_texts.fetch(key).transform_values { |value| blank ? " " : value }
+      # a service or option edited through update is copied: the new row gets the text, the order's task keeps the old one
+      copied_on_edit?(record) ? record.update_columns(texts) : record.update!(texts) # rubocop:disable Rails/SkipsModelValidations -- in place, as CopiesOnEdit rows are copied by update!
     end
   end
 
@@ -112,7 +116,7 @@ RSpec.describe "Job order catalogue in English and French",
     end
 
     it "keeps the design request step and the job type list working with a French Design Services name" do
-      JobType.design_services.update_columns(name_fr: "Services de conception") # rubocop:disable Rails/SkipsModelValidations
+      JobType.design_services.update!(name_fr: "Services de conception")
       design = order.job_tasks.create!(title: "Design", job_type: JobType.design_services)
 
       get edit_job_order_job_task_path(order, design, step: 2), params: fr
