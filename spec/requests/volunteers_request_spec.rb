@@ -321,7 +321,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
     end
 
     it "names the Centre for Entrepreneurship and Engineering Design and its staff in English" do
-      vol_login!(create(:user, :regular_user))
+      vol_login!(create(:user, :regular_user, name: "Ada Lovelace"))
       get transcript_volunteers_path(locale: "en")
       text = Nokogiri::HTML(response.body).text.squish
       expect(text).to include("Centre for Entrepreneurship and Engineering Design (CEED)")
@@ -332,7 +332,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
     end
 
     it "shows the whole transcript in French on a French page" do
-      vol_login!(create(:user, :regular_user))
+      vol_login!(create(:user, :regular_user, name: "Ada Lovelace"))
       get transcript_volunteers_path(locale: "fr")
       text = Nokogiri::HTML(response.body).text.squish
       expect(text).to include("Centre d'entrepreneuriat et de conception technique (CEED)")
