@@ -15,8 +15,13 @@ namespace :exams do
         when :empty
           # calculate_score divides by the question count: leave such an exam for staff to resend
           message = "exams:check_expired_exams skipped exam #{exam.id}: it has no questions"
-          $stderr.puts message
+          warn message
           Rails.logger.warn message
+        when :not_graded
+          # grade! rolled the grade back and reported the error; the exam stays ungraded for the next run
+          message = "exams:check_expired_exams could not grade exam #{exam.id}: the error was reported"
+          warn message
+          Rails.logger.error message
         when :passed, :failed
           MsrMailer.finishing_exam(exam.user, exam).deliver_now
           MsrMailer.exam_results_staff(exam.user, exam).deliver_now

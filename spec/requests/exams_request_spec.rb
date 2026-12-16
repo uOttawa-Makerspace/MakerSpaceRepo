@@ -680,13 +680,18 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
       expect(deliveries).to be_empty
     end
 
-    it "shows a pass but certifies nobody when the certification cannot be saved" do
+    it "keeps the exam open, says it was not graded and mails nobody when the certification cannot be saved" do
       exam = new_exam
       answer_all(exam, correct_count: 3)
       allow(Certification).to receive(:generate_share_token).and_return(nil)
       expect { perform_enqueued_jobs { finish(exam) } }.not_to change(Certification, :count)
-      expect(flash[:notice]).to eq("Score: 100. You passed the exam.")
-      expect(exam.reload.status).to eq("passed")
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to eq("Your exam could not be graded, so it is still open. " \
+                                  "Staff have been told. Ask them before trying again.")
+      expect(exam.reload).to have_attributes(status: "not started", score: nil)
+      expect(exam).to be_open_for_answers
+      expect(deliveries).to be_empty
     end
 
     it "answers 500 and keeps no grade when a retake is due but the training has no questions" do

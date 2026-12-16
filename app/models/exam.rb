@@ -30,7 +30,9 @@ class Exam < ApplicationRecord
   # certifies the user at the session's level, on a fail issues a retake while the user has fewer than
   # MAX_ATTEMPTS exams for the session. Returns :passed or :failed when it graded the exam now, :not_open
   # when it is graded already (or expired, unless after_expiry is true) and :empty when it has no questions,
-  # which is left ungraded (a fail would issue a retake). Sends no mail: the caller mails after it returns.
+  # which is left ungraded (a fail would issue a retake). Returns :not_graded, with nothing saved and the
+  # error reported, when a record of the grade (the certification) fails validation; the exam stays as it
+  # was. Sends no mail: the caller mails after it returns.
   def grade!(after_expiry: false)
     with_lock do
       next :not_open unless gradable?(after_expiry:)
@@ -38,6 +40,9 @@ class Exam < ApplicationRecord
 
       record_grade!(calculate_score)
     end
+  rescue ActiveRecord::RecordInvalid => e
+    Rails.error.report(e, handled: true, severity: :error, context: { exam_id: id })
+    :not_graded
   end
 
   def calculate_score

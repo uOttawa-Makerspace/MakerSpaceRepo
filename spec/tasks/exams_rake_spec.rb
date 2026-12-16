@@ -127,11 +127,15 @@ RSpec.describe "exams:check_expired_exams" do
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
-  it "grades a passing exam as passed with no certification when the certification cannot be saved" do
+  it "leaves an exam ungraded, mails nobody and still grades the others when its certification cannot be saved" do
     exam = expired_exam(correct_count: 3)
+    other = expired_exam(correct_count: 0).tap { |e| e.update!(user: create(:user, :regular_user)) }
     allow(Certification).to receive(:generate_share_token).and_return(nil)
-    expect { run_task }.not_to change(Certification, :count)
-    expect(exam.reload.status).to eq("passed")
+    expect { run_task }.to output(/could not grade exam #{exam.id}: the error was reported/).to_stderr
+      .and change(Certification, :count).by(0)
+    expect(exam.reload).to have_attributes(status: "incomplete", score: nil)
+    expect(other.reload.status).to eq("failed")
+    expect(ActionMailer::Base.deliveries.map(&:to)).not_to include([student.email])
   end
 
   it "stops with an error, keeping no grade, when a retake is due but the training has no questions" do

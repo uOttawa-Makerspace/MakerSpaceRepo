@@ -12,6 +12,9 @@ class ExamsController < SessionsController
                 only: %i[create_from_training create_for_single_user]
   before_action :only_owner_access, :only_open_exam, only: [:finish_exam]
 
+  # The message for an exam that Exam#grade! left ungraded, by its result.
+  UNGRADED_ALERTS = { empty: "exams.flash.no_exam_questions", not_graded: "exams.flash.not_graded" }.freeze
+
   def index
     @pagy, @exams = pagy(current_user.exams.includes(:training).order(category: :desc), limit: 50)
   end
@@ -60,7 +63,7 @@ class ExamsController < SessionsController
   def finish_exam
     result = @exam.grade!
     return reject_unopen_exam if result == :not_open
-    return redirect_to exams_path, alert: I18n.t("exams.flash.no_exam_questions") if result == :empty
+    return redirect_to exams_path, alert: I18n.t(UNGRADED_ALERTS[result]) if UNGRADED_ALERTS.key?(result)
 
     # Only the student is mailed here; exams:check_expired_exams also mails the session's staff member.
     MsrMailer.finishing_exam(@exam.user, @exam).deliver_now

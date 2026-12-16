@@ -31,6 +31,7 @@ en:
     flash:
       no_access: "You cannot access this area."
       no_exam_questions: "This exam has no questions. Ask staff to resend it."
+      not_graded: "Your exam could not be graded, so it is still open. Staff have been told. Ask them before trying again."
       score:
         passed: "Score: %{score}. You passed the exam."
         failed: "Score: %{score}. You failed the exam."
@@ -124,6 +125,7 @@ fr:
     flash:
       no_access: "Vous ne pouvez pas accéder à cette section."
       no_exam_questions: "Cet examen ne contient aucune question. Demandez au personnel de vous le renvoyer."
+      not_graded: "Votre examen n'a pas pu être corrigé : il reste donc ouvert. Le personnel a été averti. Renseignez-vous auprès de lui avant de réessayer."
       score:
         passed: "Note : %{score}. Vous avez réussi l'examen."
         failed: "Note : %{score}. Vous avez échoué à l'examen."
