@@ -73,7 +73,7 @@ RSpec.describe "Sub space booking decision mail",
       perform_enqueued_jobs { put sub_space_booking_decline_path(sub_space_booking_id: booking.id) }
 
       expect(booking.reload.booking_status_id).to eq(@declined_status.id)
-      expect(delivered).to eq([[["pat.booker@example.com"], "MakerRepo - Réservation refusée // Booking declined"]])
+      expect(delivered).to eq([[["pat.booker@example.com"], "Booking declined"]])
     end
 
     it "declines a room block and mails nobody" do
@@ -103,7 +103,7 @@ RSpec.describe "Sub space booking decision mail",
 
       expect(flash[:notice]).to eq("Bookings declined successfully.")
       expect([booking, block].map { |row| row.reload.booking_status_id }).to eq([@declined_status.id] * 2)
-      expect(delivered).to eq([[["pat.booker@example.com"], "MakerRepo - Réservation refusée // Booking declined"]])
+      expect(delivered).to eq([[["pat.booker@example.com"], "Booking declined"]])
     end
   end
 end

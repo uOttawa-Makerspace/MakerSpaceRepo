@@ -83,6 +83,7 @@ class Admin::UsersController < AdminAreaController
     end
 
     if saved
+      mail_username_change(@edit_admin_user)
       redirect_to edit_admin_user_path(@edit_admin_user), notice: t("admin_area.users.flash.updated")
     else
       # the rollback restored the card rows, not the loaded association
@@ -213,7 +214,9 @@ class Admin::UsersController < AdminAreaController
     end
 
     if user.update(username: params[:rename])
-      flash[:notice] = t("admin_area.users.flash.renamed")
+      renamed = user.saved_change_to_username?
+      flash[:notice] = renamed ? t("admin_area.users.flash.renamed") : t("admin_area.users.flash.username_unchanged")
+      mail_username_change(user)
     else
       flash[:alert] = validation_message(user, "failed_saves.username")
     end
@@ -222,6 +225,14 @@ class Admin::UsersController < AdminAreaController
   end
 
   private
+
+  # Tells the member that their username changed, after the save has committed (rename_user and the edit form);
+  # nothing when the save kept the same username.
+  def mail_username_change(user)
+    return unless user.saved_change_to_username?
+
+    MsrMailer.username_changed_email(user, user.username_before_last_save).deliver_later
+  end
 
   # The password the admin re-typed to delete an account (counted by ReauthThrottle).
   def submitted_current_password

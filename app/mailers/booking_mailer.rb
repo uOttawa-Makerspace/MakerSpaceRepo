@@ -33,7 +33,7 @@ class BookingMailer < ApplicationMailer
     mail_booking_details(booking_id, :updated)
   end
 
-  # Tells the booker that staff declined the booking. French first, then English, like the access mails.
+  # Tells the booker that staff declined the booking, in the booker's saved language like send_booking_approved.
   def send_booking_declined(booking_id)
     @booking = SubSpaceBooking.find(booking_id)
     @sub_space = @booking.sub_space
@@ -41,9 +41,7 @@ class BookingMailer < ApplicationMailer
 
     return if @email.blank?
 
-    key = "booking_mailer.declined.subject"
-    @subject = "MakerRepo - #{I18n.t(key, locale: :fr)} // #{I18n.t(key, locale: :en)}"
-    mail(to: @email, subject: @subject)
+    mail(to: @email, subject: I18n.t("booking_mailer.declined.subject", locale: recipient_locale(@email)))
   end
 
   def send_booking_approval_request_sent(booking_approval_id, emails)

@@ -11,12 +11,12 @@
       <% if QuickAccessLink.where(user: current_user).where(path: request.path_info).present? %>
         <li class="nav-item">
           <%= button_to quick_access_links_delete_path(QuickAccessLink.where(user: current_user).where(path: request.path_info).first.id), class: 'btn btn-link p-0 text-secondary fs-6 text-decoration-none', method: :delete do %>
-            <i class="fa-solid fa-thumbtack"></i> Unpin Page
+            <i class="fa-solid fa-thumbtack"></i> <%= t("quick_access_link.unpin") %>
           <% end %>
         </li>
       <% else %>
         <li class="nav-item" id="add-new-quick-access">
-          <a class="btn btn-link p-0 text-secondary fs-6 text-decoration-none"><i class="fa-solid fa-thumbtack"></i> Pin Page</a>
+          <a class="btn btn-link p-0 text-secondary fs-6 text-decoration-none"><i class="fa-solid fa-thumbtack"></i> <%= t("quick_access_link.pin") %></a>
         </li>
       <% end %>
     </ul>

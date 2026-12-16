@@ -61,10 +61,8 @@ app/views/kiosk/show.html.erb
 app/views/layouts/_accessibility_widget.html.erb
 app/views/layouts/_admin_area_header.html.erb
 app/views/layouts/_development_program_header.html.erb
-app/views/layouts/_footer.html.erb
 app/views/layouts/_header.html.erb
 app/views/layouts/_photoswipe.html.erb
-app/views/layouts/_quick_access_link.html.erb
 app/views/layouts/_staff_area_header.html.erb
 app/views/layouts/admin_area.html.erb
 app/views/layouts/staff_area.html.erb
@@ -154,7 +152,6 @@ app/views/users/tabs/_keys.html.erb
 app/views/users/tabs/_membership.html.erb
 app/views/users/tabs/_programs.html.erb
 app/views/users/tabs/_quick_access.html.erb
-app/views/users/tabs/_rename.html.erb
 app/views/users/tabs/_roles.html.erb
 app/views/users/tabs/_safety_sheets.html.erb
 app/views/users/tabs/_skills.html.erb
