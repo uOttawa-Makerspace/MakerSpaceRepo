@@ -40,12 +40,12 @@ class VolunteerTask < ApplicationRecord
   validates :joins, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
 
-  # Awarded means: an approved volunteer hour row, or any CC money row, belongs to the task.
   # Whether the user may mark the task complete: staff, or the user who created it.
   def completable_by?(user)
     owned_or_staffed_by?(user)
   end
 
+  # Awarded means: an approved volunteer hour row, or any CC money row, belongs to the task.
   def awarded?
     volunteer_hours.approved.exists? || cc_moneys.exists?
   end
