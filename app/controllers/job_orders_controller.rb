@@ -584,11 +584,12 @@ class JobOrdersController < SessionsController
     redirect_to job_order_path(@job_order.id)
   end
 
-  # Sends the quote email; false (reported) when it could not be sent.
+  # Sends the quote email; false (reported) when the mail server could not take it. Any other error is a bug and raises
+  # (the quote is already committed, and staff can resend the email).
   def deliver_quote_email
     JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_now
     true
-  rescue StandardError => e
+  rescue *ApplicationMailer::DELIVERY_ERRORS => e
     report_unexpected(e, job_order_id: @job_order.id, operation: "quote email")
     false
   end

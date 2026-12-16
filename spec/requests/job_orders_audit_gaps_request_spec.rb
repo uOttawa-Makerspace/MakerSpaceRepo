@@ -309,6 +309,28 @@ RSpec.describe "JobOrders audit gaps", type: :request,
       expect(order.shopify_draft_order_id).to be_nil
     end
 
+    it "reports a refused connection to the mail server like a refused mail, and keeps the quote" do
+      order, task = order_with_draft!
+      allow(JobOrderMailer).to receive(:send_job_quote).and_raise(Errno::ECONNREFUSED)
+      allow(Rails.error).to receive(:report)
+
+      requote!(order, task, 55)
+      expect(response).to redirect_to(job_order_path(order.id))
+      expect(Rails.error).to have_received(:report).with(an_instance_of(Errno::ECONNREFUSED), hash_including(handled: true))
+      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_saved_email_failed", reference: response.request.request_id.first(8)))
+      expect(status_names(order.reload).last).to eq("Waiting for User Approval")
+    end
+
+    it "does not hide a bug in sending the quote email: the error page is shown, and the committed quote stays" do
+      order, task = order_with_draft!
+      allow(JobOrderMailer).to receive(:send_job_quote).and_raise(NoMethodError, "undefined method 'x'")
+
+      requote!(order, task, 55)
+      expect(response).to have_http_status(:internal_server_error)
+      expect(status_names(order.reload).last).to eq("Waiting for User Approval")
+      expect(order.total_price).to eq(BigDecimal("55"))
+    end
+
     it "keeps the quote committed (and no dangling draft id) when the email fails after the draft was deleted" do
       order, task = order_with_draft!
       allow(JobOrderMailer).to receive(:send_job_quote).and_raise(Net::SMTPFatalError, "smtp down")
