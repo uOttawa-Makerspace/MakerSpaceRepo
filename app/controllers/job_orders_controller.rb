@@ -720,6 +720,6 @@ class JobOrdersController < SessionsController
     return if sent.all?
 
     message = t("job_orders.alerts.decision_saved_email_failed", reference: error_reference)
-    rendered ? flash.now[:alert] = message : flash[:alert] = message
+    (rendered ? flash.now : flash)[:alert] = message
   end
 end
