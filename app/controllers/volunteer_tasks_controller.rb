@@ -79,13 +79,13 @@ class VolunteerTasksController < SessionsController
                         .where(programs: { program_type: Program::VOLUNTEER })
                         .where.not(id: joined_user_ids(@volunteer_task))
                         .pluck(:name, :id)
-      @staff = User.where(role: %w[staff admin])
+      @staff = User.staff
                    .where.not(id: joined_user_ids(@volunteer_task))
                    .pluck(:name, :id)
       @volunteers_in_task = User.joins(:programs)
                                 .where(programs: { program_type: Program::VOLUNTEER }, id: joined_user_ids(@volunteer_task))
                                 .pluck(:name, :id)
-      @staff_in_task = User.where(role: %w[staff admin], id: joined_user_ids(@volunteer_task))
+      @staff_in_task = User.staff.where(id: joined_user_ids(@volunteer_task))
                            .pluck(:name, :id)
     end
   end
@@ -118,7 +118,7 @@ class VolunteerTasksController < SessionsController
     @staff_in_task = User.where(
       id: @volunteer_task.volunteer_task_joins.joined.where.not(user_type: "Volunteer").pluck(:user_id)
     )
-    @staff_available = User.where(role: %w[staff admin])
+    @staff_available = User.staff
                            .where.not(id: joined_user_ids(@volunteer_task))
     @volunteers_available = User.joins(:programs)
                                 .where(programs: { program_type: Program::VOLUNTEER })

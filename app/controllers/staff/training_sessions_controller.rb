@@ -39,7 +39,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
                  level: @levels.as_json,
                  course_names: @course_names.as_json,
                  admins:
-                   User.where(role: %w[staff admin]).pluck(:id, :name).as_json,
+                   User.staff.pluck(:id, :name).as_json,
                  users: @space.signed_in_users.pluck(:id, :name, :email).as_json
                }
       end
