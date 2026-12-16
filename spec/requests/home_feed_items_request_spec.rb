@@ -136,6 +136,10 @@ RSpec.describe "Homepage feed items", type: :request do
       "has an image without a URL" => { "image" => {} },
       "has an image URL that is not absolute" => { "image" => { "url" => "resin.png" } },
       "has an image URL that cannot be parsed" => { "image" => { "url" => "https://cdn example test/resin.png" } },
+      "has a javascript: image URL" => { "image" => { "url" => "javascript:alert(1)" } },
+      "has a data: image URL" => { "image" => { "url" => "data:image/png;base64,iVBORw0KGgo=" } },
+      "has a file: image URL" => { "image" => { "url" => "file:///etc/resin.png" } },
+      "has an http image URL without a host" => { "image" => { "url" => "https:/resin.png" } },
       "has no handle" => { "handle" => nil },
       "has no title" => { "title" => nil },
       "has a blank title" => { "title" => "  " }

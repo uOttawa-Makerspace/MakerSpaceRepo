@@ -17,6 +17,16 @@ module FeedItems
     values
   end
 
+  # The value, stripped, when it is an absolute http(s) URL with a host, else nil: the only links and pictures a page
+  # takes from a feed (ApplicationHelper#http_url uses the same rule).
+  def web_url(value)
+    url = value.to_s.strip
+    uri = URI.parse(url)
+    url if uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    nil
+  end
+
   def report_left_out(feed, counts)
     message = "#{feed}: #{counts.values.sum} items left out"
     Rails.logger.warn("#{message} (#{counts.map { |reason, count| "#{reason}: #{count}" }.join(', ')})")

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # A store collection the homepage links to, read from one collection node of the Shopify catalogue
-# (Payments::ShopifyCatalog.makerstore_collections). A node without a handle, a title or an image URL is left out: it
-# would link to no collection, have no accessible name, or have no picture to draw.
+# (Payments::ShopifyCatalog.makerstore_collections). A node without a handle, a title or an http(s) image URL is left
+# out: it would link to no collection, have no accessible name, or have no picture to draw.
 class StoreCollection < Data.define(:title, :url, :image_url)
   STORE_COLLECTIONS_URL = "https://makerstore.ca/collections/"
 
@@ -28,13 +28,10 @@ class StoreCollection < Data.define(:title, :url, :image_url)
 
   def self.text?(value) = value.is_a?(String) && value.present?
 
-  # The node's image URL when it is absolute (the page cannot draw a relative one), else nil.
+  # The node's image URL when it is an http(s) URL with a host (FeedItems.web_url), else nil.
   def self.image_url_of(node)
     image = node["image"]
-    url = image["url"] if image.is_a?(Hash)
-    url if text?(url) && URI.parse(url).absolute?
-  rescue URI::InvalidURIError
-    nil
+    FeedItems.web_url(image["url"]) if image.is_a?(Hash)
   end
   private_class_method :text?, :image_url_of
 end

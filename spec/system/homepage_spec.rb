@@ -25,8 +25,8 @@ RSpec.describe "Homepage", type: :system do
       status: 200,
       body: { data: { collections: { nodes: [
         { "id" => "1", "handle" => "filament", "title" => "Filament", "description" => "",
-          # inline 1x1 PNG: the hermetic test browser resolves only localhost
-          "image" => { "url" => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" } }
+          # an image the test server serves: the hermetic test browser resolves only localhost
+          "image" => { "url" => "#{page.server.base_url}/apple-touch-icon.png" } }
       ] } } }.to_json
     )
     create(:repository, title: "Featured Gizmo")
