@@ -21,28 +21,38 @@ RSpec.describe "Primary button states", type: :system, skip_bullet: true do
   white = "rgb(255, 255, 255)"
   light_rest = ["rgb(226, 72, 41)", white]
   dark_rest = ["rgb(217, 61, 29)", white]
-  black = "rgb(0, 0, 0)"
-  light_hover = ["rgb(230, 99, 73)", black]
-  light_active = ["rgb(232, 109, 84)", black]
-  light_outline = ["rgb(226, 72, 41)", black]
-  dark_hover = ["rgb(184, 52, 25)", black]
-  dark_active = ["rgb(174, 49, 23)", black]
-  dark_outline = ["rgb(217, 61, 29)", black]
+  light_hover = ["rgb(192, 61, 35)", white]
+  light_active = ["rgb(181, 58, 33)", white]
+  dark_hover = ["rgb(184, 52, 25)", white]
+  dark_active = ["rgb(174, 49, 23)", white]
 
-  # [fill, text] per theme, button and state, as drawn today.
+  # [fill, text] per theme, button and state. Hovered, focused and pressed fills are
+  # darker than the resting fill, and the text stays white.
   let(:expected) do
     {
       "light" => {
         "primary" => { rest: light_rest, focus: light_hover, hover: light_hover, active: light_active },
-        "outline" => { focus: light_outline, hover: light_outline, active: light_outline },
-        "ceed" => { rest: light_rest, hover: ["rgb(215, 68, 39)", white] },
-        "outline-ceed" => { hover: ["rgb(226, 72, 41)", white] }
+        "outline" => { focus: light_hover, hover: light_hover, active: light_active },
+        "ceed" => { rest: light_rest, hover: light_hover },
+        "outline-ceed" => { hover: light_hover }
       },
       "dark" => {
         "primary" => { rest: dark_rest, focus: dark_hover, hover: dark_hover, active: dark_active },
-        "outline" => { focus: dark_outline, hover: dark_outline, active: dark_outline }
+        "outline" => { focus: dark_hover, hover: dark_hover, active: dark_active }
       }
     }
+  end
+
+  def rgb_of(css) = css.scan(/\d+/).first(3).map { |c| c.to_i / 255.0 }
+
+  def luminance(css)
+    r, g, b = rgb_of(css).map { |c| c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055)**2.4 }
+    (0.2126 * r) + (0.7152 * g) + (0.0722 * b)
+  end
+
+  def contrast(one, other)
+    light, dark = [luminance(one), luminance(other)].sort.reverse
+    (light + 0.05) / (dark + 0.05)
   end
 
   def colours_of(id)
@@ -51,14 +61,17 @@ RSpec.describe "Primary button states", type: :system, skip_bullet: true do
     JS
   end
 
-  # Waits for the button's colour transition to end on the expected colours.
-  def expect_colours(id, colours)
+  # Waits for the button's colour transition to end on the expected colours. A
+  # resting light-theme button has white text on the brand orange, 4.04:1: its text
+  # is bold and large (accessibility.scss), for which 3:1 is enough.
+  def expect_colours(id, colours, minimum)
     page.document.synchronize do
       actual = colours_of(id)
       next if actual == colours
 
       raise Capybara::ExpectationNotMet, "#{id}: #{actual.inspect}, expected #{colours.inspect}"
     end
+    expect(contrast(*colours)).to be >= minimum
   end
 
   def use_theme(theme)
@@ -81,13 +94,13 @@ RSpec.describe "Primary button states", type: :system, skip_bullet: true do
       next unless states.key?(state)
 
       enter.call(id)
-      expect_colours(id, states.fetch(state))
+      expect_colours(id, states.fetch(state), state == :rest ? 3 : 4.5)
       yield if block_given?
     end
   end
 
   %w[light dark].each do |theme|
-    it "draws the orange buttons focused, hovered and pressed, #{theme} theme" do
+    it "keeps white text at 4.5:1 or more on a darker fill when focused, hovered or pressed, #{theme} theme" do
       show_sample(theme)
       check_state(theme, :rest, ->(_id) {})
       # Focused from script before any pointer input, so the keyboard focus style applies.
@@ -101,9 +114,9 @@ RSpec.describe "Primary button states", type: :system, skip_bullet: true do
       check_state(theme, :active, press) { page.driver.browser.action.release.perform }
     end
 
-    it "draws a disabled primary button with black text, #{theme} theme" do
+    it "keeps the white text on a disabled primary button, #{theme} theme" do
       show_sample(theme)
-      expect(colours_of("disabled").last).to eq(black)
+      expect(colours_of("disabled").last).to eq(white)
     end
   end
 end

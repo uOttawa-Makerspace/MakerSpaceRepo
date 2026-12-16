@@ -2,7 +2,8 @@
 // 1. CEED Brand Color Palette
 // ==========================================================================
 $ceed-orange: $primary;
-$ceed-orange-hover: shade-color($primary, 5%);
+// The same darker shade as a hovered .btn-primary: white text on it is 5.34:1.
+$ceed-orange-hover: shade-color($primary, $btn-hover-bg-shade-amount);
 
 .text-ceed-orange {
   color: var(--mr-color-action-text) !important;
@@ -35,8 +36,8 @@ $ceed-orange-hover: shade-color($primary, 5%);
   &:hover,
   &:focus,
   &:active {
-    background-color: $ceed-orange;
-    border-color: $ceed-orange;
+    background-color: $ceed-orange-hover;
+    border-color: $ceed-orange-hover;
     color: var(--mr-color-text-on-action);
   }
 }
