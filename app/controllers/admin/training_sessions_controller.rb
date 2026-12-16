@@ -7,19 +7,13 @@ class Admin::TrainingSessionsController < AdminAreaController
 
   def index
     date_range = params[:date_range].presence || "30_days"
-    
+
     @sessions =
       TrainingSession.filter_by_date_range(date_range).left_outer_joins(
         :training,
         :user
       )
-
-    if params[:start_date].present? && params[:end_date].present?
-      @sessions =
-        @sessions.created_on_days(params[:start_date].to_date, params[:end_date].to_date)
-    end
-
-    @sessions = @sessions.filtered_by(params)
+    @sessions = within_picked_days(@sessions).filtered_by(params)
 
     @trainers = User.joins(:training_sessions).distinct.order(:name)
 
@@ -44,6 +38,18 @@ class Admin::TrainingSessionsController < AdminAreaController
   end
 
   private
+
+  # The sessions made on the picked days when both a start and an end day were picked. A day that cannot be read
+  # is refused with a message, and the list is then not limited to picked days.
+  def within_picked_days(sessions)
+    first_day, last_day = params.values_at(:start_date, :end_date)
+    return sessions if first_day.blank? || last_day.blank?
+
+    sessions.created_on_days(first_day.to_s.to_date, last_day.to_s.to_date)
+  rescue Date::Error
+    flash.now[:alert] = t("admin_area.training_sessions.flash.unreadable_dates")
+    sessions
+  end
 
   def training_session
     @training_session = TrainingSession.find(params[:id])

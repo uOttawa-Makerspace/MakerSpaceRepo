@@ -290,6 +290,7 @@ en:
       flash:
         updated: "Updated Successfully"
         deleted: "Deleted Successfully"
+        unreadable_dates: "The start or end date could not be read, so the list is not limited to the picked days."
     certifications:
       demote_heading_html: "Demote: <b>%{training} - %{level}</b>"
       reason_placeholder: "Write a reason for demotion..."
@@ -639,6 +640,7 @@ fr:
       flash:
         updated: "La séance a été mise à jour"
         deleted: "La séance a été supprimée"
+        unreadable_dates: "La date de début ou de fin ne peut pas être lue ; la liste n'est donc pas limitée aux jours choisis."
     certifications:
       demote_heading_html: "Rétrograder : <b>%{training} - %{level}</b>"
       reason_placeholder: "Indiquez la raison de la rétrogradation..."

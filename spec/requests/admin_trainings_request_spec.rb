@@ -490,6 +490,21 @@ RSpec.describe "Admin training area",
             expect(listed_ids).not_to include(before_first.id, after_last.id)
           end
         end
+
+        it "refuses a picked day it cannot read with a message, and keeps the page without limiting it to picked days" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            get admin_training_sessions_path(start_date: "not-a-date", end_date: "2026-06-12")
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to include("The start or end date could not be read")
+            expect(listed_ids).to eq([session_record.id])
+            expect(response.body).to include('value="not-a-date"')
+
+            get admin_training_sessions_path(start_date: "2026-06-10", end_date: "2026-02-30", locale: "fr")
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to include("La date de début ou de fin ne peut pas être lue")
+            expect(listed_ids).to eq([session_record.id])
+          end
+        end
       end
 
       describe "PATCH update", mutant_expression: "Admin::TrainingSessionsController#update" do
