@@ -180,9 +180,9 @@ class StaticPagesController < SessionsController
     end
   end
 
-  # Cached Workshops (SimpliEvents)
+  # Cached Workshops (SimpliEvents; Workshop values)
   def cached_workshops
-    Rails.cache.fetch('SimpliEventsRecentEvents', expires_in: 15.minutes, race_condition_ttl: 15.seconds) do
+    Rails.cache.fetch('HomeWorkshops', expires_in: 15.minutes, race_condition_ttl: 15.seconds) do
       fetch_simpli_events
     end
   end
@@ -220,13 +220,7 @@ class StaticPagesController < SessionsController
     response = http.get(uri.request_uri)
     return [] unless response.is_a?(Net::HTTPSuccess)
 
-    data = JSON.parse(response.body)
-    now_ms = Time.current.to_i * 1000
-
-    data['events']
-      .select { |x| x['startTime'] >= now_ms }
-      .sort_by { |x| x['startTime'] }
-      .take(5)
+    Workshop.upcoming(JSON.parse(response.body)['events'])
   rescue StandardError => e
     Rails.logger.error("Failed to fetch SimpliEvents: #{e.message}")
     []

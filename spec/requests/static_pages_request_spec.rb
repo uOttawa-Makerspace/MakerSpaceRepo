@@ -44,7 +44,7 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
         get root_path
         expect(response).to have_http_status(:ok)
         workshops = controller_workshops
-        expect(workshops.map { |w| w["name"] }).to eq((1..5).map { |i| "Workshop #{i}" })
+        expect(workshops.map(&:name)).to eq((1..5).map { |i| "Workshop #{i}" })
       end
 
       it "renders http(s) workshop links as links" do

@@ -65,19 +65,50 @@ RSpec.describe "Homepage feed items", type: :request do
       "has a startTime that is not a number" => { "name" => "Odd", "startTime" => "next tuesday" },
       "has a startTime written as a string of digits" => { "name" => "Odd", "startTime" => "1773403200000" }
     }.each do |shape, event|
-      it "shows no workshops at all when one event #{shape}" do
+      it "leaves out an event that #{shape}, never showing it at a made-up time, and keeps the others" do
         stub_events(usable_event, event)
+        allow(Rails.logger).to receive(:warn)
         get root_path
         expect(response).to have_http_status(:ok)
-        expect(workshop_titles).to eq([])
+        expect(workshop_titles).to eq(["Usable Workshop"])
+        expect(Rails.logger).to have_received(:warn)
+          .with("Workshop events: 1 items left out (start_time_unreadable: 1)")
       end
     end
 
-    it "shows no workshops at all when one event is not an object" do
+    it "leaves out an event that is not an object and keeps the others" do
       stub_events(usable_event, "Odd")
       get root_path
       expect(response).to have_http_status(:ok)
-      expect(workshop_titles).to eq([])
+      expect(workshop_titles).to eq(["Usable Workshop"])
+    end
+
+    it "reports the left-out events as one handled warning, counted by reason" do
+      reports = []
+      allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] }
+      stub_events(usable_event, { "name" => "Odd" }, "Odd", { "name" => "Odd", "startTime" => "soon" })
+      get root_path
+      expect(reports.size).to eq(1)
+      error, opts = reports.first
+      expect(error).to be_a(FeedItems::Problem)
+      expect(error.message).to eq("Workshop events: 3 items left out")
+      context = { feed: "Workshop events", left_out: { start_time_unreadable: 2, not_an_object: 1 } }
+      expect(opts).to include(handled: true, severity: :warning, context: context)
+    end
+
+    it "does not count a past event as left out" do
+      allow(Rails.error).to receive(:report)
+      stub_events(usable_event, usable_event.merge("name" => "Past", "startTime" => (now - 1.day).to_i * 1000))
+      get root_path
+      expect(workshop_titles).to eq(["Usable Workshop"])
+      expect(Rails.error).not_to have_received(:report)
+    end
+
+    it "shows an event that starts this second and leaves out one that started a second ago" do
+      stub_events(usable_event.merge("name" => "Now", "startTime" => now.to_i * 1000),
+                  usable_event.merge("name" => "Just started", "startTime" => (now.to_i * 1000) - 1))
+      get root_path
+      expect(workshop_titles).to eq(["Now"])
     end
   end
 
