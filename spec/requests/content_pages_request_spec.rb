@@ -575,10 +575,11 @@ RSpec.describe "Content pages (part 2)",
       deliveries.clear
       expect {
         perform_enqueued_jobs { post help_path, params: params }
-      }.to change(Help, :count).by(1)
+      }.to change(Help, :count).by(1).and not_change(User, :count)
       expect(response).to redirect_to(help_path)
       expect(flash[:notice]).to eq("Your issue has been submitted.")
       expect(Help.last.gh_issue_number.to_s).to eq("111")
+      expect(Help.last.user).to be_nil
       expect(deliveries.size).to eq(1)
       mail = deliveries.last
       expect(mail.to).to eq(["uottawa.makerepo@gmail.com"])

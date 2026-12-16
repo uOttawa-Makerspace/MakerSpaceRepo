@@ -524,7 +524,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
         expect(GoogleCalendar::PendingChange.count).to eq(0)
       end
 
-      it "stores no shift when the record of its pending calendar event cannot be stored" do
+      it "rolls back the shift when the record of its pending calendar event cannot be stored" do
         allow(GoogleCalendar::PendingChange).to receive(:ask_shadow_push)
           .and_raise(ActiveRecord::StatementInvalid, "insert failed")
         post create_event_volunteers_path, params: params
