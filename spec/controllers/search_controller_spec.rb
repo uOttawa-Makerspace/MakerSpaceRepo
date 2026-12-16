@@ -149,7 +149,9 @@ RSpec.describe SearchController, type: :controller do
   describe "GET /search" do
     context "search" do
       it "should search for the right result" do
-        create(:repository)
+        # A fixed description: the factory's random one can share a word (or the last word's prefix) with the search
+        # text, and a search with fewer full matches than a page also lists repositories that match any one word.
+        create(:repository, description: "A wooden birdhouse kit with painted panels")
         create(
           :repository,
           description:
