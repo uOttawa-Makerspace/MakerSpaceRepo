@@ -46,6 +46,14 @@ RSpec.describe SchemaDumperTriggers do
     expect(schema).to include(dump[dump.index("  execute <<~'SQL'\n    CREATE OR REPLACE FUNCTION")..])
   end
 
+  it "matches the checked-in schema, the text search configurations included" do
+    schema = File.read(Rails.root.join("db/schema.rb"))
+    configurations = dump[/^  execute <<~'SQL'\n    DO \$\$\n.*?(?=^  create_table)/m]
+
+    expect(configurations).to include("public.english_unaccent", "public.french_unaccent")
+    expect(schema).to include(configurations)
+  end
+
   # A generated column or index that names a text search configuration needs it before the tables.
   describe "text search configurations" do
     let(:mappings_sql) do

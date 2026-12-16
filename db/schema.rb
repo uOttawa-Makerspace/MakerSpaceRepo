@@ -10,12 +10,38 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
   enable_extension "unaccent"
+
+  execute <<~'SQL'
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT FROM pg_ts_config WHERE cfgname = 'english_unaccent' AND cfgnamespace = 'public'::regnamespace) THEN
+        CREATE TEXT SEARCH CONFIGURATION public.english_unaccent (PARSER = pg_catalog."default");
+        ALTER TEXT SEARCH CONFIGURATION public.english_unaccent ADD MAPPING FOR asciihword, asciiword, hword_asciipart WITH pg_catalog.english_stem;
+        ALTER TEXT SEARCH CONFIGURATION public.english_unaccent ADD MAPPING FOR email, file, float, host, hword_numpart, int, numhword, numword, sfloat, uint, url, url_path, version WITH pg_catalog.simple;
+        ALTER TEXT SEARCH CONFIGURATION public.english_unaccent ADD MAPPING FOR hword, hword_part, word WITH public.unaccent, pg_catalog.english_stem;
+      END IF;
+    END
+    $$;
+  SQL
+
+  execute <<~'SQL'
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT FROM pg_ts_config WHERE cfgname = 'french_unaccent' AND cfgnamespace = 'public'::regnamespace) THEN
+        CREATE TEXT SEARCH CONFIGURATION public.french_unaccent (PARSER = pg_catalog."default");
+        ALTER TEXT SEARCH CONFIGURATION public.french_unaccent ADD MAPPING FOR asciihword, asciiword, hword_asciipart WITH pg_catalog.french_stem;
+        ALTER TEXT SEARCH CONFIGURATION public.french_unaccent ADD MAPPING FOR email, file, float, host, hword_numpart, int, numhword, numword, sfloat, uint, url, url_path, version WITH pg_catalog.simple;
+        ALTER TEXT SEARCH CONFIGURATION public.french_unaccent ADD MAPPING FOR hword, hword_part, word WITH public.unaccent, pg_catalog.french_stem;
+      END IF;
+    END
+    $$;
+  SQL
 
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
@@ -1374,10 +1400,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
     t.integer "user_id"
     t.string "youtube_link"
     t.integer "hidden_reason"
+    t.virtual "search_vector", type: :tsvector, as: "(((setweight(to_tsvector('english_unaccent'::regconfig, (COALESCE(title, ''::character varying))::text), 'A'::\"char\") || setweight(to_tsvector('english_unaccent'::regconfig, (COALESCE(description, ''::character varying))::text), 'B'::\"char\")) || setweight(to_tsvector('french_unaccent'::regconfig, (COALESCE(title, ''::character varying))::text), 'A'::\"char\")) || setweight(to_tsvector('french_unaccent'::regconfig, (COALESCE(description, ''::character varying))::text), 'B'::\"char\"))", stored: true
     t.index ["category"], name: "index_repositories_on_category", opclass: :gin_trgm_ops, using: :gin
     t.index ["description"], name: "index_repositories_on_description", opclass: :gin_trgm_ops, using: :gin
     t.index ["make_id"], name: "index_repositories_on_make_id"
     t.index ["project_proposal_id"], name: "index_repositories_on_project_proposal_id"
+    t.index ["search_vector"], name: "index_repositories_on_search_vector", using: :gin
     t.index ["title"], name: "index_repositories_on_title", opclass: :gin_trgm_ops, using: :gin
     t.index ["user_id", "title"], name: "index_repositories_on_user_id_and_title", unique: true
     t.index ["user_id"], name: "index_repositories_on_user_id"
