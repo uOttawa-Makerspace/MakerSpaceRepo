@@ -2,11 +2,9 @@ class Staff::MyCalendarController < StaffAreaController
   layout "staff_area"
 
   def index
-    @spaces = Space.all.where(
-      id: StaffSpace.where(user_id: current_user.id).pluck(:space_id)
-    )
+    @spaces = current_user.calendar_spaces
     # Only a space the page offers can be selected; a stored space the user is no longer assigned to is skipped.
-    @space_id = (@spaces.find_by(id: current_user.space_id) || @spaces.first)&.id
+    @space_id = current_user.calendar_space&.id
   end
 
   def json
