@@ -709,15 +709,27 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
       expect(body).not_to include("try one more time")
     end
 
-    it "answers 500 when the result mail is refused, though the grade is saved" do
+    it "shows the result and keeps the grade when the result mail is refused; the mail fails in its own job" do
       exam = new_exam
       answer_all(exam, correct_count: 3)
       allow_any_instance_of(Mail::TestMailer).to receive(:deliver!)
         .and_raise(Net::SMTPFatalError, "mailbox unavailable")
       finish(exam)
-      expect(response).to have_http_status(:internal_server_error)
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to eq("Score: 100. You passed the exam.")
       expect(exam.reload.status).to eq("passed")
       expect(Certification.where(user: student).count).to eq(1)
+      expect { perform_enqueued_jobs }.to raise_error(Net::SMTPFatalError)
+      expect(deliveries).to be_empty
+    end
+
+    it "delivers the result mail once its job runs, not during the request" do
+      exam = new_exam
+      answer_all(exam, correct_count: 3)
+      finish(exam)
+      expect(deliveries).to be_empty
+      perform_enqueued_jobs
+      expect(deliveries.map { |m| [m.to, m.subject] }).to eq([[[student.email], "You finished your exam"]])
     end
 
     it "answers 404 for an unknown exam id and 400-ish ParameterMissing is not used (find(nil))" do

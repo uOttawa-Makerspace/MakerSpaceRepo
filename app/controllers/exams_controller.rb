@@ -66,7 +66,8 @@ class ExamsController < SessionsController
     return redirect_to exams_path, alert: I18n.t(UNGRADED_ALERTS[result]) if UNGRADED_ALERTS.key?(result)
 
     # Only the student is mailed here; exams:check_expired_exams also mails the session's staff member.
-    MsrMailer.finishing_exam(@exam.user, @exam, retake_possible: result != :failed_no_questions).deliver_now
+    # Queued, so a mail server that refuses the address cannot fail the request after the grade is saved.
+    MsrMailer.finishing_exam(@exam.user, @exam, retake_possible: result != :failed_no_questions).deliver_later
     flash[:notice] = I18n.t("exams.flash.score.#{result}", score: @exam.score)
     redirect_to exams_path
   end
