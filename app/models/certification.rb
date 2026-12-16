@@ -117,13 +117,16 @@ class Certification < ApplicationRecord
       )
   end
 
+  # The certification a training session grants: the active one the user already holds for the
+  # session's training at the level (from any session or proficient project), else a new one, raising
+  # ActiveRecord::RecordInvalid when it cannot be saved.
   def self.certify_user(training_session_id, user_id, level)
     training_id = TrainingSession.where(id: training_session_id).pick(:training_id)
     if training_id
       existing = held_by(user_id, training_id, level).first
       return existing if existing
     end
-    create(user_id:, training_session_id:, level:)
+    create!(user_id:, training_session_id:, level:)
   end
 
   # The certification a proficient project of the training grants at the level: the active one the

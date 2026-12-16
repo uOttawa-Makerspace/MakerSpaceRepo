@@ -17,9 +17,16 @@ class Exam < ApplicationRecord
   # A user gets at most this many exams per training session: the first and one retake after a fail.
   MAX_ATTEMPTS = 2
 
+  # Raised only to be reported (Rails.error.report): a failed exam was due a retake, but the training
+  # has no questions at the session's level.
+  class RetakeNotIssued < StandardError; end
+
   # Creates an exam of the session's training for the user, open for three days (72 hours), with up to
-  # $n_exams_question random questions of the session's level. Returns the number of questions it holds.
+  # $n_exams_question random questions of the session's level. Returns the number of questions it holds;
+  # creates nothing and returns 0 when the training has no questions at that level.
   def self.issue!(user, training_session)
+    return 0 unless training_session.questions_at_level?
+
     exam = user.exams.create!(training_session:, category: training_session.training.name_en,
                               expired_at: DateTime.now + 3.days)
     ExamQuestion.create_exam_questions(exam.id, training_session.training_id, $n_exams_question,
@@ -28,16 +35,25 @@ class Exam < ApplicationRecord
 
   # Grades the exam once, in one transaction under a row lock: stores its score and status, and on a pass
   # certifies the user at the session's level, on a fail issues a retake while the user has fewer than
-  # MAX_ATTEMPTS exams for the session. Returns :passed or :failed when it graded the exam now, :not_open
+  # MAX_ATTEMPTS exams for the session. Returns :passed or :failed when it graded the exam now, or
+  # :failed_no_questions when it failed it but could not issue the retake due because the training has
+  # no questions at the session's level (that is reported, for staff to add questions), :not_open
   # when it is graded already (or expired, unless after_expiry is true) and :empty when it has no questions,
-  # which is left ungraded (a fail would issue a retake). Sends no mail: the caller mails after it returns.
+  # which is left ungraded (a fail would issue a retake). Returns :not_graded, with nothing saved and the
+  # error reported, when a record of the grade (the certification) fails validation; the exam stays as it
+  # was. Sends no mail: the caller mails after it returns.
   def grade!(after_expiry: false)
-    with_lock do
+    result = with_lock do
       next :not_open unless gradable?(after_expiry:)
       next :empty if exam_questions.none?
 
       record_grade!(calculate_score)
     end
+    report_retake_not_issued if result == :failed_no_questions
+    result
+  rescue ActiveRecord::RecordInvalid => e
+    Rails.error.report(e, handled: true, severity: :error, context: { exam_id: id })
+    :not_graded
   end
 
   def calculate_score
@@ -78,18 +94,27 @@ class Exam < ApplicationRecord
 
   def record_grade!(score)
     result = score < SCORE_TO_PASS ? :failed : :passed
-    result == :passed ? certify_user : issue_retake
+    outcome = result == :passed ? certify_user : issue_retake
     update!(status: STATUS[result], score:)
-    result
+    outcome
   end
 
   def certify_user
     Certification.certify_user(training_session.id, user.id, training_session.level)
+    :passed
   end
 
+  # :failed, or :failed_no_questions when a retake is due but there are no questions to draw it from.
   def issue_retake
-    return if user.exams.where(training_session_id: training_session.id).count >= MAX_ATTEMPTS
+    return :failed if user.exams.where(training_session_id: training_session.id).count >= MAX_ATTEMPTS
 
-    Exam.issue!(user, training_session)
+    Exam.issue!(user, training_session).zero? ? :failed_no_questions : :failed
+  end
+
+  def report_retake_not_issued
+    message = "Exam #{id} failed with no retake issued: training #{training_session.training_id} " \
+              "has no #{training_session.level} questions"
+    Rails.error.report(RetakeNotIssued.new(message), handled: true, severity: :error,
+                                                     context: { exam_id: id, training_session_id: })
   end
 end

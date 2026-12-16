@@ -143,7 +143,7 @@ RSpec.describe ExamsController, type: :controller do
       it "should updated exam, create certification, send email and redirect to exams path" do
         exam_instance = create(:exam_with_exam_questions_and_exam_responses)
         session[:user_id] = exam_instance.user.id
-        expect { post :finish_exam, params: { exam_id: exam_instance.id } }.to change(
+        expect { perform_enqueued_jobs { post :finish_exam, params: { exam_id: exam_instance.id } } }.to change(
           Certification,
           :count
         ).by(1)
@@ -164,7 +164,7 @@ RSpec.describe ExamsController, type: :controller do
             training_session: training_session
           )
         session[:user_id] = exam_instance.user.id
-        expect { post :finish_exam, params: { exam_id: exam_instance.id } }.to change(
+        expect { perform_enqueued_jobs { post :finish_exam, params: { exam_id: exam_instance.id } } }.to change(
           Certification,
           :count
         ).by(0).and change(Exam, :count).by(1).and change(

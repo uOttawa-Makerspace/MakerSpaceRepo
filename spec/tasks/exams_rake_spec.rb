@@ -29,10 +29,14 @@ RSpec.describe "exams:check_expired_exams" do
     exam
   end
 
-  def run_task
+  def invoke_task
     task = Rake::Task["exams:check_expired_exams"]
     task.reenable
-    perform_enqueued_jobs { task.invoke }
+    task.invoke
+  end
+
+  def run_task
+    perform_enqueued_jobs { invoke_task }
   end
 
   before { ActionMailer::Base.deliveries.clear }
@@ -121,6 +125,44 @@ RSpec.describe "exams:check_expired_exams" do
     ActionMailer::Base.deliveries.clear
     expect { run_task }.not_to(change { [Certification.count, Exam.count, Exam.pluck(:id, :status, :score).sort] })
     expect(ActionMailer::Base.deliveries).to be_empty
+  end
+
+  it "leaves an exam ungraded, mails nobody and still grades the others when its certification cannot be saved" do
+    exam = expired_exam(correct_count: 3)
+    other = expired_exam(correct_count: 0).tap { |e| e.update!(user: create(:user, :regular_user)) }
+    allow(Certification).to receive(:generate_share_token).and_return(nil)
+    expect { run_task }.to output(/could not grade exam #{exam.id}: the error was reported/).to_stderr
+      .and change(Certification, :count).by(0)
+    expect(exam.reload).to have_attributes(status: "incomplete", score: nil)
+    expect(other.reload.status).to eq("failed")
+    expect(ActionMailer::Base.deliveries.map(&:to)).not_to include([student.email])
+  end
+
+  it "fails an exam with no retake and mails the result when the training has no questions" do
+    exam = expired_exam(correct_count: 0)
+    fixture[:training].questions.clear
+    expect { run_task }.not_to change(Exam, :count)
+    expect(exam.reload).to have_attributes(status: "failed", score: 0)
+    expect(ActionMailer::Base.deliveries.map(&:to)).to contain_exactly([student.email], [fixture[:trainer].email])
+    student_mail = ActionMailer::Base.deliveries.find { |m| m.to == [student.email] }
+    expect(CGI.unescapeHTML(student_mail.body.decoded)).to include("No retake could be sent")
+    expect(CGI.unescapeHTML(student_mail.body.decoded)).not_to include("try one more time")
+    staff_mail = ActionMailer::Base.deliveries.find { |m| m.to == [fixture[:trainer].email] }
+    expect(CGI.unescapeHTML(staff_mail.body.decoded)).to include("No retake could be sent")
+    expect(CGI.unescapeHTML(staff_mail.body.decoded)).not_to include("try one more time")
+  end
+
+  it "grades every exam and queues each mail on its own when one address cannot be delivered to" do
+    first = expired_exam(correct_count: 3)
+    later = expired_exam(correct_count: 3).tap { |e| e.update!(user: create(:user, :regular_user)) }
+    allow_any_instance_of(Mail::TestMailer).to receive(:deliver!).and_wrap_original do |original, mail|
+      raise Net::SMTPFatalError, "mailbox unavailable" if mail.to == [student.email]
+      original.call(mail)
+    end
+    expect { invoke_task }.to have_enqueued_mail(MsrMailer, :finishing_exam).twice
+      .and have_enqueued_mail(MsrMailer, :exam_results_staff).twice
+    expect([first.reload.status, later.reload.status]).to eq(%w[passed passed])
+    expect { perform_enqueued_jobs }.to raise_error(Net::SMTPFatalError)
   end
 
   it "leaves exams that have not expired alone" do

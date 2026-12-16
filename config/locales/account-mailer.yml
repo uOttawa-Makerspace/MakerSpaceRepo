@@ -117,11 +117,13 @@ en:
       # %{date} = the day the session was created
       session: "%{training} at uOttawa (%{date})"
       result:
-        passed: "%{name} finished the exam and his/her score was %{score}. Hence, He/she passed the exam."
-        failed: "%{name} finished the exam and his/her score was %{score}. Hence, He/she failed the exam."
+        passed: "%{name} finished the exam with a score of %{score} and passed it."
+        failed: "%{name} finished the exam with a score of %{score} and failed it."
         # An exam that is not graded yet; %{status} = its status
-        other: "%{name} finished the exam and his/her score was %{score}. Hence, He/she %{status} the exam."
-      retry: "If this is his/her first try, he/she will be able to try one more time."
+        other: "%{name} finished the exam with a score of %{score}. Exam status: %{status}."
+      retry: "If this was their first try, they can try one more time."
+      # A failed exam that could not be given a retake: the training has no questions at its level
+      no_retake: "No retake could be sent because this training has no questions at this level yet. Add questions, then resend the exam from the session page."
       no_action: "No more actions are needed."
     finishing_exam:
       subject: "You finished your exam"
@@ -135,6 +137,8 @@ en:
         other: "You finished your exam. Your score was %{score}. You %{status} the exam."
       congratulations: "Congratulations. Your certification is already available in your profile."
       retry: "If this is your first try, you will be able to try one more time."
+      # A failed exam that could not be given a retake: the training has no questions at its level
+      no_retake: "No retake could be sent because this training has no questions at this level yet. Staff have been told."
       # %{link} = link to the exams page, text from exams_link
       check_html: "Check %{link} for new exams."
       exams_link: "Exams"
@@ -397,6 +401,8 @@ fr:
         # An exam that is not graded yet; %{status} = its status
         other: "%{name} a terminé l'examen avec une note de %{score}. Statut de l'examen : %{status}."
       retry: "S'il s'agit de sa première tentative, cette personne pourra essayer une autre fois."
+      # A failed exam that could not be given a retake: the training has no questions at its level
+      no_retake: "Aucune reprise n'a pu être envoyée, car cette formation n'a pas encore de questions à ce niveau. Ajoutez des questions, puis renvoyez l'examen depuis la page de la séance."
       no_action: "Vous n'avez rien d'autre à faire."
     finishing_exam:
       subject: "Vous avez terminé votre examen"
@@ -410,6 +416,8 @@ fr:
         other: "Vous avez terminé votre examen. Votre note est de %{score}. Statut de l'examen : %{status}."
       congratulations: "Félicitations! Votre certification est déjà disponible dans votre profil."
       retry: "S'il s'agit de votre première tentative, vous pourrez essayer une autre fois."
+      # A failed exam that could not be given a retake: the training has no questions at its level
+      no_retake: "Aucune reprise n'a pu vous être envoyée, car cette formation n'a pas encore de questions à ce niveau. Le personnel a été averti."
       # %{link} = link to the exams page, text from exams_link
       check_html: "Consultez la page %{link} pour voir les nouveaux examens."
       exams_link: "Examens"

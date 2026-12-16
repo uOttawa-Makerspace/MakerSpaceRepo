@@ -202,6 +202,11 @@ class TrainingSession < ApplicationRecord
     CertifyResult.new(duplicates: duplicates, failed: failed, self_skipped: self_skipped)
   end
 
+  # Whether the session's training has questions at the session's level, so an exam can be drawn from them.
+  def questions_at_level?
+    training.questions.exists?(level:)
+  end
+
   private
 
   def replace_roster(added, dropped, by)

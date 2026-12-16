@@ -680,6 +680,58 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
       expect(deliveries).to be_empty
     end
 
+    it "keeps the exam open, says it was not graded and mails nobody when the certification cannot be saved" do
+      exam = new_exam
+      answer_all(exam, correct_count: 3)
+      allow(Certification).to receive(:generate_share_token).and_return(nil)
+      expect { perform_enqueued_jobs { finish(exam) } }.not_to change(Certification, :count)
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to eq("Your exam could not be graded, so it is still open. " \
+                                  "Staff have been told. Ask them before trying again.")
+      expect(exam.reload).to have_attributes(status: "not started", score: nil)
+      expect(exam).to be_open_for_answers
+      expect(deliveries).to be_empty
+    end
+
+    it "fails the exam with no retake, says why and mails the result when the training has no questions" do
+      exam = new_exam
+      fixture[:training].questions.clear
+      perform_enqueued_jobs { finish(exam) }
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to eq("Score: 0. You failed the exam. No retake could be sent because this training " \
+                                   "has no questions at this level yet. Staff have been told.")
+      expect(exam.reload).to have_attributes(status: "failed", score: 0)
+      expect(Exam.where(user: student).count).to eq(1)
+      expect(deliveries.map { |m| [m.to, m.subject] }).to eq([[[student.email], "You finished your exam"]])
+      body = CGI.unescapeHTML(deliveries.first.body.decoded)
+      expect(body).to include("No retake could be sent because this training has no questions at this level yet.")
+      expect(body).not_to include("try one more time")
+    end
+
+    it "shows the result and keeps the grade when the result mail is refused; the mail fails in its own job" do
+      exam = new_exam
+      answer_all(exam, correct_count: 3)
+      allow_any_instance_of(Mail::TestMailer).to receive(:deliver!)
+        .and_raise(Net::SMTPFatalError, "mailbox unavailable")
+      finish(exam)
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to eq("Score: 100. You passed the exam.")
+      expect(exam.reload.status).to eq("passed")
+      expect(Certification.where(user: student).count).to eq(1)
+      expect { perform_enqueued_jobs }.to raise_error(Net::SMTPFatalError)
+      expect(deliveries).to be_empty
+    end
+
+    it "delivers the result mail once its job runs, not during the request" do
+      exam = new_exam
+      answer_all(exam, correct_count: 3)
+      finish(exam)
+      expect(deliveries).to be_empty
+      perform_enqueued_jobs
+      expect(deliveries.map { |m| [m.to, m.subject] }).to eq([[[student.email], "You finished your exam"]])
+    end
+
     it "answers 404 for an unknown exam id and 400-ish ParameterMissing is not used (find(nil))" do
       finish(Exam.new(id: 0))
       expect(response).to have_http_status(:not_found)

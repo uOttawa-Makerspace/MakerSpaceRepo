@@ -298,9 +298,9 @@ RSpec.describe Certification, type: :model do
       expect { Certification.certify_user(ts.id, user.id, "Beginner") }.to change(Certification, :count).by(1)
     end
 
-    it "certify_user returns an unsaved record for an invalid level" do
-      cert = Certification.certify_user(ts.id, user.id, "Nope")
-      expect(cert).not_to be_persisted
+    it "certify_user raises and saves nothing for an invalid level" do
+      expect { Certification.certify_user(ts.id, user.id, "Nope") }
+        .to raise_error(ActiveRecord::RecordInvalid).and change(Certification.unscoped, :count).by(0)
     end
 
     it "resolves training and trainer through the training session" do

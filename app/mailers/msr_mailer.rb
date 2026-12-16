@@ -285,17 +285,23 @@ class MsrMailer < ApplicationMailer
     mail(to: email)
   end
 
-  def finishing_exam(user, exam)
+  # retake_possible: false when a failed exam could not be given a retake (Exam#grade! returned
+  # :failed_no_questions); the mail then says so instead of offering one more try.
+  def finishing_exam(user, exam, retake_possible: true)
     @user = user
     @exam = exam
+    @retake_possible = retake_possible
     @training_session = exam.training_session
     email = @user.email
     mail(to: email)
   end
 
-  def exam_results_staff(user, exam)
+  # retake_possible: false when a failed exam could not be given a retake (see #finishing_exam); the mail
+  # then asks the staff member to add questions instead of saying nothing more is needed.
+  def exam_results_staff(user, exam, retake_possible: true)
     @user = user
     @exam = exam
+    @retake_possible = retake_possible
     @training_session = exam.training_session
     @staff = @training_session.user
     email = @staff.email

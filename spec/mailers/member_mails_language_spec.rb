@@ -121,13 +121,25 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer do
       .to include("Vous avez échoué à l'examen.", "S'il s'agit de votre première tentative", ">Examens</a>")
   end
 
+  it "gives a fail with no retake the no-retake line instead of the retry line, in each language" do
+    english_text = text(deliver { MsrMailer.finishing_exam(english, exam(english, "failed"), retake_possible: false) })
+    expect(english_text).to include("You failed the exam.",
+                                    "No retake could be sent because this training has no questions at this level yet.")
+    expect(english_text).not_to include("If this is your first try")
+    expect(english_text).not_to include("for new exams")
+    french_text = text(deliver { MsrMailer.finishing_exam(french, exam(french, "failed"), retake_possible: false) })
+    expect(french_text).to include("Vous avez échoué à l'examen.", "Aucune reprise n'a pu vous être envoyée")
+    expect(french_text).not_to include("S'il s'agit de votre première tentative")
+    expect(french_text).not_to include(">Examens</a>")
+  end
+
   it "names the status of an exam that is not graded yet, in each language" do
     expect(text(deliver { MsrMailer.finishing_exam(english, exam(english, "incomplete")) }))
       .to include("Your score was 83. You incomplete the exam.")
     expect(text(deliver { MsrMailer.finishing_exam(french, exam(french, "incomplete")) }))
       .to include("Votre note est de 83. Statut de l'examen : incomplete.")
     expect(text(deliver { MsrMailer.exam_results_staff(english, exam(english, "not started")) }))
-      .to include("Hence, He/she not started the exam.")
+      .to include("Ada Lovelace finished the exam with a score of 83. Exam status: not started.")
   end
 
   it "gives the failed proficient project wording in each language" do
@@ -150,8 +162,26 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer do
       mail = deliver { MsrMailer.exam_results_staff(french, exam(french, "failed")) }
 
       expect([mail.to, mail.subject]).to eq([[staff.email], "Ada finished an exam"])
-      expect(text(mail)).to include("(Mar  4 2026)", "Hence, He/she failed the exam.", "If this is his/her first try",
+      expect(text(mail)).to include("(Mar  4 2026)", "Ada Lovelace finished the exam with a score of 83 and failed it.",
+                                    "If this was their first try, they can try one more time.",
                                     "No more actions are needed.")
+      expect(text(mail)).not_to match(%r{he/she|his/her}i)
+    end
+
+    it "says no retake was sent and asks for questions instead of the retry line, in each language" do
+      no_retake_mail = -> { MsrMailer.exam_results_staff(english, exam(english, "failed"), retake_possible: false) }
+      english_mail = text(deliver(&no_retake_mail))
+      expect(english_mail).to include("Ada Lovelace finished the exam with a score of 83 and failed it.",
+                                      "No retake could be sent because this training has no questions at this " \
+                                      "level yet. Add questions, then resend the exam from the session page.")
+      expect(english_mail).not_to include("try one more time")
+      expect(english_mail).not_to include("No more actions are needed.")
+      staff.update!(locale: "fr")
+      french_mail = text(deliver(&no_retake_mail))
+      expect(french_mail).to include("Cette personne a donc échoué à l'examen.",
+                                     "Aucune reprise n'a pu être envoyée, car cette formation n'a pas encore")
+      expect(french_mail).not_to include("S'il s'agit de sa première tentative")
+      expect(french_mail).not_to include("Vous n'avez rien d'autre à faire.")
     end
 
     it "greets the staff member it goes to and names the trainee in the result, in each language" do
