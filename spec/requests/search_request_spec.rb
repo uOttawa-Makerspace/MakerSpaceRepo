@@ -159,6 +159,29 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(repos).to eq([pub_robot])
     end
 
+    it "matches without regard to accents, in the query or in the title" do
+      accented = create(:repository, title: "Découpe Bois", description: "Planche")
+      plain = create(:repository, title: "Decoupe Carton", description: "Boite")
+
+      get search_path(q: "decoupe")
+      expect(repos).to contain_exactly(accented, plain)
+
+      get search_path(q: "découpe")
+      expect(repos).to contain_exactly(accented, plain)
+    end
+
+    it "counts every match for the pager and pages them by 12" do
+      13.times { |n| create(:repository, title: "Zeppelin Model #{n}", description: "Airship") }
+
+      get search_path(q: "Zeppelin")
+      expect(controller.instance_variable_get(:@pagy).count).to eq(13)
+      expect(repos.size).to eq(12)
+
+      get search_path(q: "Zeppelin", page: 2)
+      expect(repos.size).to eq(1)
+      expect(repos.map(&:title)).to all(start_with("Zeppelin Model"))
+    end
+
     it "ignores the liked filter for a guest and applies it for a signed-in user" do
       get search_path(liked: "1")
       expect(repos).to match_array([pub_laser, pub_robot])
