@@ -58,7 +58,7 @@
       <% if (web_address = @edit_admin_user.web_address) %>
         <div class="user-info">
           <i class="fa-solid fa-link"></i>
-          <%= link_to web_address.to_s.sub(%r{\Ahttps?://}i, ''), web_address.to_s %>
+          <%= link_to web_address.sub(%r{\Ahttps?://}i, ''), web_address %>
         </div>
       <% end %>
       <% if @edit_admin_user.location.present? %>

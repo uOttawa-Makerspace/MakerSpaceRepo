@@ -11,7 +11,7 @@
             <i class="fa-regular fa-clock"></i> <%= t('.joined_on') %> <%= @repo_user.created_at.to_date.to_fs :long %><br />
             <% if (web_address = @repo_user.web_address) %>
                 <i class="fa-solid fa-link"></i>
-                <%= link_to web_address.to_s.sub(%r{\Ahttps?://}i, ''), web_address.to_s, target: '_blank', rel: 'noopener noreferrer' %><br />
+                <%= link_to web_address.sub(%r{\Ahttps?://}i, ''), web_address, target: '_blank', rel: 'noopener noreferrer' %><br />
             <% end %>
             <p><%= t('.skills') %></p>
             <% @certifications.each do |certification| %>

@@ -1452,12 +1452,10 @@ class User < ApplicationRecord
     )
   end
 
-  # The user's web address as a parsed http or https address, or nil when they have none or it is not a web address.
+  # The user's web address when it starts with http:// or https:// followed by a host, or nil. The stored value is
+  # returned as it is (the url validation already refuses quotes, angle brackets and spaces).
   def web_address
-    uri = URI.parse(url.to_s)
-    uri if uri.is_a?(URI::HTTP) && uri.host.present?
-  rescue URI::InvalidURIError
-    nil
+    url if url.to_s.match?(%r{\Ahttps?://[^/\s]+}i)
   end
 
   private

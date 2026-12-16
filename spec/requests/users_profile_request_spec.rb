@@ -132,6 +132,11 @@ RSpec.describe "Users profile (HTTP contract)",
       link = Nokogiri::HTML(response.body).at_css("a[href='https://example.org/me']")
       expect(link.text).to eq("example.org/me")
 
+      user.url = "https://m\u00fcnchen.de/\u00e9"
+      user.save!(validate: false)
+      get user_path(user.username)
+      expect(Nokogiri::HTML(response.body).at_css("a[href='https://m\u00fcnchen.de/\u00e9']")).to be_present
+
       user.url = "javascript:alert(1)"
       user.save!(validate: false)
       get user_path(user.username)

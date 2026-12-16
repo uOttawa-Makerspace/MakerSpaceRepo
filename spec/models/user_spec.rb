@@ -252,13 +252,16 @@ RSpec.describe User, type: :model do
 
   describe "model methods" do
     context "#web_address" do
-      it "is the parsed address when the user has an http or https one" do
-        expect(build(:user, url: "https://example.org/me").web_address.to_s).to eq("https://example.org/me")
-        expect(build(:user, url: "http://example.org").web_address.to_s).to eq("http://example.org")
+      it "is the address when the user has an http or https one, including an accented path or host" do
+        ["https://example.org/me", "http://example.org", "HTTPS://Example.org", "https://a.org/\u00e9",
+         "https://m\u00fcnchen.de/x"].each do |value|
+          expect(build(:user, url: value).web_address).to eq(value)
+        end
       end
 
-      it "is nil for no address, a non-web scheme, a host-less value or an unparseable one" do
-        ["", nil, "javascript:alert(1)", "ftp://example.org", "https://", "http://exa mple.org"].each do |value|
+      it "is nil for no address, a non-web scheme, or a host-less value" do
+        bad = ["", nil, "javascript:alert(1)", "data:text/html,x", "ftp://example.org", "https://", "https:///x"]
+        bad.each do |value|
           expect(build(:user, url: value).web_address).to be_nil, "expected #{value.inspect} to give no address"
         end
       end
