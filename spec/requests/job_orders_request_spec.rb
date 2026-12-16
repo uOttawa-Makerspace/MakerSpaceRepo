@@ -370,6 +370,32 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       expect(task.job_type.name).to eq("Design Services")
     end
 
+    it "shows the creation failure on the rendered page only, not on the next page" do
+      post job_orders_path, params: { job_order: { user_files: [FilesTestHelper.mp4] }, redirect_step: "1" }
+      expect(response.body).to include(I18n.t("errors.job_orders.create_failed"))
+
+      get new_job_orders_path
+      expect(response.body).not_to include(I18n.t("errors.job_orders.create_failed"))
+    end
+
+    it "creates the order with no job type when redirect_step is missing" do
+      expect do
+        post job_orders_path, params: { job_order: { job_type_id: nil } }
+      end.to change(JobOrder, :count).by(1).and change(JobTask, :count).by(1)
+
+      order = JobOrder.order(:id).last
+      expect(response).to redirect_to(edit_job_order_job_task_path(order, order.job_tasks.first, step: 1))
+      expect(order.job_tasks.first.job_type).to be_nil
+    end
+
+    it "creates the order with no job type when redirect_step is not a number" do
+      expect do
+        post job_orders_path, params: { job_order: { job_type_id: nil }, redirect_step: "abc" }
+      end.to change(JobOrder, :count).by(1)
+
+      expect(JobOrder.order(:id).last.job_tasks.first.job_type).to be_nil
+    end
+
     it "still creates one order and one task with an unknown redirect_step" do
       expect do
         post job_orders_path, params: { job_order: { job_type_id: nil }, redirect_step: "99" }
