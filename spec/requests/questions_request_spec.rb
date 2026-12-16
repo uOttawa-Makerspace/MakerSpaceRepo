@@ -292,6 +292,44 @@ RSpec.describe "Questions (admin question bank)", type: :request, mutant_express
       expect(flash[:notice]).to eq("Answer added. Please update its content!")
     end
 
+    def answer_fields(html)
+      Nokogiri::HTML5(html).css("input[type=hidden][name^='question[answers_attributes]'][name$='[description]']").size
+    end
+
+    def blank_answer_remove_links(html)
+      Nokogiri::HTML5(html).css("a.btn-danger[href*='n_answers=']").size
+    end
+
+    it "adds exactly the missing blank answers, each one removable, when n_answers is above the current count" do
+      expect(question.answers.count).to eq(2)
+
+      get edit_question_path(question, n_answers: 3)
+      expect(answer_fields(response.body)).to eq(3)
+      expect(blank_answer_remove_links(response.body)).to eq(1)
+
+      get edit_question_path(question, n_answers: 6)
+      expect(answer_fields(response.body)).to eq(6)
+      expect(blank_answer_remove_links(response.body)).to eq(4)
+      expect(question.answers.reload.count).to eq(2)
+    end
+
+    ["2", "1", "0", "", "abc"].each do |requested|
+      it "adds no blank answer and no notice when n_answers is #{requested.inspect}" do
+        get edit_question_path(question, n_answers: requested)
+        expect(response).to have_http_status(:ok)
+        expect(flash[:notice]).to be_nil
+        expect(response.body).not_to include("Answer added. Please update its content!")
+        expect(answer_fields(response.body)).to eq(2)
+        expect(blank_answer_remove_links(response.body)).to eq(0)
+      end
+    end
+
+    it "adds no blank answer and no notice when n_answers is not sent" do
+      get edit_question_path(question)
+      expect(flash[:notice]).to be_nil
+      expect(answer_fields(response.body)).to eq(2)
+    end
+
     it "shows the added-answer notice on the edit page only, not on the next page" do
       get edit_question_path(question, n_answers: 4)
       expect(response.body).to include("Answer added. Please update its content!")
