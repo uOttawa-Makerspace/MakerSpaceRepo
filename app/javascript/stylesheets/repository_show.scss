@@ -54,40 +54,8 @@ div.repo-info-item {
     text-align: right;
   }
 
-  div.name {
-    transition: 100ms linear;
-    color: var(--mr-color-accent-bright);
-    font-weight: 600;
-    i {
-      padding-right: 5px;
-      color: var(--mr-color-text-muted);
-    }
-    &:hover {
-      color: var(--mr-color-accent);
-    }
-  }
-
   div.date {
     color: var(--bs-secondary-color);
-  }
-
-  span.license {
-    color: var(--mr-color-accent);
-    font-size: 0.85rem;
-  }
-
-  span.tags {
-    display: inline-block;
-    background-color: var(--mr-color-accent-steel);
-    color: var(--mr-color-text-on-action);
-    margin-top: 0.2rem;
-    border-radius: 4px;
-
-    a {
-      display: block;
-      padding: 0.25rem 0.7rem;
-      color: inherit;
-    }
   }
 
   span.like,
@@ -189,6 +157,14 @@ section#repo-comments {
         display: flex;
         flex-direction: column;
         align-items: center;
+
+        // Vote arrows: the one the reader chose in the link orange, the other muted.
+        button.vote {
+          color: var(--mr-color-text-muted);
+        }
+        button.vote.voted {
+          color: var(--mr-color-action-text);
+        }
       }
 
       div.comment-header {

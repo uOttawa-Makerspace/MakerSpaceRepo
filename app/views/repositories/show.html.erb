@@ -282,14 +282,12 @@
             <% @comments.each do |comment| %>
                 <div class="comment">
                     <div class="comment-upvote">
-                        <% color = @vote.include?([comment.id, false]) ? '#19c1a5' : '#999' %>
                         <%= button_to '<i class="fa-solid fa-angle-up"></i>'.html_safe, comments_vote_path(comment_id: comment.id, downvote: 'f'),
-                                      class: 'vote upvote border-0 bg-transparent', method: :post, style: "color: #{color}"
+                                      class: ['vote upvote border-0 bg-transparent', { voted: @vote.include?([comment.id, false]) }], method: :post
                         %>
                         <div class="upvote upvote-<%= comment.id %>"><%= comment.upvote %></div>
-                        <% color = @vote.include?([comment.id, true]) ? '#19c1a5' : '#999' %>
                         <%= button_to '<i class="fa-solid fa-angle-down"></i>'.html_safe, comments_vote_path(comment_id: comment.id, downvote: 't'),
-                                      class: 'vote upvote border-0 bg-transparent', method: :post, style: "color: #{color}"
+                                      class: ['vote upvote border-0 bg-transparent', { voted: @vote.include?([comment.id, true]) }], method: :post
                         %>
                     </div>
                     <div class="comment-header">

@@ -12,7 +12,7 @@
 }
 
 .file-upload-drop-zone.file-upload-drop-active {
-  border-color: var(--mr-color-selection);
+  border-color: var(--mr-color-action-text);
   background-color: rgba(13, 110, 253, 0.04);
 }
 
@@ -106,7 +106,7 @@
 /* Ghost: the semi-transparent placeholder left behind */
 .file-upload-dragging {
   opacity: 0.35;
-  box-shadow: 0 0 0 2px var(--mr-color-selection);
+  box-shadow: 0 0 0 2px var(--mr-color-action-text);
 }
 
 /* Chosen: the item you've picked up (before it starts moving) */
@@ -215,7 +215,7 @@
 }
 .carousel-thumbnail.active {
   opacity: 1;
-  border-color: var(--mr-color-selection);
+  border-color: var(--mr-color-action-text);
 }
 .carousel-thumbnail img {
   width: 100%;

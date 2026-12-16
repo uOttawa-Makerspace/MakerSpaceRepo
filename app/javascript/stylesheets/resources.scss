@@ -13,20 +13,11 @@ section#resources {
     height: 4px;
     background-color: $primary;
   }
+  // The pills are primary buttons (.btn-primary): the brand orange with bold large
+  // white text, and Bootstrap's darker shade on hover.
   .room-pill {
-    // Default button colour, matching border, white text
-    background-color: var(--mr-color-resource-action);
-    border-color: var(--mr-color-resource-action);
-    color: var(--mr-color-text-on-action);
-
     border-radius: 40px;
     width: 100%;
     padding: 1rem;
-
-    &:hover {
-      // Darker orange on hover
-      background-color: var(--mr-color-resource-action-hover);
-      border-color: var(--mr-color-resource-action-hover);
-    }
   }
 }

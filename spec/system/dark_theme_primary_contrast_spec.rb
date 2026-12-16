@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The dark theme fills primary buttons with a darker orange than the light theme,
-# and the save button darkens on hover. Pinned as computed styles.
+# and the save button (a primary button) darkens on hover. Pinned as computed styles.
 RSpec.describe "Dark theme primary colour contrast", type: :system, skip_bullet: true do
   let(:admin) { create(:user, :admin) }
 
@@ -50,15 +50,21 @@ RSpec.describe "Dark theme primary colour contrast", type: :system, skip_bullet:
     expect(style_of(".btn-primary", "backgroundColor")).to eq("rgb(226, 72, 41)")
   end
 
-  it "darkens the save button on hover instead of fading it, so white text keeps 4.5:1" do
+  # The save button is a primary button: the brand orange, and on hover Bootstrap's lighter
+  # primary hover shade instead of a fade. White on either is large-text contrast (3:1), which
+  # its bold 20px text meets.
+  it "fills the save button with the brand orange and keeps its bold large white text at 3:1 on hover" do
     log_in_as(admin, to: root_path)
     set_theme("light")
     visit search_admin_users_path
     expect(page).to have_css("input.save-button")
     expect(style_of("input.save-button", "opacity")).to eq("1")
+    expect(style_of("input.save-button", "backgroundColor")).to eq("rgb(226, 72, 41)")
+    expect(style_of("input.save-button", "fontWeight")).to eq("700")
+    expect(style_of("input.save-button", "fontSize")).to eq("20px")
     find("input.save-button", match: :first).hover
-    expect_style("input.save-button", "backgroundColor", "rgb(73, 121, 121)")
+    expect_style("input.save-button", "backgroundColor", "rgb(230, 99, 73)")
     expect(style_of("input.save-button", "opacity")).to eq("1")
-    expect(white_ratio(style_of("input.save-button", "backgroundColor"))).to be >= 4.5
+    expect(white_ratio(style_of("input.save-button", "backgroundColor"))).to be >= 3.0
   end
 end

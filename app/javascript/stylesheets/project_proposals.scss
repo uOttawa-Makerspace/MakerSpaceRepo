@@ -104,30 +104,6 @@
 //   }
 // }
 
-.username {
-  transition: 100ms linear;
-  color: var(--mr-color-accent-bright) !important;
-  font-weight: 500;
-
-  i {
-    padding-right: 5px;
-    color: var(--mr-color-text-muted);
-  }
-
-  &:hover {
-    color: var(--mr-color-accent);
-  }
-}
-
-div.approved {
-  color: var(--mr-color-accent-bright);
-  font-weight: 500;
-  i {
-    padding-right: 5px;
-    color: var(--mr-color-text-muted);
-  }
-}
-
 div.declined {
   color: var(--mr-color-danger-text);
   font-weight: 500;
