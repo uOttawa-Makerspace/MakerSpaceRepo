@@ -141,9 +141,40 @@ RSpec.describe "Booking access requests", type: :request, mutant_expression: "Su
       expect(shown_error(:supervisor)).to be_nil
     end
 
+    it "refuses the blank supervisor choice and asks for a supervisor" do
+      submit(comments: "Capstone laser cutting", identity: "Staff", supervisor: "")
+      refusal_saved_and_mailed_nothing
+      expect(shown_error(:supervisor)).to eq("Please choose a staff member as your supervisor.")
+    end
+
     it "refuses a Staff request whose supervisor is not staff and saves nothing" do
       submit(comments: "Capstone laser cutting", identity: "Staff", supervisor: create(:user, :regular_user).id)
       refusal_saved_and_mailed_nothing
+    end
+  end
+
+  describe "the supervisor list", mutant_expression: "SubSpaceBookingController#index" do
+    def options(locale: nil)
+      get sub_space_booking_index_path(locale: locale)
+      Nokogiri::HTML(response.body).css("select#supervisor option")
+    end
+
+    it "starts with a blank choice, so no supervisor is preselected" do
+      SpaceManagerJoin.create!(user: create(:user, :admin, name: "Ada Admin"), space: create(:space))
+      expect(options.map { |option| [option["value"], option.text] })
+        .to eq([["", "Choose a supervisor"], [User.find_by!(name: "Ada Admin").id.to_s, "Ada Admin"]])
+      expect(options.select { |option| option["selected"] }).to be_empty
+    end
+
+    it "names the blank choice in French" do
+      expect(options(locale: "fr").map(&:text)).to eq(["Choisissez un superviseur"])
+    end
+
+    it "is required only once the Staff identity is chosen" do
+      get sub_space_booking_index_path
+      expect(Nokogiri::HTML(response.body).at_css("select#supervisor")["required"]).to be_nil
+      put request_access_sub_space_booking_index_path, params: { comments: "", identity: "Staff" }
+      expect(Nokogiri::HTML(response.body).at_css("select#supervisor")["required"]).to eq("required")
     end
   end
 

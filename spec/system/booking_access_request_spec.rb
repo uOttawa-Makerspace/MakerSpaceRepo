@@ -31,7 +31,28 @@ RSpec.describe "Booking access request", type: :system do
       .to eq([["GNG", "Capstone laser cutting"]])
   end
 
-  it "refuses a Staff request without a supervisor, keeps the answers, and sends the request once fixed" do
+  it "refuses a Staff request until a supervisor is chosen, then sends it to that supervisor" do
+    SpaceManagerJoin.create!(user: create(:user, :admin, name: "Ada Admin"), space: create(:space))
+    visit sub_space_booking_index_path
+    choose "identity_staff"
+    expect(page).to have_select("supervisor", selected: "Choose a supervisor")
+    fill_in "comments", with: "Capstone laser cutting"
+    submit_request
+
+    expect(page).to have_css("#supervisor_error", text: "Please choose a staff member as your supervisor.")
+    expect(page).to have_current_path(sub_space_booking_index_path)
+    expect(UserBookingApproval.where(user: member)).to be_empty
+
+    select "Ada Admin", from: "supervisor"
+    expect(page).to have_no_css("#supervisor_error")
+    submit_request
+
+    expect(page).to have_content("Access request submitted successfully.")
+    expect(UserBookingApproval.where(user: member).pluck(:identity, :comments))
+      .to eq([["Staff", "Capstone laser cutting"]])
+  end
+
+  it "refuses a Staff request when no supervisor can be chosen, and sends it once another identity is picked" do
     choose "identity_staff"
     fill_in "comments", with: "Capstone laser cutting"
     submit_request

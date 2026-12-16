@@ -30,6 +30,7 @@ en:
       identity_gng: "Student involved with GNG courses"
       identity_other: "Other"
       supervisor: "Supervisor"
+      supervisor_prompt: "Choose a supervisor"
       comments_label: "Reason for Booking Access *"
       comments_placeholder: "Please explain why you need access to book rooms"
       submit_request: "Submit Request"

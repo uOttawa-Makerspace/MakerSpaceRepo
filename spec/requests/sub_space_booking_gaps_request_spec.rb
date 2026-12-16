@@ -1292,7 +1292,9 @@ RSpec.describe "Sub space booking gaps",
       log_in!(create(:user, :regular_user, booking_approval: false))
       get sub_space_booking_index_path # the select lives in the access-request form
 
-      options = Capybara.string(response.body).all("select#supervisor option", visible: :all).map(&:text)
+      # the blank "Choose a supervisor" choice comes first; the managers follow
+      options = Capybara.string(response.body)
+                        .all("select#supervisor option:not([value=''])", visible: :all).map(&:text)
       expect(options).to eq(options.sort_by(&:downcase))
       expect(options.count("Zed Manager")).to eq(1)
       expect(options.size).to eq(SpaceManagerJoin.all.map(&:user_id).uniq.size)
@@ -1307,7 +1309,8 @@ RSpec.describe "Sub space booking gaps",
       4.times { managed.space_managers << create(:user, :admin) }
       many = count_queries { get sub_space_booking_index_path }
 
-      expect(Capybara.string(response.body).all("select#supervisor option", visible: :all).size).to eq(6)
+      # 6 managers and the blank choice
+      expect(Capybara.string(response.body).all("select#supervisor option", visible: :all).size).to eq(7)
       expect(many).to eq(few)
     end
 
