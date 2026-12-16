@@ -678,6 +678,24 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
           .to eq(I18n.t("job_orders.alerts.updated_job_status_to_x", status: "Declined"))
       end
 
+      it "keeps the decline, tells staff the email was not sent, and reports the error when the mail fails" do
+        task = order.job_tasks.first
+        allow(JobOrderMailer).to receive(:send_job_declined).and_raise(Errno::ECONNREFUSED)
+        allow(Rails.error).to receive(:report)
+
+        patch_quote order, quote_params(order, task).merge(approved: "false")
+
+        expect(response).to redirect_to(job_order_path(order.id))
+        expect(status_names(order.reload)).to end_with("Declined")
+        expect(flash[:alert]).to eq(
+          I18n.t("job_orders.alerts.decline_recorded_email_failed", reference: response.request.request_id.first(8))
+        )
+        expect(Rails.error).to have_received(:report).with(
+          an_instance_of(Errno::ECONNREFUSED),
+          hash_including(handled: true, context: hash_including(job_order_id: order.id, operation: "decline email"))
+        )
+      end
+
       it "blank approved just flashes the error and renders nothing (204)" do
         task = order.job_tasks.first
         patch_quote order, quote_params(order, task).merge(approved: "")

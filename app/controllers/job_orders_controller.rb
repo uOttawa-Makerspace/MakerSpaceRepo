@@ -574,8 +574,11 @@ class JobOrdersController < SessionsController
     return refuse_quote(result) unless result.ok?
 
     post_user_comment
-    JobOrderMailer.send_job_declined(@job_order.id).deliver_now
-    notice_status_updated
+    if deliver_decline_email
+      notice_status_updated
+    else
+      flash[:alert] = t("job_orders.alerts.decline_recorded_email_failed", reference: error_reference)
+    end
     redirect_to_order
   end
 
@@ -588,15 +591,23 @@ class JobOrdersController < SessionsController
     deliver_quote_mail(false, params[:user_comments])
   end
 
-  # Sends the quote email (or the reminder); false when it could not be sent. Called only after the change it
+  def deliver_quote_mail(reminder, comments = nil)
+    deliver_after_commit("quote email") { JobOrderMailer.send_job_quote(@job_order.id, reminder, comments) }
+  end
+
+  def deliver_decline_email
+    deliver_after_commit("decline email") { JobOrderMailer.send_job_declined(@job_order.id) }
+  end
+
+  # Sends the mail built by the block; false when it could not be sent. Called only after the change it
   # announces is committed, so ANY error (the mail server refusing it, or a bug in building the mail) is reported
   # with the order id and answered with false: staff must learn the change was saved and the email was not, and
   # the error is reported, not swallowed.
-  def deliver_quote_mail(reminder, comments = nil)
-    JobOrderMailer.send_job_quote(@job_order.id, reminder, comments).deliver_now
+  def deliver_after_commit(operation)
+    yield.deliver_now
     true
   rescue StandardError => e
-    report_unexpected(e, job_order_id: @job_order.id, operation: "quote email")
+    report_unexpected(e, job_order_id: @job_order.id, operation: operation)
     false
   end
 
