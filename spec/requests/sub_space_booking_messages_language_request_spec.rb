@@ -226,8 +226,8 @@ RSpec.describe "Sub space booking messages by language",
     end
 
     both_languages "needs staff to decide", :alert,
-                   "You must be an admin or staff to view this page.",
-                   "Vous devez être administrateur ou membre du personnel pour voir cette page." do |locale|
+                   "You don't have access to that page.",
+                   "Vous n'avez pas accès à cette page." do |locale|
       log_in!(stranger)
       put sub_space_booking_approve_path(sub_space_booking_id: booking.id, locale: locale)
     end

@@ -307,7 +307,6 @@ en:
       password_not_changed: "Your password was not changed:"
       password_not_saved: "Your new password could not be saved because of a problem on our side. Nothing was changed. Please try again. If it keeps happening, contact the makerspace staff and quote reference %{reference}."
       programs_not_updated: "The programs were not updated."
-      staff_only: "You cannot access this area."
     repositories:
       not_created: "The project was not created."
       not_updated: "The project was not updated."

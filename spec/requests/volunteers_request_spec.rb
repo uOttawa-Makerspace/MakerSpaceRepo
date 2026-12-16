@@ -9,7 +9,7 @@ require "rails_helper"
 #   my_stats, calendar, shadowing_shifts
 #                               volunteer-program member, staff or admin (`grant_access`)
 #   emails, populate_users, volunteer_list, new_event, create_event, delete_event
-#                               staff/admin only (`grant_access_list`)
+#                               staff/admin only (`ensure_staff`)
 # Google Calendar is never reached: ShadowingHour.create_event/delete_event are stubbed (creation runs in a queued job).
 RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: "VolunteersController*" do
   HUBSPOT_URL = "https://5oe8xl.share-na3.hsforms.com/20slW0brbQJCsdeEck-8vuQ"
@@ -74,7 +74,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
     end
   end
 
-  describe "staff-only gate (grant_access_list)",
+  describe "staff-only gate (ensure_staff)",
     mutant_expression: [
       "VolunteersController#emails",
       "VolunteersController#volunteer_list",
@@ -88,12 +88,17 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
         expect(response.location).to include("/login")
       end
 
-      %i[regular role_only volunteer inactive].each do |role|
+      # Users outside the volunteer program are refused by the volunteer area first, with its message; volunteers
+      # by the staff gate, with the no-access message.
+      area_alert = "You cannot access this area."
+      staff_alert = "You don't have access to that page."
+      alerts = { regular: area_alert, role_only: area_alert, volunteer: staff_alert, inactive: staff_alert }
+      alerts.each do |role, alert|
         it "#{role}: #{action} redirects to root with an alert" do
           vol_sign_in_as(role)
-          send(%i[create_event delete_event].include?(action) ? { create_event: :post, delete_event: :delete }[action] : :get, send(helper))
+          send({ create_event: :post, delete_event: :delete }.fetch(action, :get), send(helper))
           expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq("You cannot access this area.")
+          expect(flash[:alert]).to eq(alert)
         end
       end
     end
@@ -167,7 +172,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(response.body).not_to include(r.email)
     end
 
-    # emails is staff/admin only (grant_access_list), so self-enrolment does not expose it
+    # emails is staff/admin only (ensure_staff), so self-enrolment does not expose it
     it "stays closed to a regular user who self-enrols through join_volunteer_program, and to volunteers" do
       create(:user, :volunteer_with_volunteer_program)
       user = create(:user, :regular_user)
@@ -175,7 +180,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       post join_volunteer_program_volunteers_path
       get emails_volunteers_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
   end
 
@@ -206,7 +211,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       vol_login!(create(:user, :volunteer_with_volunteer_program))
       get populate_users_volunteers_path(search: "target")
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
     it "returns nothing for a blank or too-short search" do

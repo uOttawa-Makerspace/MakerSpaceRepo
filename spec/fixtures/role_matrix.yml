@@ -318,7 +318,7 @@
 "licenses#common_creative_attribution_non_commercial": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "licenses#common_creative_attribution_share_alike": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "locales#update": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
-"locker_payments#update": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
+"locker_payments#update": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "locker_rentals#admin": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "locker_rentals#assign_locker": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "locker_rentals#create": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: not_reached:redirect, admin: not_reached:redirect }
@@ -349,12 +349,12 @@
 "memberships#index": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "memberships#revoke": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "memberships#your_memberships": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
-"order_items#approve_order_item_modal": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
+"order_items#approve_order_item_modal": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "order_items#create": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "order_items#destroy": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
-"order_items#order_item_modal": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
+"order_items#order_item_modal": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "order_items#revoke": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
-"order_items#revoke_order_item_modal": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
+"order_items#revoke_order_item_modal": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "order_items#update": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "orders#create": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "orders#index": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }

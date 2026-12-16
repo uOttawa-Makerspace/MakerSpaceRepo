@@ -2,8 +2,8 @@ require "rails_helper"
 
 # Chunk 12: KeyCertificationsController (uploaded safety-training PDFs of
 # staff / Teams members). Gate: staff, admin or Teams-program member
-# (`ensure_staff_or_teams_program`); everyone else goes to root, guests to the sign-in page,
-# with "You cannot access this area.". Writes (update, destroy_pdf) only act
+# (`ensure_can_request_keys`); everyone else goes to root, guests to the sign-in page,
+# with "You don't have access to that page.". Writes (update, destroy_pdf) only act
 # when the key certification belongs to the current user: for anyone else
 # (admins included) they silently do nothing.
 
@@ -21,7 +21,7 @@ RSpec.describe "Key certifications", type: :request, mutant_expression: "KeyCert
       sign_in_as(role)
       get key_certification_path(key_cert)
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       patch key_certification_path(key_cert), params: { pdf_file_1: pdf }
       expect(response).to redirect_to(root_path)
       expect(key_cert.reload.pdf_file_1).not_to be_attached

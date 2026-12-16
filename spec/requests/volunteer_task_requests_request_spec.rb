@@ -434,7 +434,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
         expect { approve!("true") }.not_to change { [CcMoney.count, VolunteerHour.count] }
         expect(req.reload.approval).to be_nil
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(vol_deliveries).to be_empty
       end
     end

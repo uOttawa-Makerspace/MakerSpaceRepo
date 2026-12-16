@@ -702,22 +702,29 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
       end
     end
 
-    it "403s all three modals for a regular user who is not the owner, leaking nothing" do
+    it "403s all three modals fetched by the page for a regular user who is not the owner, leaking nothing" do
       shop_log_in!(user)
       [order_item_order_item_modal_path(item),
        order_item_approve_order_item_modal_path(item),
        order_item_revoke_order_item_modal_path(item)].each do |path|
-        get path
+        get path, xhr: true
         expect(response).to have_http_status(:forbidden)
         expect(response.body).not_to include(other.username)
       end
     end
 
+    it "sends a regular user who opens a modal as a page home with the no-access message" do
+      shop_log_in!(user)
+      get order_item_order_item_modal_path(item)
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
+    end
+
     it "403s the modals for the item's own owner too (staff tooling)" do
       shop_log_in!(other)
-      get order_item_order_item_modal_path(item)
+      get order_item_order_item_modal_path(item), xhr: true
       expect(response).to have_http_status(:forbidden)
-      get order_item_approve_order_item_modal_path(item)
+      get order_item_approve_order_item_modal_path(item), xhr: true
       expect(response).to have_http_status(:forbidden)
     end
 

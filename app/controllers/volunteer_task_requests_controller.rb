@@ -3,6 +3,7 @@
 class VolunteerTaskRequestsController < SessionsController
   before_action -> { @with_volunteer_header = true }
   include VolunteerAreaAccess
+  include StaffOnly
 
   before_action :signed_in, only: :update_approval
   before_action :volunteer_access, only: %i[index search_pending search_processed create_request]
@@ -177,15 +178,5 @@ class VolunteerTaskRequestsController < SessionsController
     volunteer_task_request.volunteer_task_join&.finish!(:completed, by: current_user)
   rescue VolunteerTaskJoin::NotJoined
     nil
-  end
-
-  def ensure_staff
-    if current_user.staff?
-      record_authorization!(:staff)
-      return
-    end
-
-    flash[:alert] = I18n.t("volunteer_area.flash.no_access")
-    redirect_to root_path
   end
 end

@@ -525,11 +525,11 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
   end
 
   describe "GET requests (staff queue)", mutant_expression: "ProficientProjectsController#requests" do
-    it "redirects a regular user to the development programs page with an alert" do
+    it "sends a regular user home with the no-access message" do
       content_sign_in_as(:regular)
       get requests_proficient_projects_path
-      expect(response).to redirect_to(development_programs_path)
-      expect(flash[:alert]).to eq("Only staff members can access this area.")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
     %i[staff admin].each do |role|
@@ -704,8 +704,8 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
     it "refuses a regular user and the buyer themself" do
       content_login!(buyer)
       post approve_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
-      expect(response).to redirect_to(development_programs_path)
-      expect(flash[:alert]).to eq("Only staff members can access this area.")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(oi.reload.status).to eq("Waiting for approval")
     end
 
@@ -848,9 +848,9 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         content_login!(user)
         ActionMailer::Base.deliveries.clear
         post revoke_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "gotcha" } }
-        # revoke_project is in only_staff_access
-        expect(response).to redirect_to(development_programs_path)
-        expect(flash[:alert]).to eq("Only staff members can access this area.")
+        # revoke_project is behind the staff gate
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(oi.reload.status).to eq("Waiting for approval")
         expect(oi.admin_comments).to be_blank
         expect(ActionMailer::Base.deliveries).to be_empty

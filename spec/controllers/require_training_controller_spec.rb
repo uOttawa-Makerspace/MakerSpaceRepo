@@ -48,7 +48,7 @@ RSpec.describe RequireTrainingsController, type: :controller do
         expect {
           post :create, params: { require_training: require_trainings_params }
         }.to change(RequireTraining, :count).by(0)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(response).to redirect_to root_path
       end
     end
@@ -97,7 +97,7 @@ RSpec.describe RequireTrainingsController, type: :controller do
         user = create(:user, :regular_user)
         session[:user_id] = user.id
         post :remove_trainings
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(response).to redirect_to root_path
       end
     end

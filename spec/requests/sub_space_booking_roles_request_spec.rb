@@ -8,12 +8,12 @@ require "rails_helper"
 #
 # The controller's gates (sub_space_booking_controller.rb:3-17):
 #   user_account          every action (guests are redirected to the login page)
-#   user_admin_or_staff   approve, decline, approve_access, bulk_approve_access,
+#   ensure_staff          approve, decline, approve_access, bulk_approve_access,
 #                         deny_access, users, get_sub_space_booking
 #   user_admin            publish
 #   user_booking_belongs  delete, edit, update   (owner OR admin; staff is NOT enough)
 #   inline owner/admin    delete_remaining_recurring
-#   user_admin_or_staff   bulk_approve_decline
+#   ensure_staff          bulk_approve_decline
 # `current_user` never returns nil (it falls back to User.new), so a guest
 # always reaches the role gates, never `user_account`.
 
@@ -67,11 +67,12 @@ RSpec.describe "Sub space booking role matrix",
                                 comments: "please", date: Date.new(2027, 1, 1))
   end
 
-  let(:staff_only_alert) { "You must be an admin or staff to view this page." }
+  let(:staff_only_alert) { "You don't have access to that page." }
   let(:owner_alert) { "You must be the owner of this booking or an admin to delete it." }
 
   # Guests are redirected to the login page by the user_account gate;
-  # signed-in users without the role are bounced to root with the gate's alert.
+  # signed-in users without the role are bounced to root with the gate's alert
+  # (the staff gate's is the shared no-access message).
   def expect_bounced(role, alert)
     if role == :guest
       expect_bounced_to_login
@@ -92,7 +93,7 @@ RSpec.describe "Sub space booking role matrix",
 
   # ---------------------------------------------------------------- staff gate
 
-  describe "actions behind user_admin_or_staff",
+  describe "actions behind the staff gate",
     mutant_expression: [
       "SubSpaceBookingController#approve",
       "SubSpaceBookingController#decline",
@@ -476,7 +477,7 @@ RSpec.describe "Sub space booking role matrix",
   # ------------------------------------------------- bulk_approve_decline
 
   describe "bulk_approve_decline gate", mutant_expression: "SubSpaceBookingController#bulk_approve_decline" do
-    # bulk_approve_decline is behind user_admin_or_staff and the
+    # bulk_approve_decline is behind ensure_staff and the
     # user_account gate now really redirects guests to login.
     it "bounces a guest to login and changes nothing (no status change, no mail)" do
       b1 = pending_booking

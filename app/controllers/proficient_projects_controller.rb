@@ -2,6 +2,7 @@
 
 class ProficientProjectsController < DevelopmentProgramsController
   include AdminOnly
+  include StaffOnly
   before_action :ensure_admin,
                 only: %i[
                   new
@@ -10,7 +11,7 @@ class ProficientProjectsController < DevelopmentProgramsController
                   update
                   destroy
                 ]
-  before_action :only_staff_access,
+  before_action :ensure_staff,
                 only: %i[
                   requests
                   approve_project
@@ -219,12 +220,6 @@ class ProficientProjectsController < DevelopmentProgramsController
         redirect_to development_programs_path
         flash[:alert] = t("errors.shop.projects.no_access")
       end
-  end
-
-  def only_staff_access
-    return if current_user.staff?
-      redirect_to development_programs_path
-      flash[:alert] = t("errors.shop.projects.staff_only")
   end
 
   def proficient_project_params

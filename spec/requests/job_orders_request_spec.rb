@@ -593,7 +593,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       http_login!(owner)
       patch_quote order, quote_params(order, order.job_tasks.first)
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+      expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
     end
 
     context "as staff" do
@@ -716,7 +716,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       expect(order.reload.staff_comments).to eq("annotated on the staff panel")
     end
 
-    it "bounces regular users (grant_access) to root" do
+    it "bounces regular users (the staff gate) to root" do
       order = order_with_task!(owner: owner)
       http_login!(owner)
       patch job_order_comments_path(order),
@@ -767,13 +767,13 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
           .to redirect_to(login_path)
       end
 
-      it "rejects regular users to root with cannot_access_area" do
+      it "rejects regular users to root with the no-access message" do
         order = order_with_task!(owner: owner)
         http_login!(owner)
         patch send("job_order_#{action}_path", order),
               params: { flow.fetch(:ok_param) => "true" }
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+        expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
       end
 
       context "as staff" do
@@ -965,7 +965,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       expect(flash[:notice]).to eq("#{admin.name} has been assigned to this job order.")
     end
 
-    # assign_staff goes through grant_access (staff/admin only)
+    # assign_staff is behind the staff gate (staff/admin only)
     it "refuses a regular user self-assigning (staff_id == own id)" do
       order = order_with_task!(owner: owner)
       http_login!(other)
@@ -974,7 +974,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       end
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+      expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
       expect(order.reload.assigned_staff).to be_nil
     end
 
@@ -1102,7 +1102,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       http_login!(owner)
       get admin_job_orders_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+      expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
     end
   end
 

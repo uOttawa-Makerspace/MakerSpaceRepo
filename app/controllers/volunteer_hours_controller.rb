@@ -3,8 +3,9 @@
 class VolunteerHoursController < VolunteersController
   before_action :validate_user_for_editing, only: %i[edit update destroy]
   before_action :validate_unprocessed_for_owner, only: %i[edit update]
-  before_action :validate_staff_for_request,
-                only: %i[volunteer_hour_requests volunteer_hour_per_user update_approval]
+  # Replaces the staff gate VolunteersController declares (a filter re-declared under the same name takes the
+  # new only: list): reviewing hours is for staff.
+  before_action :ensure_staff, only: %i[volunteer_hour_requests volunteer_hour_per_user update_approval]
   include VolunteerHoursHelper
 
   # The only decisions staff can record; anything else (missing, blank, other text) changes nothing.
@@ -138,13 +139,6 @@ class VolunteerHoursController < VolunteersController
 
     if VolunteerHour.find(params[:id]).was_processed?
       flash[:alert] = I18n.t("errors.volunteer.hours.processed")
-      redirect_to volunteer_hours_path
-    end
-  end
-
-  def validate_staff_for_request
-    unless current_user.staff?
-      flash[:alert] = I18n.t("volunteer_area.flash.hours_staff_only")
       redirect_to volunteer_hours_path
     end
   end

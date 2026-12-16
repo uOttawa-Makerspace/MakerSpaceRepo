@@ -11,7 +11,6 @@ require "rails_helper"
 # answer. An answer is { redirect: path, alert: text } or { status: symbol }.
 RSpec.describe "Admin and staff gates: the refused answer", type: :request do
   root = "/"
-  no_access = "You cannot access this area."
   # The one refusal of the AdminOnly and StaffOnly gates.
   refused_page = { redirect: root, alert: "You don't have access to that page." }
   refused_json = { status: :forbidden }
@@ -63,32 +62,36 @@ RSpec.describe "Admin and staff gates: the refused answer", type: :request do
     { gate: "staff area: tap box console", role: :regular, request: [:get, "/staff/tap_box_console"],
       html: refused_page, json: refused_json },
     { gate: "users#flag", role: :regular, request: [:post, "/flag"],
-      html: { redirect: root, alert: no_access }, json: { status: :forbidden } },
+      html: refused_page, json: refused_json },
     { gate: "volunteer_task_requests#update_approval", role: :regular,
       request: [:put, "/volunteer_task_requests/update_approval"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "locker_payments#update", role: :regular, request: [:patch, "/locker_rentals/0/locker_payments/0"],
-      html: { status: :forbidden }, json: { status: :forbidden } },
+      html: refused_page, json: refused_json },
     { gate: "order_items#order_item_modal", role: :regular, request: [:get, "/order_items/0/order_item_modal"],
-      html: { status: :forbidden }, json: { status: :forbidden } },
+      html: refused_page, json: refused_json },
     { gate: "proficient_projects#requests", role: :regular, request: [:get, "/proficient_projects/requests"],
-      html: { redirect: "/development_programs", alert: "Only staff members can access this area." },
-      json: { redirect: "/development_programs" } },
+      html: refused_page, json: refused_json },
     { gate: "job_orders#admin", role: :regular, request: [:get, "/job_orders/admin"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "kiosk#index", role: :regular, request: [:get, "/kiosk"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "volunteers#emails", role: :volunteer, request: [:get, "/volunteers/emails"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
-    { gate: "volunteer_tasks#new (VolunteerAreaAccess#staff_access)", role: :volunteer,
+      html: refused_page, json: refused_json },
+    { gate: "volunteer_tasks#new", role: :volunteer,
       request: [:get, "/volunteer_tasks/new"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "volunteer_hours#volunteer_hour_requests", role: :volunteer,
       request: [:get, "/volunteer_hours/volunteer_hour_requests"],
-      html: { redirect: "/volunteer_hours", alert: "You are not authorized access this area" },
-      json: { redirect: "/volunteer_hours" } },
+      html: refused_page, json: refused_json },
     { gate: "sub_space_booking#users", role: :regular, request: [:get, "/sub_space_booking/users"],
-      html: { redirect: root, alert: "You must be an admin or staff to view this page." }, json: { redirect: root } }
+      html: refused_page, json: refused_json },
+
+    # Staff or Teams-program gates
+    { gate: "key_requests#index", role: :regular, request: [:get, "/key_requests"],
+      html: refused_page, json: refused_json },
+    { gate: "key_certifications#show", role: :regular, request: [:get, "/key_certifications/0"],
+      html: refused_page, json: refused_json }
   ]
 
   traits = { staff: :staff, regular: :regular_user, volunteer: :volunteer_with_volunteer_program }
@@ -128,9 +131,30 @@ RSpec.describe "Admin and staff gates: the refused answer", type: :request do
     end
   end
 
+  # A guest is sent to sign in by the gate itself where no sign-in check runs before it.
+  context "with a guest at a staff gate the volunteer area checks first (volunteer_tasks#new)" do
+    it "sends a page request to sign in" do
+      get "/volunteer_tasks/new"
+      expect(response).to have_http_status(:found)
+      expect(URI(response.location).path).to eq("/login")
+    end
+
+    it "sends a JSON request to sign in too (the StaffOnly guest answer, whatever the format)" do
+      get "/volunteer_tasks/new", headers: { "Accept" => "application/json" }
+      expect(response).to have_http_status(:found)
+      expect(URI(response.location).path).to eq("/login")
+    end
+  end
+
   it "answers a page's own background request (XMLHttpRequest) refused by a gate with 403" do
     log_in!(create(:user, :staff))
     get "/admin", xhr: true
+    expect(response).to have_http_status(:forbidden)
+  end
+
+  it "answers a staff modal fragment fetched by a page (XMLHttpRequest) for a regular user with 403" do
+    log_in!(create(:user, :regular_user))
+    get "/order_items/0/order_item_modal", xhr: true
     expect(response).to have_http_status(:forbidden)
   end
 end

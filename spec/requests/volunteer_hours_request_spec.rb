@@ -622,8 +622,8 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       hour = make_hour(total_time: 8)
       vol_login!(owner)
       put update_approval_volunteer_hours_path, params: { id: hour.id, approval: "true" }
-      expect(response).to redirect_to(volunteer_hours_path)
-      expect(flash[:alert]).to eq("You are not authorized access this area")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(hour.reload.approval).to be_nil
       expect(owner.get_total_hours).to eq(0)
     end
@@ -729,13 +729,13 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       "VolunteerHoursController#volunteer_hour_per_user",
     ] do
     %i[volunteer inactive].each do |role|
-      it "#{role}: volunteer_hour_requests and volunteer_hour_per_user redirect to their hours with an alert" do
+      it "#{role}: volunteer_hour_requests and volunteer_hour_per_user are refused: home with the no-access message" do
         vol_sign_in_as(role)
         get volunteer_hour_requests_volunteer_hours_path
-        expect(response).to redirect_to(volunteer_hours_path)
-        expect(flash[:alert]).to eq("You are not authorized access this area")
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         get volunteer_hour_per_user_volunteer_hours_path
-        expect(response).to redirect_to(volunteer_hours_path)
+        expect(response).to redirect_to(root_path)
       end
     end
 

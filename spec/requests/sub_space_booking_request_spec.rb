@@ -1029,7 +1029,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       )
       expect(response).to redirect_to(root_path)
       expect(flash[:alert])
-        .to eq("You must be an admin or staff to view this page.")
+        .to eq("You don't have access to that page.")
       expect(status_name(booking)).to eq("Pending")
     end
 
@@ -1187,7 +1187,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       put bulk_approve_decline_sub_space_booking_index_path,
           params: { sub_space_booking_ids: [b1.id], bulk_status: "approve" }
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You must be an admin or staff to view this page.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(status_name(b1)).to eq("Pending")
     end
 
@@ -1372,7 +1372,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       get users_sub_space_booking_index_path, params: { query: "abc" }
       expect(response).to redirect_to(root_path)
       expect(flash[:alert])
-        .to eq("You must be an admin or staff to view this page.")
+        .to eq("You don't have access to that page.")
     end
 
     describe "users typeahead" do

@@ -95,7 +95,7 @@ RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersCo
     end
   end
 
-  describe "grant_access on the staff-only actions the first pass skipped",
+  describe "the staff gate on the staff-only actions the first pass skipped",
     mutant_expression: [
       "JobOrdersController#processed",
       "JobOrdersController#resend_quote_email",
@@ -114,7 +114,7 @@ RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersCo
         statuses_before = JobOrderStatus.count
         instance_exec(&request)
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+        expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
         expect(JobOrderStatus.count).to eq(statuses_before)
       end
 
@@ -254,7 +254,7 @@ RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersCo
         public_send(verb, instance_exec(order.id, &path))
         if staff_only
           expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+          expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
         else
           expect(response).to redirect_to(new_job_orders_path)
           expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.no_permission"))

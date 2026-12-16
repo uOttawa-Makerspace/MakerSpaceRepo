@@ -5,6 +5,7 @@ require 'google/apis/calendar_v3'
 
 class VolunteersController < SessionsController
   include VolunteerAreaAccess
+  include StaffOnly
 
   skip_authorization only: %i[index join_volunteer_program transcript],
                      reason: "#{Authorization::ROLLOUT_PENDING}open to any signed-in user or checked inline"
@@ -20,7 +21,7 @@ class VolunteersController < SessionsController
                       'index' == action_name
                   }
 
-  before_action :grant_access_list,
+  before_action :ensure_staff,
                 only: %i[emails populate_users volunteer_list create_event delete_event new_event]
 
   def index
@@ -198,13 +199,6 @@ class VolunteersController < SessionsController
       flash[:notice] = I18n.t("volunteer_area.flash.shift_added")
     else
       flash[:alert] = I18n.t('errors.volunteers.calendar_event_missing')
-    end
-  end
-
-  def grant_access_list
-    unless current_user.staff?
-      redirect_to root_path
-      flash[:alert] = I18n.t("volunteer_area.flash.no_access")
     end
   end
 end

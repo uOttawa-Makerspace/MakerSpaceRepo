@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Chunk 13: VolunteerTasksController.
 #   index, show         staff or volunteer-program member (`volunteer_access`)
-#   new/create/edit/update/destroy   staff or admin only (`VolunteerAreaAccess#staff_access`)
+#   new/create/edit/update/destroy   staff or admin only (`StaffOnly#ensure_staff`)
 #   my_tasks                         staff or volunteer-program member (`volunteer_access`)
 #   complete_task (POST)             sign-in + staff or the task's creator
 RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_expression: "VolunteerTasksController*" do
@@ -126,7 +126,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
         vol_sign_in_as(role)
         get new_volunteer_task_path
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect { post volunteer_tasks_path, params: task_params }.not_to change(VolunteerTask, :count)
         expect(response).to redirect_to(root_path)
         get edit_volunteer_task_path(task)

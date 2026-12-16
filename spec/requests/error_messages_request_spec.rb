@@ -412,7 +412,7 @@ RSpec.describe "Error messages", type: :request,
     it "refuses a regular user changing programs, in French" do
       content_sign_in_as(:regular)
       post change_programs_users_path, params: { user_id: create(:user, :regular_user).id }.merge(fr)
-      expect(flash[:alert]).to eq("Vous ne pouvez pas accéder à cette zone.")
+      expect(flash[:alert]).to eq("Vous n'avez pas accès à cette page.")
     end
 
     it "names an unknown membership tier in French" do
