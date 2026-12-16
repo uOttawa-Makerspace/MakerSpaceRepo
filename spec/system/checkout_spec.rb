@@ -118,10 +118,11 @@ RSpec.describe "Checkout", type: :system do
                                internal_price: 25, external_price: 40)
     end
 
-    it "lists the tiers with prices, and submitting one lands on the (stubbed) Shopify invoice URL" do
+    before { user.update_column(:identity, "definitely_not_internal") }
+
+    it "lists the tiers with prices, and submitting one is sent to the (stubbed) https Shopify invoice URL" do
       fake = stub_shopify_admin!
-      fake.invoice_url = "/cc_moneys?from=shopify_invoice"
-      user.update_column(:identity, "definitely_not_internal")
+      fake.invoice_url = "https://shop.example.test/invoices/1"
       log_in_as(user)
 
       visit your_memberships_memberships_path
@@ -131,12 +132,24 @@ RSpec.describe "Checkout", type: :system do
 
       find("input[type=submit].btn-primary").click
 
-      expect(page).to have_current_path(cc_moneys_path(from: "shopify_invoice"))
+      # The browser resolves no external host, so only the address it was sent to is asserted, not the page.
+      expect(page).to have_current_path("https://shop.example.test/invoices/1", url: true)
       membership = user.memberships.last
       expect(membership.status).to eq("pending")
       expect(membership.shopify_draft_order_id).to eq("gid://shopify/DraftOrder/9001")
       create_call = fake.calls.find { |c| c[:query].include?("draftOrderCreate") }
       expect(create_call[:variables][:input][:tags]).to eq(["makerepo_test_membership", "membership:#{membership.id}"])
+    end
+
+    it "keeps the member on the page with the checkout failure message when the invoice address is not https" do
+      fake = stub_shopify_admin!
+      fake.invoice_url = "/cc_moneys?from=shopify_invoice"
+      log_in_as(user, to: your_memberships_memberships_path)
+
+      find("input[type=submit].btn-primary").click
+
+      expect(page).to have_current_path(your_memberships_memberships_path)
+      expect(page).to have_css(".alert", text: "payment page could not be created")
     end
 
     it "disables the purchase buttons and warns when the user is cut off" do
