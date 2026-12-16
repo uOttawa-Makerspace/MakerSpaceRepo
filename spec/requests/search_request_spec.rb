@@ -181,6 +181,29 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(repos).to eq([liked])
     end
 
+    it "finds a word of a long description, and French and English forms of a word" do
+      description = "A small box for the garden. It reads the wind, the rain and the light every minute, logs " \
+                    "them to a memory card and draws a chart on a screen by the door. It runs on an Arduino."
+      weather = create(:repository, title: "Weather Box", description:)
+      printer = create(:repository, title: "Imprimante du labo", description: "Imprimantes partagées")
+
+      get search_path(q: "arduino")
+      expect(repos).to eq([weather])
+
+      get search_path(q: "imprimantes")
+      expect(repos).to eq([printer])
+    end
+
+    it "lists the repositories with every word first, then those with any of them" do
+      both = create(:repository, title: "Découpe laser du bois", description: "Atelier")
+      english = create(:repository, title: "Laser engraving", description: "Wood")
+
+      get search_path(q: "découpe laser")
+
+      expect(repos.first).to eq(both)
+      expect(repos).to contain_exactly(both, english, pub_laser)
+    end
+
     it "matches without regard to accents, in the query or in the title" do
       accented = create(:repository, title: "Découpe Bois", description: "Planche")
       plain = create(:repository, title: "Decoupe Carton", description: "Boite")

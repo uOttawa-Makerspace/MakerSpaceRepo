@@ -119,6 +119,7 @@ fr:
       other_projects: "Autres projets"
     sort:
       by: "Trier par"
+      relevance: "Pertinence"
       newest: "Plus récent"
       most_likes: "Plus d'Aimes"
       most_makes: "Plus de fabrications"

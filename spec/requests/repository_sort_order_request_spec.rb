@@ -61,7 +61,8 @@ RSpec.describe "Repository sort order",
     end
   end
 
-  # With a search text the chosen sort orders the results; how close a title is to the text only breaks ties.
+  # With a search text and no sort chosen (or an unknown one) the most relevant come first; a chosen sort orders
+  # the results otherwise, and relevance only breaks its ties.
   describe "search page with a query", mutant_expression: "SearchController#search" do
     let!(:repos) do
       {
@@ -78,12 +79,13 @@ RSpec.describe "Repository sort order",
     end
 
     {
-      nil => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"],
+      nil => ["Lamp", "Lamp Stand", "Tall Lamp Stand Kit"],
+      "relevance" => ["Lamp", "Lamp Stand", "Tall Lamp Stand Kit"],
       "newest" => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"],
       "most_likes" => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"],
       "most_makes" => ["Lamp Stand", "Tall Lamp Stand Kit", "Lamp"],
       "recently_updated" => ["Lamp Stand", "Tall Lamp Stand Kit", "Lamp"],
-      "unknown" => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"]
+      "unknown" => ["Lamp", "Lamp Stand", "Tall Lamp Stand Kit"]
     }.each do |sort, order|
       it "orders the matches by #{sort.inspect}" do
         get search_path, params: { q: "Lamp", sort: sort }.compact
@@ -110,23 +112,40 @@ RSpec.describe "Repository sort order",
     end
   end
 
-  # The explore and search pages mark the sort applied, newest when none (or an unknown one) was asked for.
+  # The explore and search pages mark the sort applied: newest when none (or an unknown one) was asked for, and
+  # relevance instead when there is a search text. Relevance is offered only with a search text.
   describe "explore page sort control", mutant_expression: ["SearchController#explore", "SearchController#search"] do
     def checked_sorts
       Nokogiri::HTML(response.body).css("input[name=sort][checked]").map { |radio| radio["value"] }
     end
 
+    def offered_sorts
+      Nokogiri::HTML(response.body).css("input[name=sort]").map { |radio| radio["value"] }
+    end
+
     {
-      nil => "newest", "newest" => "newest", "most_likes" => "most_likes", "most_makes" => "most_makes",
-      "recently_updated" => "recently_updated", "unknown" => "newest", ["most_likes"] => "newest"
-    }.each do |sort, applied|
-      it "marks #{applied} for #{sort.inspect}" do
+      nil => %w[newest relevance], "newest" => %w[newest newest], "most_likes" => %w[most_likes most_likes],
+      "most_makes" => %w[most_makes most_makes], "recently_updated" => %w[recently_updated recently_updated],
+      "relevance" => %w[newest relevance], "unknown" => %w[newest relevance], ["most_likes"] => %w[newest relevance]
+    }.each do |sort, (browsing, searching)|
+      it "marks #{browsing} without a search text and #{searching} with one for #{sort.inspect}" do
         get explore_path, params: { sort: sort }.compact
-        expect(checked_sorts).to eq([applied])
+        expect(checked_sorts).to eq([browsing])
+
+        get search_path, params: { sort: sort }.compact
+        expect(checked_sorts).to eq([browsing])
 
         get search_path, params: { q: "Liked", sort: sort }.compact
-        expect(checked_sorts).to eq([applied])
+        expect(checked_sorts).to eq([searching])
       end
+    end
+
+    it "offers relevance only with a search text" do
+      get search_path
+      expect(offered_sorts).to eq(%w[newest most_likes most_makes recently_updated])
+
+      get search_path, params: { q: "Lamp" }
+      expect(offered_sorts).to eq(%w[relevance newest most_likes most_makes recently_updated])
     end
   end
 
