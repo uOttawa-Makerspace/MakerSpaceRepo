@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The metafield lookup against Shopify stubbed at the HTTP boundary (WebMock): the real ShopifyAPI client runs, so the
 # query on the wire and the reading of every answer shape are pinned. FAILED is retried later; REJECTED is for good.
-RSpec.describe Payments::ShopifyAdapter::Metafields do
+RSpec.describe Payments::ShopifyAdapter::Metafields, mutant_expression: "Payments::ShopifyAdapter*" do
   let(:gid) { "gid://shopify/Order/31" }
   let(:failed) { ShopifyConcern::MetafieldLookupFailed }
   let(:rejected) { ShopifyConcern::MetafieldLookupRejected }

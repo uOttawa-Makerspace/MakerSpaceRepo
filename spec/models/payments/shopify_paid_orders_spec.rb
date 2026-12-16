@@ -5,7 +5,7 @@ require "rails_helper"
 # The paid order listing against Shopify stubbed at the HTTP boundary (WebMock): the real ShopifyAPI client runs, so
 # the query and variables on the wire are asserted, and each listed order is read into the payload shape the app
 # reads from an orders/paid webhook body.
-RSpec.describe Payments::ShopifyAdapter::PaidOrders do
+RSpec.describe Payments::ShopifyAdapter::PaidOrders, mutant_expression: "Payments::ShopifyAdapter*" do
   before { prime_shopify_context! }
 
   def node(id, **fields)
@@ -201,5 +201,28 @@ RSpec.describe Payments::ShopifyAdapter::PaidOrders do
       expect { described_class.page(since: Date.new(2025, 9, 1)) }
         .to raise_error(RuntimeError, "No orders in the answer"), data.inspect
     end
+  end
+
+  it "reads a cost and refill rate that arrive as numeric strings" do
+    throttle = { "currentlyAvailable" => "100", "restoreRate" => "50" }
+    answer(listing([], extensions: { "cost" => { "requestedQueryCost" => "300", "throttleStatus" => throttle } }))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(4.0)
+  end
+
+  it "reads a missing query cost or a missing available budget as zero" do
+    throttle = { "currentlyAvailable" => 100, "restoreRate" => 50 }
+    answer(listing([], extensions: { "cost" => { "throttleStatus" => throttle } }))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(0)
+
+    WebMock.reset!
+    cost = { "requestedQueryCost" => 300, "throttleStatus" => { "restoreRate" => 50 } }
+    answer(listing([], extensions: { "cost" => cost }))
+    expect(described_class.page(since: Date.new(2025, 9, 1)).wait).to eq(6.0)
+  end
+
+  it "reads a line item without a title or a quantity as nil in both" do
+    answer(listing([node(5, "lineItems" => { "nodes" => [{ "product" => nil }] })]))
+    item = described_class.page(since: Date.new(2025, 9, 1)).orders.first["line_items"]
+    expect(item).to eq([{ "title" => nil, "quantity" => nil, "product_id" => 0 }])
   end
 end

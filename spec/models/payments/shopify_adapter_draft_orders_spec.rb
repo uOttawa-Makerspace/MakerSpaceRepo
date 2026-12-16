@@ -4,10 +4,21 @@ require "rails_helper"
 
 # The gid-level draft order calls against Shopify stubbed at the HTTP boundary (WebMock): the real ShopifyAPI client
 # runs, so the variables on the wire and the reading of every answer shape are pinned.
-RSpec.describe Payments::ShopifyAdapter::DraftOrders do
+RSpec.describe Payments::ShopifyAdapter::DraftOrders, mutant_expression: "Payments::ShopifyAdapter*" do
   let(:gid) { "gid://shopify/DraftOrder/8101" }
 
   before { prime_shopify_context! }
+
+  describe ".describe_user_errors" do
+    it "counts every error and names each distinct field once, joining a nested field with dots" do
+      errors = [{ "field" => %w[input email] }, { "field" => %w[input email] }, { "field" => nil }, "stray field text"]
+      expect(described_class.describe_user_errors(errors)).to eq("4 user error(s) on input.email")
+    end
+
+    it "says no field when none names one" do
+      expect(described_class.describe_user_errors([{ "field" => [] }, "text"])).to eq("2 user error(s) on no field")
+    end
+  end
 
   describe ".fetch_result" do
     def answer(body, status: 200) = stub_shopify_graphql_body("query getDraftOrder", body, status: status)
@@ -85,6 +96,11 @@ RSpec.describe Payments::ShopifyAdapter::DraftOrders do
       seen = answer(created({ "id" => gid, "invoiceUrl" => "https://shop.example.test/i/1" }))
       expect(described_class.create(variables: variables)).to eq([gid, "https://shop.example.test/i/1"])
       expect(seen.map { |s| s["variables"] }).to eq([{ "input" => { "note" => "n", "tags" => ["t"] } }])
+    end
+
+    it "gives a nil invoice URL when the draft has none" do
+      answer(created({ "id" => gid }))
+      expect(described_class.create(variables: variables)).to eq([gid, nil])
     end
 
     it "raises with the status on a 2xx that is not 200" do
