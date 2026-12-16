@@ -14,6 +14,31 @@ class Exam < ApplicationRecord
   }.freeze
 
   SCORE_TO_PASS = 68
+  # A user gets at most this many exams per training session: the first and one retake after a fail.
+  MAX_ATTEMPTS = 2
+
+  # Creates an exam of the session's training for the user, open for three days (72 hours), with up to
+  # $n_exams_question random questions of the session's level. Returns the number of questions it holds.
+  def self.issue!(user, training_session)
+    exam = user.exams.create!(training_session:, category: training_session.training.name_en,
+                              expired_at: DateTime.now + 3.days)
+    ExamQuestion.create_exam_questions(exam.id, training_session.training_id, $n_exams_question,
+                                       training_session.level)
+  end
+
+  # Grades the exam once, in one transaction under a row lock: stores its score and status, and on a pass
+  # certifies the user at the session's level, on a fail issues a retake while the user has fewer than
+  # MAX_ATTEMPTS exams for the session. Returns :passed or :failed when it graded the exam now, :not_open
+  # when it is graded already (or expired, unless after_expiry is true) and :empty when it has no questions,
+  # which is left ungraded (a fail would issue a retake). Sends no mail: the caller mails after it returns.
+  def grade!(after_expiry: false)
+    with_lock do
+      next :not_open unless gradable?(after_expiry:)
+      next :empty if exam_questions.none?
+
+      record_grade!(calculate_score)
+    end
+  end
 
   def calculate_score
     all_questions = exam_questions.count
@@ -43,5 +68,28 @@ class Exam < ApplicationRecord
 
   def failed?
     status == "failed"
+  end
+
+  private
+
+  def gradable?(after_expiry:)
+    after_expiry ? ungraded? : open_for_answers?
+  end
+
+  def record_grade!(score)
+    result = score < SCORE_TO_PASS ? :failed : :passed
+    result == :passed ? certify_user : issue_retake
+    update!(status: STATUS[result], score:)
+    result
+  end
+
+  def certify_user
+    Certification.certify_user(training_session.id, user.id, training_session.level)
+  end
+
+  def issue_retake
+    return if user.exams.where(training_session_id: training_session.id).count >= MAX_ATTEMPTS
+
+    Exam.issue!(user, training_session)
   end
 end

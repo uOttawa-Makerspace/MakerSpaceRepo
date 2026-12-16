@@ -9,6 +9,7 @@ require "rake"
 RSpec.describe "exams:check_expired_exams" do
   include ActiveJob::TestHelper
   include TrainingSpecHelpers
+  include ActiveSupport::Testing::TimeHelpers
 
   before(:all) do
     Rails.application.load_tasks unless Rake::Task.task_defined?("exams:check_expired_exams")
@@ -84,6 +85,42 @@ RSpec.describe "exams:check_expired_exams" do
     expect { run_task }.to output(/skipped exam #{empty.id}: it has no questions/).to_stderr
     expect(empty.reload.status).to eq("incomplete")
     expect(exam.reload.status).to eq("passed")
+  end
+
+  it "mails the student and the session's staff member once per graded exam" do
+    expired_exam(correct_count: 3)
+    run_task
+    expect(ActionMailer::Base.deliveries.map { |m| [m.to, m.subject] }).to contain_exactly(
+      [[student.email], "You finished your exam"],
+      [[fixture[:trainer].email], "#{student.name.split.first.capitalize} finished an exam"]
+    )
+  end
+
+  it "gives the retake of a failed expired exam the session's training, three days and no answers" do
+    travel_to Time.zone.local(2026, 6, 10, 12, 0, 0) do
+      expired_exam(correct_count: 0)
+      run_task
+      retake = Exam.order(:id).last
+      expect(retake).to have_attributes(user: student, training_session: training_session, status: "not started",
+                                        category: fixture[:training].name_en, score: nil)
+      expect(retake.expired_at).to eq(DateTime.now + 3.days)
+    end
+  end
+
+  it "creates no third exam when the failed expired exam was already the retake" do
+    expired_exam(correct_count: 0)
+    expired_exam(correct_count: 0)
+    expect { run_task }.not_to change(Exam, :count)
+    expect(Exam.where(user: student).pluck(:status)).to eq(%w[failed failed])
+  end
+
+  it "changes nothing and mails nobody when run a second time" do
+    expired_exam(correct_count: 3)
+    expired_exam(correct_count: 0).update!(user: create(:user, :regular_user))
+    run_task
+    ActionMailer::Base.deliveries.clear
+    expect { run_task }.not_to(change { [Certification.count, Exam.count, Exam.pluck(:id, :status, :score).sort] })
+    expect(ActionMailer::Base.deliveries).to be_empty
   end
 
   it "leaves exams that have not expired alone" do
