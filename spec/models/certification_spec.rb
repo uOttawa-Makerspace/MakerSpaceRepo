@@ -188,6 +188,12 @@ RSpec.describe Certification, type: :model do
           create(:certification, training_session: training_session)
         expect(certification.get_badge_path).to eq("images/badges/golden.png")
       end
+
+      it "returns the no-medal path for a certification without a training session" do
+        certification = create(:certification)
+        certification.update_column(:training_session_id, nil)
+        expect(certification.reload.get_badge_path).to eq("images/badges/none.png")
+      end
     end
 
     context "#highest_level" do
