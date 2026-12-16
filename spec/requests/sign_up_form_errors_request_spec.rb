@@ -90,6 +90,14 @@ RSpec.describe "Sign-up form errors", type: :request, mutant_expression: ["Users
     expect(described_errors("user_password_confirmation")).to eq(["Passwords do not match."])
   end
 
+  it "shows a missing password as blank when the form is sent without a password field" do
+    attrs = FactoryBot.attributes_for(:user, :regular_user, name: "Pat Member").except(:password)
+    expect { post users_path, params: { user: attrs } }.not_to change(User, :count)
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(described_errors("user_password")).not_to be_empty
+  end
+
   describe "an address that already has an account" do
     before { create(:user, :regular_user, email: "taken@example.com") }
 
