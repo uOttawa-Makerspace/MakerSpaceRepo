@@ -211,13 +211,13 @@ describe("team captain preset", () => {
     return $("c");
   };
 
-  it.each(["a", "ab"])("does not search for %j", async (query) => {
+  it.each(["a"])("does not search for %j", async (query) => {
     const fetchMock = answer({ users: [] });
     type(await picker(fetchMock), query);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("searches once three characters are typed, offering name and username", async () => {
+  it("searches once two characters are typed, offering name and username", async () => {
     const fetchMock = answer({
       users: [{ id: 4, username: "ann", name: "Ann Lee" }],
     });
@@ -243,13 +243,13 @@ describe("kit user preset", () => {
     return $("k");
   };
 
-  it.each(["a", "ab"])("does not search for %j", async (query) => {
+  it.each(["a"])("does not search for %j", async (query) => {
     const fetchMock = answer({ users: [] });
     type(await picker(fetchMock), query);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("searches once three characters are typed, offering each user's name", async () => {
+  it("searches once two characters are typed, offering each user's name", async () => {
     const fetchMock = answer({ users: [{ id: 4, name: "Ann Lee" }] });
     const kitUser = await picker(fetchMock);
     type(kitUser, "ann");
@@ -275,13 +275,13 @@ describe("user search preset", () => {
     return $("u");
   };
 
-  it.each(["a", "ab"])("does not search for %j", async (query) => {
+  it.each(["a"])("does not search for %j", async (query) => {
     const fetchMock = answer({ users: [] });
     type(await picker(fetchMock), query);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("searches once three characters are typed, offering users by username", async () => {
+  it("searches once two characters are typed, offering users by username", async () => {
     const fetchMock = answer({ users: [{ username: "ann", name: "Ann Lee" }] });
     const users = await picker(fetchMock);
     type(users, "ann");
@@ -401,12 +401,12 @@ describe("user-fastsearch controller", () => {
 // Every server search answers the picker, also when the search fails, so its
 // list never keeps waiting; each keeps its own minimum length.
 describe.each([
-  ["user-search", "/users/search", 3],
+  ["user-search", "/users/search", 2],
   ["new-staff", "/repositories/populate_users", 2],
-  ["kit-user", "/project_kits/populate_kit_users", 3],
-  ["team-captain", "/repositories/populate_users", 3],
-  ["repository-user", "/repositories/populate_users", 3],
-  ["volunteer-user", "/volunteers/populate_users", 3],
+  ["kit-user", "/project_kits/populate_kit_users", 2],
+  ["team-captain", "/repositories/populate_users", 2],
+  ["repository-user", "/repositories/populate_users", 2],
+  ["volunteer-user", "/volunteers/populate_users", 2],
 ])("%s server search", (name, path, minLength) => {
   const preset = () => tomSelectPreset(name, document.createElement("select"));
 
@@ -475,7 +475,7 @@ describe("tom-select presets", () => {
 });
 
 describe("volunteer user preset", () => {
-  it("offers each volunteer by name, five at a time", async () => {
+  it("offers each volunteer by name, ten at a time", async () => {
     vi.stubGlobal(
       "fetch",
       answer({ users: [{ id: 4, name: "Ann", email: "a@example.com" }] }),
@@ -486,7 +486,7 @@ describe("volunteer user preset", () => {
       valueField: "id",
       labelField: "name",
       options: [],
-      maxOptions: 5,
+      maxOptions: 10,
       searchPlaceholder: "Choose User...",
       searchOnKeyUp: true,
     });

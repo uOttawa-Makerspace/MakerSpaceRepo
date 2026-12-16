@@ -65,7 +65,7 @@ const byUsername = (user) => ({ id: user.username, name: user.name });
 const byId = (user) => ({ id: user.id, name: user.name });
 
 // The user search of the staff dashboard, the print failed form and the
-// repository page: users by username, from the third character.
+// repository page: users by username, from the second character.
 function userSearch(el) {
   return {
     // https://github.com/orchidjs/tom-select/issues/78#issuecomment-837319408
@@ -77,7 +77,7 @@ function userSearch(el) {
     plugins: el.multiple ? ["remove_button"] : [],
     searchPlaceholder: "Choose User...",
     searchOnKeyUp: true,
-    ...remoteSearch("/users/search", byUsername, 3, { clearFirst: true }),
+    ...remoteSearch("/users/search", byUsername, 2, { clearFirst: true }),
     render: { item: userSearchItem, option: userSearchOption },
   };
 }
@@ -107,33 +107,33 @@ function newStaff() {
   };
 }
 
-// The user picker of the new project kit form, from the third character.
+// The user picker of the new project kit form, from the second character.
 function kitUser() {
   return {
     searchField: ["name"],
     valueField: "id",
     labelField: "name",
     options: [],
-    maxOptions: 5,
+    maxOptions: 10,
     searchOnKeyUp: true,
-    ...remoteSearch("/project_kits/populate_kit_users", byId, 3),
+    ...remoteSearch("/project_kits/populate_kit_users", byId, 2),
   };
 }
 
-// The captain and member search of the admin team pages, from the third
+// The captain and member search of the admin team pages, from the second
 // character.
 function teamCaptain() {
   return {
     searchField: ["username"],
     valueField: "id",
     labelField: "username",
-    maxOptions: 5,
+    maxOptions: 10,
     searchPlaceholder: "Add Team Captain...",
     searchOnKeyUp: true,
     ...remoteSearch(
       "/repositories/populate_users",
       (user) => ({ id: user.id, username: `${user.name} (${user.username})` }),
-      3,
+      2,
     ),
   };
 }
@@ -160,34 +160,34 @@ function tags() {
 }
 
 // The new owner and add member search of the repository form and page: users
-// by username, from the third character.
+// by username, from the second character.
 function repositoryUser() {
   return {
     searchField: ["username"],
     valueField: "id",
     labelField: "username",
-    maxOptions: 5,
+    maxOptions: 10,
     searchPlaceholder: "Add Owner...",
     searchOnKeyUp: true,
     ...remoteSearch(
       "/repositories/populate_users",
       ({ id, username }) => ({ id, username }),
-      3,
+      2,
     ),
   };
 }
 
-// The user picker of the new volunteer event form, from the third character.
+// The user picker of the new volunteer event form, from the second character.
 function volunteerUser() {
   return {
     searchField: ["name"],
     valueField: "id",
     labelField: "name",
     options: [],
-    maxOptions: 5,
+    maxOptions: 10,
     searchPlaceholder: "Choose User...",
     searchOnKeyUp: true,
-    ...remoteSearch("/volunteers/populate_users", byId, 3),
+    ...remoteSearch("/volunteers/populate_users", byId, 2),
   };
 }
 
