@@ -193,4 +193,16 @@ RSpec.describe Payments::ShopifyAdapter::DraftOrders do
       end
     end
   end
+
+  describe ".describe_user_errors" do
+    it "counts every user error and names the fields of those that are objects" do
+      user_errors = ["not an object", { "field" => %w[input email] }, { "field" => nil }, { "field" => ["id"] }]
+
+      expect(described_class.describe_user_errors(user_errors)).to eq("4 user error(s) on input.email, id")
+    end
+
+    it "says no field when none of the user errors names one" do
+      expect(described_class.describe_user_errors(["not an object", {}])).to eq("2 user error(s) on no field")
+    end
+  end
 end
