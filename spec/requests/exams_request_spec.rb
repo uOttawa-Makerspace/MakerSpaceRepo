@@ -519,16 +519,19 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
       expect(Exam.where(user: student, training_session: session_record).count).to eq(2)
     end
 
-    it "fails the last attempt with no retake and mails the usual retry wording" do
+    it "fails the last attempt with no retake and says no more attempts are available, in the notice and the mail" do
       new_exam(status: Exam::STATUS[:failed])
       last = new_exam
       expect { perform_enqueued_jobs { finish(last) } }.not_to change(Exam, :count)
-      expect(flash[:notice]).to eq("Score: 0. You failed the exam.")
+      expect(flash[:notice]).to eq("Score: 0. You failed the exam. You have used all your attempts, so no more " \
+                                   "attempts are available. Contact the Makerspace staff if you want to try again.")
       expect(last.reload.status).to eq("failed")
       expect(deliveries.map(&:to)).to eq([[student.email]])
       body = CGI.unescapeHTML(deliveries.first.body.decoded)
-      expect(body).to include("You failed the exam.", "If this is your first try, you will be able to try one more time.",
-                              "for new exams")
+      expect(body).to include("You failed the exam.", "You have used all your attempts at this exam, so no more " \
+                                                      "attempts are available. Contact the Makerspace staff")
+      expect(body).not_to include("try one more time")
+      expect(body).not_to include("for new exams")
     end
 
     it "passing the retake awards the certification" do

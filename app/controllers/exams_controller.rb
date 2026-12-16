@@ -68,7 +68,7 @@ class ExamsController < SessionsController
 
     # Only the student is mailed here; exams:check_expired_exams also mails the session's staff member.
     # Queued, so a mail server that refuses the address cannot fail the request after the grade is saved.
-    MsrMailer.finishing_exam(@exam.user, @exam, retake_possible: result != :failed_no_questions).deliver_later
+    MsrMailer.finishing_exam(@exam.user, @exam, result:).deliver_later
     flash[:notice] = I18n.t("exams.flash.score.#{result}", score: @exam.score)
     redirect_to exams_path
   end

@@ -184,10 +184,11 @@ RSpec.describe Exam, type: :model do
         .to have_attributes(status: "not started", training_session: fixture[:session])
     end
 
-    it "issues no retake once the user has MAX_ATTEMPTS exams for the session" do
+    it "issues no retake and says no attempts are left once the user has MAX_ATTEMPTS exams for the session" do
       exam_with(correct: 0, status: Exam::STATUS[:failed])
       retake = exam_with(correct: 0)
-      expect { expect(retake.grade!).to eq(:failed) }.not_to change(Exam, :count)
+      expect { expect(retake.grade!).to eq(:failed_no_attempts_left) }.not_to change(Exam, :count)
+      expect(retake.reload.status).to eq("failed")
     end
 
     it "keeps the certification the user already holds instead of adding another" do
@@ -251,7 +252,7 @@ RSpec.describe Exam, type: :model do
       retake = exam_with(correct: 0)
       fixture[:training].questions.clear
       expect(Rails.error).not_to receive(:report)
-      expect(retake.grade!).to eq(:failed)
+      expect(retake.grade!).to eq(:failed_no_attempts_left)
     end
   end
 end

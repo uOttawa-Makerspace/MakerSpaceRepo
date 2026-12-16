@@ -122,12 +122,13 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer do
   end
 
   it "gives a fail with no retake the no-retake line instead of the retry line, in each language" do
-    english_text = text(deliver { MsrMailer.finishing_exam(english, exam(english, "failed"), retake_possible: false) })
+    no_questions = :failed_no_questions
+    english_text = text(deliver { MsrMailer.finishing_exam(english, exam(english, "failed"), result: no_questions) })
     expect(english_text).to include("You failed the exam.",
                                     "No retake could be sent because this training has no questions at this level yet.")
     expect(english_text).not_to include("If this is your first try")
     expect(english_text).not_to include("for new exams")
-    french_text = text(deliver { MsrMailer.finishing_exam(french, exam(french, "failed"), retake_possible: false) })
+    french_text = text(deliver { MsrMailer.finishing_exam(french, exam(french, "failed"), result: no_questions) })
     expect(french_text).to include("Vous avez échoué à l'examen.", "Aucune reprise n'a pu vous être envoyée")
     expect(french_text).not_to include("S'il s'agit de votre première tentative")
     expect(french_text).not_to include(">Examens</a>")
@@ -169,7 +170,9 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer do
     end
 
     it "says no retake was sent and asks for questions instead of the retry line, in each language" do
-      no_retake_mail = -> { MsrMailer.exam_results_staff(english, exam(english, "failed"), retake_possible: false) }
+      no_retake_mail = lambda {
+        MsrMailer.exam_results_staff(english, exam(english, "failed"), result: :failed_no_questions)
+      }
       english_mail = text(deliver(&no_retake_mail))
       expect(english_mail).to include("Ada Lovelace finished the exam with a score of 83 and failed it.",
                                       "No retake could be sent because this training has no questions at this " \

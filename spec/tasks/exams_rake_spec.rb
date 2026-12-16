@@ -163,14 +163,19 @@ RSpec.describe "exams:check_expired_exams" do
       CGI.unescapeHTML(ActionMailer::Base.deliveries.find { |m| m.to == [to.email] }.body.decoded)
     end
 
-    it "issues no retake and mails the member and staff the usual retry wording" do
+    it "issues no retake and tells the member and staff that every attempt is used" do
       exam = last_attempt
       expect { run_task }.not_to change(Exam, :count)
       expect(exam.reload.status).to eq("failed")
-      expect(mail_text(student)).to include("If this is your first try, you will be able to try one more time.",
-                                            "for new exams")
-      expect(mail_text(fixture[:trainer])).to include("If this was their first try, they can try one more time.",
-                                                      "No more actions are needed.")
+      expect(mail_text(student)).to include("You have used all your attempts at this exam, so no more attempts " \
+                                            "are available. Contact the Makerspace staff if you want to try again.")
+      expect(mail_text(student)).not_to include("try one more time")
+      expect(mail_text(student)).not_to include("for new exams")
+      staff_text = mail_text(fixture[:trainer])
+      expect(staff_text).to include("#{student.name.titleize} has used all their attempts at this exam, " \
+                                    "so no retake was sent.")
+      expect(staff_text).not_to include("try one more time")
+      expect(staff_text).not_to include("No more actions are needed.")
     end
 
     it "words both mails in French for French recipients" do
@@ -178,9 +183,14 @@ RSpec.describe "exams:check_expired_exams" do
       fixture[:trainer].update!(locale: "fr")
       last_attempt
       run_task
-      expect(mail_text(student)).to include("S'il s'agit de votre première tentative, vous pourrez essayer une autre fois.")
-      expect(mail_text(fixture[:trainer])).to include("S'il s'agit de sa première tentative, cette personne pourra " \
-                                                      "essayer une autre fois.", "Vous n'avez rien d'autre à faire.")
+      expect(mail_text(student)).to include("Vous avez utilisé toutes vos tentatives pour cet examen. Aucune autre " \
+                                            "tentative n'est donc possible.")
+      expect(mail_text(student)).not_to include("première tentative")
+      staff_text = mail_text(fixture[:trainer])
+      expect(staff_text).to include("#{student.name.titleize} a utilisé toutes ses tentatives pour cet examen. " \
+                                    "Aucune reprise n'a donc été envoyée.")
+      expect(staff_text).not_to include("première tentative")
+      expect(staff_text).not_to include("Vous n'avez rien d'autre à faire.")
     end
   end
 
