@@ -4,7 +4,12 @@ require "rails_helper"
 
 # The homepage lists items from two outside feeds: upcoming workshops (simpli.events) and store collections
 # (Shopify). These examples send items the page cannot use beside a usable one, at the HTTP boundary.
-RSpec.describe "Homepage feed items", type: :request do
+RSpec.describe "Homepage feed items", type: :request,
+  mutant_expression: ["FeedItems*", "StoreCollection*", "Workshop*", "StaticPagesController#cached_feed",
+                       "StaticPagesController#cached_workshops", "StaticPagesController#cached_makerstore_links",
+                       "StaticPagesController#fetch_simpli_events", "StaticPagesController#simpli_events_response",
+                       "StaticPagesController#home_makerstore_links", "Payments::ShopifyCatalog#makerstore_collections",
+                       "Payments::ShopifyCatalog#makerstore_session"] do
   let(:now) { Time.zone.local(2026, 3, 10, 12, 0, 0) }
   let(:usable_event) do
     { "name" => "Usable Workshop", "startTime" => (now + 2.days).to_i * 1000, "link" => "https://simpli.events/e/1" }

@@ -6,7 +6,12 @@ require "rails_helper"
 # when the feed answers, when it cannot be reached or read, and when the code reading it fails. Stubbed at the HTTP
 # boundary; the cache is a memory store so what is kept between requests is visible. A feed that fails is reported
 # once, shown as empty, and asked again after a minute; a failure of the code reading it raises.
-RSpec.describe "Homepage feed fetches", type: :request do
+RSpec.describe "Homepage feed fetches", type: :request,
+  mutant_expression: ["FeedItems*", "StoreCollection*", "Workshop*", "StaticPagesController#cached_feed",
+                       "StaticPagesController#cached_workshops", "StaticPagesController#cached_makerstore_links",
+                       "StaticPagesController#fetch_simpli_events", "StaticPagesController#simpli_events_response",
+                       "StaticPagesController#home_makerstore_links", "Payments::ShopifyCatalog#makerstore_collections",
+                       "Payments::ShopifyCatalog#makerstore_session"] do
   let(:now) { Time.zone.local(2026, 3, 10, 12, 0, 0) }
   let(:simpli_url) { %r{\Ahttps://simpli\.events/api/organizer/} }
   let(:shopify_url) { %r{\Ahttps://[^/]+\.myshopify\.com/admin/api/} }
