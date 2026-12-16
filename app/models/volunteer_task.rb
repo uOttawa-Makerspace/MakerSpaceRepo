@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class VolunteerTask < ApplicationRecord
+  include Ownable
   include Translatable
   include RemovableAttachments
 
@@ -12,11 +13,6 @@ class VolunteerTask < ApplicationRecord
 
   belongs_to :user, optional: true
   belongs_to :space, optional: true
-
-  # Whether the user may mark the task complete: staff, or the user who created it.
-  def completable_by?(user)
-    user.staff? || (user_id.present? && user_id == user.id)
-  end
   has_many :volunteer_hours, dependent: :destroy
   has_many :volunteer_task_joins, dependent: :destroy
   # The staff and admins now on the task: the ones the task list names as responsible.
@@ -45,6 +41,11 @@ class VolunteerTask < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   # Awarded means: an approved volunteer hour row, or any CC money row, belongs to the task.
+  # Whether the user may mark the task complete: staff, or the user who created it.
+  def completable_by?(user)
+    owned_or_staffed_by?(user)
+  end
+
   def awarded?
     volunteer_hours.approved.exists? || cc_moneys.exists?
   end

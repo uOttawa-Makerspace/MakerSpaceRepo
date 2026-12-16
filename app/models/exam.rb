@@ -1,4 +1,6 @@
 class Exam < ApplicationRecord
+  include Ownable
+
   belongs_to :user, optional: true
   belongs_to :training_session, optional: true
   has_many :exam_questions, dependent: :destroy
@@ -23,7 +25,7 @@ class Exam < ApplicationRecord
 
   # Whether the user may open the exam: its owner, or staff and admins.
   def viewable_by?(user)
-    user.staff? || (user_id.present? && user_id == user.id)
+    owned_or_staffed_by?(user)
   end
 
   # Creates an exam of the session's training for the user, open for three days (72 hours), with up to

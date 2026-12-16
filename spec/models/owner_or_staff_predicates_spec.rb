@@ -30,10 +30,18 @@ RSpec.describe "Owner and role predicates", type: :model do
 
   it "ProjectJoin#removable_by?: the member or an admin" do
     expect(verdicts(ProjectJoin.new(user_id: owner.id), :removable_by?)).to eq(owner_or_admin)
+    expect(verdicts(ProjectJoin.new, :removable_by?)).to eq(owner_or_admin.merge(owner: false))
   end
 
   it "JobOrder#tasks_managed_by?: owner or admin, not staff" do
     expect(verdicts(JobOrder.new(user_id: owner.id), :tasks_managed_by?)).to eq(owner_or_admin)
+    expect(verdicts(JobOrder.new, :tasks_managed_by?)).to eq(owner_or_admin.merge(owner: false))
+  end
+
+  it "JobOrder#accessible_by?: owner or staff; an order with no owner only for staff" do
+    expect(verdicts(JobOrder.new(user_id: owner.id), :accessible_by?)).to eq(owner_or_staff)
+    expect(verdicts(JobOrder.new, :accessible_by?)).to eq(owner_or_staff.merge(owner: false))
+    expect(JobOrder.new(user_id: owner.id).accessible_by?(nil)).to be(false)
   end
 
   it "SubSpaceBooking#managed_by?: owner or admin, not staff" do
@@ -71,6 +79,13 @@ RSpec.describe "Owner and role predicates", type: :model do
 
   it "LockerRental#accessible_by?: the renter or staff" do
     expect(verdicts(LockerRental.new(rented_by_id: owner.id), :accessible_by?)).to eq(owner_or_staff)
+  end
+
+  it "Ownable: no user, no owner and a user without an id own nothing; LockerRental's owner is the renter" do
+    expect(Comment.new(user_id: owner.id).owned_by?(nil)).to be(false)
+    expect(Comment.new.owned_by?(guest)).to be(false)
+    expect(LockerRental.new(rented_by_id: owner.id).owned_by?(owner)).to be(true)
+    expect(LockerRental.new.owned_by?(owner)).to be(false)
   end
 
   it "KeyRequest#owned_by? and #viewable_by?: the owner; the owner or an admin" do

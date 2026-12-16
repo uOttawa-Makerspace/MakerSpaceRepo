@@ -4,6 +4,8 @@
 # under review to payment to active. Can be cancelled by admins at any time. Can
 # be cancelled by users if still under review
 class LockerRental < ApplicationRecord
+  include Ownable
+
   include ApplicationHelper
   # Fetch checkout url via shopify
   include ShopifyConcern
@@ -146,7 +148,7 @@ class LockerRental < ApplicationRecord
 
   # Whether the user may open and cancel the rental: its renter, or staff.
   def accessible_by?(user)
-    user.staff? || (rented_by_id.present? && rented_by_id == user.id)
+    owned_or_staffed_by?(user)
   end
 
   # The one eligibility rule. The renter row is read FOR SHARE: it conflicts with the FOR NO KEY UPDATE
@@ -535,6 +537,11 @@ class LockerRental < ApplicationRecord
   end
 
   private
+
+  # The renter owns the rental.
+  def owner_key
+    :rented_by_id
+  end
 
   def picked_day?(value)
     value.instance_of?(Date) || (value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/))

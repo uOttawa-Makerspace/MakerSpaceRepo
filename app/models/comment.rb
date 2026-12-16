@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Comment < ApplicationRecord
+  include Ownable
+
   belongs_to :user
   belongs_to :repository, -> { including_hidden }
   has_many :upvotes, dependent: :destroy
@@ -9,6 +11,6 @@ class Comment < ApplicationRecord
 
   # Who may delete the comment: its author or an admin.
   def deletable_by?(user)
-    user.admin? || (user_id.present? && user_id == user.id)
+    owned_or_administered_by?(user)
   end
 end

@@ -1,4 +1,5 @@
 class KeyCertification < ApplicationRecord
+  include Ownable
   belongs_to :user, optional: true
   has_one_attached :pdf_file_1, dependent: :destroy
   has_one_attached :pdf_file_2, dependent: :destroy
@@ -12,16 +13,6 @@ class KeyCertification < ApplicationRecord
   has_one_attached :pdf_file_10, dependent: :destroy
 
   TOTAL_NUMBER_OF_FILES = 10
-
-  def owned_by?(user)
-    user_id.present? && user_id == user.id
-  end
-
-  # Whether the user may open the page: the owner or an admin.
-  def viewable_by?(user)
-    user.admin? || owned_by?(user)
-  end
-
   NUMBER_OF_STAFF_FILES = 9
   NUMBER_OF_SUPERVISOR_FILES = TOTAL_NUMBER_OF_FILES - NUMBER_OF_STAFF_FILES
   PDF_FILE_ATTACHMENTS =
@@ -58,6 +49,11 @@ class KeyCertification < ApplicationRecord
   validates :user, presence: true
 
   validate :validate_files
+
+  # Whether the user may open the page: the owner or an admin.
+  def viewable_by?(user)
+    owned_or_administered_by?(user)
+  end
 
   def generate_filename(file_number)
     "#{user.name.parameterize}-#{KeyCertification::FILE_NAMES[file_number - 1]}.pdf"
