@@ -222,6 +222,14 @@ RSpec.describe RecurringSeries do
       "an UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345T000000Z", "argument out of range"],
       "a local UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345T000000", "argument out of range"],
       "a date UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345", "argument out of range"],
+      "a local UNTIL with a time but no seconds" =>
+        ["RRULE:FREQ=DAILY;UNTIL=20271231T1200", "UNTIL=20271231T1200 is not a date or a date and time"],
+      "a local UNTIL with only an hour" =>
+        ["RRULE:FREQ=DAILY;UNTIL=20271231T12", "UNTIL=20271231T12 is not a date or a date and time"],
+      "a UNTIL with Z and a time but no seconds" =>
+        ["RRULE:FREQ=DAILY;UNTIL=20271231T1200Z", "UNTIL=20271231T1200Z is not a date or a date and time"],
+      "a date UNTIL with Z" =>
+        ["RRULE:FREQ=DAILY;UNTIL=20271231Z", "UNTIL=20271231Z is not a date or a date and time"],
       "an EXDATE with a month 13" => ["RRULE:FREQ=DAILY\nEXDATE:20271345T000000Z", "argument out of range"]
     }.each do |name, (rule, why)|
       it "says why #{name} cannot be read" do
@@ -244,6 +252,8 @@ RSpec.describe RecurringSeries do
       "an UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345T000000Z",
       "a local UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345T000000",
       "a date UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345",
+      "a local UNTIL with a time but no seconds" => "RRULE:FREQ=DAILY;UNTIL=20271231T1200",
+      "a UNTIL with Z and a time but no seconds" => "RRULE:FREQ=DAILY;UNTIL=20271231T1200Z",
       "an EXDATE with a month 13" => "RRULE:FREQ=DAILY\nEXDATE:20271345T000000Z"
     }.each do |name, rule|
       it "refuses #{name} as an unsupported rule, not an argument error" do

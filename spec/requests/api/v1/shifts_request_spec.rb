@@ -238,6 +238,7 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
     [
       "RRULE:FREQ=DAILY;UNTIL=20261345T000000Z",
       "RRULE:FREQ=DAILY;UNTIL=20261345",
+      "RRULE:FREQ=DAILY;UNTIL=20261231T1200",
       "RRULE:FREQ=DAILY\nEXDATE:20261345T000000Z"
     ].each do |rule|
       it "reports #{rule.inspect} as an unsupported rule and falls back to the event once" do

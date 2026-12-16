@@ -37,6 +37,7 @@ class RecurrenceRuleValidator < ActiveModel::EachValidator
   WEEKDAY = "(?:MO|TU|WE|TH|FR|SA|SU)"
   LIST = ->(item) { /\A#{item}(?:,#{item})*\z/ }
   VALUE_FORMATS = {
+    "UNTIL" => RecurringSeries::UNTIL_SHAPE,
     "WKST" => /\A#{WEEKDAY}\z/,
     "BYMONTH" => LIST.call("(?:[1-9]|1[0-2])"),
     "BYMONTHDAY" => LIST.call("[+-]?(?:[1-9]|[12]\\d|3[01])"),
