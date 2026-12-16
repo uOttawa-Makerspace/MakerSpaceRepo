@@ -39,4 +39,15 @@ RSpec.describe SearchableByText do
   it "does not treat a quote in the term as SQL" do
     expect(User.matching_text("'; --", :name)).to be_empty
   end
+
+  it "searches columns of joined tables and composes with other conditions" do
+    training = create(:training, name_en: "Lathe Basics")
+    session = create(:training_session, training: training)
+    cert = create(:certification, user: jose, training_session: session, training: training)
+    create(:certification, user: other)
+    scope = Certification.joins(:user, :training)
+    expect(scope.matching_text("LATHE", "users.name", "trainings.name_en")).to contain_exactly(cert)
+    expect(scope.matching_text("josé", "users.name", "trainings.name_en")).to contain_exactly(cert)
+    expect(scope.where(level: "Nonexistent").matching_text("lathe", "trainings.name_en")).to be_empty
+  end
 end

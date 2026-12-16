@@ -2,6 +2,7 @@
 
 class VolunteerTaskRequest < ApplicationRecord
   include ApprovableByOthers
+  include SearchableByText
 
   belongs_to :volunteer_task, optional: true
   belongs_to :user, optional: true
@@ -54,10 +55,7 @@ class VolunteerTaskRequest < ApplicationRecord
     cleaned = value.to_s.sub(/^search_(pending|processed)=/, "").gsub("+", " ").strip
     return all if cleaned.blank?
 
-    term = "%#{cleaned.downcase}%"
-    left_outer_joins(:user, volunteer_task: :space).where(
-      "LOWER(users.name) LIKE :term OR LOWER(users.username) LIKE :term OR LOWER(volunteer_tasks.title) LIKE :term OR LOWER(spaces.name) LIKE :term",
-      term: term
-    )
+    left_outer_joins(:user, volunteer_task: :space)
+      .matching_text(cleaned, "users.name", "users.username", "volunteer_tasks.title", "spaces.name")
   end
 end

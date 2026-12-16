@@ -137,6 +137,17 @@ RSpec.describe VolunteerTaskRequest, "status, join lookup and search", type: :mo
       expect(described_class.filter_by_attribute("search_processed=laser night")).to eq([hit])
     end
 
+    it "ignores accents and matches wildcard characters literally" do
+      user.update!(name: "Adà Lovelace")
+      task.update!(title: "100% Laser_Night")
+      expect(described_class.filter_by_attribute("ada love")).to eq([hit])
+      expect(described_class.filter_by_attribute("%")).to eq([hit])
+      expect(described_class.filter_by_attribute("laser_n")).to eq([hit])
+      expect(described_class.filter_by_attribute("laser_x")).to be_empty
+      expect(described_class.filter_by_attribute("_")).to eq([hit])
+      expect(described_class.filter_by_attribute("w_o")).to be_empty
+    end
+
     it "treats an input that is only a prefix as blank" do
       expect(described_class.filter_by_attribute("search_pending=")).to include(hit, miss)
     end

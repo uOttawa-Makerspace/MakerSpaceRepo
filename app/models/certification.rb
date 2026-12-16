@@ -2,6 +2,7 @@
 
 class Certification < ApplicationRecord
   include DateRangeFilterable
+  include SearchableByText
 
   # A certification belongs to its user even after the account was soft-deleted: the history stays complete.
   belongs_to :user, -> { including_deleted }, class_name: "User", optional: true
@@ -185,18 +186,13 @@ class Certification < ApplicationRecord
   end
   private_class_method :highest_of
 
+  # Inactive certifications whose user name, training name (either language) or demotion reason
+  # contains the text.
   def self.filter_by_attribute(value)
-    if value.present?
-      inactive.joins(:user, :training).where(
-        "LOWER(demotion_reason) like LOWER(:value) OR
-                       LOWER(users.name) like LOWER(:value) OR
-                       LOWER(trainings.name_en) like LOWER(:value) OR
-                       LOWER(trainings.name_fr) like LOWER(:value)",
-        { value: "%#{value}%" }
-      )
-    else
-      inactive
-    end
+    return inactive if value.blank?
+
+    inactive.joins(:user, :training)
+      .matching_text(value, "demotion_reason", "users.name", "trainings.name_en", "trainings.name_fr")
   end
 
   # Certifications with their training known in SQL, whether earned in a training session or
