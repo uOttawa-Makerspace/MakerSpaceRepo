@@ -1106,7 +1106,7 @@ class User < ApplicationRecord
   end
 
   def key_certification_visible_to?(viewer)
-    viewer.admin? || (viewer == self && (staff? || programs.exists?(program_type: Program::TEAMS)))
+    viewer.admin? || (viewer == self && can_request_keys?)
   end
 
   # The profile JSON (the user with their card, programs and certifications) is for the user,
@@ -1118,7 +1118,7 @@ class User < ApplicationRecord
   # Staff and Teams members keep an empty key certification, made the first time they open their
   # own profile.
   def ensure_key_certification
-    return unless key_certification.nil? && (staff? || teams_program?)
+    return unless key_certification.nil? && can_request_keys?
 
     build_key_certification.save
   end
@@ -1243,6 +1243,11 @@ class User < ApplicationRecord
 
   def teams_program?
     programs.exists?(program_type: Program::TEAMS)
+  end
+
+  # Staff, admins and Teams program members may request keys and keep a key certification.
+  def can_request_keys?
+    staff? || teams_program?
   end
 
   # Sets the development / volunteer / teams memberships. Each argument is true

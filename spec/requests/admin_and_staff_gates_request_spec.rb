@@ -11,7 +11,6 @@ require "rails_helper"
 # answer. An answer is { redirect: path, alert: text } or { status: symbol }.
 RSpec.describe "Admin and staff gates: the refused answer", type: :request do
   root = "/"
-  no_access = "You cannot access this area."
   # The one refusal of the AdminOnly and StaffOnly gates.
   refused_page = { redirect: root, alert: "You don't have access to that page." }
   refused_json = { status: :forbidden }
@@ -90,9 +89,9 @@ RSpec.describe "Admin and staff gates: the refused answer", type: :request do
 
     # Staff or Teams-program gates
     { gate: "key_requests#index", role: :regular, request: [:get, "/key_requests"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "key_certifications#show", role: :regular, request: [:get, "/key_certifications/0"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } }
+      html: refused_page, json: refused_json }
   ]
 
   traits = { staff: :staff, regular: :regular_user, volunteer: :volunteer_with_volunteer_program }

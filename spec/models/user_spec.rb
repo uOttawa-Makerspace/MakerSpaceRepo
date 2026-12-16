@@ -728,6 +728,16 @@ RSpec.describe User, type: :model do
       expect(u.teams_program?).to be(true)
     end
 
+    it "can_request_keys? admits staff, admins and Teams program members only" do
+      expect(build(:user, :staff).can_request_keys?).to be(true)
+      expect(build(:user, :admin).can_request_keys?).to be(true)
+      expect(create(:user, :volunteer_with_volunteer_program).can_request_keys?).to be(false)
+      member = create(:user, :regular_user)
+      expect(member.can_request_keys?).to be(false)
+      member.programs.create!(program_type: Program::TEAMS)
+      expect(member.can_request_keys?).to be(true)
+    end
+
     it "validates role inclusion, allowing blank" do
       expect(build(:user, role: "superuser")).not_to be_valid
       expect(build(:user, role: "")).to be_valid

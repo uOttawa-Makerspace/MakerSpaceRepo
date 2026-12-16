@@ -1,9 +1,9 @@
 require "rails_helper"
 
 # Chunk 15: KeyRequestsController (wizard staff / Teams members fill in to
-# request a physical key). Gate `ensure_staff_or_teams_program`: staff, admin
+# request a physical key). Gate `ensure_can_request_keys`: staff, admin
 # or Teams-program members; guests go to the sign-in page, everyone else to root with
-# "You cannot access this area.". The wizard is an in-place status machine:
+# "You don't have access to that page.". The wizard is an in-place status machine:
 # in_progress -> (step 6) waiting_for_approval -> (admin) approved.
 RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsController*" do
   let!(:space) { create(:space) }
@@ -40,7 +40,7 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
           sign_in_as(role)
           instance_exec(&call)
           expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq("You cannot access this area.")
+          expect(flash[:alert]).to eq("You don't have access to that page.")
         end
       end
     end

@@ -1,6 +1,8 @@
 class KeyCertificationsController < SessionsController
+  include KeyAreaAccess
+
   before_action :signed_in
-  before_action :ensure_staff_or_teams_program
+  before_action :ensure_can_request_keys
   before_action :set_key_certification, only: %i[update show destroy_pdf]
 
   def show
@@ -47,14 +49,5 @@ class KeyCertificationsController < SessionsController
 
   def set_key_certification
     @key_certification = KeyCertification.find(params[:id])
-  end
-
-  def ensure_staff_or_teams_program
-    @user = current_user
-    unless @user.staff? ||
-             @user.programs.pluck(:program_type).include?(Program::TEAMS)
-      redirect_to root_path
-      flash[:alert] = "You cannot access this area."
-    end
   end
 end
