@@ -49,7 +49,7 @@ class LockersController < AdminAreaController
     if unsaved.empty?
       flash[:notice] = t('lockers.flash.range_created')
     else
-      flash[:alert] = I18n.t('errors.lockers.range_not_created', lockers: specifiers_of(unsaved))
+      flash[:alert] = I18n.t('errors.lockers.range_not_created', refusals: refusals_of(unsaved))
     end
     redirect_to lockers_path(anchor: 'lockerInventory')
   end
@@ -159,8 +159,16 @@ class LockersController < AdminAreaController
     if failed.empty?
       flash[:notice] = t('lockers.flash.bulk_updated')
     else
-      flash[:alert] = I18n.t('errors.lockers.bulk_not_updated', lockers: specifiers_of(failed))
+      flash[:alert] = I18n.t('errors.lockers.bulk_not_updated', refusals: refusals_of(failed))
     end
+  end
+
+  # "12 and 15: Specifier has already been taken": the refused lockers grouped by the reasons they were refused for,
+  # one group per distinct set of validation messages, joined by semicolons.
+  def refusals_of(lockers)
+    lockers.group_by { |locker| locker.errors.full_messages.to_sentence }
+           .map { |reasons, refused| "#{specifiers_of(refused)}: #{reasons}" }
+           .join("; ")
   end
 
   # "12, 15 and #7": each locker's stored specifier (a refused edit has already assigned the new one
