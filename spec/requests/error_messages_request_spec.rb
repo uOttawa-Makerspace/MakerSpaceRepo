@@ -260,13 +260,19 @@ RSpec.describe "Error messages", type: :request,
       expect(flash[:alert]).to be_nil
     end
 
-    it "reports an unexpected error and shows the form again with the reference" do
-      allow_any_instance_of(Help).to receive(:save).and_raise(RuntimeError, "boom")
-      expect(Rails.error).to receive(:report).with(an_instance_of(RuntimeError), hash_including(handled: true))
+    it "reports a database error saving the request and shows the form again with the reference" do
+      allow_any_instance_of(Help).to receive(:save).and_raise(ActiveRecord::StatementInvalid, "boom")
+      expect(Rails.error).to receive(:report).with(an_instance_of(ActiveRecord::StatementInvalid), hash_including(handled: true))
       post help_path, params: form
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to match(/quote reference \h{8}\./)
       expect(flash[:alert]).not_to include("boom")
+    end
+
+    it "does not hide a bug in saving the request: the error page is shown and nothing is saved" do
+      allow_any_instance_of(Help).to receive(:save).and_raise(NoMethodError, "boom")
+      expect { post help_path, params: form }.not_to change(Help, :count)
+      expect(response).to have_http_status(:internal_server_error)
     end
   end
 

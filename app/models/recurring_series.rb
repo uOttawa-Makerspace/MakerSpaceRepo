@@ -26,6 +26,10 @@ class RecurringSeries
 
   class UnsupportedRule < ArgumentError; end
 
+  # What a stored rule that cannot be expanded raises: the repeat library's InvalidRRule (COUNT, INTERVAL, an unknown
+  # FREQ), ArgumentError for a date it cannot read, and UnsupportedRule (an ArgumentError). Anything else is a bug.
+  UNREADABLE_RULE = [RRule::InvalidRRule, ArgumentError].freeze
+
   Occurrence = Data.define(:starts_at, :ends_at, :all_day, :entry) do # entry: its ImportedCalendar::Entry, if imported
     # The occurrence as a calendar page draws it: `row` with its start, end and all-day flag (Toronto times with their
     # offset, which keeps the second 01:30 of a fall-back night apart; dates if all-day), an id (`key`, plus the start

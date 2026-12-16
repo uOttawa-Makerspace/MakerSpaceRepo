@@ -93,6 +93,33 @@ RSpec.describe "Signup captcha (Turnstile siteverify)",
     expect_no_account
   end
 
+  [["a non-JSON body", "<html>secret page text</html>"], ["a JSON array", "[]"], ["JSON null", "null"]].each do |what, body|
+    it "refuses the signup and reports the unreadable answer, without its text, when Cloudflare sends #{what}" do
+      stub_request(:post, siteverify).to_return(status: 200, body: body)
+      reports = []
+      allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] }
+
+      expect { sign_up }.not_to change(User, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq(captcha_error)
+      expect(reports.size).to eq(1)
+      expect(reports.first.first.message).to eq("the siteverify answer is not a JSON object")
+      expect(reports.first.last).to include(handled: true, context: { source: "turnstile_siteverify" })
+      expect_no_account
+    end
+  end
+
+  it "does not hide a bug in reading the answer: the request fails" do
+    stub_request(:post, siteverify).to_return(status: 200, body: { success: true }.to_json)
+    allow(JSON).to receive(:parse).and_call_original
+    allow(JSON).to receive(:parse).with({ success: true }.to_json).and_raise(NoMethodError, "undefined method 'x'")
+    allow(Rails.error).to receive(:report)
+
+    expect { sign_up }.not_to change(User, :count)
+    expect(response).to have_http_status(:internal_server_error)
+    expect_no_account
+  end
+
   it "refuses the signup when the JSON has no success key" do
     stub_request(:post, siteverify).to_return(status: 200, body: "{}")
 

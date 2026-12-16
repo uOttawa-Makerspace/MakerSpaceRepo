@@ -70,19 +70,30 @@ class Staff::MyCalendarController < StaffAreaController
   end
 
   def expand_recurring_event(event, start_date, end_date)
-    # Bounded: rules stored before validation existed (e.g. MINUTELY)
-    # must not pin a worker. Same caps as the /api/v1 shifts serializer.
-    found = RecurringSeries.for_record(event).occurrences_starting_in(
-      start_date..end_date, limit: Api::V1::ShiftEventSerializer::MAX_OCCURRENCES_PER_EVENT
-    )
+    found = occurrences_of(event, start_date, end_date)
+    return fallback_rows(event, start_date, end_date) unless found
+
     found.occurrences.map do |occurrence|
       # The occurrence's own start in the id keeps ids unique within the series.
       format_event(event, occurrence.starts_at, occurrence.ends_at).merge(id: "event-#{event.id}-#{occurrence.starts_at.to_i}")
     end
-  rescue => e
-    # Report it (event id only), then fall back: return the
-    # original event if within date range
+  end
+
+  # The series' occurrences starting in the range, or nil (reported, event id only) when its stored rule cannot be
+  # expanded.
+  def occurrences_of(event, start_date, end_date)
+    # Bounded: rules stored before validation existed (e.g. MINUTELY)
+    # must not pin a worker. Same caps as the /api/v1 shifts serializer.
+    RecurringSeries.for_record(event).occurrences_starting_in(
+      start_date..end_date, limit: Api::V1::ShiftEventSerializer::MAX_OCCURRENCES_PER_EVENT
+    )
+  rescue *RecurringSeries::UNREADABLE_RULE => e
     report_unexpected(e, event_id: event.id)
+    nil
+  end
+
+  # The event's own row, when it lies within the range (a series whose rule cannot be read is shown as one event).
+  def fallback_rows(event, start_date, end_date)
     within?(event, start_date, end_date) ? [format_event(event)] : []
   end
 

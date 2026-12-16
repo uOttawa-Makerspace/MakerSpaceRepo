@@ -818,12 +818,25 @@ RSpec.describe "Learning area", type: :request,
         expect(response.media_type).not_to eq("application/octet-stream")
       end
 
-      it "answers 500 with no-store when the first slice cannot be read" do
-        allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk).and_raise("storage down")
+      [IOError.new("storage down"), ActiveStorage::IntegrityError.new("storage down"), ScormAssetBody::ShortRead.new("short")].each do |error|
+        it "answers 500 with no-store, and reports it, when the first slice cannot be read (#{error.class})" do
+          allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk).and_raise(error)
+          allow(Rails.error).to receive(:report)
+          get scorm_asset_learning_area_path(site, path: "index.html")
+          expect(response).to have_http_status(:internal_server_error)
+          expect(response.headers["Cache-Control"]).to eq("no-store")
+          expect(response.headers).not_to have_key("Content-Disposition")
+          expect(Rails.error).to have_received(:report).with(error, hash_including(handled: true)).once
+        end
+      end
+
+      it "does not hide a bug in reading the first slice: the error is raised, not answered as a storage failure" do
+        allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk).and_raise(NoMethodError, "undefined method 'x'")
+        allow(Rails.error).to receive(:report)
         get scorm_asset_learning_area_path(site, path: "index.html")
         expect(response).to have_http_status(:internal_server_error)
-        expect(response.headers["Cache-Control"]).to eq("no-store")
-        expect(response.headers).not_to have_key("Content-Disposition")
+        expect(response.headers["Cache-Control"]).not_to eq("no-store")
+        expect(Rails.error).not_to have_received(:report).with(anything, hash_including(handled: true, context: { blob_id: anything }))
       end
 
       it "answers 304 without reading storage when the client already has the file" do

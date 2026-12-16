@@ -13,6 +13,15 @@ module StorageErrors
     error.class.ancestors.map(&:name).intersect?(names)
   end
 
+  AWS_ERROR_BASES = %w[Aws::Errors::ServiceError Seahorse::Client::NetworkingError].freeze
+
+  # True when +error+ is a failure of the storage service or of the network under it: an Active Storage error, a system
+  # call, IO, timeout, socket or TLS error, or an AWS service or networking error. Anything else is a bug.
+  def self.failure?(error)
+    [ActiveStorage::Error, SystemCallError, IOError, Timeout::Error, SocketError, OpenSSL::SSL::SSLError].any? { |k| error.is_a?(k) } ||
+      named?(error, AWS_ERROR_BASES)
+  end
+
   # True when +error+ says the stored file is not there, on any service.
   def self.missing_file?(error)
     error.is_a?(ActiveStorage::FileNotFoundError) || named?(error, MISSING_OBJECT_NAMES)

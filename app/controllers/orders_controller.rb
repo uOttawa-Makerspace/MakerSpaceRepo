@@ -59,6 +59,8 @@ class OrdersController < DevelopmentProgramsController
     kit_project_ids.each do |project_id|
       MsrMailer.send_kit_email(user, project_id).deliver_now
     rescue StandardError => e
+      # Broad on purpose: per-item isolation after a completed, paid order. One kit's failure of any kind must not stop
+      # the other kits' mails or turn a completed order into an error page; each failure is reported with its ids.
       Rails.logger.error("[orders#create] kit email NOT sent: user id=#{user.id} proficient_project id=#{project_id} #{e.class}")
       Rails.error.report(e, handled: true, severity: :error, context: { user_id: user.id, proficient_project_id: project_id })
     end

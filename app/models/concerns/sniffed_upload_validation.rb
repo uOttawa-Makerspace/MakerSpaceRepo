@@ -207,18 +207,9 @@ module SniffedUploadValidation
   # Class names are matched at rescue time (StorageErrors): aws-sdk-s3 is `require: false`, so the Aws
   # constants may not exist when this module loads.
   EMPTY_OBJECT_ERROR_NAMES = %w[Aws::S3::Errors::InvalidRange].freeze
-  AWS_ERROR_BASES = %w[Aws::Errors::ServiceError Seahorse::Client::NetworkingError].freeze
-
   # An empty or missing stored object is an expected case: unreadable, not reported.
   def empty_object_error?(error)
     StorageErrors.missing_file?(error) || StorageErrors.named?(error, EMPTY_OBJECT_ERROR_NAMES)
-  end
-
-  # Errors from the storage service or the network while reading the stored object.
-  # Anything else is a bug and is re-raised.
-  def storage_error?(error)
-    [ActiveStorage::Error, SystemCallError, IOError, Timeout::Error, SocketError, OpenSSL::SSL::SSLError].any? { |k| error.is_a?(k) } ||
-      StorageErrors.named?(error, AWS_ERROR_BASES)
   end
 
   # A missing or zero-byte object (S3 416 InvalidRange) is unreadable; a service/network
@@ -227,7 +218,7 @@ module SniffedUploadValidation
     blob.service.download_chunk(blob.key, 0...SNIFF_BYTES)
   rescue StandardError => e
     return nil if empty_object_error?(e)
-    raise unless storage_error?(e)
+    raise unless StorageErrors.failure?(e)
 
     Rails.error.report(e, handled: true, context: { blob_id: blob.id })
     nil
