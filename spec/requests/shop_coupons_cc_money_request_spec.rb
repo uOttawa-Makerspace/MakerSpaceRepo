@@ -441,7 +441,9 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)",
         get cc_moneys_path(locale: "fr")
         expect(response.body).to include("Que sont les Crédits du CGEC?", "Prêt à commencer à gagner?")
         expect(response.body).not_to include("What Are CEED Credits?")
-        get cc_moneys_path
+        expect(response.body).not_to match(/points/i)
+        get cc_moneys_path(locale: "en")
+        expect(response.body).to include("What Are CEED Credits?", "earning CCs can get you discounts at our")
         expect(response.body).not_to match(/points/i)
       end
 

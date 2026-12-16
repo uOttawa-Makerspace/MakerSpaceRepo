@@ -885,6 +885,16 @@ RSpec.describe "Content pages (part 2)",
       expect(QuickAccessLink.exists?(link.id)).to be(false)
     end
 
+    it "refuses an update to a path that is not a page, says why, and keeps the link" do
+      me = sign_in_as(:admin)
+      link = QuickAccessLink.create!(user: me, name: "Home", path: "/")
+      post quick_access_links_update_path(link), params: { name: "Bad", path: "/no/such/route/at/all/xyz" },
+                                                 headers: { "HTTP_REFERER" => "http://www.example.com/faq" }
+      expect(response).to redirect_to("http://www.example.com/faq")
+      expect(flash[:alert]).to eq("The quick access link was not updated. Path must be a valid path")
+      expect(link.reload).to have_attributes(name: "Home", path: "/")
+    end
+
     it "rejects invalid and duplicate paths with an alert redirect" do
       me = sign_in_as(:admin)
       post quick_access_links_create_path, params: { name: "Bad", path: "/no/such/route/at/all/xyz" }

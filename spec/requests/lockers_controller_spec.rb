@@ -279,11 +279,11 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       expect(Payments::ShopifyCatalog).to have_received(:product).with("gid://shopify/Product/123")
     end
 
-    it "POST create_multiple lists the skipped numbers in numeric order" do
+    it "POST create_multiple lists the skipped numbers in numeric order with the reason" do
       size = create(:locker_size)
       %w[2 10].each { |n| create(:locker, specifier: n) }
       post create_multiple_lockers_path, params: { range_start: "1", range_end: "11", locker_size_id: size.id }
-      expect(flash[:alert]).to eq("Some lockers were not created (the number may already exist): 2 and 10")
+      expect(flash[:alert]).to eq("Some lockers were not created. 2 and 10: Specifier has already been taken.")
     end
 
     it "PATCH bulk_edit updates or deletes the selected ids" do
@@ -315,7 +315,8 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       patch bulk_edit_lockers_path, params: { id: lockers.map(&:id), locker: { locker_size_id: "" } }
       expect(lockers.map { |l| l.reload.locker_size_id }).to all(eq(size.id))
       expect(Locker.count).to eq(2)
-      expect(flash[:alert]).to start_with("Some lockers were not updated")
+      expect(flash[:alert]).to start_with("Some lockers were not updated. ")
+      expect(flash[:alert]).to include("Locker size")
     end
 
     it "PATCH bulk_edit with no locker selected refuses and changes nothing" do
@@ -349,15 +350,22 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
         post create_multiple_lockers_path, params: { range_start: "400", range_end: "402", locker_size_id: size.id }
       end.to change(Locker, :count).by(2)
       expect(flash[:notice]).to be_nil
-      expect(flash[:alert]).to eq("Some lockers were not created (the number may already exist): 401")
+      expect(flash[:alert]).to eq("Some lockers were not created. 401: Specifier has already been taken.")
     end
 
-    it "PATCH bulk_edit names the lockers it could not update" do
+    it "PATCH bulk_edit names the lockers it could not update and why" do
       a = create(:locker, specifier: "501")
       b = create(:locker, specifier: "502")
       patch bulk_edit_lockers_path, params: { id: [a.id, b.id], locker: { specifier: "501" } }
       expect(flash[:notice]).to be_nil
-      expect(flash[:alert]).to eq("Some lockers were not updated: 502")
+      expect(flash[:alert]).to eq("Some lockers were not updated. 502: Specifier has already been taken.")
+    end
+
+    it "names the lockers it could not create and why in French" do
+      create(:locker, specifier: "401")
+      post create_multiple_lockers_path,
+           params: { range_start: "401", range_end: "402", locker_size_id: create(:locker_size).id, locale: "fr" }
+      expect(flash[:alert]).to eq("Certains casiers n'ont pas été créés. 401: Numéro du casier n'est pas disponible.")
     end
 
     it "says the range is wrong in French" do
