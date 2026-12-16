@@ -21,7 +21,7 @@ class TrainingSession < ApplicationRecord
   validates :space, presence: true
   validate :is_staff
   validate :locked_fields_unchanged, on: :session_edit
-  # The level is one of `levels` on every write (the staff edit form sends one too).
+  # The level is one of the training levels on every write (the staff edit form sends one too).
   validate :level_allowed
   # Rules for a session a trainer opens (web form and /api/v1); see `open_by`.
   validate :training_offered_in_space, on: :session_opening
@@ -202,14 +202,6 @@ class TrainingSession < ApplicationRecord
     CertifyResult.new(duplicates: duplicates, failed: failed, self_skipped: self_skipped)
   end
 
-  def levels
-    %w[Beginner Intermediate Advanced]
-  end
-
-  def self.return_levels
-    %w[General Beginner Intermediate Advanced]
-  end
-
   private
 
   def replace_roster(added, dropped, by)
@@ -221,9 +213,9 @@ class TrainingSession < ApplicationRecord
   end
 
   def level_allowed
-    return if level.blank? || levels.include?(level)
+    return if level.blank? || TrainingLevel::ALL.include?(level)
 
-    errors.add(:level, :not_allowed, levels: levels.join(", "))
+    errors.add(:level, :not_allowed, levels: TrainingLevel::ALL.join(", "))
   end
 
   def training_offered_in_space

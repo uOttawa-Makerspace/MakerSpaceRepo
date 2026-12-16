@@ -117,7 +117,7 @@ class QuestionsController < AdminAreaController
   end
 
   def set_levels
-    @levels = Question::LEVELS
+    @levels = TrainingLevel::ALL
   end
 
   def set_categories

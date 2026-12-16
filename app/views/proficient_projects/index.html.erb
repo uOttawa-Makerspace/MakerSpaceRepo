@@ -29,7 +29,7 @@
                       <% training.proficient_projects_by_level.each do |pp| %>
                         <% opacity = @bought_project_ids.include?(pp.id) ? '' : 'w3-opacity-max' %>
                         <% project_items = @order_items_by_project.fetch(pp.id, []) %>
-                        <div class="col-md-4 mb-5 mt-3 w3-hover-opacity <%= return_hover_and_text_colors(pp.level) %>" style="border-width:2px !important;">
+                        <div class="col-md-4 mb-5 mt-3 w3-hover-opacity" style="border-width:2px !important;">
                           <div class="<%= opacity %>">
                             <div class="py-3">
                               <div class="row">

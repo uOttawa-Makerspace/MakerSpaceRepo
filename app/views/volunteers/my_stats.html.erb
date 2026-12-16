@@ -191,14 +191,7 @@
                       clean_status     = raw_status.to_s.gsub(/color:\s*black/i, 'color: currentColor')
                       skills_list      = training.skill_list
 
-                      # Next level calculation
-                      next_level = case current_level
-                                   when nil then "Beginner"
-                                   when "Beginner" then "Intermediate"
-                                   when "Intermediate" then "Advanced"
-                                   when "Advanced" then nil
-                                   else "Beginner"
-                                   end
+                      next_level       = TrainingLevel.after(current_level)
 
                       # Next level requirements
                       next_projects_total = next_projects_done = next_projects_pct = 0

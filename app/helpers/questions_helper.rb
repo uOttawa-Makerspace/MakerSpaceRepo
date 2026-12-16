@@ -7,6 +7,6 @@ module QuestionsHelper
 
   # Level choices shown in the reader's language; the stored value stays the English level name.
   def question_level_options(levels)
-    levels.map { |level| [t(level, scope: "questions.levels"), level] }
+    levels.map { |level| [TrainingLevel.label(level), level] }
   end
 end

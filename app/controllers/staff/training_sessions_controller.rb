@@ -214,6 +214,6 @@ class Staff::TrainingSessionsController < StaffDashboardController
 
   def set_courses_and_levels
     @course_names = CourseName.pluck(:name)
-    @levels ||= TrainingSession.new.levels
+    @levels ||= TrainingLevel::ALL
   end
 end

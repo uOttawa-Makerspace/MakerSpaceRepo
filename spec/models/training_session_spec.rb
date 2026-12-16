@@ -157,20 +157,6 @@ RSpec.describe TrainingSession, type: :model do
       end
     end
 
-    context "#levels" do
-      it "should return list of levels" do
-        levels = %w[Beginner Intermediate Advanced]
-        expect(@training_session.levels).to eq(levels)
-      end
-    end
-
-    context "#return_levels" do
-      it "should return list of levels" do
-        levels = %w[General Beginner Intermediate Advanced]
-        expect(TrainingSession.return_levels).to eq(levels)
-      end
-    end
-
     context "#check_course" do
       it "should return course as nil" do
         training_session = build(:training_session, course: "no course")

@@ -59,10 +59,6 @@ en:
       volunteer_directory: "Volunteer Directory"
       volunteers: "Volunteers"
       volunteer_tasks: "Volunteer Tasks"
-    levels:
-      beginner: "Beginner"
-      intermediate: "Intermediate"
-      advanced: "Advanced"
     tasks:
       categories:
         events: "Events"
@@ -520,10 +516,6 @@ fr:
       volunteer_directory: "Répertoire des bénévoles"
       volunteers: "Bénévoles"
       volunteer_tasks: "Tâches de bénévolat"
-    levels:
-      beginner: "Débutant"
-      intermediate: "Intermédiaire"
-      advanced: "Avancé"
     tasks:
       categories:
         events: "Événements"

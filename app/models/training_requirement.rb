@@ -3,5 +3,5 @@ class TrainingRequirement < ApplicationRecord
   belongs_to :training, optional: true
 
   # The levels the project form offers; a requirement saved without a level keeps none.
-  validates :level, inclusion: { in: TrainingSession.return_levels }, allow_nil: true
+  validates :level, inclusion: { in: TrainingLevel::WITH_GENERAL }, allow_nil: true
 end

@@ -52,7 +52,7 @@
                 <% end %>
               </td>
 
-              <td><%= t(q.level, scope: 'questions.levels', default: q.level) %></td>
+              <td><%= TrainingLevel.label(q.level) %></td>
 
               <td class="word-break"><%= "#{q.description.split[0...5].join(' ')}..." %></td>
 

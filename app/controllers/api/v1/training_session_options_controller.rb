@@ -17,7 +17,7 @@ module Api
 
         render json: {
           trainings: space.trainings.pluck(:id, :name_en),
-          levels: TrainingSession.new.levels,
+          levels: TrainingLevel::ALL,
           course_names: CourseName.pluck(:name),
           instructors: User.where(role: %w[staff admin]).pluck(:id, :name),
           trainees: space.signed_in_users.pluck(:id, :name)

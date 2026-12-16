@@ -137,6 +137,21 @@ RSpec.describe "/api/v1/users", type: :request, mutant_expression: "Api::V1::Use
       expect(body["remaining_trainings"].map { |t| t["id"] }).not_to include(pp.training_id)
     end
 
+    it "lists the highest-level certification of a training held only through proficient projects" do
+      pp = create(:proficient_project)
+      certs = %w[Beginner Advanced Intermediate].index_with do |level|
+        cert = create(:certification, user: target, training_session: nil, level: level)
+        create(:proficient_project_session, certification: cert, user: target, proficient_project: pp, level: "Beginner")
+        cert
+      end
+      api_get "/api/v1/users/#{target.username}", as: staff
+      expect(body["certifications"]).to eq([{
+        "id" => certs["Advanced"].id,
+        "updated_at" => certs["Advanced"].reload.updated_at.utc.iso8601,
+        "training" => { "id" => pp.training_id, "name_en" => pp.training.name_en }
+      }])
+    end
+
     it "loads several certifications without N+1 queries (Bullet is on)" do
       create(:certification, :"3d_printing", user: target)
       create(:certification, :basic_training, user: target)

@@ -40,10 +40,6 @@ en:
       deleted: "Exam Deleted"
       not_your_exam: "Do not try this"
   questions:
-    levels:
-      Beginner: "Beginner"
-      Intermediate: "Intermediate"
-      Advanced: "Advanced"
     index:
       title: "Questions for"
       new: "New Question"
@@ -133,10 +129,6 @@ fr:
       deleted: "Examen supprimé"
       not_your_exam: "Action non permise"
   questions:
-    levels:
-      Beginner: "Débutant"
-      Intermediate: "Intermédiaire"
-      Advanced: "Avancé"
     index:
       title: "Questions pour"
       new: "Nouvelle question"
