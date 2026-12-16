@@ -59,6 +59,15 @@ RSpec.describe "GET /admin/design_day/data", type: :request, mutant_expression: 
       )
     end
 
+    it "answers the floorplans in upload order even when the database reads their rows in another order" do
+      attach_floorplan("level1.png", floorplan_title: "Level 1")
+      attach_floorplan("atrium.png", floorplan_title: "Atrium")
+      store_rows_newest_first(:active_storage_attachments)
+      get "/admin/design_day/data"
+      expect(response.parsed_body["floorplan_titles"]).to eq(["Level 1", "Atrium"])
+      expect(response.parsed_body["floorplan_urls"]).to match([%r{/level1\.png\z}, %r{/atrium\.png\z}])
+    end
+
     it "reads the same number of rows whatever the number of floorplans" do
       attach_floorplan("level1.png")
       one = count_queries { get "/admin/design_day/data" }

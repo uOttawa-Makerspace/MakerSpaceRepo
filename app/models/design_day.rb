@@ -5,6 +5,14 @@ class DesignDay < ApplicationRecord
     attachable.variant :preview, ImageVariants.webp(1600, 1600)
   end
 
+  # Floorplans are listed in upload order everywhere: the admin form, the legacy data endpoint and /api/v1, whose
+  # titles, days and URLs are parallel lists. has_many_attached gives its attachments no order, so the two
+  # associations it defines are declared again with its options plus an order; preloading them orders too. The
+  # blobs come second because a :through association must follow the one it goes through.
+  has_many :floorplans_attachments, -> { where(name: "floorplans").order(:id) },
+           as: :record, class_name: "ActiveStorage::Attachment", inverse_of: :record, dependent: :destroy
+  has_many :floorplans_blobs, through: :floorplans_attachments, class_name: "ActiveStorage::Blob", source: :blob
+
   accepts_nested_attributes_for :design_day_schedules,
                                 allow_destroy: true,
                                 reject_if: :all_blank

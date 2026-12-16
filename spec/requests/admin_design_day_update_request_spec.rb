@@ -22,6 +22,27 @@ RSpec.describe "PATCH /admin/design_day", type: :request, mutant_expression: "Ad
     expect(floorplan.blob.variant_records.sole.image).to be_attached
   end
 
+  it "lists the floorplans in upload order, and saving keeps each title with its file and adds new uploads last" do
+    design_day = DesignDay.instance
+    %w[level1 atrium].each do |name|
+      design_day.floorplans.attach(io: File.open(Rails.root.join("spec/support/assets/test.png")),
+                                   filename: "#{name}.png", content_type: "image/png")
+    end
+    store_rows_newest_first(:active_storage_attachments)
+    sign_in_as(:admin)
+
+    get "/admin/design_day"
+    signed_ids = Nokogiri::HTML(response.body).css("input[type=hidden][name='design_day[floorplans][]']").map { it["value"] }
+    expect(signed_ids.map { ActiveStorage::Blob.find_signed!(it).filename.to_s }).to eq(%w[level1.png atrium.png])
+
+    patch "/admin/design_day", params: { design_day: {
+      day: "2026-03-14", sheet_key: "KEY123", floorplans: [*signed_ids, upload],
+      floorplan_title: ["Level 1", "Atrium", "Annex"], floorplan_day: %w[1 2 1]
+    } }
+    expect(DesignDay.current.floorplans.map { [it.filename.to_s, it.metadata["floorplan_title"]] })
+      .to eq([["level1.png", "Level 1"], ["atrium.png", "Atrium"], ["test.png", "Annex"]])
+  end
+
   it "makes no preview, and saves nothing, when a regular user submits the form" do
     DesignDay.instance
     sign_in_as(:regular)

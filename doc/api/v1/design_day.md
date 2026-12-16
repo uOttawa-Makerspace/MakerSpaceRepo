@@ -27,6 +27,8 @@ Public configuration for the Design Day app. Replaces `GET /admin/design_day/dat
 
 - `floorplan_preview_urls[i]` is a downsized copy of `floorplan_urls[i]` (WebP, at most 1600 pixels on its longer side) for tiles and thumbnails; the lightbox keeps `floorplan_urls`. Unlike `floorplan_urls` (storage links valid a few minutes), preview URLs do not expire and are served with a public cache header, so browsers and the CDN can keep them. A floorplan that is not a PNG, JPEG, GIF or WebP is its own preview (a proxy URL to the file). The previews are made when an admin saves the Design Day form; a preview not made yet is made on its first request. Added additively.
 
+- The four floorplan lists are parallel (index `i` is the same floorplan in each) and in upload order, oldest first, here and in the legacy endpoint.
+
 - Exactly these keys. Not sent (the app never read them): `id`, `is_live`, timestamps.
 - `schedules` was removed: the student and judge schedules now live in the Google Sheet (`sheet_key`) and the Design Day app reads them from there. This is a deliberate exception to the additive-only rule; the Design Day app, the only client, stopped reading `schedules` before the field was dropped. The legacy endpoint still sends `design_day_schedules`.
 - Differences from the legacy payload: no schedules, and `floorplan_urls` / `floorplan_titles` are always arrays (legacy: `null` when no floorplan). `floorplan_titles[i]` may be `null`.
