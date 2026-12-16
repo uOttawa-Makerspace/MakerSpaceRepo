@@ -726,4 +726,33 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
       end
     end
   end
+
+  describe "instructor and trainer selects", mutant_expression: "Staff::TrainingSessionsController#new" do
+    let!(:zed_admin) { create(:user, :admin, name: "Zed Admin") }
+    let!(:amy_staff) { create(:user, :staff, name: "Amy Staff") }
+    let!(:regular) { create(:user, :regular_user, name: "Reg Ular") }
+    let!(:gone) { create(:user, :staff, name: "Gone Staff", deleted: true) }
+
+    def option_names(select_name)
+      Nokogiri::HTML(response.body).css("select[name='#{select_name}'] option").map(&:text).reject(&:blank?)
+    end
+
+    it "offers staff and admins by name on the new form, never regular users or deleted staff" do
+      log_in!(zed_admin)
+      get new_staff_training_session_path
+      names = option_names("user_id")
+      expect(names).to include("Amy Staff", "Zed Admin")
+      expect(names).not_to include("Reg Ular", "Gone Staff")
+      expect(names.index("Amy Staff")).to be < names.index("Zed Admin")
+    end
+
+    it "offers the same trainers on the session page for an admin" do
+      log_in!(zed_admin)
+      get staff_training_session_path(record)
+      names = option_names("changed_params[user_id]")
+      expect(names).to include("Amy Staff", "Zed Admin", trainer.name)
+      expect(names).not_to include("Reg Ular", "Gone Staff")
+      expect(names.index("Amy Staff")).to be < names.index("Zed Admin")
+    end
+  end
 end
