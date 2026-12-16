@@ -61,6 +61,16 @@ RSpec.describe "Signup captcha (Turnstile siteverify)",
     expect_no_account
   end
 
+  it "shows the captcha alert on the rendered form only, not on the next page" do
+    stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
+
+    sign_up
+    expect(response.body).to include(captcha_error)
+
+    get root_path
+    expect(response.body).not_to include(captcha_error)
+  end
+
   it "answers a JSON signup with a captcha failure and creates nothing" do
     stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
 
