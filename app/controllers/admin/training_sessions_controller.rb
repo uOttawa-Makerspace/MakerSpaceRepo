@@ -21,7 +21,8 @@ class Admin::TrainingSessionsController < AdminAreaController
 
     @sessions = @sessions.filtered_by(params)
 
-    @trainers = User.joins(:training_sessions).distinct.order(:name)
+    # Trainers with deleted accounts stay in the filter, so their old sessions can still be found.
+    @trainers = User.including_deleted.joins(:training_sessions).distinct.order(:name)
 
     @course_names = CourseName.all.order(:name)
 
