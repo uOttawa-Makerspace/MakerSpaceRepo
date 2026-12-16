@@ -7,7 +7,8 @@ require "rails_helper"
 # when the key certification belongs to the current user: for anyone else
 # (admins included) they silently do nothing.
 
-RSpec.describe "Key certifications", type: :request, mutant_expression: "KeyCertificationsController*" do
+RSpec.describe "Key certifications", type: :request,
+  mutant_expression: ["KeyCertificationsController*", "KeyAreaAccess#ensure_can_request_keys"] do
   let(:owner) { create(:user, :staff) }
   let!(:key_cert) { create(:key_certification, user_id: owner.id) }
   let(:pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }

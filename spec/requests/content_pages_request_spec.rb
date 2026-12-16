@@ -575,10 +575,11 @@ RSpec.describe "Content pages (part 2)",
       deliveries.clear
       expect {
         perform_enqueued_jobs { post help_path, params: params }
-      }.to change(Help, :count).by(1)
+      }.to change(Help, :count).by(1).and not_change(User, :count)
       expect(response).to redirect_to(help_path)
       expect(flash[:notice]).to eq("Your issue has been submitted.")
       expect(Help.last.gh_issue_number.to_s).to eq("111")
+      expect(Help.last.user).to be_nil
       expect(deliveries.size).to eq(1)
       mail = deliveries.last
       expect(mail.to).to eq(["uottawa.makerepo@gmail.com"])
@@ -799,6 +800,78 @@ RSpec.describe "Content pages (part 2)",
       expect(Help.last).to have_attributes(user: user, name: "Pat Visitor", email: "typed@example.test", share_email: true,
                                            subject: "Booking does not work", source: "help_page", gh_issue_number: nil)
       expect(HelpFilingJob).to have_been_enqueued.with(Help.last.id)
+    end
+
+    describe "what a refused submission shows" do
+      def expect_form_shown_with_typed_subject
+        expect(response).to have_http_status(422)
+        subject_field = Nokogiri::HTML(response.body).at_css("form[action='#{help_path}'] input[name='help[subject]']")
+        expect(subject_field["value"]).to eq(params[:help][:subject])
+      end
+
+      def expect_alert_not_kept_for_next_page
+        get help_path
+        expect(flash[:alert]).to be_nil
+      end
+
+      it "shows the form with what was typed after a failed captcha, once" do
+        allow(TurnstileHelper).to receive(:verification_enabled?).and_return(true)
+        stub_request(:post, TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT)
+          .to_return(status: 200, body: { success: false }.to_json)
+        expect { post help_path, params: params }.not_to change(Help, :count)
+        expect(flash[:alert]).to eq("Captcha check failed, please try again.")
+        expect_form_shown_with_typed_subject
+        expect_alert_not_kept_for_next_page
+      end
+
+      it "shows the form with what was typed and the reason after invalid input, once" do
+        invalid = { help: params[:help].merge(email: "not-an-email") }
+        expect { post help_path, params: invalid }.not_to change(Help, :count)
+        expect(flash[:alert]).to start_with("Your issue was not submitted. ")
+        expect_form_shown_with_typed_subject
+        expect_alert_not_kept_for_next_page
+      end
+
+      it "reports a database failure and shows the form with what was typed and a reference, once" do
+        allow_any_instance_of(Help).to receive(:submit).and_raise(ActiveRecord::StatementInvalid, "insert failed")
+        expect(Rails.error).to receive(:report).with(
+          an_instance_of(ActiveRecord::StatementInvalid),
+          hash_including(handled: true, context: hash_including(source: "help#create"))
+        )
+        expect { post help_path, params: params }.not_to change(Help, :count)
+        expect(flash[:alert]).to match(/\b[0-9a-f]{8}\b/)
+        expect_form_shown_with_typed_subject
+        expect_alert_not_kept_for_next_page
+      end
+    end
+
+    describe "with captcha verification off", mutant_expression: "TurnstileHelper*" do
+      it "accepts a submission without a captcha answer and does not ask Cloudflare" do
+        expect(TurnstileHelper.verification_enabled?).to be(false)
+        expect { post help_path, params: params }.to change(Help, :count).by(1)
+        expect(response).to redirect_to(help_path)
+        expect(a_request(:post, TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT)).not_to have_been_made
+      end
+    end
+
+    describe "the share-my-email box" do
+      def share_email_saved(extra)
+        expect { post help_path, params: params.merge(extra) }.to change(Help, :count).by(1)
+        Help.last.share_email
+      end
+
+      it "counts a ticked box as yes" do
+        expect(share_email_saved(share_email: "1")).to be(true)
+      end
+
+      it "counts a box that is posted as 0 or false as no" do
+        expect(share_email_saved(share_email: "0")).to be(false)
+        expect(share_email_saved(share_email: "false")).to be(false)
+      end
+
+      it "counts a box that is not posted as no" do
+        expect(share_email_saved({})).to be_falsey
+      end
     end
 
     it "re-renders a refused form that posts again, and the retry succeeds" do

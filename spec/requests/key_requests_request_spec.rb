@@ -26,7 +26,7 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
     create(:user, :regular_user).tap { |u| Program.create!(user: u, program_type: Program::TEAMS) }
   end
 
-  describe "auth matrix" do
+  describe "auth matrix", mutant_expression: ["KeyRequestsController*", "KeyAreaAccess#ensure_can_request_keys"] do
     paths = {
       index: -> { get key_requests_path },
       new: -> { get new_key_request_path },
@@ -80,6 +80,17 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       sign_in_as(:admin)
       get new_key_request_path
       expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "finding the request", mutant_expression: "KeyRequestsController*" do
+    let!(:staff) { sign_in_as(:staff) }
+    let!(:key_request) { create(:key_request, :status_in_progress, user: staff, supervisor: supervisor, space: space) }
+
+    it "uses the request in the path when the query string carries an empty id as well" do
+      get key_request_steps_path(key_request_id: key_request.id, step: 1, id: "")
+      expect(response).to have_http_status(:ok)
+      expect(flash[:alert]).to be_nil
     end
   end
 

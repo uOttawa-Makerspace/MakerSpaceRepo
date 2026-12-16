@@ -99,6 +99,31 @@ RSpec.describe "Kiosks", type: :request, mutant_expression: "KioskController*" d
     end
   end
 
+  # Every staff member and admin may work in every space today (User#can_work_in?), so a refusal is reached
+  # only when that rule narrows. These pin what the kiosk does then: send the user back to the space list with
+  # the message, and change nothing.
+  describe "a space the user may not work in", mutant_expression: "KioskController#refuse_space" do
+    let(:refusal) { I18n.t("errors.staff.space_not_assigned") }
+
+    before do
+      sign_in_assigned(:staff)
+      allow_any_instance_of(User).to receive(:can_work_in?).and_return(false)
+    end
+
+    it "sends the user from the kiosk page back to the space list with the message" do
+      get kiosk_path(space.id)
+      expect(response).to redirect_to(kiosk_index_path)
+      expect(flash[:alert]).to eq(refusal)
+    end
+
+    it "signs nobody in or out and sends the user back to the space list with the message" do
+      expect { post kiosk_sign_email_path(space.id), params: { visitor: visitor.username, entering: "true" } }
+        .not_to change(LabSession, :count)
+      expect(response).to redirect_to(kiosk_index_path)
+      expect(flash[:alert]).to eq(refusal)
+    end
+  end
+
   describe "GET /kiosk/:id", mutant_expression: "KioskController#show" do
     it "redirects to the kiosk index for an unknown space" do
       sign_in_assigned(:staff)

@@ -32,7 +32,7 @@ class HelpController < SessionsController
                          source: Help::HELP_PAGE)
 
     unless verify_turnstile
-      flash[:alert] = 'Captcha check failed, please try again.'
+      flash.now[:alert] = 'Captcha check failed, please try again.'
       render :show, status: :unprocessable_entity and return
     end
 

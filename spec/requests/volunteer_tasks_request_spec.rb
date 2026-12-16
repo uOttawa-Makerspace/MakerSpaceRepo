@@ -24,7 +24,11 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
   end
 
   describe "index and show gate",
-    mutant_expression: ["VolunteerTasksController#index", "VolunteerTasksController#show"] do
+    mutant_expression: [
+      "VolunteerTasksController#index",
+      "VolunteerTasksController#show",
+      "VolunteerAreaAccess#deny_volunteer_area",
+    ] do
     it "guest: index and show redirect to login" do
       get volunteer_tasks_path
       expect(response).to redirect_to(login_path(back_to: "/volunteer_tasks"))
