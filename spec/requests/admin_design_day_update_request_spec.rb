@@ -43,6 +43,16 @@ RSpec.describe "PATCH /admin/design_day", type: :request, mutant_expression: "Ad
       .to eq([["level1.png", "Level 1"], ["atrium.png", "Atrium"], ["test.png", "Annex"]])
   end
 
+  it "shows the failed-save alert on the rendered form only, not on the next page" do
+    sign_in_as(:admin)
+    patch "/admin/design_day", params: { design_day: { day: "" } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).to include("Failed to update configuration")
+    get admin_trainings_path
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include("Failed to update configuration")
+  end
+
   it "makes no preview, and saves nothing, when a regular user submits the form" do
     DesignDay.instance
     sign_in_as(:regular)
