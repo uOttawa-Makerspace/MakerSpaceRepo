@@ -24,6 +24,7 @@ RSpec.describe "Repository attachments on update", type: :request do
 
   def update_repo(attributes)
     patch repository_path(owner.username, repo.slug), params: { repository: attributes }
+    expect(response).to have_http_status(:found)
   end
 
   def shown_photo_names

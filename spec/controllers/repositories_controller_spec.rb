@@ -285,8 +285,7 @@ RSpec.describe RepositoriesController, type: :controller do
         end
       end
 
-      # The update destroys the only project file, so the attachment preload is never read (Bullet: unused eager loading).
-      it "should update the repository with photos and files", skip_bullet: true do
+      it "should update the repository with photos and files" do
         # This has two images now
         repo = create(:repository, :with_repo_files, users: [@user])
         repo.photos.reload

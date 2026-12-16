@@ -395,10 +395,23 @@ class RepositoriesController < SessionsController
                 status: :found
   end
 
-  # Validating the project files and photos reads each one's attachment; load them together.
+  # Validating the project files and photos reads each kept one's attachment; load them together. Records the
+  # request is removing are not validated, so their attachments are left alone.
   def preload_attachments
-    associations = [{ repo_files: :file_attachment }, { photos: :image_attachment }]
-    ActiveRecord::Associations::Preloader.new(records: [@repository], associations: associations).call
+    preload_kept(:repo_files, :file_attachment)
+    preload_kept(:photos, :image_attachment)
+  end
+
+  def preload_kept(association, attachment)
+    removed = removed_ids(repository_params["#{association}_attributes"])
+    kept = @repository.public_send(association).reject { |record| removed.include?(record.id) }
+    ActiveRecord::Associations::Preloader.new(records: kept, associations: attachment).call
+  end
+
+  def removed_ids(attributes)
+    return [] if attributes.blank?
+
+    attributes.values.select { |attrs| ActiveModel::Type::Boolean.new.cast(attrs[:_destroy]) }.map { |attrs| attrs[:id].to_i }
   end
 
   def set_repository
