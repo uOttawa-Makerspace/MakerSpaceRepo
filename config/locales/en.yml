@@ -488,6 +488,7 @@ en:
       assign_staff_not_staff: "Only a staff member or an admin can be assigned to a job order."
       staff_assigned: "%{name} has been assigned to this job order."
       no_staff_assigned: "No staff has been assigned to this job order."
+      staff_files_refused: "These staff files were not attached: %{files}. %{reasons}"
       deleted: "Job order deleted successfully."
       job_order_submitted_for_approval: "Your job order has been submitted for staff approval!"
       job_order_updated: "Your job order has been updated!"
