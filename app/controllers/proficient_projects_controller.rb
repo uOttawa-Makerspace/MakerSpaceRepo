@@ -170,7 +170,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def approve_project
     order_item = OrderItem.find_by(id: params[:oi_id])
     if order_item.nil?
-      flash[:error] = I18n.t("errors.shop.projects.submission_not_found")
+      flash[:alert] = I18n.t("errors.shop.projects.submission_not_found")
     else
       award(order_item)
     end
@@ -180,7 +180,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def revoke_project
     order_item = OrderItem.find_by(id: params[:oi_id])
     if order_item.nil?
-      flash[:error] = I18n.t("errors.shop.projects.submission_not_found")
+      flash[:alert] = I18n.t("errors.shop.projects.submission_not_found")
     else
       revoke(order_item)
     end
@@ -258,11 +258,11 @@ class ProficientProjectsController < DevelopmentProgramsController
       MsrMailer.send_results_pp(order_item, order_item.order.user, "Passed").deliver_now
       flash[:notice] = "The project has been approved!"
     when :not_waiting
-      flash[:error] = I18n.t("errors.shop.projects.not_waiting")
+      flash[:alert] = I18n.t("errors.shop.projects.not_waiting")
     when :cancelled
-      flash[:error] = I18n.t("errors.shop.projects.order_cancelled")
+      flash[:alert] = I18n.t("errors.shop.projects.order_cancelled")
     else
-      flash[:error] = validation_message(result.record, "errors.shop.projects.approve_invalid")
+      flash[:alert] = validation_message(result.record, "errors.shop.projects.approve_invalid")
     end
   end
 
@@ -283,11 +283,11 @@ class ProficientProjectsController < DevelopmentProgramsController
       MsrMailer.send_results_pp(order_item, order_item.order.user, "Failed").deliver_now
       flash[:alert_yellow] = "The project has been revoked."
     when :not_waiting
-      flash[:error] = I18n.t("errors.shop.projects.not_waiting")
+      flash[:alert] = I18n.t("errors.shop.projects.not_waiting")
     when :cancelled
-      flash[:error] = I18n.t("errors.shop.projects.order_cancelled")
+      flash[:alert] = I18n.t("errors.shop.projects.order_cancelled")
     else
-      flash[:error] = validation_message(result.record, "errors.shop.projects.revoke_invalid")
+      flash[:alert] = validation_message(result.record, "errors.shop.projects.revoke_invalid")
     end
   end
 

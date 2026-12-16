@@ -697,13 +697,13 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
     it "an unknown order item flashes an error and redirects to the staff queue (admin)" do
       content_sign_in_as(:admin)
       post approve_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" } }
-      expect(flash[:error]).to eq("That project submission was not found. It may have been removed.")
+      expect(flash[:alert]).to eq("That project submission was not found. It may have been removed.")
     end
 
     it "says the submission was not found in French" do
       content_sign_in_as(:admin)
       post approve_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" }, locale: "fr" }
-      expect(flash[:error]).to eq("Cette soumission de projet est introuvable. Elle a peut-être été supprimée.")
+      expect(flash[:alert]).to eq("Cette soumission de projet est introuvable. Elle a peut-être été supprimée.")
     end
 
     it "a missing or stale oi_id redirects staff to the queue with the error flash instead of 500ing" do
@@ -712,7 +712,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(response).to redirect_to(requests_proficient_projects_path)
       post approve_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" } }
       expect(response).to redirect_to(requests_proficient_projects_path)
-      expect(flash[:error]).to eq("That project submission was not found. It may have been removed.")
+      expect(flash[:alert]).to eq("That project submission was not found. It may have been removed.")
     end
 
     it "approving the same item twice creates one session and one certification" do
@@ -722,7 +722,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       # approval is guarded on 'Waiting for approval', so a replay is refused
       expect(ProficientProjectSession.where(proficient_project_id: project.id).count).to eq(1)
       expect(Certification.where(user_id: buyer.id).count).to eq(1)
-      expect(flash[:error]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+      expect(flash[:alert]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
       expect(ActionMailer::Base.deliveries.size).to eq(1)
     end
 
@@ -744,7 +744,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
           post approve_project_proficient_projects_path, params: { oi_id: item.id, order_item: { admin_comments: "x" } }
         end.to change(ProficientProjectSession, :count).by(0).and change(Certification, :count).by(0)
         expect(item.reload.status).to eq(status)
-        expect(flash[:error]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+        expect(flash[:alert]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -757,7 +757,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         post approve_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
       end.to change(Certification, :count).by(0)
       expect(oi.reload.status).to eq("Waiting for approval")
-      expect(flash[:error]).to eq("The approval could not be saved, so no badge was awarded:")
+      expect(flash[:alert]).to eq("The approval could not be saved, so no badge was awarded:")
       expect(flash[:notice]).to be_nil
       expect(ActionMailer::Base.deliveries).to be_empty
     end
@@ -832,7 +832,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         post revoke_project_proficient_projects_path, params: { oi_id: item.id, order_item: { admin_comments: "again" } }
         expect(item.reload.status).to eq(status)
         expect(item.admin_comments).to be_blank
-        expect(flash[:error]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+        expect(flash[:alert]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -843,7 +843,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       file = Rack::Test::UploadedFile.new(StringIO.new("PK"), "application/zip", original_filename: "work.zip")
       post revoke_project_proficient_projects_path,
            params: { oi_id: oi.id, order_item: { admin_comments: "x", files: [file] } }
-      expect(flash[:error])
+      expect(flash[:alert])
         .to start_with("The submission could not be revoked: Files file should be one of application/pdf")
       expect(oi.reload.status).to eq("Waiting for approval")
       expect(oi.admin_comments).to be_blank
@@ -862,7 +862,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
     it "flashes an error for an unknown item" do
       content_sign_in_as(:admin)
       post revoke_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" } }
-      expect(flash[:error]).to eq("That project submission was not found. It may have been removed.")
+      expect(flash[:alert]).to eq("That project submission was not found. It may have been removed.")
     end
   end
 

@@ -60,7 +60,7 @@ RSpec.describe "Revoking a project badge", type: :request, mutant_expression: "O
       expect(cert.demotion_reason).to be_nil
       expect(cert.demotion_staff).to be_nil
       expect { approve(item) }.not_to change { [certifications.count, ProficientProjectSession.count] }
-      expect(flash[:error]).to include("no longer waiting")
+      expect(flash[:alert]).to include("no longer waiting")
     end
 
     it "does not reactivate a certification an admin demoted by hand; approving grants a new one" do
