@@ -36,6 +36,27 @@ RSpec.describe FlashWrite do
   describe "#write_flash in the admin area" do
     let(:host) { host_of(AdminAreaController) }
 
+    before { allow(Rails.error).to receive(:report).and_call_original }
+
+    it "reports a database refusal before flashing it" do
+      host.send(:write_flash, record, "errors.admin.time_periods.not_deleted", "Gone", destroy: true) do
+        raise ActiveRecord::InvalidForeignKey, "fk refused"
+      end
+      expect(Rails.error).to have_received(:report).with(
+        an_instance_of(ActiveRecord::InvalidForeignKey),
+        hash_including(handled: true, context: hash_including(source: "write_flash",
+                                                              key: "errors.admin.time_periods.not_deleted"))
+      )
+      expect(flash_of(host)["alert"]).not_to include("fk refused")
+    end
+
+    it "does not report a write refused by validation" do
+      host.send(:write_flash, record, "errors.admin.time_periods.not_updated", "Saved") do
+        raise ActiveRecord::RecordInvalid, other_record
+      end
+      expect(Rails.error).not_to have_received(:report)
+    end
+
     it "flashes the notice when the write succeeds" do
       host.send(:write_flash, record, "errors.admin.time_periods.not_updated", "Saved") { true }
       expect(flash_of(host)).to eq("notice" => "Saved")
@@ -64,7 +85,8 @@ RSpec.describe FlashWrite do
     it "says a referenced record is missing when the database refuses a save" do
       host.send(:write_flash, record, "errors.admin.time_periods.not_updated", "Saved") { raise ActiveRecord::InvalidForeignKey }
       expect(flash_of(host)).to eq(
-        "alert" => "The time period was not updated. A record it refers to no longer exists. Reload the page and try again."
+        "alert" => "The time period was not updated. " \
+                   "A record it refers to no longer exists. Reload the page and try again."
       )
     end
   end

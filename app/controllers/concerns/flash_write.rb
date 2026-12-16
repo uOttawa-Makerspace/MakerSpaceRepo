@@ -6,11 +6,9 @@ module FlashWrite
 
   private
 
-  # Runs the write in the block and flashes `notice` when it succeeded. When it did not, flashes the
-  # sentence at the i18n `key` followed by the record's validation messages (a write that raises
-  # RecordInvalid, like the copy-on-edit of job services, options and groups, names the record that failed).
-  # A database refusal because a row it points at is gone says so; for a delete (`destroy: true`) it is
-  # because other records still point at the row.
+  # Flashes `notice` when the block returns true, otherwise the sentence at `key` and the validation messages.
+  # RecordInvalid names the failing record (a validation outcome, not reported). InvalidForeignKey is reported,
+  # then flashed as "still in use" for a delete (`destroy: true`) or "record missing" for a save.
   def write_flash(record, key, notice, destroy: false)
     if yield
       flash[:notice] = notice
@@ -19,7 +17,12 @@ module FlashWrite
     end
   rescue ActiveRecord::RecordInvalid => e
     flash[:alert] = validation_message(e.record, key)
-  rescue ActiveRecord::InvalidForeignKey
+  rescue ActiveRecord::InvalidForeignKey => e
+    flash_foreign_key_refusal(e, key, destroy:)
+  end
+
+  def flash_foreign_key_refusal(error, key, destroy:)
+    report_unexpected(error, source: "write_flash", key: key)
     reason = destroy ? "still_in_use" : "record_missing"
     flash[:alert] = [I18n.t(key), I18n.t("errors.admin.#{reason}")].join(" ")
   end
