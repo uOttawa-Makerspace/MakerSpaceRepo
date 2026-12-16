@@ -297,6 +297,7 @@ RSpec.describe "Questions (admin question bank)", type: :request, mutant_express
       expect(response.body).to include("Answer added. Please update its content!")
 
       get questions_path
+      expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("Answer added. Please update its content!")
     end
 

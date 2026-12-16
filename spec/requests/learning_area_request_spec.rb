@@ -424,6 +424,7 @@ RSpec.describe "Learning area", type: :request,
       expect(response.body).to include("The learning module was not updated.")
 
       get learning_area_index_path
+      expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("The learning module was not updated.")
     end
 

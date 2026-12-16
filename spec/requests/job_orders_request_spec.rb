@@ -1782,6 +1782,7 @@ RSpec.describe "GET /job_orders/new design help card", type: :request, mutant_ex
     expect(response.body).to include(I18n.t("errors.job_orders.create_failed"))
 
     get new_job_orders_path
+    expect(response).to have_http_status(:ok)
     expect(response.body).not_to include(I18n.t("errors.job_orders.create_failed"))
   end
 

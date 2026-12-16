@@ -1376,6 +1376,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       expect(response.body).to include(I18n.t("errors.lockers.renewal_failed"))
 
       get locker_rental_path(rental)
+      expect(response).to have_http_status(:ok)
       expect(response.body).not_to include(I18n.t("errors.lockers.renewal_failed"))
     end
 
@@ -1388,6 +1389,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       expect(response.body).to include(I18n.t("errors.lockers.cancel_active"))
 
       get locker_rental_path(rental)
+      expect(response).to have_http_status(:ok)
       expect(response.body).not_to include(I18n.t("errors.lockers.cancel_active"))
     end
 

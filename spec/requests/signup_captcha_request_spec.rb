@@ -68,6 +68,7 @@ RSpec.describe "Signup captcha (Turnstile siteverify)",
     expect(response.body).to include(captcha_error)
 
     get root_path
+    expect(response).to have_http_status(:ok)
     expect(response.body).not_to include(captcha_error)
   end
 

@@ -177,11 +177,13 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         post proficient_projects_path, params: project_params(title: "")
         expect(response.body).to include("The project could not be created:")
         get proficient_projects_path
+        expect(response).to have_http_status(:ok)
         expect(response.body).not_to include("The project could not be created:")
 
         patch proficient_project_path(project), params: project_params(title: "")
         expect(response.body).to include("The changes could not be saved:")
         get proficient_projects_path
+        expect(response).to have_http_status(:ok)
         expect(response.body).not_to include("The changes could not be saved:")
       end
 
