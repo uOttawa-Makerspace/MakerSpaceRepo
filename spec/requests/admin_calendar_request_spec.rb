@@ -396,6 +396,42 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(JSON.parse(page.at_css("select#staff_select")["data-staff"]).size).to eq(3)
       expect(page.css("input[name=space_id]").map { it["value"] }.uniq).to eq([space.id.to_s])
     end
+
+    it "shows their own space's staff when the admin's chosen space is one they are not staffed in" do
+      unstaffed = create(:space)
+      admin.update!(space_id: unstaffed.id)
+      foreign = create(:user, :staff, name: "Unstaffed Space Staff")
+      StaffSpace.create!(user: foreign, space: unstaffed, color: "#555555")
+      get admin_calendar_index_path
+      mine_ids = [admin.id, @mine.id, @beta.id]
+      expect(page.css("input.staff_color_select").map { it["data-user"].to_i }).to match_array(mine_ids)
+      dialog_staff = JSON.parse(page.at_css("select#staff_select")["data-staff"])
+      expect(dialog_staff.map { it["id"] }).to match_array(mine_ids)
+      expect(page.css("input[name=space_id]").map { it["value"] }.uniq).to eq([space.id.to_s])
+      expect(page.at_css("select#space_id option[selected]")["value"]).to eq(space.id.to_s)
+    end
+  end
+
+  describe "GET index when the first space is not one the admin is staffed in" do
+    let(:page) { Nokogiri::HTML(response.body) }
+
+    before do
+      @first_space = create(:space)
+      @foreign = create(:user, :staff, name: "First Space Staff")
+      StaffSpace.create!(user: @foreign, space: @first_space, color: "#666666")
+      StaffSpace.create!(user: admin, space: space, color: "#111111")
+      log_in!(admin)
+    end
+
+    it "shows the admin's own space, not the first one, when they have no space of their own" do
+      admin.update!(space_id: nil)
+      get admin_calendar_index_path
+      expect(response.body).not_to include("First Space Staff")
+      expect(page.css("input.staff_color_select").map { it["data-user"].to_i }).to eq([admin.id])
+      dialog_staff = JSON.parse(page.at_css("select#staff_select")["data-staff"])
+      expect(dialog_staff.map { it["id"] }).to eq([admin.id])
+      expect(page.css("input[name=space_id]").map { it["value"] }.uniq).to eq([space.id.to_s])
+    end
   end
 
   describe "recurring and external ICS unavailabilities",

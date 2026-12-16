@@ -6,7 +6,7 @@ class Admin::CalendarController < AdminAreaController
 
   def index
     @spaces = Space.where(id: StaffSpace.where(user_id: current_user.id).select(:space_id))
-    @space_id = @user.space_id || Space.first&.id
+    @space_id = shown_space_id
     @colors = StaffSpace.includes(:user).where(space_id: @space_id).map do |staff_space|
       { id: staff_space.user.id, name: staff_space.user.name, username: staff_space.user.username, color: staff_space.color }
     end.sort_by { |user| user[:name].downcase }
@@ -54,16 +54,20 @@ class Admin::CalendarController < AdminAreaController
     render json: { error: "Space ID is required" }, status: :bad_request if params[:id].blank?
   end
 
-  # The calendar shows the space the space picker shows: the admin's own space when it is offered, else the first
-  # one. Its sidebar lists its event types, its staff and its imported calendars.
+  # The one space the page shows (colours, event dialog, sidebar, forms): the admin's chosen space when it is one of
+  # theirs, else their first space, else none.
+  def shown_space_id
+    (@spaces.find_by(id: @user.space_id) || @spaces.first)&.id
+  end
+
+  # The sidebar lists the shown space's event types, its staff and its imported calendars.
   def load_sidebar
-    @calendar_space_id = (@spaces.find_by(id: @space_id) || @spaces.first)&.id
-    return if @calendar_space_id.nil?
+    return if @space_id.nil?
 
     @hidden = %i[hidden_staff hidden_staff_events hidden_events hidden_calendars].index_with { |param| params[param].to_s.split(",") }
-    @event_types = Event.types_in(@calendar_space_id)
-    @sidebar_staff = StaffSpace.calendar_sidebar(@calendar_space_id)
-    @imported_calendars = StaffNeededCalendar.where(space_id: @calendar_space_id).linked
+    @event_types = Event.types_in(@space_id)
+    @sidebar_staff = StaffSpace.calendar_sidebar(@space_id)
+    @imported_calendars = StaffNeededCalendar.where(space_id: @space_id).linked
   end
 
   def stored_rows(unavailability, staff_name, window)
