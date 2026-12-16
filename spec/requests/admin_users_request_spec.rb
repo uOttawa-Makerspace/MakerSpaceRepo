@@ -104,7 +104,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     before { login!(admin) }
 
     # N+1 pinned
-    it "index defaults to newest users", skip_bullet: true do
+    it "index defaults to newest users" do
       get admin_users_path
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(target.username)
@@ -161,7 +161,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
 
     # N+1 pinned
-    it "index: accepts whitelisted sort", skip_bullet: true do
+    it "index: accepts whitelisted sort" do
       get admin_users_path(sort: "username", direction: "asc")
       expect(response).to have_http_status(:ok)
     end
@@ -173,7 +173,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
 
     # N+1 pinned
-    it "index includes inactive users", skip_bullet: true do
+    it "index includes inactive users" do
       idle = create(:user, :regular_user, deactivated_at: Time.current)
       get admin_users_path
       expect(response.body).to include(idle.username)
@@ -198,7 +198,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
       expect(response.body).to include(target.username)
     end
 
-    it "the list shows each user as a row with no selection checkboxes or bulk form", skip_bullet: true do
+    it "the list shows each user as a row with no selection checkboxes or bulk form" do
       get admin_users_path
       doc = Nokogiri::HTML(response.body)
       expect(doc.css("table#admin-index td a[href='#{admin_user_path(target)}']")).not_to be_empty

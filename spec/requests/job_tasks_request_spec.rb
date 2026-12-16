@@ -543,7 +543,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "J
       end
 
       # N+1 pinned
-      it "stays a Draft when ANOTHER task is still incomplete (submit silently skipped)", skip_bullet: true do
+      it "stays a Draft when ANOTHER task is still incomplete (submit silently skipped)" do
         order = order_with_task!
         order.job_tasks.create!(title: "Task #2")
         task = order.job_tasks.find_by(title: "Task #1")

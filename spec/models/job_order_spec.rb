@@ -148,7 +148,7 @@ RSpec.describe JobOrder, type: :model do
       expect(JobOrder.without_drafts).not_to include(create(:job_order, user: owner)) # no status at all
     end
 
-    # The preload is deliberately never read by checkout_link (it reads #current_status), which Bullet reports as unused.
+    # The status preload is built only to hold the rows in reverse order (checkout_link never reads it), which Bullet reports as unused.
     it "keeps checkout_link's fast path from serving a draft when the highest-id status is not COMPLETED", skip_bullet: true do
       shopify = stub_shopify_admin!
       loaded = preloaded_in_reverse(order) # COMPLETED is the LAST element of the array, DRAFT the highest id
