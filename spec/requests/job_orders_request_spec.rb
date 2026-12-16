@@ -998,6 +998,20 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       expect(ActionMailer::Base.deliveries.last.subject)
         .to eq("Votre commande ##{order.id} a été réapprouvée // Your job order ##{order.id} has been re-approved")
     end
+
+    it "sends the reminder again for an order whose last status is already Sent a Quote Reminder" do
+      order = order_with_task!(owner: owner, status_key: :user_approval)
+      advance_to!(order, :sent_reminder)
+
+      expect do
+        patch job_order_resend_quote_email_path(order)
+      end.to change { ActionMailer::Base.deliveries.size }.by(1)
+
+      expect(response).to redirect_to(job_order_path(order))
+      expect(flash[:alert]).to be_nil
+      expect(status_names(order).last(2)).to eq(["Sent a Quote Reminder", "Sent a Quote Reminder"])
+      expect(ActionMailer::Base.deliveries.last.to).to eq([order.user.email])
+    end
   end
 
   # ------------------------------------------------------- assign_staff

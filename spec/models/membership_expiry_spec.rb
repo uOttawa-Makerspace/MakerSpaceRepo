@@ -104,6 +104,18 @@ RSpec.describe Membership, "expiry of stale pending memberships", type: :model d
     expect(stale.reload).to be_pending
   end
 
+  it "labels the refused-delete log line with the membership" do
+    fake.delete_user_errors = [{ "field" => "id", "message" => "nope" }]
+    stale = pending_membership(age: 8.days)
+    logged = []
+    allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s }
+
+    Membership.expire_stale_pending!
+
+    expect(logged.grep(/\AShopify refused/))
+      .to eq(["Shopify refused draft order delete (Membership #{stale.id}, draft #{gid}): nope"])
+  end
+
   it "reports a Shopify outage, keeps the row pending and carries on with the next one" do
     fake.status = 502
     stale = pending_membership(age: 8.days)
