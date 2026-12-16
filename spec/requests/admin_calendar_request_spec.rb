@@ -203,6 +203,21 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
     expect(response.status).to eq(404)
   end
 
+  [nil, ""].each do |user_id|
+    it "update_color refuses a colour sent with #{user_id.inspect} as the staff, leaving a row with no user alone" do
+      log_in!(admin)
+      admin.update!(space_id: space.id)
+      StaffSpace.create!(user: admin, space: space, color: "#3788d8")
+      orphan = StaffSpace.create!(user: nil, space: space, color: "#111111")
+
+      post update_color_admin_calendar_index_path, params: { user_id: user_id, color: "#ff0000" }.compact
+
+      expect(response.status).to eq(422)
+      expect(response.parsed_body["error"]).to eq(I18n.t("errors.calendar.staff_not_in_space"))
+      expect(orphan.reload.color).to eq("#111111")
+    end
+  end
+
   it "update_color answers 200 when the colour is saved and 422 when it is not" do
     log_in!(admin)
     admin.update_column(:space_id, space.id)
@@ -380,6 +395,18 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       get admin_calendar_index_path
       names = page.css("section.colors a").map(&:text)
       expect(names.index("_zeta Mine")).to be < names.index("Beta Mine")
+    end
+
+    it "sorts the colours by name whatever the case or the order the staff were added" do
+      ["Zed Upper", "amy Lower"].each do |name|
+        StaffSpace.create!(user: create(:user, :staff, name: name), space: space, color: "#555555")
+      end
+
+      get admin_calendar_index_path
+
+      names = page.css("section.colors a").map(&:text)
+      expect(names).to eq(names.sort_by(&:downcase))
+      expect(names).to include("Zed Upper", "amy Lower", "_zeta Mine", "Beta Mine")
     end
 
     it "fills the event dialog's staff list with the space's staff and their colours" do
@@ -662,6 +689,11 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       StaffSpace.create!(user: admin, space: space, color: "#111111")
     end
 
+    def linked_calendar(on_space, slug, name)
+      url = "https://calendar.example/#{slug}.ics"
+      StaffNeededCalendar.create!(space: on_space, calendar_url: url, name: name, color: "#123456")
+    end
+
     def labels(container)
       page_html.css("##{container} label").map { |label| label.text.strip }
     end
@@ -704,6 +736,44 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
                                  "checkbox-#{admin.id}" => true, "checkbox-events-#{admin.id}" => false,
                                  "checkbox-events-#{staff.id}" => true, "checkbox-shift" => false)
       expect(page_html.at_css("#imported_calendars_status").text).to eq("No calendars found")
+    end
+
+    it "lists only what belongs to the shown space and only the calendars with an address" do
+      other = create(:space)
+      create(:event, space: space, event_type: "shift")
+      create(:event, space: other, event_type: "meeting")
+      StaffSpace.create!(user: staff, space: space, color: "#222222")
+      stranger = create(:user, :staff, name: "Staff On Another Space")
+      StaffSpace.create!(user: stranger, space: other, color: "#333333")
+      linked_calendar(space, "mine", "Mine")
+      StaffNeededCalendar.create!(space: space, calendar_url: "", name: "Not Linked", color: "#123456")
+      linked_calendar(other, "theirs", "Theirs")
+
+      get admin_calendar_index_path
+
+      expect(labels("events_checkbox_container")).to eq(%w[Shift])
+      staff_names = labels("staff_checkbox_container") - ["/", "All Staff"]
+      expect(staff_names.map { it.delete_suffix(" (0 unavailabilities)") }).to match_array([staff.name, admin.name])
+      expect(labels("calendars_checkbox_container")).to eq(%w[Mine])
+    end
+
+    it "unticks the imported calendars the address lists as hidden" do
+      shown = linked_calendar(space, "shown", "Shown")
+      hidden = linked_calendar(space, "hidden", "Hidden")
+
+      get admin_calendar_index_path, params: { hidden_calendars: Digest::MD5.hexdigest(hidden.calendar_url) }
+
+      checked = page_html.css("#calendars_checkbox_container input").to_h { |box| [box["value"], box.key?("checked")] }
+      ids = [shown, hidden].map { Digest::MD5.hexdigest(it.calendar_url) }
+      expect(checked).to eq(ids.first => true, ids.last => false)
+    end
+
+    it "unticks a box only when its own value is listed, not when a listed value merely contains it" do
+      create(:event, space: space, event_type: "shift")
+
+      get admin_calendar_index_path, params: { hidden_events: "nightshift,meeting" }
+
+      expect(page_html.at_css("#checkbox-shift").key?("checked")).to be(true)
     end
 
     it "feeds the calendar from the space the space picker shows" do
