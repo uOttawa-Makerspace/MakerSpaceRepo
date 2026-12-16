@@ -307,7 +307,8 @@ class StaffDashboardController < StaffAreaController
   end
 
   def populate_users
-    json_data = User.picker_search(params[:search], current_user).as_json(only: %i[name username])
+    fields = %i[name username]
+    json_data = User.picker_search(params[:search], current_user).select(*fields).as_json(only: fields)
     render json: { users: json_data }
   end
 

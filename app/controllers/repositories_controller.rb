@@ -316,7 +316,7 @@ class RepositoriesController < SessionsController
 
   def populate_users
     fields = current_user.staff? ? %i[id name username] : %i[id username]
-    render json: { users: User.picker_search(params[:search], current_user).as_json(only: fields) }
+    render json: { users: User.picker_search(params[:search], current_user).select(*fields).as_json(only: fields) }
   end
 
   private

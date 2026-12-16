@@ -174,7 +174,7 @@ class UsersController < SessionsController
 
   def search
     fields = current_user.staff? ? %i[name username] : %i[username]
-    render json: { users: User.picker_search(params[:search], current_user).as_json(only: fields) }
+    render json: { users: User.picker_search(params[:search], current_user).select(*fields).as_json(only: fields) }
   end
 
   def new

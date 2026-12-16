@@ -101,7 +101,7 @@ class SubSpaceBookingController < SessionsController
 
   # Typeahead for the "grant access" picker: the users User.picker_search finds for the query, as id and name.
   def users
-    render json: User.picker_search(params[:query], current_user).as_json(only: %i[id name])
+    render json: User.picker_search(params[:query], current_user).select(:id, :name).as_json(only: %i[id name])
   end
 
   def bookings
