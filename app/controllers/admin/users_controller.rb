@@ -212,10 +212,10 @@ class Admin::UsersController < AdminAreaController
       return
     end
 
-    old_username = user.username
     if user.update(username: params[:rename])
-      MsrMailer.username_changed_email(user, old_username).deliver_later
-      flash[:notice] = t("admin_area.users.flash.renamed")
+      renamed = user.saved_change_to_username?
+      flash[:notice] = renamed ? t("admin_area.users.flash.renamed") : t("admin_area.users.flash.username_unchanged")
+      mail_username_change(user)
     else
       flash[:alert] = validation_message(user, "failed_saves.username")
     end
@@ -224,6 +224,13 @@ class Admin::UsersController < AdminAreaController
   end
 
   private
+
+  # Tells the member, after the save, that their username changed; nothing when the save kept the same username.
+  def mail_username_change(user)
+    return unless user.saved_change_to_username?
+
+    MsrMailer.username_changed_email(user, user.username_before_last_save).deliver_later
+  end
 
   # The password the admin re-typed to delete an account (counted by ReauthThrottle).
   def submitted_current_password

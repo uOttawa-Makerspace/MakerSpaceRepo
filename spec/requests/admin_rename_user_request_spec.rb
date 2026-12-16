@@ -108,14 +108,32 @@ RSpec.describe "Admin renames a user", type: :request, mutant_expression: "Admin
       expect(flash[:alert]).to eq("No username provided")
       expect(ActionMailer::Base.deliveries).to be_empty
     end
+
+    it "is not sent when the username given is the current one, and the notice says nothing changed" do
+      rename("oldhandle")
+
+      expect(response).to redirect_to(user_path("oldhandle"))
+      expect(flash[:notice]).to eq("The username is unchanged.")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "is sent for a change of letter case only" do
+      rename("OldHandle")
+
+      expect(flash[:notice]).to eq("User renamed successfully")
+      expect(member.reload.username).to eq("OldHandle")
+      expect(text_of(ActionMailer::Base.deliveries.sole)).to include("from <b>oldhandle</b> to <b>OldHandle</b>")
+    end
   end
 
-  it "refuses a staff member, renames nothing and mails nobody" do
-    login!(create(:user, :staff))
-    rename("newhandle")
+  { "a staff member" => :staff, "a member" => :regular_user }.each do |who, role|
+    it "refuses #{who}, renames nothing and mails nobody" do
+      login!(create(:user, role))
+      rename("newhandle")
 
-    expect(response).to redirect_to(root_path)
-    expect(member.reload.username).to eq("oldhandle")
-    expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(root_path)
+      expect(member.reload.username).to eq("oldhandle")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
   end
 end
