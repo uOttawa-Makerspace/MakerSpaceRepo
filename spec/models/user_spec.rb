@@ -1568,4 +1568,43 @@ RSpec.describe User, type: :model do
       expect(user.staff_app_profile_json.keys).to match_array(keys)
     end
   end
+
+  describe "#calendar_spaces and #calendar_space" do
+    let(:user) { create(:user, :staff) }
+    let!(:first_space) { create(:space) }
+    let!(:second_space) { create(:space) }
+    let!(:unstaffed_space) { create(:space) }
+
+    it "are empty and nil for a user staffed in no space, whatever their saved space" do
+      user.update!(space_id: first_space.id)
+      expect(user.calendar_spaces).to be_empty
+      expect(user.calendar_space).to be_nil
+    end
+
+    context "with the user staffed in two spaces" do
+      before do
+        create(:staff_space, user: user, space: second_space)
+        create(:staff_space, user: user, space: first_space)
+      end
+
+      it "lists only the spaces they are staffed in" do
+        expect(user.calendar_spaces).to match_array([first_space, second_space])
+      end
+
+      it "is the saved space when they are staffed in it" do
+        user.update!(space_id: second_space.id)
+        expect(user.calendar_space).to eq(second_space)
+      end
+
+      it "is the lowest-id staffed space when they have no saved space" do
+        user.update!(space_id: nil)
+        expect(user.calendar_space).to eq(first_space)
+      end
+
+      it "is the lowest-id staffed space when the saved space is one they are not staffed in" do
+        user.update!(space_id: unstaffed_space.id)
+        expect(user.calendar_space).to eq(first_space)
+      end
+    end
+  end
 end

@@ -1272,6 +1272,17 @@ class User < ApplicationRecord
     staff? ? Space.all : Space.where(id: staff_spaces.select(:space_id))
   end
 
+  # The spaces the user is staffed in: the ones the admin and staff calendars offer.
+  def calendar_spaces
+    Space.where(id: staff_spaces.select(:space_id))
+  end
+
+  # The space the calendars show: the saved space when the user is staffed in it, else the first space they are
+  # staffed in (the lowest id), else nil.
+  def calendar_space
+    calendar_spaces.find_by(id: space_id) || calendar_spaces.order(:id).first
+  end
+
   # Whether this user may work in the space (switch to it, sign people in and out, open training sessions there):
   # staff and admins in any space. The staff dashboard, /api/v1, the kiosk and the shifts feed all ask this.
   def can_work_in?(space)
