@@ -76,6 +76,18 @@ RSpec.describe "Homepage feed items", type: :request do
       end
     end
 
+    it "leaves out an event whose startTime is too large to be a number of milliseconds and keeps the others" do
+      body = %({"events": [#{usable_event.to_json}, {"name": "Odd", "startTime": 1e400}]})
+      stub_request(:get, %r{\Ahttps://simpli\.events/api/organizer/})
+        .to_return(status: 200, body: body, headers: { "Content-Type" => "application/json" })
+      allow(Rails.logger).to receive(:warn)
+      get root_path
+      expect(response).to have_http_status(:ok)
+      expect(workshop_titles).to eq(["Usable Workshop"])
+      expect(Rails.logger).to have_received(:warn)
+        .with("Workshop events: 1 items left out (start_time_unreadable: 1)")
+    end
+
     it "leaves out an event that is not an object and keeps the others" do
       stub_events(usable_event, "Odd")
       get root_path
