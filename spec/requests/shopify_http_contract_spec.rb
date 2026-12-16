@@ -219,7 +219,8 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)",
                    ] } } }.to_json)
 
       links = StaticPagesController.new.send(:home_makerstore_links)
-      expect(links).to eq([{ "title" => "Kits", "url" => "https://makerstore.ca/collections/kits", "image" => "https://cdn.example.test/k.png" }])
+      expect(links).to eq([StoreCollection.new(title: "Kits", url: "https://makerstore.ca/collections/kits",
+                                               image_url: "https://cdn.example.test/k.png")])
       expect(sent(seen)).to eq([["d055f0871cdb14d7ef06e9179b323eee353ab396990b470ea8f2659d23d1e6e5", nil]])
       expect(seen.first[:token] == "shpat_test_fake").to be(true)
     end

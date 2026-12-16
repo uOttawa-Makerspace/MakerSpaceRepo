@@ -187,9 +187,9 @@ class StaticPagesController < SessionsController
     end
   end
 
-  # Cached MakerStore Links
+  # Cached MakerStore Links (StoreCollection values)
   def cached_makerstore_links
-    Rails.cache.fetch('ShopifyMakerstoreLinks', expires_in: 1.hour, race_condition_ttl: 15.seconds) do
+    Rails.cache.fetch('HomeStoreCollections', expires_in: 1.hour, race_condition_ttl: 15.seconds) do
       home_makerstore_links
     end
   end
@@ -232,15 +232,9 @@ class StaticPagesController < SessionsController
     []
   end
 
-  # The homepage store links: the makerspace store's first collections (Payments::ShopifyCatalog).
+  # The homepage store links: the usable ones of the makerspace store's first collections (Payments::ShopifyCatalog).
   def home_makerstore_links
-    Payments::ShopifyCatalog.makerstore_collections.map do |node|
-      {
-        'title' => node['title'],
-        'url' => "https://makerstore.ca/collections/#{node['handle']}",
-        'image' => node.dig('image', 'url')
-      }
-    end
+    StoreCollection.usable(Payments::ShopifyCatalog.makerstore_collections)
   rescue StandardError => e
     # Class only: a sorbet TypeError (or an HTTP error) message can echo the access token.
     Rails.logger.error("Failed to fetch Shopify collections: #{e.class}")

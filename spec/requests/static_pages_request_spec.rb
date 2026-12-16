@@ -150,8 +150,8 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
         get root_path
         expect(response).to have_http_status(:ok)
         expect(controller_links).to eq(
-          [{ "title" => "3D Printing", "url" => "https://makerstore.ca/collections/3d-printing",
-             "image" => "https://cdn.example.test/a.png" }]
+          [StoreCollection.new(title: "3D Printing", url: "https://makerstore.ca/collections/3d-printing",
+                               image_url: "https://cdn.example.test/a.png")]
         )
         expect(response.body).to include("https://makerstore.ca/collections/3d-printing")
       end
@@ -165,11 +165,11 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
         expect(card.at_css("img")["alt"]).to eq("")
       end
 
-      it "keeps a link whose collection has no image (image nil)" do
+      it "leaves out a collection that has no image (image nil)" do
         stub_shopify(status: 200, body: shopify_body([node.merge("image" => nil)]))
         get root_path
         expect(response).to have_http_status(:ok)
-        expect(controller_links.first["image"]).to be_nil
+        expect(controller_links).to eq([])
       end
 
       it "falls back to no links when Shopify answers 500" do
