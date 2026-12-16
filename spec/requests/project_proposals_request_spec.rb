@@ -319,6 +319,30 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(preview.text).to include("avatar.png")
     end
 
+    it "gives each stored photo and file on edit a remove button named for it, in English and French" do
+      pending.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")),
+                            filename: "avatar.png", content_type: "image/png")
+      pending.project_files.attach(io: StringIO.new("plan"), filename: "plan.txt", content_type: "text/plain")
+      content_login!(owner)
+      get edit_project_proposal_path(pending)
+      page = Nokogiri::HTML(response.body)
+      photo = page.at_css("button[aria-label='Delete avatar.png']")
+      file = page.at_css("button[aria-label='Delete plan.txt']")
+      expect(photo["data-removal-list-id-param"]).to eq(pending.photos.attachments.first.id.to_s)
+      expect(file["data-removal-list-id-param"]).to eq(pending.project_files.attachments.first.id.to_s)
+      expect([photo["type"], file["type"]]).to eq(%w[button button])
+      expect(page.at_css("input[type='hidden'][name='deleteimages']")).to be_present
+      expect(page.at_css("input[type='hidden'][name='deletefiles']")).to be_present
+      get edit_project_proposal_path(pending, locale: "fr")
+      expect(Nokogiri::HTML(response.body).at_css("button[aria-label='Supprimer plan.txt']")).to be_present
+    end
+
+    it "lists no stored files on edit when the proposal has none" do
+      content_login!(owner)
+      get edit_project_proposal_path(pending)
+      expect(Nokogiri::HTML(response.body).at_css("input[name='deletefiles']")).to be_nil
+    end
+
     it "always sends the category field, so clearing every category is submitted" do
       content_login!(owner)
       get edit_project_proposal_path(pending)
