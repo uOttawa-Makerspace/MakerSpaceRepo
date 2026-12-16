@@ -7,7 +7,13 @@ RSpec.describe Workshop, type: :model, mutant_expression: "Workshop*" do
 
   let(:now) { Time.zone.local(2026, 3, 10, 12, 0, 0) }
 
-  around { |example| travel_to(now) { example.run } }
+  around do |example|
+    if example.metadata[:own_clock]
+      example.run
+    else
+      travel_to(now) { example.run }
+    end
+  end
 
   before do
     allow(Rails.error).to receive(:report)
@@ -44,10 +50,11 @@ RSpec.describe Workshop, type: :model, mutant_expression: "Workshop*" do
       .to eq(now + 1.day)
   end
 
-  it "compares with the current time cut to whole seconds" do
-    allow(Time).to receive(:current).and_return(now + 0.7.seconds)
-    names = described_class.upcoming([event("past", now - 1.second), event("now", now)]).map(&:name)
-    expect(names).to eq(["now"])
+  it "compares with the current time cut to whole seconds", :own_clock do
+    travel_to(now + 0.7.seconds, with_usec: true) do
+      names = described_class.upcoming([event("past", now - 1.second), event("now", now)]).map(&:name)
+      expect(names).to eq(["now"])
+    end
   end
 
   it "sorts soonest first and keeps the first five by default" do
@@ -72,14 +79,13 @@ RSpec.describe Workshop, type: :model, mutant_expression: "Workshop*" do
   end
 
   {
-    "is not an object" => [["x"], "not_an_object"],
+    "is not an object" => ["x", "not_an_object"],
     "has no startTime" => [{ "name" => "A" }, "start_time_unreadable"],
     "has a string startTime" => [{ "name" => "A", "startTime" => "1" }, "start_time_unreadable"],
     "has an infinite startTime" => [{ "name" => "A", "startTime" => Float::INFINITY }, "start_time_unreadable"],
     "has a NaN startTime" => [{ "name" => "A", "startTime" => Float::NAN }, "start_time_unreadable"]
   }.each do |shape, (bad, reason)|
     it "leaves out an event that #{shape} and reports it" do
-      bad = bad.first if bad.is_a?(Array)
       expect(described_class.upcoming([bad, event("ok", now + 1.day)]).map(&:name)).to eq(["ok"])
       expect(Rails.logger).to have_received(:warn).with("Workshop events: 1 items left out (#{reason}: 1)")
     end

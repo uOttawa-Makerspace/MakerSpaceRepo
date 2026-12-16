@@ -40,12 +40,18 @@ RSpec.describe FeedItems, type: :model, mutant_expression: "FeedItems*" do
   end
 
   # module_function leaves a private instance copy of each method beside the module's own, and mutant mutates the
-  # instance copy: calling it through an includer is what exercises it.
+  # instance copy: calling it through an includer (here, a public wrapper) is what exercises it.
   describe "as a mixin" do
-    let(:host) { Class.new { include FeedItems }.new }
+    let(:host) do
+      Class.new do
+        include FeedItems
+
+        def run(*args) = usable(*args)
+      end.new
+    end
 
     it "reports the items left out through the instance copy of usable" do
-      expect(host.send(:usable, "Feed", [:a, 1, :a, :b])).to eq([1])
+      expect(host.run("Feed", [:a, 1, :a, :b])).to eq([1])
       expect(Rails.logger).to have_received(:warn).with("Feed: 3 items left out (a: 2, b: 1)")
       error, opts = reports.first
       expect(error.message).to eq("Feed: 3 items left out")
