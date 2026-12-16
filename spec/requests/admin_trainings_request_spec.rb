@@ -583,6 +583,64 @@ RSpec.describe "Admin training area",
         end
       end
 
+      describe "GET index filters and paging", mutant_expression: "Admin::TrainingSessionsController#index" do
+        def select_texts(id)
+          Nokogiri::HTML(response.body).css("select##{id} option").map(&:text)
+        end
+
+        it "treats an empty date range like none: the last 30 days" do
+          create(:training_session, user: trainer, created_at: 40.days.ago)
+          get admin_training_sessions_path(date_range: "")
+          expect(listed_ids).to eq([session_record.id])
+        end
+
+        it "lists 20 sessions a page and the rest on the next page" do
+          create_list(:training_session, 20, user: trainer)
+          get admin_training_sessions_path
+          first_page = listed_ids
+          expect(first_page.size).to eq(20)
+          get admin_training_sessions_path(page: 2)
+          expect(listed_ids.size).to eq(1)
+          expect(listed_ids).not_to include(*first_page)
+        end
+
+        it "offers the course names in name order" do
+          %w[Zeta Alpha Mid].each { |name| CourseName.create!(name: name) }
+          get admin_training_sessions_path
+          expect(select_texts("course_names").reject(&:blank?).reject { |t| t == "All" }).to eq(%w[Alpha Mid Zeta])
+        end
+
+        it "offers each trainer once however many sessions they ran, by name" do
+          second = create(:user, :staff, name: "Aaa Trainer")
+          create(:training_session, user: second)
+          create(:training_session, user: second)
+          create(:training_session, user: trainer)
+          get admin_training_sessions_path
+          options = select_texts("trainers")
+          expect(options.count(trainer.name)).to eq(1)
+          expect(options.count("Aaa Trainer")).to eq(1)
+          expect(options.index("Aaa Trainer")).to be < options.index(trainer.name)
+        end
+
+        it "limits to picked days only when both days are given, also as empty fields" do
+          old = create(:training_session, user: trainer, created_at: 10.days.ago)
+          day = 10.days.ago.to_date.to_s
+          [{ start_date: day }, { end_date: day }, { start_date: day, end_date: "" }, { start_date: "", end_date: day },
+           { start_date: "", end_date: "" }].each do |days|
+            get admin_training_sessions_path(days.merge(date_range: "all"))
+            expect(listed_ids).to match_array([old.id, session_record.id])
+            expect(response.body).not_to include("The start and end dates could not be used")
+          end
+        end
+
+        it "shows the unusable-days message on that page only" do
+          get admin_training_sessions_path(start_date: "not-a-date", end_date: "2026-06-12")
+          expect(response.body).to include("The start and end dates could not be used")
+          get admin_training_sessions_path
+          expect(response.body).not_to include("The start and end dates could not be used")
+        end
+      end
+
       describe "PATCH update", mutant_expression: "Admin::TrainingSessionsController#update" do
         it "reassigns the trainer and redirects back with a notice" do
           new_trainer = create(:user, :staff)

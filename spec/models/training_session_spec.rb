@@ -231,6 +231,38 @@ RSpec.describe TrainingSession, type: :model do
       end
     end
 
+    it "reads the first year in Toronto time: just after midnight UTC on New Year's Day is still the old year" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner", created_at: Time.utc(2026, 1, 1, 3, 0))
+        expect(TrainingSession.listed_years).to eq(%w[2026 2025])
+      end
+    end
+
+    it "reads the first year at the edge of New Year's Day in Toronto time" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner", created_at: Time.utc(2025, 1, 1, 5, 0))
+        expect(TrainingSession.listed_years).to eq(%w[2026 2025])
+      end
+      TrainingSession.destroy_all
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner", created_at: Time.utc(2025, 1, 1, 4, 59))
+        expect(TrainingSession.listed_years).to eq(%w[2026 2025 2024])
+      end
+    end
+
+    it "offers only the current year when there are no sessions" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        expect(TrainingSession.listed_years).to eq(%w[2026])
+      end
+    end
+
+    it "offers only the current year when the first session is from a later year than today" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner", created_at: Time.zone.local(2027, 2, 1))
+        expect(TrainingSession.listed_years).to eq(%w[2026])
+      end
+    end
+
     it "orders by updated_at desc by default and filters by trainer and training" do
       a = create(:training_session, level: "Beginner", updated_at: 1.minute.ago)
       b = create(:training_session, level: "Beginner")

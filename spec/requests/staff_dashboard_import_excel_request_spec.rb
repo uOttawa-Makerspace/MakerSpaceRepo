@@ -7,7 +7,8 @@ require "rails_helper"
 # spreadsheets are built here, with made-up names.
 RSpec.describe "Staff dashboard import_excel",
   type: :request,
-  mutant_expression: "StaffDashboardController#import_excel" do
+  mutant_expression: ["StaffDashboardController#import_excel", "StaffDashboardController#read_spreadsheet",
+                      "StaffDashboardController#listed_labels"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:space) { create(:space) }
@@ -42,6 +43,52 @@ RSpec.describe "Staff dashboard import_excel",
 
   def signed_in_ids(in_space = space)
     LabSession.where(space: in_space).active.pluck(:user_id)
+  end
+
+  # An uploaded .xls (the older binary format) whose rows are the given arrays.
+  def legacy_workbook(rows, name: "visitors.xls")
+    file = Tempfile.new(["visitors", ".xls"])
+    tempfiles << file
+    book = Spreadsheet::Workbook.new
+    sheet = book.create_worksheet
+    rows.each_with_index { |row, index| sheet.row(index).replace(row) }
+    book.write(file.path)
+    Rack::Test::UploadedFile.new(file.path, "application/vnd.ms-excel", original_filename: name)
+  end
+
+  describe "an .xls file" do
+    it "signs in the users listed in its first column, from its first row" do
+      first_row = create(:user, :regular_user, username: "legacyfirst")
+      second_row = create(:user, :regular_user, username: "legacysecond")
+
+      post "/staff_dashboard/import_excel", params: { file: legacy_workbook([["LegacyFirst", "x"], ["legacysecond"]]) }
+
+      expect(signed_in_ids).to contain_exactly(first_row.id, second_row.id)
+      expect(flash[:notice]).to eq("The file has been processed and users have been signed in ! ")
+    end
+
+    it "is read as .xlsx when the name says so, so an .xls body under an .xlsx name cannot be read" do
+      create(:user, :regular_user, username: "wrongname")
+
+      post "/staff_dashboard/import_excel", params: { file: legacy_workbook([["wrongname"]], name: "visitors.xlsx") }
+
+      expect(signed_in_ids).to be_empty
+      expect(flash[:alert]).to start_with("The file could not be read as a spreadsheet.")
+    end
+  end
+
+  describe "a workbook with nothing in it" do
+    it "is processed without signing anyone in or reporting a problem" do
+      reports = []
+      allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] }
+
+      expect { import([]) }.not_to change(LabSession, :count)
+
+      expect(response).to redirect_to(staff_dashboard_index_path)
+      expect(flash[:notice]).to eq("The file has been processed and users have been signed in ! ")
+      expect(flash[:alert]).to be_nil
+      expect(reports).to be_empty
+    end
   end
 
   describe "the users it signs in" do
@@ -179,7 +226,8 @@ RSpec.describe "Staff dashboard import_excel",
     end
 
     %w[.xlsx .xls].each do |extension|
-      it "says a #{extension} file that is not a spreadsheet cannot be read" do
+      it "says a #{extension} file that is not a spreadsheet cannot be read, without reporting it as a bug" do
+        allow(Rails.error).to receive(:report)
         expect { post "/staff_dashboard/import_excel", params: { file: raw_upload("people#{extension}", "text") } }
           .not_to change(LabSession, :count)
 
@@ -188,6 +236,7 @@ RSpec.describe "Staff dashboard import_excel",
           "The file could not be read as a spreadsheet. Check that it is a valid .xls or .xlsx file and upload it again."
         )
         expect(flash[:notice]).to be_nil
+        expect(Rails.error).not_to have_received(:report)
       end
     end
 
@@ -207,7 +256,8 @@ RSpec.describe "Staff dashboard import_excel",
       expect(flash[:alert]).to start_with("The file could not be read as a spreadsheet.")
       expect(reports.map { |error, _| [error.class, error.message] })
         .to eq([[StaffDashboardController::UnreadableSpreadsheet, "the upload could not be read (NoMethodError)"]])
-      expect(reports.first.last).to include(handled: true, severity: :warning)
+      expect(reports.first.last)
+        .to eq(handled: true, severity: :warning, context: { source: "staff_dashboard#import_excel" })
     end
 
     it "does not hide a bug while signing a listed user in: the error page is shown and no notice is set" do
