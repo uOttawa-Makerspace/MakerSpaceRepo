@@ -124,6 +124,27 @@ RSpec.describe "Users profile (HTTP contract)",
     end
   end
 
+  describe "GET /:username web address", mutant_expression: "UsersController#show" do
+    it "links an http(s) address without its scheme, and shows no link for any other value" do
+      user.url = "https://example.org/me"
+      user.save!(validate: false)
+      get user_path(user.username)
+      link = Nokogiri::HTML(response.body).at_css("a[href='https://example.org/me']")
+      expect(link.text).to eq("example.org/me")
+
+      user.url = "https://m\u00fcnchen.de/\u00e9"
+      user.save!(validate: false)
+      get user_path(user.username)
+      expect(Nokogiri::HTML(response.body).at_css("a[href='https://m\u00fcnchen.de/\u00e9']")).to be_present
+
+      user.url = "javascript:alert(1)"
+      user.save!(validate: false)
+      get user_path(user.username)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("javascript:alert")
+    end
+  end
+
   describe "GET /:username CC balance", mutant_expression: "UsersController#show" do
     before { create(:cc_money, user: user, cc: 37) }
 
@@ -277,7 +298,8 @@ RSpec.describe "Users profile (HTTP contract)",
     end
 
     it "does not link a stored address that is not http(s)" do
-      user.update_columns(url: "javascript:alert(1)")
+      user.url = "javascript:alert(1)"
+      user.save!(validate: false)
       get user_path(user.username)
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("javascript:alert(1)")

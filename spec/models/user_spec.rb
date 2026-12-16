@@ -251,6 +251,22 @@ RSpec.describe User, type: :model do
   end
 
   describe "model methods" do
+    context "#web_address" do
+      it "is the address when the user has an http or https one, including an accented path or host" do
+        ["https://example.org/me", "http://example.org", "HTTPS://Example.org", "https://a.org/\u00e9",
+         "https://m\u00fcnchen.de/x"].each do |value|
+          expect(build(:user, url: value).web_address).to eq(value)
+        end
+      end
+
+      it "is nil for no address, a non-web scheme, or a host-less value" do
+        bad = ["", nil, "javascript:alert(1)", "data:text/html,x", "ftp://example.org", "https://", "https:///x"]
+        bad.each do |value|
+          expect(build(:user, url: value).web_address).to be_nil, "expected #{value.inspect} to give no address"
+        end
+      end
+    end
+
     context "#display_avatar" do
       it "gets the avatar as a WebP variant of the upload" do
         user = create(:user, :regular_user_with_avatar)

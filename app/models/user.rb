@@ -1445,6 +1445,12 @@ class User < ApplicationRecord
     )
   end
 
+  # The user's web address when it starts with http:// or https:// followed by a host, or nil. The stored value is
+  # returned as it is (the url validation already refuses quotes, angle brackets and spaces).
+  def web_address
+    url if url.to_s.match?(%r{\Ahttps?://[^/\s]+}i)
+  end
+
   private
 
   def serialize_computed_values(hash, cc_balance)
