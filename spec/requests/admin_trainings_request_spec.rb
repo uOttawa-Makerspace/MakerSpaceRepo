@@ -401,6 +401,21 @@ RSpec.describe "Admin training area",
           end
         end
 
+        it "takes a year preset as the whole year in the app time zone" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            at = ->(time) { create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: time) } }
+            new_years_eve_before = at.call(Time.zone.local(2022, 12, 31, 21, 0))
+            first_minute = at.call(Time.zone.local(2023, 1, 1, 0, 0))
+            new_years_eve = at.call(Time.zone.local(2023, 12, 31, 12, 0))
+            last_minute = at.call(Time.zone.local(2023, 12, 31, 23, 59))
+
+            get admin_training_sessions_path(date_range: "2023")
+
+            expect(listed_ids).to match_array([first_minute.id, new_years_eve.id, last_minute.id])
+            expect(listed_ids).not_to include(new_years_eve_before.id)
+          end
+        end
+
         it "lists every session for a date range it does not know" do
           travel_to Time.zone.local(2026, 6, 20, 12) do
             old = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2019, 7, 1, 12)) }

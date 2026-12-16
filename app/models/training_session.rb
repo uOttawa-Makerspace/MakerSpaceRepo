@@ -41,16 +41,9 @@ class TrainingSession < ApplicationRecord
             where("training_sessions.created_at >= ?", 90.days.ago)
           when "1_year"
             where("training_sessions.created_at >= ?", 1.year.ago)
-          when "2024"
-            where(training_sessions: { created_at: Date.new(2024).all_year })
-          when "2023"
-            where(training_sessions: { created_at: Date.new(2023).all_year })
-          when "2022"
-            where(training_sessions: { created_at: Date.new(2022).all_year })
-          when "2021"
-            where(training_sessions: { created_at: Date.new(2021).all_year })
-          when "2020"
-            where(training_sessions: { created_at: Date.new(2020).all_year })
+          when "2024", "2023", "2022", "2021", "2020"
+            new_years_day = Date.new(range.to_i)
+            created_on_days(new_years_day, new_years_day.end_of_year)
           else
             all
           end.tap do |scope|
