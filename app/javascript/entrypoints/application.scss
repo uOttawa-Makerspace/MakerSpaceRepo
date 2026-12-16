@@ -75,61 +75,6 @@ $grid-breakpoints: (
   @include action-button-states($primary);
 }
 
-[data-bs-theme="dark"] {
-  --bs-primary-text-emphasis: var(--mr-color-action-text);
-
-  // The orange fill on the dark theme is darker than on the light theme, so white
-  // text on it reaches 4.5:1. Bootstrap bakes these colours in at compile time,
-  // so each component that fills with the primary colour is set here.
-  --bs-primary: var(--mr-color-action);
-  --bs-primary-rgb:
-    #{red($primary-dark)}, #{green($primary-dark)}, #{blue($primary-dark)};
-  --bs-nav-pills-link-active-bg: var(--mr-color-action);
-  --bs-dropdown-link-active-bg: var(--mr-color-action);
-  --bs-pagination-active-bg: var(--mr-color-action);
-  --bs-pagination-active-border-color: var(--mr-color-action);
-  --bs-list-group-active-bg: var(--mr-color-action);
-  --bs-list-group-active-border-color: var(--mr-color-action);
-  .btn-primary {
-    --bs-btn-bg: var(--mr-color-action);
-    --bs-btn-border-color: var(--mr-color-action);
-    --bs-btn-focus-shadow-rgb: #{to-rgb(
-        mix(color-contrast($primary-dark), $primary-dark, 15%)
-      )};
-    @include action-button-states($primary-dark);
-    --bs-btn-disabled-bg: var(--mr-color-action);
-    --bs-btn-disabled-border-color: var(--mr-color-action);
-  }
-  .form-check-input:checked {
-    background-color: var(--mr-color-action);
-    border-color: var(--mr-color-action);
-  }
-  .progress-bar {
-    background-color: var(--mr-color-action);
-  }
-
-  // Bootstrap draws these with the background shades; on the dark page they
-  // need the lighter text shades to stay readable.
-  .btn-outline-primary {
-    --bs-btn-color: var(--mr-color-action-text);
-    --bs-btn-border-color: var(--mr-color-action-text);
-    @include action-button-states($primary-dark);
-  }
-  .btn-outline-secondary {
-    --bs-btn-color: var(--mr-color-text-muted);
-    --bs-btn-border-color: var(--mr-color-text-muted);
-  }
-  // Bootstrap bakes in a dark hover shade for .link-primary, so both states are
-  // set here: the text shade, and a lighter tint on hover and focus.
-  .link-primary {
-    color: var(--mr-color-action-text) !important;
-    &:hover,
-    &:focus {
-      color: #{tint-color($primary-text-dark, 20%)} !important;
-    }
-  }
-}
-
 // Dropdown items are bold and grey, and muted on the dark theme. The dark theme
 // rule comes before the state rules below, so their hover, active and danger
 // colours still win at equal specificity; disabled items get Bootstrap's
@@ -512,6 +457,59 @@ trix-toolbar .trix-button-group--file-tools {
 }
 
 [data-bs-theme="dark"] {
+  --bs-primary-text-emphasis: var(--mr-color-action-text);
+
+  // The orange fill on the dark theme is darker than on the light theme, so white
+  // text on it reaches 4.5:1. Bootstrap bakes these colours in at compile time,
+  // so each component that fills with the primary colour is set here.
+  --bs-primary: var(--mr-color-action);
+  --bs-primary-rgb:
+    #{red($primary-dark)}, #{green($primary-dark)}, #{blue($primary-dark)};
+  --bs-nav-pills-link-active-bg: var(--mr-color-action);
+  --bs-dropdown-link-active-bg: var(--mr-color-action);
+  --bs-pagination-active-bg: var(--mr-color-action);
+  --bs-pagination-active-border-color: var(--mr-color-action);
+  --bs-list-group-active-bg: var(--mr-color-action);
+  --bs-list-group-active-border-color: var(--mr-color-action);
+  .btn-primary {
+    --bs-btn-bg: var(--mr-color-action);
+    --bs-btn-border-color: var(--mr-color-action);
+    --bs-btn-focus-shadow-rgb: #{to-rgb(
+        mix(color-contrast($primary-dark), $primary-dark, 15%)
+      )};
+    @include action-button-states($primary-dark);
+    --bs-btn-disabled-bg: var(--mr-color-action);
+    --bs-btn-disabled-border-color: var(--mr-color-action);
+  }
+  .form-check-input:checked {
+    background-color: var(--mr-color-action);
+    border-color: var(--mr-color-action);
+  }
+  .progress-bar {
+    background-color: var(--mr-color-action);
+  }
+
+  // Bootstrap draws these with the background shades; on the dark page they
+  // need the lighter text shades to stay readable.
+  .btn-outline-primary {
+    --bs-btn-color: var(--mr-color-action-text);
+    --bs-btn-border-color: var(--mr-color-action-text);
+    @include action-button-states($primary-dark);
+  }
+  .btn-outline-secondary {
+    --bs-btn-color: var(--mr-color-text-muted);
+    --bs-btn-border-color: var(--mr-color-text-muted);
+  }
+  // Bootstrap bakes in a dark hover shade for .link-primary, so both states are
+  // set here: the text shade, and a lighter tint on hover and focus.
+  .link-primary {
+    color: var(--mr-color-action-text) !important;
+    &:hover,
+    &:focus {
+      color: #{tint-color($primary-text-dark, 20%)} !important;
+    }
+  }
+
   #darkModeIcon {
     display: none;
   }
