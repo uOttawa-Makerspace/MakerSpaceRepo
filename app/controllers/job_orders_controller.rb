@@ -104,7 +104,7 @@ class JobOrdersController < SessionsController
       @job_order.prefix_file_names
       redirect_to edit_job_order_job_task_path(@job_order, @job_task, step: 1)
     else
-      flash[:alert] = validation_message(@job_order, "errors.job_orders.create_failed", @job_task)
+      flash.now[:alert] = validation_message(@job_order, "errors.job_orders.create_failed", @job_task)
       render "new"
     end
   end
