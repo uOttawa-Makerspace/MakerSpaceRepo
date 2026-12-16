@@ -1432,6 +1432,14 @@ RSpec.describe User, type: :model do
       expect(KeyCertification.where(user_id: [staff.id, teams.id, regular.id]).group(:user_id).count)
         .to eq(staff.id => 1, teams.id => 1)
     end
+
+    it "keeps the key certification a staff member already has, with its stored values" do
+      staff = create(:user, :staff)
+      existing = KeyCertification.create!(user: staff)
+
+      expect { staff.reload.ensure_key_certification }.not_to change { KeyCertification.pluck(:id, :user_id) }
+      expect(staff.reload.key_certification).to eq(existing)
+    end
   end
 
   describe "progress in a training" do

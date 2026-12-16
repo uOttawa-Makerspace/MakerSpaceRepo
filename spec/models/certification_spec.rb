@@ -140,6 +140,21 @@ RSpec.describe Certification, type: :model do
       end
     end
 
+    context ".certify_user with certifications of other trainings" do
+      it "returns the certification held for each session's own training, not a new one" do
+        user = create(:user, :regular_user)
+        first_session = create(:training_session, level: "Beginner")
+        second_session = create(:training_session, level: "Beginner")
+        sessions = [first_session, second_session]
+        certify_both = -> { sessions.map { |session| Certification.certify_user(session.id, user.id, "Beginner") } }
+        held = certify_both.call
+
+        expect(first_session.training_id).not_to eq(second_session.training_id)
+        expect(held.uniq.size).to eq(2)
+        expect { expect(certify_both.call).to eq(held) }.not_to change(Certification, :count)
+      end
+    end
+
     context "#get_badge_path" do
       it "should return bronze path for beginners" do
         training_session = create(:training_session, level: "Beginner")
