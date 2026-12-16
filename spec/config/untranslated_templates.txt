@@ -152,7 +152,6 @@ app/views/users/tabs/_keys.html.erb
 app/views/users/tabs/_membership.html.erb
 app/views/users/tabs/_programs.html.erb
 app/views/users/tabs/_quick_access.html.erb
-app/views/users/tabs/_rename.html.erb
 app/views/users/tabs/_roles.html.erb
 app/views/users/tabs/_safety_sheets.html.erb
 app/views/users/tabs/_skills.html.erb

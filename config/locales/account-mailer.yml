@@ -51,6 +51,18 @@ en:
       if_you: "If you changed it, you don't have to do anything, you can start using your new email address."
       # %{contact} = the MakerRepo contact address, as a mail link
       if_not_html: "If you did not make that change, please contact %{contact} as soon as possible so we can fix this issue."
+    username_changed_email:
+      subject: "MakerRepo | Your username has changed"
+      preheader: "MakerRepo - Your username has changed"
+      # %{site_link} = link to makerepo.com
+      why_received_html: "You have received this email because the username of your %{site_link} account was changed."
+      # %{previous} and %{new} = the usernames, in bold
+      from_to_html: "Your username was changed from %{previous} to %{new} by a MakerRepo administrator."
+      sign_in: "Use your new username, or your email, to sign in. Your password has not changed."
+      # %{link} = the address of the member's profile, as a link
+      profile_html: "Your profile is now at %{link}. The address with your old username no longer works."
+      # %{contact} = the MakerRepo contact address, as a mail link
+      questions_html: "If you have questions about this change, please contact %{contact}."
     confirm_password_change:
       subject: "MakerRepo | Your password has been changed"
       preheader: "Makerepo - Your password has been changed"
@@ -314,6 +326,18 @@ fr:
       if_you: "Si c'est vous qui l'avez changé, vous n'avez rien à faire : vous pouvez utiliser votre nouvelle adresse dès maintenant."
       # %{contact} = the MakerRepo contact address, as a mail link
       if_not_html: "Si vous n'avez pas fait ce changement, écrivez dès que possible à %{contact} pour que nous puissions corriger la situation."
+    username_changed_email:
+      subject: "MakerRepo | Votre nom d'utilisateur a changé"
+      preheader: "MakerRepo - Votre nom d'utilisateur a changé"
+      # %{site_link} = link to makerepo.com
+      why_received_html: "Vous avez reçu ce courriel parce que le nom d'utilisateur de votre compte %{site_link} a été changé."
+      # %{previous} and %{new} = the usernames, in bold
+      from_to_html: "Votre nom d'utilisateur %{previous} a été remplacé par %{new} par un administrateur de MakerRepo."
+      sign_in: "Utilisez votre nouveau nom d'utilisateur, ou votre courriel, pour vous connecter. Votre mot de passe n'a pas changé."
+      # %{link} = the address of the member's profile, as a link
+      profile_html: "Votre profil se trouve maintenant à %{link}. L'adresse avec votre ancien nom d'utilisateur ne fonctionne plus."
+      # %{contact} = the MakerRepo contact address, as a mail link
+      questions_html: "Si vous avez des questions sur ce changement, écrivez à %{contact}."
     confirm_password_change:
       subject: "MakerRepo | Votre mot de passe a été changé"
       preheader: "MakerRepo - Votre mot de passe a été changé"

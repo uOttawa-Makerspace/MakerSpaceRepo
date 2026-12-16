@@ -29,6 +29,13 @@ class MsrMailer < ApplicationMailer
     mail(to: old_email, locale: user.locale)
   end
 
+  # Tells a member that an admin changed their username, with the old and the new one and a link to the profile.
+  def username_changed_email(user, old_username)
+    @user = user
+    @old_username = old_username
+    mail(to: @user.email)
+  end
+
   def confirm_password_change(user)
     @user = user
     mail(to: @user.email)

@@ -212,7 +212,9 @@ class Admin::UsersController < AdminAreaController
       return
     end
 
+    old_username = user.username
     if user.update(username: params[:rename])
+      MsrMailer.username_changed_email(user, old_username).deliver_later
       flash[:notice] = t("admin_area.users.flash.renamed")
     else
       flash[:alert] = validation_message(user, "failed_saves.username")
