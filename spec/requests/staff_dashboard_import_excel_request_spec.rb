@@ -29,7 +29,7 @@ RSpec.describe "Staff dashboard import_excel",
   end
 
   def raw_upload(name, content)
-    file = Tempfile.new([File.basename(name, ".*"), File.extname(name)])
+    file = Tempfile.new([File.basename(name, ".*"), File.extname(name)], binmode: true)
     tempfiles << file
     file.write(content)
     file.flush
@@ -191,7 +191,36 @@ RSpec.describe "Staff dashboard import_excel",
       end
     end
 
-    it "shows a reference and no exception text when signing in fails unexpectedly" do
+    it "says a package of the right kind but with a broken workbook cannot be read, and reports it by class only" do
+      package = Zip::OutputStream.write_buffer do |zip|
+        zip.put_next_entry("xl/workbook.xml")
+        zip.write("<not xml")
+        zip.put_next_entry("[Content_Types].xml")
+        zip.write("<a")
+      end.string
+      reports = []
+      allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] }
+
+      expect { post "/staff_dashboard/import_excel", params: { file: raw_upload("people.xlsx", package) } }
+        .not_to change(LabSession, :count)
+
+      expect(flash[:alert]).to start_with("The file could not be read as a spreadsheet.")
+      expect(reports.map { |error, _| [error.class, error.message] })
+        .to eq([[StaffDashboardController::UnreadableSpreadsheet, "the upload could not be read (NoMethodError)"]])
+      expect(reports.first.last).to include(handled: true, severity: :warning)
+    end
+
+    it "does not hide a bug while signing a listed user in: the error page is shown and no notice is set" do
+      create(:user, :regular_user, username: "willfail")
+      allow(LabSession).to receive(:sign_in).and_raise(NoMethodError, "undefined method 'x'")
+
+      import([["willfail"]])
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(flash[:notice]).to be_nil
+    end
+
+    it "shows a reference and no exception text when signing in fails in the database" do
       create(:user, :regular_user, username: "willfail")
       allow(LabSession).to receive(:sign_in).and_raise(ActiveRecord::StatementInvalid, "secret sql detail")
       allow(Rails.error).to receive(:report)

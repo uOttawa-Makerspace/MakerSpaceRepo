@@ -92,17 +92,18 @@ class StaffDashboardController < StaffAreaController
       return refuse_import(:file_type, name: file.original_filename)
     end
 
-    faulty_user_data = sign_in_listed_users(read_spreadsheet(file))
+    labels = listed_labels(file)
+    return refuse_import(:unreadable) if labels.nil?
+
+    faulty_user_data = sign_in_listed_users(labels)
     flash[:notice] = I18n.t("staff_dashboard.flash.import_done")
     if faulty_user_data.any?
       flash[:alert_yellow] = I18n.t("staff_dashboard.flash.import_not_found", count: faulty_user_data.size)
       flash[:alert] = I18n.t("staff_dashboard.flash.import_errors", users: faulty_user_data.join(", "))
     end
     redirect_to staff_dashboard_index_path
-  rescue Zip::Error, Roo::Error, Ole::Storage::FormatError
-    # The file is not a readable spreadsheet of the type its name says.
-    refuse_import(:unreadable)
-  rescue StandardError => e
+  rescue ActiveRecord::ActiveRecordError => e
+    # Signing in a listed user failed in the database. Any other error is a bug and is not rescued.
     report_unexpected(e, source: "staff_dashboard#import_excel")
     flash[:alert] = unexpected_error_message
     redirect_to staff_dashboard_index_path
@@ -374,6 +375,9 @@ class StaffDashboardController < StaffAreaController
 
   IMPORT_EXTENSIONS = %w[.xls .xlsx].freeze
 
+  # Raised only to be reported (Rails.error.report): an uploaded spreadsheet could not be read.
+  UnreadableSpreadsheet = Class.new(StandardError)
+
   def refuse_import(cause, **options)
     flash[:alert] = I18n.t("errors.staff.dashboard.import_#{cause}", **options)
     redirect_to staff_dashboard_index_path
@@ -387,17 +391,33 @@ class StaffDashboardController < StaffAreaController
     end
   end
 
-  # Signs in the user named on each row (by email, name or username, first column) for the standard session length;
-  # returns the cell values that matched no user.
-  def sign_in_listed_users(spreadsheet)
-    not_found = []
-    (1..spreadsheet.last_row).each do |i|
-      user_data = spreadsheet.row(i)[0].to_s.downcase
-      next if user_data.blank?
+  # The first column of the uploaded sheet, lower-cased, one entry per row; nil when the file cannot be read as a
+  # spreadsheet. The file is arbitrary uploaded bytes: Roo, with the zip, XML and OLE readers under it, raises its own
+  # errors for a file of the wrong kind (quietly nil), and whatever else the damage hits (RuntimeError, ArgumentError,
+  # NoMethodError), so every error from reading it means "not a readable spreadsheet". That second kind is reported as a
+  # warning by class only, so a Roo bug would show up there.
+  def listed_labels(file)
+    sheet = read_spreadsheet(file)
+    (1..sheet.last_row.to_i).map { |i| sheet.row(i)[0].to_s.downcase }
+  rescue Zip::Error, Roo::Error, Ole::Storage::FormatError
+    nil
+  rescue StandardError => e
+    Rails.error.report(UnreadableSpreadsheet.new("the upload could not be read (#{e.class})"), handled: true,
+                                                                                               severity: :warning,
+                                                                                               context: { source: "staff_dashboard#import_excel" })
+    nil
+  end
 
-      user = newest_user_matching(user_data)
+  # Signs in the user named on each label (by email, name or username) for the standard session length; returns the
+  # labels that matched no user.
+  def sign_in_listed_users(labels)
+    not_found = []
+    labels.each do |label|
+      next if label.blank?
+
+      user = newest_user_matching(label)
       if user.nil?
-        not_found << user_data
+        not_found << label
         next
       end
       LabSession.sign_in(user, @space)
