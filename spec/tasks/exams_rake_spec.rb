@@ -152,6 +152,48 @@ RSpec.describe "exams:check_expired_exams" do
     expect(CGI.unescapeHTML(staff_mail.body.decoded)).not_to include("try one more time")
   end
 
+  describe "a fail on the last attempt" do
+    def last_attempt
+      create(:exam, user: student, training_session:, status: Exam::STATUS[:failed], score: 0,
+                    category: fixture[:training].name_en)
+      expired_exam(correct_count: 0)
+    end
+
+    def mail_text(to)
+      CGI.unescapeHTML(ActionMailer::Base.deliveries.find { |m| m.to == [to.email] }.body.decoded)
+    end
+
+    it "issues no retake and tells the member and staff that every attempt is used" do
+      exam = last_attempt
+      expect { run_task }.not_to change(Exam, :count)
+      expect(exam.reload.status).to eq("failed")
+      expect(mail_text(student)).to include("You have used all your attempts at this exam, so no more attempts " \
+                                            "are available. Contact the Makerspace staff if you want to try again.")
+      expect(mail_text(student)).not_to include("try one more time")
+      expect(mail_text(student)).not_to include("for new exams")
+      staff_text = mail_text(fixture[:trainer])
+      expect(staff_text).to include("#{student.name.titleize} has used all their attempts at this exam, " \
+                                    "so no retake was sent.")
+      expect(staff_text).not_to include("try one more time")
+      expect(staff_text).not_to include("No more actions are needed.")
+    end
+
+    it "words both mails in French for French recipients" do
+      student.update!(locale: "fr")
+      fixture[:trainer].update!(locale: "fr")
+      last_attempt
+      run_task
+      expect(mail_text(student)).to include("Vous avez utilisé toutes vos tentatives pour cet examen. Aucune autre " \
+                                            "tentative n'est donc possible.")
+      expect(mail_text(student)).not_to include("première tentative")
+      staff_text = mail_text(fixture[:trainer])
+      expect(staff_text).to include("#{student.name.titleize} a utilisé toutes ses tentatives pour cet examen. " \
+                                    "Aucune reprise n'a donc été envoyée.")
+      expect(staff_text).not_to include("première tentative")
+      expect(staff_text).not_to include("Vous n'avez rien d'autre à faire.")
+    end
+  end
+
   it "grades every exam and queues each mail on its own when one address cannot be delivered to" do
     first = expired_exam(correct_count: 3)
     later = expired_exam(correct_count: 3).tap { |e| e.update!(user: create(:user, :regular_user)) }

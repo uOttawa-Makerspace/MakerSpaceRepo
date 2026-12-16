@@ -35,9 +35,10 @@ class Exam < ApplicationRecord
 
   # Grades the exam once, in one transaction under a row lock: stores its score and status, and on a pass
   # certifies the user at the session's level, on a fail issues a retake while the user has fewer than
-  # MAX_ATTEMPTS exams for the session. Returns :passed or :failed when it graded the exam now, or
+  # MAX_ATTEMPTS exams for the session. Returns :passed, or :failed with a retake issued, when it graded
+  # the exam now; :failed_no_attempts_left when it failed it on the user's last attempt (no retake is due);
   # :failed_no_questions when it failed it but could not issue the retake due because the training has
-  # no questions at the session's level (that is reported, for staff to add questions), :not_open
+  # no questions at the session's level (that is reported, for staff to add questions); :not_open
   # when it is graded already (or expired, unless after_expiry is true) and :empty when it has no questions,
   # which is left ungraded (a fail would issue a retake). Returns :not_graded, with nothing saved and the
   # error reported, when a record of the grade (the certification) fails validation; the exam stays as it
@@ -104,11 +105,16 @@ class Exam < ApplicationRecord
     :passed
   end
 
-  # :failed, or :failed_no_questions when a retake is due but there are no questions to draw it from.
+  # :failed with a retake issued; :failed_no_attempts_left when the user has used every attempt, or
+  # :failed_no_questions when a retake is due but there are no questions to draw it from.
   def issue_retake
-    return :failed if user.exams.where(training_session_id: training_session.id).count >= MAX_ATTEMPTS
+    return :failed_no_attempts_left if attempts_used_up?
 
     Exam.issue!(user, training_session).zero? ? :failed_no_questions : :failed
+  end
+
+  def attempts_used_up?
+    user.exams.where(training_session_id: training_session.id).count >= MAX_ATTEMPTS
   end
 
   def report_retake_not_issued

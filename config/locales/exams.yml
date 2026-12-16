@@ -35,6 +35,7 @@ en:
       score:
         passed: "Score: %{score}. You passed the exam."
         failed: "Score: %{score}. You failed the exam."
+        failed_no_attempts_left: "Score: %{score}. You failed the exam. You have used all your attempts, so no more attempts are available. Contact the Makerspace staff if you want to try again."
         failed_no_questions: "Score: %{score}. You failed the exam. No retake could be sent because this training has no questions at this level yet. Staff have been told."
       expired: "This exam has expired."
       cannot_finish_finished: "You cannot finish an exam that is already finished."
@@ -126,6 +127,7 @@ fr:
       score:
         passed: "Note : %{score}. Vous avez réussi l'examen."
         failed: "Note : %{score}. Vous avez échoué à l'examen."
+        failed_no_attempts_left: "Note : %{score}. Vous avez échoué à l'examen. Vous avez utilisé toutes vos tentatives. Aucune autre tentative n'est donc possible. Communiquez avec le personnel du Makerspace si vous souhaitez réessayer."
         failed_no_questions: "Note : %{score}. Vous avez échoué à l'examen. Aucune reprise n'a pu vous être envoyée, car cette formation n'a pas encore de questions à ce niveau. Le personnel a été averti."
       expired: "Cet examen est expiré."
       cannot_finish_finished: "Vous ne pouvez pas terminer un examen déjà terminé."
