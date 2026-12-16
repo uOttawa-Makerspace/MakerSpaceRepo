@@ -56,12 +56,12 @@ class Repository < ApplicationRecord
   scope :fuzzy_search,
         ->(query) do
           where(
-            'SIMILARITY(LOWER(UNACCENT(title)), LOWER(UNACCENT(:query))) > 0.15 OR
-          SIMILARITY(LOWER(UNACCENT(description)), LOWER(UNACCENT(:query))) > 0.15',
+            'SIMILARITY(LOWER(UNACCENT(repositories.title)), LOWER(UNACCENT(:query))) > 0.15 OR
+          SIMILARITY(LOWER(UNACCENT(repositories.description)), LOWER(UNACCENT(:query))) > 0.15',
             query:
           ).order(
             sanitize_sql_for_order(
-              [Arel.sql('similarity(title, ?) DESC'), [query]]
+              [Arel.sql('similarity(repositories.title, ?) DESC'), [query]]
             )
           )
         end

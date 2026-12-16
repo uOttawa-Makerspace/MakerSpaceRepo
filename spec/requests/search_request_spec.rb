@@ -159,6 +159,28 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(repos).to eq([pub_robot])
     end
 
+    it "combines a query with the category filter" do
+      CategoryOption.find_or_create_by!(name: "Wearable")
+      worn = create(:repository, title: "Laser Etched Bracelet", description: "Worn on the wrist")
+      Category.create!(repository_id: worn.id, name: "Wearable")
+
+      get search_path(q: "Laser", category: "wearable")
+
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([worn])
+    end
+
+    it "combines a query with the liked filter for a signed-in user" do
+      liked = create(:repository, title: "Laser Etched Bracelet", description: "Worn on the wrist")
+      user = sign_in_as(:regular)
+      Like.create!(user_id: user.id, repository_id: liked.id)
+
+      get search_path(q: "Laser", liked: "1")
+
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([liked])
+    end
+
     it "matches without regard to accents, in the query or in the title" do
       accented = create(:repository, title: "Découpe Bois", description: "Planche")
       plain = create(:repository, title: "Decoupe Carton", description: "Boite")
