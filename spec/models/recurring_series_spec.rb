@@ -209,6 +209,35 @@ RSpec.describe RecurringSeries do
         .to raise_error(described_class::UnsupportedRule, /HOURLY/)
     end
 
+    it "names the finer-than-daily frequency as the rule wrote it, and nothing else" do
+      expect { series("RRULE:freq=hourly;COUNT=3", at(2027, 11, 7, 0), at(2027, 11, 7, 0, 30)) }
+        .to raise_error(described_class::UnsupportedRule, "repeat rules finer than daily are not supported: hourly")
+      expect { series("RRULE:FREQ=MINUTELY", at(2027, 11, 7, 0), at(2027, 11, 7, 0, 30)) }
+        .to raise_error(described_class::UnsupportedRule, "repeat rules finer than daily are not supported: MINUTELY")
+    end
+
+    {
+      "an UNTIL that is not a date" => ["RRULE:FREQ=DAILY;UNTIL=garbage", 'no time information in "garbage"'],
+      "an empty UNTIL" => ["RRULE:FREQ=DAILY;UNTIL=", 'no time information in ""'],
+      "an UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345T000000Z", "argument out of range"],
+      "a local UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345T000000", "argument out of range"],
+      "a date UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345", "argument out of range"],
+      "an EXDATE with a month 13" => ["RRULE:FREQ=DAILY\nEXDATE:20271345T000000Z", "argument out of range"]
+    }.each do |name, (rule, why)|
+      it "says why #{name} cannot be read" do
+        expect { starting(series(rule, at(2027, 3, 1), at(2027, 3, 2)), at(2027, 3, 1), at(2027, 4, 1)) }
+          .to raise_error(described_class::UnsupportedRule, "the repeat rule has a date that cannot be read: #{why}")
+      end
+    end
+
+    it "hands the repeat library an UNTIL in UTC: the end of a date, a wall time, or the instant as given" do
+      body = ->(rule) { series(rule, at(2027, 3, 1), at(2027, 3, 2)).send(:rule_body) }
+      expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303")).to eq("FREQ=DAILY;UNTIL=20270304T045959Z")
+      expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303T090000")).to eq("FREQ=DAILY;UNTIL=20270303T140000Z")
+      expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303T090000Z;COUNT=2"))
+        .to eq("FREQ=DAILY;UNTIL=20270303T090000Z;COUNT=2")
+    end
+
     {
       "an UNTIL that is not a date" => "RRULE:FREQ=DAILY;UNTIL=garbage",
       "an empty UNTIL" => "RRULE:FREQ=DAILY;UNTIL=",
