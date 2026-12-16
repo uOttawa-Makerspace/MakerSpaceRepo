@@ -16,7 +16,7 @@ class Admin::TrainingSessionsController < AdminAreaController
 
     if params[:start_date].present? && params[:end_date].present?
       @sessions =
-        @sessions.between_dates_picked(params[:start_date], params[:end_date])
+        @sessions.created_on_days(params[:start_date].to_date, params[:end_date].to_date)
     end
 
     @sessions = @sessions.filtered_by(params)

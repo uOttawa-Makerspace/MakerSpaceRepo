@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Certification < ApplicationRecord
+  include DateRangeFilterable
+
   # A certification belongs to its user even after the account was soft-deleted: the history stays complete.
   belongs_to :user, -> { including_deleted }, class_name: "User", optional: true
   belongs_to :demotion_staff, -> { including_deleted }, class_name: "User", optional: true
@@ -19,10 +21,6 @@ class Certification < ApplicationRecord
   validates :level, inclusion: { in: %w[Beginner Intermediate Advanced] }
 
   default_scope -> { where(active: true) }
-  scope :between_dates_picked,
-        ->(start_date, end_date) {unscoped.
-          where("created_at BETWEEN ? AND ? ", start_date, end_date)
-        }
   scope :inactive, -> { unscoped.where(active: false) }
 
   # The reason recorded when revoking a project badge deactivates the certification it granted.

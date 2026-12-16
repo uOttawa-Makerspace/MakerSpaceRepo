@@ -184,25 +184,6 @@ RSpec.describe TrainingSession, type: :model do
         expect(training_session.course).to eq("GNG2101")
       end
     end
-
-    context "#between_dates_picked" do
-      it "should return no training sessions" do
-        start_date = Date.yesterday.beginning_of_day
-        end_date = Date.yesterday.end_of_day
-        expect(
-          TrainingSession.between_dates_picked(start_date, end_date).count
-        ).to eq(1)
-      end
-
-      it "should return one training sessions" do
-        start_date = Date.yesterday.beginning_of_day
-        end_date = Date.tomorrow.end_of_day
-        expect(
-          TrainingSession.between_dates_picked(start_date, end_date).count
-        ).to eq(4)
-      end
-    end
-
   end
 
   describe "Chunk 12: validations and filters" do

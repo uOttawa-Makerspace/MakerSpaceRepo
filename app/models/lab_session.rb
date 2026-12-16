@@ -1,14 +1,11 @@
 # frozen_string_literal: true
 
 class LabSession < ApplicationRecord
+  include DateRangeFilterable
+
   # A visit belongs to its user even after the account was soft-deleted: the history stays complete.
   belongs_to :user, -> { including_deleted }, optional: true
   belongs_to :space, optional: true
-
-  scope :between_dates_picked,
-        ->(start_date, end_date) {
-          where("created_at BETWEEN ? AND ? ", start_date, end_date)
-        }
 
   # Gets most recent active session for a user id
   # for all spaces. For a specific space scope it with .where(space_id:)

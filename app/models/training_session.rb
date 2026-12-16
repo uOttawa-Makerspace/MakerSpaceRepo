@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class TrainingSession < ApplicationRecord
+  include DateRangeFilterable
+
   belongs_to :training, optional: true
   # The instructor, including one whose account was soft-deleted: past sessions keep their instructor.
   belongs_to :user, -> { including_deleted }, optional: true
@@ -29,13 +31,6 @@ class TrainingSession < ApplicationRecord
   before_save :check_course
 
   default_scope -> { order(updated_at: :desc) }
-
-  # Sessions made on any day from the first to the last, each taken as a
-  # whole day in the app time zone.
-  scope :between_dates_picked,
-        ->(start_date, end_date) {
-          where(training_sessions: { created_at: start_date.to_date.beginning_of_day..end_date.to_date.end_of_day })
-        }
 
   scope :filter_by_date_range,
         ->(range) {

@@ -145,28 +145,6 @@ RSpec.describe Repository, type: :model do
     end
   end
 
-  describe "#scopes" do
-    context "#between_dates_picked" do
-      it "should return one" do
-        create(:repository, created_at: "2017-07-07 19:15:39.406247")
-        start_date = DateTime.new(2016, 2, 3, 4, 5, 6)
-        end_date = DateTime.new(2018, 2, 3, 4, 5, 6)
-        expect(
-          Repository.between_dates_picked(start_date, end_date).count
-        ).to eq(1)
-      end
-
-      it "should return zero" do
-        create(:repository, created_at: "2020-07-07 19:15:39.406247")
-        start_date = DateTime.new(2019, 2, 3, 4, 5, 6)
-        end_date = DateTime.new(2020, 2, 3, 4, 5, 6)
-        expect(
-          Repository.between_dates_picked(start_date, end_date).count
-        ).to eq(0)
-      end
-    end
-  end
-
   describe "methods" do
     context "#private?" do
       it "shoudn't be private" do

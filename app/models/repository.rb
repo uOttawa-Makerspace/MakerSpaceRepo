@@ -102,11 +102,6 @@ class Repository < ApplicationRecord
   #           inclusion: { within: CategoryOption.show_options },
   #           presence: { message: "A category is required."},
   #           length: {maximum: 5, message:"You may only select 5 categories."}
-  scope :between_dates_picked,
-        ->(start_date, end_date) do
-          where('created_at BETWEEN ? AND ? ', start_date, end_date)
-        end
-
   before_save do
     self.youtube_link = nil if youtube_link && !YoutubeID.from(youtube_link)
   end
