@@ -150,6 +150,7 @@ class RepositoriesController < SessionsController
   end
 
   def update
+    preload_attachments
     if save_with_categories_and_equipments
       @repository.clear_zip_cache
       flash[:notice] = "Project updated successfully!"
@@ -392,6 +393,12 @@ class RepositoriesController < SessionsController
 
     redirect_to url_for(action: action_name, user_username: username, id: params[:id], only_path: true, **request.query_parameters.symbolize_keys),
                 status: :found
+  end
+
+  # Validating the project files and photos reads each one's attachment; load them together.
+  def preload_attachments
+    associations = [{ repo_files: :file_attachment }, { photos: :image_attachment }]
+    ActiveRecord::Associations::Preloader.new(records: [@repository], associations: associations).call
   end
 
   def set_repository

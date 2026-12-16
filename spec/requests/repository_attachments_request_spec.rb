@@ -32,9 +32,7 @@ RSpec.describe "Repository attachments on update", type: :request do
 
   before { content_login!(owner) }
 
-  # Saving a repository that holds two or more project files loads each file's attachment with its own
-  # query (an N+1 that Bullet reports), so these examples run with Bullet off.
-  describe "removing a project file", skip_bullet: true do
+  describe "removing a project file" do
     let!(:kept) { repo.repo_files.create!(file: named_pdf("kept.pdf")) }
     let!(:removed) { repo.repo_files.create!(file: named_pdf("removed.pdf")) }
 

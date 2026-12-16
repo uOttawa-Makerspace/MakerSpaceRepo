@@ -28,7 +28,7 @@ class Repository < ApplicationRecord
   accepts_nested_attributes_for :photos, allow_destroy: true
   validates_associated :photos
 
-  has_many :repo_files, dependent: :destroy
+  has_many :repo_files, dependent: :destroy, inverse_of: :repository
   accepts_nested_attributes_for :repo_files, allow_destroy: true
   validates_associated :repo_files
 
