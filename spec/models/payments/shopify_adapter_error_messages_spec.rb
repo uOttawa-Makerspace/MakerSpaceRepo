@@ -116,4 +116,49 @@ RSpec.describe "Shopify refusals in error messages" do
       expect(everything_said + report.inspect).not_to include(marker)
     end
   end
+
+  describe "the cause chain of an error from the client" do
+    def chain_of(error) = [error, *(error.cause ? chain_of(error.cause) : [])]
+
+    def raised_by
+      yield
+      raise "nothing raised"
+    rescue StandardError => e
+      e
+    end
+
+    def stub_raw(body, status:)
+      stub_request(:post, shopify_graphql_url).to_return(status: status, body: body, headers: ShopifyHttpHelpers::JSON_HEADERS)
+    end
+
+    it "has no cause carrying the body of a refused status" do
+      stub_raw({ "errors" => marker }.to_json, status: 422)
+      error = raised_by { Payments::ShopifyAdapter.admin_client.query(query: "query x { a }") }
+      expect(chain_of(error).size).to eq(1)
+      expect(chain_of(error).map(&:message).join).not_to include(marker)
+    end
+
+    it "has no cause carrying an answer that is not JSON" do
+      stub_raw("<p>#{marker}</p>", status: 400)
+      error = raised_by { Payments::ShopifyAdapter.admin_client.query(query: "query x { a }") }
+      expect(error).to be_a(JSON::ParserError)
+      expect(chain_of(error).map(&:message).join).not_to include(marker)
+      expect(chain_of(error).size).to eq(1)
+    end
+
+    it "has no cause carrying the body when a metafield lookup fails" do
+      stub_raw({ "errors" => marker }.to_json, status: 500)
+      error = raised_by { Payments::ShopifyAdapter::Metafields.of(gid) }
+      expect(error).to be_a(Payments::ShopifyAdapter::Metafields::FAILED)
+      expect(chain_of(error).map(&:message).join).not_to include(marker)
+      expect(chain_of(error).size).to eq(1)
+    end
+
+    it "has no cause carrying a webhook body that is not JSON" do
+      webhook = Payments::ShopifyAdapter::Webhook.new(body: "{#{marker}", headers: {}, secrets: ["s"])
+      error = raised_by { webhook.send(:body) }
+      expect(error).to be_a(Payments::WebhookRejected)
+      expect(chain_of(error).size).to eq(1)
+    end
+  end
 end
