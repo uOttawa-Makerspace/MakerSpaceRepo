@@ -589,6 +589,22 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
       expect(Certification.where(user: student, training_session: session_record).count).to eq(1)
     end
 
+    it "finishing twice certifies once, mails once and creates no retake" do
+      exam = new_exam
+      log_in!(student)
+      answer_all(exam, correct_count: 3)
+      expect { perform_enqueued_jobs { 2.times { finish(exam) } } }
+        .to change(Certification, :count).by(1).and change(Exam, :count).by(0)
+      expect(exam.reload).to have_attributes(status: "passed", score: 100)
+      expect(deliveries.map(&:to)).to eq([[student.email]])
+    end
+
+    it "finishing a failed exam twice creates one retake and mails once" do
+      exam = new_exam
+      expect { perform_enqueued_jobs { 2.times { finish(exam) } } }.to change(Exam, :count).by(1)
+      expect(deliveries.map(&:to)).to eq([[student.email]])
+    end
+
     it "cannot turn a failed exam into a pass by rewriting the answers and finishing again" do
       exam = new_exam
       log_in!(student)
