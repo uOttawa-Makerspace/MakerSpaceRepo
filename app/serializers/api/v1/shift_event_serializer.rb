@@ -28,49 +28,67 @@ module Api
 
       # Same as `call`, but also says whether a cap cut the response short.
       def result(space:, from:, to:, user_id: nil)
+        colors = StaffSpace.where(space_id: space.id).pluck(:user_id, :color).to_h
+        shown, truncated = pick_occurrences(listed_events(space, from, to, user_id), from, to)
+        # Assignees are read only for the events that are listed: a series with no occurrence in the window
+        # or an event past the item cap is never shown, so its assignments are not loaded.
+        ActiveRecord::Associations::Preloader.new(records: shown.map(&:event).uniq,
+                                                  associations: { event_assignments: :user }).call
+        Result.new(shown.map { |occurrence| format(occurrence, colors) }, truncated)
+      end
+
+      Occurrence = Struct.new(:event, :id, :start_time, :end_time) do
+        def self.whole(event) = new(event, "event-#{event.id}", event.start_time, event.end_time)
+      end
+
+      def listed_events(space, from, to, user_id)
         events = Event.where(space_id: space.id, draft: false, event_type: "shift")
                       .where("((events.recurrence_rule IS NULL OR events.recurrence_rule = '') AND events.start_time >= :from AND events.end_time <= :to) " \
                              "OR (events.recurrence_rule <> '' AND events.start_time < :to)", from: from, to: to)
         events = events.where(id: EventAssignment.where(user_id: user_id).select(:event_id)) if user_id
-        events = events.includes(event_assignments: :user).order(:start_time, :id)
-        colors = StaffSpace.where(space_id: space.id).pluck(:user_id, :color).to_h
-
-        items = []
-        truncated = false
-        events.each do |event|
-          if items.size >= MAX_ITEMS
-            truncated = true
-            break
-          end
-          if event.recurrence_rule.present?
-            room = MAX_ITEMS - items.size
-            found = expand(event, from, to, colors, [room, MAX_OCCURRENCES_PER_EVENT].min)
-            truncated ||= found.truncated
-            items.concat(found.items)
-          else
-            items << format(event, colors)
-          end
-        end
-        Result.new(items, truncated)
+        events.order(:start_time, :id)
       end
 
-      def expand(event, from, to, colors, limit = MAX_OCCURRENCES_PER_EVENT)
-        found = RecurringSeries.for_record(event).occurrences_starting_in(from..to, limit: limit)
-        items = found.occurrences.map do |occ|
-          format(event, colors, occ.starts_at, occ.ends_at).merge(id: "event-#{event.id}-#{occ.starts_at.to_i}")
+      # The occurrences to list, in order, and whether a cap cut them short. Nothing here reads assignments.
+      def pick_occurrences(events, from, to)
+        shown = []
+        truncated = false
+        events.each do |event|
+          return [shown, true] if shown.size >= MAX_ITEMS
+
+          if event.recurrence_rule.present?
+            found = expand(event, from, to, [MAX_ITEMS - shown.size, MAX_OCCURRENCES_PER_EVENT].min)
+            truncated = found.truncated || truncated
+            shown.concat(found.items)
+          else
+            shown << Occurrence.whole(event)
+          end
         end
-        Result.new(items, found.truncated)
+        [shown, truncated]
+      end
+
+      def expand(event, from, to, limit = MAX_OCCURRENCES_PER_EVENT)
+        found = RecurringSeries.for_record(event).occurrences_starting_in(from..to, limit: limit)
+        occurrences = found.occurrences.map do |occ|
+          Occurrence.new(event, "event-#{event.id}-#{occ.starts_at.to_i}", occ.starts_at, occ.ends_at)
+        end
+        Result.new(occurrences, found.truncated)
       rescue *RecurringSeries::UNREADABLE_RULE => e
         # A stored rule that cannot be expanded: report it, with the event id only, then show
         # the event once if it is inside the window (legacy behaviour). Any other error is a bug and raises.
         Rails.error.report(e, handled: true, context: { event_id: event.id })
-        Result.new(event.start_time >= from && event.end_time <= to ? [format(event, colors)] : [], false)
+        Result.new(inside?(event, from, to) ? [Occurrence.whole(event)] : [], false)
       end
 
-      def format(event, colors, start_time = event.start_time, end_time = event.end_time)
+      def inside?(event, from, to) = event.start_time >= from && event.end_time <= to
+
+      def format(occurrence, colors)
+        event = occurrence.event
+        start_time = occurrence.start_time
+        end_time = occurrence.end_time
         assignments = event.event_assignments.select(&:user)
         {
-          id: "event-#{event.id}",
+          id: occurrence.id,
           title: event.display_title,
           start: start_time.iso8601,
           end: end_time.iso8601,

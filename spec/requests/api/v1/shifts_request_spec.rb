@@ -25,6 +25,11 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
   def window = { start: (t0 - 1.day).iso8601, end: (t0 + 7.days).iso8601 }
   def shift(attrs = {}) = create(:event, { space: space, event_type: "shift", title: "Shift", start_time: t0, end_time: t0 + 2.hours }.merge(attrs))
 
+  # the model refuses these rules now; insert them as legacy rows exist
+  def stored_shift(rule, attrs = {})
+    shift(attrs).tap { |e| e.update_column(:recurrence_rule, rule) }
+  end
+
   it "401s a guest and 403s a regular user" do
     shifts(window, as: nil)
     expect(response).to have_http_status(:unauthorized)
@@ -135,6 +140,74 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
     expect(count).to be <= 8 # token user, space, assignment check, events, assignments, users, staff_spaces, + slack
   end
 
+  describe "events that are read but not shown" do
+    let(:ann) { create(:user, :staff, name: "Ann Staff") }
+
+    def assign(event) = EventAssignment.create!(event: event, user: ann)
+
+    def ended_series
+      shift(recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=2", start_time: t0 - 30.days, end_time: t0 - 29.days)
+    end
+
+    # Reads of the tables the listing touches while the block runs.
+    def queries(&)
+      count = 0
+      tables = /FROM "(events|event_assignments|users|staff_spaces)"/
+      counter = ->(*, payload) { count += 1 if payload[:sql].match?(tables) }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
+      count
+    end
+
+    def list_for_staff
+      get "/api/v1/spaces/#{space.id}/shifts", params: window, headers: json_headers.merge(auth(staff))
+    end
+
+    it "lists nothing for an assigned series that ended before the window" do
+      assign(ended_series)
+      shifts(window)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to eq("[]")
+    end
+
+    it "lists nothing for assigned series that all fall outside the window or are refused" do
+      assign(ended_series)
+      assign(stored_shift("NOT A RULE", start_time: t0 - 3.days, end_time: t0 - 3.days + 1.hour))
+      allow(Rails.error).to receive(:report)
+      shifts(window)
+      expect(response.body).to eq("[]")
+    end
+
+    it "shows the events that fall in the window and none of those that do not, with their assignees" do
+      assign(ended_series)
+      shown = assign(shift).event
+      shifts(window)
+      expect(body.map { |r| r["id"] }).to eq(["event-#{shown.id}"])
+      expect(body.first["title"]).to eq("Shift for Ann Staff")
+    end
+
+    it "does not read assignments of events cut off by the item cap" do
+      stub_const("Api::V1::ShiftEventSerializer::MAX_ITEMS", 2)
+      kept = Array.new(2) { |i| shift(start_time: t0 + i.hours, end_time: t0 + i.hours + 20.minutes) }
+      kept.each { |event| assign(event) }
+      assign(shift(start_time: t0 + 5.hours, end_time: t0 + 6.hours))
+      shifts(window)
+      expect(body.map { |r| r["id"] }).to eq(kept.map { |e| "event-#{e.id}" })
+      expect(response.headers["X-Truncated"]).to eq("true")
+    end
+
+    it "keeps the number of queries the same however many events are listed" do
+      assign(shift)
+      assign(shift(recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3"))
+      small = queries { list_for_staff }
+      4.times do |i|
+        assign(shift(start_time: t0 + (i + 1).hours, end_time: t0 + (i + 1).hours + 20.minutes))
+        assign(shift(recurrence_rule: "RRULE:FREQ=DAILY;COUNT=2", start_time: t0 + (i + 1).minutes))
+      end
+      large = queries { list_for_staff }
+      expect(large).to eq(small)
+    end
+  end
+
   it "404s an unknown space and a non-integer id" do
     shifts(window, id: 0)
     expect(response).to have_http_status(:not_found)
@@ -173,11 +246,6 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
   describe "runaway recurrence rules" do
     let(:wide) { { start: t0.iso8601, end: (t0 + 100.days).iso8601 } }
     let(:red_gradient) { "linear-gradient(to right, #ff0000 0.0%, #ff0000 100.0%);" }
-
-    # the model refuses these rules now; insert them as legacy rows exist
-    def stored_shift(rule, attrs = {})
-      shift(attrs).tap { |e| e.update_column(:recurrence_rule, rule) }
-    end
 
     # Repeat-library steps (one per period of candidates) taken while the block runs. A
     # deterministic bound on expansion work: wall-clock limits failed under gate load.
