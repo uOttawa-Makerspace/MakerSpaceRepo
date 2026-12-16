@@ -21,7 +21,7 @@ RSpec.describe "Staff proficient project sessions", type: :request,
     sign_in_as(:regular)
     get staff_proficient_project_session_path(pps)
     expect(response).to redirect_to(root_path)
-    expect(flash[:alert]).to eq("You cannot access this area.")
+    expect(flash[:alert]).to eq("You don't have access to that page.")
   end
 
   %i[staff admin].each do |role|

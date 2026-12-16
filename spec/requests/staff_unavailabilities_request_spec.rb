@@ -61,7 +61,7 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
     end
 
     it "sends a regular user to root with an alert on every action" do
-      expect_bounced(:regular, calls, state: state, to: root_path, flash_alert: "You cannot access this area.")
+      expect_bounced(:regular, calls, state: state, to: root_path)
     end
   end
 

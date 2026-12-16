@@ -196,7 +196,7 @@ class KeyRequestsController < SessionsController
 
   def ensure_staff_or_teams_program
     @user = current_user
-    unless @user.staff? || @user.admin? ||
+    unless @user.staff? ||
              @user.programs.pluck(:program_type).include?(Program::TEAMS)
       redirect_to root_path
       flash[:alert] = "You cannot access this area."

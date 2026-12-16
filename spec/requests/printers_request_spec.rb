@@ -29,11 +29,10 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
       end
 
       %i[regular volunteer].each do |role|
-        it "#{helper}: #{role} is bounced to root with an alert" do
+        it "#{helper}: #{role} gets 403" do
           sign_in_as(role)
           get send(helper, format: :json)
-          expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq("You cannot access this area.")
+          expect(response).to have_http_status(:forbidden)
         end
       end
     end
@@ -57,15 +56,15 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
   describe "admin-only actions as staff" do
     before { sign_in_as(:staff) }
 
-    it "redirects index back (to root without referer) with an alert" do
+    it "sends index home with the no-access message" do
       get printers_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
-    it "redirects add_printer and remove_printer, changing nothing" do
+    it "sends add_printer and remove_printer home, changing nothing" do
       expect { post add_printer_printers_path, params: { printer: { number: "7" }, model_id: um2p.printer_type_id } }.not_to change(Printer, :count)
-      expect(flash[:alert]).to eq("You cannot access this area")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect { post remove_printer_printers_path, params: { remove_printer: um2p.id } }.not_to change(Printer, :count)
       expect(response).to redirect_to(root_path)
     end

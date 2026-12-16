@@ -1,8 +1,8 @@
 class MembershipsController < SessionsController
+  include AdminOnly
+
   before_action :signed_in, except: [:index]
-  before_action only: %i[admin_create_membership revoke] do
-    head :unauthorized unless current_user.admin?
-  end
+  before_action :ensure_admin, only: %i[admin_create_membership revoke]
   before_action :no_container, only: :index
 
   def index

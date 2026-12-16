@@ -1,10 +1,9 @@
 class StaffSpacesController < StaffAreaController
-  def bulk_add_users
-    unless current_user.admin?
-      flash[:alert] = "Only admins can add staff to spaces."
-      return redirect_back(fallback_location: root_path)
-    end
+  include AdminOnly
 
+  before_action :ensure_admin, only: :bulk_add_users
+
+  def bulk_add_users
     unless params[:space_ids].present? && params[:user_ids].present?
       flash[:alert] = "Make sure you selected spaces and users."
       return redirect_back(fallback_location: root_path)

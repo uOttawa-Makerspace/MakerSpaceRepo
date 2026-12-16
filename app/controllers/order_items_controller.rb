@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class OrderItemsController < DevelopmentProgramsController
+  include AdminOnly
+
   # Modals are fragments fetched by the staff-only requests page
   before_action :ensure_staff_modal,
                 only: %i[
@@ -9,7 +11,7 @@ class OrderItemsController < DevelopmentProgramsController
                   revoke_order_item_modal
                 ]
 
-  before_action :ensure_admin_revoke, only: :revoke
+  before_action :ensure_admin, only: :revoke
 
   # Every cart change goes through Order#change_items!: it locks the order row (the lock checkout
   # takes) and refuses a cart that is no longer in progress, so an item added, re-quantified or
@@ -138,10 +140,6 @@ class OrderItemsController < DevelopmentProgramsController
 
   def ensure_staff_modal
     head :forbidden unless current_user.staff?
-  end
-
-  def ensure_admin_revoke
-    head :forbidden unless current_user.admin?
   end
 
   def order_item_params

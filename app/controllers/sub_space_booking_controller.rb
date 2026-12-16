@@ -1,4 +1,6 @@
 class SubSpaceBookingController < SessionsController
+  include AdminOnly
+
   before_action :no_container
   before_action :user_account
   before_action :user_approved, only: [:create]
@@ -13,7 +15,7 @@ class SubSpaceBookingController < SessionsController
                   get_sub_space_booking
                   bulk_approve_decline
                 ]
-  before_action :user_admin, only: [:publish]
+  before_action :ensure_admin, only: [:publish]
   before_action :user_booking_belongs, only: %i[delete edit update]
 
   # We're using the standard layout, no real control over the partial rendering
@@ -279,7 +281,7 @@ class SubSpaceBookingController < SessionsController
   # Only staff and admins may fetch a booking's details (get_sub_space_booking),
   # so the calendar feed tells the page whether a click can open one.
   def viewer_may_open_details
-    @user.admin? || @user.staff?
+    @user.staff?
   end
 
   # A delete from the booking page's fetch (JSON) is answered 204 and the page reloads to show the notice; any other
@@ -854,14 +856,9 @@ class SubSpaceBookingController < SessionsController
     
   end
   def user_admin_or_staff
-    return if current_user.admin? || current_user.staff?
+    return if current_user.staff?
       redirect_to root_path,
                   alert: t("sub_space_booking.messages.staff_required")
-    
-  end
-  def user_admin
-    return if current_user.admin?
-      redirect_to root_path, alert: t("sub_space_booking.messages.admin_required")
     
   end
   def user_booking_belongs

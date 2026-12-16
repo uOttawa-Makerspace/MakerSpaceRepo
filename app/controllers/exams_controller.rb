@@ -1,11 +1,12 @@
 class ExamsController < SessionsController
+  include AdminOnly
   before_action :current_user
   before_action :set_exam
   before_action :signed_in,
                 only: %i[index show create_from_training create_for_single_user destroy finish_exam]
   before_action :grant_access, only: [:show]
   before_action :check_exam_status, only: [:show]
-  before_action :only_admin_access, only: [:destroy]
+  before_action :ensure_admin, only: [:destroy]
   before_action :only_session_staff_access,
                 only: %i[create_from_training create_for_single_user]
   before_action :require_question_pool,
@@ -88,12 +89,6 @@ class ExamsController < SessionsController
 
   def set_exam
     @exam = Exam.find_by(id: params[:id]) || Exam.new
-  end
-
-  def only_admin_access
-    return if current_user.admin?
-    flash[:alert] = I18n.t("exams.flash.no_access")
-    redirect_to root_path
   end
 
   def only_session_staff_access

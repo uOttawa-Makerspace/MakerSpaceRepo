@@ -1165,7 +1165,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
                            public: false)
       put sub_space_booking_publish_path(sub_space_booking_id: booking.id)
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You must be an admin to view this page.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(booking.reload.public).to be(false)
 
       log_in!(create(:user, :admin, booking_approval: true))

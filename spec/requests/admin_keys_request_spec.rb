@@ -48,7 +48,6 @@ RSpec.describe "Admin keys",
           sign_in_as(role)
           instance_exec(&call)
           expect_admin_area_bounce(guest: role == :guest)
-          expect(flash[:alert]).to be_nil
         end
       end
     end

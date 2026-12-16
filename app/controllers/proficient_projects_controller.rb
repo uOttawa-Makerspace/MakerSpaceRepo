@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 class ProficientProjectsController < DevelopmentProgramsController
-  before_action :only_admin_access,
+  include AdminOnly
+  before_action :ensure_admin,
                 only: %i[
                   new
                   create
@@ -214,16 +215,10 @@ class ProficientProjectsController < DevelopmentProgramsController
            proficient_project: @proficient_project,
            status: ["Awarded", "In progress", "Waiting for approval"]
          )
-         .blank? && !(current_user.admin? || current_user.staff?)
+         .blank? && !current_user.staff?
         redirect_to development_programs_path
         flash[:alert] = t("errors.shop.projects.no_access")
       end
-  end
-
-  def only_admin_access
-    return if current_user.admin?
-      redirect_to proficient_projects_path
-      # flash[:alert] = "Only admin members can access this area."
   end
 
   def only_staff_access

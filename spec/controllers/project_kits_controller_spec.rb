@@ -36,7 +36,7 @@ RSpec.describe ProjectKitsController, type: :controller do
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         get :new
-        expect(response).to redirect_to project_kits_path
+        expect(response).to redirect_to root_path
         # expect(flash[:alert]).to eq("You must be a part of the Development Program to access this area.")
       end
     end
@@ -147,7 +147,7 @@ RSpec.describe ProjectKitsController, type: :controller do
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         patch :mark_delivered, params: { project_kit_id: "" }
-        expect(response).to redirect_to project_kits_path
+        expect(response).to redirect_to root_path
         # expect(flash[:alert]).to eq("You must be a part of the Development Program to access this area.")
       end
     end

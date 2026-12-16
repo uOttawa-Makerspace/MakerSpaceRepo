@@ -121,18 +121,18 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
 
   describe "admin-only: new / edit / create / update / destroy" do
     %i[regular staff].each do |role|
-      it "#{role} is silently redirected to the index (no flash) and changes nothing" do
+      it "#{role} is sent home with the no-access message and changes nothing" do
         content_sign_in_as(role)
         get new_proficient_project_path
-        expect(response).to redirect_to(proficient_projects_path)
-        expect(flash[:alert]).to be_nil
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         get edit_proficient_project_path(project)
-        expect(response).to redirect_to(proficient_projects_path)
+        expect(response).to redirect_to(root_path)
         expect { post proficient_projects_path, params: project_params }.not_to change(ProficientProject, :count)
         patch proficient_project_path(project), params: project_params(title: "Hacked")
         expect(project.reload.title).to eq("Cool widget")
         expect { delete proficient_project_path(project) }.not_to change(ProficientProject, :count)
-        expect(response).to redirect_to(proficient_projects_path)
+        expect(response).to redirect_to(root_path)
       end
     end
 

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class ProjectRequirementsController < ProficientProjectsController
-  before_action :only_admin_access
+  before_action :ensure_admin
   before_action :set_proficient_project, except: :destroy
   def create
     project_requirement =

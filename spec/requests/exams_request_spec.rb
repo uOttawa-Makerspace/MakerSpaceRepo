@@ -927,7 +927,7 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
         sign_in_as(role)
         expect { delete exam_path(exam) }.not_to change(Exam, :count)
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 

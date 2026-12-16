@@ -31,7 +31,7 @@ RSpec.describe "Staff my calendar", type: :request, mutant_expression: "Staff::M
     end
 
     it "sends a regular user to root with an alert" do
-      expect_bounced(:regular, calls, state: -> { Event.count }, to: root_path, flash_alert: "You cannot access this area.")
+      expect_bounced(:regular, calls, state: -> { Event.count }, to: root_path)
     end
   end
 

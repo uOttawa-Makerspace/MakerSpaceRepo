@@ -81,9 +81,9 @@ RSpec.describe MembershipsController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
       end
 
-      it "returns unauthorized" do
+      it "sends a non-admin home" do
         post :admin_create_membership, params: { user_id: @regular_user.id, extend_days: 5 }
-        expect(response).to have_http_status(:unauthorized)
+        expect(response).to redirect_to root_path
       end
     end
   end

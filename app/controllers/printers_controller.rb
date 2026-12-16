@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class PrintersController < StaffAreaController
+  include AdminOnly
   layout "staff_area"
 
   before_action :ensure_admin, only: %i[index add_printer remove_printer]
@@ -185,15 +186,6 @@ class PrintersController < StaffAreaController
       params.require(:printer).permit(:number, :maintenance)
     else
       params.require(:printer).permit(:maintenance)
-    end
-  end
-
-  def ensure_admin
-    @user = current_user
-
-    unless @user.admin?
-      flash[:alert] = "You cannot access this area"
-      redirect_back(fallback_location: root_path)
     end
   end
 end

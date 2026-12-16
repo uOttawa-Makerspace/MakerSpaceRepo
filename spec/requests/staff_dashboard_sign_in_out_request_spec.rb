@@ -107,7 +107,7 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)",
     it "refuses a regular user and signs nobody in" do
       sign_in_as(:regular)
       expect { put "/staff_dashboard/add_users", params: { added_users: visitor.username }, as: :json }.not_to change(LabSession, :count)
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
     end
   end
 
@@ -246,7 +246,7 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)",
       session_row = sign_in_session(visitor, space)
       sign_in_as(:regular)
       put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }, as: :json
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
       expect(session_row.reload.sign_out_time).to be > Time.zone.now
     end
   end

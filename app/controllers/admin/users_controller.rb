@@ -3,7 +3,6 @@
 class Admin::UsersController < AdminAreaController
   before_action :load_user, only: %i[show edit update change_email]
   before_action :refuse_deleted_user, only: %i[edit update change_email]
-  before_action :require_admin, only: %i[update change_email rename_user delete_repository delete_user restore_user toggle_lock_user set_role manage_roles]
   # delete_user re-checks the admin's own password: counted in the same budget as change_password and
   # change_email (ReauthThrottle), so re-entered passwords share one attempt limit.
   include ReauthThrottle
@@ -239,16 +238,6 @@ class Admin::UsersController < AdminAreaController
     params[:password].to_s
   end
 
-
-  # ============================================
-  # Authorization
-  # ============================================
-
-  def require_admin
-    return if @user&.admin?
-    
-    redirect_to root_path, alert: t("admin_area.users.flash.no_permission")
-  end
 
   # ============================================
   # Parameter Validation

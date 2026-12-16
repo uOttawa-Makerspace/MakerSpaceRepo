@@ -1,5 +1,7 @@
 class CouponCodesController < DevelopmentProgramsController
-  before_action :admin_only
+  include AdminOnly
+
+  before_action :ensure_admin
 
   def index
     @coupon_codes = CouponCode.unclaimed
@@ -44,12 +46,6 @@ class CouponCodesController < DevelopmentProgramsController
     else
       redirect_to coupon_codes_path,
                   alert: @coupon_code.errors.full_messages.to_sentence
-    end
-  end
-
-  def admin_only
-    unless current_user.admin?
-      redirect_to root_path, alert: "Admin access only."
     end
   end
 

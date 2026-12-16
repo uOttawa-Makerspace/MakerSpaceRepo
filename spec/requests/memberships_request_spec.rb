@@ -274,13 +274,13 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       expect(response).to redirect_to(login_path)
     end
 
-    it "answers a bare 401 to regular users and staff and creates nothing" do
+    it "sends regular users and staff home with the no-access message and creates nothing" do
       [user, staff].each do |u|
         get logout_path
         shop_log_in!(u)
         expect { post admin_create_membership_memberships_path, params: params }.not_to change(Membership, :count)
-        expect(response).to have_http_status(:unauthorized)
-        expect(response.body).to be_blank
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 
@@ -372,26 +372,26 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       expect(membership.reload.status).to eq("paid")
     end
 
-    # revoke is admin-only, with the same head :unauthorized denial as admin_create_membership
-    it "401s a regular user (even a non-owner) and leaves the membership alone" do
+    # revoke is admin-only, refused like admin_create_membership
+    it "sends a regular user (even a non-owner) home and leaves the membership alone" do
       shop_log_in!(user)
       patch revoke_membership_path(membership)
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to redirect_to(root_path)
       expect(membership.reload.status).to eq("paid")
       expect(other.memberships.active).not_to be_empty
     end
 
-    it "401s the membership's own owner" do
+    it "sends the membership's own owner home" do
       shop_log_in!(other)
       patch revoke_membership_path(membership)
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to redirect_to(root_path)
       expect(membership.reload.status).to eq("paid")
     end
 
-    it "401s staff" do
+    it "sends staff home" do
       shop_log_in!(staff)
       patch revoke_membership_path(membership)
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to redirect_to(root_path)
       expect(membership.reload.status).to eq("paid")
     end
 

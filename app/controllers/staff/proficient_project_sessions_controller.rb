@@ -3,9 +3,5 @@ class Staff::ProficientProjectSessionsController < StaffDashboardController
 
   def show
     @current_proficient_project_session = ProficientProjectSession.find(params[:id])
-    return if current_user.staff?
-      redirect_to development_programs_path
-      flash[:alert] = 
-"Only admin members or staff members may view the session."
   end
 end

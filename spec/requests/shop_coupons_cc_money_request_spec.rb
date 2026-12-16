@@ -273,14 +273,14 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)",
       expect(CouponCode.exists?(coupon.id)).to be(true)
     end
 
-    it "bounces non-admins (user, staff) to root with 'Admin access only.' and changes nothing" do
+    it "sends non-admins (user, staff) home with the no-access message and changes nothing" do
       [user, staff].each do |u|
         get logout_path
         shop_log_in!(u)
 
         get coupon_codes_path
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("Admin access only.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
 
         get edit_coupon_code_path(coupon)
         expect(response).to redirect_to(root_path)

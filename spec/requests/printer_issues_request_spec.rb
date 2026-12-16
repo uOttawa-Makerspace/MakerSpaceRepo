@@ -28,7 +28,7 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
         sign_in_as(:regular)
         get send(helper)
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 
@@ -219,8 +219,8 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       it "does not let staff change the address" do
         Setting.maintenance_email = "kept@example.com"
         patch update_notification_email_printer_issues_path, params: { notification_email: "other@example.com" }
-        expect(response).to redirect_to(printer_issues_path)
-        expect(flash[:alert]).to eq("Only admins can change the notification email.")
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(Setting.maintenance_email).to eq("kept@example.com")
       end
 

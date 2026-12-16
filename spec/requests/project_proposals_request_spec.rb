@@ -1250,12 +1250,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
   end
 
   describe "DELETE destroy", mutant_expression: "ProjectProposalsController#destroy" do
-    it "refuses guests, owners and staff with a redirect and an alert" do
+    it "sends guests to login and owners and staff home with the no-access message" do
       [nil, owner, create(:user, :staff)].each do |user|
         content_login!(user) if user
         expect { delete project_proposal_path(pending) }.not_to change(ProjectProposal, :count)
-        expect(response).to redirect_to(project_proposals_path)
-        expect(flash[:alert]).to eq("Only admins can delete project proposals.")
+        expect(URI(response.location).path).to eq(user ? root_path : login_path)
+        expect(flash[:alert]).to eq(user ? "You don't have access to that page." : nil)
       end
     end
 
@@ -1302,10 +1302,10 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       [other, owner, create(:user, :staff)].each do |user|
         content_login!(user)
         post approve_project_proposals_path, params: { id: pending.id }
-        expect(response).to redirect_to(project_proposals_path)
-        expect(flash[:alert]).to eq("Only admins can review project proposals.")
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         post decline_project_proposals_path, params: { id: approved.id }
-        expect(response).to redirect_to(project_proposals_path)
+        expect(response).to redirect_to(root_path)
       end
       expect(pending.reload).to have_attributes(approved: nil, admin_id: nil)
       expect(approved.reload.approved).to eq("approved")

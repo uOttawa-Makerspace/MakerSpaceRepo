@@ -132,7 +132,7 @@ class VolunteersController < SessionsController
       redirect_to login_path and return
     end
 
-    @volunteer = if params[:user_id].present? && (current_user.staff? || current_user.admin?)
+    @volunteer = if params[:user_id].present? && current_user.staff?
                    User.find_by(id: params[:user_id]) || current_user
                  else
                    current_user
@@ -202,7 +202,7 @@ class VolunteersController < SessionsController
   end
 
   def grant_access_list
-    unless current_user.admin? || current_user.staff?
+    unless current_user.staff?
       redirect_to root_path
       flash[:alert] = I18n.t("volunteer_area.flash.no_access")
     end

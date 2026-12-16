@@ -72,7 +72,7 @@ class BadgesController < DevelopmentProgramsController
     certifications = certifications.where(users: { deleted: false }) unless @user.admin?
 
     # Apply user filter if not admin/staff
-    certifications = certifications.where(user: @user) unless @user.admin? || @user.staff?
+    certifications = certifications.where(user: @user) unless @user.staff?
 
     # Apply search if present
     if search_term.present?

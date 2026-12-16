@@ -138,8 +138,8 @@ class SessionsController < ApplicationController
   # (user_id / repository.users), or a password already entered this session
   # (the session stores the repository id, never the raw URL segment).
   def repository_unlocked?(repository)
-    authorized_repo_ids.include?(repository.id) || @user.admin? ||
-      @user.staff? || repository.editable_by?(@user)
+    authorized_repo_ids.include?(repository.id) || @user.staff? ||
+      repository.editable_by?(@user)
   end
 
   # Redirects to the password page when a private repository is still locked.

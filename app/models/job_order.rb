@@ -193,7 +193,7 @@ class JobOrder < ApplicationRecord
   def accessible_by?(user)
     return false if user.nil?
 
-    user.admin? || user.staff? || user.id == user_id
+    user.staff? || user.id == user_id
   end
 
   # Posts +text+ to the order's chat as +sender+ and, when it was saved, emails the other participants. Call it after

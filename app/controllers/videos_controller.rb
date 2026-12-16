@@ -1,7 +1,8 @@
 class VideosController < DevelopmentProgramsController
+  include AdminOnly
   include VideosHelper
   before_action :with_development_header
-  before_action :grant_access_admin
+  before_action :ensure_admin
   before_action :set_video, only: %i[destroy]
 
   def index
@@ -60,12 +61,5 @@ class VideosController < DevelopmentProgramsController
       :learning_module_id,
       video: []
     )
-  end
-
-  def grant_access_admin
-    unless current_user.admin?
-      redirect_to root_path
-      flash[:alert] = "You cannot access this area."
-    end
   end
 end

@@ -18,6 +18,7 @@ en:
       request_failed: "The request failed and the server gave no reason. Reload the page and try again. If it keeps happening, contact the makerspace staff."
       copy_failed: "The text could not be copied. Select it and copy it by hand."
       network: "The server could not be reached. Check your connection and try again."
+      no_access: "You don't have access to that page."
     staff:
       space_not_assigned: "You are not assigned to that space."
       dashboard:
