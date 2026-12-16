@@ -87,6 +87,24 @@ RSpec.describe User, type: :model do
       end
     end
 
+    context "a missing or blank name or username" do
+      let(:user) { create(:user, :regular_user) }
+
+      [[:name, nil], [:name, " \t"], [:username, nil], [:username, "  "]].each do |column, value|
+        it "is refused by validation and by the database (#{column}: #{value.inspect})" do
+          stored = user.attributes.slice("name", "username")
+
+          expect(user.update(column => value)).to be(false)
+          expect(user.errors[column]).to be_present
+          error = value.nil? ? ActiveRecord::NotNullViolation : ActiveRecord::CheckViolation
+          expect do
+            User.transaction(requires_new: true) { user.update_column(column, value) } # rubocop:disable Rails/SkipsModelValidations
+          end.to raise_error(error)
+          expect(user.reload.attributes.slice("name", "username")).to eq(stored)
+        end
+      end
+    end
+
     context "email" do
       it { should validate_presence_of(:email) }
       context "uniqueness" do

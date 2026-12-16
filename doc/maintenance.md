@@ -381,6 +381,16 @@ Verify afterwards (read only): `SELECT count(*) FROM repositories WHERE search_v
 
 Reversible: `down` drops the index, the column and the two configurations and leaves every row as it was. The previous image runs with the column in place.
 
+### Deploy step: every user has a name and a username
+
+The release that makes `users.name` and `users.username` NOT NULL, each with a check that it is not blank (`users_name_present_check`, `users_username_present_check`, migration `20261215130000`), needs no manual step; `web` runs it on boot. The model already requires both, so no page or endpoint changes; the database now refuses a missing or blank value from writes that skip validations as well. If any user, deleted ones included, has a missing or blank name or username, the migration stops, changes nothing and gives the counts, which stops the deploy; settle those rows by hand with the maintainers, then deploy again. A copy of a recent backup had none. Each check is added without validation, validated without blocking writes, and then the column is set NOT NULL; every step waits at most 3 seconds for its lock and is retried. It took well under a second on that copy.
+
+Before merging (read only): `SELECT count(*) FILTER (WHERE name IS NULL OR name !~ '\S'), count(*) FILTER (WHERE username IS NULL OR username !~ '\S') FROM users;` returns `0 | 0`.
+
+Verify afterwards (read only): `SELECT conname FROM pg_constraint WHERE conrelid = 'users'::regclass AND conname LIKE 'users_%_present_check';` returns both checks, and `SELECT column_name, is_nullable FROM information_schema.columns WHERE table_name = 'users' AND column_name IN ('name', 'username');` returns `NO` for both.
+
+Reversible: `down` makes both columns nullable again and drops the two checks; no row changes.
+
 ### Deploy step: membership status default
 
 The release that changes the column default of `memberships.status` from `paid` to `pending` (migration `20261113110000`) needs no manual step; `web` runs it on boot. The model has always created memberships as pending; only a row inserted without a status (raw SQL, `insert_all`) used the column default, and would have counted as paid. No existing row is read or written, and it cannot stop on the data.
