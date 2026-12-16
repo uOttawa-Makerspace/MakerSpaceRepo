@@ -64,4 +64,14 @@ RSpec.describe "Badge icon on the volunteer stats page",
 
     expect(badge_icon(training).at_css("title").text).to eq("Embroidery")
   end
+
+  it "answers with a server error when the badge icon cannot be drawn, instead of hiding the icon" do
+    training = create(:training, skill: skill, name_en: "Laser Cutter", name_fr: "Découpeuse laser")
+    certify(training, "Beginner")
+    allow(TrainingLevel).to receive(:numeral).and_raise(ArgumentError, "badge icon failed")
+
+    get my_stats_volunteers_path
+
+    expect(response).to have_http_status(:internal_server_error)
+  end
 end
