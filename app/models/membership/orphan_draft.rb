@@ -45,20 +45,31 @@ class Membership
       def settle_orphan_draft(gid, membership_id)
         state, draft = Payments::ShopifyAdapter::DraftOrders.fetch_or_raise(gid)
         return :cleared if state == :gone
-        unless marked_for?(draft['tags'], membership_id)
-          raise Refused, "the draft order is not marked for membership ##{membership_id} of this environment"
-        end
+        refuse_unless_marked!(draft, membership_id)
         return :kept if Payments::ShopifyAdapter::DraftStatus.paid?(draft)
-        raise Refused, "the draft order has the unknown status #{draft['status'].inspect}" unless Payments::ShopifyAdapter::DraftStatus.payable?(draft)
 
+        refuse_unknown_status!(draft)
         delete_orphan_draft(gid, "Membership #{membership_id}")
       end
 
       private
 
+      def refuse_unless_marked!(draft, membership_id)
+        return if marked_for?(draft['tags'], membership_id)
+
+        raise Refused, "the draft order is not marked for membership ##{membership_id} of this environment"
+      end
+
+      def refuse_unknown_status!(draft)
+        return if Payments::ShopifyAdapter::DraftStatus.payable?(draft)
+
+        raise Refused, "the draft order has the unknown status #{draft['status'].inspect}"
+      end
+
       def delete_orphan_draft(gid, record)
         result = Payments::ShopifyAdapter::DraftRemoval.call(gid, record: record)
-        return { deleted: :deleted, gone: :cleared, completed: :kept }.fetch(result.outcome) unless result.outcome == :open
+        outcome = { deleted: :deleted, gone: :cleared, completed: :kept }[result.outcome]
+        return outcome if outcome
 
         raise Refused, "Shopify did not delete the draft order: #{result.refusal}"
       end

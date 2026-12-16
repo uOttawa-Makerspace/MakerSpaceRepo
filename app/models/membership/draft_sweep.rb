@@ -11,6 +11,7 @@
 # left alone: its creator may still be about to store it. Drafts made before memberships carried a marker have none
 # and are never listed or touched.
 class Membership
+  # See the note above: the sweep of one kind of draft, the rules being those of ShopifyDraftSweep.
   class DraftSweep < ShopifyDraftSweep
     SUMMARY_MESSAGE = "membership draft sweep: unresolved drafts"
     LOCK_KEY = Zlib.crc32("Membership::DraftSweep")
@@ -26,14 +27,23 @@ class Membership
 
     def min_age = MIN_AGE
 
-    def reconcile_draft(membership_id, gid, may_delete:, context:)
+    def reconcile_draft(membership_id, gid, may_delete:, **)
       Membership.reconcile_orphan_draft!(membership_id, gid, may_delete: may_delete)
     end
 
     # The drafts the database does not back, counted with one query over all the memberships.
     def orphan_count(drafts, _context)
-      rows = Membership.where(id: drafts.map(&:last).uniq).pluck(:id, :status, :shopify_draft_order_id).to_h { |id, status, stored| [id, [status, stored]] }
-      drafts.count { |gid, membership_id| !(rows[membership_id] && Membership.backs_draft?(gid, status: rows[membership_id][0], stored_gid: rows[membership_id][1])) }
+      rows = stored_drafts(drafts.map(&:last))
+      drafts.count do |gid, membership_id|
+        status, stored = rows[membership_id]
+        !(status && Membership.backs_draft?(gid, status: status, stored_gid: stored))
+      end
+    end
+
+    # membership id => [status, stored draft id], for the listed memberships in ONE query.
+    def stored_drafts(membership_ids)
+      rows = Membership.where(id: membership_ids.uniq).pluck(:id, :status, :shopify_draft_order_id)
+      rows.to_h { |id, status, stored| [id, [status, stored]] }
     end
   end
 end

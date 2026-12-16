@@ -19,11 +19,12 @@ RSpec.describe Membership::DraftSweep, type: :model,
 
   def membership_with_draft!(stored: nil, status: "pending")
     create(:membership, user: create(:user, :regular_user), membership_tier: tier, status: status,
-                        shopify_draft_order_id: stored)
+                        start_date: nil, end_date: nil, shopify_draft_order_id: stored)
   end
 
   def draft_node(id, membership, status: "OPEN", tags: nil, created_at: old)
-    { "id" => id, "status" => status, "tags" => tags || [operating_tag, "membership:#{membership.id}"], "createdAt" => created_at }
+    { "id" => id, "status" => status, "tags" => tags || [operating_tag, "membership:#{membership.id}"],
+      "createdAt" => created_at }
   end
 
   def sweep(*nodes)
@@ -33,8 +34,7 @@ RSpec.describe Membership::DraftSweep, type: :model,
 
   describe "tagging" do
     it "marks a draft created for a checkout with the operating tag and the membership's marker" do
-      membership = membership_with_draft!(status: "pending")
-      membership.update_columns(start_date: nil, end_date: nil)
+      membership = membership_with_draft!
       membership.checkout_link
 
       create_call = shopify.calls.find { |c| c[:query].include?("draftOrderCreate") }
@@ -138,11 +138,13 @@ RSpec.describe Membership::DraftSweep, type: :model,
       expect(report.counts[:kept]).to eq(1)
     end
 
-    it "does not touch a draft without a membership marker, or another environment's or kind's draft, and counts the first" do
+    it "does not touch a draft without the marker, or another environment's or kind's draft, and counts the first" do
       membership = membership_with_draft!
+      other_environment = ["makerepo_other_membership", "membership:#{membership.id}"]
+      other_kind = [operating_tag, "job_order:#{membership.id}"]
       report = sweep(draft_node(gid, membership, tags: [operating_tag]),
-                     draft_node("gid://shopify/DraftOrder/2", membership, tags: ["makerepo_other_membership", "membership:#{membership.id}"]),
-                     draft_node("gid://shopify/DraftOrder/3", membership, tags: [operating_tag, "job_order:#{membership.id}"]))
+                     draft_node("gid://shopify/DraftOrder/2", membership, tags: other_environment),
+                     draft_node("gid://shopify/DraftOrder/3", membership, tags: other_kind))
 
       expect(shopify.deleted_ids).to be_empty
       expect(report.counts[:unmarked]).to eq(2)
@@ -151,7 +153,10 @@ RSpec.describe Membership::DraftSweep, type: :model,
     it "refuses to delete a draft whose tags do not name the membership when it is fetched" do
       membership = membership_with_draft!
       listed = draft_node(gid, membership)
-      shopify.on_query = ->(q, _v) { listed["tags"] = [operating_tag, "membership:#{membership.id + 1}"] if q.include?("getDraftOrder") }
+      renamed = [operating_tag, "membership:#{membership.id + 1}"]
+      shopify.on_query = lambda do |query, _variables|
+        listed["tags"] = renamed if query.include?("getDraftOrder")
+      end
       allow(Rails.error).to receive(:report)
       report = sweep(listed)
 

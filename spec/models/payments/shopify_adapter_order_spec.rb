@@ -103,7 +103,7 @@ RSpec.describe Payments::ShopifyAdapter::Order do
         .to eq([Payments::Reference.new(kind: "membership", record_id: 9, checkout_id: 3)])
     end
 
-    it "names a membership drafted before the marker existed without a record id: its id is only in the draft's metafields" do
+    it "names a membership drafted before the marker existed without a record id (the id is in the metafields)" do
       expect(references("makerepo_test_membership, makerepo_test_checkout_3"))
         .to eq([Payments::Reference.new(kind: "membership", record_id: nil, checkout_id: 3)])
     end
