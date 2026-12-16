@@ -416,28 +416,53 @@ RSpec.describe "Admin training area",
           end
         end
 
-        it "lists every session for a date range it does not know" do
+        it "lists every session for a date range it does not know, such as a year before the first session" do
           travel_to Time.zone.local(2026, 6, 20, 12) do
             old = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2019, 7, 1, 12)) }
-            get admin_training_sessions_path(date_range: "2019")
+            get admin_training_sessions_path(date_range: "2018")
             expect(listed_ids).to match_array([session_record.id, old.id])
           end
         end
 
-        it "offers the recent ranges, the year presets newest first, then all" do
-          travel_to Time.zone.local(2024, 6, 20, 12) do
+        def date_range_options
+          Nokogiri::HTML(response.body).css("select#date_range option").map { |o| o["value"] }
+        end
+
+        it "offers the recent ranges, every year from the first year with sessions to the current one, newest first, then all" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2017, 3, 1, 12)) }
             get admin_training_sessions_path
-            options = Nokogiri::HTML(response.body).css("select#date_range option").map { |o| o["value"] }
-            expect(options).to eq(%w[30_days 90_days 1_year 2024 2023 2022 2021 2020 all])
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year] + (2017..2026).map(&:to_s).reverse + %w[all])
           end
         end
 
-        it "offers and filters by every year from 2020 to the current one" do
+        it "offers only the current year when there are no sessions" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            session_record.destroy!
+            get admin_training_sessions_path
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year 2026 all])
+          end
+        end
+
+        it "takes a year before 2020 as the whole year in the app time zone" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            at = ->(time) { create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: time) } }
+            eve_before = at.call(Time.zone.local(2016, 12, 31, 21, 0))
+            first_minute = at.call(Time.zone.local(2017, 1, 1, 0, 0))
+            last_evening = at.call(Time.zone.local(2017, 12, 31, 23, 30))
+
+            get admin_training_sessions_path(date_range: "2017")
+
+            expect(listed_ids).to match_array([first_minute.id, last_evening.id])
+            expect(listed_ids).not_to include(eve_before.id)
+          end
+        end
+
+        it "filters by any offered year" do
           travel_to Time.zone.local(2026, 6, 20, 12) do
             in_2025 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2025, 7, 1, 12)) }
             get admin_training_sessions_path
-            options = Nokogiri::HTML(response.body).css("select#date_range option").map { |o| o["value"] }
-            expect(options).to eq(%w[30_days 90_days 1_year 2026 2025 2024 2023 2022 2021 2020 all])
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year 2026 2025 all])
 
             get admin_training_sessions_path(date_range: "2025")
             expect(listed_ids).to eq([in_2025.id])

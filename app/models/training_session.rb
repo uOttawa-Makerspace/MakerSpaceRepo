@@ -32,16 +32,18 @@ class TrainingSession < ApplicationRecord
 
   default_scope -> { order(updated_at: :desc) }
 
-  # The first year the date range filter offers; it offers every year from this one to the current one.
-  FIRST_LISTED_YEAR = 2020
-
-  # The years the date range filter offers, newest first, as the strings it sends.
+  # The years the date range filter offers, newest first, as the strings it sends: every year from the first
+  # year with a session to the current one, or only the current year when there are no sessions. One query;
+  # read from all sessions whatever relation it is called on.
   def self.listed_years
-    Date.current.year.downto(FIRST_LISTED_YEAR).map(&:to_s)
+    first = default_scoped.unscope(:order).minimum(:created_at)&.in_time_zone&.year
+    current = Date.current.year
+    current.downto([first || current, current].min).map(&:to_s)
   end
 
+  # +years+ is the list the page offers (listed_years); pass it to read it once per request.
   scope :filter_by_date_range,
-        ->(range) {
+        ->(range, years = listed_years) {
           case range
           when "30_days"
             where("training_sessions.created_at >= ?", 30.days.ago)
@@ -49,7 +51,7 @@ class TrainingSession < ApplicationRecord
             where("training_sessions.created_at >= ?", 90.days.ago)
           when "1_year"
             where("training_sessions.created_at >= ?", 1.year.ago)
-          when *listed_years
+          when *years
             new_years_day = Date.new(range.to_i)
             created_on_days(new_years_day, new_years_day.end_of_year)
           else

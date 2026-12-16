@@ -227,6 +227,13 @@ RSpec.describe TrainingSession, type: :model do
       expect(TrainingSession.filter_by_date_range("all")).to match_array([old, fresh])
     end
 
+    it "lists the years from the first session of all sessions, also when called on a narrower list" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner").update_columns(created_at: Time.zone.local(2024, 12, 31, 23, 0))
+        expect(TrainingSession.where(id: -1).listed_years).to eq(%w[2026 2025 2024])
+      end
+    end
+
     it "orders by updated_at desc by default and filters by trainer and training" do
       a = create(:training_session, level: "Beginner", updated_at: 1.minute.ago)
       b = create(:training_session, level: "Beginner")

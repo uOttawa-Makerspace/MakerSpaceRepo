@@ -8,8 +8,9 @@ class Admin::TrainingSessionsController < AdminAreaController
   def index
     date_range = params[:date_range].presence || "30_days"
 
+    @listed_years = TrainingSession.listed_years
     @sessions =
-      TrainingSession.filter_by_date_range(date_range).left_outer_joins(
+      TrainingSession.filter_by_date_range(date_range, @listed_years).left_outer_joins(
         :training,
         :user
       )
