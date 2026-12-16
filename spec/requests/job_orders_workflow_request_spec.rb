@@ -420,7 +420,8 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
       patch job_order_resend_quote_email_path(waiting)
 
       expect(response).to redirect_to(job_order_path(waiting.id))
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.reminder_recorded_email_failed", reference: response.request.request_id.first(8)))
+      reference = response.request.request_id.first(8)
+      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.reminder_recorded_email_failed", reference: reference))
       expect(status_names(waiting)).to eq(["Waiting for User Approval", "Sent a Quote Reminder"])
       expect(Rails.error).to have_received(:report).with(
         an_instance_of(NoMethodError), hash_including(handled: true, context: hash_including(job_order_id: waiting.id))

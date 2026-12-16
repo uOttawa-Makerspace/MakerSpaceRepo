@@ -328,7 +328,8 @@ RSpec.describe "JobOrders audit gaps", type: :request,
 
       requote!(order, task, 55)
       expect(response).to redirect_to(job_order_path(order.id))
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_saved_email_failed", reference: response.request.request_id.first(8)))
+      reference = response.request.request_id.first(8)
+      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_saved_email_failed", reference: reference))
       expect(status_names(order.reload).last).to eq("Waiting for User Approval")
       expect(order.total_price).to eq(BigDecimal("55"))
       expect(Rails.error).to have_received(:report).with(

@@ -232,9 +232,7 @@ class JobOrdersController < SessionsController
     sent = @job_order.transition!(from: [JobStatus.user_approval, JobStatus.sent_reminder],
                                   to: JobStatus.sent_reminder, actor: @user)
     if sent.ok?
-      unless deliver_quote_email(true)
-        flash[:alert] = t("job_orders.alerts.reminder_recorded_email_failed", reference: error_reference)
-      end
+      send_reminder_email
     else
       flash[:alert] = transition_message(sent)
     end
@@ -561,7 +559,7 @@ class JobOrdersController < SessionsController
     # point at a deleted draft). Staff can use resend_quote_email.
     @job_order.prefix_file_names
     post_user_comment
-    if deliver_quote_email(false, params[:user_comments])
+    if deliver_quote_email
       notice_status_updated
     else
       flash[:alert] = t("job_orders.alerts.quote_saved_email_failed", reference: error_reference)
@@ -586,16 +584,26 @@ class JobOrdersController < SessionsController
     redirect_to job_order_path(@job_order.id)
   end
 
+  def deliver_quote_email
+    deliver_quote_mail(false, params[:user_comments])
+  end
+
   # Sends the quote email (or the reminder); false when it could not be sent. Called only after the change it
   # announces is committed, so ANY error (the mail server refusing it, or a bug in building the mail) is reported
   # with the order id and answered with false: staff must learn the change was saved and the email was not, and
   # the error is reported, not swallowed.
-  def deliver_quote_email(reminder, comments = nil)
+  def deliver_quote_mail(reminder, comments = nil)
     JobOrderMailer.send_job_quote(@job_order.id, reminder, comments).deliver_now
     true
   rescue StandardError => e
     report_unexpected(e, job_order_id: @job_order.id, operation: "quote email")
     false
+  end
+
+  def send_reminder_email
+    return if deliver_quote_mail(true)
+
+    flash[:alert] = t("job_orders.alerts.reminder_recorded_email_failed", reference: error_reference)
   end
 
   def notice_status_updated
