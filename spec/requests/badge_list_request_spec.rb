@@ -13,8 +13,6 @@ RSpec.describe "Badge list",
   let(:session_record) { create(:training_session, training: training, level: "Intermediate") }
   let(:earner) { create(:user, :regular_user, name: "Ada Earner", username: "adaearner") }
 
-  before { OrderStatus.find_by!(name: "In progress") }
-
   def certify(user, level: "Intermediate")
     create(:certification, user: user, training_session: session_record, training: training, level: level)
   end
