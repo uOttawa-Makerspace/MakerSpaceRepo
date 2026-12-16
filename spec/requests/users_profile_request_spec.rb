@@ -124,6 +124,20 @@ RSpec.describe "Users profile (HTTP contract)",
     end
   end
 
+  describe "GET /:username web address", mutant_expression: "UsersController#show" do
+    it "links an http(s) address without its scheme, and shows no link for any other value" do
+      user.update_columns(url: "https://example.org/me")
+      get user_path(user.username)
+      link = Nokogiri::HTML(response.body).at_css("a[href='https://example.org/me']")
+      expect(link.text).to eq("example.org/me")
+
+      user.update_columns(url: "javascript:alert(1)")
+      get user_path(user.username)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("javascript:alert")
+    end
+  end
+
   describe "GET /:username CC balance", mutant_expression: "UsersController#show" do
     before { create(:cc_money, user: user, cc: 37) }
 

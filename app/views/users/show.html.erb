@@ -9,9 +9,9 @@
             <p><%= t('.more_info') %></p>
             <i class="fa-solid fa-location-arrow"></i> <%= @repo_user.location.presence %><br />
             <i class="fa-regular fa-clock"></i> <%= t('.joined_on') %> <%= @repo_user.created_at.to_date.to_fs :long %><br />
-            <% if @repo_user.url.present? && @repo_user.url.match?(%r{\Ahttps?://}i) %>
+            <% if (web_address = @repo_user.web_address) %>
                 <i class="fa-solid fa-link"></i>
-                <%= link_to @repo_user.url.sub(%r{\Ahttps?://}i, ''), @repo_user.url, target: '_blank', rel: 'noopener noreferrer' %><br />
+                <%= link_to web_address.to_s.sub(%r{\Ahttps?://}i, ''), web_address.to_s, target: '_blank', rel: 'noopener noreferrer' %><br />
             <% end %>
             <p><%= t('.skills') %></p>
             <% @certifications.each do |certification| %>

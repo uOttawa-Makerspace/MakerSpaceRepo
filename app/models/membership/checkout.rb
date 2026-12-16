@@ -53,7 +53,8 @@ class Membership
 
       draft = fetch_or_create_draft
       draft = replace_draft(draft) if draft.nil? || reprice?(draft)
-      draft['invoiceUrl'] || raise("Draft order #{shopify_draft_order_id} has no invoice URL")
+      invoice_url = draft['invoiceUrl'] || raise("Draft order #{shopify_draft_order_id} has no invoice URL")
+      Payments::PayLink.https(invoice_url).to_s
     end
 
     private

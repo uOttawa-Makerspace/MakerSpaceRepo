@@ -679,7 +679,7 @@ class LockerRental < ApplicationRecord
 
     if Payments::ShopifyAdapter::DraftStatus.payable?(draft)
       @checkout_state = :link
-      draft['invoiceUrl']
+      Payments::PayLink.https(draft['invoiceUrl']).to_s
     elsif Payments::ShopifyAdapter::DraftStatus.paid?(draft)
       @checkout_state = :processing
       nil

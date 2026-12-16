@@ -275,7 +275,7 @@ end
                         </p>
                         <% checkout_url = @locker_rental.checkout_link %>
                         <% if checkout_url.present? %>
-                            <%= link_to checkout_url, class: 'btn btn-info w-100' do %>
+                            <%= link_to checkout_url.to_s, class: 'btn btn-info w-100' do %>
                                 <i class="fa-solid fa-arrow-up-right-from-square"></i> <%= t('lockers.rental.checkout') %>
                             <% end %>
                         <% elsif @locker_rental.checkout_state == :processing %>

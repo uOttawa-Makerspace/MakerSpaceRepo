@@ -1452,6 +1452,14 @@ class User < ApplicationRecord
     )
   end
 
+  # The user's web address as a parsed http or https address, or nil when they have none or it is not a web address.
+  def web_address
+    uri = URI.parse(url.to_s)
+    uri if uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    nil
+  end
+
   private
 
   def serialize_computed_values(hash, cc_balance)

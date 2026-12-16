@@ -76,7 +76,7 @@ class MembershipsController < SessionsController
   # Sends the user to the checkout of their pending membership for the tier (made now if there is none). A
   # failure leaves the pending membership in place: it is reused by the next attempt.
   def start_purchase
-    redirect_to Membership.begin_purchase(current_user, membership_params[:membership_tier_id]), allow_other_host: true
+    redirect_to checkout_page, allow_other_host: true
   rescue ActiveRecord::RecordInvalid => e
     redirect_to your_memberships_memberships_path, alert: validation_message(e.record, 'errors.memberships.not_created')
   rescue StandardError => e
@@ -94,6 +94,13 @@ class MembershipsController < SessionsController
   
   def membership_params
     params.require(:membership).permit(:membership_tier_id)
+  end
+
+  # The payment page of the member's pending membership for the chosen tier: an https address on the payment
+  # provider, checked by the model before it is returned (Payments::PayLink), or the home page for a tier with no
+  # checkout.
+  def checkout_page
+    Membership.begin_purchase(current_user, membership_params[:membership_tier_id])
   end
 
   def is_user_cutoff
