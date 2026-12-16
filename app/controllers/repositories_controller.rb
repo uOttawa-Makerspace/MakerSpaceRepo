@@ -347,7 +347,7 @@ class RepositoriesController < SessionsController
   end
 
   def check_link_permission
-    unless @user.staff? || @user.admin? || @repository.editable_by?(@user)
+    unless @user.staff? || @repository.editable_by?(@user)
       flash[:alert] = "You are not allowed to perform this action!"
       redirect_to repository_path(denial_username(@repository), @repository.slug)
     end

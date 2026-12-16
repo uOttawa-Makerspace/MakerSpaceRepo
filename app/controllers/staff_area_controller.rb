@@ -11,7 +11,7 @@ class StaffAreaController < SessionsController
     return redirect_to(login_path(back_to: login_back_to)) unless signed_in?
 
     @user = current_user
-    if @user.staff? || @user.admin?
+    if @user.staff?
       record_authorization!(:staff)
     else
       redirect_to root_path

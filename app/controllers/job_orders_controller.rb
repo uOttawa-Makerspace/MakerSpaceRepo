@@ -418,7 +418,7 @@ class JobOrdersController < SessionsController
     if order.nil?
       flash[:alert] = t("job_orders.alerts.job_order_not_found")
       redirect_to job_orders_path
-    elsif @user.admin? || @user.staff? || @user.id == order.user_id
+    elsif @user.staff? || @user.id == order.user_id
       @job_order = order
     else
       flash[:alert] = t("job_orders.alerts.no_permission")
@@ -454,7 +454,7 @@ class JobOrdersController < SessionsController
   end
 
   def grant_access
-    return if current_user.staff? || current_user.admin?
+    return if current_user.staff?
       flash[:alert] = t("job_orders.alerts.cannot_access_area")
       redirect_to root_path
     

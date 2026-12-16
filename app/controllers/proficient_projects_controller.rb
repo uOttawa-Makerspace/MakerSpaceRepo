@@ -209,7 +209,7 @@ class ProficientProjectsController < DevelopmentProgramsController
            proficient_project: @proficient_project,
            status: ["Awarded", "In progress", "Waiting for approval"]
          )
-         .blank? && !(current_user.admin? || current_user.staff?)
+         .blank? && !current_user.staff?
         redirect_to development_programs_path
         flash[:alert] = "You cannot access this area."
       end

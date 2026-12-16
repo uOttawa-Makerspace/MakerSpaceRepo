@@ -1112,7 +1112,7 @@ class User < ApplicationRecord
   # The profile JSON (the user with their card, programs and certifications) is for the user,
   # staff and admins.
   def profile_json_visible_to?(viewer)
-    viewer.staff? || viewer.admin? || viewer == self
+    viewer.staff? || viewer == self
   end
 
   # Staff and Teams members keep an empty key certification, made the first time they open their
