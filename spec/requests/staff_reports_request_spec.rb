@@ -104,6 +104,15 @@ RSpec.describe "Staff xlsx reports",
       expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
+    it "names the file after the session's id even when the id in the path has trailing characters" do
+      post login_authentication_path, params: { username_email: owner.username, password: "asa32A353#" }
+      get "/staff/training_sessions/#{training_session.id}%0d%0a/training_report.xlsx"
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Content-Disposition"]).to include(
+        %(attachment; filename="training_session_#{training_session.id}_report.xlsx")
+      )
+    end
+
     it "bounces a staff member who is not the session's instructor" do
       c18_sign_in(:staff)
       get path
