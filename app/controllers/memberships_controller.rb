@@ -80,6 +80,8 @@ class MembershipsController < SessionsController
   rescue ActiveRecord::RecordInvalid => e
     redirect_to your_memberships_memberships_path, alert: validation_message(e.record, 'errors.memberships.not_created')
   rescue StandardError => e
+    # Broad until the Shopify adapter raises a typed error: it reports a refusal (HTTP status, userErrors, no invoice
+    # URL) as a plain RuntimeError, so no narrower family exists. Reported with the reference; nothing is charged.
     report_unexpected(e, source: 'memberships#create')
     redirect_to your_memberships_memberships_path,
                 alert: I18n.t('errors.memberships.checkout_failed', reference: error_reference)
