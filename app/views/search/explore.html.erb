@@ -67,4 +67,4 @@ end %>
     </div>
 </div>
 
-<%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
+<%= render PaginationComponent.new(pagy: @pagy) %>

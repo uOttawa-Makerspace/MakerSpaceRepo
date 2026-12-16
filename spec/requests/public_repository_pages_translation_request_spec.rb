@@ -148,7 +148,7 @@ RSpec.describe "Public repository pages in English and French",
   describe "profile repositories" do
     it "keeps the English wording" do
       text = visit(user_path(repo.user_username), "en")
-      expect(text).to include("Displaying repositories 1 - 1 of 1 in total", "by #{repo.user_username}")
+      expect(text).to include("Displaying 1 - 1 of 1 repositories", "by #{repo.user_username}")
       expect(text).to include("Reputation")
       expect(visit(user_path(repo.user_username), "en", show: "makes")).to include("#{repo.user_username} doesn't have any makes yet.")
       expect(visit(user_path(repo.user_username), "en", show: "projects_assigned")).to include("#{repo.user_username} doesn't have any joined projects yet.")
@@ -162,8 +162,8 @@ RSpec.describe "Public repository pages in English and French",
     it "is in French" do
       other = create(:user, :regular_user)
       text = visit(user_path(repo.user_username), "fr")
-      expect(text).to include("Affichage des dépôts 1 - 1 sur 1 au total", "par #{repo.user_username}")
-      expect(text).not_to include("Displaying repositories")
+      expect(text).to include("Affichage de 1 à 1 sur 1 dépôts", "par #{repo.user_username}")
+      expect(text).not_to include("Displaying")
       expect(visit(user_path(other.username), "fr", show: "repositories")).to include("#{other.username} n'a pas encore de dépôts.")
       expect(visit(user_path(other.username), "fr", show: "makes")).to include("#{other.username} n'a pas encore de créations.")
       expect(visit(user_path(other.username), "fr", show: "projects_assigned")).to include("#{other.username} n'a pas encore de projets participés.")

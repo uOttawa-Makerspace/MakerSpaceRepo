@@ -15,14 +15,7 @@
       </div>
       <br />
 
-      <div class="text-center my-3">
-        <% if @pagy && @pagy.count > 0 %>
-          <small class="text-muted d-block mb-2">
-            <%= t('questions.index.displaying_html', from: @pagy.from, to: @pagy.to, count: @pagy.count) %>
-          </small>
-        <% end %>
-        <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-      </div>
+      <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.questions')) %>
 
       <div class="table-responsive">
         <table class="table sessions-table table-striped">
@@ -77,9 +70,7 @@
         </table>
       </div>
 
-      <div class="text-center my-3">
-        <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-      </div>
+      <%= render PaginationComponent.new(pagy: @pagy) %>
     <% else %>
       <div class="m-5">
         <%= t('questions.index.none') %>

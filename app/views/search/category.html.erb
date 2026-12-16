@@ -81,8 +81,6 @@
     </div>
 
     <!-- Pagination -->
-    <div class="d-flex justify-content-center">
-      <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-    </div>
+    <%= render PaginationComponent.new(pagy: @pagy) %>
   </section>
 </section>
