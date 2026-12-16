@@ -335,6 +335,31 @@ RSpec.describe "Staff my calendar", type: :request, mutant_expression: "Staff::M
     end
   end
 
+  describe "a stored recurrence rule with a date the repeat library cannot read" do
+    before { create(:staff_space, user: sign_in_as(:staff), space: space) }
+
+    let(:event) do
+      create(:event, space: space, title: "Odd", start_time: Time.zone.local(2027, 3, 13, 9), end_time: Time.zone.local(2027, 3, 13, 10))
+        .tap { |e| e.update_column(:recurrence_rule, "RRULE:FREQ=DAILY;UNTIL=garbage") }
+    end
+
+    it "shows the event once and reports it, by event id" do
+      allow(Rails.error).to receive(:report).and_call_original
+      event
+      get feed, params: window
+      expect(response.parsed_body.map { |e| e["title"] }).to eq(["Odd"])
+      expect(Rails.error).to have_received(:report)
+        .with(kind_of(ArgumentError), hash_including(handled: true, context: hash_including(event_id: event.id))).once
+    end
+
+    it "does not hide a bug in expanding a series: the error page is shown" do
+      event
+      allow(RecurringSeries).to receive(:for_record).and_raise(NoMethodError, "undefined method 'x'")
+      get feed, params: window
+      expect(response).to have_http_status(:internal_server_error)
+    end
+  end
+
   # rules stored before validation existed must not pin a worker.
   describe "a stored sub-daily recurrence rule", mutant_expression: "Staff::MyCalendarController#json" do
     before { create(:staff_space, user: sign_in_as(:staff), space: space) }
