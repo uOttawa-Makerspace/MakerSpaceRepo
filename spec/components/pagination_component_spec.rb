@@ -37,6 +37,12 @@ RSpec.describe PaginationComponent, type: :component do
     expect(page).to have_no_css("div")
   end
 
+  it "renders nothing past the last page, where the range would read 0 - 0" do
+    render_inline(described_class.new(pagy: pagy_for(25, page: 9), noun: "things"))
+
+    expect(page).to have_no_text("Displaying")
+  end
+
   it "renders nothing for an empty list" do
     render_inline(described_class.new(pagy: pagy_for(0), noun: "things"))
 

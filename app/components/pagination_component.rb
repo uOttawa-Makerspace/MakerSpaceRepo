@@ -2,7 +2,7 @@
 
 # The page bar under or over a paged list: an optional "Displaying 1 - 20 of 45 <noun>" line and pagy's
 # Bootstrap page links. The links appear only when the list has more than one page; the line appears
-# whenever a noun is given and the list has records. Renders nothing when there is neither.
+# whenever a noun is given and the page has records. Renders nothing when there is neither.
 #
 # The page parameter is the one the pagy object was made with (`pagy(scope, page_key: "page_all")`).
 class PaginationComponent < ViewComponent::Base
@@ -25,7 +25,7 @@ class PaginationComponent < ViewComponent::Base
   end
 
   def summary?
-    noun.present? && pagy.present? && pagy.count.positive?
+    noun.present? && pagy.present? && pagy.from.positive?
   end
 
   def summary

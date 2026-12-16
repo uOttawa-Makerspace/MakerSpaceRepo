@@ -221,13 +221,13 @@ created_at: (i + 1).minutes.ago) end
       expect(doc.css("ul.pagination").size).to eq(2)
     end
 
-    it "shows an empty page with a zero range past the last page" do
+    it "shows an empty page with no range line past the last page" do
       sessions!(3)
       sign_in(trainer)
       get staff_training_sessions_path(page: 9)
       expect(response).to have_http_status(:ok)
       expect(session_rows.call.size).to eq(0)
-      expect(doc.text.squish).to include("Displaying 0 - 0 of 3 training sessions")
+      expect(doc.text.squish).not_to include("Displaying")
     end
 
     it "shows the first page for a page that is not a number or is negative" do
