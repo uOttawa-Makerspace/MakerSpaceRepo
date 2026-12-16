@@ -245,4 +245,30 @@ RSpec.describe "Locker checkout link", type: :request,
     expect(rental.checkout_link).to be_nil
     expect(reports).to contain_exactly(be_a(LockerRental::UnknownDraftStatus), be_a(LockerRental::UnknownDraftStatus))
   end
+
+  describe "the rental page" do
+    let(:rental) { create(:locker_rental, :await_payment, rented_by: owner) }
+
+    before { log_in!(owner) }
+
+    it "links the pay button to the draft's invoice address" do
+      get locker_rental_path(rental)
+
+      button = Nokogiri::HTML(response.body).at_css("a.btn.btn-info.w-100")
+      expect(button["href"]).to eq(new_url)
+    end
+
+    it "shows no pay button, and reports it, when the invoice address is not an https address" do
+      fake.invoice_urls[new_id] = "javascript:alert(1)"
+      reports = []
+      allow(Rails.error).to receive(:report) { |error, **| reports << error }
+
+      get locker_rental_path(rental)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("javascript:alert")
+      expect(Nokogiri::HTML(response.body).at_css("a.btn.btn-info.w-100")).to be_nil
+      expect(reports).to contain_exactly(be_a(Payments::PayLink::Refused))
+    end
+  end
 end
