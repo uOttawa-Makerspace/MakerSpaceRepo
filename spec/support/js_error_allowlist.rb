@@ -65,6 +65,9 @@ module JsErrorCheck
     { id: "js-error-chat-422", path: %r{\A/job_orders/\d+\z}, message: request_failed("/chat_messages", 422) },
     # Refused bookings answer 422; Chrome logs each as a resource error.
     { id: "js-error-booking-422", path: %r{\A/sub_space_booking(?:\z|[/?])}, message: request_failed("/sub_space_booking", 422) },
+    # A refused booking access request shows the form again with a 422; Chrome logs it as a resource error.
+    { id: "js-error-access-request-422", path: %r{\A(?:#{ORIGIN})?/sub_space_booking/request_access(?:\z|\s)},
+      message: request_failed("/sub_space_booking/request_access", 422) },
     # After a delete the page follows the redirect with a JSON request that answers 404.
     { id: "js-error-booking-delete-404", path: %r{\A/sub_space_booking(?:\z|[/?])}, message: request_failed("/sub_space_booking#booking-tab", 404) },
     # the Bootstrap tooltip of a locker row note throws when the

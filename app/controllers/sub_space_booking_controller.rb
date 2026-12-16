@@ -21,30 +21,16 @@ class SubSpaceBookingController < SessionsController
 
   def index
     @subspace = SubSpace.find(params[:room]) if params[:room].present?
-    @bookings =
-      SubSpaceBooking
-        .where(user_id: current_user.id)
-        .joins(:user)
-        .includes(:sub_space, :booking_status)
-        .order(start_time: :desc)
-
-    load_admin_queues if current_user.admin?
-    @supervisors = SpaceManagerJoin.supervisor_options
+    load_index
   end
 
+  # A request without a reason, or a Staff request without a staff supervisor, shows the form
+  # again with what the member chose and typed, and each message beside its field.
   def request_access
-    if params[:comments].blank?
-      flash[:alert] = t("sub_space_booking.messages.reason_missing")
-      redirect_to root_path
-      return
-    end
+    @access_request_errors = access_request_errors
+    return refuse_access_request if @access_request_errors.any?
 
     emails = access_request_recipients(params[:identity])
-    if emails.nil?
-      redirect_to root_path
-      return
-    end
-
     booking_approval = current_user.request_booking_access(comments: params[:comments], identity: params[:identity])
     if booking_approval.persisted?
       BookingMailer.send_booking_approval_request_sent(booking_approval.id, emails).deliver_later
@@ -607,7 +593,7 @@ class SubSpaceBookingController < SessionsController
   def access_request_recipients(identity)
     case identity
     when "JMTS" then jmts_access_request_recipients
-    when "Staff" then staff_access_request_recipients
+    when "Staff" then [staff_supervisor.email]
     when "GNG" then ["makerlab@uottawa.ca"]
     else [BookingMailer::MTC_MAILBOX]
     end
@@ -626,14 +612,42 @@ class SubSpaceBookingController < SessionsController
     emails.empty? ? [BookingMailer::MTC_MAILBOX] : emails
   end
 
-  # Returns nil (after setting the alert) when no staff supervisor was chosen.
-  def staff_access_request_recipients
+  # The chosen supervisor when it is a staff member or an admin, else nil. Looked up once per request, so the
+  # check and the mail recipient read the same user.
+  def staff_supervisor
+    return @staff_supervisor if defined?(@staff_supervisor)
+
     supervisor = User.find_by(id: params[:supervisor]) if params[:supervisor].present?
-    if supervisor.nil? || !supervisor.staff?
-      flash[:alert] = t("sub_space_booking.messages.supervisor_missing")
-      return nil
-    end
-    [supervisor.email]
+    @staff_supervisor = (supervisor if supervisor&.staff?)
+  end
+
+  # The message for each field of the access request form that the member must fix.
+  def access_request_errors
+    {
+      comments: (t("sub_space_booking.messages.reason_missing") if params[:comments].blank?),
+      supervisor: (t("sub_space_booking.messages.supervisor_missing") if supervisor_missing?)
+    }.compact
+  end
+
+  def supervisor_missing?
+    params[:identity] == "Staff" && staff_supervisor.nil?
+  end
+
+  def refuse_access_request
+    load_index
+    render :index, status: :unprocessable_content
+  end
+
+  def load_index
+    @bookings =
+      SubSpaceBooking
+        .where(user_id: current_user.id)
+        .joins(:user)
+        .includes(:sub_space, :booking_status)
+        .order(start_time: :desc)
+
+    load_admin_queues if current_user.admin?
+    @supervisors = SpaceManagerJoin.supervisor_options
   end
 
   # Users are locked in id order so two bulk approvals cannot wait on each other.

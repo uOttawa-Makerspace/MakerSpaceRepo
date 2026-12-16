@@ -183,7 +183,7 @@ RSpec.describe "Sub space booking branches",
       expect(response).to have_http_status(:ok)
       options = Capybara.string(response.body).all("select#supervisor option", visible: :all)
       expect(options.map { |option| [option.text, option[:value]] })
-        .to eq([["Alice Manager", alice.id.to_s], ["bob Manager", bob.id.to_s]])
+        .to eq([["Choose a supervisor", ""], ["Alice Manager", alice.id.to_s], ["bob Manager", bob.id.to_s]])
     end
   end
 end

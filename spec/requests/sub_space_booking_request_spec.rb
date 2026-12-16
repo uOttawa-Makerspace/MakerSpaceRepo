@@ -1445,8 +1445,8 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       log_in!(user)
 
       put request_access_sub_space_booking_index_path
-      expect(response).to redirect_to(root_path)
-      expect(flash[:alert])
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Nokogiri::HTML(response.body).at_css("#comments_error:not([hidden])").text)
         .to eq("Please provide a reason for booking access.")
 
       put request_access_sub_space_booking_index_path,
@@ -1501,8 +1501,9 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       log_in!(user)
       put request_access_sub_space_booking_index_path,
           params: { comments: "hey", identity: "Staff" }
-      expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("Please choose a staff member as your supervisor.")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Nokogiri::HTML(response.body).at_css("#supervisor_error").text)
+        .to eq("Please choose a staff member as your supervisor.")
       expect(UserBookingApproval.find_by(user: user)).to be_nil
       expect(ActionMailer::Base.deliveries).to be_empty
 

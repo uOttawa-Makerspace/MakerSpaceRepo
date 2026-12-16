@@ -126,10 +126,7 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
       it "doesn't create a request when the reason is missing" do
         put :request_access, params: { identity: "Other" }
 
-        expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq(
-          "Please provide a reason for booking access."
-        )
+        expect(response).to have_http_status(:unprocessable_content)
         expect(UserBookingApproval.where(user: @user)).to be_empty
       end
 

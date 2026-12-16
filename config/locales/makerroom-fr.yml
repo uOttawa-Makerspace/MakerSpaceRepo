@@ -30,6 +30,7 @@ fr:
       identity_gng: "Étudiant(e) inscrit(e) à un cours GNG"
       identity_other: "Autre"
       supervisor: "Superviseur"
+      supervisor_prompt: "Choisissez un superviseur"
       comments_label: "Raison de la demande d'accès *"
       comments_placeholder: "Veuillez expliquer pourquoi vous avez besoin de réserver des salles"
       submit_request: "Envoyer la demande"
