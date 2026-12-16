@@ -560,6 +560,65 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.wrong_state"))
     end
 
+    context "when a decision mail cannot be sent" do
+      let(:order) do
+        order_with_task!(owner: owner).tap { |o| advance_to!(o, :user_approval) }
+      end
+
+      before do
+        http_login!(owner)
+        allow(Rails.error).to receive(:report)
+      end
+
+      def decision_alert
+        I18n.t("job_orders.alerts.decision_saved_email_failed", reference: response.request.request_id.first(8))
+      end
+
+      def expect_reported(operation)
+        expect(Rails.error).to have_received(:report).with(
+          an_instance_of(Errno::ECONNREFUSED),
+          hash_including(handled: true, context: hash_including(job_order_id: order.id, operation: operation))
+        )
+      end
+
+      it "keeps a decline, still confirms to the customer and tells them when the staff mail fails" do
+        allow(JobOrderMailer).to receive(:send_job_user_declined).and_raise(Errno::ECONNREFUSED)
+        patch job_order_user_approval_path(order), params: { approved: "false" }
+
+        expect(response).to redirect_to(job_order_path(order))
+        expect(order.reload.latest_status.job_status).to eq(JobStatus.declined)
+        expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[owner.email]])
+        expect(flash[:alert]).to eq(decision_alert)
+        expect_reported("staff decline email")
+      end
+
+      it "keeps an approval and still tells staff when the customer confirmation fails" do
+        allow(JobOrderMailer).to receive(:send_job_decision_confirmation).and_raise(Errno::ECONNREFUSED)
+        patch job_order_user_approval_path(order), params: { approved: "true" }
+
+        expect(response).to redirect_to(job_order_path(order))
+        expect(order.reload.latest_status.job_status).to eq(JobStatus.waiting_processed)
+        expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["makerspace@uottawa.ca"]])
+        expect(flash[:alert]).to eq(decision_alert)
+        expect_reported("decision confirmation email")
+      end
+
+      it "reports each failed mail under its own operation when both fail" do
+        allow(JobOrderMailer).to receive(:send_job_user_approval).and_raise(Errno::ECONNREFUSED)
+        allow(JobOrderMailer).to receive(:send_job_decision_confirmation).and_raise(Errno::ECONNREFUSED)
+        patch job_order_user_approval_path(order), params: { approved: "true" }
+
+        expect(order.reload.latest_status.job_status).to eq(JobStatus.waiting_processed)
+        expect_reported("staff approval email")
+        expect_reported("decision confirmation email")
+      end
+
+      it "shows no alert when both mails are sent" do
+        patch job_order_user_approval_path(order), params: { approved: "true" }
+        expect(flash[:alert]).to be_nil
+      end
+    end
+
     it "answers format.js on row actions with a redirect to the order page, as for html" do
       order = order_with_task!(owner: owner)
       advance_to!(order, :user_approval)
@@ -1482,6 +1541,29 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
           expect(status_names(magic_order)).not_to include("Waiting to be Processed")
           expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["makerspace@uottawa.ca"], [owner.email]])
           expect(ActionMailer::Base.deliveries.first.subject).to eq("A user has declined a Job Order")
+        end
+
+        it "keeps the decision and shows the confirmation page with the mail alert when a mail fails" do
+          allow(Rails.error).to receive(:report)
+          allow(JobOrderMailer).to receive(:send_job_user_declined).and_raise(Errno::ECONNREFUSED)
+          patch user_magic_approval_confirmation_job_orders_path, params: { token: token, approved: "false" }
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include("Thank You for Approving/Denying the Job Order!")
+          expect(response.body).to include(
+            ERB::Util.html_escape(
+              I18n.t("job_orders.alerts.decision_saved_email_failed", reference: response.request.request_id.first(8))
+            )
+          )
+          expect(status_names(magic_order)).to end_with("Declined")
+          expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[owner.email]])
+          expect(Rails.error).to have_received(:report).with(
+            an_instance_of(Errno::ECONNREFUSED),
+            hash_including(
+              handled: true,
+              context: hash_including(job_order_id: magic_order.id, operation: "staff decline email")
+            )
+          )
         end
 
         # The status check is the only "one-time" guard: the token itself stays
