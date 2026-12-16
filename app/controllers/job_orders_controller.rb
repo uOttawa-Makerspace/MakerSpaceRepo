@@ -420,7 +420,7 @@ class JobOrdersController < SessionsController
     if order.nil?
       flash[:alert] = t("job_orders.alerts.job_order_not_found")
       redirect_to job_orders_path
-    elsif @user.staff? || @user.id == order.user_id
+    elsif order.accessible_by?(@user)
       @job_order = order
     else
       flash[:alert] = t("job_orders.alerts.no_permission")

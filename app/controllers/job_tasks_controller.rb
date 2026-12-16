@@ -284,7 +284,7 @@ class JobTasksController < SessionsController
   # Viewing the wizard: same audience as JobOrdersController#set_job_order,
   # owner, staff or admin.
   def authorize_order!
-    return if current_user.staff? || current_user.id == @job_order.user_id
+    return if @job_order.accessible_by?(current_user)
 
     flash[:alert] = t("job_orders.alerts.no_permission")
     redirect_to new_job_orders_path
