@@ -593,7 +593,7 @@ class SubSpaceBookingController < SessionsController
   def access_request_recipients(identity)
     case identity
     when "JMTS" then jmts_access_request_recipients
-    when "Staff" then staff_access_request_recipients
+    when "Staff" then [staff_supervisor.email]
     when "GNG" then ["makerlab@uottawa.ca"]
     else [BookingMailer::MTC_MAILBOX]
     end
@@ -612,14 +612,13 @@ class SubSpaceBookingController < SessionsController
     emails.empty? ? [BookingMailer::MTC_MAILBOX] : emails
   end
 
-  def staff_access_request_recipients
-    [staff_supervisor.email]
-  end
-
-  # The chosen supervisor when it is a staff member or an admin, else nil.
+  # The chosen supervisor when it is a staff member or an admin, else nil. Looked up once per request, so the
+  # check and the mail recipient read the same user.
   def staff_supervisor
+    return @staff_supervisor if defined?(@staff_supervisor)
+
     supervisor = User.find_by(id: params[:supervisor]) if params[:supervisor].present?
-    supervisor if supervisor&.staff?
+    @staff_supervisor = (supervisor if supervisor&.staff?)
   end
 
   # The message for each field of the access request form that the member must fix.
