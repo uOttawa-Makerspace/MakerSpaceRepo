@@ -3,7 +3,8 @@
 require "rails_helper"
 
 # What Shopify answers can hold a customer's name, email and invoice URL. Every error the adapter raises, and every
-# log line and error report made from one, names the status, counts and field or error-code names, never the answer's text.
+# log line and error report made from one, names the status, counts and field or error-code names, never the
+# answer's text.
 RSpec.describe "Shopify refusals in error messages" do
   let(:gid) { "gid://shopify/DraftOrder/8101" }
   let(:marker) { "customer.marker@example.test" }
@@ -13,7 +14,9 @@ RSpec.describe "Shopify refusals in error messages" do
 
   before do
     prime_shopify_context!
-    %i[error warn info].each { |level| allow(Rails.logger).to receive(level) { |line = nil, &block| logged << (line || block&.call).to_s } }
+    %i[error warn info].each do |level|
+      allow(Rails.logger).to receive(level) { |line = nil, &block| logged << (line || block&.call).to_s }
+    end
     allow(Rails.error).to receive(:report) { |error, **opts| reported << [error.message, opts.inspect] }
   end
 
@@ -60,14 +63,16 @@ RSpec.describe "Shopify refusals in error messages" do
 
   describe "draft order lists and lookups" do
     it "names the GraphQL error codes, not their messages, when listing drafts" do
-      answer("query shopifyOpenDrafts", { "errors" => [{ "message" => "#{marker} throttled", "extensions" => { "code" => "THROTTLED" } }] })
+      error = { "message" => "#{marker} throttled", "extensions" => { "code" => "THROTTLED" } }
+      answer("query shopifyOpenDrafts", { "errors" => [error] })
       message = message_of { draft_orders.payable_page(tag: "t", first: 1, after: nil) }
       expect(message).to eq("Shopify errors listing draft orders (THROTTLED)")
     end
 
     it "says no code when the errors have none" do
       answer("query shopifyOpenDrafts", { "errors" => [{ "message" => marker }] })
-      expect(message_of { draft_orders.payable_page(tag: "t", first: 1, after: nil) }).to eq("Shopify errors listing draft orders (no code)")
+      message = message_of { draft_orders.payable_page(tag: "t", first: 1, after: nil) }
+      expect(message).to eq("Shopify errors listing draft orders (no code)")
     end
 
     it "does not carry the answer of a refused status through a lookup" do
