@@ -1,5 +1,6 @@
 class Question < ApplicationRecord
   include Translatable
+  include KeepsStoredAttachments
 
   belongs_to :user, optional: true
   has_and_belongs_to_many :trainings
@@ -39,7 +40,7 @@ class Question < ApplicationRecord
   def update_from_form(attributes)
     with_transaction_returning_status do
       preload_answer_texts
-      assign_attributes(attributes)
+      assign_attributes(keeping_stored(attributes, :images))
       next false unless valid?(:question_form)
       preload_answer_embeds
       save(validate: false)

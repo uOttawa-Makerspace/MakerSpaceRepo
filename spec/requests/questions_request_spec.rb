@@ -398,6 +398,41 @@ RSpec.describe "Questions (admin question bank)", type: :request, mutant_express
       expect(question.trainings).to eq([other])
     end
 
+    context "when the question already has images" do
+      def attach_image(name)
+        question.images.attach(io: File.open(Rails.root.join("spec/support/assets/test.png")), filename: name, content_type: "image/png")
+      end
+
+      before do
+        attach_image("first.png")
+        attach_image("second.png")
+      end
+
+      it "keeps the stored images and adds the new upload" do
+        img = fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png")
+        patch question_path(question), params: { question: { description: "Still here?", images: ["", img] } }
+        expect(flash[:notice]).to eq("Question updated")
+        expect(question.reload.images.map { |i| i.filename.to_s }).to contain_exactly("first.png", "second.png", "test.png")
+      end
+
+      it "keeps the stored images when the form is saved with no new file" do
+        patch question_path(question), params: { question: { description: "No upload", images: [""] } }
+        expect(question.reload.images.map { |i| i.filename.to_s }).to contain_exactly("first.png", "second.png")
+      end
+
+      it "keeps the stored images when the images field is not sent" do
+        patch question_path(question), params: { question: { description: "No field" } }
+        expect(question.reload.images.map { |i| i.filename.to_s }).to contain_exactly("first.png", "second.png")
+      end
+
+      it "keeps the stored images when the update is refused" do
+        img = fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png")
+        patch question_path(question), params: { question: { description: "", images: [img] } }
+        expect(flash[:alert]).to start_with("The question was not updated.")
+        expect(question.reload.images.map { |i| i.filename.to_s }).to contain_exactly("first.png", "second.png")
+      end
+    end
+
     it "updates nested answers by id" do
       answer = question.answers.order(:id).last
       patch question_path(question),
