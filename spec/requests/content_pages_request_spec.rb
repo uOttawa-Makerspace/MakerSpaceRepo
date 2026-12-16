@@ -820,6 +820,7 @@ RSpec.describe "Content pages (part 2)",
         expect { post help_path, params: params }.not_to change(Help, :count)
         expect(flash[:alert]).to eq("Captcha check failed, please try again.")
         expect_form_shown_with_typed_subject
+        expect_alert_not_kept_for_next_page
       end
 
       it "shows the form with what was typed and the reason after invalid input, once" do
