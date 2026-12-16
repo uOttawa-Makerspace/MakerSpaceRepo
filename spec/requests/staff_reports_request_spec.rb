@@ -111,12 +111,14 @@ RSpec.describe "Staff xlsx reports",
       expect(flash[:alert]).to eq("Can't access training session")
     end
 
-    it "sends the xlsx (no filename: default attachment name) to the owning staff member" do
+    it "sends the xlsx, named after the session, to the owning staff member" do
       post login_authentication_path, params: { username_email: owner.username, password: "asa32A353#" }
       get path
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq(SpreadsheetFile::CONTENT_TYPE)
-      expect(response.headers["Content-Disposition"]).to start_with("attachment")
+      expect(response.headers["Content-Disposition"]).to include(
+        %(attachment; filename="training_session_#{training_session.id}_report.xlsx")
+      )
       rows = c18_xlsx_sheets(response.body).fetch("Report")
       expect(rows).to include(["Trainee Tom", "tom@example.test"], %w[Course ENG9])
     end

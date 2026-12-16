@@ -143,7 +143,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
       format.xlsx do
         file = SpreadsheetFile.new(
           ReportGenerator.generate_training_session_report(params[:id]),
-          nil
+          "training_session_#{params[:id]}_report.xlsx"
         )
         send_data file.bytes, **file.download_options
       end
