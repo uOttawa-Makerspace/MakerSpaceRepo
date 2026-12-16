@@ -43,6 +43,7 @@ RSpec.describe "Staff xlsx reports",
         expect(response.headers["Content-Disposition"]).to match(
           /attachment; filename="Staff Report Space_\d{4}-\d{2}-\d{2}_\d{2}h\d{2}_present_users_report\.xlsx"/
         )
+        expect(response.media_type).to eq(SpreadsheetFile::CONTENT_TYPE)
         rows = c18_xlsx_sheets(response.body).fetch("Report")
         expect(rows.first.first).to eq("Present Users")
         expect(rows).to include(["Present Pat", "pat@example.test"])
@@ -103,6 +104,15 @@ RSpec.describe "Staff xlsx reports",
       expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
+    it "names the file after the session's id even when the id in the path has trailing characters" do
+      post login_authentication_path, params: { username_email: owner.username, password: "asa32A353#" }
+      get "/staff/training_sessions/#{training_session.id}%0d%0a/training_report.xlsx"
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Content-Disposition"]).to include(
+        %(attachment; filename="training_session_#{training_session.id}_report.xlsx")
+      )
+    end
+
     it "bounces a staff member who is not the session's instructor" do
       c18_sign_in(:staff)
       get path
@@ -110,11 +120,14 @@ RSpec.describe "Staff xlsx reports",
       expect(flash[:alert]).to eq("Can't access training session")
     end
 
-    it "sends the xlsx (no filename: default attachment name) to the owning staff member" do
+    it "sends the xlsx, named after the session, to the owning staff member" do
       post login_authentication_path, params: { username_email: owner.username, password: "asa32A353#" }
       get path
       expect(response).to have_http_status(:ok)
-      expect(response.headers["Content-Disposition"]).to start_with("attachment")
+      expect(response.media_type).to eq(SpreadsheetFile::CONTENT_TYPE)
+      expect(response.headers["Content-Disposition"]).to include(
+        %(attachment; filename="training_session_#{training_session.id}_report.xlsx")
+      )
       rows = c18_xlsx_sheets(response.body).fetch("Report")
       expect(rows).to include(["Trainee Tom", "tom@example.test"], %w[Course ENG9])
     end

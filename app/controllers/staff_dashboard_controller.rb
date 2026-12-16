@@ -296,12 +296,11 @@ class StaffDashboardController < StaffAreaController
   def present_users_report
     respond_to do |format|
       format.xlsx do
-        send_data ReportGenerator
-                    .generate_space_present_users_report(@space.id)
-                    .to_stream
-                    .read,
-                  filename:
-                    "#{@space.name}_#{Time.current.strftime("%Y-%m-%d_%Hh%M")}_present_users_report.xlsx"
+        file = SpreadsheetFile.new(
+          ReportGenerator.generate_space_present_users_report(@space.id),
+          "#{@space.name}_#{Time.current.strftime("%Y-%m-%d_%Hh%M")}_present_users_report.xlsx"
+        )
+        send_data file.bytes, **file.download_options
       end
     end
   end

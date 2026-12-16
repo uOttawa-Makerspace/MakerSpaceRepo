@@ -95,10 +95,8 @@ class Admin::ReportGeneratorController < AdminAreaController
     start_date_str = start_date.strftime('%Y-%m-%d')
     end_date_str = end_date.strftime('%Y-%m-%d')
 
-    send_data spreadsheet.to_stream.read,
-              type: 'application/xlsx',
-              filename:
-                type + '_' + start_date_str + '_' + end_date_str + '.xlsx'
+    file = SpreadsheetFile.new(spreadsheet, "#{type}_#{start_date_str}_#{end_date_str}.xlsx")
+    send_data file.bytes, **file.download_options
   end
 
   private

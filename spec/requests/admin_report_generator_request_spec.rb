@@ -609,9 +609,9 @@ RSpec.describe "Admin report generator", type: :request, mutant_expression: "Adm
     end
 
     XLSX_TYPES.each do |type|
-      it "#{type}: sends an application/xlsx attachment named <type>_<start>_<end>.xlsx that opens as a workbook" do
+      it "#{type}: sends an xlsx attachment named <type>_<start>_<end>.xlsx that opens as a workbook" do
         fetch_xlsx(type, range)
-        expect(response.headers["Content-Type"]).to eq("application/xlsx")
+        expect(response.media_type).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.headers["Content-Disposition"]).to include(
           %(attachment; filename="#{type}_2026-03-01_2026-03-31.xlsx")
         )

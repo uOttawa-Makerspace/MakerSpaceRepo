@@ -141,10 +141,11 @@ class Staff::TrainingSessionsController < StaffDashboardController
   def training_report
     respond_to do |format|
       format.xlsx do
-        send_data ReportGenerator
-                    .generate_training_session_report(params[:id])
-                    .to_stream
-                    .read
+        file = SpreadsheetFile.new(
+          ReportGenerator.generate_training_session_report(params[:id]),
+          "training_session_#{@current_training_session.id}_report.xlsx"
+        )
+        send_data file.bytes, **file.download_options
       end
     end
   end

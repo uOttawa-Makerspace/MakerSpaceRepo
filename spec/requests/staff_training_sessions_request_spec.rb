@@ -634,7 +634,7 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         record.update_columns(training_id: nil, space_id: nil)
         get training_report_staff_training_session_path(record, format: :xlsx)
         expect(response).to have_http_status(:ok)
-        expect(response.media_type).to eq("application/octet-stream")
+        expect(response.media_type).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.body.bytes.first(2)).to eq([0x50, 0x4b])
       end
     end
