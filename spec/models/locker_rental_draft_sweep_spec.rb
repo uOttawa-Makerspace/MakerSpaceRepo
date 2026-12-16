@@ -6,8 +6,10 @@ require "rails_helper"
 # carry a locker marker are reconciled against the rentals. Shopify is stubbed (FakeShopifyAdmin).
 # Also selected for ShopifyDraftSweep, which these examples reach through the locker kind.
 RSpec.describe LockerRental::DraftSweep, type: :model,
-                                          mutant_expression: ["LockerRental::DraftSweep*", "ShopifyDraftSweep*", "LockerRental.reconcile_orphan_draft!",
-                                                               "LockerRental.settle_orphan_draft", "LockerRental.delete_orphan_draft"] do
+                                          mutant_expression: ["LockerRental::DraftSweep*", "ShopifyDraftSweep*",
+                                                               "LockerRental.reconcile_orphan_draft!",
+                                                               "LockerRental.settle_orphan_draft",
+                                                               "LockerRental.delete_orphan_draft"] do
   include ShopSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -193,9 +195,13 @@ RSpec.describe LockerRental::DraftSweep, type: :model,
 
     before { allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s } }
 
-    def reconcile(rental_id, may_delete: true) = LockerRental.reconcile_orphan_draft!(rental_id, gid, may_delete: may_delete)
+    def reconcile(rental_id, may_delete: true)
+      LockerRental.reconcile_orphan_draft!(rental_id, gid, may_delete: may_delete)
+    end
 
-    def open_checkout_of(rental) = PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :open)
+    def open_checkout_of(rental)
+      PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :open)
+    end
 
     it "keeps the draft a rental waiting for payment stores, without asking Shopify" do
       rental = rental_with_draft!(stored: gid)
@@ -267,14 +273,16 @@ RSpec.describe LockerRental::DraftSweep, type: :model,
 
       expect(outcome).to have_attributes(reason: :draft_not_voidable, value: nil)
       expect(outcome.error).to be_a(LockerRental::OrphanDraftRefused)
-      expect(outcome.error.message).to eq("the draft order is not marked for locker rental ##{rental.id} of this environment")
+      expect(outcome.error.message)
+        .to eq("the draft order is not marked for locker rental ##{rental.id} of this environment")
       expect(shopify.deleted_ids).to be_empty
       expect(rental.reload.shopify_draft_order_id).to eq(gid)
     end
 
     it "refuses a draft answer that carries no tags at all" do
       rental = rental_with_draft!(stored: gid, state: :cancelled)
-      allow(Payments::ShopifyAdapter::DraftOrders).to receive(:fetch_or_raise).with(gid).and_return([:found, { "id" => gid, "status" => "OPEN" }])
+      answer = [:found, { "id" => gid, "status" => "OPEN" }]
+      allow(Payments::ShopifyAdapter::DraftOrders).to receive(:fetch_or_raise).with(gid).and_return(answer)
       outcome = reconcile(rental.id)
 
       expect(outcome).to have_attributes(reason: :draft_not_voidable, value: nil)
@@ -306,8 +314,9 @@ RSpec.describe LockerRental::DraftSweep, type: :model,
 
     it "refuses a draft answer that carries no status at all, saying so" do
       rental = rental_with_draft!(stored: gid, state: :cancelled)
-      allow(Payments::ShopifyAdapter::DraftOrders).to receive(:fetch_or_raise).with(gid)
-                                                                              .and_return([:found, { "id" => gid, "tags" => [operating_tag, "locker_rental:#{rental.id}"] }])
+      tags = [operating_tag, "locker_rental:#{rental.id}"]
+      answer = [:found, { "id" => gid, "tags" => tags }]
+      allow(Payments::ShopifyAdapter::DraftOrders).to receive(:fetch_or_raise).with(gid).and_return(answer)
       outcome = reconcile(rental.id)
 
       expect(outcome).to have_attributes(reason: :draft_not_voidable)
@@ -341,10 +350,11 @@ RSpec.describe LockerRental::DraftSweep, type: :model,
       expect(outcome).to have_attributes(reason: :draft_not_voidable, value: nil)
       expect(outcome.error.message).to eq("Shopify did not delete the draft order: #{Payments::ShopifyAdapter::DraftOrders.describe_user_errors(shopify.delete_user_errors)}")
       expect(rental.reload.shopify_draft_order_id).to eq(gid)
-      expect(logged).to include("Shopify refused draft order delete (LockerRental #{rental.id}, draft #{gid}): Draft order is locked")
+      expect(logged).to include("Shopify refused draft order delete (LockerRental #{rental.id}, draft #{gid}): " \
+                                "Draft order is locked")
     end
 
-    it "refuses as busy when the rental's row stays locked, and as a deadlock when the database picks it as the victim" do
+    it "refuses as busy when the rental's row stays locked, and as a deadlock when the database picks a victim" do
       rental = rental_with_draft!
       {
         busy: ActiveRecord::LockWaitTimeout.new("waited"),

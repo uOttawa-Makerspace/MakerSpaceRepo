@@ -3,7 +3,9 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/shifts.md
-RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request, mutant_expression: ["Api::V1::ShiftsController*", "Api::V1::ShiftEventSerializer*"] do
+RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
+                                                mutant_expression: ["Api::V1::ShiftsController*",
+                                                                    "Api::V1::ShiftEventSerializer*"] do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
@@ -170,6 +172,7 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request, mutant_expressio
 
   describe "runaway recurrence rules" do
     let(:wide) { { start: t0.iso8601, end: (t0 + 100.days).iso8601 } }
+    let(:red_gradient) { "linear-gradient(to right, #ff0000 0.0%, #ff0000 100.0%);" }
 
     # the model refuses these rules now; insert them as legacy rows exist
     def stored_shift(rule, attrs = {})
@@ -253,17 +256,18 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request, mutant_expressio
 
       it "is shown whole when it fills the window exactly, with its title, description and assignee colour" do
         ann = create(:user, :staff, name: "Ann Staff")
-        StaffSpace.find_or_create_by!(user: ann, space: space).update_columns(color: "#ff0000")
+        StaffSpace.find_or_create_by!(user: ann, space: space) { |staff_space| staff_space.color = "#ff0000" }
         ev = stored_shift("NOT A RULE", description: "Front desk")
         EventAssignment.create!(event: ev, user: ann)
         allow(Rails.error).to receive(:report)
         shifts(bounds)
 
         expect(body.size).to eq(1)
-        expect(body.first).to include("id" => "event-#{ev.id}", "title" => "Shift for Ann Staff", "start" => t0.in_time_zone.iso8601,
+        expect(body.first).to include("id" => "event-#{ev.id}", "title" => "Shift for Ann Staff",
+                                      "start" => t0.in_time_zone.iso8601,
                                       "end" => (t0 + 2.hours).in_time_zone.iso8601, "allDay" => false)
         expect(body.first["extendedProps"]).to include("eventType" => "shift", "description" => "Front desk",
-                                                       "background" => "linear-gradient(to right, #ff0000 0.0%, #ff0000 100.0%);")
+                                                       "background" => red_gradient)
       end
 
       it "is left out when it starts before the window or ends after it" do
@@ -284,7 +288,7 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request, mutant_expressio
 
       it "lists the first occurrences with the assignees' colour and flags the response as cut short" do
         ann = create(:user, :staff, name: "Ann Staff")
-        StaffSpace.find_or_create_by!(user: ann, space: space).update_columns(color: "#ff0000")
+        StaffSpace.find_or_create_by!(user: ann, space: space) { |staff_space| staff_space.color = "#ff0000" }
         ev = stored_shift("FREQ=DAILY")
         EventAssignment.create!(event: ev, user: ann)
         shifts(wide)
@@ -292,7 +296,7 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request, mutant_expressio
         expect(body.map { |r| r["id"] }).to eq([t0, t0 + 1.day].map { |t| "event-#{ev.id}-#{t.to_i}" })
         expect(body.map { |r| r["end"] }).to eq([t0 + 2.hours, t0 + 1.day + 2.hours].map { |t| t.in_time_zone.iso8601 })
         expect(body.map { |r| r["title"] }).to all(eq("Shift for Ann Staff"))
-        expect(body.map { |r| r["extendedProps"]["background"] }).to all(eq("linear-gradient(to right, #ff0000 0.0%, #ff0000 100.0%);"))
+        expect(body.map { |r| r["extendedProps"]["background"] }).to all(eq(red_gradient))
         expect(response.headers["X-Truncated"]).to eq("true")
       end
 
@@ -304,16 +308,22 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request, mutant_expressio
         expect(response.headers).not_to have_key("X-Truncated")
       end
 
-      it "stays flagged when a cut event is followed by one that is not, or the other way round" do
+      it "stays flagged when a cut event is followed by one that is not" do
         cut = stored_shift("FREQ=DAILY", start_time: t0)
         whole = shift(recurrence_rule: "RRULE:FREQ=DAILY;COUNT=1", start_time: t0 + 1.minute, end_time: t0 + 1.hour)
         shifts(wide)
-        expect(body.map { |r| r["id"] }).to eq(["event-#{cut.id}-#{t0.to_i}", "event-#{cut.id}-#{(t0 + 1.day).to_i}", "event-#{whole.id}-#{(t0 + 1.minute).to_i}"])
-        expect(response.headers["X-Truncated"]).to eq("true")
 
-        whole.update_columns(start_time: t0 - 1.minute)
-        cut.update_columns(start_time: t0 + 1.minute)
+        expect(body.map { |r| r["id"] })
+          .to eq([t0, t0 + 1.day, t0 + 1.minute].zip([cut, cut, whole]).map { |t, ev| "event-#{ev.id}-#{t.to_i}" })
+        expect(response.headers["X-Truncated"]).to eq("true")
+      end
+
+      it "stays flagged when a whole event is followed by a cut one" do
+        shift(recurrence_rule: "RRULE:FREQ=DAILY;COUNT=1", start_time: t0, end_time: t0 + 1.hour)
+        stored_shift("FREQ=DAILY", start_time: t0 + 1.minute)
         shifts(wide)
+
+        expect(body.size).to eq(3)
         expect(response.headers["X-Truncated"]).to eq("true")
       end
     end

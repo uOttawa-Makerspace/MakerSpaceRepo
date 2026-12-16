@@ -1024,7 +1024,8 @@ RSpec.describe LockerRental, type: :model do
           logged = []
           allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s }
           rental.sync_shopify_draft_order_after_commit
-          expect(logged).to include("Shopify refused draft order delete (LockerRental #{rental.id}, draft #{draft_id}): Draft order is locked")
+          expect(logged).to include("Shopify refused draft order delete (LockerRental #{rental.id}, " \
+                                    "draft #{draft_id}): Draft order is locked")
         end
 
         it "reports (and keeps the id) when the check that follows the refusal gets no answer" do
@@ -1043,11 +1044,10 @@ RSpec.describe LockerRental, type: :model do
       end
 
       [nil, ""].each do |stored|
-        it "starts a new term, and cancels, without a call to Shopify or anything queued when the draft order id is #{stored.inspect}",
+        it "starts a new term and cancels without a call to Shopify when the draft order id is #{stored.inspect}",
            mutant_expression: "LockerRental#sync_shopify_draft_order_after_commit" do
           fake = stub_shopify_admin!
-          ended = create(:locker_rental, :active)
-          ended.update_column(:shopify_draft_order_id, stored)
+          ended = create(:locker_rental, :active, shopify_draft_order_id: stored)
           ended.update!(state: :cancelled)
           expect(ended.sync_shopify_draft_order_after_commit).to be(true)
           ended.update!(state: :await_payment)

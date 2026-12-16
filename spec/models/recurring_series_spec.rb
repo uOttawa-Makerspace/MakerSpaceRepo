@@ -234,7 +234,8 @@ RSpec.describe RecurringSeries do
       body = ->(rule) { series(rule, at(2027, 3, 1), at(2027, 3, 2)).send(:rule_body) }
       expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303")).to eq("FREQ=DAILY;UNTIL=20270304T045959Z")
       expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303T090000")).to eq("FREQ=DAILY;UNTIL=20270303T140000Z")
-      expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303T090000Z;COUNT=2")).to eq("FREQ=DAILY;UNTIL=20270303T090000Z;COUNT=2")
+      expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303T090000Z;COUNT=2"))
+        .to eq("FREQ=DAILY;UNTIL=20270303T090000Z;COUNT=2")
     end
 
     {

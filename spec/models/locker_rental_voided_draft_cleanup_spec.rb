@@ -5,7 +5,8 @@ require "rails_helper"
 # LockerRental::VoidedDraftCleanup: the drafts of voided locker checkouts queued for removal are removed at Shopify,
 # each claimed first, and the outcome is recorded on the checkout. Shopify is stubbed (FakeShopifyAdmin).
 RSpec.describe LockerRental::VoidedDraftCleanup, type: :model,
-                                                  mutant_expression: ["LockerRental::VoidedDraftCleanup*", "LockerRental.settle_orphan_draft"] do
+                                                  mutant_expression: ["LockerRental::VoidedDraftCleanup*",
+                                                                      "LockerRental.settle_orphan_draft"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:fake) { stub_shopify_admin! }
@@ -124,7 +125,8 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model,
     allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s }
 
     described_class.run
-    expect(logged).to include("Shopify refused draft order delete (LockerRental #{checkout.reference_id}, draft #{gid(7)}): Draft order is locked")
+    expect(logged).to include("Shopify refused draft order delete (LockerRental #{checkout.reference_id}, " \
+                             "draft #{gid(7)}): Draft order is locked")
   end
 
   it "tries a queued draft again only after the lease, then settles it" do
