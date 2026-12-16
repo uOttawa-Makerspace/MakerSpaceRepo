@@ -2,9 +2,11 @@
 
 require "rails_helper"
 
-# An admin renames a member from the Account tab of the member's profile. The member is mailed, in their saved
-# language, that their username changed; a refused rename mails nobody.
-RSpec.describe "Admin renames a user", type: :request, mutant_expression: "Admin::UsersController#rename_user" do
+# An admin renames a member from the Account tab of the member's profile, or from the admin user edit form. The
+# member is mailed, in their saved language, that their username changed; a refused rename mails nobody.
+RSpec.describe "Admin renames a user", type: :request,
+                                       mutant_expression: ["Admin::UsersController#rename_user",
+                                                           "Admin::UsersController#update"] do
   include ActiveJob::TestHelper
 
   let(:password) { "asa32A353#" }
@@ -123,6 +125,54 @@ RSpec.describe "Admin renames a user", type: :request, mutant_expression: "Admin
       expect(flash[:notice]).to eq("User renamed successfully")
       expect(member.reload.username).to eq("OldHandle")
       expect(text_of(ActionMailer::Base.deliveries.sole)).to include("from <b>oldhandle</b> to <b>OldHandle</b>")
+    end
+  end
+
+  describe "the admin user edit form" do
+    before { login!(admin) }
+
+    def edit(user_params)
+      perform_enqueued_jobs do
+        form = { name: "Ada Member", username: "oldhandle" }.merge(user_params)
+        patch admin_user_path(member), params: { user: form }
+      end
+    end
+
+    it "mails the member once, in their saved language, when the username changed" do
+      member.update!(locale: "fr")
+      edit(username: "nouveaunom")
+
+      expect(response).to redirect_to(edit_admin_user_path(member))
+      expect(member.reload.username).to eq("nouveaunom")
+      mail = ActionMailer::Base.deliveries.sole
+      expect(mail.to).to eq(["ada.member@example.com"])
+      expect(mail.subject).to eq("MakerRepo | Votre nom d'utilisateur a changé")
+      expect(text_of(mail)).to include("<b>oldhandle</b> a été remplacé par <b>nouveaunom</b>")
+    end
+
+    it "mails nobody when the username is unchanged" do
+      edit(name: "Ada Renamed")
+
+      expect(response).to redirect_to(edit_admin_user_path(member))
+      expect(member.reload.name).to eq("Ada Renamed")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "mails nobody when the save is refused" do
+      edit(username: "nouveaunom", gender: "Bogus")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(member.reload.username).to eq("oldhandle")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "mails nobody when the RFID card is refused" do
+      taken = Rfid.create!(card_number: "taken#{SecureRandom.hex(3)}", user: create(:user, :regular_user))
+      edit(username: "nouveaunom", rfid: taken.id)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(member.reload.username).to eq("oldhandle")
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
   end
 

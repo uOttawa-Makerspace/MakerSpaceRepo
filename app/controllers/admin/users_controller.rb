@@ -83,6 +83,7 @@ class Admin::UsersController < AdminAreaController
     end
 
     if saved
+      mail_username_change(@edit_admin_user)
       redirect_to edit_admin_user_path(@edit_admin_user), notice: t("admin_area.users.flash.updated")
     else
       # the rollback restored the card rows, not the loaded association
@@ -225,7 +226,8 @@ class Admin::UsersController < AdminAreaController
 
   private
 
-  # Tells the member, after the save, that their username changed; nothing when the save kept the same username.
+  # Tells the member that their username changed, after the save has committed (rename_user and the edit form);
+  # nothing when the save kept the same username.
   def mail_username_change(user)
     return unless user.saved_change_to_username?
 
