@@ -419,6 +419,14 @@ RSpec.describe "Learning area", type: :request,
       expect(learning_module.reload.title).to eq("Soldering basics")
     end
 
+    it "shows the failure alert on the rendered edit page only, not on the next page" do
+      patch learning_area_path(learning_module), params: { learning_module: { title: "" } }
+      expect(response.body).to include("The learning module was not updated.")
+
+      get learning_area_index_path
+      expect(response.body).not_to include("The learning module was not updated.")
+    end
+
     it "refuses a photo that is not a JPEG, PNG, WebP or GIF image, and keeps the module as it was" do
       learning_module.photos.attach(content_png_upload)
       pdf = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "image/png")

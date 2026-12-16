@@ -86,7 +86,7 @@ class LearningAreaController < DevelopmentProgramsController
       redirect_to learning_area_path(@learning_module.id),
                   notice: t('learning_area.flash.updated')
     else
-      flash[:alert] = validation_message(@learning_module, "errors.learning_area.not_updated")
+      flash.now[:alert] = validation_message(@learning_module, "errors.learning_area.not_updated")
       @training_categories = Training.all.order(:name).pluck(:name, :id)
       @files = @learning_module.project_files_attachments.order(created_at: :asc)
       @photos = @learning_module.photos || []
