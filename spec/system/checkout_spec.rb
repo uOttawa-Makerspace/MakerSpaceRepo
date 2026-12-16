@@ -136,7 +136,7 @@ RSpec.describe "Checkout", type: :system do
       expect(membership.status).to eq("pending")
       expect(membership.shopify_draft_order_id).to eq("gid://shopify/DraftOrder/9001")
       create_call = fake.calls.find { |c| c[:query].include?("draftOrderCreate") }
-      expect(create_call[:variables][:input][:tags]).to eq(["makerepo_test_membership"])
+      expect(create_call[:variables][:input][:tags]).to eq(["makerepo_test_membership", "membership:#{membership.id}"])
     end
 
     it "disables the purchase buttons and warns when the user is cut off" do

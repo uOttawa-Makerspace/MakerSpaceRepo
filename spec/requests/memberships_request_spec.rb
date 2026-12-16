@@ -138,7 +138,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
 
         create_call = admin_client.calls.find { |c| c[:query].include?("draftOrderCreate") }
         input = create_call[:variables][:input]
-        expect(input[:tags]).to eq(["makerepo_test_membership"])
+        expect(input[:tags]).to eq(["makerepo_test_membership", "membership:#{m.id}"])
         expect(input[:lineItems]).to eq([{ originalUnitPriceWithCurrency: { amount: "40.0", currencyCode: "CAD" },
                                            quantity: 1, title: "1 Semester Membership" }])
         expect(input[:metafields]).to eq([{ namespace: "makerepo", key: "membership_db_reference",
