@@ -713,7 +713,8 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       content_login!(buyer)
       post approve_project_proficient_projects_path,
            params: { oi_id: oi.id, order_item: { admin_comments: "x" }, locale: "fr" }
-      expect(flash[:alert]).to eq("Seuls les membres du personnel peuvent accéder à cette zone.")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("Vous n'avez pas accès à cette page.")
       expect(oi.reload.status).to eq("Waiting for approval")
     end
 
