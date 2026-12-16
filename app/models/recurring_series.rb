@@ -11,9 +11,11 @@
 class RecurringSeries
   ZONE = RecurrenceRule::ZONE
   SUB_DAILY = /FREQ=(SECONDLY|MINUTELY|HOURLY)/i
-  # An UNTIL with no Z: a date, or a date and a time.
+  # An UNTIL with no Z: a date, or a date and a time, and nothing after it.
   UNTIL_VALUE = /UNTIL=([^;]*)/i
-  LOCAL_UNTIL = /UNTIL=(?<date>\d{8})(?<time>(?>(?:T\d{6})?))(?![\dZ])/i
+  LOCAL_UNTIL = /UNTIL=(?<date>\d{8})(?<time>T\d{6})?(?=;|\z)/i
+  # The only UNTIL values a rule may hold: a date, or a date and a time (seconds included) with or without Z.
+  UNTIL_SHAPE = /\A\d{8}(?:T\d{6}Z?)?\z/i
 
   # A walk never goes on longer than this past where it starts (and never past the window): it bounds a rule that
   # never matches (a 30th of February), whatever window was asked for.
@@ -158,10 +160,20 @@ class RecurringSeries
   def rule_body
     body = RecurrenceRule.rule_body(@rule).sub(LOCAL_UNTIL) do
       match = Regexp.last_match
-      "UNTIL=#{reading_dates { @zone.parse("#{match[:date]}#{match[:time].presence || 'T235959'}") }.utc.strftime(RecurrenceRule::STAMP)}"
+      "UNTIL=#{reading_dates { @zone.parse("#{match[:date]}#{match[:time] || 'T235959'}") }.utc.strftime(RecurrenceRule::STAMP)}"
     end
-    reading_dates { Time.parse(body[UNTIL_VALUE, 1]).utc } if body.match?(UNTIL_VALUE)
+    check_until(body)
     body
+  end
+
+  # An UNTIL the library would read loosely (a time with no seconds, a Z after a date) is as unreadable as one it
+  # rejects.
+  def check_until(body)
+    value = body[UNTIL_VALUE, 1] or return
+    reading_dates do
+      Time.parse(value).utc
+      raise ArgumentError, "UNTIL=#{value} is not a date or a date and time" unless value.match?(UNTIL_SHAPE)
+    end
   end
 
   # Stored dates are read here; one that is not a date is an UnsupportedRule, so an ArgumentError raised anywhere else
