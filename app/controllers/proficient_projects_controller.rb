@@ -125,9 +125,7 @@ class ProficientProjectsController < DevelopmentProgramsController
       @training_levels = TrainingLevel::WITH_GENERAL
       @trainings = Training.all
       @drop_off_location = DropOffLocation.all.order(name: :asc)
-      @photos = @proficient_project.photos.includes(image_attachment: :blob)
-      @files = @proficient_project.repo_files.order(created_at: :asc)
-      @videos = @proficient_project.videos.processed.order(created_at: :asc)
+      set_files_photos_videos
       render "edit", status: :unprocessable_content
     end
   end
@@ -370,8 +368,8 @@ class ProficientProjectsController < DevelopmentProgramsController
 
   def set_files_photos_videos
     @photos = @proficient_project.photos.includes(image_attachment: :blob)
-    @files = @proficient_project.repo_files.order(created_at: :asc)
-    @videos = @proficient_project.videos.processed.order(created_at: :asc)
+    @files = @proficient_project.repo_files.includes(file_attachment: :blob).order(created_at: :asc)
+    @videos = @proficient_project.videos.processed.includes(video_attachments: :blob).order(created_at: :asc)
   end
 
   # The edit form always lists the project's whole requirement set; a request that

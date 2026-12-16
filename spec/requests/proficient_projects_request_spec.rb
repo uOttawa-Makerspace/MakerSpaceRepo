@@ -148,6 +148,25 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(response.body).not_to include("Cc Points")
     end
 
+    it "lists several stored files and processed videos, oldest first, on the edit form" do
+      newer = create(:repo_file, proficient_project: project, created_at: 1.day.ago)
+      older = create(:repo_file, proficient_project: project, created_at: 2.days.ago)
+      newer.file.blob.update!(filename: "newer-file.pdf")
+      older.file.blob.update!(filename: "older-file.pdf")
+      later_video = create(:video, :with_video, proficient_project: project, processed: true, created_at: 1.day.ago)
+      earlier_video = create(:video, :with_video, proficient_project: project, processed: true, created_at: 2.days.ago)
+      later_video.video.first.blob.update!(filename: "later-video.mp4")
+      earlier_video.video.first.blob.update!(filename: "earlier-video.mp4")
+      content_sign_in_as(:admin)
+
+      get edit_proficient_project_path(project)
+
+      doc = Nokogiri::HTML5(response.body)
+      listed = ->(container) { doc.css("#{container} td:first-child").map { |td| td.text.strip } }
+      expect(listed.call("#file-container")).to eq(["older-file.pdf", "newer-file.pdf"])
+      expect(listed.call("#video-container")).to eq(["earlier-video.mp4", "later-video.mp4"])
+    end
+
     # The photo refusal examples inside cover the update action as well as create.
     # Categories and drop-off locations are created out of alphabetical order, so a page that
     # lists them unsorted shows them in the wrong order.
@@ -389,16 +408,12 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(many.size).to eq(few.size)
       end
 
-      # The edit form reads each file's and video's attachment one query at a time (an N+1 that
-      # Bullet reports), so this example runs without Bullet.
-      it "lists the stored files and processed videos, oldest first, on the form shown for a failed update",
-         :skip_bullet do
+      it "lists the stored files and processed videos, oldest first, on the form shown for a failed update" do
         # created newest first, so listing by id would give the wrong order
         newer = create(:repo_file, proficient_project: project, created_at: 1.day.ago)
         older = create(:repo_file, proficient_project: project, created_at: 2.days.ago)
         newer.file.blob.update!(filename: "newer-file.pdf")
         older.file.blob.update!(filename: "older-file.pdf")
-        # created newest first, so listing by id would give the wrong order
         later_video = create(:video, :with_video, proficient_project: project, processed: true, created_at: 1.day.ago)
         earlier_video = create(:video, :with_video, proficient_project: project, processed: true,
                                                     created_at: 2.days.ago)
