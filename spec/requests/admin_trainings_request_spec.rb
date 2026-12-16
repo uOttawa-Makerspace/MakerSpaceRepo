@@ -379,6 +379,44 @@ RSpec.describe "Admin training area",
           expect(listed_ids).to match_array([session_record.id, old.id])
         end
 
+        it "widens the window with date_range=90_days, and lists every session with date_range=all" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            sixty = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: 60.days.ago) }
+            old = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: 3.years.ago) }
+            get admin_training_sessions_path(date_range: "90_days")
+            expect(listed_ids).to match_array([session_record.id, sixty.id])
+            get admin_training_sessions_path(date_range: "all")
+            expect(listed_ids).to match_array([session_record.id, sixty.id, old.id])
+          end
+        end
+
+        it "lists the sessions of a year chosen from the year presets" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            in_2023 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2023, 7, 1, 12)) }
+            in_2022 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2022, 7, 1, 12)) }
+            get admin_training_sessions_path(date_range: "2023")
+            expect(listed_ids).to eq([in_2023.id])
+            get admin_training_sessions_path(date_range: "2022")
+            expect(listed_ids).to eq([in_2022.id])
+          end
+        end
+
+        it "lists every session for a date range it does not know" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            old = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2019, 7, 1, 12)) }
+            get admin_training_sessions_path(date_range: "2019")
+            expect(listed_ids).to match_array([session_record.id, old.id])
+          end
+        end
+
+        it "offers the recent ranges, the year presets newest first, then all" do
+          travel_to Time.zone.local(2024, 6, 20, 12) do
+            get admin_training_sessions_path
+            options = Nokogiri::HTML(response.body).css("select#date_range option").map { |o| o["value"] }
+            expect(options).to eq(%w[30_days 90_days 1_year 2024 2023 2022 2021 2020 all])
+          end
+        end
+
         it "filters by training, trainer and status" do
           other = create(:training_session, user: create(:user, :staff))
           get admin_training_sessions_path(training: session_record.training_id)
