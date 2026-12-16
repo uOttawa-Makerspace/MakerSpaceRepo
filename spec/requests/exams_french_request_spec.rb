@@ -99,6 +99,19 @@ RSpec.describe "Exam pages in French",
       expect(flash[:notice]).to eq("Note : 0. Vous avez échoué à l'examen.")
     end
 
+    it "shows a last-attempt fail in French and mails the retry wording in French" do
+      student.update!(locale: "fr")
+      exam_for(Exam::STATUS[:failed], score: 0)
+      answer_all(exam, correct: false)
+      expect { perform_enqueued_jobs { post finish_exam_exams_path(exam_id: exam.id, locale: "fr") } }
+        .not_to change(Exam, :count)
+
+      expect(flash[:notice]).to eq("Note : 0. Vous avez échoué à l'examen.")
+      body = CGI.unescapeHTML(ActionMailer::Base.deliveries.last.body.decoded)
+      expect(body).to include("Vous avez échoué à l'examen.",
+                              "S'il s'agit de votre première tentative, vous pourrez essayer une autre fois.")
+    end
+
     it "keeps the English score message" do
       answer_all(exam, correct: true)
       perform_enqueued_jobs { post finish_exam_exams_path(exam_id: exam.id) }
