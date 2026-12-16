@@ -1,9 +1,5 @@
 <% if project_proposals.present? %>
-    <% if pagy.pages > 1 %>
-    <div class="d-flex justify-content-center mb-2">
-        <%== pagy.series_nav(:bootstrap) %>
-    </div>
-    <% end %>
+    <%= render PaginationComponent.new(pagy: pagy) %>
 
     <table class="text-center table table-striped table-hover">
         <thead class="table-primary">

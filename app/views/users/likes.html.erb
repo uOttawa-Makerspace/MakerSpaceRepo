@@ -61,7 +61,5 @@
     </div>
   <% end %>
   </section>
-  <div class="text-center my-3">
-    <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-  </div>
+  <%= render PaginationComponent.new(pagy: @pagy) %>
 </section>

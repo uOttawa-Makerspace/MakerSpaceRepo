@@ -119,9 +119,5 @@
   </div>
 
   <!-- Pagination -->
-  <% if pagy && pagy.pages > 1 %>
-    <div class="d-flex justify-content-center mt-5">
-      <%== pagy.series_nav(:bootstrap) %>
-    </div>
-  <% end %>
+  <%= render PaginationComponent.new(pagy: pagy) %>
 <% end %>
