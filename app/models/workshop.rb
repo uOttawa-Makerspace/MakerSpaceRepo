@@ -6,9 +6,9 @@
 # Infinity) is left out: the page has no time to show for it.
 class Workshop < Data.define(:name, :starts_at, :link, :picture)
   # The first `limit` workshops of `events` that start now or later, soonest first. Unusable events are left out,
-  # logged and reported (FeedItems). Raises ArgumentError when the events are not a list.
+  # logged and reported (FeedItems). Raises FeedItems::Unreadable when the events are not a list.
   def self.upcoming(events, limit: 5)
-    raise ArgumentError, "events is not a list" unless events.is_a?(Array)
+    raise FeedItems::Unreadable, "events is not a list" unless events.is_a?(Array)
 
     now = Time.current.change(usec: 0)
     FeedItems.usable("Workshop events", events.map { |event| from_event(event) })

@@ -228,7 +228,7 @@ RSpec.describe "Shopify Admin GraphQL over real HTTP (WebMock)",
     it "shows no homepage collections when the store answers with anything but 200" do
       stub_request(:post, shopify_graphql_url)
         .to_return(status: 202, headers: ShopifyHttpHelpers::JSON_HEADERS, body: { data: { collections: { nodes: [{ title: "Kits" }] } } }.to_json)
-      expect(StaticPagesController.new.send(:home_makerstore_links)).to eq([])
+      expect(StaticPagesController.new.send(:cached_makerstore_links)).to eq([])
     end
 
     it "reads an order's metafields with NodeMetafields" do

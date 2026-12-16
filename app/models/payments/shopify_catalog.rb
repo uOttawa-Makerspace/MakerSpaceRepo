@@ -20,6 +20,11 @@ module Payments
       }
     QUERY
 
+    # What makerstore_collections raises when the store, not this code, fails: the feed failures (FeedItems::FAILURES),
+    # an answer the client refuses (HttpResponseError, with MaxHttpRetriesExceededError under it), and
+    # ShopifyContext::NotConfigured (the production store refused outside production).
+    FAILURES = [*FeedItems::FAILURES, ShopifyAPI::Errors::HttpResponseError, ShopifyContext::NotConfigured].freeze
+
     module_function
 
     # The product `gid` (gid://shopify/Product/...) with its first media and its first 25 variants; nil when Shopify
@@ -74,15 +79,19 @@ module Payments
     # The first 8 collections of the configured store ({ "id", "handle", "description", "title", "image" } nodes),
     # read with only its shop_name and access token, so it needs no credentials api_key or api_version.
     # ensure_setup! only primes Context.api_version for the client; it never raises and its result is ignored, so an
-    # incomplete config behaves as it always did (boot priming, or the client's default). [] without a token, a
-    # shop_name or a 200 answer. Raises what the client raises (outside production, the production store is refused).
+    # incomplete config behaves as it always did (boot priming, or the client's default). [] without a token or a
+    # shop_name; nil when the answer has no collection nodes. Raises FeedItems::Unreadable for an answer other than 200
+    # (the client passes a 202 or 204 through), and what the client raises (FAILURES; outside production, the
+    # production store is refused).
     def makerstore_collections
       session = makerstore_session
       return [] unless session
 
       ShopifyContext.ensure_setup!
       answer = ShopifyAdapter::Answer.new(ShopifyAdapter.admin_client(session: session).query(query: COLLECTIONS_QUERY))
-      (answer.data("collections", "nodes") if answer.ok?) || []
+      raise FeedItems::Unreadable, "HTTP #{answer.code}" unless answer.ok?
+
+      answer.data("collections", "nodes")
     end
 
     # A session for the configured shop with only its access token; nil without either.
