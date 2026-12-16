@@ -166,7 +166,7 @@ RSpec.describe SearchController, type: :controller do
       end
 
       it "should get no results" do
-        create_list(:repository, 2)
+        create_list(:repository, 2, description: "A wooden birdhouse kit with painted panels")
         get :search,
             params: {
               q: "Donec malesuada lacus lorem, ac finibus nibh ultrices quis."
