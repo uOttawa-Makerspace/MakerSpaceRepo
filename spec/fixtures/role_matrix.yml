@@ -344,16 +344,16 @@
 "makes#create": { guest: redirect_sign_in, regular_user: not_reached:not_found, volunteer: not_reached:not_found, staff: not_reached:not_found, admin: not_reached:not_found }
 "makes#new": { guest: redirect_sign_in, regular_user: not_reached:not_found, volunteer: not_reached:not_found, staff: not_reached:not_found, admin: not_reached:not_found }
 "membership_checks#create": { guest: redirect_sign_in, regular_user: not_reached:not_found, volunteer: not_reached:not_found, staff: not_reached:not_found, admin: not_reached:not_found }
-"memberships#admin_create_membership": { guest: redirect_sign_in, regular_user: unauthorized, volunteer: unauthorized, staff: unauthorized, admin: allowed }
+"memberships#admin_create_membership": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "memberships#create": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "memberships#index": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
-"memberships#revoke": { guest: redirect_sign_in, regular_user: unauthorized, volunteer: unauthorized, staff: unauthorized, admin: allowed }
+"memberships#revoke": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "memberships#your_memberships": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "order_items#approve_order_item_modal": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
 "order_items#create": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "order_items#destroy": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "order_items#order_item_modal": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
-"order_items#revoke": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: forbidden, admin: allowed }
+"order_items#revoke": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "order_items#revoke_order_item_modal": { guest: redirect_sign_in, regular_user: forbidden, volunteer: forbidden, staff: allowed, admin: allowed }
 "order_items#update": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "orders#create": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
@@ -407,7 +407,7 @@
 "project_proposals#create": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "project_proposals#create_revision": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "project_proposals#decline": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
-"project_proposals#destroy": { guest: redirect, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
+"project_proposals#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "project_proposals#edit": { guest: redirect_sign_in, regular_user: not_reached:redirect, volunteer: not_reached:redirect, staff: not_reached:redirect, admin: not_reached:redirect }
 "project_proposals#index": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "project_proposals#join_project_proposal": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
@@ -497,7 +497,7 @@
 "staff_dashboard#sign_out_users": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "staff_dashboard#unlink_rfid": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "staff_dashboard#user_profile": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
-"staff_spaces#bulk_add_users": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: body_gated, admin: body_gated }
+"staff_spaces#bulk_add_users": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "static_pages#about": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "static_pages#calendar": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "static_pages#contact": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }

@@ -24,13 +24,13 @@ RSpec.describe "Project requirements (HTTP contract)", type: :request,
   end
 
   %i[regular staff].each do |role|
-    it "#{role} is silently bounced to the projects index; nothing created or removed" do
+    it "#{role} is sent home; nothing created or removed" do
       req = ProjectRequirement.create!(proficient_project: project, required_project: prereq)
       content_sign_in_as(role)
       expect { add(required: create(:proficient_project).id) }.not_to change(ProjectRequirement, :count)
-      expect(response).to redirect_to(proficient_projects_path)
+      expect(response).to redirect_to(root_path)
       expect { delete project_requirement_path(req) }.not_to change(ProjectRequirement, :count)
-      expect(response).to redirect_to(proficient_projects_path)
+      expect(response).to redirect_to(root_path)
     end
   end
 

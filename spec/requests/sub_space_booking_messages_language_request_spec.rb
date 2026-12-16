@@ -232,8 +232,8 @@ RSpec.describe "Sub space booking messages by language",
     end
 
     both_languages "needs an admin to publish", :alert,
-                   "You must be an admin to view this page.",
-                   "Vous devez être administrateur pour voir cette page." do |locale|
+                   "You don't have access to that page.",
+                   "Vous n'avez pas accès à cette page." do |locale|
       log_in!(stranger)
       put sub_space_booking_publish_path(sub_space_booking_id: booking.id, locale: locale)
     end

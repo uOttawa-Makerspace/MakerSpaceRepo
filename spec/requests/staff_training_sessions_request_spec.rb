@@ -79,7 +79,7 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         calls.each_value do |call|
           expect { instance_exec(&call) }.not_to change { [TrainingSession.count, Certification.count, record.reload.level] }
           expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq("You cannot access this area.")
+          expect(flash[:alert]).to eq("You don't have access to that page.")
         end
       end
     end

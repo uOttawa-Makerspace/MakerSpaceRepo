@@ -106,7 +106,6 @@ module RoleMatrixSweep
     "project_proposals#create_revision" => "project_proposals_controller.rb:155 owner or admin",
     "repositories#add_like" => "repositories_controller.rb:185 editable_by?",
     "staff/training_sessions#update" => "staff/training_sessions_controller.rb:74 only admin changes the instructor",
-    "staff_spaces#bulk_add_users" => "staff_spaces_controller.rb:3 admin",
     "sub_space_booking#update" => "sub_space_booking_controller.rb:169 approved edits are admin only",
     "badges#show" => "badges_controller.rb:36 deleted earner visible to admin only",
     "volunteer_hours#destroy" => "volunteer_hours_controller.rb:45 processed hours are staff only",

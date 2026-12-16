@@ -47,7 +47,6 @@ RSpec.describe "Admin training area",
           expect { delete admin_training_path(training) }.not_to change(Training, :count)
           expect_admin_area_bounce(guest: role == :guest)
           expect(training.reload.name_en).to eq("Existing EN")
-          expect(flash).to be_empty
         end
       end
     end

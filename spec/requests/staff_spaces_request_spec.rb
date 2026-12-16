@@ -27,7 +27,7 @@ RSpec.describe "StaffSpaces",
       sign_in_as(:regular)
       expect { post bulk_add_users_staff_spaces_path, params: params }.not_to change { state }
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
   end
 
@@ -91,6 +91,6 @@ RSpec.describe "StaffSpaces",
     sign_in_as(:staff)
     expect { post bulk_add_users_staff_spaces_path, params: params }.not_to change { state }
     expect(response).to redirect_to(root_path)
-    expect(flash[:alert]).to eq("Only admins can add staff to spaces.")
+    expect(flash[:alert]).to eq("You don't have access to that page.")
   end
 end

@@ -23,13 +23,13 @@ RSpec.describe ProficientProjectsController, type: :controller do
         expect(response).to have_http_status(:success)
       end
 
-      it "should redirect to development_programs_path" do
+      it "should redirect home" do
         user = create(:user, :regular_user)
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         get :new
         # expect(flash[:alert]).to eq("You must be a part of the Development Program to access this area.")
-        expect(response).to redirect_to proficient_projects_path
+        expect(response).to redirect_to root_path
       end
     end
   end

@@ -1,8 +1,9 @@
 class LearningAreaController < DevelopmentProgramsController
+  include AdminOnly
   # Package scripts are static files loaded by <script> tags, not dynamic
   # responses; the cross-origin JavaScript check would answer them 422.
   skip_after_action :verify_same_origin_request, only: :serve_scorm_asset, raise: false
-  before_action :only_admin_access, only: %i[new create edit update destroy reorder retry_scorm]
+  before_action :ensure_admin, only: %i[new create edit update destroy reorder retry_scorm]
   before_action :set_learning_module,
                 only: %i[
                   show
@@ -293,11 +294,6 @@ class LearningAreaController < DevelopmentProgramsController
     return :unsatisfiable if start >= size
 
     start..[stop, size - 1].min
-  end
-
-  def only_admin_access
-    return if current_user.admin?
-    redirect_to learning_area_index_path
   end
 
   # Can get module by numeric ID or by a custom shortcut

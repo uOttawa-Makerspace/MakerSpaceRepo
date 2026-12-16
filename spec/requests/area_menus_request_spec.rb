@@ -72,7 +72,7 @@ RSpec.describe "Development program and staff area menus", type: :request do
       it "still refuses #{role} the admin-only pages behind those links" do
         sign_in_with_role(role)
         get new_proficient_project_path
-        expect(response).to redirect_to(proficient_projects_path)
+        expect(response).to redirect_to("/")
         get admin_drop_off_locations_path
         expect(response).to redirect_to("/")
       end

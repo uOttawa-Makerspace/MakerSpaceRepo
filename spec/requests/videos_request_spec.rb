@@ -58,7 +58,7 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
         content_sign_in_as(role)
         get videos_path
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         get new_video_path
         expect(response).to redirect_to(root_path)
         expect { post videos_path, params: video_params([direct_blob(filename: "a.mp4", content_type: "video/mp4")]) }

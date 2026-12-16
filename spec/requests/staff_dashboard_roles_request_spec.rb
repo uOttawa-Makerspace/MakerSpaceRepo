@@ -42,11 +42,14 @@ RSpec.describe "Staff dashboard roles",
 
   def expect_root_redirect
     expect(response).to redirect_to(root_path)
-    expect(flash[:alert]).to eq("You cannot access this area.")
+    expect(flash[:alert]).to eq("You don't have access to that page.")
   end
 
-  def expect_refused(role)
-    role == :guest ? expect_login_redirect : expect_root_redirect
+  # A guest is sent to sign in; a signed-in user who is not staff goes home from a page and gets 403 over JSON.
+  def expect_refused(role, json: false)
+    return expect_login_redirect if role == :guest
+
+    json ? expect(response).to(have_http_status(:forbidden)) : expect_root_redirect
   end
 
   describe "PATCH add_signed_in_users_to_teams" do
@@ -79,7 +82,7 @@ RSpec.describe "Staff dashboard roles",
 
         put staff_dashboard_change_space_path, params: { space_id: other_space.id }, as: :json
 
-        expect_refused(role)
+        expect_refused(role, json: true)
         expect(response.body).not_to include('"status":"ok"')
         expect(user.reload.space_id).to eq(space.id) if user
       end
@@ -111,7 +114,7 @@ RSpec.describe "Staff dashboard roles",
         reads.each_value do |read|
           instance_exec(&read)
 
-          expect_refused(role)
+          expect_refused(role, json: true)
           expect(response.body).not_to include(visitor.email, visitor.username, visitor.name)
         end
       end

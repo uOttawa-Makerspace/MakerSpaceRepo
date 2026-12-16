@@ -44,11 +44,11 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "admin-only actions" do
-    it "bounces a regular user to the kits index with an alert, changing nothing" do
+    it "sends a regular user home with the no-access message, changing nothing" do
       content_login!(recipient)
       get new_project_kit_path
-      expect(response).to redirect_to(project_kits_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect { post project_kits_path, params: { project_kit: { user_id: recipient.id, proficient_project_id: project.id } } }
         .not_to change(ProjectKit, :count)
       expect { delete project_kit_path(kit) }.not_to change(ProjectKit, :count)
@@ -56,22 +56,22 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
       expect(kit.reload.delivered).to be_falsey
     end
 
-    it "bounces staff to the kits index with an alert, creating, changing and mailing nothing" do
+    it "sends staff home with the no-access message, creating, changing and mailing nothing" do
       content_sign_in_as(:staff)
       ActionMailer::Base.deliveries.clear
       get new_project_kit_path
-      expect(response).to redirect_to(project_kits_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       kit_params = { project_kit: { user_id: recipient.id, proficient_project_id: project.id } }
       expect { post project_kits_path, params: kit_params }.not_to change(ProjectKit, :count)
-      expect(response).to redirect_to(project_kits_path)
+      expect(response).to redirect_to(root_path)
       expect { delete project_kit_path(kit) }.not_to change(ProjectKit, :count)
-      expect(response).to redirect_to(project_kits_path)
+      expect(response).to redirect_to(root_path)
       patch project_kit_mark_delivered_path(kit)
-      expect(response).to redirect_to(project_kits_path)
+      expect(response).to redirect_to(root_path)
       expect(kit.reload.delivered).to be_falsey
       get populate_kit_users_project_kits_path, params: { search: recipient.name }
-      expect(response).to redirect_to(project_kits_path)
+      expect(response).to redirect_to(root_path)
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -186,8 +186,8 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
       create(:user, :regular_user, name: "Kitty Searchable")
       content_sign_in_as(:regular)
       get populate_kit_users_project_kits_path, params: { search: "kitty search" }
-      expect(response).to redirect_to(project_kits_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
     it "bounces a guest to login" do

@@ -174,7 +174,7 @@ RSpec.describe "Revoking a project badge", type: :request, mutant_expression: "O
     content_sign_in_as(:staff)
     awarded = item_with("Awarded")
     revoke(awarded)
-    expect(response).to have_http_status(:forbidden)
+    expect(response).to redirect_to(root_path)
     expect(awarded.reload.status).to eq("Awarded")
   end
 

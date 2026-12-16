@@ -62,6 +62,8 @@ module PageCrawl
           why: "public JSON for the Design Day app, which has no session" },
         { path: %r{\A/admin/certifications/open_modal\z}, roles: %i[guest], status: 401,
           why: "a script request without a session is refused, not redirected" },
+        { path: %r{\A/admin/certifications/open_modal\z}, roles: %i[regular staff], status: 403,
+          why: "a script request refused by the admin gate gets 403, not a redirect" },
         { path: %r{\A/admin/calendar/imported_calendars_json/:id\z}, roles: %i[admin], status: 400,
           why: "the feed needs the calendar's range (?start&end); the crawl sends none" },
 
@@ -70,9 +72,11 @@ module PageCrawl
           why: "already signed in" },
         { path: %r{\A/new\z}, roles: SIGNED_IN, status: :redirect, to: HOME,
           why: "the sign-up form is for visitors" },
-        { path: %r{\A/admin(?!/design_day/data\z)(/|\z)}, roles: %i[regular staff], status: :redirect, to: HOME,
+        { path: %r{\A/admin(?!/design_day/data\z|/certifications/open_modal\z)(/|\z)}, roles: %i[regular staff],
+          status: :redirect, to: HOME,
           why: "the admin area is for admins" },
-        { path: %r{\A/((coupon_codes|videos|printer_types|lockers)\b|printers\z|faq/(new|:id/edit)\z)},
+        { path: %r{\A/((coupon_codes|videos|printer_types|lockers)\b|printers\z|faq/(new|:id/edit)\z|
+                     project_kits/(new|populate_kit_users)\z|(learning_area|proficient_projects)/(new|:id/edit)\z)}x,
           roles: %i[regular staff], status: :redirect, to: HOME,
           why: "management pages for admins" },
         { path: %r{\A/(job_orders/(admin|settings|:job_order_id/timeline_modal)|printer_issues)(/|\z)},
@@ -110,8 +114,6 @@ module PageCrawl
           why: "the proposal is not public; the public list is shown instead" },
 
         # Redirects to another page of the app: the controller's own check, named in the reason
-        { path: %r{\A/project_kits/(new|populate_kit_users)\z}, roles: %i[regular staff], status: :redirect,
-          to: %r{\A/project_kits\z}, why: "admins add kits" },
         { path: %r{\A/job_orders/(:id|:job_order_id/(invoice|task/:id/edit))\z}, roles: %i[regular], status: :redirect,
           to: %r{\A/job_orders/new\z}, why: "the order belongs to another user" },
         { path: %r{\A/project_proposals/:id(/edit)?\z}, roles: %i[regular staff], status: :redirect,
@@ -120,10 +122,6 @@ module PageCrawl
           to: %r{\A/locker_rentals\z}, why: "staff pages, or a rental of another user" },
         { path: %r{\A/proficient_projects/(requests|:id)\z}, roles: %i[regular], status: :redirect,
           to: %r{\A/development_programs\z}, why: "staff-only list, or a project the user has no access to" },
-        { path: %r{\A/proficient_projects/(new|:id/edit)\z}, roles: %i[regular staff], status: :redirect,
-          to: %r{\A/proficient_projects\z}, why: "creating and editing projects is for admins" },
-        { path: %r{\A/learning_area/(new|:id/edit)\z}, roles: %i[regular staff], status: :redirect,
-          to: %r{\A/learning_area\z}, why: "creating and editing learning modules is for admins" },
         { path: %r{\A/:user_username/:id/edit\z}, roles: %i[regular staff], status: :redirect,
           to: %r{\A/[^/]+/[^/]+\z}, why: "only the repository's owner edits it" },
         { path: %r{\A/key_requests/:key_request_id/steps\z}, roles: %i[staff admin], status: :redirect,

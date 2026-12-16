@@ -2,8 +2,8 @@ require "rails_helper"
 
 # Chunk 12 characterization of QuestionsController (exam question bank).
 # Inherits AdminAreaController: every action is admin-only; guests go to
-# the login page; regular users AND staff are redirected to "/" with no flash
-# (ensure_admin).
+# the login page; regular users AND staff are sent to "/" with the no-access
+# message (ensure_admin).
 #
 # Creation rule worth knowing: the answer the admin marks correct is kept; when
 # no answer is marked (the new-question form has no flag) the first one is stored
@@ -58,7 +58,6 @@ RSpec.describe "Questions (admin question bank)", type: :request, mutant_express
         requests.each_value do |call|
           expect { instance_exec(&call) }.not_to change { [Question.count, Answer.count, question.reload.description] }
           expect_admin_area_bounce(guest: role == :guest)
-          expect(flash).to be_empty
         end
       end
     end

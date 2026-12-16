@@ -30,7 +30,7 @@ RSpec.describe "Staff xlsx reports",
       c18_sign_in(:regular)
       get "/staff_dashboard/present_users_report.xlsx"
       expect(response).to redirect_to("/")
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
     %i[staff admin].each do |role|
@@ -100,7 +100,7 @@ RSpec.describe "Staff xlsx reports",
       c18_sign_in(:regular)
       get path
       expect(response).to redirect_to("/")
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
     it "bounces a staff member who is not the session's instructor" do

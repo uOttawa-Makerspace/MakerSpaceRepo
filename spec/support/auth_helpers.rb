@@ -12,13 +12,16 @@ module AuthzTestHelper
   end
 
   # The answer of an admin-only page: a guest is sent to the login page (with
-  # the page to come back to), anyone else signed in goes to the home page.
+  # the page to come back to), anyone else signed in goes to the home page with
+  # the no-access message.
   def expect_admin_area_bounce(guest:)
     if guest
       expect(response).to have_http_status(:found)
       expect(URI.parse(response.location).path).to eq(login_path)
+      expect(flash[:alert]).to be_nil
     else
       expect(response).to redirect_to("/")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
   end
 end

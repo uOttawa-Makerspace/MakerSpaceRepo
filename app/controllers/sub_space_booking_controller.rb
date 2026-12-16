@@ -1,4 +1,6 @@
 class SubSpaceBookingController < SessionsController
+  include AdminOnly
+
   before_action :no_container
   before_action :user_account
   before_action :user_approved, only: [:create]
@@ -13,7 +15,7 @@ class SubSpaceBookingController < SessionsController
                   get_sub_space_booking
                   bulk_approve_decline
                 ]
-  before_action :user_admin, only: [:publish]
+  before_action :ensure_admin, only: [:publish]
   before_action :user_booking_belongs, only: %i[delete edit update]
 
   # We're using the standard layout, no real control over the partial rendering
@@ -843,11 +845,6 @@ class SubSpaceBookingController < SessionsController
     return if current_user.staff?
       redirect_to root_path,
                   alert: t("sub_space_booking.messages.staff_required")
-    
-  end
-  def user_admin
-    return if current_user.admin?
-      redirect_to root_path, alert: t("sub_space_booking.messages.admin_required")
     
   end
   def user_booking_belongs

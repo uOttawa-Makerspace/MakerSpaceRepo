@@ -31,16 +31,16 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       expect(response).to redirect_to(login_path)
     end
 
-    it "redirects non-admins (regular and staff) to / on lockers#index, with no flash" do
+    it "redirects non-admins (regular and staff) to / on lockers#index, with the no-access message" do
       [regular, staff].each do |user|
         log_in!(user)
         get lockers_path
         expect(response).to redirect_to("/")
-        expect(flash[:alert]).to be_nil
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 
-    it "redirects non-admins on every lockers action, with no flash, and changes nothing" do
+    it "redirects non-admins on every lockers action, with the no-access message, and changes nothing" do
       locker = create(:locker)
       size = create(:locker_size)
       [regular, staff].each do |user|
@@ -48,10 +48,10 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
         expect { post lockers_path, params: { locker: { specifier: "Z-1", locker_size_id: size.id } } }
           .not_to change(Locker, :count)
         expect(response).to redirect_to("/")
-        expect(flash[:alert]).to be_nil
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect { delete locker_path(locker) }.not_to change(Locker, :count)
         expect(response).to redirect_to("/")
-        expect(flash[:alert]).to be_nil
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 

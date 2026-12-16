@@ -245,14 +245,14 @@ RSpec.describe "Staff dashboard refresh_tables",
       expect(stream_target("table-js-signed-in")).not_to include(latest.email)
     end
 
-    it "refuses a regular user (redirect to root)" do
+    it "refuses a regular user with 403" do
       sign_in_as(:regular)
       refresh_stream
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
     end
   end
 
-  it "refuses a regular user (redirect to root) and a guest (redirect to login)" do
+  it "refuses a regular user with 403 and a guest (redirect to login)" do
     delete logout_path
     get "/staff_dashboard/refresh_tables"
     expect(response).to have_http_status(:found)

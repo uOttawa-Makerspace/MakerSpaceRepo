@@ -60,9 +60,10 @@ module SpacesSpecHelpers
     stub_request(:get, url).to_return(status: status, body: body.to_s)
   end
 
-  # Runs every call as `role` and expects a bounce to `target` ("/" for
-  # AdminAreaController) with an unchanged `state` lambda value.
-  def expect_bounced(role, calls, state:, to: "/", flash_alert: nil)
+  # Runs every call as `role` and expects a bounce to `to` (home for the admin and staff gates) with
+  # `flash_alert` (the gates' no-access message unless given; none for a guest, who is sent to sign in)
+  # and an unchanged `state` lambda value.
+  def expect_bounced(role, calls, state:, to: "/", flash_alert: "You don't have access to that page.")
     sign_in_as(role)
     calls.each do |name, call|
       before_state = state.call
@@ -72,7 +73,7 @@ module SpacesSpecHelpers
       else
         expect(response).to redirect_to(to), "#{name} as #{role}: #{response.status}"
       end
-      expect(flash[:alert]).to eq(flash_alert), name.to_s
+      expect(flash[:alert]).to eq(role == :guest ? nil : flash_alert), name.to_s
       expect(state.call).to eq(before_state), name.to_s
     end
   end

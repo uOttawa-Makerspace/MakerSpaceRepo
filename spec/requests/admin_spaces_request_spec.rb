@@ -50,7 +50,6 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
           before_state = snapshot
           instance_exec(&call)
           expect_admin_area_bounce(guest: role == :guest)
-          expect(flash.to_h).to eq({}), name.to_s
           expect(snapshot).to eq(before_state), name.to_s
         end
       end

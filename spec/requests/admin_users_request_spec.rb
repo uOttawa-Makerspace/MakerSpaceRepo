@@ -41,7 +41,6 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
 
   def expect_bounced
     expect_admin_area_bounce(guest: @guest)
-    expect(flash[:alert]).to be_nil
   end
 
   describe "authorization matrix: non-admins are bounced to / and nothing changes" do

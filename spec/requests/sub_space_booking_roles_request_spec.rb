@@ -290,7 +290,7 @@ RSpec.describe "Sub space booking role matrix",
       booking = pending_booking
       sign_in_as(:staff)
       put sub_space_booking_publish_path(sub_space_booking_id: booking.id)
-      expect_bounced_to_root("You must be an admin to view this page.")
+      expect_bounced_to_root("You don't have access to that page.")
       expect(booking.reload.public).to be(false)
     end
   end

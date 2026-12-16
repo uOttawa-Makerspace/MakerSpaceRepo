@@ -66,10 +66,10 @@ RSpec.describe "Staff dashboard RFID link/unlink", type: :request, mutant_expres
       expect(flash[:alert]).to include("card_number and user_id are required")
     end
 
-    it "refuses a regular user (redirect to root) and leaves the card alone" do
+    it "refuses a regular user with 403 and leaves the card alone" do
       sign_in_as(:regular)
       put staff_dashboard_link_rfid_path, params: { card_number: unlinked.card_number, user_id: owner.id }, as: :json
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
       expect(unlinked.reload.user_id).to be_nil
     end
 
@@ -277,7 +277,7 @@ RSpec.describe "Staff dashboard RFID link/unlink", type: :request, mutant_expres
     it "refuses a regular user and leaves the card linked" do
       sign_in_as(:regular)
       put staff_dashboard_unlink_rfid_path, params: { card_number: card.card_number }, as: :json
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
       expect(card.reload.user_id).to eq(owner.id)
     end
 

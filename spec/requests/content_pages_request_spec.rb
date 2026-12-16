@@ -58,7 +58,7 @@ RSpec.describe "Content pages (part 2)",
       sign_in_as(:regular)
       get announcements_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect { delete announcement_path(volunteer_ann) }.not_to change(Announcement, :count)
     end
 
@@ -480,7 +480,7 @@ RSpec.describe "Content pages (part 2)",
           expect_admin_area_bounce(guest: role == :guest)
         end
         put reorder_faqs_path, params: { data: [faq2.id, faq1.id] }, as: :json
-        expect(response).to role == :guest ? have_http_status(:unauthorized) : redirect_to("/")
+        expect(response).to role == :guest ? have_http_status(:unauthorized) : have_http_status(:forbidden)
         expect(Faq.count).to eq(2)
         expect(faq1.reload.title_en).to eq("First?")
         expect(faq1.order).to eq(1)

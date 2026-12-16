@@ -239,22 +239,22 @@ RSpec.describe "Learning area", type: :request,
       context "as #{role}" do
         before { sign_in_as(role) }
 
-        it "is bounced to the learning area index (no flash) on new and edit" do
+        it "is sent home with the no-access message on new and edit" do
           get new_learning_area_path
-          expect(response).to redirect_to(learning_area_index_path)
-          expect(flash).to be_empty
+          expect(response).to redirect_to(root_path)
+          expect(flash[:alert]).to eq("You don't have access to that page.")
           get edit_learning_area_path(learning_module)
-          expect(response).to redirect_to(learning_area_index_path)
+          expect(response).to redirect_to(root_path)
         end
 
         it "cannot create, update or destroy" do
           expect { post learning_area_index_path, params: valid_params }.not_to change(LearningModule, :count)
-          expect(response).to redirect_to(learning_area_index_path)
+          expect(response).to redirect_to(root_path)
           patch learning_area_path(learning_module), params: { learning_module: { title: "Hacked" } }
-          expect(response).to redirect_to(learning_area_index_path)
+          expect(response).to redirect_to(root_path)
           expect(learning_module.reload.title).to eq("Soldering basics")
           expect { delete learning_area_path(learning_module) }.not_to change(LearningModule, :count)
-          expect(response).to redirect_to(learning_area_index_path)
+          expect(response).to redirect_to(root_path)
         end
       end
     end
@@ -504,13 +504,13 @@ RSpec.describe "Learning area", type: :request,
       expect(JSON.parse(response.body)).to eq("status" => "ok")
     end
 
-    # reorder is now behind only_admin_access
+    # reorder is admin only
     %i[regular staff].each do |role|
       it "does not let a #{role} reorder the modules (admin only)" do
         before_orders = orders
         sign_in_as(role)
         put reorder_learning_area_index_path, params: { data: [third.id, second.id, learning_module.id] }
-        expect(response).to redirect_to(learning_area_index_path)
+        expect(response).to redirect_to(root_path)
         expect(orders).to eq(before_orders)
       end
     end

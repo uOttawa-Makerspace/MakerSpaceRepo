@@ -649,12 +649,12 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
         .to include({ controller: "order_items", action: "revoke" })
     end
 
-    it "forbids a regular user and staff from revoking, changing nothing" do
+    it "sends a regular user and staff home from revoking, changing nothing" do
       item = cart_for(other, 10).order_items.first
       [user, staff].each do |u|
         shop_log_in!(u)
         expect { post order_item_revoke_path(item) }.not_to(change { item.reload.status })
-        expect(response).to have_http_status(:forbidden)
+        expect(response).to redirect_to(root_path)
       end
     end
 

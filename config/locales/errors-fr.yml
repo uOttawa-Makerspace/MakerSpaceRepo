@@ -18,6 +18,7 @@ fr:
       request_failed: "La requête a échoué et le serveur n'a donné aucune raison. Rechargez la page et réessayez. Si le problème persiste, communiquez avec le personnel du makerspace."
       copy_failed: "Le texte n'a pas pu être copié. Sélectionnez-le et copiez-le manuellement."
       network: "Le serveur est inaccessible. Vérifiez votre connexion et réessayez."
+      no_access: "Vous n'avez pas accès à cette page."
     staff:
       space_not_assigned: "Vous n'êtes pas affecté à cet espace."
       dashboard:

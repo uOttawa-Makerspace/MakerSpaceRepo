@@ -1,8 +1,9 @@
 class ProjectKitsController < DevelopmentProgramsController
+  include AdminOnly
   before_action :current_user
   before_action :signed_in
   before_action :with_development_header
-  before_action :only_admin_access, only: %i[new create destroy mark_delivered populate_kit_users]
+  before_action :ensure_admin, only: %i[new create destroy mark_delivered populate_kit_users]
 
   def index
     @pagy, @kits = pagy(current_user.project_kits.includes(:proficient_project).order("delivered ASC"), limit: 20)
@@ -65,12 +66,5 @@ class ProjectKitsController < DevelopmentProgramsController
 
   def project_kits_params
     params.require(:project_kit).permit(:user_id, :proficient_project_id)
-  end
-
-  # Creating, delivering and deleting kits is for admins only.
-  def only_admin_access
-    return if current_user.admin?
-
-    redirect_to project_kits_path, alert: "You cannot access this area."
   end
 end

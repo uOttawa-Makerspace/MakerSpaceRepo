@@ -12,56 +12,56 @@ require "rails_helper"
 RSpec.describe "Admin and staff gates: the refused answer", type: :request do
   root = "/"
   no_access = "You cannot access this area."
+  # The one refusal of the AdminOnly and StaffOnly gates.
+  refused_page = { redirect: root, alert: "You don't have access to that page." }
+  refused_json = { status: :forbidden }
 
   gates = [
     # Admin-only gates
     { gate: "admin area (AdminOnly)", role: :staff, request: [:get, "/admin"],
-      html: { redirect: root, alert: nil }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "faqs (AdminOnly)", role: :staff, request: [:get, "/faq/new"],
-      html: { redirect: root, alert: nil }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "exams#destroy", role: :staff, request: [:delete, "/exams/0"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "proficient_projects#new", role: :staff, request: [:get, "/proficient_projects/new"],
-      html: { redirect: "/proficient_projects", alert: nil }, json: { redirect: "/proficient_projects" } },
+      html: refused_page, json: refused_json },
     { gate: "project_requirements#create", role: :staff, request: [:post, "/project_requirements"],
-      html: { redirect: "/proficient_projects", alert: nil }, json: { redirect: "/proficient_projects" } },
+      html: refused_page, json: refused_json },
     { gate: "project_kits#new", role: :staff, request: [:get, "/project_kits/new"],
-      html: { redirect: "/project_kits", alert: no_access }, json: { redirect: "/project_kits" } },
+      html: refused_page, json: refused_json },
     { gate: "learning_area#new", role: :staff, request: [:get, "/learning_area/new"],
-      html: { redirect: "/learning_area", alert: nil }, json: { redirect: "/learning_area" } },
+      html: refused_page, json: refused_json },
     { gate: "printers#index", role: :staff, request: [:get, "/printers"],
-      html: { redirect: root, alert: "You cannot access this area" }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "printer_types#index", role: :staff, request: [:get, "/printer_types"],
-      html: { redirect: root, alert: "You cannot access this area" }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "printer_issues#update_notification_email", role: :staff,
       request: [:patch, "/printer_issues/update_notification_email"],
-      html: { redirect: "/printer_issues", alert: "Only admins can change the notification email." },
-      json: { redirect: "/printer_issues" } },
+      html: refused_page, json: refused_json },
     { gate: "coupon_codes#index", role: :staff, request: [:get, "/coupon_codes"],
-      html: { redirect: root, alert: "Admin access only." }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "videos#index", role: :staff, request: [:get, "/videos"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "project_proposals#approve", role: :staff, request: [:post, "/project_proposals/approve"],
-      html: { redirect: "/project_proposals", alert: "Only admins can review project proposals." },
-      json: { redirect: "/project_proposals" } },
+      html: refused_page, json: refused_json },
     { gate: "project_proposals#destroy", role: :staff, request: [:delete, :project_proposal],
-      html: { redirect: "/project_proposals", alert: "Only admins can delete project proposals." },
-      json: { status: :forbidden } },
+      html: refused_page, json: refused_json },
     { gate: "order_items#revoke", role: :staff, request: [:post, "/order_items/0/revoke"],
-      html: { status: :forbidden }, json: { status: :forbidden } },
+      html: refused_page, json: refused_json },
     { gate: "sub_space_booking#publish", role: :staff, request: [:put, "/sub_space_booking/0/publish"],
-      html: { redirect: root, alert: "You must be an admin to view this page." }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "memberships#admin_create_membership", role: :staff,
       request: [:post, "/memberships/admin_create_membership"],
-      html: { status: :unauthorized }, json: { status: :unauthorized } },
+      html: refused_page, json: refused_json },
     { gate: "staff_spaces#bulk_add_users", role: :staff, request: [:post, "/staff_spaces/bulk_add_users"],
-      html: { redirect: root, alert: "Only admins can add staff to spaces." }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
 
     # Staff-only gates
     { gate: "staff area (StaffAreaController)", role: :regular, request: [:get, "/staff_dashboard"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "staff area: tap box console", role: :regular, request: [:get, "/staff/tap_box_console"],
-      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+      html: refused_page, json: refused_json },
     { gate: "users#flag", role: :regular, request: [:post, "/flag"],
       html: { redirect: root, alert: no_access }, json: { status: :forbidden } },
     { gate: "volunteer_task_requests#update_approval", role: :regular,
@@ -126,5 +126,11 @@ RSpec.describe "Admin and staff gates: the refused answer", type: :request do
         expect_answer(row[:json], html: false)
       end
     end
+  end
+
+  it "answers a page's own background request (XMLHttpRequest) refused by a gate with 403" do
+    log_in!(create(:user, :staff))
+    get "/admin", xhr: true
+    expect(response).to have_http_status(:forbidden)
   end
 end
