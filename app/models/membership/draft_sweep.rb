@@ -27,6 +27,8 @@ class Membership
 
     def min_age = MIN_AGE
 
+    def rerun_options(cap) = "rake CONFIRM_MAX_DELETES=#{cap}, or Membership::DraftSweep.run(max_deletes: #{cap})"
+
     def reconcile_draft(membership_id, gid, may_delete:, **)
       Membership.reconcile_orphan_draft!(membership_id, gid, may_delete: may_delete)
     end
