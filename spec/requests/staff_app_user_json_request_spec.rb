@@ -8,6 +8,9 @@ RSpec.describe "Staff app user JSON", type: :request do
   let(:password) { "asa32A353#" }
   let(:user) { create(:user, :regular_user) }
 
+  # The token's expiry is "now + 14 days" to the second, so the expected token is built in the same frozen second.
+  before { freeze_time }
+
   def login_json!(who)
     post login_authentication_path, params: { username_email: who.username, password: password }, as: :json
   end
