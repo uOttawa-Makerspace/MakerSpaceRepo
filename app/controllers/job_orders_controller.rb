@@ -134,7 +134,7 @@ class JobOrdersController < SessionsController
         actor: @job_order.user,
         approval_token: @token
       )
-      notify_user_decision if @status
+      notify_user_decision(rendered: true) if @status
       render "job_orders/magic_approval_confirmation"
     else
       flash[:alert] = t("job_orders.alerts.approval_magic_link_expired")
@@ -144,7 +144,7 @@ class JobOrdersController < SessionsController
 
   def user_approval
     if change_status(params[:approved], %i[user_approval sent_reminder], USER_DECISION_STATUSES)
-      notify_user_decision
+      notify_user_decision(rendered: false)
     end
 
     redirect_to job_order_path(@job_order.id)
@@ -702,14 +702,24 @@ class JobOrdersController < SessionsController
   end
 
   # The customer approved or declined the quote (params[:approved], already applied by the transition): staff are
-  # told, and the customer gets a confirmation.
-  def notify_user_decision
+  # told, and the customer gets a confirmation. The decision is saved, so each mail is sent on its own through
+  # deliver_after_commit: one failing does not stop the other, each failure is reported under its own operation,
+  # and the customer is told the decision was saved but an email could not be sent (in the alert of the redirect, or
+  # of the page when it is rendered instead of redirecting).
+  def notify_user_decision(rendered:)
     approved = params[:approved] == "true"
-    if approved
-      JobOrderMailer.send_job_user_approval(@job_order.id).deliver_now
-    else
-      JobOrderMailer.send_job_user_declined(@job_order.id).deliver_now
-    end
-    JobOrderMailer.send_job_decision_confirmation(@job_order.id, approved).deliver_now
+    staff_mail = approved ? :send_job_user_approval : :send_job_user_declined
+    sent = [
+      deliver_after_commit(approved ? "staff approval email" : "staff decline email") do
+        JobOrderMailer.public_send(staff_mail, @job_order.id)
+      end,
+      deliver_after_commit("decision confirmation email") do
+        JobOrderMailer.send_job_decision_confirmation(@job_order.id, approved)
+      end
+    ]
+    return if sent.all?
+
+    message = t("job_orders.alerts.decision_saved_email_failed", reference: error_reference)
+    rendered ? flash.now[:alert] = message : flash[:alert] = message
   end
 end
