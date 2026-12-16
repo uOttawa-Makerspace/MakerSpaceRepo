@@ -1,7 +1,1 @@
-{
-  "app/javascript/entrypoints/design_days.js": {
-    "no-unused-vars": {
-      "count": 2
-    }
-  }
-}
+{}
