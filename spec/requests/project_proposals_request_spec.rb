@@ -777,6 +777,11 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(ProjectProposal.find_by(title: "New Idea").photos.count).to eq(1)
     end
 
+    it "refuses a create when the model refuses a photo of the legacy images field, and stores nothing" do
+      allow_any_instance_of(ActiveStorage::Attached::Many).to receive(:attach).and_return(false)
+      expect_create_refused({ images: [content_png_upload] }.merge(proposal_params(categories: %w[a])))
+    end
+
     it "re-renders the form without the unsaved photos when a create with photos is invalid" do
       expect_create_refused(proposal_params(username: "", photos: ["", content_png_upload]))
     end

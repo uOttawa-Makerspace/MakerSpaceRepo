@@ -412,8 +412,9 @@ class ProjectProposalsController < SessionsController
     Array(uploads_param(:images)).first(MAX_NEW_IMAGES)
   end
 
+  # Returns false when the model refuses a photo; the caller rolls back.
   def attach_new_photos
-    new_images.each { |img| @project_proposal.photos.attach(img) }
+    new_images.all? { |img| @project_proposal.photos.attach(img) }
   end
 
   def uploaded_files
@@ -537,8 +538,7 @@ class ProjectProposalsController < SessionsController
       next false unless @project_proposal.update_with_categories(attributes, project_proposal_params[:categories])
 
       @project_proposal.store_id_slug!
-      attach_new_photos
-      raise ActiveRecord::Rollback unless attach_new_files
+      raise ActiveRecord::Rollback unless attach_new_photos && attach_new_files
 
       remove_ticked_attachments
       true
