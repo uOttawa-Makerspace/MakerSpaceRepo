@@ -88,11 +88,16 @@ RSpec.describe "Booking access requests", type: :request, mutant_expression: "Su
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
+    def form = Nokogiri::HTML(response.body).at_css("form[action='#{request_access_sub_space_booking_index_path}']")
+
+    def shown_error(field) = form.at_css("##{field}_error:not([hidden])")&.text
+
     it "saves the request and confirms it when the reason and identity are given" do
       submit(comments: "Capstone laser cutting", identity: "GNG")
       expect(response).to redirect_to(root_path)
       expect(flash[:notice]).to eq("Access request submitted successfully.")
-      expect(UserBookingApproval.where(user: user).pluck(:identity, :comments)).to eq([%w[GNG Capstone\ laser\ cutting]])
+      expect(UserBookingApproval.where(user: user).pluck(:identity, :comments))
+        .to eq([["GNG", "Capstone laser cutting"]])
       expect(ActionMailer::Base.deliveries.flat_map(&:to)).to eq(["makerlab@uottawa.ca"])
     end
 
@@ -101,9 +106,39 @@ RSpec.describe "Booking access requests", type: :request, mutant_expression: "Su
       refusal_saved_and_mailed_nothing
     end
 
+    it "shows the form again with the chosen identity and the reason message beside the reason" do
+      submit(comments: "   ", identity: "GNG")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(form.at_css("input[name=identity][checked]")["value"]).to eq("GNG")
+      expect(form.at_css("textarea#comments.is-invalid").text.strip).to eq("")
+      expect(shown_error(:comments)).to eq("Please provide a reason for booking access.")
+      expect(shown_error(:supervisor)).to be_nil
+      expect(form.at_css("#supervisor-select")["style"]).to include("display: none")
+    end
+
     it "refuses a Staff request without a supervisor and saves nothing" do
       submit(comments: "Capstone laser cutting", identity: "Staff")
       refusal_saved_and_mailed_nothing
+    end
+
+    it "shows the form again with the identity, supervisor and reason kept and the supervisor message" do
+      SpaceManagerJoin.create!(user: create(:user, :admin, name: "Ada Admin"), space: create(:space))
+      submit(comments: "Capstone laser cutting", identity: "Staff", supervisor: user.id)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(form.at_css("input[name=identity][checked]")["value"]).to eq("Staff")
+      expect(form.at_css("#supervisor-select")["style"]).to include("display: block")
+      expect(form.at_css("select#supervisor.is-invalid option", text: "Ada Admin")).to be_present
+      expect(form.at_css("textarea#comments").text.strip).to eq("Capstone laser cutting")
+      expect(shown_error(:supervisor)).to eq("Please choose a staff member as your supervisor.")
+      expect(shown_error(:comments)).to be_nil
+    end
+
+    it "keeps the chosen supervisor when only the reason is missing" do
+      supervisor = create(:user, :admin, name: "Ada Admin")
+      SpaceManagerJoin.create!(user: supervisor, space: create(:space))
+      submit(comments: "", identity: "Staff", supervisor: supervisor.id)
+      expect(form.at_css("select#supervisor option[selected]")&.text).to eq("Ada Admin")
+      expect(shown_error(:supervisor)).to be_nil
     end
 
     it "refuses a Staff request whose supervisor is not staff and saves nothing" do

@@ -53,16 +53,17 @@ RSpec.describe "Sub space booking messages by language",
   describe "access requests", mutant_expression: "SubSpaceBookingController#request_access" do
     before { log_in!(create(:user, :regular_user, booking_approval: false)) }
 
-    both_languages "asks for a reason", :alert,
-                   "Please provide a reason for booking access.",
-                   "Veuillez indiquer la raison de votre demande d'accès aux réservations." do |locale|
-      put request_access_sub_space_booking_index_path(locale: locale), params: { comments: "" }
-    end
-
-    both_languages "asks for a supervisor", :alert,
-                   "Please choose a staff member as your supervisor.",
-                   "Veuillez choisir un membre du personnel comme superviseur." do |locale|
-      put request_access_sub_space_booking_index_path(locale: locale), params: { comments: "c", identity: "Staff" }
+    {
+      "en" => ["Please provide a reason for booking access.", "Please choose a staff member as your supervisor."],
+      "fr" => ["Veuillez indiquer la raison de votre demande d'accès aux réservations.",
+               "Veuillez choisir un membre du personnel comme superviseur."]
+    }.each do |locale, (reason, supervisor)|
+      it "asks for a reason and a supervisor beside their fields (#{locale})" do
+        put request_access_sub_space_booking_index_path(locale: locale), params: { comments: " ", identity: "Staff" }
+        form = Nokogiri::HTML(response.body)
+        expect(form.at_css("#comments_error:not([hidden])").text).to eq(reason)
+        expect(form.at_css("#supervisor_error").text).to eq(supervisor)
+      end
     end
 
     both_languages "confirms the request", :notice,

@@ -857,8 +857,9 @@ RSpec.describe "Sub space booking gaps",
     it "rejects a regular user picked as supervisor: no request saved, no mail" do
       random_user = create(:user, :regular_user)
       request_access(identity: "Staff", supervisor: random_user.id)
-      expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("Please choose a staff member as your supervisor.")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Nokogiri::HTML(response.body).at_css("#supervisor_error").text)
+        .to eq("Please choose a staff member as your supervisor.")
       expect(UserBookingApproval.where(user: applicant)).to be_empty
       expect(ActionMailer::Base.deliveries).to be_empty
     end
