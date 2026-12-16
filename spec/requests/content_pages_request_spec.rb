@@ -520,6 +520,48 @@ RSpec.describe "Content pages (part 2)",
       expect(flash[:alert]).not_to include("successfully")
     end
 
+    describe "PATCH /faqs/:id" do
+      before { sign_in_as(:admin) }
+
+      it "redirects to the list with the Done notice, shown once" do
+        patch faq_path(faq1), params: { faq: { title_en: "Edited" } }
+        expect(response).to redirect_to(faqs_path)
+        expect(flash[:notice]).to eq("Done")
+        follow_redirect!
+        expect(response.body).to include("Done")
+        get faqs_path
+        expect(response.body).not_to include("Done")
+      end
+
+      it "saves each permitted field" do
+        patch faq_path(faq1),
+              params: { faq: { title_en: "T en", title_fr: "T fr", body_en: "B en", body_fr: "B fr", order: 7 } }
+        expect(faq1.reload).to have_attributes(
+          title_en: "T en", title_fr: "T fr", body_en: "B en", body_fr: "B fr", order: 7
+        )
+      end
+
+      it "ignores a parameter that is not permitted" do
+        patch faq_path(faq1), params: { faq: { title_en: "Edited", id: faq2.id, created_at: 1.year.ago.iso8601 } }
+        expect(faq1.reload.title_en).to eq("Edited")
+        expect(faq1.created_at).to be > 1.day.ago
+        expect(Faq.unscoped.pluck(:id)).to contain_exactly(faq1.id, faq2.id)
+      end
+
+      it "re-renders the edit form with the failure alert and changes nothing" do
+        patch faq_path(faq1), params: { faq: { title_en: "" } }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include("Edit FAQ")
+        expect(flash.to_h).to eq("alert" => "The FAQ entry was not updated. Title en This field is required.")
+        expect(faq1.reload.title_en).to eq("First?")
+      end
+
+      it "answers 404 for an unknown FAQ" do
+        patch faq_path(id: 0), params: { faq: { title_en: "Edited" } }
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
     it "rejects an invalid update with 422 and says what failed" do
       sign_in_as(:admin)
       patch faq_path(faq1), params: { faq: { title_en: "" } }
