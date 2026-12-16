@@ -85,6 +85,18 @@ RSpec.describe KeyCertification, type: :model do
       end
     end
 
+    context "#attach_pdf_file with a refused upload" do
+      it "returns false, explains why and keeps the stored file" do
+        pdf = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf")
+        png = fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png")
+        expect(@key_cert.attach_pdf_file(1, pdf)).to be(true)
+        stored = @key_cert.pdf_file_1.blob
+        expect(@key_cert.attach_pdf_file(1, png)).to be(false)
+        expect(@key_cert.errors["pdf_file_1"]).to eq(["must be a PDF file"])
+        expect(@key_cert.reload.pdf_file_1.blob).to eq(stored)
+      end
+    end
+
     context "#get_key_certs_attached" do
       it "should get the number of key certifications attached" do
         pdf_file =
