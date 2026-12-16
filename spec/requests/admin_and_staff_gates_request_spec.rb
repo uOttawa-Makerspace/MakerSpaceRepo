@@ -88,7 +88,13 @@ RSpec.describe "Admin and staff gates: the refused answer", type: :request do
       html: { redirect: "/volunteer_hours", alert: "You are not authorized access this area" },
       json: { redirect: "/volunteer_hours" } },
     { gate: "sub_space_booking#users", role: :regular, request: [:get, "/sub_space_booking/users"],
-      html: { redirect: root, alert: "You must be an admin or staff to view this page." }, json: { redirect: root } }
+      html: { redirect: root, alert: "You must be an admin or staff to view this page." }, json: { redirect: root } },
+
+    # Staff or Teams-program gates
+    { gate: "key_requests#index", role: :regular, request: [:get, "/key_requests"],
+      html: { redirect: root, alert: no_access }, json: { redirect: root } },
+    { gate: "key_certifications#show", role: :regular, request: [:get, "/key_certifications/0"],
+      html: { redirect: root, alert: no_access }, json: { redirect: root } }
   ]
 
   traits = { staff: :staff, regular: :regular_user, volunteer: :volunteer_with_volunteer_program }
@@ -125,6 +131,20 @@ RSpec.describe "Admin and staff gates: the refused answer", type: :request do
         public_send(verb, path_for(target), headers: { "Accept" => "application/json" })
         expect_answer(row[:json], html: false)
       end
+    end
+  end
+
+  # A guest is sent to sign in by the gate itself where no sign-in check runs before it.
+  context "with a guest at a staff gate the volunteer area checks first (volunteer_tasks#new)" do
+    it "sends a page request to sign in" do
+      get "/volunteer_tasks/new"
+      expect(response).to have_http_status(:found)
+      expect(URI(response.location).path).to eq("/login")
+    end
+
+    it "answers a JSON request with 401" do
+      get "/volunteer_tasks/new", headers: { "Accept" => "application/json" }
+      expect(response).to have_http_status(:unauthorized)
     end
   end
 
