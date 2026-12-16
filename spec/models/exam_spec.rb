@@ -191,6 +191,21 @@ RSpec.describe Exam, type: :model do
       expect(retake.reload.status).to eq("failed")
     end
 
+    it "counts only the user's exams of this session toward the attempts" do
+      other_session = create(:training_session, training: fixture[:training], level: "Advanced")
+      create(:exam, user:, training_session: other_session, status: Exam::STATUS[:failed])
+      create(:exam, user:, training_session: other_session, status: Exam::STATUS[:failed])
+      retake = exam_with(correct: 0)
+      expect { expect(retake.grade!).to eq(:failed) }
+        .to change { Exam.where(user:, training_session: fixture[:session]).count }.by(1)
+    end
+
+    it "issues no retake either when the user has more than MAX_ATTEMPTS exams for the session" do
+      Exam::MAX_ATTEMPTS.times { exam_with(correct: 0, status: Exam::STATUS[:failed]) }
+      retake = exam_with(correct: 0)
+      expect { expect(retake.grade!).to eq(:failed_no_attempts_left) }.not_to change(Exam, :count)
+    end
+
     it "keeps the certification the user already holds instead of adding another" do
       Certification.certify_user(fixture[:session].id, user.id, "Advanced")
       expect { expect(exam_with(correct: 3).grade!).to eq(:passed) }.not_to change(Certification, :count)
@@ -212,6 +227,24 @@ RSpec.describe Exam, type: :model do
       expect(exam.reload.status).to eq("passed")
     end
 
+    it "refuses a graded exam even after_expiry, changing nothing" do
+      exam = exam_with(correct: 3)
+      exam.grade!
+      expect { expect(exam.grade!(after_expiry: true)).to eq(:not_open) }
+        .not_to(change { [Certification.count, Exam.pluck(:id, :status, :score).sort] })
+    end
+
+    it "grades an incomplete exam after it expired when after_expiry is set" do
+      exam = exam_with(correct: 3, status: Exam::STATUS[:incomplete], expired_at: 1.day.ago)
+      expect(exam.grade!(after_expiry: true)).to eq(:passed)
+    end
+
+    it "grades an exam that has no expiry date" do
+      exam = exam_with(correct: 3, expired_at: nil)
+      expect(exam.expired?).to be(false)
+      expect(exam.grade!).to eq(:passed)
+    end
+
     it "leaves an exam without questions ungraded, with no retake" do
       exam = exam_with(correct: 0, questions: [])
       expect { expect(exam.grade!).to eq(:empty) }.not_to change(Exam, :count)
@@ -231,7 +264,8 @@ RSpec.describe Exam, type: :model do
       exam = exam_with(correct: 3)
       allow(Certification).to receive(:generate_share_token).and_return(nil)
       expect(Rails.error).to receive(:report)
-        .with(an_instance_of(ActiveRecord::RecordInvalid), hash_including(handled: true, context: { exam_id: exam.id }))
+        .with(an_instance_of(ActiveRecord::RecordInvalid),
+              hash_including(handled: true, severity: :error, context: { exam_id: exam.id }))
       expect { expect(exam.grade!).to eq(:not_graded) }.not_to change(Certification, :count)
       expect(exam.reload).to have_attributes(status: "not started", score: nil)
     end
@@ -241,7 +275,8 @@ RSpec.describe Exam, type: :model do
       fixture[:training].questions.clear
       expect(Rails.error).to receive(:report).with(
         an_instance_of(Exam::RetakeNotIssued).and(having_attributes(message: /Exam #{exam.id} failed with no retake/)),
-        hash_including(handled: true, context: { exam_id: exam.id, training_session_id: fixture[:session].id })
+        hash_including(handled: true, severity: :error,
+                       context: { exam_id: exam.id, training_session_id: fixture[:session].id })
       )
       expect { expect(exam.grade!).to eq(:failed_no_questions) }.not_to change(Exam, :count)
       expect(exam.reload).to have_attributes(status: "failed", score: 0)

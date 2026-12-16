@@ -4,7 +4,8 @@ require "rails_helper"
 
 # The exam, proficient project, help, print, volunteer task and account maintenance mails are delivered in the
 # language their recipient saved: subject, body, sign-off and footer.
-RSpec.describe "Member mails in the recipient's language", type: :mailer do
+RSpec.describe "Member mails in the recipient's language", type: :mailer,
+  mutant_expression: ["MsrMailer#finishing_exam", "MsrMailer#exam_results_staff"] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
