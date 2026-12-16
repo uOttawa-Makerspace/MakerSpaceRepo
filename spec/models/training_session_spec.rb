@@ -164,6 +164,17 @@ RSpec.describe TrainingSession, type: :model do
       end
     end
 
+    context "#questions_at_level?" do
+      it "is true only when the training has a question at the session's level" do
+        session = create(:training_session, level: "Intermediate")
+        expect(session.questions_at_level?).to be(false)
+        session.training.questions << create(:question, level: "Advanced")
+        expect(session.questions_at_level?).to be(false)
+        session.training.questions << create(:question, level: "Intermediate")
+        expect(session.questions_at_level?).to be(true)
+      end
+    end
+
     context "#return_levels" do
       it "should return list of levels" do
         levels = %w[General Beginner Intermediate Advanced]

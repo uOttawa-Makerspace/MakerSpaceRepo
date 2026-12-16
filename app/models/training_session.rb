@@ -210,6 +210,11 @@ class TrainingSession < ApplicationRecord
     %w[Beginner Intermediate Advanced]
   end
 
+  # Whether the session's training has questions at the session's level, so an exam can be drawn from them.
+  def questions_at_level?
+    training.questions.exists?(level:)
+  end
+
   def self.return_levels
     %w[General Beginner Intermediate Advanced]
   end

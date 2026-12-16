@@ -694,14 +694,16 @@ RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", 
       expect(deliveries).to be_empty
     end
 
-    it "answers 500 and keeps no grade when a retake is due but the training has no questions" do
+    it "fails the exam with no retake, says why and mails the result when the training has no questions" do
       exam = new_exam
       fixture[:training].questions.clear
       perform_enqueued_jobs { finish(exam) }
-      expect(response).to have_http_status(:internal_server_error)
-      expect(exam.reload.status).to eq("not started")
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to eq("Score: 0. You failed the exam. No retake could be sent because this training " \
+                                   "has no questions at this level yet. Staff have been told.")
+      expect(exam.reload).to have_attributes(status: "failed", score: 0)
       expect(Exam.where(user: student).count).to eq(1)
-      expect(deliveries).to be_empty
+      expect(deliveries.map { |m| [m.to, m.subject] }).to eq([[[student.email], "You finished your exam"]])
     end
 
     it "answers 404 for an unknown exam id and 400-ish ParameterMissing is not used (find(nil))" do

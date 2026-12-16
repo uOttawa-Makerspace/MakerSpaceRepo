@@ -138,12 +138,12 @@ RSpec.describe "exams:check_expired_exams" do
     expect(ActionMailer::Base.deliveries.map(&:to)).not_to include([student.email])
   end
 
-  it "stops with an error, keeping no grade, when a retake is due but the training has no questions" do
+  it "fails an exam with no retake and mails the result when the training has no questions" do
     exam = expired_exam(correct_count: 0)
     fixture[:training].questions.clear
-    expect { invoke_task }.to raise_error(RangeError)
-    expect(exam.reload.status).to eq("incomplete")
-    expect(ActionMailer::Base.deliveries).to be_empty
+    expect { run_task }.not_to change(Exam, :count)
+    expect(exam.reload).to have_attributes(status: "failed", score: 0)
+    expect(ActionMailer::Base.deliveries.map(&:to)).to contain_exactly([student.email], [fixture[:trainer].email])
   end
 
   it "stops at the first mail that cannot be delivered, leaving later exams ungraded" do

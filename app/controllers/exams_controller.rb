@@ -107,7 +107,7 @@ class ExamsController < SessionsController
   end
 
   def require_question_pool
-    return if @training_session.training.questions.exists?(level: @training_session.level)
+    return if @training_session.questions_at_level?
     flash[:alert] = I18n.t("exams.no_questions")
     redirect_to staff_training_session_path(@training_session.id)
   end

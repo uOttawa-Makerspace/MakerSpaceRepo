@@ -139,6 +139,12 @@ RSpec.describe Exam, type: :model do
       fixture = build_exam_fixture(question_count: 2)
       expect(Exam.issue!(fixture[:user], fixture[:session])).to eq(2)
     end
+
+    it "creates no exam and returns 0 when the training has no questions at the session's level" do
+      fixture = build_exam_fixture(level: "Intermediate", question_count: 0)
+      fixture[:training].questions << create(:question, level: "Beginner")
+      expect { expect(Exam.issue!(fixture[:user], fixture[:session])).to eq(0) }.not_to change(Exam, :count)
+    end
   end
 
   describe "#grade!" do
@@ -229,12 +235,23 @@ RSpec.describe Exam, type: :model do
       expect(exam.reload).to have_attributes(status: "not started", score: nil)
     end
 
-    it "raises and keeps no grade when a retake is due but the training has no questions at the level" do
+    it "fails the exam, issues no retake and reports it when the training has no questions at the level" do
       exam = exam_with(correct: 0)
       fixture[:training].questions.clear
-      expect { exam.grade! }.to raise_error(RangeError)
-      expect(Exam.where(user:).count).to eq(1)
-      expect(exam.reload).to have_attributes(status: "not started", score: nil)
+      expect(Rails.error).to receive(:report).with(
+        an_instance_of(Exam::RetakeNotIssued).and(having_attributes(message: /Exam #{exam.id} failed with no retake/)),
+        hash_including(handled: true, context: { exam_id: exam.id, training_session_id: fixture[:session].id })
+      )
+      expect { expect(exam.grade!).to eq(:failed_no_questions) }.not_to change(Exam, :count)
+      expect(exam.reload).to have_attributes(status: "failed", score: 0)
+    end
+
+    it "reports nothing when a failed retake is due no further exam, even with no questions left" do
+      exam_with(correct: 0, status: Exam::STATUS[:failed])
+      retake = exam_with(correct: 0)
+      fixture[:training].questions.clear
+      expect(Rails.error).not_to receive(:report)
+      expect(retake.grade!).to eq(:failed)
     end
   end
 end

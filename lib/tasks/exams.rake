@@ -22,7 +22,7 @@ namespace :exams do
           message = "exams:check_expired_exams could not grade exam #{exam.id}: the error was reported"
           warn message
           Rails.logger.error message
-        when :passed, :failed
+        when :passed, :failed, :failed_no_questions
           MsrMailer.finishing_exam(exam.user, exam).deliver_now
           MsrMailer.exam_results_staff(exam.user, exam).deliver_now
         end
