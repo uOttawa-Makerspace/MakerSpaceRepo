@@ -486,6 +486,24 @@ RSpec.describe "Admin training area",
           end
         end
 
+        it "lists sessions of several trainings and trainers newest-updated first, also with filters combined" do
+          other_trainer = create(:user, :staff)
+          other_training = create(:training)
+          older = create(:training_session, user: other_trainer, training: other_training, updated_at: 3.days.ago)
+          newer = create(:training_session, user: trainer, training: other_training, updated_at: 1.day.ago)
+          session_record.update!(updated_at: 2.days.ago)
+          get admin_training_sessions_path
+          expect(listed_ids).to eq([newer.id, session_record.id, older.id])
+          expect(response.body).to include(other_training.localized_name, other_trainer.name)
+
+          create(:certification, training_session: newer, training: newer.training)
+          get admin_training_sessions_path(training: other_training.id, status: "not_completed",
+                                           start_date: 10.days.ago.to_date.to_s, end_date: Date.current.to_s)
+          expect(listed_ids).to eq([older.id])
+          get admin_training_sessions_path(trainers: trainer.id, status: "completed")
+          expect(listed_ids).to eq([newer.id])
+        end
+
         it "filters by training, trainer and status" do
           other = create(:training_session, user: create(:user, :staff))
           get admin_training_sessions_path(training: session_record.training_id)
