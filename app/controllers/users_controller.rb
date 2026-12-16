@@ -173,12 +173,8 @@ class UsersController < SessionsController
   end
 
   def search
-    search_results = if current_user.staff?
-                       User.fuzzy_search(params[:search]).as_json(only: %i[name username])
-                     else
-                       User.reduced_fuzzy_search(params[:search]).as_json(only: :username)
-                     end
-    render json: { users: search_results }
+    fields = current_user.staff? ? %i[name username] : %i[username]
+    render json: { users: User.picker_search(params[:search], current_user).as_json(only: fields) }
   end
 
   def new

@@ -83,7 +83,7 @@ class VolunteersController < SessionsController
 
   def populate_users
     json_data =
-      User.volunteers.directory_search(params[:search]).select(:id, :name, :username)
+      User.volunteers.picker_search(params[:search], current_user).select(:id, :name, :username)
     render json: { users: json_data }
   end
 

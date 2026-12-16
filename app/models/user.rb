@@ -536,47 +536,18 @@ class User < ApplicationRecord
     joins(:programs).where(programs: { program_type: Program::VOLUNTEER })
   }
 
-  # Name/username lookup, at most 30 users; a blank term matches nothing.
-  scope :search, ->(query) {
-    next none if query.to_s.strip.empty?
+  PICKER_MIN_LENGTH = 2
+  PICKER_LIMIT = 10
 
-    matching_text(query, :name, :username).limit(30)
-  }
+  # The users a "choose a user" picker offers for the text typed: part of the username, or for staff and
+  # admins also part of the name (case, accents and surrounding spaces are ignored, % and _ match
+  # themselves). A term shorter than PICKER_MIN_LENGTH matches nobody. At most PICKER_LIMIT users, by
+  # name then id. Email is never searched.
+  def self.picker_search(term, viewer)
+    return none if term.to_s.strip.length < PICKER_MIN_LENGTH
 
-  # Name/username lookup for staff pickers: too-short terms match nothing, so a
-  # blank or wildcard-only search never lists everyone.
-  DIRECTORY_SEARCH_MIN_LENGTH = 3
-  scope :directory_search, ->(query) {
-    query = query.to_s.strip
-    query.length < DIRECTORY_SEARCH_MIN_LENGTH ? none : search(query)
-  }
-
-  scope :fuzzy_search, ->(query) {
-    where(
-      'LOWER(UNACCENT(name)) % LOWER(UNACCENT(:query)) OR LOWER(UNACCENT(username)) % LOWER(UNACCENT(:query))',
-      query: query
-    )
-    .order(
-      sanitize_sql_for_order([Arel.sql('similarity(name, ?) DESC'), query])
-    )
-    .limit(30)
-  }
-
-  scope :reduced_fuzzy_search, ->(query) {
-    where('LOWER(UNACCENT(username)) % LOWER(UNACCENT(:query))', query: query)
-      .order(sanitize_sql_for_order([Arel.sql('similarity(name, ?) DESC'), query]))
-      .limit(10)
-  }
-
-  # Rows for the user pickers (repository owner, team captain, new staff).
-  # Staff match on name and see it; everyone else matches on username and
-  # sees only the id and username, like the directory search.
-  def self.picker_entries(term, viewer)
-    fields = viewer.staff? ? %i[name username] : %i[username]
-    pattern = "%#{sanitize_sql_like(term.to_s)}%"
-    columns = [:id, *fields]
-    where(arel_table[fields.first].matches(pattern)).limit(10).pluck(*columns)
-      .map { |row| columns.zip(row).to_h }
+    columns = viewer.staff? ? %w[users.name users.username] : %w[users.username]
+    matching_text(term, *columns).order(:name, :id).limit(PICKER_LIMIT)
   end
 
   # Staff-facing substring search over name, email and username (accent- and

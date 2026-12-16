@@ -45,7 +45,7 @@ class ProjectKitsController < DevelopmentProgramsController
 
   def populate_kit_users
     json_data =
-      User.directory_search(params[:search]).select(:id, :name, :username)
+      User.picker_search(params[:search], current_user).select(:id, :name, :username)
     render json: { users: json_data }
   end
 
