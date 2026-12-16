@@ -14,19 +14,13 @@ class KeyCertificationsController < SessionsController
 
   def update
     saved = !@user.eql?(@key_certification.user) || @key_certification.attach_pdf_uploads(params)
+    @error = @key_certification.errors.full_messages.to_sentence unless saved
 
     respond_to do |format|
-      format.html do
-        flash[:alert] = @key_certification.errors.full_messages.to_sentence unless saved
-        redirect_back_or_to @user
-      end
+      format.html { redirect_back_or_to @user, alert: @error }
       format.json do
-        if saved
-          render json: { message: "Successfully updated key certifications" }
-        else
-          render json: { message: @key_certification.errors.full_messages.to_sentence },
-                 status: :unprocessable_content
-        end
+        render json: { message: @error || "Successfully updated key certifications" },
+               status: saved ? :ok : :unprocessable_content
       end
     end
   end

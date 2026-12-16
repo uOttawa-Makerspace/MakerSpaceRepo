@@ -11,6 +11,7 @@ RSpec.describe "Key certifications", type: :request,
   mutant_expression: ["KeyCertificationsController*", "KeyAreaAccess#ensure_can_request_keys"] do
   let(:owner) { create(:user, :staff) }
   let!(:key_cert) { create(:key_certification, user_id: owner.id) }
+  let(:second_pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile2.pdf"), "application/pdf") }
   let(:pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }
 
   def teams_member
@@ -87,9 +88,9 @@ RSpec.describe "Key certifications", type: :request,
 
     it "purges the replaced blob once the new file is saved" do
       log_in!(owner)
-      patch key_certification_path(key_cert), params: { pdf_file_1: pdf }
+      patch key_certification_path(key_cert), params: { "pdf_file_1" => pdf }
       first = key_cert.reload.pdf_file_1.blob
-      patch key_certification_path(key_cert), params: { pdf_file_1: fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile2.pdf"), "application/pdf") }
+      patch key_certification_path(key_cert), params: { "pdf_file_1" => second_pdf }
       perform_enqueued_jobs
       expect(ActiveStorage::Blob.exists?(first.id)).to be(false)
       expect(key_cert.reload.pdf_file_1.blob.filename.to_s).to eq("#{owner.name.parameterize}-WHMIS.pdf")
@@ -100,12 +101,13 @@ RSpec.describe "Key certifications", type: :request,
 
       before do
         log_in!(owner)
-        patch key_certification_path(key_cert), params: { pdf_file_1: pdf }
+        patch key_certification_path(key_cert), params: { "pdf_file_1" => pdf }
         @stored = key_cert.reload.pdf_file_1.blob
       end
 
       it "keeps the stored file and tells the user (html)" do
-        patch key_certification_path(key_cert), params: { pdf_file_1: not_a_pdf }, headers: { "HTTP_REFERER" => "http://www.example.com/x" }
+        patch key_certification_path(key_cert), params: { "pdf_file_1" => not_a_pdf },
+          headers: { "HTTP_REFERER" => "http://www.example.com/x" }
         perform_enqueued_jobs
         expect(response).to redirect_to("/x")
         expect(flash[:alert]).to include("must be a PDF file")
@@ -116,7 +118,7 @@ RSpec.describe "Key certifications", type: :request,
       end
 
       it "keeps the stored file and answers 422 (json)" do
-        patch key_certification_path(key_cert, format: :json), params: { pdf_file_1: not_a_pdf }
+        patch key_certification_path(key_cert, format: :json), params: { "pdf_file_1" => not_a_pdf }
         perform_enqueued_jobs
         expect(response).to have_http_status(:unprocessable_content)
         expect(JSON.parse(response.body)["message"]).to include("must be a PDF file")
