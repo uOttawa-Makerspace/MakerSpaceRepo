@@ -387,13 +387,13 @@ class ProjectProposalsController < SessionsController
     params[key] || params.dig(:project_proposal, key)
   end
 
-  # Attachments the user asked to remove, by filename or attachment id. Collected before
-  # anything new is attached, so a new upload sharing a name is never removed.
-  def attachments_marked_for_removal(attachments, names)
-    names = Array.wrap(names).map(&:to_s)
-    return [] if names.empty?
+  # The attachments the user ticked for removal, by attachment id: a file name names no single
+  # attachment, so it removes nothing. Collected before anything new is attached.
+  def attachments_marked_for_removal(attachments, ids)
+    ids = Array.wrap(ids).map(&:to_s)
+    return [] if ids.empty?
 
-    attachments.select { |a| names.include?(a.filename.to_s) || names.include?(a.id.to_s) }
+    attachments.select { |a| ids.include?(a.id.to_s) }
   end
 
   def marked_attachments

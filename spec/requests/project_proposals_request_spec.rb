@@ -25,6 +25,15 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
                           equipments: "n/a", project_cost: 10 }.merge(over) }
   end
 
+  # The id the edit form sends to remove the proposal's photo or file with this file name.
+  def photo_id(filename, proposal = pending) = attachment_id(proposal.reload.photos, filename)
+
+  def file_id(filename, proposal = pending) = attachment_id(proposal.reload.project_files, filename)
+
+  def attachment_id(attached, filename)
+    attached.attachments.find { |a| a.filename.to_s == filename }.id.to_s
+  end
+
   describe "GET index", mutant_expression: "ProjectProposalsController#index" do
     it "shows only approved proposals to a guest" do
       get project_proposals_path
@@ -934,7 +943,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       pending.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: "keep.png", content_type: "image/png")
       pending.project_files.attach(io: StringIO.new("tiny"), filename: "keep.txt", content_type: "text/plain")
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "", categories: %w[New] }, deleteimages: ["keep.png"], deletefiles: ["keep.txt"] }
+            params: { project_proposal: { title: "", categories: %w[New] },
+                      deleteimages: [photo_id("keep.png")], deletefiles: [file_id("keep.txt")] }
       expect(response).to have_http_status(:unprocessable_content)
       pending.reload
       expect(pending.categories.pluck(:name)).to eq(["Old"])
@@ -998,12 +1008,13 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(pending.reload.slug).to eq("#{pending.id}.zed-title")
     end
 
-    it "adds and deletes attachments (by filename or attachment id)" do
+    it "adds and deletes attachments by attachment id" do
       content_login!(owner)
       pending.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: "keep.png", content_type: "image/png")
       pending.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: "drop.png", content_type: "image/png")
       patch project_proposal_path(pending),
-            params: { project_proposal: { title: "T" }, deleteimages: ["drop.png"], files: [content_pdf_upload] }
+            params: { project_proposal: { title: "T" },
+                      deleteimages: [photo_id("drop.png")], files: [content_pdf_upload] }
       pending.reload
       expect(pending.photos.map { |p| p.filename.to_s }).to eq(["keep.png"])
       expect(pending.project_files.map { |f| f.filename.to_s }).to eq(["RepoFile1.pdf"])
@@ -1035,14 +1046,18 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     it "removes one photo and adds another in one valid edit" do
       attach_png(pending, "drop.png")
       attach_png(pending, "keep.png")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: ["drop.png"], images: [content_png_upload] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("drop.png")],
+                      images: [content_png_upload] }
       expect(photo_names).to match_array(%w[keep.png avatar.png])
       expect(pending.title).to eq("Changed")
     end
 
     it "does not remove a newly attached photo that shares a name with one marked for removal" do
       attach_png(pending, "avatar.png")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: ["avatar.png"], images: [content_png_upload] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("avatar.png")],
+                      images: [content_png_upload] }
       expect(photo_names).to eq(["avatar.png"])
       expect(pending.photos.count).to eq(1)
     end
@@ -1051,7 +1066,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       attach_png(pending, "drop.png")
       Category.create!(name: "Old", project_proposal_id: pending.id)
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed", categories: %w[New] }, deleteimages: ["drop.png"], images: [content_png_upload, unreadable_image] }
+            params: { project_proposal: { title: "Changed", categories: %w[New] },
+                      deleteimages: [photo_id("drop.png")], images: [content_png_upload, unreadable_image] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq("The project proposal was not updated. Photos could not be read as images")
       expect(photo_names).to eq(["drop.png"])
@@ -1080,7 +1096,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       attach_png(pending, "drop.png")
       Category.create!(name: "Old", project_proposal_id: pending.id)
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed", categories: %w[New] }, deleteimages: ["drop.png"],
+            params: { project_proposal: { title: "Changed", categories: %w[New] }, deleteimages: [photo_id("drop.png")],
                       images: [unreadable_image], files: [content_named_upload("run.exe", type: "application/x-msdownload")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq(
@@ -1109,7 +1125,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     it "keeps the file marked for removal and shows the typed title when a new file is refused" do
       pending.project_files.attach(io: StringIO.new("old"), filename: "drop.txt", content_type: "text/plain")
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Typed Title" }, deletefiles: ["drop.txt"],
+            params: { project_proposal: { title: "Typed Title" }, deletefiles: [file_id("drop.txt")],
                       files: [content_named_upload("run.exe", type: "application/x-msdownload")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include("Typed Title")
@@ -1120,7 +1136,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     it "keeps the photo marked for removal when a new file is refused" do
       attach_png(pending, "drop.png")
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed" }, deleteimages: ["drop.png"], images: [content_png_upload],
+            params: { project_proposal: { title: "Changed" },
+                      deleteimages: [photo_id("drop.png")], images: [content_png_upload],
                       files: [content_named_upload("run.exe", type: "application/x-msdownload")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(photo_names).to eq(["drop.png"])
@@ -1149,7 +1166,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
         pending.project_files.attach(io: StringIO.new("old"), filename: "drop.txt", content_type: "text/plain")
         Category.create!(name: "Old", project_proposal_id: pending.id)
         patch project_proposal_path(pending.id),
-              params: { project_proposal: { title: "Typed Title", categories: %w[New] }, deletefiles: ["drop.txt"], files: [bad_file] }
+              params: { project_proposal: { title: "Typed Title", categories: %w[New] },
+                        deletefiles: [file_id("drop.txt")], files: [bad_file] }
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.body).to include("Typed Title")
         expect(response.body).to include("run.exe")
@@ -1194,7 +1212,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
     it "answers a refused photo edit with the errors as JSON" do
       attach_png(pending, "drop.png")
       patch project_proposal_path(pending.id, format: :json),
-            params: { project_proposal: { title: "Changed" }, deleteimages: ["drop.png"], images: [unreadable_image] }
+            params: { project_proposal: { title: "Changed" },
+                      deleteimages: [photo_id("drop.png")], images: [unreadable_image] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body).to have_key("photos")
       expect(photo_names).to eq(["drop.png"])
@@ -1202,27 +1221,51 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
     it "removes one file and adds another in one valid edit" do
       pending.project_files.attach(io: StringIO.new("old"), filename: "drop.txt", content_type: "text/plain")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["drop.txt"], files: [content_named_upload("new.txt", content: "new")] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("drop.txt")],
+                      files: [content_named_upload("new.txt", content: "new")] }
       expect(file_names).to eq(["new.txt"])
     end
 
     it "removes only the file named when the removal is sent as a single value" do
       pending.project_files.attach(io: StringIO.new("a"), filename: "a.txt", content_type: "text/plain")
       pending.project_files.attach(io: StringIO.new("aa"), filename: "aa.txt", content_type: "text/plain")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deletefiles: "aa.txt" }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deletefiles: file_id("aa.txt") }
       expect(file_names).to eq(["a.txt"])
     end
 
     it "removes only the photo named when the removal is sent as a single value" do
       attach_png(pending, "p.png")
       attach_png(pending, "pp.png")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: "pp.png" }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: photo_id("pp.png") }
       expect(photo_names).to eq(["p.png"])
+    end
+
+    it "removes only the ticked photo when another photo has the same file name" do
+      attach_png(pending, "same.png")
+      attach_png(pending, "same.png")
+      kept, ticked = pending.reload.photos.attachments.sort_by(&:id)
+      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: [ticked.id.to_s] }
+      expect(pending.reload.photos.attachments.map(&:id)).to eq([kept.id])
+    end
+
+    it "removes no attachment named by its file name instead of its id" do
+      attach_png(pending, "same.png")
+      attach_png(pending, "same.png")
+      pending.project_files.attach(io: StringIO.new("old"), filename: "same.txt", content_type: "text/plain")
+      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: ["same.png"], deletefiles: ["same.txt"] }
+      expect(response).to redirect_to(project_proposal_path(pending.reload))
+      expect(photo_names).to eq(%w[same.png same.png])
+      expect(file_names).to eq(["same.txt"])
     end
 
     it "keeps the file marked for removal when the proposal is refused" do
       pending.project_files.attach(io: StringIO.new("old"), filename: "drop.txt", content_type: "text/plain")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "" }, deletefiles: ["drop.txt"], files: [content_named_upload("new.txt", content: "new")] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "" }, deletefiles: [file_id("drop.txt")],
+                      files: [content_named_upload("new.txt", content: "new")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(file_names).to eq(["drop.txt"])
     end
@@ -1232,7 +1275,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       Category.create!(name: "Old", project_proposal_id: pending.id)
       allow_any_instance_of(ProjectProposal).to receive(:sniffed_upload_problems).and_raise(ActiveStorage::IntegrityError)
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed", categories: %w[New] }, deletefiles: ["drop.txt"], files: [content_named_upload("new.txt", content: "new")] }
+            params: { project_proposal: { title: "Changed", categories: %w[New] },
+                      deletefiles: [file_id("drop.txt")], files: [content_named_upload("new.txt", content: "new")] }
       expect(response).to have_http_status(:internal_server_error)
       expect(file_names).to eq(["drop.txt"])
       expect(pending.title).to eq("Pending One")
@@ -1350,28 +1394,33 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
     it "keeps the revision's file in storage and downloadable when the original drops it" do
       expect(revision.project_files.first.blob_id).to eq(pending.project_files.first.blob_id)
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["shared.txt"] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt")] }
       expect(pending.reload.project_files.count).to eq(0)
       expect(revision.reload.project_files.map { |f| f.filename.to_s }).to eq(["shared.txt"])
       expect(revision.project_files.first.download).to eq("shared bytes")
     end
 
     it "keeps the revision's photo in storage when the original drops it" do
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: ["shared.png"] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("shared.png")] }
       expect(pending.reload.photos.count).to eq(0)
       expect(revision.reload.photos.first.download).to eq(File.binread(Rails.root.join("spec/support/assets/avatar.png")))
     end
 
     it "keeps the original's file when the revision drops it" do
-      patch project_proposal_path(revision.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["shared.txt"] }
+      patch project_proposal_path(revision.id),
+            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt", revision)] }
       expect(revision.reload.project_files.count).to eq(0)
       expect(pending.reload.project_files.first.download).to eq("shared bytes")
     end
 
     it "purges the stored file once the last proposal using it drops it" do
       blob = pending.project_files.first.blob
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["shared.txt"] }
-      patch project_proposal_path(revision.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["shared.txt"] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt")] }
+      patch project_proposal_path(revision.id),
+            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt", revision)] }
       expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
     end
 
