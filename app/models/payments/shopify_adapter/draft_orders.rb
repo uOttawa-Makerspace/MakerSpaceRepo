@@ -117,12 +117,15 @@ module Payments
 
       # draftOrderCreate with `variables` ({ input: DraftOrderInput }). Returns [the draft's gid, its invoice URL] and
       # stores nothing. Raises on anything but HTTP 200, on userErrors, and on an answer without the draft.
-      def self.create(variables)
+      def self.create(variables:, record: nil)
         resp = ShopifyAdapter.admin_client.query(query: CREATE_QUERY, variables: variables)
         raise "Network error: Received HTTP #{resp.code} while creating draft order" unless resp.code == 200
 
         user_errors = resp.body.dig("data", "draftOrderCreate", "userErrors")
-        raise "Shopify Draft Order Creation Failed: #{describe_user_errors(user_errors)}" if user_errors.present?
+        if user_errors.present?
+          RefusalLog.call(operation: "draft order creation", user_errors: user_errors, record: record)
+          raise "Shopify Draft Order Creation Failed: #{describe_user_errors(user_errors)}"
+        end
 
         draft_order_data = resp.body.dig("data", "draftOrderCreate", "draftOrder")
         raise "No draft order data in the answer to the draft order creation" unless draft_order_data

@@ -83,31 +83,31 @@ RSpec.describe Payments::ShopifyAdapter::DraftOrders do
 
     it "sends the variables as given and gives the draft's gid and invoice URL" do
       seen = answer(created({ "id" => gid, "invoiceUrl" => "https://shop.example.test/i/1" }))
-      expect(described_class.create(variables)).to eq([gid, "https://shop.example.test/i/1"])
+      expect(described_class.create(variables: variables)).to eq([gid, "https://shop.example.test/i/1"])
       expect(seen.map { |s| s["variables"] }).to eq([{ "input" => { "note" => "n", "tags" => ["t"] } }])
     end
 
     it "raises with the status on a 2xx that is not 200" do
       answer(created({ "id" => gid }), status: 201)
-      expect { described_class.create(variables) }
+      expect { described_class.create(variables: variables) }
         .to raise_error(RuntimeError, "Network error: Received HTTP 201 while creating draft order")
     end
 
     it "raises with the count and fields of the user errors, not their messages" do
       answer(created(nil, [{ "field" => ["input"], "message" => "bad tax" },
                            { "field" => nil, "message" => "bad line" }]))
-      expect { described_class.create(variables) }
+      expect { described_class.create(variables: variables) }
         .to raise_error(RuntimeError, "Shopify Draft Order Creation Failed: 2 user error(s) on input")
     end
 
     it "raises on user errors even when a draft came back" do
       answer(created({ "id" => gid }, [{ "message" => "bad tax" }]))
-      expect { described_class.create(variables) }.to raise_error(RuntimeError, /Creation Failed: 1 user error\(s\) on no field/)
+      expect { described_class.create(variables: variables) }.to raise_error(RuntimeError, /Creation Failed: 1 user error\(s\) on no field/)
     end
 
     it "raises when the answer holds no draft" do
       answer({ "data" => nil })
-      expect { described_class.create(variables) }
+      expect { described_class.create(variables: variables) }
         .to raise_error(RuntimeError, "No draft order data in the answer to the draft order creation")
     end
   end

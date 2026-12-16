@@ -367,7 +367,7 @@ class LockerRental < ApplicationRecord
     return true unless gid.present? && saved_change_to_state?
     return settle_left_draft(gid) unless cancelled?
 
-    settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid), new_term: false)
+    settle_removed_draft(gid, remove_draft(gid), new_term: false)
     true
   rescue StandardError => e
     report_checkout_failure(e, 'delete_shopify_draft_order')
@@ -401,7 +401,8 @@ class LockerRental < ApplicationRecord
       next ShopifyDraftSweep::Outcome.done(:kept) if rental&.backs_draft?(gid)
       next ShopifyDraftSweep::Outcome.refused(:delete_cap) unless may_delete
 
-      outcome = settle_orphan_draft(gid, "the draft order is not marked for locker rental ##{rental_id} of this environment") do |tags|
+      refusal = "the draft order is not marked for locker rental ##{rental_id} of this environment"
+      outcome = settle_orphan_draft(gid, refusal, record: "LockerRental #{rental_id}") do |tags|
         marked_for?(tags, rental_id)
       end
       if rental && outcome != :kept
@@ -420,19 +421,20 @@ class LockerRental < ApplicationRecord
 
   # :kept (paid: it became an order, the payment record), :cleared (Shopify no longer has it) or :deleted. The draft is
   # fetched first and must carry tags the block accepts (this environment's tag and the expected marker, or none); a
-  # paid draft is never sent a delete. Refuses (OrphanDraftRefused) anything else.
-  def self.settle_orphan_draft(gid, refusal)
+  # paid draft is never sent a delete. Refuses (OrphanDraftRefused) anything else. `record`: a label for the refusal log
+  # line; nil when no record is known (the untagged-draft sweep: the draft has no marker).
+  def self.settle_orphan_draft(gid, refusal, record: nil)
     state, draft = Payments::ShopifyAdapter::DraftOrders.fetch_or_raise(gid)
     return :cleared if state == :gone
     raise OrphanDraftRefused, refusal unless yield(draft['tags'])
     return :kept if Payments::ShopifyAdapter::DraftStatus.paid?(draft)
     raise OrphanDraftRefused, "the draft order has the unknown status #{draft['status'].inspect}" unless Payments::ShopifyAdapter::DraftStatus.payable?(draft)
 
-    delete_orphan_draft(gid)
+    delete_orphan_draft(gid, record)
   end
 
-  def self.delete_orphan_draft(gid)
-    result = Payments::ShopifyAdapter::DraftRemoval.call(gid)
+  def self.delete_orphan_draft(gid, record)
+    result = Payments::ShopifyAdapter::DraftRemoval.call(gid, record: record)
     return { deleted: :deleted, gone: :cleared, completed: :kept }.fetch(result.outcome) unless result.outcome == :open
 
     raise OrphanDraftRefused, "Shopify did not delete the draft order: #{result.refusal}"
@@ -625,11 +627,15 @@ class LockerRental < ApplicationRecord
     @old_draft_queued = queued.exists?
   end
 
+  def remove_draft(gid)
+    Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}")
+  end
+
   # Last term's stored draft with no queued cleanup, removed as on a cancel; nothing to do outside a new term.
   def remove_new_term_draft(gid)
     return unless started_new_term?
 
-    settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid), new_term: true)
+    settle_removed_draft(gid, remove_draft(gid), new_term: true)
   end
 
   # What the stored draft id becomes after Shopify's answer to the delete (see #sync_shopify_draft_order_after_commit).

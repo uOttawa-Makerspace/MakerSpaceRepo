@@ -850,7 +850,7 @@ class JobOrder < ApplicationRecord
   # An unpaid destination: delete the draft (one Shopify call; a paid one refuses the destination, see
   # DraftDeletion.delete) and drop the id, which the caller's transaction rolls back on refusal.
   def delete_draft_unless_paid
-    outcome = DraftDeletion.delete(shopify_draft_order_id, paid: :refuse)
+    outcome = DraftDeletion.delete(shopify_draft_order_id, paid: :refuse, record: "JobOrder #{id}")
     update_column(:shopify_draft_order_id, nil)
     outcome
   end
