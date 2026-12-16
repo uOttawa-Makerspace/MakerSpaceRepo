@@ -4,8 +4,9 @@ class Admin::CalendarController < AdminAreaController
 
   before_action :require_space_id, only: %i[unavailabilities_json imported_calendars_json]
 
+  before_action :load_spaces, only: %i[index update_color]
+
   def index
-    @spaces = Space.where(id: StaffSpace.where(user_id: current_user.id).select(:space_id))
     @space_id = shown_space_id
     @colors = StaffSpace.includes(:user).where(space_id: @space_id).map do |staff_space|
       { id: staff_space.user.id, name: staff_space.user.name, username: staff_space.user.username, color: staff_space.color }
@@ -35,7 +36,7 @@ class Admin::CalendarController < AdminAreaController
   end
 
   def update_color
-    staff_space = StaffSpace.find_by(user_id: params[:user_id], space_id: @user.space_id) if params[:user_id].present?
+    staff_space = StaffSpace.find_by(user_id: params[:user_id], space_id: shown_space_id) if params[:user_id].present?
 
     if params[:color].blank?
       render_color_error("errors.calendar.color_blank")
@@ -52,6 +53,10 @@ class Admin::CalendarController < AdminAreaController
 
   def require_space_id
     render json: { error: "Space ID is required" }, status: :bad_request if params[:id].blank?
+  end
+
+  def load_spaces
+    @spaces = Space.where(id: StaffSpace.where(user_id: current_user.id).select(:space_id))
   end
 
   # The one space the page shows (colours, event dialog, sidebar, forms): the admin's chosen space when it is one of

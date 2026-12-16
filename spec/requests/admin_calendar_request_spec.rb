@@ -259,6 +259,7 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
     other_row = StaffSpace.create!(user: staff, space: other_space)
     own_row = StaffSpace.create!(user: staff, space: space)
     unrelated = StaffSpace.create!(user: admin, space: other_space)
+    StaffSpace.create!(user: admin, space: space)
     # the model assigns a palette colour on create; pin known values
     own_row.update_column(:color, "#3788d8")
     other_row.update_column(:color, "#00ff00")
@@ -431,6 +432,43 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       dialog_staff = JSON.parse(page.at_css("select#staff_select")["data-staff"])
       expect(dialog_staff.map { it["id"] }).to eq([admin.id])
       expect(page.css("input[name=space_id]").map { it["value"] }.uniq).to eq([space.id.to_s])
+    end
+  end
+
+  describe "update_color on the space the page shows" do
+    before do
+      @first_space = create(:space)
+      @foreign = create(:user, :staff)
+      @foreign_row = StaffSpace.create!(user: @foreign, space: @first_space, color: "#666666")
+      @mine = create(:user, :staff)
+      @mine_row = StaffSpace.create!(user: @mine, space: space, color: "#111111")
+      StaffSpace.create!(user: admin, space: space, color: "#222222")
+      log_in!(admin)
+    end
+
+    [["no space of their own", nil], ["a space they are not staffed in", :first]].each do |label, chosen|
+      it "saves a colour for staff of the shown space when the admin has #{label}" do
+        admin.update!(space_id: chosen && @first_space.id)
+        post update_color_admin_calendar_index_path, params: { user_id: @mine.id, color: "#ff0000" }
+        expect(response.parsed_body).to eq("status" => "ok")
+        expect(@mine_row.reload.color).to eq("#ff0000")
+        get admin_calendar_index_path
+        expect(Nokogiri::HTML(response.body).at_css("input#color-#{@mine.id}")["value"]).to eq("#ff0000")
+      end
+
+      it "still refuses staff who are not in the shown space when the admin has #{label}" do
+        admin.update!(space_id: chosen && @first_space.id)
+        post update_color_admin_calendar_index_path, params: { user_id: @foreign.id, color: "#ff0000" }
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(@foreign_row.reload.color).to eq("#666666")
+      end
+    end
+
+    it "refuses every colour when the admin is staffed in no space" do
+      StaffSpace.where(user: admin).delete_all
+      post update_color_admin_calendar_index_path, params: { user_id: @mine.id, color: "#ff0000" }
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(@mine_row.reload.color).to eq("#111111")
     end
   end
 
