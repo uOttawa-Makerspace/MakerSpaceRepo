@@ -30,7 +30,7 @@ class Admin::TrainingsController < AdminAreaController
       flash[:notice] = t("admin_area.trainings.flash.created")
       redirect_to admin_trainings_path
     else
-      flash[:alert] = validation_message(@training, "errors.admin.trainings.not_created")
+      flash.now[:alert] = validation_message(@training, "errors.admin.trainings.not_created")
       render :new, status: :unprocessable_content
     end
   end
@@ -41,7 +41,7 @@ class Admin::TrainingsController < AdminAreaController
       flash[:notice] = t("admin_area.trainings.flash.updated")
       redirect_to admin_trainings_path
     else
-      flash[:alert] = validation_message(@training, "errors.admin.trainings.not_updated")
+      flash.now[:alert] = validation_message(@training, "errors.admin.trainings.not_updated")
       render :edit, status: :unprocessable_content
     end
     

@@ -138,6 +138,14 @@ RSpec.describe "Admin training area",
           expect(flash[:alert]).to eq("The training was not created. Name en This field is required.")
         end
 
+        it "shows the failure alert on the rendered form only, not on the next page" do
+          post admin_trainings_path, params: training_params(name_en: "")
+          expect(response.body).to include("The training was not created.")
+          get admin_trainings_path
+          expect(response).to have_http_status(:ok)
+          expect(response.body).not_to include("The training was not created.")
+        end
+
         it "rejects a duplicate English or French name" do
           expect { post admin_trainings_path, params: training_params(name_en: "Existing EN") }.not_to change(Training, :count)
           expect(response).to have_http_status(:unprocessable_content)
@@ -206,6 +214,14 @@ RSpec.describe "Admin training area",
           expect(response).to have_http_status(:unprocessable_content)
           expect(flash[:alert]).to eq("The training was not updated. Name fr This field is required.")
           expect(training.reload.name_en).to eq("Existing EN")
+        end
+
+        it "shows the failure alert on the rendered form only, not on the next page" do
+          patch admin_training_path(training), params: training_params(name_fr: "")
+          expect(response.body).to include("The training was not updated.")
+          get admin_trainings_path
+          expect(response).to have_http_status(:ok)
+          expect(response.body).not_to include("The training was not updated.")
         end
 
         it "stores the skill lists without blanks or padding" do
