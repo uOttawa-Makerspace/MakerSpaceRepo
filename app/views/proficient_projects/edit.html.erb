@@ -96,20 +96,20 @@
 
 
               <span id="video_container_label" class="form-label d-inline-block">Videos</span>
-              <div id="video-container" class="mb-5" role="group" aria-labelledby="video_container_label">
+              <div id="video-container" class="mb-5" role="group" aria-labelledby="video_container_label" data-controller="removal-list">
 
                 <% @videos.each do |f| %>
                   <% f.video.each do |video| %>
-                    <table>
+                    <table data-removal-list-target="item">
                       <tr class="file-item">
                         <td><i class="fa-regular fa-file-text"></i> <%= video.filename %></td>
                         <td><span><%= bytes_to_megabytes(video.byte_size) %> MB</span></td>
-                        <td><span id="<%= video.id %>" class="video-remove">remove</span></td>
+                        <td><span class="video-remove" data-action="click->removal-list#remove" data-removal-list-id-param="<%= video.id %>">remove</span></td>
                       </tr>
                     </table>
                   <% end %>
                 <% end %>
-                <%= hidden_field_tag 'deletevideos' %>
+                <%= hidden_field_tag 'deletevideos', nil, data: { removal_list_target: 'ids' } %>
               </div>
 
 

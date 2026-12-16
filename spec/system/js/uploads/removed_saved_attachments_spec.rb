@@ -2,9 +2,9 @@
 
 require "rails_helper"
 
-# The saved photos and files on a proficient project's edit form: a remove link takes the
+# The saved photos, files and videos on a proficient project's edit form: a remove link takes the
 # item off the form, and saving the form removes only the items taken off.
-RSpec.describe "Removing saved photos and files on the proficient project edit form", type: :system,
+RSpec.describe "Removing saved photos, files and videos on the proficient project edit form", type: :system,
                                                                                          skip_bullet: true do
   let(:project) { create(:proficient_project) }
   let!(:kept_photo) { create(:photo, proficient_project: project) }
@@ -39,5 +39,16 @@ RSpec.describe "Removing saved photos and files on the proficient project edit f
     save_form
     expect(project.reload.photos).to contain_exactly(kept_photo, removed_photo)
     expect(project.repo_files).to contain_exactly(kept_file, removed_file)
+  end
+
+  it "removes the video taken off the form and keeps the other" do
+    kept = create(:video, :with_video, proficient_project: project, processed: true)
+    removed = create(:video, :with_video, proficient_project: project, processed: true)
+    open_edit_form
+    expect(page).to have_css("#video-container .file-item", count: 2)
+    find("#video-container .video-remove[data-removal-list-id-param='#{removed.video.first.id}']").click
+    expect(page).to have_css("#video-container .file-item", count: 1)
+    save_form
+    expect(project.videos.reload).to contain_exactly(kept)
   end
 end
