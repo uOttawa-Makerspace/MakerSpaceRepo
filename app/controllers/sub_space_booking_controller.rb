@@ -140,10 +140,7 @@ class SubSpaceBookingController < SessionsController
   def edit
     @sub_space_booking = SubSpaceBooking.find(params[:sub_space_booking_id])
 
-    if (
-         @sub_space_booking.pending? && !@user.admin? &&
-           !@user.eql?(@sub_space_booking.user)
-       ) || (@sub_space_booking.approved? && !@user.admin?)
+    unless @sub_space_booking.editable_by?(@user)
       redirect_to sub_space_booking_index_path,
                   alert: t("sub_space_booking.messages.edit_refused")
     end
@@ -245,7 +242,7 @@ class SubSpaceBookingController < SessionsController
 
   def delete_remaining_recurring
     booking = SubSpaceBooking.find(params[:id])
-    unless current_user.admin? || booking.user_id == current_user.id
+    unless booking.managed_by?(current_user)
       return(
         redirect_to root_path,
                     alert: t("sub_space_booking.messages.not_authorized")
@@ -854,8 +851,7 @@ class SubSpaceBookingController < SessionsController
   end
 
   def user_booking_belongs
-    unless SubSpaceBooking.find(params[:sub_space_booking_id]).user_id ==
-             current_user.id || current_user.admin?
+    unless SubSpaceBooking.find(params[:sub_space_booking_id]).managed_by?(current_user)
       redirect_to root_path,
                   alert:
                     t("sub_space_booking.messages.owner_required")

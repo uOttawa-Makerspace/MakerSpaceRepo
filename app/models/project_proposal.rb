@@ -140,6 +140,11 @@ class ProjectProposal < ApplicationRecord
 
   # The stored slug is "<id>.<title>". A new record has no id until its row is inserted, so the create path calls
   # this inside its transaction once the record is saved. An edit already stores it (before_update).
+  # Whether the user may change the proposal, and see it before it is approved: its owner or an admin.
+  def editable_by?(user)
+    user.admin? || (user_id.present? && user_id == user.id)
+  end
+
   def store_id_slug!
     update_column(:slug, id_slug) unless slug == id_slug
     true

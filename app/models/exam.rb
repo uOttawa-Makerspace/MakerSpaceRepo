@@ -21,6 +21,11 @@ class Exam < ApplicationRecord
   # has no questions at the session's level.
   class RetakeNotIssued < StandardError; end
 
+  # Whether the user may open the exam: its owner, or staff and admins.
+  def viewable_by?(user)
+    user.staff? || (user_id.present? && user_id == user.id)
+  end
+
   # Creates an exam of the session's training for the user, open for three days (72 hours), with up to
   # $n_exams_question random questions of the session's level. Returns the number of questions it holds;
   # creates nothing and returns 0 when the training has no questions at that level.

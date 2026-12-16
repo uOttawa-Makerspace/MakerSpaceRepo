@@ -12,6 +12,16 @@ class KeyCertification < ApplicationRecord
   has_one_attached :pdf_file_10, dependent: :destroy
 
   TOTAL_NUMBER_OF_FILES = 10
+
+  def owned_by?(user)
+    user_id.present? && user_id == user.id
+  end
+
+  # Whether the user may open the page: the owner or an admin.
+  def viewable_by?(user)
+    user.admin? || owned_by?(user)
+  end
+
   NUMBER_OF_STAFF_FILES = 9
   NUMBER_OF_SUPERVISOR_FILES = TOTAL_NUMBER_OF_FILES - NUMBER_OF_STAFF_FILES
   PDF_FILE_ATTACHMENTS =

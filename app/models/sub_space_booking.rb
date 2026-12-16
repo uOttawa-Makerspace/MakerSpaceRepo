@@ -366,6 +366,19 @@ class SubSpaceBooking < ApplicationRecord
     user_id.present? && user_id == user.id
   end
 
+  # Whether the user may delete or change the booking: its owner or an admin.
+  def managed_by?(user)
+    user.admin? || owned_by?(user)
+  end
+
+  # Whether the user may open the edit form: an admin always; the owner while the booking is not yet approved;
+  # anyone for a booking that is neither pending nor approved.
+  def editable_by?(user)
+    return true if user.admin?
+
+    !approved? && (!pending? || owned_by?(user))
+  end
+
   def self.color_legend
     COLOR_LEGEND
   end

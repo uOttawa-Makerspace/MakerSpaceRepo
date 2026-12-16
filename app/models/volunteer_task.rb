@@ -12,6 +12,11 @@ class VolunteerTask < ApplicationRecord
 
   belongs_to :user, optional: true
   belongs_to :space, optional: true
+
+  # Whether the user may mark the task complete: staff, or the user who created it.
+  def completable_by?(user)
+    user.staff? || (user_id.present? && user_id == user.id)
+  end
   has_many :volunteer_hours, dependent: :destroy
   has_many :volunteer_task_joins, dependent: :destroy
   # The staff and admins now on the task: the ones the task list names as responsible.

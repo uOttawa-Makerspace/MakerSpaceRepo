@@ -6,14 +6,14 @@ class KeyCertificationsController < SessionsController
   before_action :set_key_certification, only: %i[update show destroy_pdf]
 
   def show
-    if !@user.eql?(@key_certification.user) && !@user.admin?
+    unless @key_certification.viewable_by?(@user)
       redirect_to user_path(@user.username),
                   alert: "You cannot access this page"
     end
   end
 
   def update
-    saved = !@user.eql?(@key_certification.user) || @key_certification.attach_pdf_uploads(params)
+    saved = !@key_certification.owned_by?(@user) || @key_certification.attach_pdf_uploads(params)
     @error = @key_certification.errors.full_messages.to_sentence unless saved
 
     respond_to do |format|
@@ -26,7 +26,7 @@ class KeyCertificationsController < SessionsController
   end
 
   def destroy_pdf
-    if @user.eql?(@key_certification.user)
+    if @key_certification.owned_by?(@user)
       attachment = @key_certification.pdf_file_at(params[:file_number].to_i)
 
       if attachment&.attached?

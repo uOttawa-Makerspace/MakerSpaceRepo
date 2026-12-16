@@ -392,6 +392,11 @@ class JobOrder < ApplicationRecord
     user.admin? || editable_by_owner?(user, status)
   end
 
+  # Whether `user` may create, change and delete this order's tasks: the order's owner or an admin.
+  def tasks_managed_by?(user)
+    user.admin? || user.id == user_id
+  end
+
   # DISPLAY ONLY: drives the order page's buttons from #latest_status (preloaded, possibly stale). It gates no write:
   # every task change goes through #apply_owner_change!, which refuses by the status read under the row lock.
   # Whether the order page offers `user` the wizard's Edit / Delete task / Add task buttons: the owner while the

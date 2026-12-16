@@ -97,7 +97,7 @@ class ExamsController < SessionsController
 
   def only_session_staff_access
     @training_session = TrainingSession.find(params[:training_session_id])
-    return if current_user.admin? || @training_session.user.eql?(current_user)
+    return if @training_session.editable_by?(current_user)
     flash[:alert] = I18n.t("exams.flash.no_access")
     redirect_to root_path
   end
@@ -131,7 +131,7 @@ class ExamsController < SessionsController
   end
 
   def grant_access
-    return if @exam.user.eql?(current_user) || current_user.staff?
+    return if @exam.viewable_by?(current_user)
 
     flash[:alert] = I18n.t("exams.flash.no_access")
     redirect_to root_path

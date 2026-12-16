@@ -275,7 +275,7 @@ class JobTasksController < SessionsController
   # Creating, changing and deleting tasks is for the order's owner or an admin
   # (the same rule the order page uses to show the task buttons).
   def authorize_order_owner!
-    return if current_user.admin? || current_user.id == @job_order.user_id
+    return if @job_order.tasks_managed_by?(current_user)
 
     flash[:alert] = t("job_orders.alerts.no_permission")
     redirect_to new_job_orders_path

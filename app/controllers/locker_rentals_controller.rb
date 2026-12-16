@@ -161,15 +161,17 @@ class LockerRentalsController < SessionsController
 
   def check_permission
     # If user accesses a locker rental by ID
-    if params[:id].present?
-      @locker_rental = LockerRental.find(params[:id])
-      # Allow if getting own locker rental
-      return if @locker_rental.rented_by == current_user
-    end
-    # Always allow staff
-    return if current_user.staff?
+    return if rental_visible_to_current_user?
 
     redirect_to locker_rentals_path, alert: t('lockers.access_denied')
+  end
+
+  # A rental reached by id is for its renter and staff; without an id, staff only.
+  def rental_visible_to_current_user?
+    return current_user.staff? if params[:id].blank?
+
+    @locker_rental = LockerRental.find(params[:id])
+    @locker_rental.accessible_by?(current_user)
   end
 
   # A renter may only change the state of their own rental (to cancel it). Any other field in the request is

@@ -144,6 +144,11 @@ class LockerRental < ApplicationRecord
     errors.add(:rented_by, rented_by.deleted? ? :deleted : :deactivated)
   end
 
+  # Whether the user may open and cancel the rental: its renter, or staff.
+  def accessible_by?(user)
+    user.staff? || (rented_by_id.present? && rented_by_id == user.id)
+  end
+
   # The one eligibility rule. The renter row is read FOR SHARE: it conflicts with the FOR NO KEY UPDATE
   # that User#deactivate! (and soft delete) take, so a deactivation either commits first (and this sees
   # it) or waits for this transaction (the validations run inside save's transaction, and the webhook's),

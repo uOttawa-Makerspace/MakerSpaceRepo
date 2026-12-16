@@ -12,7 +12,6 @@ class ProjectProposalsController < SessionsController
   before_action :require_owner_or_admin, only: %i[edit update]
   before_action :require_visible_proposal, only: :show
   before_action :redirect_to_canonical_url, only: %i[show edit]
-  helper_method :owner_or_admin?
 
   # Guests may propose a project (behind the captcha), so creation is limited per visitor
   rate_limit to: 10, within: 1.hour, only: :create,
@@ -152,7 +151,7 @@ class ProjectProposalsController < SessionsController
     end
 
     @old_project_proposal = ProjectProposal.find(params[:old_project_proposal_id])
-    unless owner_or_admin?(@old_project_proposal)
+    unless @old_project_proposal.editable_by?(current_user)
       redirect_to project_proposals_path,
                   alert: 'You are not allowed to create a revision of this project proposal.'
       return
@@ -259,7 +258,7 @@ class ProjectProposalsController < SessionsController
   def unjoin_project_proposal
     @project_proposal = ProjectProposal.find(params[:project_proposal_id])
     @project_join = @project_proposal.project_joins.find(params[:project_join_id])
-    unless current_user.admin? || @project_join.user_id == current_user.id
+    unless @project_join.removable_by?(current_user)
       redirect_to project_proposal_path(@project_proposal),
                   alert: 'You can only leave a project you joined yourself.'
       return
@@ -347,13 +346,8 @@ class ProjectProposalsController < SessionsController
     scope.merge(visible)
   end
 
-  def owner_or_admin?(proposal)
-    current_user.admin? ||
-      (proposal.user_id.present? && proposal.user_id == current_user.id)
-  end
-
   def require_owner_or_admin
-    return if owner_or_admin?(@project_proposal)
+    return if @project_proposal.editable_by?(current_user)
 
     respond_to do |format|
       format.html do
@@ -488,7 +482,7 @@ class ProjectProposalsController < SessionsController
   end
 
   def require_visible_proposal
-    return if @project_proposal.approved? || owner_or_admin?(@project_proposal)
+    return if @project_proposal.approved? || @project_proposal.editable_by?(current_user)
 
     redirect_to project_proposals_path,
                 alert: 'You are not allowed to access this pending project proposal.'

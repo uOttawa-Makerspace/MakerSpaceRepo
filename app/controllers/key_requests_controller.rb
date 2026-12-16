@@ -22,7 +22,7 @@ class KeyRequestsController < SessionsController
   end
 
   def show
-    if !@user.eql?(@key_request.user) && !@user.admin?
+    unless @key_request.viewable_by?(@user)
       redirect_to staff_dashboard_index_path,
                   alert: "You don't have the permissions to view this"
     end
@@ -143,7 +143,7 @@ class KeyRequestsController < SessionsController
   end
 
   def ensure_request_owner
-    return if @user.eql?(@key_request.user)
+    return if @key_request.owned_by?(@user)
 
     redirect_to staff_dashboard_index_path,
                 alert: "You don't have the permission to edit this key request."

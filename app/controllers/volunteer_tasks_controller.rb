@@ -167,7 +167,7 @@ class VolunteerTasksController < SessionsController
 
   def task_owner_or_staff
     task = VolunteerTask.find(params[:id])
-    return if current_user.staff? || (task.user_id.present? && task.user_id == current_user.id)
+    return if task.completable_by?(current_user)
 
     flash[:alert] = I18n.t("volunteer_area.flash.no_access")
     redirect_to root_path
