@@ -159,6 +159,99 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(repos).to eq([pub_robot])
     end
 
+    it "combines a query with the category filter" do
+      CategoryOption.find_or_create_by!(name: "Wearable")
+      worn = create(:repository, title: "Laser Etched Bracelet", description: "Worn on the wrist")
+      Category.create!(repository_id: worn.id, name: "Wearable")
+
+      get search_path(q: "Laser", category: "wearable")
+
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([worn])
+    end
+
+    it "combines a query with the liked filter for a signed-in user" do
+      liked = create(:repository, title: "Laser Etched Bracelet", description: "Worn on the wrist")
+      user = sign_in_as(:regular)
+      Like.create!(user_id: user.id, repository_id: liked.id)
+
+      get search_path(q: "Laser", liked: "1")
+
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([liked])
+    end
+
+    it "finds a word of a long description, and French and English forms of a word" do
+      description = "A small box for the garden. It reads the wind, the rain and the light every minute, logs " \
+                    "them to a memory card and draws a chart on a screen by the door. It runs on an Arduino."
+      weather = create(:repository, title: "Weather Box", description:)
+      printer = create(:repository, title: "Imprimante du labo", description: "Imprimantes partagées")
+
+      get search_path(q: "arduino")
+      expect(repos).to eq([weather])
+
+      get search_path(q: "imprimantes")
+      expect(repos).to eq([printer])
+    end
+
+    it "lists the repositories with every word first, then those with any of them" do
+      both = create(:repository, title: "Découpe laser du bois", description: "Atelier")
+      english = create(:repository, title: "Laser engraving", description: "Wood")
+
+      get search_path(q: "découpe laser")
+
+      expect(repos.first).to eq(both)
+      expect(repos).to contain_exactly(both, english, pub_laser)
+    end
+
+    it "orders a query with a category filter by the chosen sort, or by relevance when none is chosen" do
+      CategoryOption.find_or_create_by!(name: "Wearable")
+      plain = create(:repository, title: "Lamp", description: "A desk lamp")
+      kit = create(:repository, title: "Lamp Stand Kit", description: "A lamp stand")
+      create(:repository, title: "Lamp Shade", description: "Not filed")
+      [plain, kit].each { |repo| Category.create!(repository_id: repo.id, name: "Wearable") }
+      plain.update!(like: 1)
+      kit.update!(like: 7)
+
+      get search_path(q: "Lamp", sort: "most_likes", category: "wearable")
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([kit, plain])
+
+      get search_path(q: "Lamp", category: "wearable")
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([plain, kit])
+    end
+
+    it "answers a very long query" do
+      get search_path(q: (["Laser"] * 3000).join(" "))
+
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([pub_laser])
+    end
+
+    it "matches without regard to accents, in the query or in the title" do
+      accented = create(:repository, title: "Découpe Bois", description: "Planche")
+      plain = create(:repository, title: "Decoupe Carton", description: "Boite")
+
+      get search_path(q: "decoupe")
+      expect(repos).to contain_exactly(accented, plain)
+
+      get search_path(q: "découpe")
+      expect(repos).to contain_exactly(accented, plain)
+    end
+
+    it "counts every match for the pager and pages them by 12" do
+      13.times { |n| create(:repository, title: "Zeppelin Model #{n}", description: "Airship") }
+
+      get search_path(q: "Zeppelin")
+      expect(controller.instance_variable_get(:@pagy).count).to eq(13)
+      expect(repos.size).to eq(12)
+
+      get search_path(q: "Zeppelin", page: 2)
+      expect(repos.size).to eq(1)
+      expect(repos.map(&:title)).to all(start_with("Zeppelin Model"))
+    end
+
     it "ignores the liked filter for a guest and applies it for a signed-in user" do
       get search_path(liked: "1")
       expect(repos).to match_array([pub_laser, pub_robot])

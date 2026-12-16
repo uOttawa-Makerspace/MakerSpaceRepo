@@ -373,6 +373,14 @@ Verify afterwards (read only): `SELECT indexdef FROM pg_indexes WHERE indexname 
 
 Reversible: `down` only drops the index and keeps every row.
 
+### Deploy step: repository search words
+
+The release that adds `repositories.search_vector` (migration `20261215100000`) needs no manual step; `web` runs it on boot. It creates two text search configurations (`english_unaccent` and `french_unaccent`) and a stored generated column that PostgreSQL fills from each repository's title and description, with a GIN index. No stored value changes. Adding the column rewrites the `repositories` table under an exclusive lock: about half a second on a copy of a recent backup (2,579 rows), during which pages that read repositories wait. The migration gives up after waiting 5 seconds for the lock, which stops the deploy; deploy again when the site is quieter.
+
+Verify afterwards (read only): `SELECT count(*) FROM repositories WHERE search_vector IS NULL;` returns 0, and `SELECT cfgname FROM pg_ts_config WHERE cfgname LIKE '%_unaccent';` returns both configurations. `db/schema.rb` carries the configurations (written by the schema dumper right after the extensions), so a database built from it has them.
+
+Reversible: `down` drops the index, the column and the two configurations and leaves every row as it was. The previous image runs with the column in place.
+
 ### Deploy step: membership status default
 
 The release that changes the column default of `memberships.status` from `paid` to `pending` (migration `20261113110000`) needs no manual step; `web` runs it on boot. The model has always created memberships as pending; only a row inserted without a status (raw SQL, `insert_all`) used the column default, and would have counted as paid. No existing row is read or written, and it cannot stop on the data.

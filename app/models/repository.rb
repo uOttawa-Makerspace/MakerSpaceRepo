@@ -6,6 +6,10 @@ class Repository < ApplicationRecord
   include Hideable
   require 'bcrypt'
 
+  # The words search matches (a column PostgreSQL computes from title and description), read in SQL only by
+  # Repository::Search: records do not load it.
+  self.ignored_columns += ["search_vector"]
+
   # There's two ways to reach a user, one is the user that created the repo
   # NOTE: I have a suspicion this might be unused.
   belongs_to :owner, class_name: 'User', foreign_key: 'user_id'
@@ -53,18 +57,9 @@ class Repository < ApplicationRecord
   # What a repository card shows: the owner's username and the first photo.
   scope :with_card_data, -> { includes(:owner, photos: { image_attachment: :blob }) }
 
-  scope :fuzzy_search,
-        ->(query) do
-          where(
-            'SIMILARITY(LOWER(UNACCENT(title)), LOWER(UNACCENT(:query))) > 0.15 OR
-          SIMILARITY(LOWER(UNACCENT(description)), LOWER(UNACCENT(:query))) > 0.15',
-            query:
-          ).order(
-            sanitize_sql_for_order(
-              [Arel.sql('similarity(title, ?) DESC'), [query]]
-            )
-          )
-        end
+  # The repositories matching a search text in English or French, most relevant first after any order already
+  # chosen (Repository::Search).
+  def self.search(text) = Search.new(text).within(all)
 
   def self.license_options
     [

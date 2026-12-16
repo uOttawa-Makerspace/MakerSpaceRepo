@@ -126,13 +126,14 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect { Repository.authenticate(repo.id, "x") }.to raise_error(ActiveRecord::RecordNotFound)
     end
 
-    it "fuzzy_search matches title or description by trigram similarity, best title first" do
+    it "search matches words of the title or description, and a title close to a mistyped text" do
       repo.update_columns(description: "a laser cutter lamp")
       other = create(:repository, owner: owner, title: "Unrelated Gadget", description: "zzz")
-      found = Repository.fuzzy_search("scope chek")
+      found = Repository.search("scope chek")
       expect(found).to include(repo)
       expect(found).not_to include(other)
-      expect(Repository.fuzzy_search("laser")).to include(repo)
+      expect(Repository.search("laser")).to include(repo)
+      expect(Repository.search("Scope Chekc")).to include(repo)
     end
 
     it "thumbnail_variant returns the first photo's variant for variable images" do

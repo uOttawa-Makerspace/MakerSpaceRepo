@@ -89,6 +89,7 @@ en:
       other_projects: "Other Projects"
     sort:
       by: "Sort by"
+      relevance: "Relevance"
       newest: "Newest"
       most_likes: "Most Likes"
       most_makes: "Most Makes"
