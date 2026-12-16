@@ -2,6 +2,7 @@
 
 class VolunteerTask < ApplicationRecord
   include Translatable
+  include RemovableAttachments
 
   class EditRefused < StandardError; end
 

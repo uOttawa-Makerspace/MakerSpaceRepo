@@ -368,18 +368,10 @@ class ProjectProposalsController < SessionsController
     params[key] || params.dig(:project_proposal, key)
   end
 
-  # Attachments the user asked to remove, by filename or attachment id. Collected before
-  # anything new is attached, so a new upload sharing a name is never removed.
-  def attachments_marked_for_removal(attachments, names)
-    names = Array.wrap(names).map(&:to_s)
-    return [] if names.empty?
-
-    attachments.select { |a| names.include?(a.filename.to_s) || names.include?(a.id.to_s) }
-  end
-
-  def marked_attachments
-    attachments_marked_for_removal(@project_proposal.photos.attachments, uploads_param(:deleteimages)) +
-      attachments_marked_for_removal(@project_proposal.project_files.attachments, uploads_param(:deletefiles))
+  # The photos and files the user ticked for removal, by attachment id (see RemovableAttachments).
+  def remove_ticked_attachments
+    @project_proposal.remove_ticked(:photos_attachments, uploads_param(:deleteimages))
+    @project_proposal.remove_ticked(:project_files_attachments, uploads_param(:deletefiles))
   end
 
   # New photos are checked before anything is saved or removed: those in the legacy images field and those in the
@@ -540,15 +532,13 @@ class ProjectProposalsController < SessionsController
     params.require(:project_proposal).permit(permitted)
   end
 
-  # A create or an edit is applied in this order, so a failure can only happen before anything is removed:
-  # new photos and files are checked; then, in one transaction, the proposal is validated and saved,
-  # categories are replaced and new uploads attached; only after that commits are the attachments
-  # the user asked to remove purged. A purge deletes the stored file and cannot be rolled back, so
-  # it runs last (synchronously, so the page shows the result).
+  # A create or an edit is applied in this order: new photos and files are checked; then, in one transaction,
+  # the proposal is validated and saved, categories are replaced, new uploads attached and the ticked
+  # attachments removed. A refused one rolls all of it back; the stored files of removed attachments
+  # are deleted only after the transaction commits.
   def apply_edit(attributes)
     return false unless new_uploads_acceptable?
 
-    removals = marked_attachments
     saved = ProjectProposal.transaction do
       next false unless @project_proposal.update_with_categories(attributes, project_proposal_params[:categories])
 
@@ -556,12 +546,10 @@ class ProjectProposalsController < SessionsController
       attach_new_photos
       raise ActiveRecord::Rollback unless attach_new_files
 
+      remove_ticked_attachments
       true
     end
-    return false unless saved
-
-    removals.each(&:purge)
-    true
+    saved == true
   end
 
   # A refused edit shows the submitted values in the form, as a failed validation does; nothing is saved

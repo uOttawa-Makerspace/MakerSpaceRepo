@@ -200,12 +200,7 @@ class VolunteerTasksController < SessionsController
   def update_photos
     uploads = Array(params[:images]).first(5).reject(&:blank?)
     Photo.create_from_uploads!(uploads, volunteer_task_id: @volunteer_task.id)
-    @volunteer_task.photos.where(id: ticked_photo_ids).find_each(&:destroy)
-  end
-
-  # The photo ids the edit form ticked for removal: a comma-joined string (or a list).
-  def ticked_photo_ids
-    Array(params[:deleteimages]).flat_map { |v| v.to_s.split(",") }.map(&:strip).reject(&:blank?).map(&:to_i)
+    @volunteer_task.remove_ticked(:photos, params[:deleteimages])
   end
 
   def volunteer_task_params

@@ -37,10 +37,6 @@ const form = `
       <button id="new-photo-input" data-remove-label="Remove"><i></i></button>
     </div>
   </div>
-  <table><tr><td><span id="7" class="file-remove">remove</span></td></tr></table>
-  <input type="hidden" id="deletefiles" value="">
-  <div><img class="image-item"><span id="9" class="image-remove"></span></div>
-  <input type="hidden" id="deleteimages" value="">
   <div id="link-container">
     <div class="tr-row"><select></select><button class="tr-delete-button"><i></i></button></div>
   </div>
@@ -67,10 +63,6 @@ describe("proficient project page script reached by a Turbo visit", () => {
     expect($("photos").children).toHaveLength(2);
     $("new-tr").click();
     expect($("link-container").children).toHaveLength(2);
-    $("7").click();
-    expect($("deletefiles").value).toBe("7,");
-    $("9").click();
-    expect($("deleteimages").value).toBe("9,");
   });
 
   it("removes an added row and a requirement row with their buttons", async () => {
@@ -86,8 +78,8 @@ describe("proficient project page script reached by a Turbo visit", () => {
   it("removes the rows a page restored from the cache came with", async () => {
     const restored = form
       .replace(
-        "</div>\n  </div>\n  <table>",
-        '</div>\n    <div class="input-group"><input type="file"><button class="btn-danger"><i></i></button></div>\n  </div>\n  <table>',
+        '</div>\n  </div>\n  <div id="link-container">',
+        '</div>\n    <div class="input-group"><input type="file"><button class="btn-danger"><i></i></button></div>\n  </div>\n  <div id="link-container">',
       )
       .replace(
         '<div id="link-container">',

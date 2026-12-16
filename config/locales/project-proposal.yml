@@ -108,6 +108,8 @@ en:
       create_proposal: Create Project Proposal
     edit:
       update_proposal: Update Project Proposal
+      stored_files: Stored project files
+      delete_named: "Delete %{name}"
 fr:
   project_proposal:
     project_proposals: "Propositions de projet"
@@ -218,3 +220,5 @@ fr:
       create_proposal: Créer une proposition de projet
     edit:
       update_proposal: Modifier la proposition de projet
+      stored_files: Fichiers du projet enregistrés
+      delete_named: "Supprimer %{name}"
