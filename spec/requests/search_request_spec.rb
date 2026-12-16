@@ -204,6 +204,24 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(repos).to contain_exactly(both, english, pub_laser)
     end
 
+    it "orders a query with a category filter by the chosen sort, or by relevance when none is chosen" do
+      CategoryOption.find_or_create_by!(name: "Wearable")
+      plain = create(:repository, title: "Lamp", description: "A desk lamp")
+      kit = create(:repository, title: "Lamp Stand Kit", description: "A lamp stand")
+      create(:repository, title: "Lamp Shade", description: "Not filed")
+      [plain, kit].each { |repo| Category.create!(repository_id: repo.id, name: "Wearable") }
+      plain.update!(like: 1)
+      kit.update!(like: 7)
+
+      get search_path(q: "Lamp", sort: "most_likes", category: "wearable")
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([kit, plain])
+
+      get search_path(q: "Lamp", category: "wearable")
+      expect(response).to have_http_status(:ok)
+      expect(repos).to eq([plain, kit])
+    end
+
     it "matches without regard to accents, in the query or in the title" do
       accented = create(:repository, title: "Découpe Bois", description: "Planche")
       plain = create(:repository, title: "Decoupe Carton", description: "Boite")
