@@ -44,11 +44,35 @@ $grid-breakpoints: (
 
 @import "bootstrap/scss/bootstrap";
 
-// Bootstrap picks black text on the orange; the other filled buttons already
-// get white from Bootstrap. This sits before the dark theme block below, whose
-// .btn-primary rule is more specific; the dropdown item rules sit after it.
+// The orange buttons keep white text in every state: Bootstrap picks black text
+// on the orange (white on the light fill is 4.04:1, large text only), and would
+// lighten the light-theme fill on hover. Hovered, keyboard-focused and pressed
+// buttons darken the theme's fill by Bootstrap's own shade amounts, so the white
+// text on them is 4.5:1 or more in both themes (light 5.34:1 and 5.85:1, dark
+// 5.93:1 and 6.46:1). An outline button fills with the same shades.
+// This sits before the dark theme block below, whose rules are more specific; the
+// dropdown item rules sit after it.
+@mixin action-button-states($fill) {
+  --bs-btn-hover-color: var(--mr-color-text-on-action);
+  --bs-btn-hover-bg: #{shade-color($fill, $btn-hover-bg-shade-amount)};
+  --bs-btn-hover-border-color: #{shade-color(
+      $fill,
+      $btn-hover-border-shade-amount
+    )};
+  --bs-btn-active-color: var(--mr-color-text-on-action);
+  --bs-btn-active-bg: #{shade-color($fill, $btn-active-bg-shade-amount)};
+  --bs-btn-active-border-color: #{shade-color(
+      $fill,
+      $btn-active-border-shade-amount
+    )};
+}
 .btn-primary {
-  --bs-btn-color: white;
+  --bs-btn-color: var(--mr-color-text-on-action);
+  --bs-btn-disabled-color: var(--mr-color-text-on-action);
+  @include action-button-states($primary);
+}
+.btn-outline-primary {
+  @include action-button-states($primary);
 }
 
 [data-bs-theme="dark"] {
@@ -72,10 +96,7 @@ $grid-breakpoints: (
     --bs-btn-focus-shadow-rgb: #{to-rgb(
         mix(color-contrast($primary-dark), $primary-dark, 15%)
       )};
-    --bs-btn-hover-bg: #{shade-color($primary-dark, 15%)};
-    --bs-btn-hover-border-color: #{shade-color($primary-dark, 20%)};
-    --bs-btn-active-bg: #{shade-color($primary-dark, 20%)};
-    --bs-btn-active-border-color: #{shade-color($primary-dark, 25%)};
+    @include action-button-states($primary-dark);
     --bs-btn-disabled-bg: var(--mr-color-action);
     --bs-btn-disabled-border-color: var(--mr-color-action);
   }
@@ -92,10 +113,7 @@ $grid-breakpoints: (
   .btn-outline-primary {
     --bs-btn-color: var(--mr-color-action-text);
     --bs-btn-border-color: var(--mr-color-action-text);
-    --bs-btn-hover-bg: var(--mr-color-action);
-    --bs-btn-hover-border-color: var(--mr-color-action);
-    --bs-btn-active-bg: var(--mr-color-action);
-    --bs-btn-active-border-color: var(--mr-color-action);
+    @include action-button-states($primary-dark);
   }
   .btn-outline-secondary {
     --bs-btn-color: var(--mr-color-text-muted);
@@ -413,13 +431,11 @@ trix-toolbar .trix-button-group--file-tools {
   height: auto;
 }
 
-// In the padded page wrappers below, primary and info buttons keep white text
-// in every state. Bootstrap gives them black text: primary when hovered,
-// pressed or disabled, info always. White on .btn-info is about 1.8:1, below
-// WCAG AA; it is kept to preserve the current look until a colour decision.
+// In the padded page wrappers below, info buttons keep white text. Bootstrap
+// gives them black text. White on .btn-info is about 1.8:1, below WCAG AA; it is
+// kept to preserve the current look until a colour decision.
 .padding,
 .padding-10 {
-  .btn-primary,
   .btn-info {
     color: var(--mr-color-text-on-action);
   }

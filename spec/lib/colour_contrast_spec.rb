@@ -224,10 +224,12 @@ RSpec.describe "Theme colour contrast" do
     [15, 20].each { |amount| expect(ratio("#ffffff", shade(variables.fetch("primary"), amount))).to be >= 4.5 }
   end
 
-  it "keeps white text on the volunteer button hover colour at large-text contrast" do
-    amount = styles.join("volunteers.scss").read[/^\$ceed-orange-hover:\s*shade-color\(\$primary,\s*(\d+)%\);/, 1]
-    expect(amount).to be_present
-    expect(ratio("#ffffff", shade(variables.fetch("primary"), amount.to_i))).to be >= 3.0
+  it "fills the volunteer buttons with the primary hover shade when hovered, white text at 4.5:1 or more" do
+    hover = shade(variables.fetch("primary"), 15)
+    [".btn-ceed:hover", ".btn-outline-ceed:hover"].each do |selector|
+      expect(css_declarations(selector)).to include("background-color" => hover, "border-color" => hover)
+    end
+    expect(ratio("#ffffff", hover)).to be >= 4.5
   end
 
   it "draws the home tile hover in the brand orange with text that counts as large" do
