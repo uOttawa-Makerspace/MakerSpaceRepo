@@ -78,6 +78,34 @@ RSpec.describe "Paged lists", type: :request do
       expect(doc.text.squish).to include("Displaying 1 - 1 of 1 orders")
     end
 
+    describe "page parameter edge cases" do
+      before do
+        21.times { |i| create(:order, :completed, user: shopper, subtotal: i + 1, total: i + 1) }
+        sign_in(shopper)
+      end
+
+      it "shows the first page for a page that is not a number" do
+        get orders_path(page: "abc")
+        expect(response).to have_http_status(:ok)
+        expect(doc.css("table tbody tr").size).to eq(20)
+        expect(doc.text.squish).to include("Displaying 1 - 20 of 21 orders")
+      end
+
+      it "shows the first page for a negative page" do
+        get orders_path(page: "-1")
+        expect(response).to have_http_status(:ok)
+        expect(doc.css("table tbody tr").size).to eq(20)
+        expect(doc.text.squish).to include("Displaying 1 - 20 of 21 orders")
+      end
+
+      it "shows the empty-list message past the last page" do
+        get orders_path(page: 9)
+        expect(response).to have_http_status(:ok)
+        expect(doc.css("table tbody tr").size).to eq(0)
+        expect(doc.text.squish).to include("You have no orders.")
+      end
+    end
+
     it "says the range in French on a French page" do
       create(:order, :completed, user: shopper)
       sign_in(shopper)
@@ -191,6 +219,25 @@ created_at: (i + 1).minutes.ago) end
       expect_two_pages(staff_training_sessions_path, [50, 1], items: session_rows)
       get staff_training_sessions_path
       expect(doc.css("ul.pagination").size).to eq(2)
+    end
+
+    it "shows an empty page with a zero range past the last page" do
+      sessions!(3)
+      sign_in(trainer)
+      get staff_training_sessions_path(page: 9)
+      expect(response).to have_http_status(:ok)
+      expect(session_rows.call.size).to eq(0)
+      expect(doc.text.squish).to include("Displaying 0 - 0 of 3 training sessions")
+    end
+
+    it "shows the first page for a page that is not a number or is negative" do
+      sessions!(3)
+      sign_in(trainer)
+      %w[abc -1].each do |page|
+        get staff_training_sessions_path(page: page)
+        expect(session_rows.call.size).to eq(3)
+        expect(doc.text.squish).to include("Displaying 1 - 3 of 3 training sessions")
+      end
     end
 
     it "shows no page links for a single page" do
