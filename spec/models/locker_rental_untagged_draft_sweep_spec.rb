@@ -7,7 +7,7 @@ require "rails_helper"
 # (FakeShopifyAdmin).
 # Also selected for ShopifyDraftSweep, whose report this kind extends with its own outcomes.
 RSpec.describe LockerRental::UntaggedDraftSweep,
-               type: :model, mutant_expression: ["LockerRental::UntaggedDraftSweep*", "ShopifyDraftSweep*"] do
+               type: :model, mutant_expression: ["LockerRental::UntaggedDraftSweep*", "ShopifyDraftSweep*", "LockerRental.settle_orphan_draft"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:shopify) { stub_shopify_admin! }

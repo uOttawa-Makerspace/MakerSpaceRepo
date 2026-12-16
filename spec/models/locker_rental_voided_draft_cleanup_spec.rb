@@ -4,7 +4,8 @@ require "rails_helper"
 
 # LockerRental::VoidedDraftCleanup: the drafts of voided locker checkouts queued for removal are removed at Shopify,
 # each claimed first, and the outcome is recorded on the checkout. Shopify is stubbed (FakeShopifyAdmin).
-RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
+RSpec.describe LockerRental::VoidedDraftCleanup, type: :model,
+                                                  mutant_expression: ["LockerRental::VoidedDraftCleanup*", "LockerRental.settle_orphan_draft"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:fake) { stub_shopify_admin! }
@@ -114,6 +115,16 @@ RSpec.describe LockerRental::VoidedDraftCleanup, type: :model do
       .to match([include(count: 3, payment_checkout_ids: [refused.id, foreign.id, odd.id],
                          queued_hours: { refused.id => 3, foreign.id => 3, odd.id => 3 })])
     expect(reports.size).to eq(1) # a refusal is in the summary, not reported on its own
+  end
+
+  it "logs Shopify's refusal of a delete against the checkout's rental" do
+    checkout = queued(gid(7))
+    fake.delete_user_errors = [{ "field" => "id", "message" => "Draft order is locked" }]
+    logged = []
+    allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s }
+
+    described_class.run
+    expect(logged).to include("Shopify refused draft order delete (LockerRental #{checkout.reference_id}, draft #{gid(7)}): Draft order is locked")
   end
 
   it "tries a queued draft again only after the lease, then settles it" do
