@@ -81,7 +81,7 @@ class LearningAreaController < DevelopmentProgramsController
   end
 
   def update
-    if @learning_module.update(learning_module_params_keeping_project_files)
+    if @learning_module.update(@learning_module.keeping_stored(learning_module_params, :project_files))
       @learning_module.process_scorm_package
       redirect_to learning_area_path(@learning_module.id),
                   notice: t('learning_area.flash.updated')
@@ -333,17 +333,6 @@ class LearningAreaController < DevelopmentProgramsController
       photos: [],
       project_files: [],
       videos: []
-    )
-  end
-
-  # The edit form lists no stored project files, so assigning the submitted
-  # ones would replace them all. Submit the stored files again with the new ones.
-  def learning_module_params_keeping_project_files
-    attributes = learning_module_params
-    return attributes unless attributes.key?(:project_files)
-
-    attributes.merge(
-      project_files: @learning_module.project_files.map(&:signed_id) + attributes[:project_files].compact_blank
     )
   end
 
