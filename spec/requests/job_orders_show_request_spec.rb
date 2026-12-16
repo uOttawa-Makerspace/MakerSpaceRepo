@@ -35,7 +35,7 @@ RSpec.describe "Job order show page", type: :request, mutant_expression: "JobOrd
 
     it "treats a deleted order as missing, even for its owner" do
       order = order_in(:draft)
-      order.update_column(:is_deleted, true) # rubocop:disable Rails/SkipsModelValidations
+      order.update!(is_deleted: true)
       session_login!(owner)
       get job_order_path(order)
       expect(response).to redirect_to(job_orders_path)

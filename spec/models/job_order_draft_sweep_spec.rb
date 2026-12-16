@@ -514,7 +514,7 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
         begin
           report = sweep(*nodes_for(order))
         ensure
-          RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
+          RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
           ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})") # the failed unlock left it held
         end
 
@@ -567,7 +567,7 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
       end
 
       def release_lock!
-        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
+        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
         ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
       end
 
@@ -725,7 +725,7 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
       begin
         expect { report = described_class.run }.not_to raise_error
       ensure
-        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
+        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
         ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
       end
 

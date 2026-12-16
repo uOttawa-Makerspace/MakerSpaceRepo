@@ -99,7 +99,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request,
       service = create(:job_service, name: "PLA", unit: "g", job_service_group: group)
       order.job_tasks.find_by!(title: "Print A").update!(job_type: group.job_type, job_service: service)
       order.job_tasks.create!(title: "Print D").build_job_task_quote(price: 0, service_price: 2, service_quantity: 1.5).save!
-      order.job_quote_line_items.create!(description: "x", price: 4).update_column(:description, "") # rubocop:disable Rails/SkipsModelValidations
+      order.job_quote_line_items.create!(description: "x", price: 4).update_column(:description, "") # rubocop:disable Rails/SkipsModelValidations -- a row the validations would refuse
       order.reload
     end
 
@@ -149,7 +149,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request,
     end
 
     it "names a customer whose account is gone in each language" do
-      order.update_column(:user_id, nil) # rubocop:disable Rails/SkipsModelValidations
+      order.update_column(:user_id, nil) # rubocop:disable Rails/SkipsModelValidations -- a row the validations would refuse
       session_login!(staff)
 
       get job_order_invoice_path(order)
@@ -165,7 +165,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request,
   describe "order list", mutant_expression: "JobOrdersController#index" do
     before do
       session_login!(owner)
-      JobStatus.where(name: JobStatus::STATUS_NAMES[:staff_approval]).update_all(name_fr: "En attente d'approbation du personnel") # rubocop:disable Rails/SkipsModelValidations
+      JobStatus.find_by!(name: JobStatus::STATUS_NAMES[:staff_approval]).update!(name_fr: "En attente d'approbation du personnel")
       JobStatus.reset_lookup_cache!
       order = make_job_order!(owner: owner, status_key: :staff_approval)
       typed_task!(order, "Task #1")
@@ -218,7 +218,7 @@ RSpec.describe "Job order customer pages in English and French", type: :request,
     end
 
     it "names a deleted customer in each language" do
-      order.update_column(:user_id, nil) # rubocop:disable Rails/SkipsModelValidations
+      order.update_column(:user_id, nil) # rubocop:disable Rails/SkipsModelValidations -- a row the validations would refuse
       session_login!(staff)
 
       get job_order_path(order)
