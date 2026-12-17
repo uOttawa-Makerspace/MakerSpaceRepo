@@ -142,21 +142,24 @@ class TrainingSession < ApplicationRecord
   # Saves the edited fields, enrols the added users and removes the dropped ones (by username), and
   # deactivates the dropped trainees' certifications of this session, all in one transaction with the
   # session row locked. When the session cannot be saved (the reason is left in `errors`) nothing else
-  # is written. A certification that cannot be deactivated does not undo the rest: its user is listed in
-  # `failed_certifications`.
+  # is written. All or nothing: when a dropped trainee's certification cannot be deactivated, the
+  # whole change is rolled back (the fields, the roster and every deactivation), `saved?` is false and
+  # the users concerned are listed in `failed_certifications`.
   def update_roster(attributes, added:, dropped:, by:)
     failed = []
     saved = false
-    with_lock do
-      assign_attributes(attributes)
-      self.course_name = CourseName.find_by(name: course) || course_name
-      saved = save(context: :session_edit)
+    # requires_new: the rollback below must hold even when a caller has its own transaction open.
+    with_lock(requires_new: true) do
+      saved = save_edits(attributes)
       failed = replace_roster(User.where(username: added), User.where(username: dropped), by) if saved
+      raise ActiveRecord::Rollback if failed.any?
     end
-    RosterResult.new(saved: saved, failed_certifications: failed)
+    RosterResult.new(saved: saved && failed.empty?, failed_certifications: failed)
   end
 
-  CertifyResult = Struct.new(:duplicates, :failed, :self_skipped, keyword_init: true) do
+  # `failed` lists the trainees whose certification could not be saved and `reasons` maps each of them
+  # to why.
+  CertifyResult = Struct.new(:duplicates, :failed, :reasons, :self_skipped, keyword_init: true) do
     def certified? = failed.empty?
   end
 
@@ -168,34 +171,33 @@ class TrainingSession < ApplicationRecord
   # duplicates). Users who already hold this training at this level (A5 guard,
   # Certification.held_by) are skipped and counted as duplicates.
   #
-  # NOT all-or-nothing, as legacy: a trainee whose certification fails validation is
-  # collected in `failed` and the loop carries on; everyone else stays certified. (Only an
-  # exception, e.g. a database error, rolls the whole call back, because of the lock's
-  # transaction.) Who may be a trainee is otherwise unrestricted (no attendance or space check).
+  # All or nothing: when any trainee's certification cannot be saved, none of this call's
+  # certifications is kept; `failed` lists those trainees and `reasons` says why. Skipping a user who
+  # already holds the certification is not a failure. Who may be a trainee is otherwise unrestricted
+  # (no attendance or space check).
   #
   # The instructor (user_id, admins included) is never certified by their own session: if they
   # are among the trainees they are skipped and `self_skipped` is true. That is neither a
   # failure nor a duplicate, so `certified?` is unaffected.
   def certify_trainees!
     duplicates = 0
-    failed = []
+    failed = {}
     self_skipped = false
-    with_lock do
+    # requires_new: the rollback below must hold even when a caller has its own transaction open.
+    with_lock(requires_new: true) do
       users.each do |graduate|
         if graduate.id == user_id
           self_skipped = true
-          next
-        end
-
-        if Certification.held_by(graduate.id, training_id, level).exists?
+        elsif Certification.held_by(graduate.id, training_id, level).exists?
           duplicates += 1
-          next
+        else
+          cert = Certification.new(user_id: graduate.id, training_session_id: id, level: level)
+          failed[graduate] = cert.errors.full_messages.to_sentence unless cert.save
         end
-
-        failed << graduate unless Certification.new(user_id: graduate.id, training_session_id: id, level: level).save
       end
+      raise ActiveRecord::Rollback if failed.any?
     end
-    CertifyResult.new(duplicates: duplicates, failed: failed, self_skipped: self_skipped)
+    CertifyResult.new(duplicates: duplicates, failed: failed.keys, reasons: failed, self_skipped: self_skipped)
   end
 
   # Whether the session's training has questions at the session's level, so an exam can be drawn from them.
@@ -204,6 +206,12 @@ class TrainingSession < ApplicationRecord
   end
 
   private
+
+  def save_edits(attributes)
+    assign_attributes(attributes)
+    self.course_name = CourseName.find_by(name: course) || course_name
+    save(context: :session_edit)
+  end
 
   def replace_roster(added, dropped, by)
     self.users = (users.to_a - dropped.to_a + added.to_a).uniq

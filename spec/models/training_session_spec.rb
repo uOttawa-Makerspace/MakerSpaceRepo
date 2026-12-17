@@ -309,6 +309,48 @@ RSpec.describe TrainingSession, type: :model do
     end
   end
 
+  describe "#certify_trainees! when a certification cannot be saved" do
+    let(:session) { create(:training_session, level: "Advanced") }
+    let(:first) { create(:user, :regular_user) }
+    let(:second) { create(:user, :regular_user) }
+    let(:holder) { create(:user, :regular_user) }
+
+    before do
+      session.users << [first, second, holder]
+      create(:certification, user: holder, training_session: session, training: session.training, level: "Advanced")
+    end
+
+    # Every trainee shares the session's level, so no real data makes only one of them fail: the
+    # second trainee's save is refused at the model boundary instead.
+    def refuse_certification_for(user)
+      allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+        original.call(**attributes).tap do |cert|
+          next unless cert.user_id == user.id
+
+          allow(cert).to receive(:save) do
+            cert.errors.add(:base, "It is locked")
+            false
+          end
+        end
+      end
+    end
+
+    it "still saves nothing when called inside a caller's transaction" do
+      refuse_certification_for(second)
+      expect { TrainingSession.transaction { session.certify_trainees! } }.not_to change(Certification, :count)
+    end
+
+    it "saves no certification, names the trainee and the reason, and still counts the holder as a duplicate" do
+      refuse_certification_for(second)
+      result = nil
+      expect { result = session.certify_trainees! }.not_to change(Certification, :count)
+      expect(result.certified?).to be(false)
+      expect(result.failed).to eq([second])
+      expect(result.reasons).to eq(second => "It is locked")
+      expect(result.duplicates).to eq(1)
+    end
+  end
+
   describe "opening a session" do
     let(:space) { create(:space) }
     let(:training) { create(:training, spaces: [space]) }
@@ -376,13 +418,49 @@ RSpec.describe TrainingSession, type: :model do
       expect(Certification.unscoped.find(cert.id)).to have_attributes(active: false, demotion_staff: trainer)
     end
 
-    it "lists the user whose certification could not be deactivated and still applies the rest" do
-      create(:certification, user: dropped, training_session: session, training: session.training)
-      allow_any_instance_of(Certification).to receive(:deactivate).and_return(false)
-      result = session.update_roster({}, added: [added.username], dropped: [dropped.username], by: trainer)
-      expect(result).to be_saved
+    # No stored certification can be made to refuse an update (the database and the model accept
+    # every row they hold), so the one certification's deactivation is refused at the model boundary.
+    def refuse_deactivation_of(cert)
+      allow(cert).to receive(:deactivate) { cert.errors.add(:base, "It is locked") && false }
+      allow(session).to receive(:certifications).and_return(session_certifications_yielding(cert))
+    end
+
+    def session_certifications_yielding(cert)
+      Certification.where(training_session_id: session.id).tap do |held|
+        allow(held).to receive(:find_by).and_wrap_original do |original, **conditions|
+          conditions[:user_id] == cert.user_id ? cert : original.call(**conditions)
+        end
+      end
+    end
+
+    it "undoes the roster change and every deactivation when one dropped trainee's certification is refused" do
+      other = create(:user)
+      session.users << other
+      good = create(:certification, user: other, training_session: session, training: session.training)
+      bad = create(:certification, user: dropped, training_session: session, training: session.training)
+      refuse_deactivation_of(bad)
+      result = session.update_roster(
+        { "course" => "Changed" }, added: [added.username], dropped: [other.username, dropped.username], by: trainer
+      )
+      expect(result).not_to be_saved
       expect(result.failed_certifications).to eq([dropped])
-      expect(session.reload.users).to contain_exactly(kept, added)
+      expect(session.reload.users).to contain_exactly(kept, dropped, other)
+      expect(session.course).not_to eq("Changed")
+      expect(Certification.find(good.id)).to be_active
+      expect(Certification.find(bad.id)).to be_active
+    end
+
+    it "still undoes everything when called inside a caller's transaction" do
+      bad = create(:certification, user: dropped, training_session: session, training: session.training)
+      refuse_deactivation_of(bad)
+      TrainingSession.transaction do
+        session.update_roster(
+          { "course" => "Changed" }, added: [added.username], dropped: [dropped.username], by: trainer
+        )
+      end
+      expect(session.reload.users).to contain_exactly(kept, dropped)
+      expect(session.course).not_to eq("Changed")
+      expect(Certification.find(bad.id)).to be_active
     end
 
     it "writes nothing when the session is invalid" do

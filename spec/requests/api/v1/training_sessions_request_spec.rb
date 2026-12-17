@@ -438,6 +438,18 @@ RSpec.describe "/api/v1 training sessions",
       expect(body).to eq("certified" => false)
     end
 
+    it "saves none of the certifications when one fails, still answering certified false" do
+      # Every trainee shares the session's level, so the second trainee's save is refused at the model boundary.
+      allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+        original.call(**attributes).tap do |cert|
+          allow(cert).to receive(:save) { false } if cert.user_id == second.id
+        end
+      end
+      expect { api_post path, as: staff }.not_to change(Certification, :count)
+      expect(response).to have_http_status(:ok)
+      expect(body).to eq("certified" => false)
+    end
+
     it "404s an unknown session and rejects a non-integer id at the router" do
       api_post "/api/v1/training_sessions/0/certifications", as: staff
       expect(response).to have_http_status(:not_found)

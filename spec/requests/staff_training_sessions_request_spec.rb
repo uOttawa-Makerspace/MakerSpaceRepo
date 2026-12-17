@@ -514,6 +514,37 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         expect(Certification.unscoped.find(cert.id).active).to be(true)
       end
 
+      it "changes nothing and says so when a dropped trainee's certification cannot be deactivated" do
+        record.users << student
+        cert = create(:certification, user: student, training_session: record, training: training)
+        # No stored certification can be made to refuse an update, so its deactivation is refused at the model boundary.
+        allow(TrainingSession).to receive(:find).and_wrap_original do |original, *args|
+          original.call(*args).tap do |found|
+            held = Certification.where(training_session_id: found.id)
+            allow(held).to receive(:find_by).and_wrap_original do |find_by, **conditions|
+              find_by.call(**conditions).tap do |c|
+                allow(c).to receive(:deactivate) { c.errors.add(:base, "It is locked") && false }
+              end
+            end
+            allow(found).to receive(:certifications).and_return(held)
+          end
+        end
+        patch staff_training_session_path(record),
+              params: {
+                changed_params: { course: "Changed" },
+                added_users: [create(:user).username],
+                dropped_users: [student.username]
+              }
+        expect(flash[:alert]).to eq(
+          "The training session was not updated and nothing was changed. " \
+            "The certification of #{student.username} could not be removed."
+        )
+        expect(flash[:notice]).to be_nil
+        expect(record.reload.course).not_to eq("Changed")
+        expect(record.users).to eq([student])
+        expect(Certification.find(cert.id)).to be_active
+      end
+
       it "refuses to change the trainer unless admin" do
         other = create(:user, :staff)
         patch staff_training_session_path(record), params: { changed_params: { user_id: other.id } }
@@ -588,6 +619,33 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         expect(Exam.where(user: student)).to be_empty
         expect { post certify_trainees_staff_training_session_path(record) }
         .to change { student.certifications.count }.by(1)
+      end
+
+      context "when one trainee's certification cannot be saved" do
+        # Every trainee shares the session's level, so no stored data makes only one fail: the second
+        # trainee's save is refused at the model boundary.
+        before do
+          allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+            original.call(**attributes).tap do |cert|
+              next unless cert.user_id == second.id
+
+              allow(cert).to receive(:save) { cert.errors.add(:base, "It is locked") && false }
+            end
+          end
+        end
+
+        it "certifies nobody and alerts with the trainee and the reason (html)" do
+          expect { post certify_trainees_staff_training_session_path(record) }.not_to change(Certification, :count)
+          expect(response).to redirect_to(staff_dashboard_index_path)
+          expect(flash[:alert]).to eq("No one was certified. #{second.username}: It is locked")
+          expect(flash[:notice]).to be_nil
+        end
+
+        it "certifies nobody and answers JSON { certified: false }" do
+          expect { post certify_trainees_staff_training_session_path(record, format: :json) }
+            .not_to change(Certification, :count)
+          expect(JSON.parse(response.body)).to eq("certified" => false)
+        end
       end
 
       context "when the instructor is among the trainees" do
