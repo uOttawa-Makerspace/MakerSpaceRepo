@@ -66,11 +66,9 @@ module SniffedUploadValidation
   def sniffed_upload_problems(name, upload)
     filename = upload_filename(upload)
     head = upload_leading_bytes(upload, nil)
-    sniffed_by_name = {}
-    sniffed_upload_rules.fetch(name.to_sym).select { |rule| sniffed_rule_applies?(rule) }.flat_map do |rule|
-      sniffed = sniffed_by_name[rule[:name_fallback]] ||= sniff_leading_bytes(head, filename, rule[:name_fallback])
-      upload_rule_problems(upload, filename, rule, sniffed)
-    end.uniq
+    sniffed_by_fallback = Hash.new { |known, fallback| known[fallback] = sniff_leading_bytes(head, filename, fallback) }
+    rules = sniffed_upload_rules.fetch(name.to_sym).select { |rule| sniffed_rule_applies?(rule) }
+    rules.flat_map { |rule| incoming_rule_problems(filename, upload_size(upload), rule, sniffed_by_fallback) }.uniq
   end
 
   private
@@ -79,29 +77,42 @@ module SniffedUploadValidation
     (upload.respond_to?(:original_filename) ? upload.original_filename : upload.class.name).to_s
   end
 
+  def incoming_rule_problems(filename, size, rule, sniffed_by_fallback)
+    violations = upload_violations(filename, size, rule) { sniffed_by_fallback[rule[:name_fallback]] }
+    violations.map { |key, options| upload_problem(key, options) }
+  end
+
+  def upload_size(upload)
+    upload.respond_to?(:size) ? upload.size : 0
+  end
+
   def sniff_leading_bytes(head, filename, name_fallback)
     head && Marcel::MimeType.for(StringIO.new(head), name: (filename if name_fallback))
-  end
-
-  # The problems one rule finds with an incoming upload: too large, then a refused type.
-  def upload_rule_problems(upload, filename, rule, sniffed)
-    max_size = sniffed_rule_max_size(rule)
-    problems = []
-    problems << upload_problem(:upload_too_large, **too_large_options(filename, max_size)) if upload_larger_than?(upload, max_size)
-    problems << upload_problem(:upload_type_not_allowed, **type_not_allowed_options(filename, sniffed)) unless sniffed_type_acceptable?(sniffed, rule[:allow], rule[:deny])
-    problems
-  end
-
-  def upload_larger_than?(upload, max_size)
-    upload.respond_to?(:size) && upload.size.to_i > max_size
   end
 
   def sniffed_rule_max_size(rule)
     rule[:max_size].respond_to?(:call) ? rule[:max_size].call : rule[:max_size]
   end
 
-  def upload_problem(type, **options)
-    I18n.t(type, scope: "activerecord.errors.messages", **options)
+  # The one place the size and type rules are applied, for a stored blob and for an incoming upload alike.
+  # Returns the [error key, options] pairs the rule finds: too large, then a refused type. The block gives the
+  # sniffed type and is called only when the rule looks at the type: a rule with neither allow: nor deny:
+  # limits the size only and the file is not read.
+  def upload_violations(filename, size, rule)
+    violations = []
+    max_size = sniffed_rule_max_size(rule)
+    violations << [:upload_too_large, too_large_options(filename, max_size)] if size.to_i > max_size
+    unless size_only_rule?(rule)
+      sniffed = yield
+      unless sniffed_type_acceptable?(sniffed, rule)
+        violations << [:upload_type_not_allowed, type_not_allowed_options(filename, sniffed)]
+      end
+    end
+    violations
+  end
+
+  def upload_problem(key, options)
+    I18n.t(key, scope: "activerecord.errors.messages", **options)
   end
 
   def too_large_options(filename, max_size)
@@ -112,10 +123,14 @@ module SniffedUploadValidation
     { filename: filename, detected_type: sniffed || I18n.t("activerecord.errors.upload_type_unreadable") }
   end
 
-  def sniffed_type_acceptable?(sniffed, allow, deny)
-    return true if size_only_rule?(allow, deny)
-
+  def sniffed_type_acceptable?(sniffed, rule)
+    allow, deny = rule.values_at(:allow, :deny)
     !(sniffed.nil? || (allow && Array(allow).none? { |type| type === sniffed }) || Array(deny).any? { |type| type === sniffed })
+  end
+
+  # A rule with neither allow: nor deny: limits the size only.
+  def size_only_rule?(rule)
+    rule[:allow].nil? && rule[:deny].nil?
   end
 
   def sniffed_rule_applies?(rule)
@@ -124,7 +139,6 @@ module SniffedUploadValidation
   end
 
   def validate_sniffed_upload(name, rule)
-    max_size = sniffed_rule_max_size(rule)
     new_uploads_for(name).each do |attachable, blob|
       # A blob already attached under THIS policy (same record type and attachment name)
       # was validated when it was first attached, or is legacy. A rejected blob is never
@@ -133,30 +147,11 @@ module SniffedUploadValidation
       # an avatar) is inspected against this one.
       next if already_attached_upload?(name, blob)
 
-      validate_upload_size(name, blob, max_size)
-      validate_upload_type(name, attachable, blob, rule)
+      violations = upload_violations(blob.filename.to_s, blob.byte_size, rule) do
+        sniffed_upload_types[blob] ||= sniff_upload(attachable, blob, rule[:name_fallback])
+      end
+      violations.each { |key, options| errors.add(name, key, **options) }
     end
-  end
-
-  def validate_upload_size(name, blob, max_size)
-    return unless blob.byte_size.to_i > max_size
-
-    errors.add(name, :upload_too_large, **too_large_options(blob.filename.to_s, max_size))
-  end
-
-  # A rule with neither allow: nor deny: limits the size only; the file is not read.
-  def validate_upload_type(name, attachable, blob, rule)
-    allow, deny, name_fallback = rule.values_at(:allow, :deny, :name_fallback)
-    return if size_only_rule?(allow, deny)
-
-    sniffed = sniffed_upload_types[blob] ||= sniff_upload(attachable, blob, name_fallback)
-    return if sniffed_type_acceptable?(sniffed, allow, deny)
-
-    errors.add(name, :upload_type_not_allowed, **type_not_allowed_options(blob.filename.to_s, sniffed))
-  end
-
-  def size_only_rule?(allow, deny)
-    allow.nil? && deny.nil?
   end
 
   def already_attached_upload?(name, blob)
@@ -196,10 +191,7 @@ module SniffedUploadValidation
   end
 
   def sniff_upload(attachable, blob, name_fallback)
-    chunk = upload_leading_bytes(attachable, blob)
-    return nil if chunk.nil?
-
-    Marcel::MimeType.for(StringIO.new(chunk), name: (blob.filename.to_s if name_fallback))
+    sniff_leading_bytes(upload_leading_bytes(attachable, blob), blob.filename.to_s, name_fallback)
   end
 
   def upload_leading_bytes(attachable, blob)
