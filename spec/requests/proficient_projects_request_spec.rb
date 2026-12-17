@@ -401,6 +401,15 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(form_choices(response.body)[:categories].size).to be >= 3
       end
 
+      it "keeps a ticked video when the edit is refused" do
+        video = create(:video, :with_video, proficient_project: project)
+        params = project_params(title: "").merge(deletevideos: "#{video.video.first.id},")
+        patch proficient_project_path(project), params: params
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Video.exists?(video.id)).to be(true)
+        expect(video.reload.video).to be_attached
+      end
+
       it "lists the stored photos on a failed update's form, reading their images in a constant number of queries" do
         create(:photo, proficient_project: project)
         failed_update = -> { patch proficient_project_path(project), params: project_params(title: "") }

@@ -215,11 +215,6 @@ multiple_writes:
       reason: "batches of one UPDATE each by design; a rerun continues",
     }
   - {
-      file: app/models/proficient_project.rb,
-      method: "ProficientProject#remove_ticked_videos",
-      reason: "known gap (low, rerun safe): attachments removed one by one outside a transaction",
-    }
-  - {
       file: app/models/rate_limit_counter.rb,
       method: "RateLimitCounter.prune!",
       reason: "batches of one DELETE each by design; a rerun continues",
