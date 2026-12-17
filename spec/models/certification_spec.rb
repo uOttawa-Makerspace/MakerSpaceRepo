@@ -419,4 +419,19 @@ RSpec.describe Certification, type: :model do
       expect(Certification.unscoped.find(cert.id).duplicate_held?).to be(false)
     end
   end
+
+  describe "#update_standing!" do
+    let(:staff) { create(:user, :admin) }
+    let(:certification) { create(:certification) }
+
+    it "keeps the certification unchanged when the user flag cannot be written" do
+      # No real input makes this write fail, so the user's write is made to raise at its boundary.
+      allow(certification.user).to receive(:save!).and_raise(ActiveRecord::StatementInvalid)
+      expect do
+        certification.update_standing!({ active: false, demotion_reason: "Unsafe" }, by: staff)
+      end.to raise_error(ActiveRecord::StatementInvalid)
+      expect(Certification.unscoped.find(certification.id))
+        .to have_attributes(active: true, demotion_staff_id: nil, demotion_reason: nil)
+    end
+  end
 end
