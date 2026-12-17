@@ -588,13 +588,14 @@ RSpec.describe "Content pages (part 2)",
       expect(Faq.unscoped.order(:order).pluck(:id)).to eq([faq3.id, faq1.id, faq2.id])
     end
 
-    it "is a no-op with empty data and 500s/404s for an unknown id" do
+    it "is a no-op with empty data and ignores an unknown id while ordering the listed FAQs" do
       sign_in_as(:admin)
       put reorder_faqs_path, params: {}, as: :json
       expect(response).to have_http_status(:ok)
-      put reorder_faqs_path, params: { data: [0, faq1.id] }, as: :json
-      expect(response).to have_http_status(:not_found)
-      expect(faq1.reload.order).to eq(1)
+      expect(Faq.unscoped.order(:order).pluck(:id, :order)).to eq([[faq1.id, 1], [faq2.id, 2]])
+      put reorder_faqs_path, params: { data: [faq2.id, 0] }, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(Faq.unscoped.order(:order).pluck(:id, :order)).to eq([[faq2.id, 0], [faq1.id, 1]])
     end
 
     it "404s for an unknown id on edit" do
