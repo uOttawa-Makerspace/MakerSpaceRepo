@@ -183,10 +183,9 @@ RSpec.describe "Journey: space booking", type: :system do
     expect(SubSpaceBooking.where(name: "Sneaky")).to be_empty
   end
 
-  # Round 3: a partly booked series answers 422 with booked/failed/summary.
-  # The page shows the calendar and the summary instead of a plain failure,
-  # so the user does not rebook the occurrences that exist.
-  it "a partly booked series closes the modal, refreshes the calendar and toasts the summary" do
+  # A refused series answers 422 with failed/summary. The page toasts the
+  # summary and keeps the form open; nothing of the series is booked.
+  it "a refused series toasts the summary, keeps the form open and books nothing" do
     second = day + 7
     blocker = create(:sub_space_booking, sub_space: subspace, user: admin, name: "Maintenance",
                                          description: "closed", blocking: true,
@@ -199,13 +198,13 @@ RSpec.describe "Journey: space booking", type: :system do
       open_booking_modal(day)
       fill_booking_modal(name: "Series", description: "weekly", recurring_until: day + 14)
       click_button "bookSave"
-      expect(page).to have_no_css("#bookModal.show", visible: :all)
       expect(page).to have_css("#booking_toast.show")
-      expect(page).to have_css("#toast_title", text: "Booking partly done")
+      expect(page).to have_css("#toast_title", text: "Booking failed")
       expect(page).to have_css("#toast_text",
-                               text: "Booked 2 of 3 occurrences. Not booked: #{second.iso8601}.")
-      expect(page).to have_css(".fc-event", text: "Series - weekly")
+                               text: "The series was not created, so nothing was booked. " \
+                                     "Not booked: #{second.iso8601} (This time slot is already booked.).")
+      expect(page).to have_css("#bookModal.show")
     end
-    expect(SubSpaceBooking.where(name: "Series").count).to eq(2)
+    expect(SubSpaceBooking.where(name: "Series")).to be_empty
   end
 end

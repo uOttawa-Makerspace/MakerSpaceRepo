@@ -256,17 +256,13 @@ export default class extends AccessorController {
     if (answer === null) window.location.reload();
   }
 
-  // The answer's list of coded errors. A partly booked recurring series
-  // (errors with booked > 0) has some occurrences now, so show the calendar and
-  // say what happened rather than reporting a plain failure (the user would
-  // rebook and create duplicates).
+  // The answer's list of coded errors. A refused recurring series (failed
+  // dates) booked nothing: the summary names every refused date and why, and
+  // the form stays open so the dates can be changed.
   showErrorList(answer, button) {
-    if (answer.booked > 0) {
-      this.bookingCalendarOutlet.refetch();
-      this.closeWithToast("partlyDoneTitle", answer.summary);
-      return;
-    }
     button?.removeAttribute("disabled");
+    if (answer.failed?.length)
+      return this.toast.show("failedTitle", answer.summary);
     for (const error of answer.errors) this.showCodedError(error);
   }
 

@@ -356,65 +356,43 @@ class SubSpaceBookingController < SessionsController
   end
 
   # Books every occurrence that does not start in the past, all in one
-  # RecurringBooking group, and renders once at the end. If the first
-  # occurrence that is not in the past cannot be booked, the series is refused
-  # and nothing is saved.
-  # A later failed occurrence does not stop the rest (a partial series is
-  # kept and reported). The mail goes out for the first occurrence actually
-  # booked.
+  # RecurringBooking group, or none of them: when any occurrence is refused
+  # nothing is saved and the answer names every refused date and why. The mail
+  # goes out for the first occurrence once the whole series is saved.
   def book_series(attrs, occurrences, now)
-    recurring_booking = RecurringBooking.new
-    booked = 0
-    last_booked = nil
-    failures = [] # [date, failure]
-    occurrences.each do |start_time, end_time|
-      booking = new_occurrence(attrs.merge(start_time: start_time, end_time: end_time), now)
-      next if SubSpaceBooking.start_in_past?(booking.start_time, now)
+    bookings = future_occurrences(attrs, occurrences, now)
+    return render_booking_failure(past_series_refusal) if bookings.empty?
 
-      failure = book_occurrence(booking, recurring_booking: recurring_booking, send_email: booked.zero?)
-      if failure
-        return render_first_occurrence_refused(booking, failure) if booked.zero?
+    refused = RecurringBooking.book_all(bookings, by: current_user) { |booking| occurrence_refusal(booking) }
+    return render_series_refused(refused) if refused.any?
 
-        failures << [booking.start_time.to_date.iso8601, failure]
-      else
-        booked += 1
-        last_booked = booking
-      end
-    end
-
-    render_series_result(failures, booked, last_booked)
+    send_booking_created_mail(bookings.first)
+    render_booking_success(bookings.first.sub_space)
   end
 
-  def render_series_result(failures, booked, last_booked)
-    if failures.any?
-      render_series_failure(failures, booked)
-    elsif booked.zero? # every occurrence was in the past
-      message = SubSpaceBooking.past_start_message
-      render_booking_failure(SubSpaceBooking::Refusal.new(errors: [message], alert: message))
-    else
-      render_booking_success(last_booked.sub_space)
-    end
+  # The bookings of the occurrences that do not start in the past.
+  def future_occurrences(attrs, occurrences, now)
+    occurrences
+      .map { |start_time, end_time| new_occurrence(attrs.merge(start_time: start_time, end_time: end_time), now) }
+      .reject { |booking| SubSpaceBooking.start_in_past?(booking.start_time, now) }
   end
 
-  # Checks one occurrence against the room's blocks and limits, then saves it
+  def past_series_refusal
+    message = SubSpaceBooking.past_start_message
+    SubSpaceBooking::Refusal.new(errors: [message], alert: message)
+  end
+
+  # Checks one booking against the room's blocks and limits, then saves it
   # with its status in one transaction, so a failure leaves no half-made row.
-  # The record's own checks already passed in create: a series occurrence
-  # differs from the first only by its date, and past ones are skipped; save!
-  # still runs them. Renders nothing:
-  # returns nil when booked, or a SubSpaceBooking::Refusal for
-  # the caller to render.
-  def book_occurrence(booking, recurring_booking: nil, send_email: true)
-    failure = occurrence_refusal(booking)
+  # The record's own checks already passed in create; save! still runs them.
+  # Renders nothing: returns nil when booked, or a SubSpaceBooking::Refusal
+  # for the caller to render.
+  def book_occurrence(booking)
+    failure = occurrence_refusal(booking) || booking.save_booked_by(current_user)
     return failure if failure
 
-    booking.apply_initial_state(by: current_user)
-    booking.recurring_booking = recurring_booking # Attach the RecurringBooking handle, is saved with the booking itself
-    booking.save!
-
-    send_booking_created_mail(booking) if send_email
+    send_booking_created_mail(booking)
     nil
-  rescue ActiveRecord::RecordInvalid => e
-    SubSpaceBooking::Refusal.invalid(e.record)
   end
 
   # A new booking may not overlap a block unless it is a block itself, and only
@@ -475,35 +453,24 @@ class SubSpaceBookingController < SessionsController
     end
   end
 
-  # The first occurrence failed, so no occurrence was booked: 422 with the
-  # failure's errors, as for a single booking, and a message that says the
-  # series was not created.
-  def render_first_occurrence_refused(booking, failure)
-    summary = I18n.t("sub_space_booking.series.first_failed",
-                     date: booking.start_time.to_date.iso8601, reason: failure.alert)
+  # A refused occurrence means no occurrence was booked: 422 with the first
+  # refusal's errors, as for a single booking, the refused dates, and a
+  # message that says the series was not created and why each date was refused.
+  def render_series_refused(refused)
+    dates = refused.map { |item| item.booking.start_time.to_date.iso8601 }
+    summary = series_refused_summary(dates, refused.map { |item| item.refusal.alert })
     respond_to do |format|
       format.json do
-        render json: { errors: failure.errors, summary: summary }, status: :unprocessable_content
+        render json: { errors: refused.first.refusal.errors, failed: dates, summary: summary },
+               status: :unprocessable_content
       end
       format.html { redirect_to booking_calendar_path, alert: summary }
     end
   end
 
-  # A partial series is kept, so the answer says what happened: 422 (not
-  # every occurrence was booked) with the first failure's errors, as before,
-  # plus how many were booked and the dates that were not. No success notice.
-  def render_series_failure(failures, booked)
-    failed_dates = failures.map(&:first)
-    summary = I18n.t("sub_space_booking.series.partial",
-                     booked: booked, total: booked + failures.size, failed: failed_dates.join(", "))
-    respond_to do |format|
-      format.json do
-        render json: { errors: failures.first.last.errors, booked: booked, failed: failed_dates,
-                       summary: summary },
-               status: :unprocessable_content
-      end
-      format.html { redirect_to booking_calendar_path, alert: summary }
-    end
+  def series_refused_summary(dates, reasons)
+    failed = dates.zip(reasons).map { |date, reason| "#{date} (#{reason})" }
+    I18n.t("sub_space_booking.series.refused", failed: failed.join(", "))
   end
 
   # JSON: an empty 204, as before (the page reloads to show the notice). HTML:

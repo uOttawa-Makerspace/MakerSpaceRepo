@@ -114,16 +114,6 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       expect(SubSpaceBooking.where(name: "N")).to be_empty
     end
 
-    it "gives the page's booking messages in the page's language" do
-      log_in!(create(:user, :regular_user, booking_approval: true))
-
-      titles = %w[en fr].map do |locale|
-        get sub_space_booking_index_path(locale: locale)
-        Capybara.string(response.body).find("#booking_toast", visible: :all)["data-partly-done-title"]
-      end
-      expect(titles).to eq(["Booking partly done", "Réservation en partie faite"])
-    end
-
     it "lets an unapproved user still hit the bookings feed + request access" do
       user = create(:user, :regular_user, booking_approval: false)
       log_in!(user)
@@ -560,8 +550,8 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       expect(SubSpaceBooking.where(name: "OneOnly").count).to eq(1)
     end
 
-    # a partial series is kept; the 422 now also says what was booked.
-    it "broken mid-series conflicts leave 422 + partial series, with booked and failed" do
+    # a refused occurrence refuses the series; the 422 says which dates and why.
+    it "a mid-series conflict answers 422 with the failed date and saves nothing" do
       set_booking_status!(
         create(:sub_space_booking, sub_space: subspace, user: user,
                start_time: Time.zone.parse("2027-02-17 10:30"),
@@ -578,18 +568,17 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
            } }
       expect(response.status).to eq(422)
       expect(response.parsed_body)
-        .to eq("errors" => ["TimeSlot This time slot is already booked."], "booked" => 2, "failed" => ["2027-02-17"],
-               "summary" => "Booked 2 of 3 occurrences. Not booked: 2027-02-17.")
-      walls = SubSpaceBooking.where(name: "Weekly").order(:start_time)
-                             .map { |b| raw_utc_wall(b)[0..9] }
-      expect(walls).to eq(["2027-02-03", "2027-02-10"])
+        .to eq("errors" => ["TimeSlot This time slot is already booked."], "failed" => ["2027-02-17"],
+               "summary" => "The series was not created, so nothing was booked. Not booked: " \
+                       "2027-02-17 (This time slot is already booked.).")
+      expect(SubSpaceBooking.where(name: "Weekly")).to be_empty
     end
 
     # the series renders once, so two
     # conflicts answer 422 with the first failure instead of a 500
     # DoubleRenderError.
-    # the series is still not all-or-nothing: the first booking stays.
-    it "two mid-series conflicts answer one 422, leaving the first booking" do
+    # nothing of the series is saved.
+    it "two mid-series conflicts answer one 422 naming both dates, saving nothing" do
       set_booking_status!(
         create(:sub_space_booking, sub_space: subspace, user: user,
                start_time: Time.zone.parse("2027-02-10 10:30"),
@@ -613,10 +602,12 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
            } }
       expect(response.status).to eq(422)
       expect(response.parsed_body)
-        .to eq("errors" => ["TimeSlot This time slot is already booked."], "booked" => 1,
+        .to eq("errors" => ["TimeSlot This time slot is already booked."],
              "failed" => %w[2027-02-10 2027-02-17],
-             "summary" => "Booked 1 of 3 occurrences. Not booked: 2027-02-10, 2027-02-17.")
-      expect(SubSpaceBooking.where(name: "Weekly").count).to eq(1)
+             "summary" => "The series was not created, so nothing was booked. Not booked: " \
+                          "2027-02-10 (This time slot is already booked.), " \
+                          "2027-02-17 (This time slot is already booked.).")
+      expect(SubSpaceBooking.where(name: "Weekly")).to be_empty
     end
   end
 

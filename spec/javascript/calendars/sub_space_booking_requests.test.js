@@ -252,22 +252,22 @@ describe("the answer to a save", () => {
     expect(cal.refetched).toBe(0);
   });
 
-  it("treats a partly booked series the same whatever the status", async () => {
+  it("shows the summary of a refused series whatever the status and keeps the form", async () => {
     const cal = await book(
-      json(200, { errors: ["TimeSlot taken"], booked: 1, summary: "1 of 3" }),
+      json(200, {
+        errors: ["TimeSlot taken"],
+        failed: ["2026-11-09"],
+        summary: "Nothing booked",
+      }),
     );
-    expect($("toast_text").innerText).toBe("1 of 3");
-    expect(cal.refetched).toBe(1);
-    expect(modalOpen()).toBe(false);
-    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
-    // closing the modal enables its buttons again
+    expect($("toast_text").innerText).toBe("Nothing booked");
+    expect(cal.refetched).toBe(0);
+    expect(modalOpen()).toBe(true);
     expect($("bookSave").hasAttribute("disabled")).toBe(false);
   });
 
   it("shows field errors for a refusal that booked nothing", async () => {
-    const cal = await book(
-      json(422, { errors: ["Name can't be blank"], booked: 0 }),
-    );
+    const cal = await book(json(422, { errors: ["Name can't be blank"] }));
     expect(feedback()).toEqual([["book-name", "can't be blank"]]);
     expect(modalOpen()).toBe(true);
     expect(cal.refetched).toBe(0);

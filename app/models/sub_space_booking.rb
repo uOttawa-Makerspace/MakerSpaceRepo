@@ -106,6 +106,18 @@ class SubSpaceBooking < ApplicationRecord
     self.status = booking_status&.status
   end
 
+  # Saves a booking the user is making: gives it its first state (apply_initial_state), puts it in the series
+  # when one is given, and saves it with its status. Returns nil when saved, or the Refusal of the record's own
+  # checks (nothing is saved then). Mail is the caller's, after the save is committed.
+  def save_booked_by(user, recurring_booking: nil)
+    apply_initial_state(by: user)
+    self.recurring_booking = recurring_booking # saved with the booking itself
+    save!
+    nil
+  rescue ActiveRecord::RecordInvalid => e
+    Refusal.invalid(e.record)
+  end
+
   # Saves a new booking with its first status (a booking_statuses row).
   def save_with_status!(booking_status)
     self.booking_status = booking_status
