@@ -1,4 +1,5 @@
 import { reportFailure, requestJson } from "./request_error";
+import { remoteUserSearch } from "./remote_user_search";
 
 // The picker settings shared by several selects or needing code, by the name a
 // select gives in data-tom-select-preset-value (see the tom-select controller).
@@ -11,21 +12,22 @@ import { reportFailure, requestJson } from "./request_error";
 // list with no options, so the picker never keeps waiting. With `clearFirst`,
 // the results of the last search are dropped before the new ones are shown.
 function remoteSearch(path, mapper, minLength, { clearFirst = false } = {}) {
-  return {
-    load(query, callback) {
-      const url = `${path}?${new URLSearchParams({ search: query })}`;
-      requestJson(url, undefined, { requireBody: true })
-        .then((data) => {
-          if (clearFirst) this.clearOptions();
-          callback(data.users.map(mapper));
-        })
-        .catch((error) => {
-          reportFailure(error);
-          callback();
-        });
+  return remoteUserSearch({
+    minLength,
+    request: (query) =>
+      requestJson(
+        `${path}?${new URLSearchParams({ search: query })}`,
+        undefined,
+        {
+          requireBody: true,
+        },
+      ),
+    offer(data, query, picker) {
+      if (clearFirst) picker.clearOptions();
+      return data.users.map(mapper);
     },
-    shouldLoad: (query) => query.length >= minLength,
-  };
+    onError: reportFailure,
+  });
 }
 
 // A link to the user's profile that opens in a new tab without opening the
