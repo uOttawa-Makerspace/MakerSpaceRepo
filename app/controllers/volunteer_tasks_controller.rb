@@ -60,34 +60,13 @@ class VolunteerTasksController < SessionsController
 
   def show
     @volunteer_task = VolunteerTask.find(params[:id])
-    @new_volunteer_join = VolunteerTaskJoin.new
-    @new_required_training = RequireTraining.new
     @required_trainings = @volunteer_task.require_trainings
-    trainings_already_added = @volunteer_task.require_trainings.pluck(:training_id)
-    @trainings = Training.where.not(id: trainings_already_added).pluck(:name, :id)
-    @trainings_already_added = Training.where(id: trainings_already_added).pluck(:name, :id)
     @volunteer_task_request = @volunteer_task
                                 .volunteer_task_requests
                                 .where(user_id: current_user.id)
                                 .not_processed
                                 .try(:last)
-
     @photos = @volunteer_task.photos.joins(:image_attachment).includes(image_attachment: :blob).first(5)
-
-    if current_user.staff?
-      @volunteers = User.joins(:programs)
-                        .where(programs: { program_type: Program::VOLUNTEER })
-                        .where.not(id: joined_user_ids(@volunteer_task))
-                        .pluck(:name, :id)
-      @staff = User.staff
-                   .where.not(id: joined_user_ids(@volunteer_task))
-                   .pluck(:name, :id)
-      @volunteers_in_task = User.joins(:programs)
-                                .where(programs: { program_type: Program::VOLUNTEER }, id: joined_user_ids(@volunteer_task))
-                                .pluck(:name, :id)
-      @staff_in_task = User.staff.where(id: joined_user_ids(@volunteer_task))
-                           .pluck(:name, :id)
-    end
   end
 
   def my_tasks
