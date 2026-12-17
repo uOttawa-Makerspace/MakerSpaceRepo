@@ -545,6 +545,7 @@ RSpec.describe "Users profile (HTTP contract)",
       expect(response).to redirect_to(settings_profile_path)
       expect(user.reload.email).to eq(original)
       expect(user.name).to eq("Still Works")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -688,6 +689,7 @@ RSpec.describe "Users profile (HTTP contract)",
       perform_enqueued_jobs { change! }
       expect(response).to have_http_status(:ok)
       expect(flash[:alert]).to start_with("Your new password could not be saved because of a problem on our side. Nothing was changed.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       user.reload
       expect(user.authenticate_password(password)).to be(true)
@@ -773,6 +775,7 @@ RSpec.describe "Users profile (HTTP contract)",
       user.reload
       expect(user.authenticate_password(password)).to be(true)
       expect(user.pword).to eq(password)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -782,6 +785,7 @@ RSpec.describe "Users profile (HTTP contract)",
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Incorrect current password.")
       expect(user.reload.authenticate_password(password)).to be(true)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -806,6 +810,7 @@ RSpec.describe "Users profile (HTTP contract)",
       expect(flash[:alert]).to eq("Please enter your current password.")
       expect(user.reload.authenticate_password(password)).to be(true)
       expect(user.token_version).to eq(0)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -831,6 +836,7 @@ RSpec.describe "Users profile (HTTP contract)",
       expect(flash[:alert]).to be_nil
       expect(response.body).to include(CGI.escapeHTML(checked.errors[:password].first))
       expect(user.reload.token_version).to eq(0)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 

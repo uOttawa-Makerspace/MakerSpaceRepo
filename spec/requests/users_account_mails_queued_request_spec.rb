@@ -8,41 +8,21 @@ require "rails_helper"
 RSpec.describe "Account change mails are queued after the write",
   type: :request,
   mutant_expression: "UsersController*" do
+  include FailingMailServer
+
   let(:password) { "asa32A353#" }
   let(:new_pw) { "Brand-new-pw-7731!" }
   let(:expired_alert) { "This link has expired or has already been used. Please request a new one." }
 
-  # A delivery method that always fails, standing for an unreachable mail server. The mailer class method
-  # is not stubbed: the controller only builds the mail, and the failure belongs to the sending.
-  let(:failing_delivery) do
-    Class.new do
-      def initialize(settings)
-        @settings = settings
-      end
-
-      def deliver!(_mail)
-        raise Net::SMTPFatalError, "550 mail refused"
-      end
-    end
-  end
   let(:deliveries) { ActionMailer::Base.deliveries }
 
   before do
     block_external_http!
-    ActionMailer::Base.add_delivery_method :always_failing, failing_delivery
   end
 
   def login!(user)
     post login_authentication_path, params: { username_email: user.username, password: password }
     user
-  end
-
-  def with_failing_mail_server
-    previous = MsrMailer.delivery_method
-    MsrMailer.delivery_method = :always_failing
-    yield
-  ensure
-    MsrMailer.delivery_method = previous
   end
 
   def queued_mail_jobs

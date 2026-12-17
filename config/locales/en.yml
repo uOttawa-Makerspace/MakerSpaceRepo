@@ -493,7 +493,6 @@ en:
       job_order_updated: "Your job order has been updated!"
       approval_magic_link_expired: "The following Job Order Approval link is invalid or has expired. Please Sign In to look at the Job Order Page."
       updated_job_status_to_x: "You have updated the Job Order Status to: %{status}!"
-      quote_saved_email_failed: "Quote saved, but the email could not be sent. Use Resend quote email. Reference: %{reference}."
       reminder_recorded_email_failed: "Reminder recorded, but the email could not be sent. Use Reminder again. Reference: %{reference}."
       decline_recorded_email_failed: "Quote declined, but the email could not be sent. Reference: %{reference}."
       decision_saved_email_failed: "Your decision was saved, but an email about it could not be sent. Reference: %{reference}."

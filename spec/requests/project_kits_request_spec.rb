@@ -8,16 +8,18 @@ require "rails_helper"
 # any signed-in user. (The older controller spec covers the happy paths.)
 RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression: "ProjectKitsController*" do
   include ContentSpecHelpers
+  include FailingMailServer
 
   let(:recipient) { create(:user, :volunteer_with_dev_program) }
   let!(:project) { create(:proficient_project, :with_kit, title: "Kit project") }
+  let(:kit_params) { { project_kit: { user_id: recipient.id, proficient_project_id: project.id } } }
   let!(:kit) { create(:project_kit, user: recipient, proficient_project: project) }
 
   describe "guests" do
     it "are redirected to login everywhere and nothing changes" do
       get project_kits_path
       expect(response).to redirect_to(login_path(back_to: "/project_kits"))
-      expect { post project_kits_path, params: { project_kit: { user_id: recipient.id, proficient_project_id: project.id } } }
+      expect { post project_kits_path, params: kit_params }
         .not_to change(ProjectKit, :count)
       expect { delete project_kit_path(kit) }.not_to change(ProjectKit, :count)
       patch project_kit_mark_delivered_path(kit)
@@ -49,7 +51,7 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
       get new_project_kit_path
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq("You don't have access to that page.")
-      expect { post project_kits_path, params: { project_kit: { user_id: recipient.id, proficient_project_id: project.id } } }
+      expect { post project_kits_path, params: kit_params }
         .not_to change(ProjectKit, :count)
       expect { delete project_kit_path(kit) }.not_to change(ProjectKit, :count)
       patch project_kit_mark_delivered_path(kit)
@@ -72,6 +74,7 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
       expect(kit.reload.delivered).to be_falsey
       get populate_kit_users_project_kits_path, params: { search: recipient.name }
       expect(response).to redirect_to(root_path)
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -102,7 +105,9 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
       it "creates a kit and emails the recipient" do
         ActionMailer::Base.deliveries.clear
         expect do
-          post project_kits_path, params: { project_kit: { user_id: recipient.id, proficient_project_id: project.id } }
+          perform_enqueued_jobs do
+            post project_kits_path, params: kit_params
+          end
         end.to change(ProjectKit, :count).by(1)
         expect(response).to redirect_to(project_kits_path)
         expect(flash[:notice]).to eq("The kit for #{recipient.name} has been created !")
@@ -111,19 +116,35 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
         expect(mail.subject).to eq("Your proficient project kit order")
       end
 
+      it "shows the success page for a saved kit when the mail server refuses the mail" do
+        ActionMailer::Base.deliveries.clear
+        expect do
+          with_failing_mail_server do
+            post project_kits_path, params: kit_params
+          end
+        end.to change(ProjectKit, :count).by(1)
+        expect(response).to redirect_to(project_kits_path)
+        expect(flash[:notice]).to eq("The kit for #{recipient.name} has been created !")
+        perform_enqueued_jobs
+        expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[recipient.email]])
+      end
+
       it "alerts and sends no mail when the kit is invalid" do
         ActionMailer::Base.deliveries.clear
         expect do
-          post project_kits_path, params: { project_kit: { user_id: recipient.id, proficient_project_id: "" } }
+          perform_enqueued_jobs do
+            post project_kits_path, params: { project_kit: { user_id: recipient.id, proficient_project_id: "" } }
+          end
         end.not_to change(ProjectKit, :count)
         expect(flash[:alert]).to eq("The kit was not created. Proficient project This field is required.")
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
 
       it "creates a second kit for the same user and project (no uniqueness) and for a project without has_project_kit" do
         plain = create(:proficient_project, title: "Plain")
         expect do
-          2.times { post project_kits_path, params: { project_kit: { user_id: recipient.id, proficient_project_id: project.id } } }
+          2.times { post project_kits_path, params: kit_params }
           post project_kits_path, params: { project_kit: { user_id: recipient.id, proficient_project_id: plain.id } }
         end.to change(ProjectKit, :count).by(3)
       end
@@ -135,6 +156,7 @@ RSpec.describe "Project kits (HTTP contract)", type: :request, mutant_expression
         end.not_to change(ProjectKit, :count)
         expect(response).to redirect_to(project_kits_path)
         expect(flash[:alert]).to eq("The kit was not created. Proficient project This field is required.")
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
 

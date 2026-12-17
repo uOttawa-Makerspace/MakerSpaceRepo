@@ -44,7 +44,7 @@ RSpec.describe "Job task custom service", type: :request,
       hash["task_#{task.id}_service_qty"] = "2"
       hash["task_#{task.id}_service_price"] = "3"
     end
-    patch_quote order, prices.merge(approved: "true")
+    perform_enqueued_jobs { patch_quote order, prices.merge(approved: "true") }
   end
 
   def quote_mail_text

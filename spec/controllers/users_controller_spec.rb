@@ -365,6 +365,7 @@ RSpec.describe UsersController, type: :controller do
                   password_confirmation: "Password2"
                 }
               }
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries.count).to eq(0)
         expect(response).to have_http_status(:success)
         expect(flash[:alert]).to eq("Incorrect current password.")
@@ -382,6 +383,7 @@ RSpec.describe UsersController, type: :controller do
                 }
               }
         @newpass = User.find(User.last.id).password
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries.count).to eq(0)
         expect(@newpass).to eq(@oldpass)
         expect(response).to have_http_status(:success)

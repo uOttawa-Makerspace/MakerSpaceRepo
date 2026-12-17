@@ -300,15 +300,17 @@ RSpec.describe ProficientProjectsController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
         create(:order, :completed, :with_item, user_id: user.id)
         proficient_project = ProficientProject.last
-        put :complete_project,
-            format: "js",
-            params: {
-              id: proficient_project.id,
-              order_item: {
-                user_comments: "",
-                files: []
+        perform_enqueued_jobs do
+          put :complete_project,
+              format: "js",
+              params: {
+                id: proficient_project.id,
+                order_item: {
+                  user_comments: "",
+                  files: []
+                }
               }
-            }
+        end
         expect(response).to redirect_to proficient_project
         expect(proficient_project.order_items.last.status).to eq(
           "Waiting for approval"
@@ -329,15 +331,17 @@ RSpec.describe ProficientProjectsController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
         create(:order, :completed, :with_item, user_id: @user.id)
         @proficient_project = ProficientProject.last
-        put :complete_project,
-            format: "js",
-            params: {
-              id: @proficient_project.id,
-              order_item: {
-                user_comments: "",
-                files: []
+        perform_enqueued_jobs do
+          put :complete_project,
+              format: "js",
+              params: {
+                id: @proficient_project.id,
+                order_item: {
+                  user_comments: "",
+                  files: []
+                }
               }
-            }
+        end
       end
 
       it "should allow a staff member to approve the project" do
@@ -423,15 +427,17 @@ level: @proficient_project.level)
         session[:expires_at] = Time.zone.now + 10_000
         create(:order, :completed, :with_item, user_id: @user.id)
         @proficient_project = ProficientProject.last
-        put :complete_project,
-            format: "js",
-            params: {
-              id: @proficient_project.id,
-              order_item: {
-                user_comments: "",
-                files: []
+        perform_enqueued_jobs do
+          put :complete_project,
+              format: "js",
+              params: {
+                id: @proficient_project.id,
+                order_item: {
+                  user_comments: "",
+                  files: []
+                }
               }
-            }
+        end
       end
 
       it "should set the oi as Revoked" do

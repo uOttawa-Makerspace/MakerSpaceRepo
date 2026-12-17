@@ -53,7 +53,7 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
 
     it "lets the admin role quote an order (the recorded status user is the admin)" do
       session_login!(admin)
-      patch_quote order, quote_params(task)
+      perform_enqueued_jobs { patch_quote order, quote_params(task) }
       expect(response).to redirect_to(job_order_path(order))
       expect(status_names(order)).to end_with("Waiting for User Approval")
       expect(order.job_order_statuses.last.user).to eq(admin)
@@ -67,6 +67,7 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
       expect(flash[:alert]).to eq(I18n.t("errors.job_orders.quote_choice_missing"))
       expect(status_names(order)).to eq(["Waiting for Staff Approval"])
       expect(task.reload.job_task_quote).to be_nil
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -101,7 +102,7 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
 
     it "puts the staff note for the customer in the quote email, escaped, and leaves the staff comments out" do
       session_login!(staff)
-      patch_quote order, quote_params(task, user_comments: "Supports <b>needed</b>")
+      perform_enqueued_jobs { patch_quote order, quote_params(task, user_comments: "Supports <b>needed</b>") }
 
       quote_mail = deliveries.find { |mail| mail.subject.start_with?("Votre commande") }
       body = quote_mail.body.decoded
@@ -112,7 +113,7 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
 
     it "leaves the note block out of the quote email when staff wrote none" do
       session_login!(staff)
-      patch_quote order, quote_params(task, user_comments: "")
+      perform_enqueued_jobs { patch_quote order, quote_params(task, user_comments: "") }
 
       quote_mail = deliveries.find { |mail| mail.subject.start_with?("Votre commande") }
       expect(quote_mail.body.decoded).not_to include("Note from the staff:")
@@ -151,6 +152,7 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
       end
       expect(status_names(order).count).to eq(1)
       expect(order.chat_messages).to be_empty
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -158,10 +160,12 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
       session_login!(staff)
       row_id = order.job_order_statuses.reorder(id: :desc).first.id
       patch_quote order, quote_params(task), status_row_id: row_id
+      clear_enqueued_jobs
       deliveries.clear
       patch_quote order, quote_params(task), status_row_id: row_id
 
       expect(status_names(order).count("Waiting for User Approval")).to eq(1)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(flash[:alert]).to be_present
 
@@ -187,11 +191,13 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
     it "declines an already declined order only once: no second status row, comment or email" do
       session_login!(staff)
       patch_quote order, { approved: "false", user_comments: "Sorry, we cannot make this" }
+      clear_enqueued_jobs
       deliveries.clear
       patch_quote order, { approved: "false", user_comments: "Sorry again" }
 
       expect(status_names(order).count("Declined")).to eq(1)
       expect(order.chat_messages.pluck(:message)).to eq(["Sorry, we cannot make this"])
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(response).to redirect_to(job_order_path(order))
       expect(flash[:alert]).to be_present
@@ -222,6 +228,7 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
 
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_refused_paid"))
       expect(status_names(paid)).to eq(["Paid (Waiting for Pick-Up)"])
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -236,7 +243,7 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
     # which opens the approval page and approves with the owner's login.
     it "emails a magic link that opens the approval page and approves the quote" do
       session_login!(staff)
-      patch_quote order, quote_params(task)
+      perform_enqueued_jobs { patch_quote order, quote_params(task) }
       body = deliveries.last.body.decoded
       token = CGI.unescape(body[/user_magic_approval\?token=([^"&\s]+)/, 1].to_s)
       expect(token).to be_present
@@ -416,6 +423,7 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
 
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.wrong_state"))
       expect(status_names(draft)).to eq(["Draft"])
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
 
       token = magic_link_token_for(draft)

@@ -54,6 +54,7 @@ RSpec.describe "Quoting a paid job order", type: :request, mutant_expression: "J
         expect(status_names(order)).to eq(before)
         expect(order.reload.total_price).to eq(BigDecimal("29.99"))
         expect(shopify.calls).to be_empty
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end

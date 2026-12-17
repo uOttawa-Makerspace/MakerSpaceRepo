@@ -147,11 +147,8 @@ class ProficientProjectsController < DevelopmentProgramsController
     elsif (submission = order_items.in_progress.first).update(
           submission_params.merge(status: "Waiting for approval")
         )
-      MsrMailer.send_admin_pp_evaluation(@proficient_project).deliver_now
-      MsrMailer.send_user_pp_evaluation(
-        @proficient_project,
-        current_user
-      ).deliver_now
+      MsrMailer.send_admin_pp_evaluation(@proficient_project).deliver_later
+      MsrMailer.send_user_pp_evaluation(@proficient_project, current_user).deliver_later
       flash[
         :notice
       ] = "Congratulations on submitting this proficient project! The proficient project will now be reviewed by an admin in around 5 business days."
