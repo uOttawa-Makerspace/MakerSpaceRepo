@@ -44,16 +44,21 @@ class Event < ApplicationRecord
     will_save_change_to_recurrence_rule? || will_save_change_to_draft?(from: true, to: false)
   end
 
-  # Publishes the space's drafts that start in the range, as `by`, and yields each one once it is saved (the caller
-  # pushes it to Google). Returns the published events and the ones that could not be saved, with their errors.
+  # Publishes the space's drafts that start in the range, as `by`, all or none: when any draft cannot be
+  # saved nothing is published. Returns the published events (none after a refusal) and the ones that could not be
+  # saved, with their errors. The caller pushes each published event to Google (push_to_google_later) after the commit.
   def self.publish_drafts(space_id, range, by:)
     published = []
     failed = []
-    where(space_id: space_id, start_time: range, draft: true).find_each do |event|
-      next failed << event unless event.publish(by: by)
+    # requires_new makes this a savepoint, so the rollback holds even when the caller is already in a transaction.
+    transaction(requires_new: true) do
+      where(space_id: space_id, start_time: range, draft: true).find_each do |event|
+        (event.publish(by: by) ? published : failed) << event
+      end
+      next if failed.empty?
 
-      published << event
-      yield event
+      published.clear
+      raise ActiveRecord::Rollback
     end
     [published, failed]
   end

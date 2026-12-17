@@ -184,6 +184,7 @@ fr:
       events:
         copy_dates_invalid: "Les événements n'ont pas été copiés. Choisissez dans les sélecteurs de dates la période à copier et la date de destination."
         copy_failed: "Aucun événement n'a été copié."
+        publish_range_failed: "%{count} événement(s) n'ont pas pu être publiés, aucun brouillon n'a donc été publié : %{failures}"
     bookings:
       bulk_status_invalid: "Choisissez Approuver ou Refuser pour les réservations sélectionnées, puis soumettez à nouveau."
       recurring_invalid: "Une réservation récurrente nécessite une fréquence de répétition et une date de fin valide."

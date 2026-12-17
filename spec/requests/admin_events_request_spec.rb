@@ -155,9 +155,9 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
       patch publish_admin_events_path, params: {
         space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02"
       }
-      expect(flash[:notice]).to eq("1 event(s) published.")
-      expect(flash[:alert]).to include("Failed to publish 1 event(s)", "Legacy minutely", "repeating more often than daily")
-      expect(good.reload.draft).to be(false)
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to include("1 event(s) could not be published", "Legacy minutely", "repeating more often than daily")
+      expect(good.reload.draft).to be(true)
       expect(bad.reload.draft).to be(true)
     end
   end

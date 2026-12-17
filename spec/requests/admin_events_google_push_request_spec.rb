@@ -219,6 +219,10 @@ RSpec.describe "Admin::EventsController Google Calendar jobs",
   end
 
   describe "PATCH publish", mutant_expression: "Admin::EventsController#publish" do
+    def publish_range
+      patch publish_admin_events_path, params: { space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02" }
+    end
+
     it "queues one push when a draft is published" do
       draft = create(:event, :draft, space: space)
       patch publish_admin_events_path, params: { id: draft.id }
@@ -227,16 +231,25 @@ RSpec.describe "Admin::EventsController Google Calendar jobs",
       expect(GoogleCalendar::EventPushJob).to have_been_enqueued.with(draft.id)
     end
 
-    it "queues one push per draft published in the range, and none for a draft that fails", :late_login do
+    it "queues one push per draft published in the range", :late_login do
+      travel_to(Time.zone.local(2027, 4, 1, 18, 0)) do
+        log_in!
+        first = create(:event, :draft, space: space)
+        second = create(:event, :draft, space: space)
+        publish_range
+        expect(push_jobs.map { |job| job[:args].first }).to contain_exactly(first.id, second.id)
+      end
+    end
+
+    it "queues no push, and publishes nothing, when one draft in the range fails", :late_login do
       travel_to(Time.zone.local(2027, 4, 1, 18, 0)) do
         log_in!
         ok = create(:event, :draft, space: space)
         bad = create(:event, :draft, :training, space: space, training: nil)
         bad.update_columns(training_id: nil)
-        patch publish_admin_events_path, params: { space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02" }
-        expect(GoogleCalendar::EventPushJob).to have_been_enqueued.with(ok.id).exactly(:once)
-        expect(GoogleCalendar::EventPushJob).not_to have_been_enqueued.with(bad.id)
-        expect(push_jobs.size).to eq(1)
+        publish_range
+        expect(push_jobs).to be_empty
+        expect([ok, bad].map { |event| event.reload.draft }).to eq([true, true])
       end
     end
   end

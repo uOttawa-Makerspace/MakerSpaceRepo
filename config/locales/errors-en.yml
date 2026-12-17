@@ -184,6 +184,7 @@ en:
       events:
         copy_dates_invalid: "The events were not copied. Choose the dates to copy from and the date to copy to from the calendar pickers."
         copy_failed: "No events were copied."
+        publish_range_failed: "%{count} event(s) could not be published, so none of the drafts were published: %{failures}"
     bookings:
       bulk_status_invalid: "Choose Approve or Decline for the selected bookings, then submit again."
       recurring_invalid: "A repeating booking needs a repeat frequency and a valid end date."
