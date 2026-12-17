@@ -23,7 +23,7 @@ class MakesController < SessionsController
           "#{r.id}.#{r.title.downcase.gsub(/[^0-9a-z ]/i, '').gsub(/\s+/, '-')}"
       end
 
-    @make.save_as_make_of!(@repository, @user)
+    @make.save_as_make_of!(@repository)
     redirect_to repository_path(@user.username, @make.slug)
   rescue ActiveRecord::RecordInvalid => e
     flash.now[:alert] = validation_message(e.record, 'errors.makes.not_created')

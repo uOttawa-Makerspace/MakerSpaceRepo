@@ -406,6 +406,28 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "J
         end
       end
 
+      # The database refuses a stored file name that starts with an order id (a check constraint, undone with the test
+      # transaction), so renaming the files fails after the step's writes: none of them may be kept.
+      it "stores no file or option of the step when a file cannot be renamed" do
+        option = JobOption.create!(name: "Expedited Processing", fee: 7.5)
+        option.job_types << JobType.find_by!(name: "3D Print")
+        order = order_with_task!
+        task = order.job_tasks.first
+        task.update!(job_type: JobType.find_by!(name: "3D Print"))
+        ActiveRecord::Base.connection.execute(
+          "ALTER TABLE active_storage_blobs ADD CONSTRAINT refuse_prefixed_names_in_spec " \
+          "CHECK (filename !~ '^[0-9]+_') NOT VALID"
+        )
+
+        patch job_order_job_task_path(order, task),
+              params: { step: "3", job_task: { user_files: [FilesTestHelper.stl],
+                                               job_task_options_attributes: [{ job_option_id: option.id }] } }
+
+        expect(response).to have_http_status(:internal_server_error)
+        expect(task.reload.user_files).not_to be_attached
+        expect(task.job_task_options).to be_empty
+      end
+
       it "attaches an allowed user file (STL) and jumps to step 3" do
         order = order_with_task!
         task = order.job_tasks.first

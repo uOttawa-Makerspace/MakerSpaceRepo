@@ -10,9 +10,12 @@ class Upvote < ApplicationRecord
     find_by(comment_id: comment_id, user_id: user_id).present?
   end
 
-  # Records the vote and counts it on the comment in the same transaction. False when the user already voted on the
-  # comment: a repeated click, or two simultaneous requests of which the unique index lets only one through.
-  # Nothing is counted in that case.
+  # What a vote on a comment is worth to the comment's author.
+  REPUTATION = 2
+
+  # Records the vote, counts it on the comment and moves the author's reputation, in the same transaction. False
+  # when the user already voted on the comment: a repeated click, or two simultaneous requests of which the unique
+  # index lets only one through. Nothing is counted in that case.
   def self.cast(user, comment, downvote)
     transaction do
       user.upvotes.build(comment_id: comment.id, downvote: downvote).save && count_on(comment, weight(downvote))
@@ -44,11 +47,13 @@ class Upvote < ApplicationRecord
     downvote ? -1 : 1
   end
 
-  # Moves the comment's counter. If no row was touched the comment is gone: the error rolls back the vote that was
-  # just changed instead of leaving it uncounted.
+  # Moves the comment's counter and the author's reputation (none for a deleted author) with it. If no row was
+  # touched the comment is gone: the error rolls back the vote that was just changed instead of leaving it uncounted.
   def self.count_on(comment, amount)
     Comment.update_counters(comment.id, upvote: amount).positive? ||
       raise(ActiveRecord::RecordNotFound, "Comment #{comment.id} is gone; the vote was not changed")
+    comment.user&.increment!(:reputation, REPUTATION * amount)
+    true
   end
   private_class_method :count_on
 end

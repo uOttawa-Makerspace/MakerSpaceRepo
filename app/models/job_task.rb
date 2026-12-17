@@ -93,7 +93,8 @@ class JobTask < ApplicationRecord
   validate :job_service_belongs_to_task, if: :job_service_id_changed?
 
   # Prefixes the stored names of this task's files, and of its options' files, as set by the actions that attach
-  # them, once the save has committed. Preloaded options and files (FILE_ASSOCIATIONS) are used as loaded.
+  # them, inside the transaction of the save, so a failed rename keeps nothing. Preloaded options and files
+  # (FILE_ASSOCIATIONS) are used as loaded.
   def prefix_file_names
     ActiveRecord::Associations::Preloader.new(records: [self], associations: FILE_ASSOCIATIONS).call
     prefix_blob_names(%i[user_files_attachments staff_files_attachments], "#{job_order_id}_")

@@ -206,6 +206,14 @@ RSpec.describe "Comments (HTTP contract)",
       expect(author.reload.reputation).to eq(reputation)
     end
 
+    it "stores no vote and no count when the author's reputation cannot be written" do
+      content_login!(voter)
+      allow(User).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid)
+      expect { vote(comment) }.not_to change(Upvote, :count)
+      expect(response).to have_http_status(:internal_server_error)
+      expect(comment.reload.upvote).to eq(0)
+    end
+
     it "downvote: -1 counter, -2 reputation" do
       content_login!(voter)
       vote(comment, downvote: "t")
