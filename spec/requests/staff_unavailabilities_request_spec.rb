@@ -234,6 +234,17 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
           expect(once.start_time.utc.iso8601).to eq("2027-03-22T18:00:00Z")
         end
 
+        it "scope 'this' with times the replacement refuses leaves the series as it was and says why" do
+          expect do
+            patch staff_unavailability_path(series),
+                  params: payload(title: "Once", utc_start_time: "2027-03-22T19:00:00Z",
+                                  utc_end_time: "2027-03-22T18:00:00Z").merge(update_scope: "this")
+          end.not_to change(StaffUnavailability, :count)
+          expect(response).to redirect_to(staff_unavailabilities_path)
+          expect(flash[:alert]).to start_with("Failed to update unavailability:")
+          expect(series.reload.recurrence_rule).to eq(RULE)
+        end
+
         it "scope 'all' keeps the series date and moves the Toronto time of day" do
           # 18:30Z on 2027-03-22 is 14:30 daylight time; 14:30 on 2027-03-01 is 19:30Z
           patch staff_unavailability_path(series), params: payload(title: "Shifted", utc_start_time: "2027-03-22T18:30:00Z", utc_end_time: "2027-03-22T19:30:00Z", recurrence_rule: "DTSTART:20270322T183000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO").merge(update_scope: "all")
