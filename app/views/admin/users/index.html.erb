@@ -97,21 +97,6 @@
       </table>
     <% end %>
 
-    <!-- pagination code starts -->
-    <% page_number = params[:page].present? ? Integer(params[:page]) : 1 %>
-    <table class="pagination">
-      <tr>
-        <td>
-          <% if page_number > 1 %>
-            <%= link_to t('admin_area.previous_page'), page: page_number - 1, p: params[:p], sort: params[:sort], direction: params[:direction] %>
-          <% end %>
-        </td>
-        <td>
-          <% if page_number < @total_pages.to_i %>
-            <%= link_to t('admin_area.next_page'), page: page_number + 1, p: params[:p], sort: params[:sort], direction: params[:direction] %>
-          <% end %>
-        </td>
-      </tr>
-    </table>
+    <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.users')) %>
   </div>
 </section>

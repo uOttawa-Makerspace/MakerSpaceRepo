@@ -68,27 +68,7 @@
       <% end %>
     </table>
 
-  <!-- pagination code starts -->
-  <% if params[:page].nil? %>
-    <% page_number = 1 %>
-  <% else %>
-    <% page_number = Integer(params[:page]) %>
-  <% end %>
-  <table class="pagination">
-    <tr>
-      <td>
-        <% if page_number>1 %>
-          <%= link_to t('admin_area.previous_page'), page: page_number - 1, q: params[:q], filter: params[:filter], sort: params[:sort], direction: params[:direction] %>
-        <% end %>
-      </td>
-      <td>
-        <% if page_number<@pagy.pages %>
-          <%= link_to t('admin_area.next_page'), page: page_number + 1, q: params[:q], filter: params[:filter], sort: params[:sort], direction: params[:direction] %>
-        <% end %>
-      </td>
-    </tr>
-  </table>
-  <!-- pagination code ends -->
+    <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.users')) %>
   <% elsif @query.present? %>
     <%= t('admin_area.users.search.no_results') %>
   <% end %>

@@ -9,8 +9,6 @@ en:
       admin_date_seconds: "%B %d, %Y %H:%M:%S"
   admin_area:
     time_ago: "%{time} ago"
-    previous_page: "< Previous page"
-    next_page: "Next page >"
     home:
       title: "Settings"
       general_settings: "General Settings"
@@ -364,8 +362,6 @@ fr:
       admin_date_seconds: "%-d %B %Y à %H:%M:%S"
   admin_area:
     time_ago: "il y a %{time}"
-    previous_page: "< Page précédente"
-    next_page: "Page suivante >"
     home:
       title: "Paramètres"
       general_settings: "Paramètres généraux"
