@@ -173,7 +173,6 @@ class JobOrdersController < SessionsController
   def comments
     @job_order.update(job_order_params)
     if @job_order.save
-      @job_order.prefix_file_names
       flash[:notice] = t("job_orders.alerts.updated_successfully")
     else
       flash[:alert] = validation_message(@job_order, "errors.job_orders.comments_failed")
@@ -431,7 +430,7 @@ class JobOrdersController < SessionsController
   # Customer-facing params: no staff-only fields, no owner (the owner is set to
   # the current user in #create).
   def job_order_create_params
-    job_order_params.except(:staff_comments, :staff_files)
+    job_order_params.except(:staff_comments).merge(params.require(:job_order).permit(user_files: []))
   end
 
   # Staff params (comments action). The owner can never be reassigned.
@@ -444,9 +443,7 @@ class JobOrdersController < SessionsController
       :user_comments,
       :staff_comments,
       job_service_ids: [],
-      job_type_id: [],
-      user_files: [],
-      staff_files: []
+      job_type_id: []
     )
   end
 
