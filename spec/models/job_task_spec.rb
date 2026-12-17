@@ -51,7 +51,7 @@ RSpec.describe JobTask, type: :model do
     it { should have_many_attached(:staff_files) }
   end
 
-  describe "uploads" do
+  describe "uploads", mutant_expression: "PrefixedFileNames#prefix_blob_names" do
     include JobOrderSpecHelpers
 
     let(:order) { create(:job_order, user: create(:user, :regular_user)) }
@@ -90,6 +90,17 @@ RSpec.describe JobTask, type: :model do
       task.prefix_file_names
       task.prefix_file_names
       expect(option.reload.option_file.filename.to_s).to eq("JMTS_#{FilesTestHelper.png_name}")
+    end
+
+    it "leaves an option that has no file alone while it names the files of another" do
+      empty = task.job_task_options.create!(job_option: create(:job_option))
+      filled = task.job_task_options.create!(job_option: create(:job_option))
+      filled.option_file.attach(FilesTestHelper.png)
+
+      expect { task.prefix_file_names }.not_to raise_error
+
+      expect(empty.reload.option_file).not_to be_attached
+      expect(filled.reload.option_file.filename.to_s).to eq("JMTS_#{FilesTestHelper.png_name}")
     end
 
     it "rejects a user file of a disallowed content type" do

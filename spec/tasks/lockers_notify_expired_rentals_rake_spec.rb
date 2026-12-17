@@ -3,7 +3,8 @@
 require "rails_helper"
 require "rake"
 
-RSpec.describe "lockers:notify_expired_rentals" do
+RSpec.describe "lockers:notify_expired_rentals",
+  mutant_expression: ["LockerRental.notify_expired_rentals!", "LockerRental#send_expiry_notice!"] do
   before do
     Rails.application.load_tasks unless Rake::Task.task_defined?("lockers:notify_expired_rentals")
     Rake::Task["lockers:notify_expired_rentals"].reenable
