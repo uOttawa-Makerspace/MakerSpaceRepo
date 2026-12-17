@@ -274,17 +274,27 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
       expect(order.staff_comments).to eq("kept")
     end
 
-    it "prefixes the stored name of a staff file added with the comments with the order id" do
+    it "saves the comments and attaches none of the files posted with them" do
       session_login!(staff)
-      patch job_order_comments_path(order), params: { job_order: { staff_files: [FilesTestHelper.stl] } }
-      expect(order.reload.staff_files.map { |f| f.filename.to_s }).to eq(["#{order.id}_#{FilesTestHelper.stl_name}"])
+      patch job_order_comments_path(order),
+            params: { job_order: { staff_comments: "kept note", staff_files: [FilesTestHelper.stl],
+                                   user_files: [FilesTestHelper.stl] } }
+      expect(response).to redirect_to(job_order_path(order))
+      expect(flash[:notice]).to eq(I18n.t("job_orders.alerts.updated_successfully"))
+      order.reload
+      expect(order.staff_comments).to eq("kept note")
+      expect(order.staff_files.count).to eq(0)
+      expect(order.user_files.count).to eq(0)
     end
 
-    it "flashes the generic error when the update is invalid (disallowed staff upload)" do
+    it "leaves files already stored on the order as they were" do
+      order.staff_files.attach(FilesTestHelper.stl)
       session_login!(staff)
-      patch job_order_comments_path(order), params: { job_order: { staff_files: [FilesTestHelper.mp4] } }
-      expect(flash[:alert]).to start_with(I18n.t("errors.job_orders.comments_failed"))
-      expect(order.reload.staff_files.count).to eq(0)
+      expect do
+        patch job_order_comments_path(order),
+              params: { job_order: { staff_comments: "again", staff_files: [FilesTestHelper.stl] } }
+      end.not_to(change { order.reload.staff_files.blobs.map(&:id) })
+      expect(order.staff_comments).to eq("again")
     end
 
     it "redirects to root with the parameter-missing message when job_order is absent" do
