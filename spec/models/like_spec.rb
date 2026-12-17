@@ -73,6 +73,16 @@ RSpec.describe Like, type: :model do
       expect([Like.count, repo.reload.like]).to eq([0, 0])
     end
 
+    it "takes back only the like of the given repository and leaves the user's other likes" do
+      other = create(:repository)
+      Like.give(other, user)
+      Like.give(repo, user)
+
+      expect(Like.take_back(repo, user)).to be(true)
+      expect(Like.where(user_id: user.id).pluck(:repository_id)).to eq([other.id])
+      expect([repo.reload.like, other.reload.like]).to eq([0, 1])
+    end
+
     it "counts the like on a hidden repository too" do
       Like.give(repo, user)
       repo.hide!(by: user)
@@ -81,7 +91,7 @@ RSpec.describe Like, type: :model do
     end
   end
 
-  describe "the members' reputation" do
+  describe "the members' reputation", mutant_expression: ["Like.give", "Like.take_back", "Like.count_on"] do
     let(:user) { create(:user, :regular_user) }
     let(:repo) { create(:repository) }
 
@@ -102,7 +112,7 @@ RSpec.describe Like, type: :model do
     end
   end
 
-  describe "counting with the like" do
+  describe "counting with the like", mutant_expression: ["Like.give", "Like.take_back", "Like.count_on"] do
     it "does not keep the like when the counter cannot be written" do
       allow(Repository).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid)
       expect { Like.give(create(:repository), create(:user, :regular_user)) }.to raise_error(ActiveRecord::StatementInvalid)
@@ -111,7 +121,9 @@ RSpec.describe Like, type: :model do
 
     it "rolls back the like when no repository row was counted" do
       allow(Repository).to receive(:update_counters).and_return(0)
-      expect { Like.give(create(:repository), create(:user, :regular_user)) }.to raise_error(ActiveRecord::RecordNotFound)
+      repo = create(:repository)
+      expect { Like.give(repo, create(:user, :regular_user)) }
+        .to raise_error(ActiveRecord::RecordNotFound, "Repository #{repo.id} is gone; the like was not changed")
       expect(Like.count).to eq(0)
     end
 
@@ -121,7 +133,8 @@ RSpec.describe Like, type: :model do
       Like.give(repo, user)
       allow(Repository).to receive(:update_counters).and_return(0)
 
-      expect { Like.take_back(repo, user) }.to raise_error(ActiveRecord::RecordNotFound)
+      expect { Like.take_back(repo, user) }
+        .to raise_error(ActiveRecord::RecordNotFound, "Repository #{repo.id} is gone; the like was not changed")
       expect(Like.count).to eq(1)
     end
   end
