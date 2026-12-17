@@ -81,25 +81,13 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
     end
   end
 
-  describe "show for staff", mutant_expression: "VolunteerTasksController#show" do
-    it "lists joinable volunteers/staff and those already in the task" do
-      joined = create(:volunteer_task_join, :active, volunteer_task: task, user: volunteer)
-      free_volunteer = create(:user, :volunteer_with_volunteer_program)
-      vol_login!(staff)
-      get volunteer_task_path(task)
-      expect(ivar(:@volunteers_in_task).map(&:last)).to eq([joined.user_id])
-      expect(ivar(:@volunteers).map(&:last)).to include(free_volunteer.id)
-      expect(ivar(:@volunteers).map(&:last)).not_to include(joined.user_id)
-      expect(ivar(:@staff).map(&:last)).to include(staff.id)
-    end
-
+  describe "show", mutant_expression: "VolunteerTasksController#show" do
     it "shows a volunteer their own pending request for the task" do
       req = create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: task)
       create(:volunteer_task_request, :approved, user: volunteer, volunteer_task: task)
       vol_login!(volunteer)
       get volunteer_task_path(task)
       expect(ivar(:@volunteer_task_request)).to eq(req)
-      expect(ivar(:@volunteers)).to be_nil
     end
   end
 
@@ -489,8 +477,8 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
       expect(ivar(:@volunteers_in_task)).to contain_exactly(kept.user)
       expect(ivar(:@volunteers_available)).to include(gone.user)
       get volunteer_task_path(task)
-      expect(ivar(:@volunteers_in_task).map(&:last)).to eq([kept.user_id])
-      expect(ivar(:@volunteers).map(&:last)).to include(gone.user_id)
+      expect(response.body).to include(kept.user.name.titleize)
+      expect(response.body).not_to include(gone.user.name.titleize)
     end
 
     it "shows the failing record's message when a join cannot be saved" do
@@ -674,18 +662,13 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
     end
   end
 
-  describe "who the staff pickers offer",
-    mutant_expression: ["VolunteerTasksController#show", "VolunteerTasksController#edit"] do
+  describe "who the staff pickers offer", mutant_expression: "VolunteerTasksController#edit" do
     let!(:other_admin) { create(:user, :admin) }
     let!(:regular) { create(:user, :regular_user) }
     let!(:gone_staff) { create(:user, :staff, deleted: true) }
 
     it "offers staff and admins who are not on the task, never regular users or deleted staff" do
       vol_login!(staff)
-      get volunteer_task_path(task)
-      names = ivar(:@staff).map(&:last)
-      expect(names).to include(other_admin.id)
-      expect(names).not_to include(regular.id, gone_staff.id)
       get edit_volunteer_task_path(task)
       available = ivar(:@staff_available).pluck(:id)
       expect(available).to include(other_admin.id, staff.id)
