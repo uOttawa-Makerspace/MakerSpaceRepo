@@ -99,6 +99,46 @@ RSpec.describe "Key certifications", type: :request,
       expect(key_cert.reload.pdf_file_1.blob.filename.to_s).to eq("#{owner.name.parameterize}-WHMIS.pdf")
     end
 
+    context "when several slots are submitted" do
+      let(:not_a_pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png") }
+      let(:third_pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }
+
+      before do
+        log_in!(owner)
+        patch key_certification_path(key_cert), params: { "pdf_file_1" => pdf, "pdf_file_2" => second_pdf }
+        @stored = [1, 2].map { |slot| key_cert.reload.pdf_file_at(slot).blob }
+      end
+
+      it "replaces every slot, names the files and purges the old blobs once the job runs" do
+        patch key_certification_path(key_cert), params: { "pdf_file_1" => second_pdf, "pdf_file_2" => third_pdf }
+        perform_enqueued_jobs
+        key_cert.reload
+        expect([1, 2].map { |slot| key_cert.pdf_file_at(slot).blob.id }).not_to include(*@stored.map(&:id))
+        expect(key_cert.pdf_file_2.blob.filename.to_s).to eq(
+          "#{owner.name.parameterize}-worker-health-and-safety-awareness.pdf"
+        )
+        expect(@stored.map { |blob| ActiveStorage::Blob.exists?(blob.id) }).to eq([false, false])
+      end
+
+      it "replaces none of them when a later slot is refused, and tells the user which file" do
+        rows = -> { [ActiveStorage::Blob.count, ActiveStorage::Attachment.count] }
+        expect do
+          patch key_certification_path(key_cert), params: { "pdf_file_1" => third_pdf, "pdf_file_2" => not_a_pdf },
+            headers: { "HTTP_REFERER" => "http://www.example.com/x" }
+        end.not_to change(&rows)
+        perform_enqueued_jobs
+        expect(flash[:alert]).to eq("The Worker health and safety awareness file must be a PDF file. " \
+                                    "Delete it, then upload a PDF file instead.")
+        key_cert.reload
+        expect([1, 2].map { |slot| key_cert.pdf_file_at(slot).blob.id }).to eq(@stored.map(&:id))
+        expect(ActiveStorage::Attachment.where(record: key_cert).count).to eq(2)
+        @stored.each do |blob|
+          expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
+          expect(blob.service.exist?(blob.key)).to be(true)
+        end
+      end
+    end
+
     context "when the new upload is refused" do
       let(:not_a_pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png") }
 

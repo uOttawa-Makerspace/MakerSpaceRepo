@@ -107,6 +107,52 @@ RSpec.describe KeyCertification, type: :model do
       end
     end
 
+    context "#attach_pdf_uploads inside a caller's transaction" do
+      let(:pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }
+      let(:png) { fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png") }
+
+      def uploads(slots)
+        slots.with_indifferent_access
+      end
+
+      before { @key_cert.attach_pdf_uploads(uploads("pdf_file_1" => pdf, "pdf_file_2" => pdf)) }
+
+      it "replaces none of the slots when a later one is refused and the caller commits" do
+        stored = [1, 2].map { |slot| @key_cert.pdf_file_at(slot).blob }
+        rows = -> { [ActiveStorage::Blob.count, ActiveStorage::Attachment.count] }
+        expect do
+          KeyCertification.transaction do
+            expect(@key_cert.attach_pdf_uploads(uploads("pdf_file_1" => pdf, "pdf_file_2" => png))).to be(false)
+          end
+        end.not_to change(&rows)
+        perform_enqueued_jobs
+        expect([1, 2].map { |slot| @key_cert.reload.pdf_file_at(slot).blob }).to eq(stored)
+        expect(stored.map { |blob| blob.service.exist?(blob.key) }).to eq([true, true])
+      end
+
+      it "purges the replaced blobs only after the caller's transaction commits" do
+        stored = [1, 2].map { |slot| @key_cert.pdf_file_at(slot).blob }
+        KeyCertification.transaction do
+          expect(@key_cert.attach_pdf_uploads(uploads("pdf_file_1" => pdf))).to be(true)
+          perform_enqueued_jobs
+          expect(ActiveStorage::Blob.exists?(stored.first.id)).to be(true)
+        end
+        perform_enqueued_jobs
+        expect(ActiveStorage::Blob.exists?(stored.first.id)).to be(false)
+      end
+
+      it "never purges the replaced blobs when the caller's transaction rolls back" do
+        stored = @key_cert.pdf_file_1.blob
+        KeyCertification.transaction do
+          @key_cert.attach_pdf_uploads(uploads("pdf_file_1" => pdf))
+          raise ActiveRecord::Rollback
+        end
+        perform_enqueued_jobs
+        expect(ActiveStorage::Blob.exists?(stored.id)).to be(true)
+        expect(stored.service.exist?(stored.key)).to be(true)
+      end
+    end
+
     context "#get_key_certs_attached" do
       it "should get the number of key certifications attached" do
         pdf_file =
