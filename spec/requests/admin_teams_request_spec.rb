@@ -79,6 +79,18 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         expect(flash[:alert]).to eq("Please select a captain")
       end
 
+      # A refused captain membership has no natural trigger for a new team, so the class-level writers are stubbed
+      # to refuse it (the writer name is not part of the contract).
+      it "creates neither the team nor a captainless team when the captain membership is refused" do
+        refused = ActiveRecord::RecordInvalid.new(TeamMembership.new.tap { |tm| tm.errors.add(:user, "is refused") })
+        allow(TeamMembership).to receive(:create!).and_raise(refused)
+        allow(TeamMembership).to receive(:create).and_return(TeamMembership.new)
+        expect { post admin_teams_path, params: { team: { name: "Beta" }, captain: member.id } }
+          .to not_change(Team, :count).and not_change(TeamMembership, :count)
+        expect(response).to redirect_to(new_admin_team_path)
+        expect(flash[:alert]).to eq("The team was not created. User is refused")
+      end
+
       it "rejects a blank name" do
         expect { post admin_teams_path, params: { team: { name: "" }, captain: member.id } }.not_to change(Team, :count)
         expect(response).to redirect_to(new_admin_team_path)
@@ -95,6 +107,28 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         expect(team.reload.name).to eq("Alpha2")
         expect(role_of(member)).to eq("captain")
         expect(role_of(captain)).to eq("lead")
+      end
+
+      # Legacy data can hold two captains (no database constraint); promoting is then refused by the
+      # model, and the rename and the demotion must roll back with it.
+      it "changes nothing when the new captain is refused" do
+        other = create(:user, :regular_user)
+        TeamMembership.create!(team: team, user: member, role: :regular_member)
+        TeamMembership.new(team: team, user: other, role: :captain).save!(validate: false)
+        patch admin_team_path(team), params: { team: { name: "Alpha5" }, captain: member.id }
+        expect(response).to redirect_to(edit_admin_team_path)
+        expect(flash[:alert]).to eq("The team was not updated. Role has already been taken")
+        expect(team.reload.name).to eq("Alpha")
+        expect(role_of(captain)).to eq("captain")
+        expect(role_of(member)).to eq("regular_member")
+      end
+
+      it "promotes the chosen member when the team has no captain" do
+        TeamMembership.where(team: team).destroy_all
+        TeamMembership.create!(team: team, user: member, role: :lead)
+        patch admin_team_path(team), params: { team: { name: "Alpha6" }, captain: member.id }
+        expect(role_of(member)).to eq("captain")
+        expect(team.reload.name).to eq("Alpha6")
       end
 
       it "keeps roles when the captain is unchanged" do
