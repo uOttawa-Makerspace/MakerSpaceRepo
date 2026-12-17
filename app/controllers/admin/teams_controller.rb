@@ -48,25 +48,16 @@ class Admin::TeamsController < AdminAreaController
   end
 
   def create
-    @team = Team.new(team_params)
-
     captain = User.find_by(id: params[:captain])
 
     if captain.nil?
       redirect_to new_admin_team_path, alert: I18n.t("admin_pages.teams.flash.select_captain")
     else
-      if @team.save
-        TeamMembership.create(
-          user_id: captain.id,
-          team_id: @team.id,
-          role: :captain
-        )
-        redirect_to admin_teams_path, notice: I18n.t("admin_pages.teams.flash.created")
-      else
-        redirect_to new_admin_team_path,
-                    alert: validation_message(@team, "errors.admin.teams.not_created")
-      end
+      Team.create_with_captain!(team_params, captain)
+      redirect_to admin_teams_path, notice: I18n.t("admin_pages.teams.flash.created")
     end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to new_admin_team_path, alert: validation_message(e.record, "errors.admin.teams.not_created")
   end
 
   def update
@@ -78,19 +69,10 @@ class Admin::TeamsController < AdminAreaController
       )
     end
 
-    owner_tm = @team.team_memberships.where(role: :captain).first
-
-    if @team.update(team_params)
-      unless tm.eql?(owner_tm)
-        owner_tm.update(role: :lead)
-        tm.update(role: :captain)
-      end
-
-      redirect_to admin_teams_path, notice: I18n.t("admin_pages.teams.flash.updated")
-    else
-      redirect_to edit_admin_team_path,
-                  alert: validation_message(@team, "errors.admin.teams.not_updated")
-    end
+    @team.update_with_captain!(team_params, tm)
+    redirect_to admin_teams_path, notice: I18n.t("admin_pages.teams.flash.updated")
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to edit_admin_team_path, alert: validation_message(e.record, "errors.admin.teams.not_updated")
   end
 
   def add_member
