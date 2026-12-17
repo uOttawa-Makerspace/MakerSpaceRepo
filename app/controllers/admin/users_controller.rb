@@ -300,7 +300,7 @@ class Admin::UsersController < AdminAreaController
       params[:direction] = "desc"
     end
 
-    @users_temp = LabSession.joins(:user).where("sign_out_time > ?", Time.zone.now)
+    @users_temp = LabSession.joins(:user).active
     
     if params[:location].present?
       @users_temp = @users_temp.where(

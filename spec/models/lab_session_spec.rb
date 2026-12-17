@@ -58,6 +58,23 @@ RSpec.describe LabSession, type: :model do
     end
   end
 
+  describe "ended and active?" do
+    it "tells running, ending-now and over sessions apart" do
+      freeze_time do
+        other = create(:space)
+        base = { user: create(:user, :regular_user), space: create(:space), sign_in_time: 1.hour.ago }
+        ahead = create(:lab_session, **base, sign_out_time: 1.second.from_now)
+        ending = create(:lab_session, **base, sign_out_time: Time.zone.now)
+        over = create(:lab_session, **base, sign_out_time: 1.second.ago)
+        expect(LabSession.ended).to contain_exactly(over)
+        expect([ahead, ending, over].map(&:active?)).to eq([true, false, false])
+        expect(ahead.active_in?(ahead.space)).to be(true)
+        expect(ahead.active_in?(other)).to be(false)
+        expect(over.active_in?(over.space)).to be(false)
+      end
+    end
+  end
+
   describe ".sign_in" do
     let(:space) { create(:space) }
     let(:user) { create(:user, :regular_user) }

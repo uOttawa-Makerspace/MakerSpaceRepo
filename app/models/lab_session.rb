@@ -18,6 +18,9 @@ class LabSession < ApplicationRecord
   # A session is active while its sign out time is still ahead; one signed out at exactly now is over.
   scope :active, -> { where(arel_table[:sign_out_time].gt(Time.zone.now)) }
 
+  # A session that is over ended before now. One that ends at exactly now is neither active nor ended.
+  scope :ended, -> { where(arel_table[:sign_out_time].lt(Time.zone.now)) }
+
   # A user's newest session is the one created last (highest id), whichever space it was in.
   scope :newest_first, -> { order(id: :desc) }
 
@@ -28,10 +31,18 @@ class LabSession < ApplicationRecord
     left_joins(user: :uoeng_profile).group(faculty).order(faculty).count
   end
 
+  # Whether this session is still running (the same rule as the active scope).
+  def active?
+    sign_out_time > Time.zone.now
+  end
+
+  # Whether this is a running session in the given space.
+  def active_in?(space)
+    active? && space_id == space.id
+  end
+
   def sign_out
-    if sign_out_time > Time.zone.now
-      self.update(sign_out_time: Time.zone.now)
-    end
+    update(sign_out_time: Time.zone.now) if active?
   end
 
   # How long a sign in lasts, whichever way it happened (dashboard, API, import, card tap).
