@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 namespace :lockers do
-  desc 'Queue the expiry notice for the renters of rentals that expired in the last LockerRental::EXPIRY_NOTICE_WINDOW (each is marked notified when its mail is sent)'
+  desc 'Queue the expiry notice for the renters of rentals that expired in the last ' \
+       'LockerRental::EXPIRY_NOTICE_WINDOW (each is marked notified when its mail is sent)'
   task notify_expired_rentals: :environment do
     puts 'Checking for expired locker rentals...'
     count = LockerRental.notify_expired_rentals!(log: method(:puts))
