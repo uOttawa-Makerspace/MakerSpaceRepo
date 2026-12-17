@@ -173,7 +173,6 @@ class JobOrdersController < SessionsController
   def comments
     @job_order.update(job_order_params)
     if @job_order.save
-      @job_order.prefix_file_names
       flash[:notice] = t("job_orders.alerts.updated_successfully")
     else
       flash[:alert] = validation_message(@job_order, "errors.job_orders.comments_failed")
