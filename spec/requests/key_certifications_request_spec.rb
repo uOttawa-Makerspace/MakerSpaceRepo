@@ -124,7 +124,7 @@ RSpec.describe "Key certifications", type: :request,
         patch key_certification_path(key_cert, format: :json), params: { "pdf_file_1" => not_a_pdf }
         perform_enqueued_jobs
         expect(response).to have_http_status(:unprocessable_content)
-        expect(JSON.parse(response.body)["message"]).to include("must be a PDF file")
+        expect(JSON.parse(response.body)["error"]).to include("must be a PDF file")
         expect(key_cert.reload.pdf_file_1.blob.id).to eq(@stored.id)
       end
     end
@@ -157,7 +157,7 @@ RSpec.describe "Key certifications", type: :request,
       it "names the slots in the 422 message (json)" do
         patch key_certification_path(key_cert, format: :json), params: { "pdf_file_1" => pdf }
         expect(response).to have_http_status(:unprocessable_content)
-        expect(JSON.parse(response.body)["message"]).to include("The #{KeyCertification.file_label(2)} #{stored_slot_message}")
+        expect(JSON.parse(response.body)["error"]).to include("The #{KeyCertification.file_label(2)} #{stored_slot_message}")
       end
 
       it "lets the owner upload once the named slots are deleted" do
@@ -182,7 +182,7 @@ RSpec.describe "Key certifications", type: :request,
       log_in!(create(:user, :staff))
       patch key_certification_path(key_cert, format: :json), params: { "pdf_file_1" => pdf }
       expect(response).to have_http_status(:forbidden)
-      expect(JSON.parse(response.body)["message"]).to include("can't change this certification")
+      expect(JSON.parse(response.body)["error"]).to include("can't change this certification")
       expect(key_cert.reload.pdf_file_1).not_to be_attached
     end
 
@@ -233,7 +233,7 @@ RSpec.describe "Key certifications", type: :request,
       log_in!(create(:user, :staff))
       delete destroy_pdf_key_certification_path(key_cert, file_number: 3, format: :json)
       expect(response).to have_http_status(:forbidden)
-      expect(JSON.parse(response.body)["message"]).to include("can't change this certification")
+      expect(JSON.parse(response.body)["error"]).to include("can't change this certification")
       expect(key_cert.reload.pdf_file_3).to be_attached
     end
 

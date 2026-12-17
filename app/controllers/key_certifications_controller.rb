@@ -20,8 +20,11 @@ class KeyCertificationsController < SessionsController
     respond_to do |format|
       format.html { redirect_back_or_to @user, alert: @error }
       format.json do
-        render json: { message: @error || "Successfully updated key certifications" },
-               status: saved ? :ok : :unprocessable_content
+        if saved
+          render json: { message: "Successfully updated key certifications" }
+        else
+          render json: { error: @error }, status: :unprocessable_content
+        end
       end
     end
   end
@@ -53,7 +56,7 @@ class KeyCertificationsController < SessionsController
     message = t("errors.key_certifications.not_owner")
     respond_to do |format|
       format.html { redirect_back_or_to @user, alert: message }
-      format.json { render json: { message: message }, status: :forbidden }
+      format.json { render json: { error: message }, status: :forbidden }
     end
   end
 end
