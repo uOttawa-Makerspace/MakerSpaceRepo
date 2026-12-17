@@ -134,6 +134,71 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
       expect(made.equipments.pluck(:name)).to eq(["Cutter"])
     end
 
+    it "gives the make every category (with its option) and every piece of equipment of the original" do
+      option = CategoryOption.create!(name: "Cutting")
+      Category.create!(name: "Laser", repository_id: original.id, category_option_id: option.id)
+      Category.create!(name: "Wood", repository_id: original.id)
+      Equipment.create!(name: "Cutter", repository_id: original.id)
+      Equipment.create!(name: "Saw", repository_id: original.id)
+      content_login!(maker)
+      post makes_create_path(owner.username, original.id), params: make_params
+      made = Repository.find_by(title: "My Make")
+      expect(made.categories.order(:name).pluck(:name, :category_option_id))
+        .to eq([["Laser", option.id], ["Wood", nil]])
+      expect(made.equipments.order(:name).pluck(:name)).to eq(%w[Cutter Saw])
+      expect(original.categories.count).to eq(2)
+      expect(original.equipments.count).to eq(2)
+    end
+
+    context "when a step after saving the make is refused" do
+      before do
+        Category.create!(name: "Laser", repository_id: original.id)
+        Equipment.create!(name: "Cutter", repository_id: original.id)
+        content_login!(maker)
+      end
+
+      def post_make
+        post makes_create_path(owner.username, original.id), params: make_params
+      end
+
+      def expect_no_copies_stored
+        expect(Repository.where(title: "My Make")).to be_empty
+        expect(Category.where.not(repository_id: original.id).count).to eq(0)
+        expect(Equipment.where.not(repository_id: original.id).count).to eq(0)
+        expect(original.categories.pluck(:name)).to eq(["Laser"])
+        expect(original.equipments.pluck(:name)).to eq(["Cutter"])
+      end
+
+      # Equipment has no validation and a foreign key that a form cannot break, so the refusal is stubbed at the
+      # model's boundary.
+      it "stores no make, copied category or counter when the equipment copy is refused" do
+        allow(Equipment).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(Equipment.new))
+        expect { post_make }.not_to(change { [Repository.count, Photo.count, Category.count, Equipment.count] })
+        expect(response).to have_http_status(:ok)
+        expect(flash[:alert]).to eq("The make was not saved.")
+        expect_no_copies_stored
+        expect(original.reload.make).to eq(0)
+        expect(maker.reload.reputation).to eq(0)
+      end
+
+      it "stores no make or copy when the original's make counter cannot be raised" do
+        original.update!(make: 2_147_483_647)
+        post_make
+        expect(response).to have_http_status(:internal_server_error)
+        expect_no_copies_stored
+        expect(maker.reload.reputation).to eq(0)
+      end
+
+      it "stores no make or copy when the maker's reputation cannot be raised" do
+        maker.update!(reputation: 2_147_483_640)
+        post_make
+        expect(response).to have_http_status(:internal_server_error)
+        expect_no_copies_stored
+        expect(original.reload.make).to eq(0)
+        expect(maker.reload.reputation).to eq(2_147_483_640)
+      end
+    end
+
     it "creates the make from the images[] files the form posts" do
       content_login!(maker)
       params = { repository: { title: "From Form", description: "x" },

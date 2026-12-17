@@ -159,12 +159,7 @@ class ProjectProposalsController < SessionsController
 
     @project_proposal = ProjectProposal.new(revision_values(@old_project_proposal))
     @project_proposal.user_id = current_user&.id
-    unless @project_proposal.save
-      return redirect_to project_proposal_path(@old_project_proposal),
-                         alert: validation_message(@project_proposal, 'errors.proposals.revision_not_created')
-    end
-
-    copy_revision_content(@old_project_proposal, @project_proposal)
+    @project_proposal.save_as_revision_of!(@old_project_proposal)
     respond_to do |format|
       format.html do
         redirect_to project_proposal_path(@project_proposal),
@@ -178,6 +173,9 @@ class ProjectProposalsController < SessionsController
                }
       end
     end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to project_proposal_path(@old_project_proposal),
+                alert: validation_message(e.record, 'errors.proposals.revision_not_created')
   end
 
   # PATCH/PUT /project_proposals/1
@@ -289,26 +287,6 @@ class ProjectProposalsController < SessionsController
     values['title'] = "Revision of #{old_proposal.title}"
     values['linked_project_proposal_id'] = params[:old_project_proposal_id]
     values
-  end
-
-  # The revision shares the old proposal's photo and file blobs and gets a copy of each of its categories.
-  def copy_revision_content(old_proposal, revision)
-    attach_revision_blobs(old_proposal.photos, revision.photos)
-    attach_revision_blobs(old_proposal.project_files, revision.project_files)
-    old_proposal.categories.each do |category|
-      Category.create(
-        name: category.name,
-        project_proposal_id: revision.id
-      )
-    end
-  end
-
-  def attach_revision_blobs(old_attachments, revision_attachments)
-    return unless old_attachments.attached?
-
-    old_attachments.each do |attachment|
-      revision_attachments.attach(attachment.blob)
-    end
   end
 
   # Admins see everything; everyone else sees approved proposals plus their own.

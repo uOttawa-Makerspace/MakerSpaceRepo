@@ -4,6 +4,7 @@ class Repository < ApplicationRecord
   include BCrypt
   include Categorizable
   include Hideable
+  include Makeable
   require 'bcrypt'
 
   # The words search matches (a column PostgreSQL computes from title and description), read in SQL only by
