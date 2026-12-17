@@ -283,6 +283,7 @@ fr:
       not_created: "La réalisation n'a pas été enregistrée."
     videos:
       not_uploaded: "La vidéo n'a pas été téléversée."
+      not_deleted: "La vidéo n'a pas pu être supprimée. Rien n'a été retiré."
     learning_area:
       not_created: "Le module d'apprentissage n'a pas été créé."
       not_updated: "Le module d'apprentissage n'a pas été modifié."

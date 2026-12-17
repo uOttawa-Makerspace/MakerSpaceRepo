@@ -92,6 +92,19 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(flash[:notice]).to eq("Video Uploaded")
     end
 
+    # The row cannot be made to refuse its own save with real data after the first save, so the second write is
+    # stubbed on the instance the controller builds: a created video must not depend on a second write.
+    it "marks the video processed in the one write that creates it" do
+      blob = direct_blob(filename: "clip.mp4", content_type: "video/mp4")
+      allow(Video).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |built| allow(built).to receive(:update).and_return(false) }
+      end
+
+      post videos_path, params: video_params([blob])
+
+      expect(Video.last.processed).to be(true)
+    end
+
     it "refuses a video with no project or module, and one with both" do
       blob = direct_blob(filename: "a.mp4", content_type: "video/mp4")
       mod = create(:learning_module)
@@ -166,6 +179,31 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(response).to redirect_to(videos_path)
       expect(flash[:notice]).to eq("Video Deleted.")
       expect(ActiveStorage::Attachment.exists?(att.id)).to be(false)
+    end
+
+    it "removes the file itself once the video is deleted" do
+      video = create(:video, :with_video, proficient_project: project)
+      blob = video.video.first.blob
+      perform_enqueued_jobs { delete video_path(video), params: { video_id: video.video.first.id } }
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
+    end
+
+    # The row cannot be made to refuse a delete with real data, so the refusal is stubbed on the instance the
+    # controller loads: a refused delete must leave the file in place, not remove it first.
+    it "keeps the file and the video, and says so, when the video cannot be deleted" do
+      video = create(:video, :with_video, proficient_project: project)
+      blob = video.video.first.blob
+      allow(Video).to receive(:find).and_call_original
+      allow(Video).to receive(:find).with(video.id.to_s).and_return(video)
+      allow(video).to receive(:destroy).and_return(false)
+
+      perform_enqueued_jobs { delete video_path(video), params: { video_id: video.video.first.id } }
+
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
+      expect(blob.service.exist?(blob.key)).to be(true)
+      expect(Video.find_by(id: video.id)&.video).to be_attached
+      expect(response).to redirect_to(videos_path)
+      expect(flash[:alert]).to eq(I18n.t("errors.videos.not_deleted"))
     end
 
     it "keeps the Video row while other attachments remain" do
