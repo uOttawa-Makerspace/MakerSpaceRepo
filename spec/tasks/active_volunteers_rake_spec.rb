@@ -66,4 +66,15 @@ RSpec.describe "active_volunteers:check_volunteers_tasks_performance" do
     expect(program_active).to be(false)
     expect(idle.programs.find_by(program_type: Program::VOLUNTEER).active).to be(true)
   end
+
+  # A join with no user must not stop the run from deactivating volunteers (NOT IN over a NULL matches nothing).
+  it "still marks a volunteer with no completed task inactive when a completed join has no user" do
+    user.programs.find_by(program_type: Program::VOLUNTEER).update!(active: true)
+    task = create(:volunteer_task, status: "completed")
+    create(:volunteer_task_join, :completed, volunteer_task: task, user: nil)
+
+    Rake::Task["active_volunteers:check_volunteers_tasks_performance"].invoke
+
+    expect(program_active).to be(false)
+  end
 end

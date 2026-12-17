@@ -33,7 +33,7 @@ class Program < ApplicationRecord
   # hand: rake active_volunteers:check_volunteers_tasks_performance). The run changes every volunteer or none.
   def self.refresh_volunteer_task_activity!(now = Time.current)
     with_completed_task = VolunteerTaskJoin.joins(:volunteer_task).where(volunteer_tasks: { status: "completed" })
-                                           .select(:user_id)
+                                           .where.not(user_id: nil).select(:user_id)
     set_volunteer_activity!(with_completed_task, now)
   end
 
