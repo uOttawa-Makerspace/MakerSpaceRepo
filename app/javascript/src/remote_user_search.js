@@ -32,20 +32,25 @@ export function remoteUserSearch({
     /** @this {import("tom-select").default} */
     load(query, callback) {
       latest = query;
+      let calledBack = false;
       const dropped = () => {
         const searched = this.loadedSearches;
         if (searched) delete searched[query];
-        callback();
+        if (!calledBack) callback();
       };
       const answered = (answer) => {
         if (answer == null || wanted(this) !== query) return dropped();
-        callback(offer(answer, query, this));
+        const options = offer(answer, query, this);
+        calledBack = true;
+        callback(options);
       };
       if (wanted(this) !== query) return dropped();
-      request(query).then(answered, (error) => {
-        onError?.(error);
-        dropped();
-      });
+      request(query)
+        .then(answered)
+        .catch((error) => {
+          onError?.(error);
+          dropped();
+        });
     },
   };
 }
