@@ -90,4 +90,42 @@ RSpec.describe "A visit that is still running", type: :request do
       expect(page).to have_no_text(ending.username)
     end
   end
+
+  describe "Popular hour head count" do
+    it "counts a visit that ends after the sample time and not one ending exactly then" do
+      other = create(:space)
+      create(:lab_session, space: other, user: running, sign_in_time: now - 3.hours, sign_out_time: now + 1.second).update_columns(created_at: now - 1.day)
+      create(:lab_session, space: other, user: ending, sign_in_time: now - 3.hours, sign_out_time: now).update_columns(created_at: now - 1.day)
+      expect(PopularHour.head_count(other, now - 1.second)).to eq(2)
+      expect(PopularHour.head_count(other, now)).to eq(1)
+      expect(PopularHour.head_count(other, now + 1.second)).to eq(0)
+    end
+  end
+
+  describe "Staff printers user list" do
+    before { sign_in_as(:staff, space: space) }
+
+    it "lists users with a running visit in the Makerspace only" do
+      makerspace = create(:space, name: "Makerspace")
+      create(:lab_session, user: running, space: makerspace, sign_in_time: now - 1.hour, sign_out_time: now + 1.second)
+      create(:lab_session, user: ending, space: makerspace, sign_in_time: now - 1.hour, sign_out_time: now)
+      create(:printer, printer_type: create(:printer_type))
+      get staff_printers_printers_path
+      expect(response).to have_http_status(:ok)
+      options = page.all("option").map(&:text)
+      expect(options).to include(running.name)
+      expect(options).not_to include(ending.name, away.name)
+    end
+  end
+
+  describe "Average visit time on the admin user page" do
+    it "stops a running visit at now and keeps the end of a finished one" do
+      user = create(:user, :regular_user)
+      create(:lab_session, user: user, space: space, sign_in_time: now - 3.hours, sign_out_time: now - 2.hours)
+      create(:lab_session, user: user, space: space, sign_in_time: now - 30.minutes, sign_out_time: now + 5.hours)
+      log_in!(create(:user, :admin))
+      get admin_user_path(user)
+      expect(page).to have_text(I18n.t("admin_area.users.show.average_time", minutes: 45))
+    end
+  end
 end

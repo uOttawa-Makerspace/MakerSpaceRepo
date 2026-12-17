@@ -69,11 +69,8 @@ class PrintersController < StaffAreaController
     @list_users =
       User
         .joins(lab_sessions: :space)
-        .where(
-          "lab_sessions.sign_out_time > ? AND spaces.name = ?",
-          Time.zone.now,
-          "Makerspace"
-        )
+        .merge(LabSession.active)
+        .where(spaces: { name: "Makerspace" })
         .order("lab_sessions.sign_out_time DESC")
         .uniq
         .pluck(:name, :id)

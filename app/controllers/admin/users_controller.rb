@@ -373,7 +373,7 @@ class Admin::UsersController < AdminAreaController
     @all_sessions.each do |session|
       next if session.blank?
 
-      end_time = session.sign_out_time < Time.zone.now ? session.sign_out_time : Time.zone.now
+      end_time = session.ended? ? session.sign_out_time : Time.zone.now
       total_minutes += (end_time - session.sign_in_time) / 60
       session_count += 1
     end

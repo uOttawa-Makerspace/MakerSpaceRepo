@@ -16,7 +16,10 @@ class LabSession < ApplicationRecord
         ->(user) { active.where(user: user) }
 
   # A session is active while its sign out time is still ahead; one signed out at exactly now is over.
-  scope :active, -> { where(arel_table[:sign_out_time].gt(Time.zone.now)) }
+  scope :active, -> { active_at(Time.zone.now) }
+
+  # Sessions whose sign out time is after the given moment.
+  scope :active_at, ->(time) { where(arel_table[:sign_out_time].gt(time)) }
 
   # A session that is over ended before now. One that ends at exactly now is neither active nor ended.
   scope :ended, -> { where(arel_table[:sign_out_time].lt(Time.zone.now)) }
@@ -34,6 +37,11 @@ class LabSession < ApplicationRecord
   # Whether this session is still running (the same rule as the active scope).
   def active?
     sign_out_time > Time.zone.now
+  end
+
+  # Whether this session is over: it ended before now (the pair of active?; one ending exactly now is neither).
+  def ended?
+    sign_out_time < Time.zone.now
   end
 
   # Whether this is a running session in the given space.
