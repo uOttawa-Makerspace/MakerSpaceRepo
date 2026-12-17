@@ -8,7 +8,7 @@
                 <%= user.email %>
             </td>
             <td class="action-cell" >
-                <% newest_ending = user.lab_sessions.max_by(&:sign_out_time) %>
+                <% newest_ending = user.latest_lab_session %>
                 <% if newest_ending %>
                     <% if newest_ending.sign_out_time > Time.zone.now && newest_ending.space_id == @space.id %>
                         <%= button_to '<i class="fa-solid fa-xmark"></i>'.html_safe, { controller: :staff_dashboard, action: :sign_out_users, dropped_users: [user.username] }, method: :put, class: 'btn btn-default x-button', aria: { label: t('common.sign_out') } %>

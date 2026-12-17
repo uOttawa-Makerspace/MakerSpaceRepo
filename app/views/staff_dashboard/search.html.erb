@@ -29,18 +29,18 @@
             <% end %>
           </td>
           <td class="email-cell"><%= user.email %></td>
-          <% lab_sessions = user.lab_sessions.present? %>
-          <% signed_in = lab_sessions ? user.lab_sessions.max_by(&:sign_out_time).sign_out_time > Time.zone.now : false %>
+          <% latest = user.latest_lab_session %>
+          <% signed_in = latest.present? && latest.sign_out_time > Time.zone.now %>
 
           <td class="signed_in-cell" style="horizontal-alginment:center;">
             <%= last_seen_text(user) %>
           </td>
           <td class="status-cell">
-            <%= lab_sessions && signed_in ? t('staff_dashboard.search.signed_in') : t('staff_dashboard.search.signed_out') %>
+            <%= signed_in ? t('staff_dashboard.search.signed_in') : t('staff_dashboard.search.signed_out') %>
           </td>
 
           <td class="action-cell">
-            <% if lab_sessions && signed_in %>
+            <% if signed_in %>
               <%= button_to '<i class="fa-solid fa-xmark"></i>'.html_safe, { controller: :staff_dashboard, action: :sign_out_users, dropped_users: [user.username] }, method: :put, class: 'btn btn-default x-button', aria: { label: t('common.sign_out') } %>
             <% else %>
               <%= button_to '<i class="fa-solid fa-check"></i>'.html_safe, { controller: :staff_dashboard, action: :sign_in_users, added_users: [user.username] }, method: :put, class: 'btn btn-default check-button', aria: { label: t('common.sign_in') } %>
