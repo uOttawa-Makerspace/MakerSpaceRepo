@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class StaffDashboardController < StaffAreaController
+  include AnswersUserPicker
   # The only user fields the search JSON sends (what the staff app reads, plus id).
   SEARCH_JSON_FIELDS = %i[id name username email].freeze
 
@@ -306,9 +307,7 @@ class StaffDashboardController < StaffAreaController
   end
 
   def populate_users
-    fields = %i[name username]
-    json_data = User.picker_search(params[:search], current_user).select(*fields).as_json(only: fields)
-    render json: { users: json_data }
+    render_user_picker(params[:search], :name, :username)
   end
 
   private

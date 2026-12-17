@@ -6,6 +6,7 @@ require 'google/apis/calendar_v3'
 class VolunteersController < SessionsController
   include VolunteerAreaAccess
   include StaffOnly
+  include AnswersUserPicker
 
   skip_authorization only: %i[index join_volunteer_program transcript],
                      reason: "#{Authorization::ROLLOUT_PENDING}open to any signed-in user or checked inline"
@@ -82,9 +83,7 @@ class VolunteersController < SessionsController
   end
 
   def populate_users
-    json_data =
-      User.volunteers.picker_search(params[:search], current_user).select(:id, :name, :username)
-    render json: { users: json_data }
+    render_user_picker(params[:search], :id, :name, :username, scope: User.volunteers)
   end
 
   def new_event

@@ -4,6 +4,7 @@ class UsersController < SessionsController
   include TurnstileHelper
   include RepositorySorting
   include StaffOnly
+  include AnswersUserPicker
   
   before_action :current_user,
                 except: %i[
@@ -173,8 +174,7 @@ class UsersController < SessionsController
   end
 
   def search
-    fields = current_user.staff? ? %i[name username] : %i[username]
-    render json: { users: User.picker_search(params[:search], current_user).select(*fields).as_json(only: fields) }
+    render_user_picker(params[:search], *viewer_picker_columns)
   end
 
   def new

@@ -1,5 +1,6 @@
 class RepositoriesController < SessionsController
   include BCrypt
+  include AnswersUserPicker
   include ZipKit::RailsStreaming
   before_action :current_user
   before_action :signed_in,
@@ -315,8 +316,7 @@ class RepositoriesController < SessionsController
   end
 
   def populate_users
-    fields = current_user.staff? ? %i[id name username] : %i[id username]
-    render json: { users: User.picker_search(params[:search], current_user).select(*fields).as_json(only: fields) }
+    render_user_picker(params[:search], *viewer_picker_columns(:id))
   end
 
   private
