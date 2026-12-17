@@ -48,14 +48,10 @@ class VolunteerTaskRequest < ApplicationRecord
     end
   end
 
+  # The requests whose user name, username, task title or space name contain the text typed
+  # (see SearchableByText); a blank text keeps every request.
   def self.filter_by_attribute(value)
-    return all if value.blank?
-
-    # Strip out any search param prefixes if passed as raw query string
-    cleaned = value.to_s.sub(/^search_(pending|processed)=/, "").gsub("+", " ").strip
-    return all if cleaned.blank?
-
     left_outer_joins(:user, volunteer_task: :space)
-      .matching_text(cleaned, "users.name", "users.username", "volunteer_tasks.title", "spaces.name")
+      .matching_text(value, "users.name", "users.username", "volunteer_tasks.title", "spaces.name")
   end
 end

@@ -1403,10 +1403,10 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
 
       it "leaves out deleted users and caps the list" do
         create(:user, :regular_user, name: "Alice Gone", deleted: true)
-        create_list(:user, 31, :regular_user, name: "Zed Match")
+        create_list(:user, 11, :regular_user, name: "Zed Match")
         json = lookup("alice")
         expect(json.pluck("name")).not_to include("Alice Gone")
-        expect(lookup("zed match").size).to eq(30)
+        expect(lookup("zed match").size).to eq(10)
       end
     end
 

@@ -1664,14 +1664,13 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       expect(JSON.parse(response.body)["users"].size).to eq(10)
     end
 
-    it "answers a request without a search term as it answers an empty search" do
+    it "lists nobody for an empty or missing search term" do
       content_login!(stranger)
       get "/repositories/populate_users", params: { search: "" }
-      empty_search = JSON.parse(response.body)["users"]
+      expect(JSON.parse(response.body)["users"]).to eq([])
       get "/repositories/populate_users"
       expect(response).to have_http_status(:ok)
-      expect(JSON.parse(response.body)["users"]).to eq(empty_search)
-      expect(empty_search).to include({ "id" => zelda.id, "username" => zelda.username })
+      expect(JSON.parse(response.body)["users"]).to eq([])
     end
   end
 end

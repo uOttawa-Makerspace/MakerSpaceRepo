@@ -1046,49 +1046,51 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe "search scopes" do
+  describe ".picker_search" do
     let!(:target) { create(:user, name: "Émile Zola", username: "emilez") }
     let!(:other) { create(:user, name: "Someone Else", username: "someoneelse") }
+    let(:staff_viewer) { build(:user, :staff) }
+    let(:regular_viewer) { build(:user, :regular_user) }
 
-    it ".search is accent- and case-insensitive on name or username, capped at 30" do
-      expect(User.search("emile")).to contain_exactly(target)
-      expect(User.search("EMILEZ")).to contain_exactly(target)
-      expect(User.search("zzz")).to be_empty
+    it "gives staff a part-of-text match on name or username, ignoring accents and case" do
+      expect(User.picker_search("emile", staff_viewer)).to contain_exactly(target)
+      expect(User.picker_search("MILEZ", staff_viewer)).to contain_exactly(target)
+      expect(User.picker_search("zola", staff_viewer)).to contain_exactly(target)
+      expect(User.picker_search("zzz", staff_viewer)).to be_empty
     end
 
-    it ".search escapes LIKE wildcards" do
-      expect(User.search("%")).to be_empty
+    it "gives everyone else a match on username only" do
+      expect(User.picker_search("milez", regular_viewer)).to contain_exactly(target)
+      expect(User.picker_search("zola", regular_viewer)).to be_empty
     end
 
-    it ".search with a blank term matches nothing, and strips the term" do
-      expect(User.search(nil)).to be_empty
-      expect(User.search("   ")).to be_empty
-      expect(User.search("  emile ")).to contain_exactly(target)
+    it "never searches email" do
+      create(:user, name: "Mailbox Holder", username: "mailboxholder", email: "needle.address@example.com")
+      expect(User.picker_search("needle", staff_viewer)).to be_empty
     end
 
-    it ".search lists at most 30 users" do
-      create_list(:user, 31, name: "Capped Person")
-      expect(User.search("capped person").to_a.size).to eq(30)
+    it "matches nothing for a blank term or one shorter than two characters, and strips the term" do
+      expect(User.picker_search(nil, staff_viewer)).to be_empty
+      expect(User.picker_search("   ", staff_viewer)).to be_empty
+      expect(User.picker_search(" e ", staff_viewer)).to be_empty
+      expect(User.picker_search(" em ", staff_viewer)).to contain_exactly(target)
     end
 
-    it ".directory_search needs three characters after stripping and otherwise matches nothing" do
-      expect(User.directory_search("  em ")).to be_empty
-      expect(User.directory_search(nil)).to be_empty
-      expect(User.directory_search(" emile ")).to contain_exactly(target)
+    it "matches % and _ as themselves" do
+      expect(User.picker_search("%%", staff_viewer)).to be_empty
+      expect(User.picker_search("emil_z", staff_viewer)).to be_empty
     end
 
-    it ".fuzzy_search matches trigram-similar names and usernames" do
-      expect(User.fuzzy_search("Emile Zolla")).to include(target)
+    it "lists at most 10 users, by name then id" do
+      create_list(:user, 12, name: "Capped Person")
+      found = User.picker_search("capped person", staff_viewer).to_a
+      expect(found.size).to eq(10)
+      expect(found).to eq(found.sort_by { |user| [user.name, user.id] })
     end
 
-    it ".reduced_fuzzy_search matches on username only" do
-      expect(User.reduced_fuzzy_search("emilez")).to include(target)
-      expect(User.reduced_fuzzy_search("someoneelse")).not_to include(target)
-    end
-
-    it "search scopes exclude soft-deleted users" do
+    it "leaves out soft-deleted users" do
       gone = create(:user, name: "Émile Gone", username: "emilegone", deleted: true)
-      expect(User.search("emilegone")).not_to include(gone)
+      expect(User.picker_search("emilegone", staff_viewer)).not_to include(gone)
     end
   end
 

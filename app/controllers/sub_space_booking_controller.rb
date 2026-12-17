@@ -99,10 +99,9 @@ class SubSpaceBookingController < SessionsController
     approval_failed(e)
   end
 
-  # Typeahead for the "grant access" picker: at most 30 non-deleted users whose name or username contains the
-  # query, as id and name. A blank or too short query lists nobody.
+  # Typeahead for the "grant access" picker: the users User.picker_search finds for the query, as id and name.
   def users
-    render json: User.directory_search(params[:query]).order(:name, :id).as_json(only: %i[id name])
+    render json: User.picker_search(params[:query], current_user).select(:id, :name).as_json(only: %i[id name])
   end
 
   def bookings

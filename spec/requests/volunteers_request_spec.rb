@@ -218,7 +218,7 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
     it "returns nothing for a blank or too-short search" do
       create(:user, :volunteer_with_volunteer_program, name: "Marta Query")
       vol_login!(create(:user, :staff))
-      ["", "ma", "%", "__"].each do |term|
+      ["", "m", "%", "__"].each do |term|
         get populate_users_volunteers_path(search: term)
         expect(JSON.parse(response.body)["users"]).to eq([]), term.inspect
       end
@@ -231,11 +231,11 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(JSON.parse(response.body)["users"]).to eq([])
     end
 
-    it "caps the number of results" do
-      create_list(:user, 35, :volunteer_with_volunteer_program, name: "Capped Person")
+    it "caps the number of results at 10" do
+      create_list(:user, 15, :volunteer_with_volunteer_program, name: "Capped Person")
       vol_login!(create(:user, :staff))
       get populate_users_volunteers_path(search: "capped")
-      expect(JSON.parse(response.body)["users"].size).to eq(30)
+      expect(JSON.parse(response.body)["users"].size).to eq(10)
     end
   end
 

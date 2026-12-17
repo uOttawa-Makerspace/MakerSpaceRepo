@@ -20,22 +20,22 @@ afterEach(() => {
 describe("repository user search", () => {
   const config = () => tomSelectPreset("repository-user");
 
-  it("searches users by username, five at a time", () => {
+  it("searches users by username, ten at a time", () => {
     expect(config()).toMatchObject({
       searchField: ["username"],
       valueField: "id",
       labelField: "username",
-      maxOptions: 5,
+      maxOptions: 10,
       searchPlaceholder: "Add Owner...",
       searchOnKeyUp: true,
     });
   });
 
-  it("only asks the server once more than two characters are typed", () => {
+  it("only asks the server once two characters are typed", () => {
     const { shouldLoad } = config();
     expect(shouldLoad("")).toBe(false);
-    expect(shouldLoad("ab")).toBe(false);
-    expect(shouldLoad("abc")).toBe(true);
+    expect(shouldLoad("a")).toBe(false);
+    expect(shouldLoad("ab")).toBe(true);
   });
 
   const answer = (body, init = {}) =>
