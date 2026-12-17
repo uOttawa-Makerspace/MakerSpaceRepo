@@ -207,17 +207,6 @@ en:
         reward_awarded: "Reward Awarded"
         reviewed_date: "Reviewed Date"
         no_credits: "No Credits (Denied)"
-    joins:
-      add_staff_label: "Add Staff Responsible for the Task:"
-      add_volunteer_label: "Add Volunteer to this Task:"
-      remove_staff_label: "Remove Staff Responsible from this Task:"
-      remove_volunteer_label: "Remove Volunteer from this Task:"
-      choose_staff: "Choose Staff"
-      choose_volunteer: "Choose Volunteer"
-      add_staff: "Add Staff"
-      add_volunteer: "Add Volunteer"
-      remove_staff: "Remove Staff"
-      remove_volunteer: "Remove Volunteer"
     hours:
       approval:
         pending: "Not Accessed"
@@ -663,17 +652,6 @@ fr:
         reward_awarded: "Récompense attribuée"
         reviewed_date: "Date de révision"
         no_credits: "Aucun crédit (refusée)"
-    joins:
-      add_staff_label: "Ajouter un responsable de la tâche :"
-      add_volunteer_label: "Ajouter un bénévole à cette tâche :"
-      remove_staff_label: "Retirer un responsable de cette tâche :"
-      remove_volunteer_label: "Retirer un bénévole de cette tâche :"
-      choose_staff: "Choisir un membre du personnel"
-      choose_volunteer: "Choisir un bénévole"
-      add_staff: "Ajouter le membre du personnel"
-      add_volunteer: "Ajouter le bénévole"
-      remove_staff: "Retirer le membre du personnel"
-      remove_volunteer: "Retirer le bénévole"
     hours:
       approval:
         pending: "Non évaluée"
