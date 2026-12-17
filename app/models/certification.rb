@@ -36,6 +36,22 @@ class Certification < ApplicationRecord
     update(active: false, demotion_reason: reason, demotion_staff: staff)
   end
 
+  # Applies a staff change (active, demotion_reason) and the matching flag on the user as one write:
+  # a demotion records who did it and adds the demotion sentence to the user's flag message; a
+  # restore removes that sentence and unflags the user once the message is empty. Only the two flag
+  # columns of the user change, saved without validating unrelated user fields. Raises
+  # ActiveRecord::RecordInvalid, with nothing saved, when the certification cannot be saved.
+  def update_standing!(attributes, by:)
+    transaction do
+      past_reason = demotion_reason
+      assign_attributes(attributes)
+      self.demotion_staff = by unless active
+      save!
+      user.assign_attributes(active ? cleared_flag(past_reason) : demotion_flag)
+      user.save!(validate: false)
+    end
+  end
+
   # Whether an active certification of the same user, training and level already exists, so
   # restoring this deactivated one would leave the user holding the same certification twice.
   def duplicate_held?
@@ -269,5 +285,21 @@ class Certification < ApplicationRecord
     else
       training_session.training.skill_id
     end
+  end
+
+  private
+
+  def demotion_sentence(name, reason)
+    "; This user was demoted in '#{name}' because '#{reason}'"
+  end
+
+  def cleared_flag(past_reason)
+    message = user.flag_message.to_s.gsub(demotion_sentence(training.name_en, past_reason), "")
+    { flag_message: message, flagged: message.blank? ? false : user.flagged }
+  end
+
+  def demotion_flag
+    sentence = demotion_sentence(training.localized_name, demotion_reason)
+    { flag_message: user.flag_message.to_s + sentence, flagged: true }
   end
 end

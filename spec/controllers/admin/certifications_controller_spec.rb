@@ -96,6 +96,27 @@ RSpec.describe Admin::CertificationsController, type: :controller do
         expect(flash[:notice]).to eq("Action completed.")
       end
 
+      it "writes the exact flag message on demotion and clears it on restore" do
+        patch :update, params: { id: @certification.id, certification: { active: false, demotion_reason: "Unsafe" } }
+        user = @certification.user.reload
+        name = @certification.training.localized_name
+        expect(user.flag_message).to eq("; This user was demoted in '#{name}' because 'Unsafe'")
+        expect(user.flagged).to be(true)
+
+        patch :update, params: { id: @certification.id, certification: { active: true } }
+        expect(user.reload.flag_message).to eq("")
+        expect(user.flagged).to be(false)
+      end
+
+      it "demotes and flags a user whose record fails an unrelated validation" do
+        legacy = build(:user, name: "Bad <name>").tap { |user| user.save(validate: false) }
+        @certification.update!(user: legacy)
+        patch :update, params: { id: @certification.id, certification: { active: false, demotion_reason: "Unsafe" } }
+        expect(Certification.unscoped.find(@certification.id).active).to be(false)
+        expect(@certification.user.reload.flagged).to be(true)
+        expect(flash[:notice]).to eq("Action completed.")
+      end
+
       context "when the trainee was dropped, certified again, and an admin restores the old row" do
         let(:old) { @certification }
         let!(:current) do

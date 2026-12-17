@@ -152,6 +152,19 @@ RSpec.describe "Admin error messages", type: :request,
     end
   end
 
+  # The controller loads the row itself, so the instance it gets is the one that refuses the save.
+  def refuse_certification_save(certification)
+    allow(Certification).to receive(:unscoped).and_wrap_original do |original|
+      original.call.tap do |relation|
+        allow(relation).to receive(:find).and_return(certification)
+      end
+    end
+    allow(certification).to receive(:save!) do
+      certification.errors.add(:base, "Refused for the spec")
+      raise ActiveRecord::RecordInvalid, certification
+    end
+  end
+
   describe "certifications",
     mutant_expression: [
       "Admin::CertificationsController#update",
@@ -159,10 +172,13 @@ RSpec.describe "Admin error messages", type: :request,
     ] do
     let!(:certification) { create(:certification) }
 
-    it "names the failed update and delete" do
-      refuse_writes(Certification, :update)
+    it "names the failed update" do
+      refuse_certification_save(certification)
       patch admin_certification_path(certification), params: { certification: { active: false } }
       expect(flash[:alert]).to eq("The certification was not updated. Refused for the spec")
+    end
+
+    it "names the failed delete" do
       refuse_writes(Certification, :destroy)
       delete admin_certification_path(certification)
       expect(flash[:alert]).to eq("The certification was not deleted. Refused for the spec")
