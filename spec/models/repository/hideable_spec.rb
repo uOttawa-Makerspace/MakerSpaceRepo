@@ -208,6 +208,7 @@ RSpec.describe Repository::Hideable do
     end
 
     it "refuses when the owner's account is deleted, saying so" do
+      # Another account must exist, so the refusal is about this repository's owner and not about there being no users at all.
       create(:user, :regular_user)
       owner.update_columns(deleted: true)
       expect(repo.restore!).to be(false)
