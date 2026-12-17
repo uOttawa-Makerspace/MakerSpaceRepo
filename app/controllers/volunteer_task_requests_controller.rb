@@ -150,6 +150,10 @@ class VolunteerTaskRequestsController < SessionsController
       award_approval(volunteer_task_request) if volunteer_task_request.approval
       volunteer_task_request.saved_change_to_approval? ? :updated : :unchanged
     end
+  rescue ActiveRecord::RecordInvalid => e
+    # The award raised: the lock's transaction rolled the approval back with it, so nothing was decided.
+    volunteer_task_request.errors.merge!(e.record.errors)
+    :failed
   end
 
   # Declining one's own request stays allowed (withdrawing it); approving it does not.
