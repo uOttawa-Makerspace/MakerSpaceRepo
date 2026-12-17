@@ -18,9 +18,7 @@
               <% else %>
                 <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_pending.series_nav if @pagy_pending && @pagy_pending.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_pending) %>
             </div>
 
             <!-- Bulk Approve Form Handle -->
@@ -123,9 +121,7 @@
               <% else %>
                 <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_approved.series_nav if @pagy_approved && @pagy_approved.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_approved) %>
             </div>
             
             <table class="table table-hover align-middle mb-0 table-sub-space-booking-accepted">
@@ -185,9 +181,7 @@
               <% else %>
                 <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_declined.series_nav if @pagy_declined && @pagy_declined.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_declined) %>
             </div>
             
             <table class="table table-hover align-middle mb-0 table-sub-space-booking-declined">
@@ -334,9 +328,7 @@
               <% else %>
                 <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_old_pending.series_nav if @pagy_old_pending && @pagy_old_pending.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_old_pending) %>
             </div>
             <table class="table table-hover align-middle mb-0">
               <thead class="table-secondary">
@@ -386,9 +378,7 @@
               <% else %>
                 <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_old_approved.series_nav if @pagy_old_approved && @pagy_old_approved.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_old_approved) %>
             </div>
             <table class="table table-hover align-middle mb-0">
               <thead class="table-secondary">
@@ -438,9 +428,7 @@
               <% else %>
                 <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_old_declined.series_nav if @pagy_old_declined && @pagy_old_declined.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_old_declined) %>
             </div>
             <table class="table table-hover align-middle mb-0">
               <thead class="table-secondary">

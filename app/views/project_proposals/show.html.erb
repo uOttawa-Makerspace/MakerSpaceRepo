@@ -331,11 +331,7 @@
         <% end %>
     </div>
 
-    <% if @pagy && @pagy.pages > 1 %>
-        <div class="d-flex justify-content-center mb-4">
-            <%== @pagy.series_nav(:bootstrap) %>
-        </div>
-    <% end %>
+    <%= render PaginationComponent.new(pagy: @pagy) %>
 <% end %>
 
 <%= vite_javascript_tag 'carousel_thumbnails', 'data-turbo-track': 'reload' %>
