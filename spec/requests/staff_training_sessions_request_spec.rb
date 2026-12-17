@@ -84,6 +84,21 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
       end
     end
 
+    it "refuses the JSON form data to a guest, a regular user and a volunteer without any email" do
+      student_email = create(:user, :regular_user).email
+      get new_staff_training_session_path(format: :json)
+      expect(response).to have_http_status(:found)
+      expect(response.location).to start_with("http://www.example.com/login")
+      expect(response.body).not_to include(student_email)
+      %i[regular volunteer].each do |role|
+        sign_in_as(role)
+        get new_staff_training_session_path(format: :json)
+        expect(response).to have_http_status(:forbidden)
+        expect(response.body).not_to include(student_email)
+        expect(response.body).not_to include("@")
+      end
+    end
+
     it "bounces a staff member who is not the trainer from show/update/certify/destroy, to the new-session page" do
       sign_in_as(:staff)
       [calls[:show], calls[:update], calls[:certify], calls[:revoke], calls[:destroy], calls[:report]].each do |call|
@@ -115,12 +130,55 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         user = JSON.parse(response.body).first["users"].first
         expect(user.keys).to match_array(%w[id username name email role])
       end
+
+      def listed_session_ids
+        Nokogiri::HTML(response.body).css("td.action-cell a.btn-success").map { |a| a["href"][%r{/(\d+)\z}, 1].to_i }
+      end
+
+      # Bullet under CI=1 raises if the preload of the associations the page reads is removed.
+      it "lists only my sessions in the page, newest first" do
+        older = create(:training_session, user: trainer, training: training, space: space)
+        older.update_columns(created_at: 2.days.ago)
+        record.update_columns(created_at: 1.day.ago)
+        newer = create(:training_session, user: trainer, training: training, space: space)
+        newer.update_columns(created_at: 1.hour.from_now)
+        [record, older, newer].each do |session|
+          session.users << create(:user, :regular_user)
+          create(:certification, training_session: session, training: training, user: create(:user, :regular_user))
+        end
+        create(:training_session, user: create(:user, :staff))
+        # The model's default order is updated_at; with equal values the index falls back to created_at.
+        TrainingSession.unscoped.where(id: [record, older, newer]).update_all(updated_at: Time.zone.parse("2026-01-01 12:00"))
+
+        get staff_training_sessions_path
+
+        expect(response).to have_http_status(:ok)
+        expect(listed_session_ids).to eq([newer.id, record.id, older.id])
+      end
+
+      it "shows 50 sessions per page and the rest on the next page" do
+        create_list(:training_session, 50, user: trainer, training: training, space: space)
+
+        get staff_training_sessions_path
+        first_page = listed_session_ids
+        get staff_training_sessions_path(page: 2)
+
+        expect(first_page.size).to eq(50)
+        expect(listed_session_ids.size).to eq(1)
+        expect(first_page + listed_session_ids).to match_array(TrainingSession.where(user_id: trainer.id).ids)
+      end
     end
 
     describe "GET new", mutant_expression: "Staff::TrainingSessionsController#new" do
-      it "renders the form" do
+      it "renders the form posting a new session to the create action, with the space and the field names" do
         get new_staff_training_session_path
         expect(response).to have_http_status(:ok)
+        form = Nokogiri::HTML(response.body).at_css("form#new_training_session")
+        expect(form["action"]).to eq(staff_training_sessions_path)
+        expect(form["method"]).to eq("post")
+        expect(form.at_css("input[type=hidden][name='training_session[space_id]']")["value"]).to eq(space.id.to_s)
+        expect(form.css("select").map { |select| select["name"] }).to include("training_id", "level", "course")
+        expect(form.css("select[name=training_id] option").map { |o| o["value"] }).to include(training.id.to_s)
       end
 
       it "answers the JSON used by the form: trainings of the space, levels, course names, staff, signed-in users" do
@@ -128,6 +186,21 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         body = JSON.parse(response.body)
         expect(body.keys).to match_array(%w[trainings level course_names admins users])
         expect(body["level"]).to eq(%w[Beginner Intermediate Advanced])
+      end
+
+      it "fills the JSON with exact ids, names and emails" do
+        CourseName.find_or_create_by!(name: "ENG 101")
+        create(:lab_session, user: student, space: space, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
+        other_staff = create(:user, :admin)
+        create(:user, :regular_user)
+
+        get new_staff_training_session_path(format: :json)
+
+        body = JSON.parse(response.body)
+        expect(body["trainings"]).to eq([[training.id, training.name_en]])
+        expect(body["course_names"]).to eq(CourseName.pluck(:name))
+        expect(body["admins"]).to match_array([[trainer.id, trainer.name], [other_staff.id, other_staff.name]])
+        expect(body["users"]).to eq([[student.id, student.name, student.email]])
       end
     end
 

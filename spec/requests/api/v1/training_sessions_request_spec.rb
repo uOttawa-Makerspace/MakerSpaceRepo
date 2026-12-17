@@ -111,6 +111,34 @@ RSpec.describe "/api/v1 training sessions",
       expect(body["trainings"]).to eq([[training.id, training.name_en]])
     end
 
+    it "treats an empty space_id as omitted: the caller's current space" do
+      staff.update_columns(space_id: space.id)
+      training
+      create(:training, spaces: [unassigned_space])
+      api_get "/api/v1/training_session_options?space_id=", as: staff
+      expect(response).to have_http_status(:ok)
+      expect(body["trainings"]).to eq([[training.id, training.name_en]])
+    end
+
+    it "answers 403 space_not_assigned only when no space exists, so the caller has no current space" do
+      expect(Space.count).to eq(0)
+      loner = create(:user, :staff)
+      api_get "/api/v1/training_session_options", as: loner
+      expect(response).to have_http_status(:forbidden)
+      expect(error["code"]).to eq("space_not_assigned")
+      expect(error["message"]).to eq("You are not assigned to that space")
+    end
+
+    it "lists the trainings of the requested space only, and only id and name for trainees" do
+      training
+      create(:training, spaces: [unassigned_space])
+      create(:lab_session, user: student, space: space, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
+      create(:lab_session, user: second, space: unassigned_space, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
+      api_get "/api/v1/training_session_options?space_id=#{space.id}", as: staff
+      expect(body["trainings"]).to eq([[training.id, training.name_en]])
+      expect(body["trainees"]).to eq([[student.id, student.name]])
+    end
+
     it "uses the saved space when space_id is omitted, even one the caller is not assigned to" do
       staff.update_columns(space_id: unassigned_space.id)
       training

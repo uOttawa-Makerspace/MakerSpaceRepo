@@ -46,7 +46,7 @@ Always JSON, always a real status:
 | 429    | Rate limited                                                       | `rate_limited`                                                                   |
 | 503    | Upstream unavailable, nothing saved                                | `service_unavailable`                                                            |
 
-`space_not_assigned` (403, message "You are not assigned to that space"): reserved for a staff member naming a space they may not work in. Staff and admins currently work in any space, whatever spaces they are assigned to (assignments set calendar colours and shift lists), so no endpoint returns it today.
+`space_not_assigned` (403, message "You are not assigned to that space"): `GET /training_session_options` returns it when no `space_id` is sent and no space exists, so the caller has no current space. It is also reserved for a staff member naming a space they may not work in; staff and admins currently work in any space, whatever spaces they are assigned to (assignments set calendar colours and shift lists), so no other endpoint returns it today.
 
 401 responses carry `WWW-Authenticate: Bearer realm="makerepo"`.
 
