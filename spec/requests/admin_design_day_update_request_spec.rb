@@ -71,6 +71,39 @@ RSpec.describe "PATCH /admin/design_day", type: :request, mutant_expression: "Ad
     expect(DesignDay.current.floorplans).not_to be_attached
   end
 
+  # A blob whose stored service name is blank is refused by its own validation, which is how the metadata write of
+  # the second floorplan can fail after the design day and the first floorplan were written.
+  context "when one floorplan's details cannot be stored" do
+    let(:design_day) { DesignDay.instance }
+
+    before do
+      %w[level1 atrium].each do |name|
+        design_day.floorplans.attach(io: File.open(Rails.root.join("spec/support/assets/test.png")),
+                                     filename: "#{name}.png", content_type: "image/png")
+      end
+      refused = design_day.floorplans.last.blob
+      refused.service_name = ""
+      refused.save!(validate: false)
+      sign_in_as(:admin)
+    end
+
+    it "stores nothing and queues no preview, and tells the admin" do
+      signed_ids = design_day.floorplans.map { it.blob.signed_id }
+      expect do
+        patch "/admin/design_day", params: { design_day: {
+          day: "2026-03-14", sheet_key: "CHANGED", floorplans: signed_ids,
+          floorplan_title: ["First", "Second"], floorplan_day: %w[2 2]
+        } }
+      end.not_to have_enqueued_job(ActiveStorage::TransformJob)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Failed to update configuration")
+      stored = DesignDay.current
+      expect(stored.sheet_key).to eq("")
+      expect(stored.floorplans.map { it.metadata["floorplan_title"] }).to eq([nil, nil])
+    end
+  end
+
   it "makes no preview, and saves nothing, when a regular user submits the form" do
     DesignDay.instance
     sign_in_as(:regular)
