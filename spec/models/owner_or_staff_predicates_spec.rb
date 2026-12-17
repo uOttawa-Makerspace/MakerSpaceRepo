@@ -81,6 +81,22 @@ RSpec.describe "Owner and role predicates", type: :model do
     expect(verdicts(LockerRental.new(rented_by_id: owner.id), :accessible_by?)).to eq(owner_or_staff)
   end
 
+  it "owner-or-admin predicates refuse a missing user" do
+    pending_booking = SubSpaceBooking.new(user_id: owner.id)
+    allow(pending_booking).to receive_messages(pending?: true, approved?: false)
+    checks = [
+      [Comment.new(user_id: owner.id), :deletable_by?],
+      [ProjectProposal.new(user_id: owner.id), :editable_by?],
+      [ProjectJoin.new(user_id: owner.id), :removable_by?],
+      [JobOrder.new(user_id: owner.id), :tasks_managed_by?],
+      [SubSpaceBooking.new(user_id: owner.id), :managed_by?],
+      [pending_booking, :editable_by?],
+      [KeyRequest.new(user_id: owner.id), :viewable_by?],
+      [KeyCertification.new(user_id: owner.id), :viewable_by?]
+    ]
+    expect(checks.map { |record, predicate| record.public_send(predicate, nil) }).to all(be(false))
+  end
+
   it "Ownable: no user, no owner and a user without an id own nothing; LockerRental's owner is the renter" do
     expect(Comment.new(user_id: owner.id).owned_by?(nil)).to be(false)
     expect(Comment.new.owned_by?(guest)).to be(false)
