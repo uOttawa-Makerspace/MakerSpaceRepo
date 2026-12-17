@@ -102,15 +102,19 @@ class Admin::EventsController < AdminAreaController
 
   private
 
-  # Publishes the space's drafts that start in the shown range; each one that cannot be saved is named in an alert.
+  # Publishes the space's drafts that start in the shown range, all or none; each one that cannot be saved is named in
+  # an alert. The Google pushes are queued once the publish has committed.
   def publish_range
     space_id = params[:space_id]
     return redirect_back(fallback_location: admin_calendar_index_path, alert: "Space ID is required.") if space_id.blank?
 
-    published, failed = Event.publish_drafts(space_id, @view_start..@view_end, by: current_user, &:push_to_google_later)
-    failures = failed.map { |event| publish_failure(event) }
-    flash[:alert] = "Failed to publish #{failures.size} event(s): #{failures.to_sentence}" if failures.any?
-    redirect_back(fallback_location: admin_calendar_index_path, notice: "#{published.size} event(s) published.")
+    published, failed = Event.publish_drafts(space_id, @view_start..@view_end, by: current_user)
+    published.each(&:push_to_google_later)
+    if failed.any?
+      redirect_back(fallback_location: admin_calendar_index_path, alert: publish_range_alert(failed))
+    else
+      redirect_back(fallback_location: admin_calendar_index_path, notice: "#{published.size} event(s) published.")
+    end
   end
 
   def publish_one
@@ -121,6 +125,11 @@ class Admin::EventsController < AdminAreaController
 
     @event.push_to_google_later
     dialog_done(notice: "Event published successfully.")
+  end
+
+  def publish_range_alert(failed)
+    failures = failed.map { |event| publish_failure(event) }
+    I18n.t("errors.admin.events.publish_range_failed", count: failures.size, failures: failures.to_sentence)
   end
 
   def publish_failure(event)

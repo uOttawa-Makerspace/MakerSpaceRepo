@@ -305,6 +305,11 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  # A stored repeat rule that is no longer valid, so the event can be saved only until it is published.
+  def with_unpublishable_rule(event)
+    event.tap { |row| row.update_column(:recurrence_rule, "DTSTART:20270402T140000Z\nRRULE:FREQ=MINUTELY") }
+  end
+
   describe ".publish_drafts" do
     let(:editor) { create(:user, :admin) }
     let(:range) { Time.utc(2027, 4, 1)..Time.utc(2027, 4, 3) }
@@ -314,23 +319,62 @@ RSpec.describe Event, type: :model do
                              end_time: Time.utc(2027, 4, 2, 15), **attrs)
     end
 
-    it "publishes the space's drafts in the range as the editor, yielding each saved one, and returns the failures" do
+    def broken_draft(**attrs) = with_unpublishable_rule(draft(**attrs))
+
+    it "publishes the space's drafts in the range as the editor and returns them, leaving the others as they were" do
       first = draft
-      broken = draft(title: "Broken")
-      broken.update_column(:recurrence_rule, "DTSTART:20270402T140000Z\nRRULE:FREQ=MINUTELY")
+      second = draft(title: "Second")
       outside = draft(start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15))
       elsewhere = create(:event, :draft, space: create(:space), created_by: creator, start_time: Time.utc(2027, 4, 2, 14),
                                          end_time: Time.utc(2027, 4, 2, 15))
-      yielded = []
 
-      published, failed = described_class.publish_drafts(space.id, range, by: editor) { |event| yielded << event }
+      published, failed = described_class.publish_drafts(space.id, range, by: editor)
 
-      expect(published).to eq([first])
-      expect(yielded).to eq([first])
-      expect(failed).to eq([broken])
-      expect(failed.first.errors[:recurrence_rule]).to be_present
-      expect(first.reload).to have_attributes(draft: false, updated_by: editor)
-      expect([broken, outside, elsewhere].map { |event| event.reload.draft }).to eq([true, true, true])
+      expect(published).to contain_exactly(first, second)
+      expect(failed).to be_empty
+      expect([first, second].map { |event| event.reload.attributes.slice("draft", "updated_by_id") })
+        .to all(eq("draft" => false, "updated_by_id" => editor.id))
+      expect([outside, elsewhere].map { |event| event.reload.draft }).to eq([true, true])
+    end
+
+    it "publishes none of the drafts when one cannot be saved, and returns every one that could not be" do
+      good = draft
+      broken = broken_draft(title: "Broken")
+      also_broken = broken_draft(title: "Also broken")
+
+      published, failed = described_class.publish_drafts(space.id, range, by: editor)
+
+      expect(published).to be_empty
+      expect(failed).to contain_exactly(broken, also_broken)
+      expect(failed.map { |event| event.errors[:recurrence_rule] }).to all(be_present)
+      expect([good, broken, also_broken].map { |event| event.reload.attributes.slice("draft", "updated_by_id") })
+        .to all(eq("draft" => true, "updated_by_id" => nil))
+    end
+
+    it "still publishes none of them when the caller is already inside a transaction" do
+      good = draft
+      broken_draft
+
+      described_class.transaction do
+        published, = described_class.publish_drafts(space.id, range, by: editor)
+        expect(published).to be_empty
+        expect(described_class.where(id: good.id, draft: false)).to be_empty
+      end
+
+      expect(good.reload.draft).to be(true)
+    end
+  end
+
+  describe "#publish" do
+    it "makes one draft live as the editor, or answers false and leaves it a draft" do
+      editor = create(:user, :admin)
+      event = create(:event, :draft, space: space, created_by: creator)
+      broken = with_unpublishable_rule(create(:event, :draft, space: space, created_by: creator))
+
+      expect(event.publish(by: editor)).to be(true)
+      expect(broken.publish(by: editor)).to be(false)
+      expect(event.reload).to have_attributes(draft: false, updated_by: editor)
+      expect(broken.reload).to have_attributes(draft: true, updated_by_id: nil)
     end
   end
 

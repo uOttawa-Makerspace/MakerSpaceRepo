@@ -250,19 +250,17 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
                                               end_time: zone.local(2027, 3, 31, 1))
         elsewhere = create(:event, :draft, start_time: zone.local(2027, 4, 1, 9), end_time: zone.local(2027, 4, 1, 10))
         published = create(:event, space: space, start_time: zone.local(2027, 4, 1, 9), end_time: zone.local(2027, 4, 1, 10))
-        failing = create(:event, :draft, space: space, event_type: "training", title: "", training: nil,
-                                         start_time: zone.local(2027, 4, 1, 12), end_time: zone.local(2027, 4, 1, 13))
         log_in!(admin)
 
         publish_range
 
         expect(response).to redirect_to(referer)
         expect(flash[:notice]).to eq("3 event(s) published.")
-        expect(flash[:alert]).to eq("Failed to publish 1 event(s): Event ##{failing.id} (Training This field is required.)")
+        expect(flash[:alert]).to be_nil
         [single, series, at_end].each do |event|
           expect(event.reload).to have_attributes(draft: false, updated_by_id: admin.id)
         end
-        [after_end, before_start, elsewhere, failing].each do |event|
+        [after_end, before_start, elsewhere].each do |event|
           expect(event.reload).to have_attributes(draft: true, updated_by_id: nil)
         end
         expect(published.reload.updated_by_id).to be_nil
@@ -270,20 +268,24 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
       end
     end
 
-    it "names a failing draft by its title and joins several failures in one sentence" do
+    it "publishes none of the drafts when one cannot be published, and names every one that failed" do
       travel_to(zone.local(2027, 4, 1, 18)) do
+        good = create(:event, :draft, space: space, start_time: zone.local(2027, 4, 1, 8), end_time: zone.local(2027, 4, 1, 9))
         first = create(:event, :draft, space: space, event_type: "training", title: "Lathe", training: nil,
                                        start_time: zone.local(2027, 4, 1, 9), end_time: zone.local(2027, 4, 1, 10))
-        second = create(:event, :draft, space: space, event_type: "training", title: "Mill", training: nil,
+        second = create(:event, :draft, space: space, event_type: "training", title: "", training: nil,
                                         start_time: zone.local(2027, 4, 1, 11), end_time: zone.local(2027, 4, 1, 12))
         log_in!(admin)
 
         publish_range
 
-        expect(flash[:notice]).to eq("0 event(s) published.")
-        expect(flash[:alert]).to start_with("Failed to publish 2 event(s): ")
-        expect(flash[:alert]).to include("Lathe (Training This field is required.)", "Mill (Training This field is required.)", " and ")
-        expect([first, second].map { |event| event.reload.draft }).to eq([true, true])
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq(
+          "2 event(s) could not be published, so none of the drafts were published: " \
+          "Lathe (Training This field is required.) and Event ##{second.id} (Training This field is required.)"
+        )
+        expect([good, first, second].map { |event| event.reload.attributes.slice("draft", "updated_by_id") })
+          .to all(eq("draft" => true, "updated_by_id" => nil))
         expect(push_jobs).to be_empty
       end
     end
