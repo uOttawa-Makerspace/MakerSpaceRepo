@@ -283,6 +283,14 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
       expect(ivar(:info)).to be_nil
     end
 
+    it "without dates picks the space of the admin's highest-id visit, whatever its times" do
+      beta = create(:space, name: "Space Two")
+      create(:lab_session, space: alpha, user: admin, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
+      create(:lab_session, space: beta, user: admin, sign_in_time: 5.days.ago, sign_out_time: 4.days.ago)
+      report("popular_hours")
+      expect(ivar(:space)).to eq(beta)
+    end
+
     it "with dates builds the per-weekday hourly averages and keeps the report type" do
       create(:lab_session, space: alpha, user: create(:user), created_at: Time.utc(2026, 3, 10, 15))
       create(:lab_session, space: alpha, user: create(:user), created_at: Time.utc(2026, 3, 10, 15, 30))

@@ -32,6 +32,25 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
     end
   end
 
+  describe "signed in column of the users inside", mutant_expression: "Staff::TrainingSessionsController#new" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    it "shows when the newest visit, in any space, started" do
+      travel_to(Time.zone.local(2026, 3, 10, 12)) do
+        other = create(:space)
+        inside = create(:user, :regular_user)
+        create(:lab_session, user: inside, space: space, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
+        create(:lab_session, user: inside, space: other, sign_in_time: 3.days.ago, sign_out_time: 3.days.ago + 1.hour)
+        log_in!(trainer)
+
+        get new_staff_training_session_path(space_id: space.id)
+
+        cell = Nokogiri::HTML(response.body).at_css("#staff-users-table td.signed-in-cell")
+        expect(cell.text.squish).to eq("3 days ago")
+      end
+    end
+  end
+
   describe "role matrix",
     mutant_expression: [
       "Staff::TrainingSessionsController#index",

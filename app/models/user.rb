@@ -1299,13 +1299,13 @@ class User < ApplicationRecord
   # ============================================
 
   def location
-    lab_sessions.last&.space&.name || 'no sign in yet'
+    latest_lab_session&.space&.name || 'no sign in yet'
   end
 
-  # The user's newest session in any space, from the loaded sessions so a listing of
-  # many users preloads them once.
+  # The user's newest session (highest id) in any space. Reads the loaded sessions, so a
+  # listing of many users preloads them once; otherwise asks the database for just that one.
   def latest_lab_session
-    lab_sessions.max_by(&:id)
+    lab_sessions.loaded? ? lab_sessions.max_by(&:id) : lab_sessions.newest_first.first
   end
 
   # The user's newest session in one space.
