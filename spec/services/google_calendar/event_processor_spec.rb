@@ -258,6 +258,11 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
       expect(booking_for("evt-1")).to be_nil
     end
 
+    it "treats an event with a start but no end as a deletion too" do
+      described_class.process(c18_gcal_event(end_nil: true))
+      expect(booking_for("evt-1")).to be_nil
+    end
+
     it "does nothing for a cancelled event we never stored" do
       expect { described_class.process(c18_gcal_event(id: "never", status: "cancelled")) }
         .not_to change(SubSpaceBooking, :count)
