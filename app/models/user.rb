@@ -539,14 +539,20 @@ class User < ApplicationRecord
   PICKER_MIN_LENGTH = 2
   PICKER_LIMIT = 10
 
-  # The users a "choose a user" picker offers for the text typed: part of the username, or for staff and
-  # admins also part of the name (case, accents and surrounding spaces are ignored, % and _ match
+  # What a "choose a user" picker searches and shows of a user to this viewer: the name and username for
+  # staff (admins are staff), the username alone for everyone else.
+  def self.picker_fields(viewer)
+    viewer.staff? ? %i[name username] : %i[username]
+  end
+
+  # The users a "choose a user" picker offers for the text typed: part of the username, or for staff
+  # also part of the name (case, accents and surrounding spaces are ignored, % and _ match
   # themselves). A term shorter than PICKER_MIN_LENGTH matches nobody. At most PICKER_LIMIT users, by
   # name then id. Email is never searched.
   def self.picker_search(term, viewer)
     return none if term.to_s.strip.length < PICKER_MIN_LENGTH
 
-    columns = viewer.staff? ? %w[users.name users.username] : %w[users.username]
+    columns = picker_fields(viewer).map { |field| "users.#{field}" }
     matching_text(term, *columns).order(:name, :id).limit(PICKER_LIMIT)
   end
 

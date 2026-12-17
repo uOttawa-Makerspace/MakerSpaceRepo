@@ -1,5 +1,6 @@
 class ProjectKitsController < DevelopmentProgramsController
   include AdminOnly
+  include AnswersUserPicker
   before_action :current_user
   before_action :signed_in
   before_action :with_development_header
@@ -44,9 +45,7 @@ class ProjectKitsController < DevelopmentProgramsController
   end
 
   def populate_kit_users
-    json_data =
-      User.picker_search(params[:search], current_user).select(:id, :name, :username)
-    render json: { users: json_data }
+    render_user_picker(params[:search], :id, :name, :username)
   end
 
   def mark_delivered
