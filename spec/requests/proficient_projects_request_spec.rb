@@ -1066,7 +1066,8 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
     it "says why a revoke could not be saved: nothing is written and no mail is sent" do
       content_sign_in_as(:admin)
       ActionMailer::Base.deliveries.clear
-      oi.update_column(:quantity, 0)
+      oi.quantity = 0
+      allow_any_instance_of(OrderItem).to receive(:update!) { oi.save! }
       post revoke_project_proficient_projects_path,
            params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
       expect(flash[:alert]).to start_with("The submission could not be revoked: Quantity")
