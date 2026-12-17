@@ -72,7 +72,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
   describe "as admin" do
     before { content_sign_in_as(:admin) }
 
-    it "renders index and new" do
+    it "renders index and new",
+      mutant_expression: ["VideosController#index", "VideosController#new"] do
       create(:video, :with_video, proficient_project: project)
       get videos_path
       expect(response).to have_http_status(:ok)
@@ -81,7 +82,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(response.body).to include("direct_upload") # file field wired for ActiveStorage direct upload (data-direct-upload-url)
     end
 
-    it "creates a video from direct-upload signed ids and marks it processed" do
+    it "creates a video from direct-upload signed ids and marks it processed",
+      mutant_expression: "VideosController#create" do
       blob = direct_blob(filename: "clip.mp4", content_type: "video/mp4")
       expect { post videos_path, params: video_params([blob]) }.to change(Video, :count).by(1)
       v = Video.last
@@ -94,7 +96,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
 
     # The row cannot be made to refuse its own save with real data after the first save, so the second write is
     # stubbed on the instance the controller builds: a created video must not depend on a second write.
-    it "marks the video processed in the one write that creates it" do
+    it "marks the video processed in the one write that creates it",
+      mutant_expression: "VideosController#create" do
       blob = direct_blob(filename: "clip.mp4", content_type: "video/mp4")
       allow(Video).to receive(:new).and_wrap_original do |original, *args|
         original.call(*args).tap { |built| allow(built).to receive(:update).and_return(false) }
@@ -105,7 +108,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(Video.last.processed).to be(true)
     end
 
-    it "refuses a video with no project or module, and one with both" do
+    it "refuses a video with no project or module, and one with both",
+      mutant_expression: "VideosController#create" do
       blob = direct_blob(filename: "a.mp4", content_type: "video/mp4")
       mod = create(:learning_module)
       expect { post videos_path, params: video_params([blob], proficient_project_id: "") }.not_to change(Video, :count)
@@ -114,14 +118,16 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(response).to redirect_to(new_video_path)
     end
 
-    it "also accepts a classic multipart upload" do
+    it "also accepts a classic multipart upload",
+      mutant_expression: "VideosController#create" do
       expect do
         post videos_path, params: { video: { proficient_project_id: project.id, video: [FilesTestHelper.mp4] } }
       end.to change(Video, :count).by(1)
       expect(Video.last.video.first.filename.to_s).to eq("1sec.mp4")
     end
 
-    it "rejects a declared non-video content type server-side (redirects to new with an alert)" do
+    it "rejects a declared non-video content type server-side (redirects to new with an alert)",
+      mutant_expression: "VideosController#create" do
       blob = direct_blob(filename: "evil.exe", content_type: "application/x-msdownload", content: "MZ" * 100)
       expect { post videos_path, params: video_params([blob]) }.not_to change(Video, :count)
       expect(response).to redirect_to(new_video_path)
@@ -129,13 +135,15 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
     end
 
     # the bytes must sniff as a video; the declared type and filename no longer decide
-    it "refuses bytes that are not a video even when declared video/mp4 and named .mp4" do
+    it "refuses bytes that are not a video even when declared video/mp4 and named .mp4",
+      mutant_expression: "VideosController#create" do
       blob = direct_blob(filename: "malware.mp4", content_type: "video/mp4", content: "plain text bytes" * 1000)
       expect { post videos_path, params: video_params([blob]) }.not_to change(Video, :count)
       expect(response).to redirect_to(new_video_path)
     end
 
-    it "accepts real mp4, mov and avi bytes" do
+    it "accepts real mp4, mov and avi bytes",
+      mutant_expression: "VideosController#create" do
       mp4 = "\x00\x00\x00\x18ftypmp42".b + ("\x00" * 30)
       mov = "\x00\x00\x00\x14ftypqt  ".b + ("\x00" * 30)
       avi = "RIFF\x00\x00\x00\x00AVI LIST".b + ("\x00" * 30)
@@ -146,19 +154,22 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(Video.last.video.count).to eq(3)
     end
 
-    it "refuses a video over the size cap" do
+    it "refuses a video over the size cap",
+      mutant_expression: "VideosController#create" do
       stub_const("Video::MAX_VIDEO_SIZE", 10.bytes)
       blob = direct_blob(filename: "clip.mp4", content_type: "video/mp4", content: MP4_BYTES)
       expect { post videos_path, params: video_params([blob]) }.not_to change(Video, :count)
     end
 
-    it "does sniff identifiable content: an executable declared video/mp4 is refused" do
+    it "does sniff identifiable content: an executable declared video/mp4 is refused",
+      mutant_expression: "VideosController#create" do
       blob = direct_blob(filename: "malware.mp4", content_type: "video/mp4", content: "MZ" * 1000)
       expect { post videos_path, params: video_params([blob]) }.not_to change(Video, :count)
       expect(response).to redirect_to(new_video_path)
     end
 
-    it "lists a video that belongs to a learning module" do
+    it "lists a video that belongs to a learning module",
+      mutant_expression: "VideosController#create" do
       blob = direct_blob(filename: "clip.mp4", content_type: "video/mp4")
       mod = create(:learning_module)
       expect { post videos_path, params: { video: { learning_module_id: mod.id, video: [blob.signed_id] } } }.to change(Video, :count).by(1)
@@ -167,12 +178,14 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(response).to have_http_status(:ok)
     end
 
-    it "redirects with the parameter_missing alert when the video root is absent" do
+    it "redirects with the parameter_missing alert when the video root is absent",
+      mutant_expression: "VideosController#create" do
       post videos_path, params: {}
       expect(response).to redirect_to(root_path)
     end
 
-    it "destroys one attachment and the Video row once it has none left" do
+    it "destroys one attachment and the Video row once it has none left",
+      mutant_expression: ["VideosController#destroy", "VideosController#set_video", "Video#remove_file"] do
       video = create(:video, :with_video, proficient_project: project)
       att = video.video.first
       expect { delete video_path(video), params: { video_id: att.id } }.to change(Video, :count).by(-1)
@@ -181,7 +194,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(ActiveStorage::Attachment.exists?(att.id)).to be(false)
     end
 
-    it "removes the file itself once the video is deleted" do
+    it "removes the file itself once the video is deleted",
+      mutant_expression: ["VideosController#destroy", "VideosController#set_video", "Video#remove_file"] do
       video = create(:video, :with_video, proficient_project: project)
       blob = video.video.first.blob
       perform_enqueued_jobs { delete video_path(video), params: { video_id: video.video.first.id } }
@@ -190,7 +204,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
 
     # The row cannot be made to refuse a delete with real data, so the refusal is stubbed on the instance the
     # controller loads: a refused delete must leave the file in place, not remove it first.
-    it "keeps the file and the video, and says so, when the video cannot be deleted" do
+    it "keeps the file and the video, and says so, when the video cannot be deleted",
+      mutant_expression: ["VideosController#destroy", "VideosController#set_video", "Video#remove_file"] do
       video = create(:video, :with_video, proficient_project: project)
       blob = video.video.first.blob
       allow(Video).to receive(:find).and_call_original
@@ -206,7 +221,8 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(flash[:alert]).to eq(I18n.t("errors.videos.not_deleted"))
     end
 
-    it "keeps the Video row while other attachments remain" do
+    it "keeps the Video row while other attachments remain",
+      mutant_expression: ["VideosController#destroy", "VideosController#set_video", "Video#remove_file"] do
       video = create(:video, proficient_project: project)
       video.video.attach([direct_blob(filename: "a.mp4", content_type: "video/mp4"), direct_blob(filename: "b.mp4", content_type: "video/mp4")])
       delete video_path(video), params: { video_id: video.video.first.id }
@@ -214,7 +230,27 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(video.reload.video.count).to eq(1)
     end
 
-    it "404s when the attachment id belongs to another video" do
+    it "says the file was deleted when one of several files is taken away",
+      mutant_expression: ["VideosController#destroy", "Video#remove_file"] do
+      video = create(:video, proficient_project: project)
+      blobs = %w[a b].map { |name| direct_blob(filename: "#{name}.mp4", content_type: "video/mp4") }
+      video.video.attach(blobs)
+      delete video_path(video), params: { video_id: video.video.first.id }
+      expect(response).to redirect_to(videos_path)
+      expect(flash[:notice]).to eq("Video Deleted.")
+      expect(flash[:alert]).to be_nil
+    end
+
+    it "404s when no attachment id is given and keeps the video",
+      mutant_expression: ["VideosController#destroy", "Video#remove_file"] do
+      video = create(:video, :with_video, proficient_project: project)
+      delete video_path(video)
+      expect(response).to have_http_status(:not_found)
+      expect(video.reload.video).to be_attached
+    end
+
+    it "404s when the attachment id belongs to another video",
+      mutant_expression: ["VideosController#destroy", "VideosController#set_video", "Video#remove_file"] do
       video = create(:video, :with_video, proficient_project: project)
       other = create(:video, :with_video, proficient_project: project)
       delete video_path(video), params: { video_id: other.video.first.id }

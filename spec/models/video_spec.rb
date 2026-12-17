@@ -48,4 +48,37 @@ RSpec.describe Video, type: :model do
       expect([none, both].map { |video| video.tap(&:validate).errors.full_messages }).to eq([message, message])
     end
   end
+
+  describe "#remove_file" do
+    it "takes one file away, keeps the video and answers true while other files remain" do
+      video = create(:video, :with_video)
+      video.video.attach(FilesTestHelper.mp4)
+
+      expect(video.remove_file(video.video.first.id)).to be(true)
+      expect(video.reload.video.count).to eq(1)
+    end
+
+    it "deletes the video row with its last file and answers true" do
+      video = create(:video, :with_video)
+
+      expect(video.remove_file(video.video.first.id)).to be(true)
+      expect(Video.exists?(video.id)).to be(false)
+    end
+
+    it "answers false and keeps the file when the row cannot be deleted" do
+      video = create(:video, :with_video)
+      allow(video).to receive(:destroy).and_return(false)
+
+      expect(video.remove_file(video.video.first.id)).to be(false)
+      expect(video.reload.video.count).to eq(1)
+    end
+
+    it "refuses a file that belongs to another video" do
+      other = create(:video, :with_video)
+
+      expect { create(:video, :with_video).remove_file(other.video.first.id) }
+        .to raise_error(ActiveRecord::RecordNotFound)
+      expect(other.reload.video.count).to eq(1)
+    end
+  end
 end
