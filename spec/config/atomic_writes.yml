@@ -1,0 +1,44 @@
+# Allowlist for spec/config/atomic_writes_spec.rb. Every entry names a file and a method (or "task <name>" for a
+# rake task) with a one-line reason. The list only shrinks: an entry that no longer matches the code fails the spec.
+#
+# deliver_now: methods that send mail synchronously. Prefer deliver_later, called after the write commits.
+# multiple_writes: methods with two or more persisting writes on one path outside a transaction or lock, where the
+# caller supplies the atomicity or the gap is deliberate.
+
+deliver_now:
+  - { file: app/controllers/admin/users_controller.rb, method: change_email,
+      reason: "the confirmation link goes to the new address; nothing is written first" }
+  - { file: app/controllers/job_orders_controller.rb, method: deliver_after_commit,
+      reason: "sent after the change committed; a failure is reported and the staff told it was saved without the mail" }
+  - { file: app/controllers/job_orders_controller.rb, method: send_completion_mail,
+      reason: "sent after the order was completed and committed" }
+  - { file: app/controllers/job_tasks_controller.rb, method: submit_for_approval,
+      reason: "sent after the submission committed" }
+  - { file: app/controllers/orders_controller.rb, method: send_kit_emails,
+      reason: "sent after the paid order committed; each failure is reported and does not stop the next kit" }
+  - { file: app/controllers/printers_controller.rb, method: send_print_failed_message_to_user,
+      reason: "staff action that only sends a mail; no write" }
+  - { file: app/controllers/proficient_projects_controller.rb, method: award,
+      reason: "sent after the award committed" }
+  - { file: app/controllers/proficient_projects_controller.rb, method: revoke,
+      reason: "sent after the revoke committed" }
+  - { file: app/controllers/static_pages_controller.rb, method: report_repository,
+      reason: "report mail only; no write" }
+  - { file: app/jobs/cdel_report_job.rb, method: deliver_or_release,
+      reason: "the monthly claim is released again when the send raises, so the job can retry" }
+  - { file: app/models/locker_rental.rb, method: send_expiry_notice!,
+      reason: "sent inside the claim transaction on purpose: a lost notice is worse than a rare duplicate" }
+  - { file: lib/tasks/confirmed_users.rake, method: "task remind",
+      reason: "bulk run recorded by BulkMailRun, resumes where it stopped" }
+  - { file: lib/tasks/update_profile.rake, method: "task send_emails",
+      reason: "bulk run recorded by BulkMailRun, resumes after the last group" }
+
+multiple_writes:
+  - { file: app/controllers/admin/events_controller.rb, method: copy_event_as_draft,
+      reason: "only called inside the transaction of copy_published_events" }
+  - { file: app/jobs/google_calendar_sync_job.rb, method: perform,
+      reason: "each Google event is its own transaction; the sync token advances last, so a failed run repeats events (idempotent upsert)" }
+  - { file: app/models/repository/makeable.rb, method: copy_categories_and_equipment_from!,
+      reason: "only called inside the transaction of save_as_make_of!" }
+  - { file: app/models/sub_space_booking/status_check.rb, method: settle_one,
+      reason: "only called inside the transaction of settle!" }
