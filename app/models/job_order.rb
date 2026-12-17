@@ -85,8 +85,7 @@ class JobOrder < ApplicationRecord
   # `error` is the exception behind a refusal made from one (reported and logged once, by JobOrder#refuse_from).
   class TransitionResult < Data.define(:reason, :error, :status, :value)
     # The reasons that have their own message when the order's work could not be committed
-    # (job_orders.alerts.status_change.<reason> and, for the $0 path, job_orders.alerts.zero_order_not_marked_paid.<reason>).
-    # Every other $0-path reason falls back to its "other".
+    # (job_orders.alerts.status_change.<reason>).
     REASONS_WITH_MESSAGE = %i[draft_not_voidable invalid_status_row order_missing busy].freeze
     # A status change also says when the order is not in a state that allows it, when the emailed link was
     # retired, when the request asked for nothing, and which service prices are missing. Any other reason falls
@@ -105,13 +104,6 @@ class JobOrder < ApplicationRecord
     # The values the refusal's message names (the tasks of :service_price_missing); none for any other reason.
     def message_args
       error.is_a?(ServicePriceMissing) ? { tasks: error.task_titles.to_sentence } : {}
-    end
-
-    # The $0 path in #processed: the order was already moved to Completed, so "nothing was changed" would be
-    # false. Its own messages say the order is Completed and why it could not be marked Paid.
-    def zero_order_message_key
-      message_key("job_orders.alerts.zero_order_not_marked_paid", reasons: REASONS_WITH_MESSAGE,
-                  fallback: "job_orders.alerts.zero_order_not_marked_paid.other")
     end
 
     # `scope` holds a message per reason in `reasons`; any other reason gets `fallback`.
@@ -169,6 +161,25 @@ class JobOrder < ApplicationRecord
       require_priced_services!(to)
       enter_status!(to, from: latest, actor: actor)
       TransitionResult.done
+    end
+  end
+
+  # Being processed -> Completed, and, for an order whose total is $0, straight on to Paid, as
+  # one locked operation: both status rows (and the draft settlement of the payment step) are written in the one
+  # transaction, so a refusal at either step leaves the order in Being processed with nothing written. The same
+  # rules as #transition! apply (source state, priced services, the draft rule). The total is read under the lock.
+  # The result's value is :paid or :completed, the status the order ended in. Mail is the caller's, after the commit.
+  def complete!(by:)
+    locked_operation("complete!") do |latest|
+      refusal = transition_refusal(latest, JobStatus.being_processed, nil, nil)
+      next refusal if refusal
+
+      require_priced_services!(JobStatus.completed)
+      enter_status!(JobStatus.completed, from: latest, actor: by)
+      next TransitionResult.done(:completed) unless total_price.zero?
+
+      enter_status!(JobStatus.paid, from: JobStatus.completed, actor: by)
+      TransitionResult.done(:paid)
     end
   end
 

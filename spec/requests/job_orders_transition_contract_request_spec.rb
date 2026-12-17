@@ -161,19 +161,44 @@ RSpec.describe "Job order transition failure contract", type: :request, mutant_e
       expect(flash[:notice]).to eq(I18n.t("job_orders.alerts.updated_job_status_to_x", status: JobStatus.paid.t_name))
     end
 
-    it "alerts, and shows no success notice, when the $0 order could not be marked Paid" do
+    it "leaves the order Being processed, writes nothing and sends no mail when the $0 order could not be marked Paid" do
       order = quoted_order!(:being_processed, price: 0)
       order.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/9001") # a draft it cannot check
       shopify.status = 502
       session_login!(staff)
+      expect { patch job_order_processed_path(order), params: { completed: "true" } }
+        .not_to(change { order.job_order_statuses.count })
+
+      expect(status_names(order).last).to eq("Currently being Processed")
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.draft_not_voidable", reference: error_reference))
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "sends the payment mail only once the Completed and Paid rows are both saved" do
+      order = quoted_order!(:being_processed, price: 0)
+      session_login!(staff)
       patch job_order_processed_path(order), params: { completed: "true" }
 
+      expect(order.job_order_statuses.last(2).map(&:user)).to eq([staff, staff])
+      expect(ActionMailer::Base.deliveries.map(&:subject)).to eq(["Your Job Order ##{order.id} is now ready for pickup"])
+    end
+
+    it "JobOrder#complete! refuses an order that is not being processed" do
+      order = quoted_order!(:being_processed, price: 10)
+      expect(order.complete!(by: staff)).to be_ok
+      again = order.complete!(by: staff)
+      expect(again.reason).to eq(:wrong_state)
       expect(status_names(order).last).to eq("Completed (Waiting for Payment)")
-      expect(flash[:notice]).to be_nil
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.zero_order_not_marked_paid.draft_not_voidable", reference: error_reference))
-      expect(flash[:alert]).to include("is Completed").and include("could not be marked Paid")
-      expect(flash[:alert]).not_to match(/nothing was changed/i)
-      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "completes, without paying, an order whose total is not $0" do
+      order = quoted_order!(:being_processed, price: 10)
+      session_login!(staff)
+      patch job_order_processed_path(order), params: { completed: "true" }
+
+      expect(status_names(order).last(2)).to eq(["Currently being Processed", "Completed (Waiting for Payment)"])
+      expect(flash[:notice]).to eq(I18n.t("job_orders.alerts.updated_job_status_to_x", status: JobStatus.completed.t_name))
     end
   end
 
@@ -254,14 +279,11 @@ RSpec.describe "Job order transition failure contract", type: :request, mutant_e
         result = JobOrder::TransitionResult.refused(reason)
         %i[en fr].each do |locale|
           expect(I18n.t(result.message_key, locale: locale, reference: "ab12cd34", raise: true)).to be_present
-          expect(I18n.t(result.zero_order_message_key, locale: locale, reference: "ab12cd34", raise: true)).to be_present
         end
       end
       expect(JobOrder::TransitionResult.refused(:change_invalid).message_key).to eq("errors.generic.unexpected")
       expect(JobOrder::TransitionResult.refused(:wrong_state).message_key).to eq("job_orders.alerts.status_change.wrong_state")
       expect(JobOrder::TransitionResult.refused(:link_spent).message_key).to eq("job_orders.alerts.status_change.link_spent")
-      expect(JobOrder::TransitionResult.refused(:wrong_state).zero_order_message_key)
-        .to eq("job_orders.alerts.zero_order_not_marked_paid.other")
     end
 
     # A race lost is not a failure: nothing goes to the error reporter, no error-level log.

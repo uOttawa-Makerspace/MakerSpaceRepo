@@ -186,26 +186,12 @@ class JobOrdersController < SessionsController
     update_status(params[:start_processing], :waiting_processed, { "true" => :being_processed })
   end
 
+  # Being processed -> Completed; a $0 order goes straight on to Paid in the same locked operation (JobOrder#complete!),
+  # so it is never left Completed but unpaid. The mail goes out after that operation has committed.
   def processed
-    if change_status(params[:completed], :being_processed, { "true" => :completed })
-      # Skip payment if the order is $0 (through the same transition rule as any other payment)
-      if @job_order.total_price.zero?
-        paid = @job_order.transition!(from: JobStatus.completed, to: JobStatus.paid, actor: @user)
-        if paid.ok?
-          flash[:notice] = t("job_orders.alerts.updated_job_status_to_x", status: JobStatus.paid.t_name)
-          JobOrderMailer.payment_succeeded(@job_order.id, staff_completion_message).deliver_now
-        else
-          # the order is Completed but not Paid: say so, and no "updated" notice that would suggest otherwise
-          flash.delete(:notice)
-          flash[:alert] = t(paid.zero_order_message_key, reference: error_reference)
-        end
-      elsif params[:send_email].present? && params[:send_email] == "true"
-        JobOrderMailer.send_job_completed(
-          @job_order.id,
-          params[:message]
-        ).deliver_now
-      end
-    end
+    result = requested_completion
+    report_status_result(result, rendered: false)
+    send_completion_mail(result) if result.ok?
 
     redirect_to job_order_path(@job_order.id)
   end
@@ -696,6 +682,22 @@ class JobOrdersController < SessionsController
     result = requested_transition(param, from_keys, to_keys, actor: actor, approval_token: approval_token)
     report_status_result(result, rendered: approval_token.present?)
     result.ok?
+  end
+
+  def requested_completion
+    return JobOrder::TransitionResult.refused(:not_requested) unless params[:completed] == "true"
+
+    @job_order.complete!(by: @user)
+  end
+
+  # A $0 order that was paid tells the customer it is ready for pickup (with the staff message when staff chose to
+  # send it); any other completed order gets the completion mail only when staff asked for it.
+  def send_completion_mail(result)
+    if result.value == :paid
+      JobOrderMailer.payment_succeeded(@job_order.id, staff_completion_message).deliver_now
+    elsif params[:send_email] == "true"
+      JobOrderMailer.send_job_completed(@job_order.id, params[:message]).deliver_now
+    end
   end
 
   # A staff row action: the status change, then back to the order page.
