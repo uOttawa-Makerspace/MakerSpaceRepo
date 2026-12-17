@@ -719,6 +719,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect do
         perform_enqueued_jobs { put update_approval_volunteer_hours_path, params: { id: hour.id, approval: "true" } }
       end.not_to change(CcMoney, :count)
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
   end

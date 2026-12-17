@@ -105,7 +105,7 @@ class VolunteerTaskRequestsController < SessionsController
       MsrMailer.send_notification_for_task_request(
         volunteer_task.id,
         volunteer_task_request.user_id
-      ).deliver
+      ).deliver_later
       flash[:notice] = I18n.t("volunteer_area.flash.request_sent")
     else
       flash[:alert] = validation_message(volunteer_task_request, "errors.volunteer.task_requests.not_created")
@@ -128,7 +128,7 @@ class VolunteerTaskRequestsController < SessionsController
     when :updated
       MsrMailer.send_notification_for_task_request_update(
         volunteer_task_request.id
-      ).deliver
+      ).deliver_later
       flash[:notice] = I18n.t("volunteer_area.flash.request_updated")
     when :unchanged
       flash[:notice] = I18n.t("volunteer_area.flash.request_unchanged")

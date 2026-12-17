@@ -29,6 +29,8 @@ require "rails_helper"
 #   `ActionMailer::Base.deliveries`: recipient + subject), never by enqueue
 #   mechanism.
 RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "JobOrdersController*" do
+  include FailingMailServer
+
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -687,8 +689,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       it "saves task quote, staff comments, chat message, sets USER_APPROVAL and emails the quote" do
         task = order.job_tasks.first
         expect do
-          patch_quote order, quote_params(order, task)
-        end.to change { ActionMailer::Base.deliveries.size }.by(1)
+          perform_enqueued_jobs { patch_quote order, quote_params(order, task) }
+        end.to change { ActionMailer::Base.deliveries.size }.by(2)
 
         expect(response).to redirect_to(job_order_path(order))
         expect(flash[:notice])
@@ -705,7 +707,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
           .to eq(["Waiting for Staff Approval", "Waiting for User Approval"])
         expect(order.job_order_statuses.last.user).to eq(staff)
 
-        mail = ActionMailer::Base.deliveries.last
+        mail = ActionMailer::Base.deliveries.find { |m| m.subject.start_with?("Votre commande") }
         expect(mail.subject)
           .to eq("Votre commande ##{order.id} a été approuvée // Your job order ##{order.id} has been approved")
         expect(mail.to).to eq([order.user.email])
@@ -717,8 +719,10 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
 
       it "switches to the re-approved wording after a second quote submission" do
         task = order.job_tasks.first
-        patch_quote order, quote_params(order, task)
-        patch_quote order, quote_params(order, task)
+        perform_enqueued_jobs do
+          patch_quote order, quote_params(order, task)
+          patch_quote order, quote_params(order, task)
+        end
 
         second = ActionMailer::Base.deliveries.last
         expect(second.subject)
@@ -921,7 +925,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
 
     it "sends the ready-for-pickup mail to the owner once, and not again when marked paid twice" do
       order = order_with_task!(owner: owner, status_key: :completed)
-      2.times { patch job_order_paid_path(order), params: { paid: "true" } }
+      perform_enqueued_jobs { 2.times { patch job_order_paid_path(order), params: { paid: "true" } } }
 
       expect(status_names(order).count("Paid (Waiting for Pick-Up)")).to eq(1)
       expect(ActionMailer::Base.deliveries.size).to eq(1)
@@ -930,9 +934,21 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       expect(mail.to).to eq([owner.email])
     end
 
+    it "shows the success page for an order marked paid when the mail server refuses the mail" do
+      order = order_with_task!(owner: owner, status_key: :completed)
+      with_failing_mail_server { patch job_order_paid_path(order), params: { paid: "true" } }
+
+      expect(response).to redirect_to(job_order_path(order))
+      expect(status_names(order)).to end_with("Paid (Waiting for Pick-Up)")
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries.map { |m| [m.to, m.subject] })
+        .to eq([[[owner.email], "Your Job Order ##{order.id} is now ready for pickup"]])
+    end
+
     it "sends nothing when the order is not completed" do
       order = order_with_task!(owner: owner, status_key: :being_processed)
       patch job_order_paid_path(order), params: { paid: "true" }
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -1077,6 +1093,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       perform_enqueued_jobs do
         patch job_order_assign_staff_path(order), params: { staff_id: admin.id }
       end
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(order.reload.assigned_staff).to eq(admin)
       expect(flash[:notice]).to eq("#{admin.name} has been assigned to this job order.")
@@ -1089,6 +1106,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       perform_enqueued_jobs do
         patch job_order_assign_staff_path(order), params: { staff_id: other.id }
       end
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
@@ -1109,6 +1127,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
         patch job_order_assign_staff_path(order), params: { staff_id: staff.id }
       end
       expect(order.reload.assigned_staff).to eq(staff)
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 

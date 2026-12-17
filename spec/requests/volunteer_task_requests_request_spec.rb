@@ -8,6 +8,8 @@ require "rails_helper"
 RSpec.describe "Volunteer task requests (HTTP contract)",
   type: :request,
   mutant_expression: "VolunteerTaskRequestsController*" do
+  include FailingMailServer
+
   let(:task) { create(:volunteer_task, title: "tour guide", cc: 12, hours: 3.5) }
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let(:other_volunteer) { create(:user, :volunteer_with_volunteer_program) }
@@ -136,6 +138,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
       allow_any_instance_of(VolunteerTaskRequest).to receive(:save) { |r| r.errors.add(:base, "Task is closed") && false }
       expect { request! }.not_to change(VolunteerTaskRequest, :count)
       expect(flash[:alert]).to eq("Your request for this task was not sent. Task is closed")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -153,6 +156,16 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
       expect(mail.to).to eq([volunteer.email])
       expect(mail.bcc).to eq(["volunteer@makerepo.com"])
       expect(mail.subject).to eq("New Request for task: Tour guide")
+    end
+
+    it "shows the success page for a saved request when the mail server refuses the mail" do
+      assign!(volunteer)
+      vol_login!(volunteer)
+      expect { with_failing_mail_server { post create_request_volunteer_task_requests_path(id: task.id) } }
+        .to change(VolunteerTaskRequest, :count).by(1)
+      expect(flash[:notice]).to eq("You've sent a request. No further action is needed.")
+      perform_enqueued_jobs
+      expect(vol_deliveries.map(&:to)).to eq([[volunteer.email]])
     end
 
     # no second open/approved request per user and task. The status part was dropped: assigned volunteers may still submit after staff mark the task completed
@@ -249,6 +262,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
     it "redirects a guest to login without storing an orphan request" do
       expect { request! }.not_to change(VolunteerTaskRequest, :count)
       expect(response).to redirect_to(login_path)
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -275,6 +289,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
       expect(response).to redirect_to(volunteer_task_requests_path)
       expect(flash[:alert]).to start_with("The task request was not updated.")
       expect(req.reload.approval).to be_nil
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -287,6 +302,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
         expect(response).to redirect_to(volunteer_task_requests_path)
         expect(flash[:alert]).to eq("You cannot approve your own task request; someone else must approve it.")
         expect(own.reload.approval).to be_nil
+        perform_enqueued_jobs
         expect(vol_deliveries).to be_empty
       end
 
@@ -340,6 +356,17 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
         expect(vol_deliveries.map { |m| [m.to, m.subject] }).to eq(
           [[[volunteer.email], "Your request was updated: Tour guide"]]
         )
+      end
+
+      it "shows the success page for a saved approval when the mail server refuses the mail" do
+        create(:volunteer_task_join, :active, volunteer_task: task, user: volunteer)
+        with_failing_mail_server do
+          put update_approval_volunteer_task_requests_path, params: { id: req.id, approval: "true" }
+        end
+        expect(flash[:notice]).to eq("Task request updated")
+        expect(req.reload.approval).to be(true)
+        perform_enqueued_jobs
+        expect(vol_deliveries.map(&:subject)).to eq(["Your request was updated: Tour guide"])
       end
 
       it "rejects: marks approval false, keeps the join active so the volunteer can resubmit, awards nothing, still emails" do
@@ -407,6 +434,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
         expect(join.reload.state).to eq("joined")
         expect(flash[:notice]).to eq("Task request was not changed")
         expect(response).to redirect_to(volunteer_task_requests_path)
+        perform_enqueued_jobs
         expect(vol_deliveries).to be_empty
       end
 
@@ -424,6 +452,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
         approve!("true")
         expect(flash[:alert]).to eq("The task request was not updated. Already closed")
         expect(response).to redirect_to(volunteer_task_requests_path)
+        perform_enqueued_jobs
         expect(vol_deliveries).to be_empty
       end
 
@@ -445,6 +474,7 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
         expect(req.reload.approval).to be_nil
         expect(response).to redirect_to(root_path)
         expect(flash[:alert]).to eq("You don't have access to that page.")
+        perform_enqueued_jobs
         expect(vol_deliveries).to be_empty
       end
     end

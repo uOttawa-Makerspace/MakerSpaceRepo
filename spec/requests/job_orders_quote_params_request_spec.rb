@@ -59,6 +59,7 @@ RSpec.describe "Job order quote params", type: :request, mutant_expression: "Job
 
   def expect_nothing_sent
     expect(status_names).to eq(["Waiting for Staff Approval"])
+    perform_enqueued_jobs
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 

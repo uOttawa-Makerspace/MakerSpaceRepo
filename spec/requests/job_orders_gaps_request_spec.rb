@@ -76,6 +76,7 @@ RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersCo
         expect(JobOrderStatus.count).to eq(statuses_before)
         expect(JobOrder.count).to eq(orders_before)
         expect(order.reload.is_deleted).to be(false)
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -586,6 +587,7 @@ RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersCo
       expect(order.reload.assigned_staff).to be_nil
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.assign_staff_not_staff"))
       expect(flash[:notice]).to be_nil
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 

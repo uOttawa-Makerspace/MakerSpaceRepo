@@ -61,8 +61,10 @@ class VolunteerTaskJoinsController < SessionsController
         .where("volunteer_task_joins.user_type = ? OR volunteer_task_joins.user_type = ?", "Staff", "Admin")
         .last
     staff_id = staff_join&.user&.id
-    MsrMailer.send_notification_to_staff_for_joining_task(volunteer_task.id, volunteer_join.user_id, staff_id).deliver
-    MsrMailer.send_notification_to_volunteer_for_joining_task(volunteer_task.id, volunteer_join.user_id, staff_id).deliver
+    task_id = volunteer_task.id
+    volunteer_id = volunteer_join.user_id
+    MsrMailer.send_notification_to_staff_for_joining_task(task_id, volunteer_id, staff_id).deliver_later
+    MsrMailer.send_notification_to_volunteer_for_joining_task(task_id, volunteer_id, staff_id).deliver_later
   end
 
   def volunteer_task_joins_params

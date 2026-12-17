@@ -7,6 +7,8 @@ require "rails_helper"
 # comment; see the commit message for the mutation results.
 RSpec.describe "JobOrders audit gaps", type: :request,
   mutant_expression: ["JobOrdersController*", "JobTasksController*"] do
+  include FailingMailServer
+
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
 
@@ -94,6 +96,7 @@ RSpec.describe "JobOrders audit gaps", type: :request,
           expect(status_names(order)).to eq([JobOrderSpecHelpers::JOB_STATUS_NAMES.fetch(state)])
           expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.wrong_state"))
           expect(flash[:notice]).to be_nil
+          perform_enqueued_jobs
           expect(ActionMailer::Base.deliveries).to be_empty
         end
       end
@@ -296,6 +299,7 @@ RSpec.describe "JobOrders audit gaps", type: :request,
       expect(order.reload.total_price).to eq(BigDecimal("29.99"))
       expect(status_names(order)).to eq(statuses_before)
       expect(order.shopify_draft_order_id).to eq("gid://shopify/DraftOrder/9001")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -309,48 +313,13 @@ RSpec.describe "JobOrders audit gaps", type: :request,
       expect(order.shopify_draft_order_id).to be_nil
     end
 
-    it "reports a refused connection to the mail server like a refused mail, and keeps the quote" do
+    it "keeps the quote committed (and no dangling draft id) when the mail server refuses the quote email after the draft was deleted" do
       order, task = order_with_draft!
-      allow(JobOrderMailer).to receive(:send_job_quote).and_raise(Errno::ECONNREFUSED)
-      allow(Rails.error).to receive(:report)
 
-      requote!(order, task, 55)
+      with_failing_mail_server { requote!(order, task, 55) }
       expect(response).to redirect_to(job_order_path(order.id))
-      expect(Rails.error).to have_received(:report).with(an_instance_of(Errno::ECONNREFUSED), hash_including(handled: true))
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_saved_email_failed", reference: response.request.request_id.first(8)))
-      expect(status_names(order.reload).last).to eq("Waiting for User Approval")
-    end
-
-    it "tells staff the quote was saved when building the quote email fails (a bug), and reports it" do
-      order, task = order_with_draft!
-      allow(JobOrderMailer).to receive(:send_job_quote).and_raise(NoMethodError, "undefined method 'x'")
-      allow(Rails.error).to receive(:report)
-
-      requote!(order, task, 55)
-      expect(response).to redirect_to(job_order_path(order.id))
-      reference = response.request.request_id.first(8)
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_saved_email_failed", reference: reference))
-      expect(status_names(order.reload).last).to eq("Waiting for User Approval")
-      expect(order.total_price).to eq(BigDecimal("55"))
-      expect(Rails.error).to have_received(:report).with(
-        an_instance_of(NoMethodError), hash_including(handled: true, context: hash_including(job_order_id: order.id))
-      )
-    end
-
-    it "keeps the quote committed (and no dangling draft id) when the email fails after the draft was deleted" do
-      order, task = order_with_draft!
-      allow(JobOrderMailer).to receive(:send_job_quote).and_raise(Net::SMTPFatalError, "smtp down")
-      allow(Rails.error).to receive(:report)
-
-      requote!(order, task, 55)
-      expect(response).to redirect_to(job_order_path(order.id))
-      reference = response.request.request_id.first(8)
-      expect(Rails.error).to have_received(:report).with(
-        an_instance_of(Net::SMTPFatalError),
-        hash_including(handled: true, context: hash_including(job_order_id: order.id, reference: reference))
-      )
-      expect(flash[:alert]).not_to include("smtp down")
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_saved_email_failed", reference: response.request.request_id.first(8)))
+      expect(flash[:alert]).to be_nil
+      expect(flash[:notice]).to eq(I18n.t("job_orders.alerts.updated_job_status_to_x", status: "Waiting for User Approval"))
 
       expect(shopify_ops).to eq(%w[draftOrderDelete])
       order.reload
@@ -358,6 +327,10 @@ RSpec.describe "JobOrders audit gaps", type: :request,
       expect(status_names(order).last).to eq("Waiting for User Approval")
       expect(order.total_price).to eq(BigDecimal("55"))
       expect(order.shopify_draft_order_id).to be_nil
+
+      ActionMailer::Base.deliveries.clear
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[owner.email]])
 
       order.job_order_statuses.create!(job_status: JobStatus.completed, user: staff)
       shopify.calls.clear
@@ -488,6 +461,7 @@ RSpec.describe "JobOrders audit gaps", type: :request,
         expect(order.reload.total_price).to eq(BigDecimal("29.99"))
         expect(status_names(order)).to eq(statuses_before)
         expect(order.shopify_draft_order_id).to eq("gid://shopify/DraftOrder/9001")
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
 
@@ -574,6 +548,7 @@ RSpec.describe "JobOrders audit gaps", type: :request,
         expect(status_names(order)).to eq(statuses_before)
         expect(order.shopify_draft_order_id).to eq("gid://shopify/DraftOrder/9001")
         expect(shopify.calls).to be_empty
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end

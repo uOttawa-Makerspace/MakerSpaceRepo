@@ -14,6 +14,7 @@ require "rails_helper"
 RSpec.describe "Proficient projects (HTTP contract)", type: :request,
   mutant_expression: "ProficientProjectsController*" do
   include ContentSpecHelpers
+  include FailingMailServer
 
   let(:training) { create(:training, skill: create(:skill, name: "Technical")) }
   let!(:project) { create(:proficient_project, training: training, title: "Cool widget") }
@@ -27,6 +28,10 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
   def project_params(**over)
     { proficient_project: { title: "Brand new project", description: "d", training_id: training.id,
                             level: "Beginner", cc: 5 }.merge(over) }
+  end
+
+  def submit_project(comments)
+    put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: comments } }
   end
 
   def run_jobs(&blk)
@@ -695,8 +700,10 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       oi = order_item_for(buyer)
       content_login!(buyer)
       ActionMailer::Base.deliveries.clear
-      put complete_project_proficient_projects_path,
-          params: { id: project.id, order_item: { user_comments: "done!" } }
+      run_jobs do
+        put complete_project_proficient_projects_path,
+            params: { id: project.id, order_item: { user_comments: "done!" } }
+      end
       expect(oi.reload.status).to eq("Waiting for approval")
       expect(oi.user_comments).to eq("done!")
       expect(response).to redirect_to(project_path_for(project))
@@ -706,6 +713,20 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(mails.map(&:subject)).to contain_exactly(
         "A new proficient project needs to be evaluated", "Your Proficient Project Request"
       )
+    end
+
+    it "shows the success page for a saved submission when the mail server refuses the mails" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      ActionMailer::Base.deliveries.clear
+      with_failing_mail_server do
+        submit_project("done!")
+      end
+      expect(response).to redirect_to(project_path_for(project))
+      expect(flash[:notice]).to start_with("Congratulations on submitting")
+      expect(oi.reload.status).to eq("Waiting for approval")
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries.map(&:to)).to contain_exactly(["makerspace@uottawa.ca"], [buyer.email])
     end
 
     it "stores the uploaded files with the submission" do
@@ -731,15 +752,16 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       order_item_for(buyer)
       content_login!(buyer)
       ActionMailer::Base.deliveries.clear
-      put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "x" } }
+      run_jobs { submit_project("x") }
       expect(ActionMailer::Base.deliveries.flat_map(&:to)).to include("mtc@uottawa.ca")
     end
 
     it "alerts and sends nothing when the user never ordered it" do
       content_sign_in_as(:regular)
       ActionMailer::Base.deliveries.clear
-      put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "x" } }
+      run_jobs { submit_project("x") }
       expect(flash[:alert]).to eq("This project hasn't been found")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -748,12 +770,13 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         oi = order_item_for(buyer, status: status)
         content_login!(buyer)
         ActionMailer::Base.deliveries.clear
-        put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "again" } }
+        run_jobs { submit_project("again") }
         # only an In progress item can be submitted
         expect(oi.reload.status).to eq(status)
         expect(oi.user_comments).not_to eq("again")
         expect(flash[:alert]).to eq("This project can only be submitted while it is in progress.")
         expect(response).to redirect_to(project_path_for(project))
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -764,9 +787,10 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       oi = create(:order_item, order: cart, proficient_project: project, status: "In progress")
       content_login!(buyer)
       ActionMailer::Base.deliveries.clear
-      put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "free" } }
+      run_jobs { submit_project("free") }
       expect(oi.reload.status).to eq("In progress")
       expect(flash[:alert]).to eq("This project hasn't been found")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -777,7 +801,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         item.errors.add(:files, "must be a PDF")
         false
       end
-      put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "x" } }
+      submit_project("x")
       expect(flash[:alert]).to eq("The submission could not be saved. Check the allowed file types: Files must be a PDF")
       expect(oi.reload.status).to eq("In progress")
     end
@@ -972,6 +996,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         end.to change(ProficientProjectSession, :count).by(0).and change(Certification, :count).by(0)
         expect(item.reload.status).to eq(status)
         expect(flash[:alert]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -986,6 +1011,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(oi.reload.status).to eq("Waiting for approval")
       expect(flash[:alert]).to eq("The approval could not be saved, so no badge was awarded:")
       expect(flash[:notice]).to be_nil
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -1050,6 +1076,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(oi.reload.status).to eq("Waiting for approval")
         expect(oi.admin_comments).to be_blank
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -1092,6 +1119,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(item.reload.status).to eq(status)
         expect(item.admin_comments).to be_blank
         expect(flash[:alert]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -1110,6 +1138,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(oi.status).to eq("Waiting for approval")
       expect(oi.admin_comments).to be_blank
       expect(oi.files.blobs.map(&:id)).to eq(stored_files)
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 

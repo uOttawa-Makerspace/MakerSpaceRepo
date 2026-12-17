@@ -462,6 +462,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "J
 
         expect(flash[:alert]).to be_nil
         expect(flash[:notice]).to be_nil
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
         expect(status_names(order)).to eq(["Waiting for Staff Approval"])
       end
@@ -500,6 +501,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "J
 
         expect(refusals).to eq([:wrong_state])
         expect(status_names(order)).to eq(["Draft", "Waiting for Staff Approval"]) # only the other connection's row
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
         expect(flash[:notice]).to be_nil
         expect(flash[:alert]).to be_nil # :wrong_state: already submitted, a no-op
@@ -538,6 +540,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "J
 
         expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.busy"))
         expect(flash[:notice]).to be_nil
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
         expect(status_names(order)).to eq(["Draft"])
       end
@@ -567,6 +570,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "J
           patch job_order_job_task_path(order, task), params: { step: "4" }
         end.not_to(change { ActionMailer::Base.deliveries.size })
         expect(status_names(order)).to eq(["Waiting for Staff Approval"])
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
 

@@ -200,7 +200,7 @@ class JobOrdersController < SessionsController
   # order from Completed to Paid sends it, so a second click, or the zero-total path in #processed, sends nothing more.
   def paid
     if change_status(params[:paid], :completed, { "true" => :paid })
-      JobOrderMailer.payment_succeeded(@job_order.id).deliver_now
+      JobOrderMailer.payment_succeeded(@job_order.id).deliver_later
     end
 
     redirect_to job_order_path(@job_order.id)
@@ -560,15 +560,12 @@ class JobOrdersController < SessionsController
     return refuse_quote(result, requote: true) unless result.ok?
 
     # After the commit: the chat message's notification must not be enqueued by a quote that is rolled back, and
-    # a mail failure must not roll back a quote whose old Shopify draft is already deleted (the restored id would
-    # point at a deleted draft). Staff can use resend_quote_email.
+    # the quote mail is queued, so a mail failure can neither undo nor hide a quote whose old Shopify draft is
+    # already deleted. The mail job retries transient errors.
     @job_order.prefix_file_names
     post_user_comment
-    if deliver_quote_email
-      notice_status_updated
-    else
-      flash[:alert] = t("job_orders.alerts.quote_saved_email_failed", reference: error_reference)
-    end
+    JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_later
+    notice_status_updated
     alert_refused_staff_files
     redirect_to_order
   end
@@ -591,10 +588,6 @@ class JobOrdersController < SessionsController
   def refuse_quote(result, requote: false)
     flash[:alert] = refusal_alert(result, requote: requote)
     redirect_to job_order_path(@job_order.id)
-  end
-
-  def deliver_quote_email
-    deliver_quote_mail(false, params[:user_comments])
   end
 
   def deliver_quote_mail(reminder, comments = nil)

@@ -27,10 +27,7 @@ class ProjectKitsController < DevelopmentProgramsController
   def create
     @kit = ProjectKit.new(project_kits_params)
     if @kit.save
-      MsrMailer.send_kit_email(
-        @kit.user,
-        @kit.proficient_project_id
-      ).deliver_now
+      MsrMailer.send_kit_email(@kit.user, @kit.proficient_project_id).deliver_later
       flash[:notice] = "The kit for #{@kit.user.name} has been created !"
     else
       flash[:alert] = validation_message(@kit, "errors.project_kits.not_created")

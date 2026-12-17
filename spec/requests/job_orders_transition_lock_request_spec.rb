@@ -78,6 +78,7 @@ RSpec.describe "Job order status transitions under the row lock", type: :request
       patch job_order_user_approval_path(order), params: { approved: "true" }
 
       expect(status_names(order).last).to eq("Waiting for Staff Approval")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -88,6 +89,7 @@ RSpec.describe "Job order status transitions under the row lock", type: :request
       patch job_order_resend_quote_email_path(order)
 
       expect(status_names(order).last).to eq("Waiting for Staff Approval")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
   end

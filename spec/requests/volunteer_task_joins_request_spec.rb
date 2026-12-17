@@ -7,6 +7,8 @@ require "rails_helper"
 RSpec.describe "Volunteer task joins (HTTP contract)",
   type: :request,
   mutant_expression: "VolunteerTaskJoinsController*" do
+  include FailingMailServer
+
   let(:task) { create(:volunteer_task, title: "open house", joins: 1) }
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let(:other_volunteer) { create(:user, :volunteer_with_volunteer_program) }
@@ -37,6 +39,16 @@ RSpec.describe "Volunteer task joins (HTTP contract)",
       )
     end
 
+    it "shows the success page for a saved join when the mail server refuses the mails" do
+      vol_login!(volunteer)
+      expect do
+        with_failing_mail_server { post volunteer_task_joins_path, params: join_params }
+      end.to change(VolunteerTaskJoin, :count).by(1)
+      expect(flash[:notice]).to eq("An user was successfully joined to this volunteer task.")
+      perform_enqueued_jobs
+      expect(vol_deliveries.map(&:to)).to contain_exactly(["volunteer@makerepo.com"], [volunteer.email])
+    end
+
     it "notifies the last Staff/Admin joined to the task instead of the fallback address" do
       staff = create(:user, :staff)
       create(:volunteer_task_join, volunteer_task: task, user: staff, user_type: "Staff")
@@ -56,6 +68,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)",
       vol_login!(volunteer)
       expect { join!(join_params) }.not_to change(VolunteerTaskJoin, :count)
       expect(flash[:alert]).to eq("This task is already full")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -78,6 +91,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)",
       ActionMailer::Base.deliveries.clear
       expect { join!(join_params(task_id: big.id)) }.not_to change(VolunteerTaskJoin, :count)
       expect(flash[:alert]).to eq("User is already on this task")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -90,6 +104,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)",
       expect { join!(join_params(task_id: big.id)) }.not_to change(VolunteerTaskJoin, :count)
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq("User is already on this task")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -127,6 +142,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)",
       expect { join!(join_params) }.not_to change(VolunteerTaskJoin, :count)
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq("You cannot access this area.")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -186,6 +202,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)",
     it "redirects a guest to login, nothing persisted" do
       expect { join!(join_params) }.not_to change(VolunteerTaskJoin, :count)
       expect(response).to redirect_to(login_path)
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -221,6 +238,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)",
       expect(join.state_changed_at).to be_within(1.minute).of(Time.current)
       expect(response).to redirect_to(volunteer_task_url(task))
       expect(flash[:notice]).to eq("User was removed from the Volunteer Task")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 

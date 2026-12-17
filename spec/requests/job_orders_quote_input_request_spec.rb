@@ -46,6 +46,7 @@ RSpec.describe "Job order quote input", type: :request, mutant_expression: "JobO
       expect(flash[:alert]).to start_with(I18n.t("errors.job_orders.quote_invalid"))
       expect(task.reload.job_task_quote).to be_nil
       expect(status_names).to eq(["Waiting for Staff Approval"])
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
   end

@@ -105,6 +105,7 @@ RSpec.describe "Job order transition failure contract", type: :request, mutant_e
       expect_missing_status!("Waiting for User Approval")
       expect(order.reload.total_price).to eq(BigDecimal("29.99"))
       expect(status_names(order)).to eq(["Waiting for Staff Approval"])
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -172,6 +173,7 @@ RSpec.describe "Job order transition failure contract", type: :request, mutant_e
       expect(status_names(order).last).to eq("Currently being Processed")
       expect(flash[:notice]).to be_nil
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.draft_not_voidable", reference: error_reference))
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 

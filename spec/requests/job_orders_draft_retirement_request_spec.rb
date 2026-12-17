@@ -78,6 +78,7 @@ RSpec.describe "Job order drafts on status changes", type: :request, mutant_expr
       expect(status_names(order)).to eq(before)
       expect(order.reload.shopify_draft_order_id).to eq(draft_id)
       expect(order.chat_messages).to be_empty
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
