@@ -83,12 +83,22 @@ RSpec.describe "StaffSpaces",
       it "changes nobody when a chosen space does not exist, and names the first user by id" do
         other = create(:user, :regular_user)
         target.update!(name: "Pat Target") # rewrites the row, so it no longer comes first in an unordered read
-        bad_params = params.merge(user_ids: [other.username, target.username], space_ids: [space_a.id, 0])
+        missing_space = Space.maximum(:id) + 1000
+        bad_params = params.merge(user_ids: [other.username, target.username], space_ids: [space_a.id, missing_space])
         expect { post bulk_add_users_staff_spaces_path, params: bad_params }
           .not_to(change { state + [other.reload.role] })
         expect(response).to redirect_to(root_path)
         expect(flash[:alert]).to eq(I18n.t("admin_area.users.flash.spaces_not_changed", name: target.name))
         expect(flash[:notice]).to be_nil
+      end
+
+      it "ignores the blank entry the form sends for the user select and a blank space value" do
+        form_params = { user_ids: ["", target.username], space_ids: ["", space_a.id.to_s] }
+        post bulk_add_users_staff_spaces_path, params: form_params
+        expect(flash[:alert]).to be_nil
+        expect(flash[:notice]).to eq("Successfully added users to spaces.")
+        expect(target.reload.role).to eq("staff")
+        expect(StaffSpace.where(user: target).pluck(:space_id)).to eq([space_a.id])
       end
 
       it "alerts when spaces or users are missing" do

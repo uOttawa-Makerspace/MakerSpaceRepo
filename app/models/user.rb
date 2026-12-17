@@ -692,7 +692,7 @@ class User < ApplicationRecord
     transaction do
       space_ids_by_user_id.each do |user_id, space_ids|
         user = find_by(id: user_id)
-        user.assign_spaces!(Array(space_ids).map(&:to_i).reject(&:zero?)) if user&.staff?
+        user.assign_spaces!(clean_space_ids(space_ids)) if user&.staff?
       end
     end
   end
@@ -722,12 +722,18 @@ class User < ApplicationRecord
     end
   end
 
+  # Space ids as the forms send them, as integers: a blank value (an empty select option) is no space.
+  def self.clean_space_ids(space_ids)
+    Array(space_ids).map(&:to_i).reject(&:zero?)
+  end
+  private_class_method :clean_space_ids
+
   # Promotes the users with these usernames to staff (an admin or staff member keeps their role) and adds the spaces
   # to each, in ONE transaction: a space that does not exist (SpacesNotAssignedError) leaves everyone as they were.
   # Names that match no user are skipped. Their existing spaces are kept.
   def self.promote_and_add_spaces!(usernames, space_ids, actor: nil)
     users = where(username: Array(usernames)).order(:id).to_a
-    space_ids = Array(space_ids).map(&:to_i)
+    space_ids = clean_space_ids(space_ids)
     transaction do
       promote_to_staff!(users.map(&:id), actor: actor)
       users.each { |user| user.add_spaces!(space_ids) }

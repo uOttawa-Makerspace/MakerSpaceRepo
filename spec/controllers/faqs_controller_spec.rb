@@ -102,6 +102,15 @@ RSpec.describe FaqsController, type: :controller do
         expect(positions).to eq(b => 0, a => 1, c => 2, d => 3)
       end
 
+      %i[staff regular_user].each do |role|
+        it "refuses a #{role} and leaves the order as it was" do
+          session[:user_id] = (create :user, role).id
+          expect { put :reorder, params: { data: faqs.map(&:id).reverse.map(&:to_s), format: "json" } }
+            .not_to(change { positions })
+          expect(response).not_to have_http_status(:ok)
+        end
+      end
+
       it "positions an entry that no longer passes validation, as the order is all that changes" do
         a, b, c, d = faqs.map(&:id)
         legacy = Faq.unscoped.find(b)
