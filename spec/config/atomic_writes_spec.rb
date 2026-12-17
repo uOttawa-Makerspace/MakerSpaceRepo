@@ -8,7 +8,8 @@ require Rails.root.join("spec/support/atomic_writes_scan")
 #  - every method that calls deliver_now is listed (prefer deliver_later, after the commit);
 #  - every method (or rake task) that makes two or more persisting writes on one path outside a transaction or lock
 #    is listed. Branches of an if/case are alternatives, and a branch that returns ends its path.
-# Not seen by the scan: writes made by methods the method calls, and a single write inside a loop.
+# A write inside a loop body counts as two. A transaction opened per item protects it.
+# Not seen by the scan: writes made by methods the method calls.
 # The allowlist only shrinks: an entry that matches nothing fails.
 RSpec.describe "Atomic writes guard" do
   let(:allowlist) { YAML.safe_load_file(Rails.root.join("spec/config/atomic_writes.yml"), symbolize_names: true) }
@@ -67,6 +68,18 @@ RSpec.describe "Atomic writes guard" do
 
     it "ends the path at a branch that returns" do
       expect(writes_of("def a; if x; one.save; return; end; two.save; end")).to eq("a" => 1)
+    end
+
+    it "counts a write in a loop body as two, however many loop forms" do
+      source = "def a; xs.each { |x| x.save }; end\ndef b; xs.find_each { |x| x.update(a: 1) }; end\n" \
+               "def c; while x; x.save; end; end\ndef d; xs.each { |x| x.name; }; end"
+      expect(writes_of(source)).to eq("a" => 2, "b" => 2, "c" => 2, "d" => 0)
+    end
+
+    it "does not count a loop inside a transaction, or a transaction per item" do
+      source = "def a; transaction { xs.each { |x| x.save } }; end\n" \
+               "def b; xs.each { |x| x.with_lock { x.save } }; end"
+      expect(writes_of(source)).to eq("a" => 0, "b" => 0)
     end
 
     it "does not count hash deletes or file deletes" do

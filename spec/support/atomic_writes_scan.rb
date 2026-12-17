@@ -14,7 +14,12 @@ module AtomicWritesScan
   # A block passed to one of these runs under a transaction or a row lock.
   PROTECTED_BLOCKS = %i[
     transaction with_lock own_transaction locked_operation serialising_account_deletion
+    with_fold_lock
   ].to_set.freeze
+  # A write in the body of one of these runs once per item: it counts as two. A transaction opened inside the body
+  # (one per item) protects its writes, so a loop of per-item transactions is not flagged.
+  LOOPS = %i[each each_with_index each_with_object map flat_map find_each find_in_batches in_batches times
+             each_slice each_key each_pair filter_map].to_set.freeze
   # Receivers that are not records: file system, cache, hashes and the like.
   NOT_RECORDS = %w[File FileUtils Dir Rails ENV Tempfile Rack Blob].to_set.freeze
 
@@ -94,6 +99,7 @@ module AtomicWritesScan
     when Prism::CaseNode, Prism::CaseMatchNode then branch(node.predicate, *node.conditions, node.else_clause)
     when Prism::BeginNode then begin_writes(node)
     when Prism::CallNode then call_writes(node)
+    when Prism::WhileNode, Prism::UntilNode, Prism::ForNode then looped(children_writes(node))
     else children_writes(node)
     end
   end
@@ -138,8 +144,14 @@ module AtomicWritesScan
   def call_writes(node)
     return path_writes(node.receiver) + path_writes(node.arguments) if protected_call?(node)
 
+    return path_writes(node.receiver) + path_writes(node.arguments) + looped(path_writes(node.block)) if loop?(node)
+
     (write?(node) ? 1 : 0) + children_writes(node)
   end
+
+  def loop?(node) = node.block.is_a?(Prism::BlockNode) && LOOPS.include?(node.name)
+
+  def looped(writes) = writes.zero? ? 0 : [writes, 2].max
 
   def children_writes(node)
     node.compact_child_nodes.sum { |child| path_writes(child) }
