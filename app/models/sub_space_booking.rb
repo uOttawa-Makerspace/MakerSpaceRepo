@@ -19,9 +19,10 @@ class SubSpaceBooking < ApplicationRecord
   validates :booking_status, :status, presence: true, on: :create
   enum :status, { pending: "pending", approved: "approved", declined: "declined" },
        validate: { allow_nil: true }, instance_methods: false, scopes: false
-  # The old status row, kept only for deleting a booking: the row's foreign key must be cleared before
-  # the booking goes, and its `dependent: :destroy` is what refuses a plain destroy. Nothing writes the
-  # row any more, so a booking made since has none; the state of a booking is status.
+  # The old status row, kept only for deleting a booking. The booking still points at the row, so
+  # `dependent: :destroy` refuses a plain destroy; the Google sync deletes the booking without callbacks
+  # and relies on the ON DELETE CASCADE to remove the row. Nothing writes the row any more, so a booking
+  # made since has none; the state of a booking is status.
   has_one :sub_space_booking_status,
           dependent: :destroy
   validates :name, presence: true

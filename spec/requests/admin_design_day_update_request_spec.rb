@@ -211,4 +211,13 @@ RSpec.describe "PATCH /admin/design_day", type: :request,
     expect(DesignDay.current.floorplans).to be_empty
     expect(ActiveStorage::VariantRecord.count).to eq(0)
   end
+
+  it "sends the admin home with the missing-parameter message when the form has no design_day, and saves nothing" do
+    sign_in_as(:admin)
+    perform_enqueued_jobs { patch "/admin/design_day", params: { selected_day: "1" } }
+    expect(response).to redirect_to(root_path)
+    expect(flash[:alert]).to include("design_day")
+    expect(DesignDay.current.sheet_key).to eq("")
+    expect(ActiveStorage::VariantRecord.count).to eq(0)
+  end
 end

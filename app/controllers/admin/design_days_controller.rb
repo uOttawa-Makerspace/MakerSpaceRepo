@@ -39,7 +39,7 @@ class Admin::DesignDaysController < AdminAreaController
 
   # The preview jobs are queued by the caller, once this has committed.
   def save_design_day
-    form = params[:design_day]
+    form = design_day_form
     titles = form[:floorplan_title] || []
     days = form[:floorplan_day] || []
     @design_day.update_with_floorplan_details(design_day_params, titles, days)
@@ -72,8 +72,12 @@ class Admin::DesignDaysController < AdminAreaController
     # end
   end
 
+  def design_day_form
+    params.require(:design_day)
+  end
+
   def design_day_params
-    params.require(:design_day).permit(
+    design_day_form.permit(
       :day,
       :is_live,
       :sheet_key,
