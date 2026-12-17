@@ -22,8 +22,6 @@ class Admin::UsersController < AdminAreaController
 
   SEARCHABLE_FILTERS = %w[Name Email Username].freeze
 
-  LAST_SIGN_IN_SQL = "(SELECT MAX(lab_sessions.sign_in_time) FROM lab_sessions WHERE lab_sessions.user_id = users.id)"
-
   def index
     unless valid_sort_params?
       redirect_to admin_users_path, alert: I18n.t("admin.users.invalid_parameters")
@@ -318,8 +316,9 @@ class Admin::UsersController < AdminAreaController
       @users_temp = @users_temp.order(lab_sessions: { sign_in_time: :desc, id: :desc })
     end
 
-    @pagy, @users_temp = pagy(@users_temp.includes(:user), limit: 20)
-    @users = @users_temp.map(&:user)
+    @pagy, @users_temp = pagy(@users_temp, limit: 20)
+    users = User.including_deleted.with_last_sign_in.where(id: @users_temp.map(&:user_id)).index_by(&:id)
+    @users = @users_temp.map { |lab_session| users[lab_session.user_id] }
   end
 
   def load_new_users
@@ -328,7 +327,7 @@ class Admin::UsersController < AdminAreaController
       params[:direction] = "desc"
     end
 
-    @pagy, @users = pagy(order_users(User.including_deleted), limit: 20)
+    @pagy, @users = pagy(order_users(User.including_deleted.with_last_sign_in), limit: 20)
   end
 
   # Orders a user list by the whitelisted sort column. "Signed in" sorts by each user's newest
@@ -341,7 +340,7 @@ class Admin::UsersController < AdminAreaController
     return scope.order(created_at: :desc, id: :desc) unless column
     return scope.order(Arel.sql(column) => direction, id: direction) unless column == SORTABLE_COLUMNS["sign_in_time"]
 
-    ordering = Arel.sql(LAST_SIGN_IN_SQL).public_send(direction)
+    ordering = Arel.sql(User::LAST_SIGN_IN_SQL).public_send(direction)
     scope.order(direction == :asc ? ordering.nulls_first : ordering.nulls_last, id: direction)
   end
 
@@ -358,7 +357,7 @@ class Admin::UsersController < AdminAreaController
   # The filter picks one column; without a known filter all three are searched.
   def search_users(query, filter)
     columns = SEARCH_COLUMNS.fetch(filter) { SEARCH_COLUMNS.values.flatten }
-    scope = User.including_deleted.includes(:lab_sessions).matching_text(query, *columns)
+    scope = User.including_deleted.with_last_sign_in.matching_text(query, *columns)
 
     pagy(order_users(scope), limit: 20)
   end

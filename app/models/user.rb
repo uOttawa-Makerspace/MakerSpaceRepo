@@ -75,6 +75,10 @@ class User < ApplicationRecord
   LAST_ADMIN_MESSAGE = "You cannot remove the last admin."
   LAST_ADMIN_LOCK_MESSAGE = "You cannot lock the last admin."
 
+  # A user's last sign in is the newest sign_in_time of their lab sessions (nil when they never signed in).
+  # The admin lists sort by this SQL and show it through with_last_sign_in, so both use the same value.
+  LAST_SIGN_IN_SQL = "(SELECT MAX(lab_sessions.sign_in_time) FROM lab_sessions WHERE lab_sessions.user_id = users.id)"
+
   ACCOUNT_IDENTITIES = %w[
     undergrad
     international_undergrad
@@ -559,6 +563,9 @@ class User < ApplicationRecord
   # Staff-facing substring search over name, email and username (accent- and
   # case-insensitive). LIKE wildcards in the query match literally.
   scope :text_search, ->(query) { matching_text(query, :name, :email, :username) }
+
+  # Loads each user with a last_sign_in_time attribute in the same query, without loading the lab sessions.
+  scope :with_last_sign_in, -> { select("users.*", "#{LAST_SIGN_IN_SQL} AS last_sign_in_time") }
 
   # Admins who can still sign in. A locked admin (admin lock, or too many failed
   # attempts) cannot sign in (CredentialAuthenticator), so does not count.
