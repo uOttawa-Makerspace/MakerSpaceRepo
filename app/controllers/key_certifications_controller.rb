@@ -4,7 +4,7 @@ class KeyCertificationsController < SessionsController
   before_action :signed_in
   before_action :ensure_can_request_keys
   before_action :set_key_certification, only: %i[update show destroy_pdf]
-  before_action :ensure_owner, only: :update
+  before_action :ensure_owner, only: %i[update destroy_pdf]
 
   def show
     unless @key_certification.viewable_by?(@user)
@@ -27,15 +27,13 @@ class KeyCertificationsController < SessionsController
   end
 
   def destroy_pdf
-    if @key_certification.owned_by?(@user)
-      attachment = @key_certification.pdf_file_at(params[:file_number].to_i)
+    attachment = @key_certification.pdf_file_at(params[:file_number].to_i)
 
-      if attachment&.attached?
-        attachment.purge
-        flash[:notice] = "Successfully deleted certification"
-      else
-        flash[:alert] = "Couldn't find attached file"
-      end
+    if attachment&.attached?
+      attachment.purge
+      flash[:notice] = "Successfully deleted certification"
+    else
+      flash[:alert] = "Couldn't find attached file"
     end
 
     redirect_back(fallback_location: root_path)
@@ -47,8 +45,8 @@ class KeyCertificationsController < SessionsController
     @key_certification = KeyCertification.find(params[:id])
   end
 
-  # Only the owner changes the files. Anyone else who reaches the page (staff, an admin, a Teams member) is told
-  # so and nothing is saved.
+  # Only the owner uploads or deletes files. Anyone else who reaches the page (staff, an admin, a Teams member) is
+  # told so and nothing is changed.
   def ensure_owner
     return if @key_certification.owned_by?(@user)
 

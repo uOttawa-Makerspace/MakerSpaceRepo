@@ -331,7 +331,7 @@ fr:
       not_submitted: "La demande de clé n'a pas été soumise. Remplissez tous les champs obligatoires."
       already_submitted: "Cette demande de clé a déjà été soumise, elle ne peut donc pas l'être de nouveau."
     key_certifications:
-      not_owner: "Vous ne pouvez pas modifier cette certification. Seule la personne à qui elle appartient peut téléverser ou remplacer ses fichiers."
+      not_owner: "Vous ne pouvez pas modifier cette certification. Seule la personne à qui elle appartient peut téléverser ou supprimer ses fichiers."
     memberships:
       not_created: "L'adhésion n'a pas été créée."
       checkout_failed: "Votre adhésion n'a pas pu être mise en place parce que la page de paiement n'a pas pu être créée. Rien n'a été facturé. Veuillez réessayer. Si le problème persiste, communiquez avec le personnel du makerspace en indiquant la référence %{reference}."

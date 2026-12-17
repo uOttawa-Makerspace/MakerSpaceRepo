@@ -331,7 +331,7 @@ en:
       not_submitted: "The key request was not submitted. Fill in every required field."
       already_submitted: "This key request was already submitted, so it cannot be submitted again."
     key_certifications:
-      not_owner: "You can't change this certification. Only its owner can upload or replace its files."
+      not_owner: "You can't change this certification. Only its owner can upload or delete its files."
     memberships:
       not_created: "The membership was not created."
       checkout_failed: "Your membership could not be set up because the payment page could not be created. Nothing was charged. Please try again. If it keeps happening, contact the makerspace staff and quote reference %{reference}."
