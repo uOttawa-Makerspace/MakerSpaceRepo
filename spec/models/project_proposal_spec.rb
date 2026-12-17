@@ -220,4 +220,25 @@ RSpec.describe ProjectProposal, type: :model do
       end
     end
   end
+
+  describe ".search ranking" do
+    # Only the order is under test: both proposals are found either way.
+    def titled(title)
+      create(:project_proposal, title: title, client: "Acme", username: "member", description: "A plain description")
+    end
+
+    it "ranks a title that matches the text apart from accents as a title that contains it" do
+      plain = titled("Jose thing xx yy")
+      accented = titled("Jos\u00e9")
+
+      expect(ProjectProposal.search("jose").to_a).to eq([accented, plain])
+    end
+
+    it "ranks a title containing the text first, a percent sign in the text counting as itself" do
+      client_only = create(:project_proposal, title: "Zebra 5000", client: "5% club", username: "member", description: "d")
+      in_title = create(:project_proposal, title: "Alpha 5% x", client: "Acme", username: "member", description: "d")
+
+      expect(ProjectProposal.search("5%").to_a).to eq([in_title, client_only])
+    end
+  end
 end

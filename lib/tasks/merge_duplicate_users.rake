@@ -118,7 +118,7 @@ namespace :users do
     duplicated.each do |username|
       User
         .unscope(where: :deleted)
-        .where('lower(username) ilike ?', username)
+        .where('lower(username) = lower(?)', username)
         .pluck(:username, :email, :created_at)
         .sort_by(&:last)
         .each do |username, email, created_at|
@@ -157,7 +157,7 @@ namespace :users do
   # last rename, or nil when every holder of the username is left alone.
   def rename_duplicated_username(username, left_alone_ids = [])
     users =
-      User.unscope(where: :deleted).where('lower(username) ilike ?', username)
+      User.unscope(where: :deleted).where('lower(username) = lower(?)', username)
 
     # Sanity check
     if users.count == 1
@@ -224,7 +224,7 @@ namespace :users do
   def merge_duplicated_email(email, merged_pairs = [], skipped_pairs = [])
     users =
       User
-        .where('lower(email) like ?', email)
+        .where('lower(email) = lower(?)', email)
         .unscope(where: :deleted)
         .sort_by { |u| count_associations(u) }
     if users.count == 1
