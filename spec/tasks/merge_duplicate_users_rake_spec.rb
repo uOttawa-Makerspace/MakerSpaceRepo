@@ -374,6 +374,28 @@ RSpec.describe "users:merge_duplicates" do
       expect(User.unscoped.find(gone.id).username).to match(/\Asame\d{3}\z/)
     end
 
+    it "renames the holders of a username whatever their case, and no other username" do
+      ActiveRecord::Base.connection.remove_index :users, name: "index_users_on_lowercase_username" # rolled back with the example
+      first, second = duplicated_pair
+      other = create(:user)
+      User.where(id: first.id).update_all(username: "Same")
+      User.where(id: second.id).update_all(username: "sAME")
+      User.where(id: other.id).update_all(username: "samex")
+
+      send(:rename_duplicated_username, "same")
+
+      expect(other.reload.username).to eq("samex")
+      expect(User.where(id: [first.id, second.id]).pluck(:username)).to all(match(/\A(Same|sAME)\d{3}\z/))
+    end
+
+    it "finds the accounts of an email by the whole address only, not by _ or % as wildcards" do
+      first = create(:user, email: "a_b@example.test")
+      create(:user, email: "axb@example.test")
+
+      expect { send(:merge_duplicated_email, first.email) }.to raise_error(/not found again/)
+      expect(User.unscoped.where(email: %w[a_b@example.test axb@example.test]).count).to eq(2)
+    end
+
     it "lists the ids of the accounts in skipped pairs" do
       expect(send(:skipped_account_ids, [{ primary_id: 1, duplicate_id: 2 }, { primary_id: 3, duplicate_id: 2 }]))
         .to eq([1, 2, 3])
