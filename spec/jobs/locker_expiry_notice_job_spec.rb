@@ -2,7 +2,8 @@
 
 require "rails_helper"
 
-RSpec.describe LockerExpiryNoticeJob, type: :job do
+RSpec.describe LockerExpiryNoticeJob, type: :job,
+  mutant_expression: ["LockerExpiryNoticeJob*", "LockerRental#send_expiry_notice!"] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
