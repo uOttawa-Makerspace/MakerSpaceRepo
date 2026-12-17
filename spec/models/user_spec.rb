@@ -672,6 +672,24 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "#add_spaces!" do
+    it "adds the missing spaces and keeps the ones already assigned" do
+      kept = create(:space)
+      added = create(:space)
+      staff = create(:user, :staff)
+      StaffSpace.create!(user: staff, space: kept)
+      staff.add_spaces!([kept.id, added.id])
+      expect(staff.staff_spaces.pluck(:space_id)).to contain_exactly(kept.id, added.id)
+    end
+
+    it "adds nothing and names the user when a chosen space does not exist" do
+      space = create(:space)
+      staff = create(:user, :staff)
+      expect { staff.add_spaces!([space.id, 0]) }.to raise_error(User::SpacesNotAssignedError) { |e| expect(e.user).to eq(staff) }
+      expect(staff.staff_spaces).to be_empty
+    end
+  end
+
   describe "#assign_spaces!" do
     let(:kept) { create(:space) }
     let(:dropped) { create(:space) }

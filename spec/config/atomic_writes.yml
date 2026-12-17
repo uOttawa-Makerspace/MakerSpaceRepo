@@ -125,11 +125,6 @@ multiple_writes:
       reason: "only called inside the transaction of save_with_categories_and_equipments",
     }
   - {
-      file: app/controllers/staff_spaces_controller.rb,
-      method: "StaffSpacesController#bulk_add_users",
-      reason: "known gap (medium, rerun safe): promotes each user and adds spaces one by one outside a transaction",
-    }
-  - {
       file: app/jobs/google_calendar_sync_job.rb,
       method: "GoogleCalendarSyncJob#perform",
       reason: "each Google event is its own transaction; the sync token advances last, so a failed run repeats events (idempotent upsert)",
@@ -257,7 +252,7 @@ multiple_writes:
   - {
       file: app/models/user.rb,
       method: "User#add_missing_staff_spaces",
-      reason: "only called inside the transaction of assign_spaces!",
+      reason: "only called inside the transaction of add_spaces!",
     }
   - {
       file: app/models/volunteer_task.rb,

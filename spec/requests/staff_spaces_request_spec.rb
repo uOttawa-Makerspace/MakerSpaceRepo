@@ -70,6 +70,25 @@ RSpec.describe "StaffSpaces",
         expect(other.reload.role).to eq("admin") # staff? is true for admins, so the role update is skipped
       end
 
+      it "promotes several users and adds the spaces to each, keeping the spaces they already have" do
+        other = create(:user, :regular_user)
+        space_c = create(:space)
+        StaffSpace.create!(user: target, space: space_c)
+        post bulk_add_users_staff_spaces_path, params: params.merge(user_ids: [target.username, other.username])
+        expect([target, other].map { |user| user.reload.role }).to eq(%w[staff staff])
+        expect(StaffSpace.where(user: target).pluck(:space_id)).to match_array([space_a.id, space_b.id, space_c.id])
+        expect(StaffSpace.where(user: other).pluck(:space_id)).to match_array([space_a.id, space_b.id])
+      end
+
+      it "changes nobody when a chosen space does not exist" do
+        other = create(:user, :regular_user)
+        bad_params = params.merge(user_ids: [target.username, other.username], space_ids: [space_a.id, 0])
+        expect { post bulk_add_users_staff_spaces_path, params: bad_params }.not_to change { state + [other.reload.role] }
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq(I18n.t("admin_area.users.flash.spaces_not_changed", name: target.name))
+        expect(flash[:notice]).to be_nil
+      end
+
       it "alerts when spaces or users are missing" do
         post bulk_add_users_staff_spaces_path, params: { space_ids: [space_a.id] }
         expect(response).to redirect_to(root_path)

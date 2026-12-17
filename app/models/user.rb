@@ -722,6 +722,18 @@ class User < ApplicationRecord
     end
   end
 
+  # Promotes the users with these usernames to staff (an admin or staff member keeps their role) and adds the spaces
+  # to each, in ONE transaction: a space that does not exist (SpacesNotAssignedError) leaves everyone as they were.
+  # Names that match no user are skipped. Their existing spaces are kept.
+  def self.promote_and_add_spaces!(usernames, space_ids, actor: nil)
+    users = where(username: Array(usernames)).to_a
+    space_ids = Array(space_ids).map(&:to_i)
+    transaction do
+      promote_to_staff!(users.map(&:id), actor: actor)
+      users.each { |user| user.add_spaces!(space_ids) }
+    end
+  end
+
   # Promotes users below staff to staff, re-reading each role once the rows are locked, so a user
   # made staff or admin in the meantime is left as they are. Takes the locks of change_roles! and
   # never removes an admin, so it needs no last-admin check.
@@ -1304,10 +1316,18 @@ class User < ApplicationRecord
   # saved space is kept: staff and admins work in any space.
   def assign_spaces!(space_ids)
     transaction do
+      add_spaces!(space_ids)
+      staff_spaces.where.not(space_id: space_ids).destroy_all
+    end
+  end
+
+  # Adds the spaces this staff member is not yet assigned to and keeps the others. Raises SpacesNotAssignedError,
+  # adding nothing, when a chosen space does not exist.
+  def add_spaces!(space_ids)
+    transaction do
       raise SpacesNotAssignedError, self unless Space.where(id: space_ids).count == space_ids.uniq.size
 
       add_missing_staff_spaces(space_ids)
-      staff_spaces.where.not(space_id: space_ids).destroy_all
     end
   end
 
