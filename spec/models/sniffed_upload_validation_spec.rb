@@ -314,3 +314,181 @@ RSpec.describe SniffedUploadValidation, "leading bytes of each kind of attachabl
     expect(leading_bytes("a signed id", nil)).to be_nil
   end
 end
+
+# What a record answers for uploads of each size and type, through its own validations. Blob sizes are set in
+# memory, so no big file is written.
+RSpec.describe SniffedUploadValidation, "size and type outcomes",
+               mutant_expression: ["SniffedUploadValidation#validate_upload_size",
+                                   "SniffedUploadValidation#validate_upload_type",
+                                   "SniffedUploadValidation#size_only_rule?",
+                                   "SniffedUploadValidation#sniffed_type_acceptable?",
+                                   "SniffedUploadValidation#validate_sniffed_upload"] do
+  include ContentSpecHelpers
+
+  let(:cap) { ProjectProposal::MAX_PROJECT_FILE_SIZE }
+  let(:exe) { "MZ#{"\x00" * 200}" }
+  let(:proposal) { build(:project_proposal) }
+
+  def sized(record, attachment, size)
+    record.attachment_changes[attachment.to_s].blobs.each { |blob| blob.byte_size = size }
+    record
+  end
+
+  def attach_file(record, attachment, name, content: "hello", size: nil)
+    record.public_send(attachment).attach(content_named_upload(name, content: content))
+    sized(record, attachment, size) if size
+    record
+  end
+
+  def details(record, attachment = :project_files)
+    record.errors.details[attachment]
+  end
+
+  describe "size" do
+    it "accepts a file exactly at the maximum" do
+      attach_file(proposal, :project_files, "at.txt", size: cap)
+      expect(proposal).to be_valid
+    end
+
+    it "refuses a file one byte over the maximum, naming the file and the maximum" do
+      attach_file(proposal, :project_files, "over.txt", size: cap + 1)
+      expect(proposal).not_to be_valid
+      expect(details(proposal)).to eq([{ error: :upload_too_large, filename: "over.txt", max_size: "100 MB" }])
+      expect(details(proposal).first[:filename]).to be_a(String)
+      expect(proposal.errors.attribute_names).to eq([:project_files])
+    end
+
+    it "words the refusal in English and French" do
+      attach_file(proposal, :project_files, "over.txt", size: cap + 1)
+      proposal.valid?
+      expect(I18n.with_locale(:en) { proposal.errors.messages_for(:project_files) })
+        .to eq(["over.txt is too large (maximum is 100 MB)"])
+      expect(I18n.with_locale(:fr) { proposal.errors.messages_for(:project_files) })
+        .to eq(["over.txt est trop volumineux (maximum : 100 MB)"])
+    end
+
+    it "uses a fixed maximum as well as a callable one" do
+      attach_file(proposal, :photos, "p.png", size: SniffedUploadValidation::IMAGE_MAX_SIZE + 1)
+      expect(proposal).not_to be_valid
+      expect(details(proposal, :photos)).to eq([{ error: :upload_too_large, filename: "p.png", max_size: "10 MB" }])
+    end
+  end
+
+  describe "a rule without allow or deny (size only)" do
+    it "accepts content that would fail sniffing, and reads nothing from the file" do
+      attach_file(proposal, :photos, "run.exe", content: exe)
+      expect(proposal).to be_valid
+      expect(proposal.send(:sniffed_upload_types)).to be_empty
+    end
+
+    it "still refuses an over-size file" do
+      attach_file(proposal, :photos, "run.exe", content: exe, size: SniffedUploadValidation::IMAGE_MAX_SIZE + 1)
+      expect(proposal).not_to be_valid
+      expect(details(proposal, :photos).pluck(:error)).to eq([:upload_too_large])
+    end
+  end
+
+  describe "type" do
+    it "refuses a denied type, naming the file and the detected type" do
+      attach_file(proposal, :project_files, "evil.exe", content: exe)
+      expect(proposal).not_to be_valid
+      expect(details(proposal))
+        .to eq([{ error: :upload_type_not_allowed, filename: "evil.exe", detected_type: "application/x-dosexec" }])
+      expect(details(proposal).first[:filename]).to be_a(String)
+    end
+
+    it "accepts a type that is not denied" do
+      attach_file(proposal, :project_files, "ok.txt")
+      expect(proposal).to be_valid
+    end
+
+    it "refuses a type outside the allow list, taking the bytes and not the file name" do
+      user = build(:user)
+      user.avatar.attach(content_named_upload("photo.png", content: "just some text", type: "image/png"))
+      expect(user).not_to be_valid
+      expect(details(user, :avatar))
+        .to eq([{ error: :upload_type_not_allowed, filename: "photo.png", detected_type: "application/octet-stream" }])
+    end
+
+    it "words an unreadable file as unreadable in the language of the request" do
+      tf = Tempfile.new("sniff")
+      tf.write("hello")
+      tf.flush
+      proposal.project_files.attach(io: tf, filename: "gone.txt", content_type: "text/plain")
+      tf.close
+      I18n.with_locale(:fr) { proposal.valid? }
+      expect(details(proposal).first).to include(filename: "gone.txt", detected_type: "illisible")
+      expect(I18n.with_locale(:fr) { proposal.errors.messages_for(:project_files) })
+        .to eq(["gone.txt a un type de fichier non autorisé (illisible)"])
+    ensure
+      tf&.close!
+    end
+
+    it "reports the size and the type of one refused file" do
+      attach_file(proposal, :project_files, "evil.exe", content: exe, size: cap + 1)
+      proposal.valid?
+      expect(details(proposal).pluck(:error)).to eq(%i[upload_too_large upload_type_not_allowed])
+    end
+  end
+
+  describe "allow and deny lists of a rule" do
+    def problems(allow:, deny:, content: "hello", name: "a.txt")
+      rule = { allow: allow, deny: deny, max_size: 1.megabyte, name_fallback: true, if: nil, unless: nil }
+      allow(proposal).to receive(:sniffed_upload_rules).and_return(project_files: [rule])
+      proposal.sniffed_upload_problems(:project_files, content_named_upload(name, content: content))
+    end
+
+    it "accepts any type for a rule with neither list" do
+      expect(problems(allow: nil, deny: nil, content: exe, name: "a.exe")).to be_empty
+    end
+
+    it "accepts an unreadable file for a rule with neither list" do
+      rule = { allow: nil, deny: nil, max_size: 1.megabyte, name_fallback: true, if: nil, unless: nil }
+      allow(proposal).to receive(:sniffed_upload_rules).and_return(project_files: [rule])
+      expect(proposal.sniffed_upload_problems(:project_files, Object.new)).to be_empty
+    end
+
+    it "refuses everything when an empty list is given, since a list was given" do
+      expect(problems(allow: [], deny: nil)).not_to be_empty
+      expect(problems(allow: nil, deny: [])).to be_empty
+    end
+
+    it "accepts a type on the allow list given as a pattern, a list or a string" do
+      expect(problems(allow: %r{\Atext/}, deny: nil)).to be_empty
+      expect(problems(allow: [%r{\Aimage/}, "text/plain"], deny: nil)).to be_empty
+      expect(problems(allow: [%r{\Aimage/}], deny: nil).first).to include("not allowed")
+    end
+
+    it "refuses a denied type, given as a pattern or a list, and accepts one not denied" do
+      expect(problems(allow: nil, deny: %r{\Atext/plain\z})).not_to be_empty
+      expect(problems(allow: nil, deny: [%r{\Atext/plain\z}])).not_to be_empty
+      expect(problems(allow: nil, deny: [%r{\Atext/html\z}])).to be_empty
+    end
+
+    it "refuses a type that is allowed but also denied" do
+      expect(problems(allow: [%r{\Atext/}], deny: [%r{\Atext/plain\z}])).not_to be_empty
+      expect(problems(allow: [%r{\Atext/}], deny: [%r{\Atext/html\z}])).to be_empty
+    end
+  end
+
+  describe "files the record already holds" do
+    let(:saved) { create(:project_proposal) }
+
+    before do
+      saved.project_files.attach(content_named_upload("held.txt", content: "hello"))
+      saved.reload.project_files.first.blob.update!(byte_size: cap * 3)
+    end
+
+    it "stays valid with a stored file over the maximum" do
+      expect(saved.reload).to be_valid
+    end
+
+    it "keeps the held file and still refuses a new over-size file offered beside it" do
+      held = saved.reload.project_files.first.blob
+      saved.project_files = [held.signed_id, content_named_upload("new.txt", content: "hello")]
+      saved.attachment_changes["project_files"].blobs.last.byte_size = cap + 1
+      expect(saved).not_to be_valid
+      expect(details(saved)).to eq([{ error: :upload_too_large, filename: "new.txt", max_size: "100 MB" }])
+    end
+  end
+end
