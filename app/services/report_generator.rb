@@ -788,7 +788,7 @@ class ReportGenerator
         .joins(:user)
         .where("space_id" => id)
         .where("sign_in_time < ?", now)
-        .where("sign_out_time > ?", now)
+        .active_at(now)
 
     spreadsheet = Axlsx::Package.new
 

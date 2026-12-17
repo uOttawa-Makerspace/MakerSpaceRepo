@@ -30,7 +30,7 @@
           </td>
           <td class="email-cell"><%= user.email %></td>
           <% latest = user.latest_lab_session %>
-          <% signed_in = latest.present? && latest.sign_out_time > Time.zone.now %>
+          <% signed_in = latest.present? && latest.active? %>
 
           <td class="signed_in-cell" style="horizontal-alginment:center;">
             <%= last_seen_text(user) %>

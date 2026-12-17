@@ -54,7 +54,7 @@ class Space < ApplicationRecord
   # user's deleted flag in the same query (the association itself reaches deleted users).
   def signed_in_users
     visible_lab_sessions
-      .where("sign_out_time > ?", Time.zone.now)
+      .merge(LabSession.active)
       .order(sign_out_time: :desc)
       .map(&:user)
       .uniq
@@ -74,8 +74,8 @@ class Space < ApplicationRecord
   def recently_signed_out_users
     users =
       visible_lab_sessions
-        .where("sign_out_time < ?", Time.zone.now)
-        .where.not(user_id: lab_sessions.where("sign_out_time > ?", Time.zone.now).where.not(user_id: nil).select(:user_id))
+        .merge(LabSession.ended)
+        .where.not(user_id: lab_sessions.active.where.not(user_id: nil).select(:user_id))
         .order(sign_out_time: :asc)
         .last(20)
         .map(&:user)
