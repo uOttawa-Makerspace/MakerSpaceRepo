@@ -235,14 +235,14 @@ class ProficientProjectsController < DevelopmentProgramsController
     )
   end
 
-  # What the submit form posts: the comments and the files.
+  # What the submit form posts: the member's comment and the files.
   def submission_params
-    params.require(:order_item).permit(:user_comments, :admin_comments, files: [])
+    params.require(:order_item).permit(:user_comments, files: [])
   end
 
-  # What the approve and revoke forms post: comments only. The submitted files stay as the member sent them.
+  # What the approve and revoke forms post: the staff comment only. The submitted files stay as the member sent them.
   def review_params
-    params.require(:order_item).permit(:user_comments, :admin_comments)
+    params.require(:order_item).permit(:admin_comments)
   end
 
   # Awards the badge for a submission waiting for approval, then mails the result. A submission in

@@ -800,6 +800,17 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       expect(awarded.reload.status).to eq("Awarded")
     end
 
+    it "leaves the staff comment unset when one is posted with the submission" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      put complete_project_proficient_projects_path,
+          params: { id: project.id, order_item: { user_comments: "done", admin_comments: "approved already" } }
+      oi.reload
+      expect(oi.status).to eq("Waiting for approval")
+      expect(oi.user_comments.to_s).to eq("done")
+      expect(oi.admin_comments).to be_blank
+    end
+
     it "stores attached submission files on the order item" do
       oi = order_item_for(buyer)
       content_login!(buyer)
@@ -877,6 +888,17 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
         expect(mail.to).to eq([buyer.email])
         expect(mail.subject).to eq("Your Proficient Project Results")
       end
+    end
+
+    it "leaves the member's own comment as it was when one is posted with the approval" do
+      oi.update!(user_comments: "member note")
+      content_sign_in_as(:admin)
+      post approve_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "fine", user_comments: "rewritten" } }
+      oi.reload
+      expect(oi.status).to eq("Awarded")
+      expect(oi.admin_comments).to eq("fine")
+      expect(oi.user_comments.to_s).to eq("member note")
     end
 
     it "does not attach files posted with the approval" do
@@ -996,6 +1018,17 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
   describe "POST revoke_project", mutant_expression: "ProficientProjectsController#revoke_project" do
     let!(:oi) { order_item_for(buyer, status: "Waiting for approval") }
 
+    it "leaves the member's own comment as it was when one is posted with the revocation" do
+      oi.update!(user_comments: "member note")
+      content_sign_in_as(:admin)
+      post revoke_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "no", user_comments: "rewritten" } }
+      oi.reload
+      expect(oi.status).to eq("Revoked")
+      expect(oi.admin_comments).to eq("no")
+      expect(oi.user_comments.to_s).to eq("member note")
+    end
+
     it "keeps the submission files already stored when files are posted with the revocation" do
       oi.files.attach(content_pdf_upload)
       content_sign_in_as(:admin)
@@ -1064,15 +1097,19 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
     end
 
     it "says why a revoke could not be saved: nothing is written and no mail is sent" do
+      oi.files.attach(content_pdf_upload)
+      oi.quantity = 0
+      oi.save!(validate: false)
+      stored_files = oi.files.blobs.map(&:id)
       content_sign_in_as(:admin)
       ActionMailer::Base.deliveries.clear
-      oi.quantity = 0
-      allow_any_instance_of(OrderItem).to receive(:update!) { oi.save! }
       post revoke_project_proficient_projects_path,
            params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
       expect(flash[:alert]).to start_with("The submission could not be revoked: Quantity")
-      expect(oi.reload.status).to eq("Waiting for approval")
+      oi.reload
+      expect(oi.status).to eq("Waiting for approval")
       expect(oi.admin_comments).to be_blank
+      expect(oi.files.blobs.map(&:id)).to eq(stored_files)
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
