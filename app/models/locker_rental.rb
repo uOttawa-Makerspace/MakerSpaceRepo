@@ -190,11 +190,11 @@ class LockerRental < ApplicationRecord
     active.where(owned_until: (now - EXPIRY_NOTICE_WINDOW - EXPIRY_NOTICE_GRACE)..now).where(notified_of_cancellation_at: nil)
   }
 
-  # Mails the renter of each rental in expiry_notice_due once. The rental is claimed first (a conditional update
-  # on notified_of_cancellation_at IS NULL), and the mail is enqueued only by the run whose update changed the
-  # row, so overlapping runs send one mail per rental. A rental without a mailable, eligible renter is skipped as a
-  # whole and left unrecorded, so staff still see it as one to chase. +log+ receives one line per rental (its id,
-  # never the renter's details). Returns the number notified.
+  # Queues the expiry notice of each rental in expiry_notice_due. Nothing is recorded here: the notice job claims the
+  # rental and sends the mail in one transaction (#send_expiry_notice!), so a lost enqueue leaves the rental due and the
+  # next run queues it again, and overlapping runs (or a rental queued twice) still produce one mail. A rental without
+  # a mailable, eligible renter is skipped as a whole and left unrecorded, so staff still see it as one to chase.
+  # +log+ receives one line per rental (its id, never the renter's details). Returns the number queued.
   def self.notify_expired_rentals!(log: ->(line) { Rails.logger.info("[LockerRental] #{line}") })
     count = 0
     expiry_notice_due.find_each do |rental|
@@ -205,27 +205,29 @@ class LockerRental < ApplicationRecord
         next
       end
 
-      # Claim through the due scope: a rental renewed or cancelled since it was loaded is no longer due.
-      claimed_at = Time.current
-      claimed = expiry_notice_due(claimed_at).where(id: rental.id, notified_of_cancellation_at: nil)
-                                             .update_all(notified_of_cancellation_at: claimed_at)
-      next unless claimed == 1
-
-      begin
-        LockerMailer.with(locker_rental: rental).rental_expired.deliver_later
-      rescue StandardError
-        # nothing was enqueued: release our claim (and only ours) so the next run mails it
-        where(id: rental.id, notified_of_cancellation_at: claimed_at).update_all(notified_of_cancellation_at: nil)
-        raise
-      end
-      where(id: rental.id, notified_of_cancellation_at: claimed_at).update_all(contacted_for_clearance: true)
-
+      LockerExpiryNoticeJob.perform_later(rental)
       count += 1
       log.call("Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker&.specifier})")
     end
     count
   end
-  
+
+  # Claims this rental's expiry notice and mails the renter, in one transaction: the claim (notified_of_cancellation_at,
+  # with contacted_for_clearance) is stored only if the mail was handed to the mail server, so a failed delivery
+  # releases it and the job's retry (or the next run) tries again. The claim goes through the due scope and takes the
+  # row lock, so a second job for the same rental waits, then finds it claimed and sends nothing. A rental renewed or
+  # cancelled since it was queued is no longer due. Returns whether the notice was sent.
+  def send_expiry_notice!(now = Time.current)
+    transaction do
+      claimed = self.class.expiry_notice_due(now).where(id: id)
+                    .update_all(notified_of_cancellation_at: now, contacted_for_clearance: true)
+      next false unless claimed == 1
+
+      LockerMailer.with(locker_rental: self).rental_expired.deliver_now
+      true
+    end
+  end
+
   # Added this missing scope so the admin controller can exclude cancelled rentals
   scope :not_cancelled, -> { where.not(state: :cancelled) }
 
