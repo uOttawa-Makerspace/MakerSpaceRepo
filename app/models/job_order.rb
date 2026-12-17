@@ -377,6 +377,17 @@ class JobOrder < ApplicationRecord
     job_tasks.includes(*JobTask::FILE_ASSOCIATIONS).each(&:prefix_file_names)
   end
 
+  # Saves a new order and prefixes the stored names of its files in one transaction: a failed rename leaves no
+  # order behind. Returns false, with the errors on the order, when the order itself is invalid.
+  def save_with_prefixed_file_names
+    transaction do
+      raise ActiveRecord::Rollback unless save
+
+      prefix_file_names
+      true
+    end || false
+  end
+
   # Every stored file of this order: its own files, its tasks' client and staff files, and its task options' files.
   def file_attachments
     task_ids = job_tasks.select(:id)

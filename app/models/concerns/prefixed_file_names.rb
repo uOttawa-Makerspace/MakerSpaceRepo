@@ -16,7 +16,7 @@ module PrefixedFileNames
       blob = attachment.blob
       next if blob.filename.to_s.start_with?(already)
 
-      blob.update(filename: "#{prefix}#{blob.filename}")
+      blob.update!(filename: "#{prefix}#{blob.filename}")
     end
   end
 end

@@ -493,6 +493,22 @@ RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersCo
       expect(JobTask.count).to eq(0)
     end
 
+    # The database refuses a stored file name that starts with an order id (a check constraint, undone with the test
+    # transaction): the order is saved first and the files are renamed afterwards, so a refused rename must leave no
+    # order behind either.
+    it "leaves no order behind when the stored name of its file cannot be prefixed" do
+      ActiveRecord::Base.connection.execute(
+        "ALTER TABLE active_storage_blobs ADD CONSTRAINT refuse_prefixed_names_in_spec " \
+        "CHECK (filename !~ '^[0-9]+_') NOT VALID"
+      )
+
+      post job_orders_path, params: { job_order: { user_files: [FilesTestHelper.stl] }, redirect_step: "1" }
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(JobOrder.where(user: owner).count).to eq(0)
+      expect(ActiveStorage::Attachment.where(record_type: "JobOrder").count).to eq(0)
+    end
+
     # The first task is saved with the order and its Draft status: a task that fails validation leaves no order and
     # shows the form again with the task's reason.
     it "re-renders new with the task's reason and leaves no order when the first task cannot be saved" do
