@@ -83,7 +83,7 @@ class Space < ApplicationRecord
 
     users
         .sort_by do |user|
-          user.lab_sessions.where(space: self).last.sign_out_time
+          user.latest_lab_session_in(self).sign_out_time
         end
         .reverse
   end
