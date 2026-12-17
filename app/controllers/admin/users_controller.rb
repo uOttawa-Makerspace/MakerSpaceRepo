@@ -169,24 +169,22 @@ class Admin::UsersController < AdminAreaController
   end
 
   def set_role
-    if valid_role_update_params?
-      begin
-        update_user_roles
-      rescue User::LastAdminError
-        respond_to do |format|
-          format.json { render json: { error: User::LAST_ADMIN_MESSAGE }, status: :unprocessable_content }
-          format.any { redirect_back(fallback_location: root_path, alert: User::LAST_ADMIN_MESSAGE) }
-        end
-        return
-      end
-    end
-    update_user_staff_spaces if params[:spaces].present?
+    # User::ASSIGNABLE_ROLES and the integer ids were validated by valid_role_update_params?; the last-admin guard,
+    # transaction and audit log live in User.change_roles!. The roles and the spaces are saved together.
+    role = params[:role] if valid_role_update_params?
+    spaces = params[:spaces].each_pair.to_h if params[:spaces].present?
+    User.change_roles_and_spaces!(params[:user_ids], role, spaces, actor: @user)
+    flash[:notice] = t("admin_area.users.flash.spaces_changed") if spaces
 
     respond_to do |format|
       format.html { redirect_back(fallback_location: root_path) }
       format.json { head :ok }
       format.all { redirect_back(fallback_location: root_path) }
     end
+  rescue User::LastAdminError
+    refuse_role_change(User::LAST_ADMIN_MESSAGE)
+  rescue User::SpacesNotAssignedError => e
+    refuse_role_change(t("admin_area.users.flash.spaces_not_changed", name: e.user.name))
   end
 
   def manage_roles
@@ -422,21 +420,12 @@ class Admin::UsersController < AdminAreaController
   # Role Management
   # ============================================
 
-  def update_user_roles
-    # User::ASSIGNABLE_ROLES and the integer ids were validated by valid_role_update_params?;
-    # the last-admin guard, transaction and audit log live in User.change_roles!.
-    User.change_roles!(params[:user_ids], params[:role], actor: @user)
-  end
-
-  def update_user_staff_spaces
-    params[:spaces].each do |user_id, space_ids|
-      user = User.find_by(id: user_id)
-      next unless user&.staff?
-
-      user.assign_spaces!(Array(space_ids).map(&:to_i).reject(&:zero?))
+  # Nothing was saved: the admin is told why, as a redirect or, for a script request, a 422 with the message.
+  def refuse_role_change(message)
+    respond_to do |format|
+      format.json { render json: { error: message }, status: :unprocessable_content }
+      format.any { redirect_back(fallback_location: root_path, alert: message) }
     end
-    
-    flash[:notice] = t("admin_area.users.flash.spaces_changed")
   end
 
   # The ids of the spaces each user is assigned to, keyed by user id; one query however many users.

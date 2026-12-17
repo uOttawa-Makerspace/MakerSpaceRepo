@@ -652,6 +652,86 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
       expect(flash[:notice]).to eq("Successfully changed spaces for the user(s).")
     end
 
+    it "sets every selected staff member's spaces in one request and answers with a redirect" do
+      spaces = create_list(:space, 3)
+      first = create(:user, :staff)
+      second = create(:user, :staff)
+      StaffSpace.create!(user: second, space: spaces[0])
+      patch set_role_admin_users_path,
+            params: { user_ids: [],
+                      spaces: { first.id.to_s => [spaces[0].id, spaces[1].id], second.id.to_s => [spaces[2].id] } }
+      expect(first.staff_spaces.pluck(:space_id)).to contain_exactly(spaces[0].id, spaces[1].id)
+      expect(second.staff_spaces.pluck(:space_id)).to eq([spaces[2].id])
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:notice]).to eq("Successfully changed spaces for the user(s).")
+    end
+
+    it "answers a JSON request with 200 and no body once every space is set" do
+      space = create(:space)
+      first = create(:user, :staff)
+      second = create(:user, :staff)
+      patch set_role_admin_users_path,
+            params: { spaces: { first.id.to_s => [space.id], second.id.to_s => [space.id] } }, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to be_empty
+      expect([first, second].map { |u| u.staff_spaces.pluck(:space_id) }).to eq([[space.id], [space.id]])
+    end
+
+    context "when one staff member's spaces cannot be set" do
+      let(:space) { create(:space) }
+      let(:kept) { create(:space) }
+      let(:first) { create(:user, :staff, name: "First Staff") }
+      let(:second) { create(:user, :staff, name: "Second Staff") }
+      let(:missing_id) { Space.maximum(:id).to_i + 1000 }
+      let(:spaces_param) { { first.id.to_s => [space.id], second.id.to_s => [space.id, missing_id] } }
+
+      before { StaffSpace.create!(user: first, space: kept) }
+
+      it "changes nobody's spaces and tells the admin which user failed" do
+        patch set_role_admin_users_path, params: { spaces: spaces_param }
+        expect(first.staff_spaces.pluck(:space_id)).to eq([kept.id])
+        expect(second.staff_spaces).to be_empty
+        expect(response).to have_http_status(:redirect)
+        expect(flash[:alert]).to include("Second Staff")
+        expect(flash[:notice]).to be_nil
+      end
+
+      it "answers a JSON request with 422 and the same message" do
+        patch set_role_admin_users_path, params: { spaces: spaces_param }, as: :json
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["error"]).to include("Second Staff")
+        expect(first.staff_spaces.pluck(:space_id)).to eq([kept.id])
+      end
+
+      context "in the same request as a role change" do
+        let(:demoted) { create(:user, :staff) }
+        let(:disconnected) { [] }
+
+        before do
+          # The websocket server is outside the database: record which connections a demotion would close.
+          allow(ActionCable.server.remote_connections).to receive(:where) do |current_user:|
+            double("remote").tap { |r| allow(r).to receive(:disconnect) { disconnected << current_user } }
+          end
+        end
+
+        it "leaves the role as it was and closes no connection" do
+          patch set_role_admin_users_path,
+                params: { role: "regular_user", user_ids: [demoted.id], spaces: spaces_param }
+          expect(demoted.reload.role).to eq("staff")
+          expect(disconnected).to be_empty
+          expect(flash[:alert]).to include("Second Staff")
+        end
+
+        it "saves the role and the spaces together, and closes the demoted user's connection after the commit" do
+          patch set_role_admin_users_path,
+                params: { role: "regular_user", user_ids: [demoted.id], spaces: { first.id.to_s => [space.id] } }
+          expect(demoted.reload.role).to eq("regular_user")
+          expect(first.staff_spaces.pluck(:space_id)).to eq([space.id])
+          expect(disconnected).to eq([demoted])
+        end
+      end
+    end
+
     it "keeps spaces when a staff user is demoted (staff_spaces untouched)" do
       space = create(:space)
       s = create(:user, :staff)
