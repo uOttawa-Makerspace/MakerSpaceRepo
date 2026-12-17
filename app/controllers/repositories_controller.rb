@@ -139,8 +139,7 @@ class RepositoriesController < SessionsController
   def create
     @repository = Repository.new(user_id: @user.id, users: [@user, *extra_owners])
 
-    if save_with_categories_and_equipments
-      @user.increment!(:reputation, 25)
+    if save_new_repository
       redirect_to repository_path(@user.username, @repository.slug).to_s
     else
       @project_proposals =
@@ -191,10 +190,10 @@ class RepositoriesController < SessionsController
 
     if current_like.nil?
       # A repeated click or a simultaneous request finds the like already given and counts nothing again.
-      @repository.users.each { |u| u.increment!(:reputation, 5) } if Like.give(@repository, @user)
+      Like.give(@repository, @user)
       flash[:notice] = "You have liked this project!"
     else
-      take_back_like
+      Like.take_back(@repository, @user)
       flash[:notice] = "You have unliked this project"
     end
     redirect_to repository_path(@repository.user_username, @repository.slug)
@@ -320,13 +319,6 @@ class RepositoriesController < SessionsController
   end
 
   private
-
-  # Only the request that actually removed the like takes the reputation back.
-  def take_back_like
-    return unless Like.take_back(@repository, @user)
-
-    @repository.users.each { |u| u.decrement!(:reputation, 5) }
-  end
 
   # Edit and update: the owner, a member or an admin.
   def check_editable
@@ -486,6 +478,13 @@ class RepositoriesController < SessionsController
       @repository.store_id_slug!
       replace_equipments(repository_params[:equipments])
       true
+    end
+  end
+
+  # The repository and the creator's +25 reputation are stored together or not at all.
+  def save_new_repository
+    Repository.transaction do
+      save_with_categories_and_equipments && @user.increment!(:reputation, 25)
     end
   end
 

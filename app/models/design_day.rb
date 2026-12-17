@@ -61,6 +61,23 @@ class DesignDay < ApplicationRecord
     end
   end
 
+  # Saves the form: the design day with its schedules and floorplans, and each floorplan's title and day, which go in
+  # its file's metadata (matched by position; the form lists existing plans in upload order, then new uploads).
+  # All of it is stored or none of it. False when the design day itself is refused; raises when a floorplan's
+  # details cannot be stored, after rolling everything back.
+  def update_with_floorplan_details(attributes, titles, days)
+    transaction do
+      next false unless update(attributes)
+
+      floorplans.each_with_index do |floorplan, index|
+        blob = floorplan.blob
+        details = { floorplan_title: titles[index], floorplan_day: days[index].presence || "1" }
+        blob.update!(metadata: blob.metadata.merge(details))
+      end
+      true
+    end
+  end
+
   # Queues the making of each floorplan's preview, so the first visitor does not wait for it. Called by the
   # admin update once the floorplans are saved. The job skips a preview that is already made.
   def prepare_floorplan_previews_later

@@ -25,8 +25,7 @@ class Admin::DesignDaysController < AdminAreaController
   end
 
   def update
-    if @design_day.update(design_day_params)
-      store_floorplan_details
+    if save_design_day
       @design_day.prepare_floorplan_previews_later
       flash[:notice] = I18n.t("admin_pages.design_days.flash.updated")
       redirect_to admin_design_day_path(day: selected_day)
@@ -38,20 +37,15 @@ class Admin::DesignDaysController < AdminAreaController
 
   private
 
-  # Each floorplan's title and day, typed beside it in the form, go in its file's metadata.
-  def store_floorplan_details
-    titles = params[:design_day][:floorplan_title] || []
-    days = params[:design_day][:floorplan_day] || []
-    @design_day.floorplans.each_with_index do |floorplan, index|
-      # Hopefully this doesn't get obliterated by some routine cleanup or post-processing?
-      floorplan.blob.update(
-        metadata:
-          floorplan.blob.metadata.merge(
-            floorplan_title: titles[index],
-            floorplan_day: days[index].presence || "1"
-          )
-      )
-    end
+  # The preview jobs are queued by the caller, once this has committed.
+  def save_design_day
+    form = params[:design_day]
+    titles = form[:floorplan_title] || []
+    days = form[:floorplan_day] || []
+    @design_day.update_with_floorplan_details(design_day_params, titles, days)
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
+    report_unexpected(e)
+    false
   end
 
   def selected_day

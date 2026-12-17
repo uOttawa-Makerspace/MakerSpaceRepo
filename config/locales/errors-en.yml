@@ -288,6 +288,7 @@ en:
       not_created: "The make was not saved."
     videos:
       not_uploaded: "The video was not uploaded."
+      not_deleted: "The video could not be deleted. Nothing was removed."
     learning_area:
       not_created: "The learning module was not created."
       not_updated: "The learning module was not updated."

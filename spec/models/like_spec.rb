@@ -81,6 +81,27 @@ RSpec.describe Like, type: :model do
     end
   end
 
+  describe "the members' reputation" do
+    let(:user) { create(:user, :regular_user) }
+    let(:repo) { create(:repository) }
+
+    it "moves with the like: +5 for every member when given, taken back with the like" do
+      member = create(:user, :regular_user)
+      repo.users << member
+      Like.give(repo, user)
+      expect(repo.users.reload.map { it.reload.reputation }).to all(eq(5))
+      Like.take_back(repo, user)
+      expect(repo.users.reload.map { it.reload.reputation }).to all(eq(0))
+    end
+
+    it "stays unchanged, with the like, when the counter cannot be written" do
+      repo.users << create(:user, :regular_user)
+      allow(User).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid)
+      expect { Like.give(repo, user) }.to raise_error(ActiveRecord::StatementInvalid)
+      expect([Like.count, repo.reload.like]).to eq([0, 0])
+    end
+  end
+
   describe "counting with the like" do
     it "does not keep the like when the counter cannot be written" do
       allow(Repository).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid)

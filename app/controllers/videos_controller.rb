@@ -19,19 +19,8 @@ class VideosController < DevelopmentProgramsController
   end
 
   def create
-    @video = Video.new(video_params)
-    # @video.direct_upload_url = ""
+    @video = Video.new(video_params.merge(processed: true))
     if @video.save
-      @video.update(processed: true)
-      # blob = @video.video.blob
-      # blob_size = bytes_to_megabytes(blob.byte_size)
-      # @video.update(
-      #     video_file_name: blob.filename,
-      #     video_file_size: blob_size,
-      #     video_content_type: blob.content_type,
-      #     video_updated_at: blob.created_at,
-      #     processed: true
-      #     )
       flash[:notice] = "Video Uploaded"
       redirect_to videos_path
     else
@@ -41,11 +30,11 @@ class VideosController < DevelopmentProgramsController
   end
 
   def destroy
-    videos = @video.video
-    video = videos.find(params[:video_id])
-    video.purge
-    @video.destroy unless @video.video.attached?
-    flash[:notice] = "Video Deleted."
+    if @video.remove_file(params[:video_id])
+      flash[:notice] = "Video Deleted."
+    else
+      flash[:alert] = I18n.t("errors.videos.not_deleted")
+    end
     redirect_to videos_path
   end
 

@@ -734,6 +734,15 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
         expect_nothing_stored(valid_params(title: "Partial", categories: %w[A], equipments: %w[Laser]))
       end
 
+      it "stores nothing when the creator's reputation cannot be written" do
+        allow(User).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid, "counter refused")
+        counts = -> { [Repository.count, Photo.count] }
+        expect { post repositories_path(stranger.username), params: valid_params(title: "Partial") }
+          .not_to change(&counts)
+        expect(response).to have_http_status(:internal_server_error)
+        expect(stranger.reload.reputation).to eq(0)
+      end
+
       it "creates the repository once when the same form is sent again after a failure" do
         allow(Equipment).to receive(:create).and_raise(ActiveRecord::RecordNotSaved, "equipment refused")
         post repositories_path(stranger.username), params: valid_params(title: "Retry", equipments: %w[Laser])
@@ -1276,6 +1285,32 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       expect(flash[:notice]).to eq("You have unliked this project")
       expect(repo.reload.like).to eq(0)
       expect(owner.reload.reputation).to eq(0)
+    end
+
+    context "when the members' reputation cannot be written" do
+      before { content_login!(stranger) }
+
+      def refuse_reputation
+        allow(User).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid, "counter refused")
+      end
+
+      it "gives no like and counts nothing" do
+        refuse_reputation
+        post add_like_repository_path(owner.username, repo.slug)
+        expect(Like.count).to eq(0)
+        expect(repo.reload.like).to eq(0)
+        expect(owner.reload.reputation).to eq(0)
+      end
+
+      it "keeps the like and its count when taking it back" do
+        Like.give(repo, stranger)
+        repo.reload.users.each { |member| member.update!(reputation: 5) }
+        refuse_reputation
+        post add_like_repository_path(owner.username, repo.slug)
+        expect(Like.count).to eq(1)
+        expect(repo.reload.like).to eq(1)
+        expect(owner.reload.reputation).to eq(5)
+      end
     end
 
     it "counts a like once when the same user's like lands between the check and the insert" do
