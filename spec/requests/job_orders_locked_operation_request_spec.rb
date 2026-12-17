@@ -400,14 +400,14 @@ RSpec.describe "Job order locked operations", type: :request,
 
   # ------------------------------------------------ 10. deadlocks are reported, timeouts and gone orders are not
 
-  describe "what is reported", mutant_expression: ["JobOrdersController#processed", "JobOrder#transition!"] do
+  describe "what is reported", mutant_expression: ["JobOrdersController#processed", "JobOrder#complete!", "JobOrder#transition!"] do
     it "a deadlock goes to the error reporter, with where:, and the user is told to try again" do
       order = quoted_order!(:being_processed)
       session_login!(staff)
       allow_any_instance_of(JobOrderStatus).to receive(:save!).and_raise(ActiveRecord::Deadlocked) # inside the work
       expect(Rails.error).to receive(:report)
         .with(an_instance_of(ActiveRecord::Deadlocked),
-              handled: true, context: hash_including(job_order_id: order.id, where: "JobOrder#transition!")).once
+              handled: true, context: hash_including(job_order_id: order.id, where: "JobOrder#complete!")).once
 
       patch job_order_processed_path(order), params: { completed: "true" }
 
