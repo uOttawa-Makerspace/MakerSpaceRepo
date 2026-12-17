@@ -297,6 +297,17 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
       expect(order.staff_comments).to eq("again")
     end
 
+    it "keeps the stored comments and shows the failure when a file already on the order no longer passes" do
+      order.update!(staff_comments: "before")
+      order.staff_files.attach(FilesTestHelper.stl)
+      order.staff_files.blobs.first.update!(content_type: "image/gif")
+      session_login!(staff)
+      patch job_order_comments_path(order), params: { job_order: { staff_comments: "after" } }
+      expect(response).to redirect_to(job_order_path(order))
+      expect(flash[:alert]).to start_with(I18n.t("errors.job_orders.comments_failed"))
+      expect(order.reload.staff_comments).to eq("before")
+    end
+
     it "redirects to root with the parameter-missing message when job_order is absent" do
       session_login!(staff)
       patch job_order_comments_path(order)
