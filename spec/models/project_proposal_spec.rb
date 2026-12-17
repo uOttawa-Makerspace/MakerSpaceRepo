@@ -54,13 +54,17 @@ RSpec.describe ProjectProposal, type: :model do
     end
   end
 
-  before :each do
+  # Proposals with a random client and description, for the groups that look proposals up by approval.
+  # Groups that assert on search results leave them out, since random text can match a search.
+  def create_proposals_of_each_approval
     3.times { create(:project_proposal, :normal) }
     2.times { create(:project_proposal, :approved) }
     create(:project_proposal, :not_approved)
   end
 
   describe "approval scopes" do
+    before { create_proposals_of_each_approval }
+
     it "selects each stored value on its own, leaving out a proposal with no decision" do
       undecided = create(:project_proposal, approved: nil)
       expect(ProjectProposal.approved.to_sql).to include('"approved" = 1')
@@ -114,6 +118,8 @@ RSpec.describe ProjectProposal, type: :model do
   end
 
   describe "scopes" do
+    before { create_proposals_of_each_approval }
+
     context "#approved" do
       it "should return all approved project proposals" do
         expect(ProjectProposal.approved.count).to eq(2)
@@ -123,6 +129,8 @@ RSpec.describe ProjectProposal, type: :model do
 
   describe "Methods" do
     context "#approval_status" do
+      before { create_proposals_of_each_approval }
+
       it "should return No (not approved)" do
         pp = ProjectProposal.where(approved: 0).first
         expect(pp.approval_status).to eq("No")
