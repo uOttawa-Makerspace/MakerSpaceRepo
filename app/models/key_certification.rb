@@ -1,5 +1,7 @@
 class KeyCertification < ApplicationRecord
   include Ownable
+  include SniffedUploadValidation
+
   belongs_to :user, optional: true
   has_one_attached :pdf_file_1, dependent: :destroy
   has_one_attached :pdf_file_2, dependent: :destroy
@@ -49,6 +51,7 @@ class KeyCertification < ApplicationRecord
   validates :user, presence: true
 
   validate :validate_files
+  validates_sniffed_upload(*PDF_FILE_ATTACHMENTS.values, max_size: DOCUMENT_MAX_SIZE)
 
   # Whether the user may open the page: the owner or an admin.
   def viewable_by?(user)

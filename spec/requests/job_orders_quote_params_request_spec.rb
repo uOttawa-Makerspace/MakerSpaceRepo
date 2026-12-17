@@ -242,6 +242,31 @@ RSpec.describe "Job order quote params", type: :request, mutant_expression: "Job
                                                                                   "#{order.id}_test.stl"])
     end
 
+    it "shows no alert when every staff file is accepted" do
+      quote("job_task_quote_price_#{task.id}" => "10", "task_#{task.id}_staff_files" => [FilesTestHelper.stl])
+      expect_quoted
+      expect(flash[:alert]).to be_nil
+    end
+
+    it "keeps the accepted staff files and names the refused one in an alert, still saving the quote" do
+      quote("job_task_quote_price_#{task.id}" => "10",
+            "task_#{task.id}_staff_files" => [FilesTestHelper.mp4, FilesTestHelper.stl, FilesTestHelper.pdf])
+      expect_quoted
+      expect(task.reload.staff_files.map { |f| f.blob.filename.to_s }.sort)
+        .to eq(["#{order.id}_RepoFile1.pdf", "#{order.id}_test.stl"])
+      expect(flash[:alert]).to include(FilesTestHelper.mp4_name)
+      expect(flash[:alert]).to include("Staff files file should be one of")
+    end
+
+    it "names a staff file over the document size cap in an alert and still saves the quote" do
+      cap = SniffedUploadValidation::DOCUMENT_MAX_SIZE
+      allow_any_instance_of(ActiveStorage::Blob).to receive(:byte_size).and_return(cap + 1)
+      quote("job_task_quote_price_#{task.id}" => "10", "task_#{task.id}_staff_files" => [FilesTestHelper.pdf])
+      expect_quoted
+      expect(task.reload.staff_files).not_to be_attached
+      expect(flash[:alert]).to include("RepoFile1.pdf is too large")
+    end
+
     it "attaches nothing when no staff files are sent" do
       quote("job_task_quote_price_#{task.id}" => "10")
       expect_quoted

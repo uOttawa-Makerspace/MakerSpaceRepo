@@ -521,7 +521,30 @@ class JobOrdersController < SessionsController
     files = params["task_#{task.id}_staff_files"]
     return if files.blank?
 
-    files.each { |file| task.staff_files.attach(file) }
+    files.each { |file| attach_staff_file(task, file) }
+  end
+
+  # A refused file is remembered for the alert shown once the quote is saved. The task is read again so the refused
+  # file is not offered again with the next one.
+  def attach_staff_file(task, file)
+    return if task.staff_files.attach(file)
+
+    refused_staff_files << [file.try(:original_filename) || file.to_s, task.errors.full_messages.to_sentence]
+    task.reload
+  end
+
+  def refused_staff_files
+    @refused_staff_files ||= []
+  end
+
+  # Adds the refused staff files to the alert of a saved quote, after the notices of the quote itself.
+  def alert_refused_staff_files
+    return if refused_staff_files.empty?
+
+    names = refused_staff_files.map(&:first).to_sentence
+    reasons = refused_staff_files.map(&:last).uniq.join(" ")
+    refused = t("job_orders.alerts.staff_files_refused", files: names, reasons: reasons)
+    flash[:alert] = [flash[:alert], refused].compact.join(" ")
   end
 
   # The sent line items replace the order's; a row with neither a description nor a price is skipped.
@@ -564,6 +587,7 @@ class JobOrdersController < SessionsController
     else
       flash[:alert] = t("job_orders.alerts.quote_saved_email_failed", reference: error_reference)
     end
+    alert_refused_staff_files
     redirect_to_order
   end
 

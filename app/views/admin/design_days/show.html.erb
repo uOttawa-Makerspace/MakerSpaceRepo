@@ -53,8 +53,10 @@
                 <h2 class="text-center"><%= t('admin_pages.design_days.floorplans_on_display_html', day: tag.span(@selected_day, data: { selected_day_label: '' })) %></h2>
                     <div>
                         <% floorplan_day_of = ->(image) { image.blob.metadata['floorplan_day'].presence || '1' } %>
-                        <p class="text-center" data-floorplan-empty <%= 'hidden' if @design_day.floorplans.any? { |image| floorplan_day_of.call(image) == @selected_day } %>><%= t('admin_pages.design_days.no_floorplans') %></p>
-                        <% @design_day.floorplans.each do |image| %>
+                        <%# A refused save re-renders the form; uploads that were never stored are not shown again. %>
+                        <% stored_floorplans = @design_day.floorplans.select { |image| image.blob.persisted? } %>
+                        <p class="text-center" data-floorplan-empty <%= 'hidden' if stored_floorplans.any? { |image| floorplan_day_of.call(image) == @selected_day } %>><%= t('admin_pages.design_days.no_floorplans') %></p>
+                        <% stored_floorplans.each do |image| %>
                             <% floorplan_day = floorplan_day_of.call(image) %>
                             <div class="d-flex align-items-center gap-2 mb-3 <%= 'd-none' unless floorplan_day == @selected_day %>" data-floorplan-day="<%= floorplan_day %>">
                                 <%= image_tag image, style: 'height: 60px;', alt: image.blob.metadata['floorplan_title'].presence || image.filename.to_s %>

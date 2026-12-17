@@ -1,5 +1,7 @@
 class JobTask < ApplicationRecord
   include PrefixedFileNames
+  include SniffedUploadValidation
+
   belongs_to :job_order
   belongs_to :job_type, optional: true
   belongs_to :job_service, optional: true
@@ -57,6 +59,7 @@ class JobTask < ApplicationRecord
             }
 
   has_many_attached :staff_files
+  validates_sniffed_upload :user_files, :staff_files, max_size: DOCUMENT_MAX_SIZE
   validates :staff_files,
             file_content_type: {
               allow: %w[

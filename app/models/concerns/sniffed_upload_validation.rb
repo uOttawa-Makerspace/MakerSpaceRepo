@@ -17,6 +17,12 @@ module SniffedUploadValidation
 
   SNIFF_BYTES = 64.kilobytes
 
+  # The size limits of each kind of upload, named once. A rule with neither allow: nor deny: is a size-only rule
+  # and does not read the file.
+  IMAGE_MAX_SIZE = 10.megabytes
+  DOCUMENT_MAX_SIZE = 200.megabytes
+  VIDEO_MAX_SIZE = 1.gigabyte
+
   # Sniffed types refused for general user "project files" (repositories, project
   # proposals). These are open-ended (CAD, Illustrator, SolidWorks, EPS, HEIC, audio,
   # xml ...), so a denylist of dangerous types is used instead of an allow-list:
@@ -107,6 +113,8 @@ module SniffedUploadValidation
   end
 
   def sniffed_type_acceptable?(sniffed, allow, deny)
+    return true if size_only_rule?(allow, deny)
+
     !(sniffed.nil? || (allow && Array(allow).none? { |type| type === sniffed }) || Array(deny).any? { |type| type === sniffed })
   end
 
@@ -116,7 +124,6 @@ module SniffedUploadValidation
   end
 
   def validate_sniffed_upload(name, rule)
-    allow, deny, name_fallback = rule.values_at(:allow, :deny, :name_fallback)
     max_size = sniffed_rule_max_size(rule)
     new_uploads_for(name).each do |attachable, blob|
       # A blob already attached under THIS policy (same record type and attachment name)
@@ -126,15 +133,30 @@ module SniffedUploadValidation
       # an avatar) is inspected against this one.
       next if already_attached_upload?(name, blob)
 
-      filename = blob.filename.to_s
-      if blob.byte_size.to_i > max_size
-        errors.add(name, :upload_too_large, **too_large_options(filename, max_size))
-      end
-      sniffed = sniffed_upload_types[blob] ||= sniff_upload(attachable, blob, name_fallback)
-      unless sniffed_type_acceptable?(sniffed, allow, deny)
-        errors.add(name, :upload_type_not_allowed, **type_not_allowed_options(filename, sniffed))
-      end
+      validate_upload_size(name, blob, max_size)
+      validate_upload_type(name, attachable, blob, rule)
     end
+  end
+
+  def validate_upload_size(name, blob, max_size)
+    return unless blob.byte_size.to_i > max_size
+
+    errors.add(name, :upload_too_large, **too_large_options(blob.filename.to_s, max_size))
+  end
+
+  # A rule with neither allow: nor deny: limits the size only; the file is not read.
+  def validate_upload_type(name, attachable, blob, rule)
+    allow, deny, name_fallback = rule.values_at(:allow, :deny, :name_fallback)
+    return if size_only_rule?(allow, deny)
+
+    sniffed = sniffed_upload_types[blob] ||= sniff_upload(attachable, blob, name_fallback)
+    return if sniffed_type_acceptable?(sniffed, allow, deny)
+
+    errors.add(name, :upload_type_not_allowed, **type_not_allowed_options(blob.filename.to_s, sniffed))
+  end
+
+  def size_only_rule?(allow, deny)
+    allow.nil? && deny.nil?
   end
 
   def already_attached_upload?(name, blob)

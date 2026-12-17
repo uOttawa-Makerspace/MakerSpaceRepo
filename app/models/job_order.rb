@@ -1,6 +1,7 @@
 class JobOrder < ApplicationRecord
   include Ownable
   include PrefixedFileNames
+  include SniffedUploadValidation
   include ShopifyConcern
 
   belongs_to :user, optional: true
@@ -333,6 +334,7 @@ class JobOrder < ApplicationRecord
             }
 
   has_many_attached :staff_files
+  validates_sniffed_upload :user_files, :staff_files, max_size: DOCUMENT_MAX_SIZE
   validates :staff_files,
             file_content_type: {
               allow: %w[

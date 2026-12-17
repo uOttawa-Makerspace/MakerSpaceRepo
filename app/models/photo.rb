@@ -22,7 +22,7 @@ class Photo < ApplicationRecord
     attachable.variant :gallery_thumbnail, ImageVariants.webp(160 * 2, 160 * 2)
   end
 
-  MAX_IMAGE_SIZE = 10.megabytes
+  MAX_IMAGE_SIZE = SniffedUploadValidation::IMAGE_MAX_SIZE
 
   ALLOWED_CONTENT_TYPES = %w[
     image/jpeg
