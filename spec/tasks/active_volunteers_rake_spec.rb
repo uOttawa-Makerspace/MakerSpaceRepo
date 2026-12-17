@@ -5,7 +5,8 @@ require "rake"
 
 # The same user and task can have several ended joins (left, then removed, then completed...). The task is counted
 # once per join, which changes nothing: the volunteer is active when any of their tasks is completed.
-RSpec.describe "active_volunteers:check_volunteers_tasks_performance" do
+RSpec.describe "active_volunteers:check_volunteers_tasks_performance",
+  mutant_expression: ["Program.refresh_volunteer_task_activity!", "Program.set_volunteer_activity!"] do
   let(:user) { create(:user, :volunteer_with_volunteer_program) }
 
   before do
