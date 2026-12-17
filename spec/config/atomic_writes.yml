@@ -225,9 +225,9 @@ multiple_writes:
       reason: "only called inside the transaction of User.restore_account!",
     }
   - {
-      file: app/models/repository/hideable.rb,
-      method: "Repository::Hideable#move_members_reputation",
-      reason: "counter updates; callers run it inside their own transaction",
+      file: app/models/repository/reputable.rb,
+      method: "Repository::Reputable#move_members_reputation",
+      reason: "atomic increments; every caller (repository create, likes, makes, hide and restore) runs it inside its own transaction",
     }
   - {
       file: app/models/repository/makeable.rb,
@@ -248,6 +248,11 @@ multiple_writes:
       file: app/models/uni_program/import.rb,
       method: "UniProgram::Import#retire",
       reason: "only called inside the transaction of Import#run",
+    }
+  - {
+      file: app/models/upvote.rb,
+      method: "Upvote.count_on",
+      reason: "counter and author reputation; private, only called inside the transactions of cast, switch and retract",
     }
   - {
       file: app/models/user.rb,
