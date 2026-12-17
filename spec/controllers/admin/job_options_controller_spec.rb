@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Admin::JobOptionsController, type: :controller do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:admin) { create(:user, :admin) }
   let!(:job_option) { create(:job_option) }
 
@@ -54,6 +56,29 @@ RSpec.describe Admin::JobOptionsController, type: :controller do
 
       expect(JobOption.last.name).to include("Updated Name")
       expect(flash[:notice]).to eq("The option has been updated")
+    end
+  end
+
+  describe "PATCH #update when the edit is refused" do
+    it "alerts, creates no copy and keeps the option live and unchanged" do
+      patch :update, params: { id: job_option.id, job_option: { name: "" } }
+
+      expect(response).to redirect_to(settings_job_orders_path)
+      expect(flash[:alert]).to start_with("The option was not updated.")
+      expect(JobOption.count).to eq(1)
+      expect(job_option.reload).to have_attributes(is_deleted: false, name: job_option.name)
+    end
+
+    it "alerts and keeps one live option when the old row cannot be renamed for its copy" do
+      freeze_time do
+        create(:job_option, name: "#{job_option.name} (copy #{Time.now.to_i})", is_deleted: true)
+
+        patch :update, params: { id: job_option.id, job_option: { fee: 9 } }
+      end
+
+      expect(flash[:alert]).to start_with("The option was not updated.")
+      expect(JobOption.not_deleted.pluck(:id)).to eq([job_option.id])
+      expect(job_option.reload.fee).to eq(5)
     end
   end
 
