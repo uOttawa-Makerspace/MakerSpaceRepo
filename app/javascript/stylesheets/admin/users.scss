@@ -197,20 +197,3 @@ table.locations {
     color: var(--mr-color-text-on-action);
   }
 }
-
-table.pagination {
-  margin-top: 10px;
-  width: 100%;
-  color: var(--bs-secondary-color);
-  font-size: 0.9rem;
-  td {
-    width: 50%;
-    padding: 10px;
-  }
-  td:first-child {
-    text-align: right;
-  }
-  td:last-child {
-    text-align: left;
-  }
-}
