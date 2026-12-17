@@ -57,6 +57,14 @@ RSpec.describe KeyCertification, type: :model do
       @key_cert = create(:key_certification, user_id: @user.id)
     end
 
+    context ".file_label" do
+      it "is the file name with spaces, as the forms showed it before" do
+        labels = (1..KeyCertification::TOTAL_NUMBER_OF_FILES).map { |i| KeyCertification.file_label(i) }
+        expect(labels).to eq(KeyCertification::FILE_NAMES.map { |name| name.gsub("-", " ").humanize })
+        expect(labels.first(2)).to eq(["Whmis", "Worker health and safety awareness"])
+      end
+    end
+
     context "#generate_filename" do
       it "should return the right filename" do
         expect(@key_cert.generate_filename(1)).to eq("john-doe-WHMIS.pdf")

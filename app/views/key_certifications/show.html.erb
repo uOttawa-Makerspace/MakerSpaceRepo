@@ -22,7 +22,7 @@
         <div class="row row-cols-1 row-cols-lg-2 row-cols-xxl-3 g-4">
           <% (1..KeyCertification::NUMBER_OF_STAFF_FILES).each do |i| %>
             <% 
-               file_name = KeyCertification::FILE_NAMES[i - 1].gsub('-', ' ').humanize 
+               file_name = KeyCertification.file_label(i) 
                attachment = @key_certification.send("pdf_file_#{i}")
             %>
             <div class="col">
@@ -74,7 +74,7 @@
           <div class="row row-cols-1 row-cols-lg-2 row-cols-xxl-3 g-4">
             <% ((KeyCertification::NUMBER_OF_STAFF_FILES + 1)..KeyCertification::TOTAL_NUMBER_OF_FILES).each do |i| %>
               <% 
-                 file_name = KeyCertification::FILE_NAMES[i - 1].gsub('-', ' ').humanize 
+                 file_name = KeyCertification.file_label(i) 
                  attachment = @key_certification.send("pdf_file_#{i}")
               %>
               <div class="col">

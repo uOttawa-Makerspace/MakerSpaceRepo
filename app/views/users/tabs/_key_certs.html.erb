@@ -11,7 +11,7 @@
               <% (1..KeyCertification::NUMBER_OF_STAFF_FILES).each do |i| %>
                 <% unless @key_cert.send("pdf_file_#{i}").attached? %>
                   <%= form_with url: key_certification_path(@key_cert.id), method: :patch, html: { id: "pdf_file_#{i}_form" } do |f| %>
-                    <%= f.label "pdf_file_#{i}", KeyCertification::FILE_NAMES[i - 1].gsub('-', ' ').humanize.to_s, class: 'form-label mb-1' %>
+                    <%= f.label "pdf_file_#{i}", KeyCertification.file_label(i), class: 'form-label mb-1' %>
                     <br><a href="<%= KeyCertification::FILE_URLS[i - 1] %>"><%= KeyCertification::FILE_URLS[i - 1] %></a>
                     <div class="mb-3 w-50 input-group" id="pdf_file_<%= i %>_show">
                       <%= f.file_field "pdf_file_#{i}", multiple: false, class: 'form-control w-50 key-cert-file' %>
@@ -21,7 +21,7 @@
                 <% end %>
 
                 <div class="mb-3" id="pdf_file_<%= i %>_hide" style="display: <%= @key_cert.send("pdf_file_#{i}").attached? ? 'block' : 'none' %>">
-                  <p class="fw-bold"><%= KeyCertification::FILE_NAMES[i - 1].gsub('-', ' ').humanize %> - Already Attached</p>
+                  <p class="fw-bold"><%= KeyCertification.file_label(i) %> - Already Attached</p>
                   <%= button_to 'Delete', destroy_pdf_key_certification_path(id: @key_cert.id, file_number: i), class: 'btn btn-danger mt-2', method: :delete, **confirmation_options(t('confirmations.key_certifications.delete_file')) %>
                 </div>
               <% end %>
@@ -34,7 +34,7 @@
                 <% ((KeyCertification::NUMBER_OF_STAFF_FILES + 1)..KeyCertification::TOTAL_NUMBER_OF_FILES).each do |i| %>
                   <% unless @key_cert.send("pdf_file_#{i}").attached? %>
                     <%= form_with url: key_certification_path(@key_cert.id), method: :patch, html: { id: "pdf_file_#{i}_form" } do |f| %>
-                        <%= f.label "pdf_file_#{i}", KeyCertification::FILE_NAMES[i - 1].gsub('-', ' ').humanize.to_s, class: 'form-label mb-1' %>
+                        <%= f.label "pdf_file_#{i}", KeyCertification.file_label(i), class: 'form-label mb-1' %>
                         <br><a href="<%= KeyCertification::FILE_URLS[i - 1] %>"><%= KeyCertification::FILE_URLS[i - 1] %></a>
                       <div class="mb-3 w-50 input-group" id="pdf_file_<%= i %>_show">
                         <%= f.file_field "pdf_file_#{i}", multiple: false, class: 'form-control key-cert-file' %>
@@ -44,7 +44,7 @@
                   <% end %>
 
                   <div class="mb-3" id="pdf_file_<%= i %>_hide" style="display: <%= @key_cert.send("pdf_file_#{i}").attached? ? 'block' : 'none' %>">
-                    <p class="fw-bold"><%= KeyCertification::FILE_NAMES[i - 1].gsub('-', ' ').humanize %> - Already Attached</p>
+                    <p class="fw-bold"><%= KeyCertification.file_label(i) %> - Already Attached</p>
                     <%= button_to 'Delete', destroy_pdf_key_certification_path(id: @key_cert.id, file_number: i), class: 'btn btn-danger mt-2', method: :delete, **confirmation_options(t('confirmations.key_certifications.delete_file')) %>
                   </div>
                 <% end %>
