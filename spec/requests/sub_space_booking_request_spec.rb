@@ -1343,6 +1343,95 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       expect(SubSpaceBooking.where(id: [b1.id, b2.id])).to be_empty
     end
 
+    describe "which occurrences go" do
+      let(:owner) { create(:user, :regular_user, booking_approval: true) }
+      let(:recurring) { RecurringBooking.create! }
+
+      def occurrence(day, user: owner, series: recurring)
+        booking_for(user, recurring_booking: series,
+                          start_time: DateTime.parse("2027-04-#{day} 10:00"),
+                          end_time: DateTime.parse("2027-04-#{day} 11:00"))
+      end
+
+      it "removes this occurrence and the later ones of the series, and keeps the earlier ones" do
+        log_in!(owner)
+        chosen = occurrence(10)
+        later = occurrence(17)
+        earlier = occurrence(3)
+        status_ids = [chosen, later].map(&:sub_space_booking_status_id)
+        expect(status_ids).to all(be_present)
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(response).to redirect_to(sub_space_booking_index_path(anchor: "booking-tab"))
+        expect(SubSpaceBooking.where(id: [chosen.id, later.id])).to be_empty
+        expect(SubSpaceBookingStatus.where(id: status_ids)).to be_empty
+        expect(SubSpaceBooking.where(id: earlier.id)).to exist
+        expect(SubSpaceBookingStatus.where(sub_space_booking_id: earlier.id)).to exist
+      end
+
+      it "keeps the bookings of other series, other people and one-off bookings, whatever their date" do
+        log_in!(owner)
+        chosen = occurrence(10)
+        other_series = occurrence(17, series: RecurringBooking.create!)
+        other_person = occurrence(17, user: create(:user, :regular_user, booking_approval: true),
+                                      series: RecurringBooking.create!)
+        one_off = booking_for(owner, start_time: DateTime.parse("2027-04-24 10:00"),
+                                     end_time: DateTime.parse("2027-04-24 11:00"))
+        series_size = SubSpaceBooking.count
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(SubSpaceBooking.count).to eq(series_size - 1)
+        expect(SubSpaceBooking.where(id: [other_series.id, other_person.id, one_off.id]).count).to eq(3)
+        expect(SubSpaceBooking.where(id: chosen.id)).to be_empty
+      end
+
+      it "lets an admin clear the rest of someone else's series and no more" do
+        log_in!(create(:user, :admin, booking_approval: true))
+        earlier = occurrence(3)
+        chosen = occurrence(10)
+        later = occurrence(17)
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(flash[:notice]).to eq("Remaining bookings for #{subspace.name} deleted successfully.")
+        expect(SubSpaceBooking.where(id: [chosen.id, later.id])).to be_empty
+        expect(SubSpaceBooking.where(id: earlier.id)).to exist
+      end
+
+      it "removes nothing when the booking belongs to someone else" do
+        log_in!(create(:user, :regular_user, booking_approval: true))
+        chosen = occurrence(10)
+        later = occurrence(17)
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq(I18n.t("sub_space_booking.messages.not_authorized"))
+        expect(SubSpaceBooking.where(id: [chosen.id, later.id]).count).to eq(2)
+      end
+
+      it "removes none of the occurrences when one of them cannot be removed" do
+        log_in!(owner)
+        chosen = occurrence(10)
+        later = occurrence(17)
+        removed = 0
+        allow_any_instance_of(SubSpaceBooking).to receive(:destroy!).and_wrap_original do |original, *args|
+          removed += 1
+          raise ActiveRecord::RecordNotDestroyed if removed == 2
+
+          original.call(*args)
+        end
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(response).to have_http_status(:internal_server_error)
+        expect(SubSpaceBooking.where(id: [chosen.id, later.id]).count).to eq(2)
+        expect(SubSpaceBookingStatus.where(sub_space_booking_id: [chosen.id, later.id]).count).to eq(2)
+      end
+    end
+
     it "non-recurring bookings hit the not-attached notice" do
       owner = create(:user, :regular_user, booking_approval: true)
       log_in!(owner)
