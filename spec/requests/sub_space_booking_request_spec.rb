@@ -1343,8 +1343,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       expect(SubSpaceBooking.where(id: [b1.id, b2.id])).to be_empty
     end
 
-    # Each removed occurrence loads its status row on its own, which Bullet flags once two or more go.
-    describe "which occurrences go", bullet: false do
+    describe "which occurrences go" do
       let(:owner) { create(:user, :regular_user, booking_approval: true) }
       let(:recurring) { RecurringBooking.create! }
 

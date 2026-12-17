@@ -170,7 +170,9 @@ class SubSpaceBooking < ApplicationRecord
       status = sub_space_booking_status
       status&.update_column(:sub_space_booking_id, nil)
       update_column(:sub_space_booking_status_id, nil)
-      status&.destroy!
+      # Deleted, not destroyed: the status row's only callback refuses to go while a booking points at it,
+      # and the link was cleared above. Destroying it would load the row's bookings once per booking.
+      status&.delete
       destroy!
     end
   end

@@ -263,7 +263,7 @@ class SubSpaceBookingController < SessionsController
     remaining_bookings =
       SubSpaceBooking.where(recurring_booking: booking.recurring_booking).where(
         start_time: booking.start_time..
-      ) # endless range
+      ).includes(:sub_space_booking_status) # endless range
     # Is a transaction necessary here?
     ActiveRecord::Base.transaction do
       remaining_bookings.each(&:destroy_with_status!)
