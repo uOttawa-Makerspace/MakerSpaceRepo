@@ -53,6 +53,11 @@ class KeyCertification < ApplicationRecord
   validate :validate_files
   validates_sniffed_upload(*PDF_FILE_ATTACHMENTS.values, max_size: DOCUMENT_MAX_SIZE)
 
+  # The name of a slot as the certification forms show it, for example "Worker health and safety awareness".
+  def self.file_label(file_number)
+    FILE_NAMES[file_number - 1].tr("-", " ").humanize
+  end
+
   # Whether the user may open the page: the owner or an admin.
   def viewable_by?(user)
     owned_or_administered_by?(user)
@@ -109,13 +114,13 @@ class KeyCertification < ApplicationRecord
 
   private
 
+  # One error per slot that holds a file that is not a PDF, naming the slot as the form labels it.
   def validate_files
-    (1..TOTAL_NUMBER_OF_FILES).each do |i|
-      file_param = "pdf_file_#{i}"
-      if self.send(file_param).attached? &&
-           !self.send(file_param).content_type.in?(%w[application/pdf])
-        errors.add(file_param.to_sym, :not_a_pdf)
-      end
+    PDF_FILE_ATTACHMENTS.each do |number, name|
+      attachment = public_send(name)
+      next unless attachment.attached? && attachment.content_type != "application/pdf"
+
+      errors.add(:base, :not_a_pdf, slot: self.class.file_label(number))
     end
   end
 end

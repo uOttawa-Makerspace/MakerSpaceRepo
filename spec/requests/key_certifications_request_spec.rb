@@ -126,6 +126,44 @@ RSpec.describe "Key certifications", type: :request,
       end
     end
 
+    context "when a stored file in another slot is not a PDF" do
+      def store_without_validation(slot, content_type)
+        blob = ActiveStorage::Blob.create_and_upload!(io: File.open(Rails.root.join("spec/support/assets/test.png")),
+          filename: "old.png", content_type: content_type, identify: false)
+        ActiveStorage::Attachment.create!(record: key_cert, name: "pdf_file_#{slot}", blob: blob)
+      end
+
+      before do
+        log_in!(owner)
+        store_without_validation(2, "image/jpeg")
+        store_without_validation(5, "image/png")
+      end
+
+      it "names each slot to replace, keeps both stored files and saves nothing (html)" do
+        patch key_certification_path(key_cert), params: { pdf_file_1: pdf },
+          headers: { "HTTP_REFERER" => "http://www.example.com/x" }
+        expect(response).to redirect_to("/x")
+        expect(flash[:alert]).to include("The Worker health and safety awareness file must be a PDF file.")
+        expect(flash[:alert]).to include("The Accessibility standards for customer service file must be a PDF file.")
+        key_cert.reload
+        expect(key_cert.pdf_file_1).not_to be_attached
+        expect(key_cert.pdf_file_2.content_type).to eq("image/jpeg")
+        expect(key_cert.pdf_file_5.content_type).to eq("image/png")
+      end
+
+      it "names the slots in the 422 message (json)" do
+        patch key_certification_path(key_cert, format: :json), params: { pdf_file_1: pdf }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(JSON.parse(response.body)["message"]).to include("The Worker health and safety awareness file must be a PDF file.")
+      end
+
+      it "lets the owner upload once the named slots are deleted" do
+        [2, 5].each { |slot| delete destroy_pdf_key_certification_path(key_cert, file_number: slot) }
+        patch key_certification_path(key_cert), params: { pdf_file_1: pdf }
+        expect(key_cert.reload.pdf_file_1).to be_attached
+      end
+    end
+
     it "refuses another staff member or an admin with a clear message and saves nothing (html)" do
       [create(:user, :staff), create(:user, :admin)].each do |other|
         log_in!(other)
