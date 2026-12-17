@@ -5,7 +5,7 @@ require "rails_helper"
 # (`ensure_can_request_keys`); everyone else goes to root, guests to the sign-in page,
 # with "You don't have access to that page.". Writes (update, destroy_pdf) only act
 # when the key certification belongs to the current user: for anyone else
-# (admins included) they silently do nothing.
+# (admins included) update refuses with a message and destroy_pdf silently does nothing.
 
 RSpec.describe "Key certifications", type: :request,
   mutant_expression: ["KeyCertificationsController*", "KeyAreaAccess#ensure_can_request_keys"] do
@@ -126,13 +126,29 @@ RSpec.describe "Key certifications", type: :request,
       end
     end
 
-    it "does nothing, silently, for another staff member or an admin (still 200/redirect)" do
+    it "refuses another staff member or an admin with a clear message and saves nothing (html)" do
       [create(:user, :staff), create(:user, :admin)].each do |other|
         log_in!(other)
-        patch key_certification_path(key_cert, format: :json), params: { pdf_file_1: pdf }
-        expect(response).to have_http_status(:ok)
+        patch key_certification_path(key_cert), params: { pdf_file_1: pdf },
+          headers: { "HTTP_REFERER" => "http://www.example.com/x" }
+        expect(response).to redirect_to("/x")
+        expect(flash[:alert]).to eq("You can't change this certification. Only its owner can upload or replace its files.")
         expect(key_cert.reload.pdf_file_1).not_to be_attached
       end
+    end
+
+    it "refuses a non-owner with 403 and the message (json) and saves nothing" do
+      log_in!(create(:user, :staff))
+      patch key_certification_path(key_cert, format: :json), params: { pdf_file_1: pdf }
+      expect(response).to have_http_status(:forbidden)
+      expect(JSON.parse(response.body)["message"]).to include("can't change this certification")
+      expect(key_cert.reload.pdf_file_1).not_to be_attached
+    end
+
+    it "gives the refusal in French" do
+      log_in!(create(:user, :staff))
+      patch key_certification_path(key_cert, locale: :fr), params: { pdf_file_1: pdf }
+      expect(flash[:alert]).to include("Vous ne pouvez pas modifier cette certification")
     end
 
     it "answers 404 for an unknown record" do
