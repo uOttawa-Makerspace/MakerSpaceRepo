@@ -9,18 +9,11 @@ class StaffSpacesController < StaffAreaController
       return redirect_back(fallback_location: root_path)
     end
 
-    params[:user_ids].each do |user_name|
-      user = User.find_by(username: user_name)
-      next unless user
-      # Make staff if not
-      User.promote_to_staff!([user.id], actor: current_user)
-      # Add spaces
-      params[:space_ids].each do |space|
-        StaffSpace.find_or_create_by(space_id: space, user_id: user.id)
-      end
-    end
-
+    User.promote_and_add_spaces!(params[:user_ids], params[:space_ids], actor: current_user)
     flash[:notice] = "Successfully added users to spaces."
+    redirect_back(fallback_location: root_path)
+  rescue User::SpacesNotAssignedError => e
+    flash[:alert] = t("admin_area.users.flash.spaces_not_changed", name: e.user.name)
     redirect_back(fallback_location: root_path)
   end
 end

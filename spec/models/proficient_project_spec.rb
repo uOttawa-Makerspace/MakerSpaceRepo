@@ -120,6 +120,27 @@ RSpec.describe ProficientProject, type: :model do
       end
     end
 
+    describe "#remove_ticked_videos" do
+      let(:project) { create(:proficient_project) }
+      let!(:first_video) { create(:video, :with_video, proficient_project: project) }
+      let!(:second_video) { create(:video, :with_video, proficient_project: project) }
+      let(:ticked) { [first_video, second_video].map { |video| video.video.first.id }.join(",") }
+
+      it "removes the ticked files and the videos left without a file" do
+        project.remove_ticked_videos(ticked)
+        expect(Video.where(id: [first_video.id, second_video.id])).to be_empty
+      end
+
+      it "removes none of them when the surrounding write is rolled back" do
+        ProficientProject.transaction(requires_new: true) do
+          project.remove_ticked_videos(ticked)
+          raise ActiveRecord::Rollback
+        end
+        expect(Video.where(id: [first_video.id, second_video.id]).count).to eq(2)
+        expect(first_video.reload.video).to be_attached
+      end
+    end
+
     describe "#delete_all_badge_requirements" do
       it "should delete all badge requirements" do
         pp = create(:proficient_project, :with_training_requirements)

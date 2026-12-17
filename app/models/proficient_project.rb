@@ -74,14 +74,17 @@ class ProficientProject < ApplicationRecord
   end
 
   # Removes the ticked video files (by attachment id) of the project's own videos; a video left
-  # without a file is removed too.
+  # without a file is removed too. All or none: the rows go in one transaction (inside the edit's own, when called
+  # from it) and Active Storage deletes the stored files after the outermost one commits.
   def remove_ticked_videos(ticked)
     ids = RemovableAttachments.ticked_ids(ticked)
     return if ids.empty?
 
-    videos.each do |video|
-      removed = video.video.attachments.where(id: ids).destroy_all
-      video.destroy if removed.any? && !video.reload.video.attached?
+    transaction do
+      videos.each do |video|
+        removed = video.video.attachments.where(id: ids).destroy_all
+        video.destroy if removed.any? && !video.reload.video.attached?
+      end
     end
   end
 

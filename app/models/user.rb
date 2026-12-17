@@ -692,7 +692,7 @@ class User < ApplicationRecord
     transaction do
       space_ids_by_user_id.each do |user_id, space_ids|
         user = find_by(id: user_id)
-        user.assign_spaces!(Array(space_ids).map(&:to_i).reject(&:zero?)) if user&.staff?
+        user.assign_spaces!(clean_space_ids(space_ids)) if user&.staff?
       end
     end
   end
@@ -719,6 +719,24 @@ class User < ApplicationRecord
     transaction do
       change_roles!(user_ids, new_role, actor: actor) if new_role
       assign_spaces_to!(space_ids_by_user_id) if space_ids_by_user_id
+    end
+  end
+
+  # Space ids as the forms send them, as integers: a blank value (an empty select option) is no space.
+  def self.clean_space_ids(space_ids)
+    Array(space_ids).map(&:to_i).reject(&:zero?)
+  end
+  private_class_method :clean_space_ids
+
+  # Promotes the users with these usernames to staff (an admin or staff member keeps their role) and adds the spaces
+  # to each, in ONE transaction: a space that does not exist (SpacesNotAssignedError) leaves everyone as they were.
+  # Names that match no user are skipped. Their existing spaces are kept.
+  def self.promote_and_add_spaces!(usernames, space_ids, actor: nil)
+    users = where(username: Array(usernames)).order(:id).to_a
+    space_ids = clean_space_ids(space_ids)
+    transaction do
+      promote_to_staff!(users.map(&:id), actor: actor)
+      users.each { |user| user.add_spaces!(space_ids) }
     end
   end
 
@@ -1304,10 +1322,18 @@ class User < ApplicationRecord
   # saved space is kept: staff and admins work in any space.
   def assign_spaces!(space_ids)
     transaction do
+      add_spaces!(space_ids)
+      staff_spaces.where.not(space_id: space_ids).destroy_all
+    end
+  end
+
+  # Adds the spaces this staff member is not yet assigned to and keeps the others. Raises SpacesNotAssignedError,
+  # adding nothing, when a chosen space does not exist.
+  def add_spaces!(space_ids)
+    transaction do
       raise SpacesNotAssignedError, self unless Space.where(id: space_ids).count == space_ids.uniq.size
 
       add_missing_staff_spaces(space_ids)
-      staff_spaces.where.not(space_id: space_ids).destroy_all
     end
   end
 
