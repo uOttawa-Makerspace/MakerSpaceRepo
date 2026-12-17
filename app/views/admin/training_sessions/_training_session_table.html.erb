@@ -116,10 +116,5 @@
     </tbody>
   </table>
 
-  <div class="mt-4 text-center">
-    <% if @pagy.count > 0 %>
-      <small class="text-muted"><%= t('admin_area.training_sessions.displaying_html', from: @pagy.from, to: @pagy.to, total: @pagy.count) %></small>
-    <% end %>
-    <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-  </div>
+  <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.training_sessions')) %>
 </div>

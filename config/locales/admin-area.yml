@@ -285,7 +285,6 @@ en:
       visit: "Visit"
       download: "Download"
       destroy: "Destroy"
-      displaying_html: "Displaying <b>%{from}</b> - <b>%{to}</b> of <b>%{total}</b>"
       flash:
         updated: "Updated Successfully"
         deleted: "Deleted Successfully"
@@ -638,7 +637,6 @@ fr:
       visit: "Ouvrir"
       download: "Télécharger"
       destroy: "Supprimer"
-      displaying_html: "Affichage de <b>%{from}</b> à <b>%{to}</b> sur <b>%{total}</b>"
       flash:
         updated: "La séance a été mise à jour"
         deleted: "La séance a été supprimée"

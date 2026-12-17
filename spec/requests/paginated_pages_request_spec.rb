@@ -361,4 +361,318 @@ created_at: (i + 1).minutes.ago) end
       expect_no_page_links(project_proposals_path)
     end
   end
+
+  # The lists below were paged with pagy's own page bar; they now share the page bar of the lists above. The
+  # checks avoid the bar's markup, so they hold for either: the page-2 link carries the list's own page key, and
+  # the rows are read from the text.
+  describe "lists with their own page key" do
+    def hrefs_to_page_two(key) = doc.css("a[href]").map { |a| a["href"].to_s }.grep(/[?&]#{key}=2(&|\z)/)
+
+    # The distinct names matching +pattern+ shown on the page.
+    def names(pattern) = doc.text.scan(pattern).uniq
+
+    # Gets +path+ twice: the first page lists +sizes.first+ names and links to page 2 under +key+, the second
+    # page lists the rest, none repeated.
+    def expect_pages_under(key, path, pattern, sizes, params: {})
+      get path, params: params
+      first_page = names(pattern)
+      expect(first_page.size).to eq(sizes.first)
+      expect(hrefs_to_page_two(key)).not_to be_empty
+      get path, params: params.merge(key => 2)
+      expect(names(pattern).size).to eq(sizes.last)
+      expect(names(pattern) & first_page).to be_empty
+    end
+
+    def expect_no_links_to_page_two(key, path)
+      get path
+      expect(response).to have_http_status(:ok)
+      expect(hrefs_to_page_two(key)).to be_empty
+    end
+
+    describe "volunteer task requests" do
+      let(:staff) { create(:user, :staff) }
+
+      def requests!(count, label, approval)
+        Array.new(count) do |i|
+          task = create(:volunteer_task, title: format("%s Task %02d", label, i))
+          create(:volunteer_task_request, user: create(:user, :volunteer_with_volunteer_program), volunteer_task: task,
+                 approval: approval, created_at: (i + 1).minutes.ago, updated_at: (i + 1).minutes.ago)
+        end
+      end
+
+      before { sign_in(staff) }
+
+      it "pages the pending requests 15 a page on their own key" do
+        requests!(16, "Waiting", nil)
+        expect_pages_under("page_pending", volunteer_task_requests_path, /Waiting Task \d+/i, [15, 1])
+      end
+
+      it "pages the processed requests 15 a page on their own key" do
+        requests!(16, "Done", true)
+        expect_pages_under("page_processed", volunteer_task_requests_path, /Done Task \d+/i, [15, 1])
+      end
+
+      it "moves one list without moving the other" do
+        requests!(16, "Waiting", nil)
+        requests!(16, "Done", true)
+        get volunteer_task_requests_path, params: { page_processed: 2 }
+        expect([names(/Waiting Task \d+/i).size, names(/Done Task \d+/i).size]).to eq([15, 1])
+        get volunteer_task_requests_path, params: { page_pending: 2 }
+        expect([names(/Waiting Task \d+/i).size, names(/Done Task \d+/i).size]).to eq([1, 15])
+      end
+
+      it "pages the pending list that the search returns" do
+        requests!(16, "Waiting", nil)
+        get search_pending_volunteer_task_requests_path
+        expect(names(/Waiting Task \d+/i).size).to eq(15)
+        expect(hrefs_to_page_two("page_pending")).not_to be_empty
+      end
+
+      it "pages the processed list that the search returns" do
+        requests!(16, "Done", true)
+        get search_processed_volunteer_task_requests_path
+        expect(names(/Done Task \d+/i).size).to eq(15)
+        expect(hrefs_to_page_two("page_processed")).not_to be_empty
+      end
+
+      it "shows no page links for a single page" do
+        requests!(1, "Waiting", nil)
+        requests!(1, "Done", true)
+        expect_no_links_to_page_two("page_pending", volunteer_task_requests_path)
+        expect(hrefs_to_page_two("page_processed")).to be_empty
+      end
+    end
+
+    describe "volunteer hour requests and per-volunteer totals" do
+      let(:staff) { create(:user, :staff) }
+
+      def hours!(count, label, approval)
+        Array.new(count) do |i|
+          task = create(:volunteer_task, title: format("%s Hours %02d", label, i))
+          create(:volunteer_hour, volunteer_task: task, total_time: 1, approval: approval,
+                 created_at: (i + 1).minutes.ago)
+        end
+      end
+
+      before { sign_in(staff) }
+
+      it "pages the new requests 15 a page on the new page key" do
+        hours!(16, "Fresh", nil)
+        expect_pages_under("new_page", volunteer_hour_requests_volunteer_hours_path, /Fresh Hours \d+/, [15, 1])
+      end
+
+      it "pages the old requests 15 a page on the old page key" do
+        hours!(16, "Old", true)
+        expect_pages_under("old_page", volunteer_hour_requests_volunteer_hours_path, /Old Hours \d+/, [15, 1])
+      end
+
+      it "moves one list without moving the other" do
+        hours!(16, "Fresh", nil)
+        hours!(16, "Old", true)
+        get volunteer_hour_requests_volunteer_hours_path, params: { old_page: 2 }
+        expect([names(/Fresh Hours \d+/).size, names(/Old Hours \d+/).size]).to eq([15, 1])
+        get volunteer_hour_requests_volunteer_hours_path, params: { new_page: 2 }
+        expect([names(/Fresh Hours \d+/).size, names(/Old Hours \d+/).size]).to eq([1, 15])
+      end
+
+      it "shows no page links for a single page" do
+        hours!(1, "Fresh", nil)
+        hours!(1, "Old", true)
+        expect_no_links_to_page_two("new_page", volunteer_hour_requests_volunteer_hours_path)
+        expect(hrefs_to_page_two("old_page")).to be_empty
+      end
+
+      it "puts each page bar below its table, not inside it" do
+        hours!(16, "Fresh", nil)
+        hours!(16, "Old", true)
+        get volunteer_hour_requests_volunteer_hours_path
+        expect(doc.css("table .pagination")).to be_empty
+        expect(doc.css("table + nav .pagination, table + div .pagination").size).to eq(2)
+      end
+
+      it "puts the volunteers' page bar below the table" do
+        Array.new(16) { |i| create(:user, :volunteer_with_volunteer_program, name: format("Below %02d", i)) }
+              .each { |user| create(:volunteer_hour, user: user, total_time: 1, approval: true) }
+        get volunteer_hour_per_user_volunteer_hours_path
+        expect(doc.css("table .pagination")).to be_empty
+        expect(doc.css("table + nav .pagination, table + div .pagination")).not_to be_empty
+      end
+
+      it "pages the volunteers with hours 15 a page" do
+        users = Array.new(16) { |i| create(:user, :volunteer_with_volunteer_program, name: format("Hourly %02d", i)) }
+        users.each { |user| create(:volunteer_hour, user: user, total_time: 1, approval: true) }
+        expect_pages_under("page", volunteer_hour_per_user_volunteer_hours_path, /Hourly \d+/, [15, 1])
+      end
+
+      it "shows no page links for a single page of volunteers" do
+        create(:volunteer_hour, total_time: 1, approval: true)
+        expect_no_links_to_page_two("page", volunteer_hour_per_user_volunteer_hours_path)
+      end
+    end
+
+    describe "a volunteer's approved requests" do
+      let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
+
+      def approved!(count)
+        Array.new(count) do |i|
+          task = create(:volunteer_task, title: format("Earned Task %02d", i))
+          create(:volunteer_task_request, :approved, user: volunteer, volunteer_task: task,
+                 created_at: (i + 1).minutes.ago)
+        end
+      end
+
+      before { sign_in(volunteer) }
+
+      it "lists 15 a page" do
+        approved!(16)
+        expect_pages_under("page", my_stats_volunteers_path, /Earned Task \d+/i, [15, 1])
+      end
+
+      it "shows no page links for a single page" do
+        approved!(1)
+        expect_no_links_to_page_two("page", my_stats_volunteers_path)
+      end
+    end
+
+    describe "deleted repositories" do
+      let(:owner) { create(:user, :regular_user) }
+
+      def deleted!(count)
+        Array.new(count) do |i|
+          create(:repository, owner: owner, title: format("Removed Repo %02d", i), users: [owner]).tap do |repo|
+            repo.hide!(by: owner)
+            repo.update_columns(updated_at: (i + 1).minutes.ago)
+          end
+        end
+      end
+
+      before { sign_in(create(:user, :admin)) }
+
+      it "lists 25 a page" do
+        deleted!(26)
+        expect_pages_under("page", admin_deleted_repositories_path, /Removed Repo \d+/, [25, 1])
+      end
+
+      it "shows no page links for a single page" do
+        deleted!(1)
+        expect_no_links_to_page_two("page", admin_deleted_repositories_path)
+      end
+    end
+
+    describe "admin training sessions" do
+      before { sign_in(create(:user, :admin)) }
+
+      def sessions!(count)
+        trainer = create(:user, :admin)
+        Array.new(count) { |i| create(:training_session, user: trainer, created_at: (i + 1).minutes.ago) }
+      end
+
+      def session_rows = doc.css("table tbody tr").size
+
+      it "lists 20 a page" do
+        sessions!(21)
+        get admin_training_sessions_path
+        expect(session_rows).to eq(20)
+        expect(hrefs_to_page_two("page")).not_to be_empty
+        get admin_training_sessions_path, params: { page: 2 }
+        expect(session_rows).to eq(1)
+      end
+
+      it "shows no page links for a single page" do
+        sessions!(1)
+        expect_no_links_to_page_two("page", admin_training_sessions_path)
+      end
+    end
+
+    describe "repository comments" do
+      let(:owner) { create(:user, :regular_user) }
+      let(:repo) { create(:repository, owner: owner, users: [owner]) }
+
+      def comments!(count)
+        Array.new(count) do |i|
+          create(:comment, repository: repo, user: owner, content: format("Remark %02d", i),
+                 created_at: (i + 1).minutes.ago)
+        end
+      end
+
+      it "lists 5 a page" do
+        comments!(6)
+        expect_pages_under("page", repository_path(owner.username, repo.slug), /Remark \d+/, [5, 1],
+                           params: { comment_filter: "newest" })
+      end
+
+      it "shows no page links for a single page" do
+        comments!(1)
+        expect_no_links_to_page_two("page", repository_path(owner.username, repo.slug))
+      end
+    end
+
+    describe "repositories linked to a project proposal" do
+      let(:proposal) { create(:project_proposal, :approved) }
+
+      def linked!(count)
+        Array.new(count) do |i|
+          create(:repository, title: format("Linked Repo %02d", i), project_proposal_id: proposal.id,
+                 created_at: (i + 1).minutes.ago)
+        end
+      end
+
+      it "lists 9 a page" do
+        linked!(10)
+        expect_pages_under("page", project_proposal_path(proposal), /Linked Repo \d+/, [9, 1])
+      end
+
+      it "shows no page links for a single page" do
+        linked!(1)
+        expect_no_links_to_page_two("page", project_proposal_path(proposal))
+      end
+    end
+
+    describe "booking admin" do
+      let(:admin) { create(:user, :admin) }
+      let(:sub_space) { create(:sub_space) }
+
+      def status(kind) = BookingStatus.find_by(name: kind.to_s.capitalize) || create(:booking_status, kind == :declined ? :rejected : kind)
+
+      # +count+ bookings of +kind+ (:pending, :approved, :declined), still to come or already over, named
+      # "<label> 00", "<label> 01", ... in the order the list shows them.
+      def bookings!(count, kind, label:, over: false)
+        Array.new(count) do |i|
+          start = over ? (i + 3).days.ago : (i + 2).days.from_now
+          create(:sub_space_booking, sub_space: sub_space, name: format("%s %02d", label, i), booking_status: status(kind),
+                 start_time: start, end_time: start + 1.hour)
+        end
+      end
+
+      before { sign_in(admin) }
+
+      {
+        pending_page: [:pending, "Soon Pending", false],
+        approved_page: [:approved, "Soon Approved", false],
+        declined_page: [:declined, "Soon Declined", false],
+        old_pending_page: [:pending, "Past Pending", true],
+        old_approved_page: [:approved, "Past Approved", true],
+        old_declined_page: [:declined, "Past Declined", true],
+      }.each do |key, (kind, label, over)|
+        it "pages the #{label.downcase} list 15 a page on #{key}" do
+          bookings!(16, kind, label: label, over: over)
+          expect_pages_under(key.to_s, sub_space_booking_index_path, /#{label} \d+/, [15, 1])
+        end
+      end
+
+      it "moves one list without moving the other" do
+        bookings!(16, :pending, label: "Soon Pending")
+        bookings!(16, :approved, label: "Soon Approved")
+        get sub_space_booking_index_path, params: { approved_page: 2 }
+        expect([names(/Soon Pending \d+/).size, names(/Soon Approved \d+/).size]).to eq([15, 1])
+        get sub_space_booking_index_path, params: { pending_page: 2 }
+        expect([names(/Soon Pending \d+/).size, names(/Soon Approved \d+/).size]).to eq([1, 15])
+      end
+
+      it "shows no page links for a single page" do
+        bookings!(1, :pending, label: "Soon Pending")
+        expect_no_links_to_page_two("pending_page", sub_space_booking_index_path)
+      end
+    end
+  end
 end
