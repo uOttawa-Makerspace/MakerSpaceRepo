@@ -123,6 +123,7 @@ en:
         username_unchanged: "The username is unchanged."
         deleted_account: "This account is deleted. Restore it from its profile page before changing it."
         spaces_changed: "Successfully changed spaces for the user(s)."
+        spaces_not_changed: "No spaces were changed: a space chosen for %{name} does not exist."
     spaces:
       manager: "Spaces Manager"
       unique_name: "Enter a unique name"
@@ -475,6 +476,7 @@ fr:
         username_unchanged: "Le nom d'utilisateur n'a pas changé."
         deleted_account: "Ce compte est supprimé. Restaurez-le depuis sa page de profil avant de le modifier."
         spaces_changed: "Les espaces des utilisateurs ont été modifiés."
+        spaces_not_changed: "Aucun espace n'a été modifié : un espace choisi pour %{name} n'existe pas."
     spaces:
       manager: "Gestion des espaces"
       unique_name: "Entrez un nom unique"

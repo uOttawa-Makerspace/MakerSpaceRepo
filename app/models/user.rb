@@ -68,6 +68,16 @@ class User < ApplicationRecord
   # Raised by User.change_roles! when the change would leave no usable admin.
   class LastAdminError < StandardError; end
 
+  # Raised by User.assign_spaces_to! when a space does not exist; `user` is the staff member it was meant for.
+  class SpacesNotAssignedError < StandardError
+    attr_reader :user
+
+    def initialize(user)
+      @user = user
+      super("No spaces were changed: a space chosen for #{user.name} does not exist.")
+    end
+  end
+
   # Raised by User.delete_account! when the acting user is no longer an admin.
   class NotAdminError < StandardError; end
 
@@ -675,6 +685,18 @@ class User < ApplicationRecord
     end
   end
 
+  # Sets the spaces of several staff members in ONE transaction: every one of them changes or none does.
+  # `space_ids_by_user_id` maps a user id to the space ids chosen for them; users who are not staff are skipped.
+  # Raises SpacesNotAssignedError, naming the user, when a chosen space does not exist.
+  def self.assign_spaces_to!(space_ids_by_user_id)
+    transaction do
+      space_ids_by_user_id.each do |user_id, space_ids|
+        user = find_by(id: user_id)
+        user.assign_spaces!(Array(space_ids).map(&:to_i).reject(&:zero?)) if user&.staff?
+      end
+    end
+  end
+
   # Role change for several users in ONE transaction (all-or-nothing; the cable
   # disconnects fire after commit). Refuses, with LastAdminError, a change that
   # would leave no usable admin (see guarding_last_admin!). Promoting never removes
@@ -687,6 +709,16 @@ class User < ApplicationRecord
         Rails.logger.info "[ROLE_CHANGE] User##{user.id} role changed from '#{user.role}' to '#{new_role}' by Admin##{actor&.id}"
         user.change_role!(new_role)
       end
+    end
+  end
+
+  # The role change (when new_role is given) and the spaces assignment (when a hash is given) of one admin request,
+  # in ONE transaction: a refused space leaves every role as it was. The cable disconnects of a demotion wait for
+  # the outer commit (ActiveRecord.after_all_transactions_commit), so a rolled-back request closes no connection.
+  def self.change_roles_and_spaces!(user_ids, new_role, space_ids_by_user_id, actor: nil)
+    transaction do
+      change_roles!(user_ids, new_role, actor: actor) if new_role
+      assign_spaces_to!(space_ids_by_user_id) if space_ids_by_user_id
     end
   end
 
@@ -1272,6 +1304,8 @@ class User < ApplicationRecord
   # saved space is kept: staff and admins work in any space.
   def assign_spaces!(space_ids)
     transaction do
+      raise SpacesNotAssignedError, self unless Space.where(id: space_ids).count == space_ids.uniq.size
+
       add_missing_staff_spaces(space_ids)
       staff_spaces.where.not(space_id: space_ids).destroy_all
     end
