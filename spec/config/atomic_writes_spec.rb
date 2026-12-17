@@ -49,7 +49,7 @@ RSpec.describe "Atomic writes guard" do
   end
 
   describe "the scan" do
-    def writes_of(source) = AtomicWritesScan.units_in(source, "x.rb").to_h { |u| [u.name, u.writes] }
+    def writes_of(source) = AtomicWritesScan.units_in(source, "x.rb").to_h { |u| [u.name.delete_prefix("#"), u.writes] }
 
     it "counts two writes on one path" do
       expect(writes_of("def a; one.save!; two.update!(x: 1); end")).to eq("a" => 2)
@@ -86,9 +86,37 @@ RSpec.describe "Atomic writes guard" do
       expect(writes_of("def a; h.delete(:k); File.delete(p); one.save; end")).to eq("a" => 1)
     end
 
-    it "names a rake task by its symbol or first key" do
-      source = "task :one, [:a] => [:environment] do; x.save; y.save; end\ntask two: :environment do; x.save; end"
-      expect(AtomicWritesScan.units_in(source, "t.rake").map(&:name)).to eq(["task one", "task two"])
+    it "names a rake task with its namespaces" do
+      source = "namespace :a do\n namespace :b do\n task :one, [:x] => [:environment] do; end\n end\n" \
+               " task two: :environment do; end\nend\ntask :three do; end"
+      names = AtomicWritesScan.units_in(source, "t.rake").map(&:name)
+      expect(names).to eq(["task a:b:one", "task a:two", "task three"])
+    end
+
+    it "keeps instance methods, class methods and same-named methods of two classes apart" do
+      source = "class A; def x; end; def self.x; end; class << self; def y; end; end; end\n" \
+               "module B; class C; def x; end; end; end\nclass D::E; define_method(:z) { one.save; two.save }; end"
+      expect(AtomicWritesScan.units_in(source, "x.rb").map(&:name))
+        .to eq(%w[A#x A.x A.y B::C#x D::E#z])
+    end
+
+    it "counts block-pass loops of a write, and other loop forms" do
+      source = "def a; xs.each(&:save!); end\ndef b; xs.map(&:name); end\n" \
+               "def c; xs.each_value { |x| x.destroy }; end\n" \
+               "def d; xs.reduce(0) { |m, x| x.update(a: 1) }; end\ndef e; 3.times { Y.create(a: 1) }; end\n" \
+               "def f; xs.select { |x| x.name }; end"
+      expect(writes_of(source)).to include("a" => 2, "b" => 0, "c" => 2, "d" => 2, "e" => 2, "f" => 0)
+    end
+
+    it "counts the wider write names, send with a literal symbol and Model.delete(id)" do
+      names = %w[destroy_all update_attribute find_or_create_by! create_or_find_by first_or_create update_counters
+                 attach purge delete_by touch_all]
+      source = names.map { |n| "def w_#{n}; x.#{n}(1); y.#{n}(1); end" }.join("\n") +
+               "\ndef s; x.send(:save); y.public_send(:update, a: 1); end" \
+               "\ndef d; Model.delete(1); Other.delete(2); end\ndef h; hash.delete(:a); hash.delete(:b); end"
+      counts = writes_of(source)
+      expect(counts.values_at(*names.map { |n| "w_#{n}" })).to all(eq(2))
+      expect(counts).to include("s" => 2, "d" => 2, "h" => 0)
     end
 
     it "reports a new gap, a stale entry and a repeated entry" do
