@@ -102,8 +102,10 @@ RSpec.describe "Cable disconnect failures",
   it "still completes a password change (notice, own session kept, mail sent) and reports the error" do
     user = login!(create(:user, :regular_user))
     expect do
-      patch change_password_user_path(user.username),
-            params: { user: { old_password: password, password: new_pw, password_confirmation: new_pw } }
+      perform_enqueued_jobs do
+        patch change_password_user_path(user.username),
+              params: { user: { old_password: password, password: new_pw, password_confirmation: new_pw } }
+      end
     end.to change { ActionMailer::Base.deliveries.size }.by(1)
     expect(flash[:notice]).to match(/Password changed successfully/)
     expect(Rails.error).to have_received(:report).with(error, handled: true)
@@ -115,8 +117,11 @@ RSpec.describe "Cable disconnect failures",
   it "still completes a password reset and reports the error" do
     user = create(:user, :regular_user)
     expect do
-      patch reset_password_confirmation_users_path,
-            params: { token: user.generate_token_for(:password_reset), password: new_pw, password_confirmation: new_pw }
+      perform_enqueued_jobs do
+        patch reset_password_confirmation_users_path,
+              params: { token: user.generate_token_for(:password_reset),
+                        password: new_pw, password_confirmation: new_pw }
+      end
     end.to change { ActionMailer::Base.deliveries.size }.by(1)
     expect(flash[:alert]).to be_blank
     expect(user.reload.pword).to eq(new_pw)
