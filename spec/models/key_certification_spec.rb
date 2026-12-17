@@ -100,7 +100,9 @@ RSpec.describe KeyCertification, type: :model do
         expect(@key_cert.attach_pdf_file(1, pdf)).to be(true)
         stored = @key_cert.pdf_file_1.blob
         expect(@key_cert.attach_pdf_file(1, png)).to be(false)
-        expect(@key_cert.errors[:base]).to eq(["The Whmis file must be a PDF file. Delete it, then upload a PDF file instead."])
+        expect(@key_cert.errors[:base]).to eq(
+          ["The Whmis file must be a PDF file. Delete it, then upload a PDF file instead."]
+        )
         expect(@key_cert.reload.pdf_file_1.blob).to eq(stored)
       end
     end

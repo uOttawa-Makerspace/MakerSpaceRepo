@@ -242,8 +242,11 @@ RSpec.describe "Localized model error messages" do
     it "localizes the PDF message of a key certification" do
       certification = build(:key_certification, user_id: user.id)
       certification.pdf_file_1.attach(fixture_file_upload(Rails.root.join("spec/support/assets", "avatar.png"), "image/png"))
-      expect_messages(certification, :base, "The Whmis file must be a PDF file. Delete it, then upload a PDF file instead.",
-                      "Le fichier « Whmis » doit être un fichier PDF. Supprimez-le, puis téléversez plutôt un fichier PDF.")
+      expect_messages(
+        certification, :base,
+        "The Whmis file must be a PDF file. Delete it, then upload a PDF file instead.",
+        "Le fichier « Whmis » doit être un fichier PDF. Supprimez-le, puis téléversez plutôt un fichier PDF."
+      )
     end
   end
 
