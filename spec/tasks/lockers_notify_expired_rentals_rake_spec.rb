@@ -120,6 +120,15 @@ RSpec.describe "lockers:notify_expired_rentals" do
       expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[rental.rented_by.email]])
     end
 
+    it "skips a renter deactivated after the notice was queued: no mail, and the rental stays unrecorded" do
+      rental = expired_rental
+      LockerRental.notify_expired_rentals!
+      rental.rented_by.deactivate!
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(rental.reload).to have_attributes(notified_of_cancellation_at: nil, contacted_for_clearance: false)
+    end
+
     it "sets the contacted flag together with the claim, when the mail is sent" do
       rental = expired_rental
       perform_enqueued_jobs { LockerRental.notify_expired_rentals! }

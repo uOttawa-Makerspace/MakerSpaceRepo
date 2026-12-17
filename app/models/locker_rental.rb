@@ -216,9 +216,16 @@ class LockerRental < ApplicationRecord
   # with contacted_for_clearance) is stored only if the mail was handed to the mail server, so a failed delivery
   # releases it and the job's retry (or the next run) tries again. The claim goes through the due scope and takes the
   # row lock, so a second job for the same rental waits, then finds it claimed and sends nothing. A rental renewed or
-  # cancelled since it was queued is no longer due. Returns whether the notice was sent.
+  # cancelled since it was queued is no longer due, and a renter deactivated or deleted since then is skipped with the
+  # rental left unrecorded, as the sweep does. Returns whether the notice was sent.
+  #
+  # The mail is sent inside the transaction on purpose, an exception to sending after the commit: committing the claim
+  # first would lose the mail for good if the worker died before sending, because a queue execution that is pruned
+  # fails without a retry. The trade-off is a rare duplicate (sent, then the commit fails) instead of a lost notice.
   def send_expiry_notice!(now = Time.current)
     transaction do
+      next false unless renter_eligible?(lock: false)
+
       claimed = self.class.expiry_notice_due(now).where(id: id)
                     .update_all(notified_of_cancellation_at: now, contacted_for_clearance: true)
       next false unless claimed == 1
