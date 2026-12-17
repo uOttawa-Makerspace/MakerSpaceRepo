@@ -171,8 +171,7 @@ class JobOrdersController < SessionsController
   end
 
   def comments
-    @job_order.update(job_order_params)
-    if @job_order.save
+    if @job_order.update(job_order_params)
       flash[:notice] = t("job_orders.alerts.updated_successfully")
     else
       flash[:alert] = validation_message(@job_order, "errors.job_orders.comments_failed")
