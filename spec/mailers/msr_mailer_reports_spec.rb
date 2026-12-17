@@ -3,7 +3,10 @@
 require "rails_helper"
 
 # The report mails carry their workbooks as attachments with fixed file names.
-RSpec.describe "MsrMailer report mails", type: :mailer, mutant_expression: "MsrMailer#send_*_report" do
+RSpec.describe "MsrMailer report mails", type: :mailer,
+                                         mutant_expression: ["MsrMailer#send_training_report",
+                                                             "MsrMailer#send_weekly_report",
+                                                             "MsrMailer#send_monthly_report"] do
   include ActiveJob::TestHelper
 
   before { ActionMailer::Base.deliveries.clear }
