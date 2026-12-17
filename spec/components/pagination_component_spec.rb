@@ -2,7 +2,8 @@
 
 require "rails_helper"
 
-RSpec.describe PaginationComponent, type: :component do
+RSpec.describe PaginationComponent, type: :component,
+  mutant_expression: ["PaginationComponent#initialize", "PaginationComponent#links?", "PaginationComponent#summary?"] do
   def pagy_for(count, page: 1, limit: 10, **options)
     request = Pagy::Request.new(request: { base_url: "http://test.host", path: "/things", params: {} }, **options)
     Pagy::Offset.new(count: count, page: page, limit: limit, request: request, **options)
@@ -29,6 +30,20 @@ RSpec.describe PaginationComponent, type: :component do
 
     expect(page).to have_no_css("small")
     expect(page).to have_css("a.page-link[href='/things?page=2']")
+  end
+
+  it "shows the page links for a list of exactly two pages" do
+    render_inline(described_class.new(pagy: pagy_for(11)))
+
+    expect(page).to have_css("ul.pagination li.page-item.active", text: "1")
+    expect(page).to have_css("a.page-link[href='/things?page=2']", text: "2")
+  end
+
+  it "shows no range for a blank noun" do
+    render_inline(described_class.new(pagy: pagy_for(3), noun: ""))
+
+    expect(page).to have_no_text("Displaying")
+    expect(page).to have_no_css("small")
   end
 
   it "renders nothing for a single page without a noun" do

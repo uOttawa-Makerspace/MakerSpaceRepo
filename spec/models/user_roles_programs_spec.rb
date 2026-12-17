@@ -73,6 +73,42 @@ RSpec.describe User do
     end
   end
 
+  describe "#sync_programs! with memberships left as they are", mutant_expression: "User#sync_programs!" do
+    let(:user) { create(:user) }
+
+    it "applies the later memberships when an earlier one is nil" do
+      expect(user.sync_programs!(development: nil, volunteer: true, teams: true))
+        .to match_array([Program::VOLUNTEER, Program::TEAMS])
+    end
+
+    it "keeps a nil membership as it is while the others change" do
+      user.programs.create!(program_type: Program::DEV_PROGRAM)
+      user.programs.create!(program_type: Program::TEAMS)
+
+      expect(user.sync_programs!(development: nil, volunteer: true, teams: nil))
+        .to match_array([Program::DEV_PROGRAM, Program::VOLUNTEER, Program::TEAMS])
+    end
+
+    it "answers with the memberships as stored even when the user's programs were loaded before" do
+      user.programs.load
+
+      expect(user.sync_programs!(development: true, volunteer: nil)).to eq([Program::DEV_PROGRAM])
+    end
+
+    it "leaves a program the user is not in without error" do
+      user.programs.create!(program_type: Program::DEV_PROGRAM)
+
+      expect(user.sync_programs!(development: true, volunteer: false)).to eq([Program::DEV_PROGRAM])
+    end
+
+    it "removes only the programs asked to leave" do
+      [Program::DEV_PROGRAM, Program::VOLUNTEER, Program::TEAMS].each { |type| user.programs.create!(program_type: type) }
+
+      expect(user.sync_programs!(development: false, volunteer: true, teams: true))
+        .to match_array([Program::VOLUNTEER, Program::TEAMS])
+    end
+  end
+
   describe ".promote_to_staff!" do
     it "promotes a regular user and leaves staff and admin roles alone" do
       regular = create(:user, :regular_user)
