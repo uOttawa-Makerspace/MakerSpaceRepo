@@ -241,6 +241,18 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
       expect(SubSpaceBookingStatus.find_by(id: status_id)).to be_nil
     end
 
+    it "keeps the booking and its old status pointer when the delete fails" do
+      booking = booking_for("evt-1")
+      old_row = SubSpaceBookingStatus.create!(sub_space_booking: booking, booking_status: approved)
+      booking.update!(sub_space_booking_status_id: old_row.id)
+      # The delete cannot be made to fail with real data (no table blocks it), so the instance we hold raises.
+      allow(SubSpaceBooking).to receive(:find_by).with(google_booking_id: "evt-1").and_return(booking)
+      allow(booking).to receive(:delete).and_raise(ActiveRecord::StatementInvalid, "delete failed")
+      expect { described_class.process(c18_gcal_event(status: "cancelled")) }.to raise_error(ActiveRecord::StatementInvalid)
+      stored = SubSpaceBooking.where(google_booking_id: "evt-1").pick(:sub_space_booking_status_id)
+      expect(stored).to eq(old_row.id)
+    end
+
     it "treats an event with no start or no end as a deletion too" do
       described_class.process(c18_gcal_event(start_nil: true))
       expect(booking_for("evt-1")).to be_nil

@@ -100,8 +100,11 @@ module GoogleCalendar
       booking = SubSpaceBooking.find_by(google_booking_id: event.id)
       return unless booking
 
-      booking.update_column(:sub_space_booking_status_id, nil)
-      booking.delete
+      # Clearing the old status pointer and deleting the booking happen together or not at all.
+      SubSpaceBooking.transaction do
+        booking.update_column(:sub_space_booking_status_id, nil)
+        booking.delete
+      end
     end
   end
 end
