@@ -314,7 +314,7 @@ fr:
             username:
               reserved: "est réservé"
         key_certification:
-          not_a_pdf: "doit être un fichier PDF"
+          not_a_pdf: "Le fichier « %{slot} » doit être un fichier PDF. Supprimez-le, puis téléversez plutôt un fichier PDF."
       upload_type_unreadable: "illisible"
       messages:
         upload_too_large: "%{filename} est trop volumineux (maximum : %{max_size})"

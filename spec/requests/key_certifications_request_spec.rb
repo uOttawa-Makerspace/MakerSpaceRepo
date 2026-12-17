@@ -5,7 +5,7 @@ require "rails_helper"
 # (`ensure_can_request_keys`); everyone else goes to root, guests to the sign-in page,
 # with "You don't have access to that page.". Writes (update, destroy_pdf) only act
 # when the key certification belongs to the current user: for anyone else
-# (admins included) they silently do nothing.
+# (admins included) update and destroy_pdf refuse with a message.
 
 RSpec.describe "Key certifications", type: :request,
   mutant_expression: ["KeyCertificationsController*", "KeyAreaAccess#ensure_can_request_keys"] do
@@ -13,6 +13,9 @@ RSpec.describe "Key certifications", type: :request,
   let!(:key_cert) { create(:key_certification, user_id: owner.id) }
   let(:second_pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile2.pdf"), "application/pdf") }
   let(:pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }
+
+  let(:not_owner_message) { "You can't change this certification. Only its owner can upload or delete its files." }
+  let(:stored_slot_message) { "file must be a PDF file." }
 
   def teams_member
     create(:user, :regular_user).tap { |u| Program.create!(user: u, program_type: Program::TEAMS) }
@@ -121,23 +124,77 @@ RSpec.describe "Key certifications", type: :request,
         patch key_certification_path(key_cert, format: :json), params: { "pdf_file_1" => not_a_pdf }
         perform_enqueued_jobs
         expect(response).to have_http_status(:unprocessable_content)
-        expect(JSON.parse(response.body)["message"]).to include("must be a PDF file")
+        expect(JSON.parse(response.body)["error"]).to include("must be a PDF file")
         expect(key_cert.reload.pdf_file_1.blob.id).to eq(@stored.id)
       end
     end
 
-    it "does nothing, silently, for another staff member or an admin (still 200/redirect)" do
+    context "when a stored file in another slot is not a PDF" do
+      def store_without_validation(slot, content_type)
+        blob = ActiveStorage::Blob.create_and_upload!(io: File.open(Rails.root.join("spec/support/assets/test.png")),
+          filename: "old.png", content_type: content_type, identify: false)
+        ActiveStorage::Attachment.create!(record: key_cert, name: "pdf_file_#{slot}", blob: blob)
+      end
+
+      before do
+        log_in!(owner)
+        store_without_validation(2, "image/jpeg")
+        store_without_validation(5, "image/png")
+      end
+
+      it "names each slot to replace, keeps both stored files and saves nothing (html)" do
+        patch key_certification_path(key_cert), params: { "pdf_file_1" => pdf },
+          headers: { "HTTP_REFERER" => "http://www.example.com/x" }
+        expect(response).to redirect_to("/x")
+        expect(flash[:alert]).to include("The #{KeyCertification.file_label(2)} #{stored_slot_message}")
+        expect(flash[:alert]).to include("The #{KeyCertification.file_label(5)} #{stored_slot_message}")
+        key_cert.reload
+        expect(key_cert.pdf_file_1).not_to be_attached
+        expect(key_cert.pdf_file_2.content_type).to eq("image/jpeg")
+        expect(key_cert.pdf_file_5.content_type).to eq("image/png")
+      end
+
+      it "names the slots in the 422 message (json)" do
+        patch key_certification_path(key_cert, format: :json), params: { "pdf_file_1" => pdf }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(JSON.parse(response.body)["error"]).to include("The #{KeyCertification.file_label(2)} #{stored_slot_message}")
+      end
+
+      it "lets the owner upload once the named slots are deleted" do
+        [2, 5].each { |slot| delete destroy_pdf_key_certification_path(key_cert, file_number: slot) }
+        patch key_certification_path(key_cert), params: { "pdf_file_1" => pdf }
+        expect(key_cert.reload.pdf_file_1).to be_attached
+      end
+    end
+
+    it "refuses another staff member or an admin with a clear message and saves nothing (html)" do
       [create(:user, :staff), create(:user, :admin)].each do |other|
         log_in!(other)
-        patch key_certification_path(key_cert, format: :json), params: { pdf_file_1: pdf }
-        expect(response).to have_http_status(:ok)
+        patch key_certification_path(key_cert), params: { "pdf_file_1" => pdf },
+          headers: { "HTTP_REFERER" => "http://www.example.com/x" }
+        expect(response).to redirect_to("/x")
+        expect(flash[:alert]).to eq(not_owner_message)
         expect(key_cert.reload.pdf_file_1).not_to be_attached
       end
     end
 
+    it "refuses a non-owner with 403 and the message (json) and saves nothing" do
+      log_in!(create(:user, :staff))
+      patch key_certification_path(key_cert, format: :json), params: { "pdf_file_1" => pdf }
+      expect(response).to have_http_status(:forbidden)
+      expect(JSON.parse(response.body)["error"]).to include("can't change this certification")
+      expect(key_cert.reload.pdf_file_1).not_to be_attached
+    end
+
+    it "gives the refusal in French" do
+      log_in!(create(:user, :staff))
+      patch key_certification_path(key_cert, locale: :fr), params: { "pdf_file_1" => pdf }
+      expect(flash[:alert]).to include("Vous ne pouvez pas modifier cette certification")
+    end
+
     it "answers 404 for an unknown record" do
       log_in!(owner)
-      patch key_certification_path(0), params: { pdf_file_1: pdf }
+      patch key_certification_path(0), params: { "pdf_file_1" => pdf }
       expect(response).to have_http_status(:not_found)
     end
   end
@@ -160,9 +217,23 @@ RSpec.describe "Key certifications", type: :request,
       expect(flash[:alert]).to eq("Couldn't find attached file")
     end
 
-    it "does nothing for a non-owner admin" do
-      sign_in_as(:admin)
-      delete destroy_pdf_key_certification_path(key_cert, file_number: 3)
+    it "refuses a non-owner admin or staff member with a message and keeps the file (html)" do
+      [create(:user, :admin), create(:user, :staff)].each do |other|
+        log_in!(other)
+        delete destroy_pdf_key_certification_path(key_cert, file_number: 3),
+          headers: { "HTTP_REFERER" => "http://www.example.com/x" }
+        expect(response).to redirect_to("/x")
+        expect(flash[:alert]).to eq(not_owner_message)
+        expect(flash[:notice]).to be_nil
+        expect(key_cert.reload.pdf_file_3).to be_attached
+      end
+    end
+
+    it "refuses a non-owner with 403 and the message (json) and keeps the file" do
+      log_in!(create(:user, :staff))
+      delete destroy_pdf_key_certification_path(key_cert, file_number: 3, format: :json)
+      expect(response).to have_http_status(:forbidden)
+      expect(JSON.parse(response.body)["error"]).to include("can't change this certification")
       expect(key_cert.reload.pdf_file_3).to be_attached
     end
 

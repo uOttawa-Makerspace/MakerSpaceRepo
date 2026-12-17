@@ -57,6 +57,14 @@ RSpec.describe KeyCertification, type: :model do
       @key_cert = create(:key_certification, user_id: @user.id)
     end
 
+    context ".file_label" do
+      it "is the file name with spaces, as the forms showed it before" do
+        labels = (1..KeyCertification::TOTAL_NUMBER_OF_FILES).map { |i| KeyCertification.file_label(i) }
+        expect(labels).to eq(KeyCertification::FILE_NAMES.map { |name| name.gsub("-", " ").humanize })
+        expect(labels.first(2)).to eq(["Whmis", "Worker health and safety awareness"])
+      end
+    end
+
     context "#generate_filename" do
       it "should return the right filename" do
         expect(@key_cert.generate_filename(1)).to eq("john-doe-WHMIS.pdf")
@@ -92,7 +100,9 @@ RSpec.describe KeyCertification, type: :model do
         expect(@key_cert.attach_pdf_file(1, pdf)).to be(true)
         stored = @key_cert.pdf_file_1.blob
         expect(@key_cert.attach_pdf_file(1, png)).to be(false)
-        expect(@key_cert.errors["pdf_file_1"]).to eq(["must be a PDF file"])
+        expect(@key_cert.errors[:base]).to eq(
+          ["The Whmis file must be a PDF file. Delete it, then upload a PDF file instead."]
+        )
         expect(@key_cert.reload.pdf_file_1.blob).to eq(stored)
       end
     end

@@ -117,7 +117,7 @@ RSpec.describe "Upload size caps on forms", type: :request do
       over(SniffedUploadValidation::DOCUMENT_MAX_SIZE)
       patch key_certification_path(key_cert, format: :json), params: { "pdf_file_1" => pdf }
       expect(response).to have_http_status(:unprocessable_content)
-      expect(JSON.parse(response.body)["message"]).to include("brief.pdf is too large")
+      expect(JSON.parse(response.body)["error"]).to include("brief.pdf is too large")
       expect(key_cert.reload.pdf_file_1).not_to be_attached
     end
   end
