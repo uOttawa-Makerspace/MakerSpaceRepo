@@ -162,6 +162,29 @@ RSpec.describe VolunteerTaskRequest, "status, join lookup and search", type: :mo
       expect { request.pay_award }.not_to change { [CcMoney.count, VolunteerHour.count] }
       expect(CcMoney.where(user_id: request.user_id).pluck(:cc)).to eq([7])
     end
+
+    # The hours row cannot fail on real data today, so the second write is stubbed at the class method that makes it.
+    it "pays neither the CC money nor the hours when the hours row is refused, so a rerun can pay both" do
+      allow(VolunteerHour).to receive(:create_volunteer_hour_from_approval).and_return(VolunteerHour.new)
+      expect { request.pay_award }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(CcMoney.where(user_id: request.user_id)).to be_empty
+      expect(request).not_to be_award_paid
+
+      allow(VolunteerHour).to receive(:create_volunteer_hour_from_approval).and_call_original
+      expect { request.pay_award }.to change { [CcMoney.count, VolunteerHour.count] }.by([1, 1])
+    end
+
+    it "pays nothing and writes no hours when the CC money row is refused as invalid" do
+      allow(CcMoney).to receive(:create_cc_money_from_approval).and_return(CcMoney.new)
+      expect { request.pay_award }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(VolunteerHour.where(user_id: request.user_id)).to be_empty
+    end
+
+    it "counts an award the unique index refuses as already paid and writes no hours" do
+      CcMoney.create_cc_money_from_approval(request.volunteer_task_id, request.user_id, 7)
+      allow(request).to receive(:award_paid?).and_return(false)
+      expect { request.pay_award }.not_to(change { [CcMoney.count, VolunteerHour.count] })
+    end
   end
 
   describe "#approvable_by?" do

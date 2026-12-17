@@ -268,6 +268,16 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
       perform_enqueued_jobs { put update_approval_volunteer_task_requests_path, params: { id: id, approval: approval } }
     end
 
+    it "leaves the request undecided, pays nothing and sends no mail when the hours row is refused" do
+      vol_login!(create(:user, :staff))
+      allow(VolunteerHour).to receive(:create_volunteer_hour_from_approval).and_return(VolunteerHour.new)
+      expect { approve!("true") }.not_to(change { [CcMoney.count, VolunteerHour.count] })
+      expect(response).to redirect_to(volunteer_task_requests_path)
+      expect(flash[:alert]).to start_with("The task request was not updated.")
+      expect(req.reload.approval).to be_nil
+      expect(vol_deliveries).to be_empty
+    end
+
     %i[staff admin].each do |role|
       it "refuses a #{role} approving their own request: no money, no hours, no mail, status unchanged" do
         user = create(:user, role)
