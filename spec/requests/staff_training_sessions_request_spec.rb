@@ -84,6 +84,21 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
       end
     end
 
+    it "refuses the JSON form data to a guest, a regular user and a volunteer without any email" do
+      student_email = create(:user, :regular_user).email
+      get new_staff_training_session_path(format: :json)
+      expect(response).to have_http_status(:found)
+      expect(response.location).to start_with("http://www.example.com/login")
+      expect(response.body).not_to include(student_email)
+      %i[regular volunteer].each do |role|
+        sign_in_as(role)
+        get new_staff_training_session_path(format: :json)
+        expect(response).to have_http_status(:forbidden)
+        expect(response.body).not_to include(student_email)
+        expect(response.body).not_to include("@")
+      end
+    end
+
     it "bounces a staff member who is not the trainer from show/update/certify/destroy, to the new-session page" do
       sign_in_as(:staff)
       [calls[:show], calls[:update], calls[:certify], calls[:revoke], calls[:destroy], calls[:report]].each do |call|
@@ -120,7 +135,8 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         Nokogiri::HTML(response.body).css("td.action-cell a.btn-success").map { |a| a["href"][%r{/(\d+)\z}, 1].to_i }
       end
 
-      it "lists only my sessions in the page, newest first, with their users and certifications loaded" do
+      # Bullet under CI=1 raises if the preload of the associations the page reads is removed.
+      it "lists only my sessions in the page, newest first" do
         older = create(:training_session, user: trainer, training: training, space: space)
         older.update_columns(created_at: 2.days.ago)
         record.update_columns(created_at: 1.day.ago)

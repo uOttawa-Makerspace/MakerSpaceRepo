@@ -120,7 +120,8 @@ RSpec.describe "/api/v1 training sessions",
       expect(body["trainings"]).to eq([[training.id, training.name_en]])
     end
 
-    it "answers 403 space_not_assigned when there is no space to fall back to" do
+    it "answers 403 space_not_assigned only when no space exists, so the caller has no current space" do
+      expect(Space.count).to eq(0)
       loner = create(:user, :staff)
       api_get "/api/v1/training_session_options", as: loner
       expect(response).to have_http_status(:forbidden)

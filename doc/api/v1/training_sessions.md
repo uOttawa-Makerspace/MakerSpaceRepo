@@ -34,7 +34,7 @@ The caller's OWN sessions (the instructor is the caller), also for admins. Newes
 
 ## GET /api/v1/training_session_options?space_id=
 
-Form data, computed as legacy `new` does. `space_id` is optional: omitted means the caller's current space (`GET /me/space`: their saved space, else the lowest-id space). Unknown or non-numeric `space_id`: 404. Staff and admins may use any space.
+Form data, computed as legacy `new` does. `space_id` is optional: omitted, or sent empty (`space_id=`), means the caller's current space (`GET /me/space`: their saved space, else the lowest-id space). Unknown or non-numeric `space_id`: 404. Staff and admins may use any space. 403 `space_not_assigned`: there is no current space to fall back to, which happens only when no space exists at all.
 
 200:
 
