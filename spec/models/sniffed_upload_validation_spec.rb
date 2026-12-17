@@ -318,8 +318,7 @@ end
 # What a record answers for uploads of each size and type, through its own validations. Blob sizes are set in
 # memory, so no big file is written.
 RSpec.describe SniffedUploadValidation, "size and type outcomes",
-               mutant_expression: ["SniffedUploadValidation#validate_upload_size",
-                                   "SniffedUploadValidation#validate_upload_type",
+               mutant_expression: ["SniffedUploadValidation#upload_violations",
                                    "SniffedUploadValidation#size_only_rule?",
                                    "SniffedUploadValidation#sniffed_type_acceptable?",
                                    "SniffedUploadValidation#validate_sniffed_upload"] do
@@ -490,5 +489,97 @@ RSpec.describe SniffedUploadValidation, "size and type outcomes",
       expect(saved).not_to be_valid
       expect(details(saved)).to eq([{ error: :upload_too_large, filename: "new.txt", max_size: "100 MB" }])
     end
+  end
+end
+
+# What a record answers for an incoming upload (not yet attached) through sniffed_upload_problems: the same size
+# and type rules as the stored-blob validations above, worded as plain messages.
+RSpec.describe SniffedUploadValidation, "incoming upload outcomes",
+               mutant_expression: ["SniffedUploadValidation#upload_violations",
+                                   "SniffedUploadValidation#upload_size",
+                                   "SniffedUploadValidation#sniffed_upload_problems"] do
+  include ContentSpecHelpers
+
+  let(:cap) { ProjectProposal::MAX_PROJECT_FILE_SIZE }
+  let(:exe) { "MZ#{"\x00" * 200}" }
+  let(:proposal) { build(:project_proposal) }
+
+  def rule(**overrides)
+    { allow: nil, deny: nil, max_size: 1.megabyte, name_fallback: true, if: nil, unless: nil }.merge(overrides)
+  end
+
+  def problems_for(upload, *rules, locale: :en)
+    allow(proposal).to receive(:sniffed_upload_rules).and_return(project_files: rules)
+    I18n.with_locale(locale) { proposal.sniffed_upload_problems(:project_files, upload) }
+  end
+
+  def sized_upload(name, size, content: "hello")
+    upload = content_named_upload(name, content: content)
+    allow(upload).to receive(:size).and_return(size)
+    upload
+  end
+
+  it "accepts a file exactly at the maximum and refuses one byte over, naming the file and the maximum" do
+    expect(problems_for(sized_upload("at.txt", 100.megabytes), rule(max_size: -> { cap }))).to be_empty
+    expect(problems_for(sized_upload("over.txt", 100.megabytes + 1), rule(max_size: -> { cap })))
+      .to eq(["over.txt is too large (maximum is 100 MB)"])
+  end
+
+  it "words the size refusal in French" do
+    expect(problems_for(sized_upload("over.txt", cap + 1), rule(max_size: cap), locale: :fr))
+      .to eq(["over.txt est trop volumineux (maximum : 100 MB)"])
+  end
+
+  it "does not call an upload without a size too large" do
+    upload = Class.new { attr_reader :original_filename, :tempfile }.new
+    upload.instance_variable_set(:@original_filename, "nosize.txt")
+    upload.instance_variable_set(:@tempfile, StringIO.new("hello"))
+    expect(problems_for(upload, rule(max_size: 1))).to be_empty
+  end
+
+  it "reports the size, then the type, of one refused file" do
+    upload = sized_upload("evil.exe", cap + 1, content: exe)
+    expect(problems_for(upload, rule(max_size: cap, deny: [/dosexec/])))
+      .to eq(["evil.exe is too large (maximum is 100 MB)",
+              "evil.exe has a file type that is not allowed (application/x-dosexec)"])
+  end
+
+  it "limits only the size for a rule with neither list, whatever the content" do
+    expect(problems_for(content_named_upload("run.exe", content: exe), rule)).to be_empty
+    expect(problems_for(sized_upload("run.exe", 2.megabytes, content: exe), rule))
+      .to eq(["run.exe is too large (maximum is 1 MB)"])
+  end
+
+  it "words an unreadable upload as unreadable in the language of the request" do
+    expect(problems_for(Object.new, rule(deny: [/x/])).first).to end_with("(unreadable)")
+    expect(problems_for(Object.new, rule(deny: [/x/]), locale: :fr).first).to end_with("(illisible)")
+  end
+
+  it "names an upload without a file name after its class" do
+    expect(problems_for(Object.new, rule(allow: [/x/])))
+      .to eq(["Object has a file type that is not allowed (unreadable)"])
+  end
+
+  it "refuses a type outside the allow list and a type on the deny list, and accepts the rest" do
+    upload = content_named_upload("a.txt")
+    refused = ["a.txt has a file type that is not allowed (text/plain)"]
+    expect(problems_for(upload, rule(allow: [%r{\Aimage/}]))).to eq(refused)
+    expect(problems_for(upload, rule(deny: [%r{\Atext/}]))).to eq(refused)
+    expect(problems_for(upload, rule(allow: [%r{\Atext/}], deny: [%r{\Aimage/}]))).to be_empty
+  end
+
+  it "takes the file name into the type unless the rule has no name fallback" do
+    upload = content_named_upload("part.stl", content: "solid x")
+    stl = problems_for(upload, rule(allow: [%r{\Amodel/x\.stl-binary\z}]))
+    bytes_only = problems_for(upload, rule(allow: [%r{\Amodel/x\.stl-binary\z}], name_fallback: false))
+    expect(stl).to be_empty
+    expect(bytes_only).to eq(["part.stl has a file type that is not allowed (application/octet-stream)"])
+  end
+
+  it "applies only the rules whose conditions hold, and lists one message once" do
+    upload = sized_upload("big.txt", 2.megabytes)
+    expect(problems_for(upload, rule(if: -> { false }))).to be_empty
+    expect(problems_for(upload, rule(unless: -> { true }))).to be_empty
+    expect(problems_for(upload, rule, rule(name_fallback: false))).to eq(["big.txt is too large (maximum is 1 MB)"])
   end
 end
