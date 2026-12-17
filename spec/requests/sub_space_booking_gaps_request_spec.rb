@@ -362,15 +362,15 @@ RSpec.describe "Sub space booking gaps",
     end
 
     # When the first occurrence cannot be booked the whole series is refused:
-    # nothing is saved, no mail is sent, and one 422 says why.
+    # nothing is saved, no mail is sent, and one 422 says which dates and why.
     it "refuses the whole series when the first occurrence conflicts" do
       blocking_row(subspace, "2027-02-03 10:30", "2027-02-03 11:30")
       expect { post_series(name: "NoFirst") }.not_to change(SubSpaceBooking.where(name: "NoFirst"), :count)
-      message = "The series was not created because the first occurrence, 2027-02-03, could not be booked. " \
-                "This time slot is already booked."
+      message = "The series was not created, so nothing was booked. Not booked: " \
+              "2027-02-03 (This time slot is already booked.)."
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body).to eq("errors" => ["TimeSlot This time slot is already booked."],
-                                         "summary" => message)
+                                         "failed" => ["2027-02-03"], "summary" => message)
       expect(flash[:alert]).to be_nil
       expect(flash[:notice]).to be_nil
       expect(RecurringBooking.count).to eq(0)
@@ -389,12 +389,13 @@ RSpec.describe "Sub space booking gaps",
       expect(SubSpaceBooking.where(name: "NoFirstFr")).to be_empty
     end
 
-    it "keeps a partial series when only a later occurrence conflicts" do
+    it "books nothing when only a later occurrence conflicts" do
       blocking_row(subspace, "2027-02-10 10:30", "2027-02-10 11:30")
       post_series(name: "LaterOnly")
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body).to include("booked" => 2, "failed" => ["2027-02-10"])
-      expect(walls_of("LaterOnly")).to eq(%w[2027-02-03 2027-02-17])
+      expect(response.parsed_body).to include("failed" => ["2027-02-10"])
+      expect(response.parsed_body).not_to have_key("booked")
+      expect(walls_of("LaterOnly")).to be_empty
     end
 
     it "mails only for the first occurrence of a pending series", :perform_jobs do

@@ -417,8 +417,7 @@ en:
       approval_required: "bookings will require manual approval"
     series:
       too_long: "A recurring booking can span at most %{days} days."
-      partial: "Booked %{booked} of %{total} occurrences. Not booked: %{failed}."
-      first_failed: "The series was not created because the first occurrence, %{date}, could not be booked. %{reason}"
+      refused: "The series was not created, so nothing was booked. Not booked: %{failed}."
     series_actions:
       approve_all: "Approve All"
       select_specific: "Select Specific"

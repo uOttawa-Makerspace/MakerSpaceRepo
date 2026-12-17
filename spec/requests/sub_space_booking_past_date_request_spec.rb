@@ -213,9 +213,9 @@ RSpec.describe "Sub space booking past-date rule",
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
-    # a conflict on a later occurrence keeps the partial series and the answer
-    # is 422; the mail goes out once, for the first occurrence booked.
-    it "keeps a partial series and mails once when an occurrence after the first bookable one conflicts", :perform_jobs do
+    # a conflict on a later occurrence refuses the whole series with a 422:
+    # nothing is saved and nothing is mailed.
+    it "books nothing and mails nobody when an occurrence after the first bookable one conflicts", :perform_jobs do
       managed = create(:space, :with_space_managers)
       room = create(:sub_space, space: managed, approval_required: true, max_automatic_approval_hour: nil)
       create(:sub_space_booking, sub_space: room, user: admin, name: "Grabber", blocking: true,
@@ -225,10 +225,11 @@ RSpec.describe "Sub space booking past-date rule",
       post_series(start_on: "2026-11-17", end_on: "2026-12-15", name: "Mailed", room: room)
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body).to eq("errors" => ["TimeSlot This time slot is already booked."],
-                                         "booked" => 1, "failed" => ["2026-12-15"],
-                                         "summary" => "Booked 1 of 2 occurrences. Not booked: 2026-12-15.")
-      expect(walls_of("Mailed")).to eq(["2026-12-08 10:00"])
-      expect(ActionMailer::Base.deliveries.map(&:subject)).to eq(["Booking needs approval"])
+                                         "failed" => ["2026-12-15"],
+                                         "summary" => "The series was not created, so nothing was booked. " \
+                                                 "Not booked: 2026-12-15 (This time slot is already booked.).")
+      expect(walls_of("Mailed")).to be_empty
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
   end
 
@@ -452,9 +453,10 @@ RSpec.describe "Sub space booking past-date rule",
                        recurring_end: "2026-11-11", name: "Fall")
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body).to eq("errors" => ["TimeSlot This time slot is already booked."],
-                                         "booked" => 3, "failed" => ["2026-11-11"],
-                                         "summary" => "Booked 3 of 4 occurrences. Not booked: 2026-11-11.")
-      expect(toronto_walls("Fall")).to eq(["2026-10-21 10:00", "2026-10-28 10:00", "2026-11-04 10:00"])
+                                         "failed" => ["2026-11-11"],
+                                         "summary" => "The series was not created, so nothing was booked. " \
+                                                 "Not booked: 2026-11-11 (This time slot is already booked.).")
+      expect(toronto_walls("Fall")).to be_empty
     end
 
     # Every occurrence derives from the first one's zoned start, so a start
@@ -528,21 +530,22 @@ RSpec.describe "Sub space booking past-date rule",
       expect(SubSpaceBooking.where(name: "HtmlOk").count).to eq(1)
     end
 
-    it "answers a partial series truthfully: no success notice, the count and the failed dates" do
+    it "answers a refused series truthfully: no success notice, the refused dates and why" do
       block!("2026-12-09 10:30", "2026-12-09 11:30")
       log_in!(user)
       post_json_series(start_time: "2026-12-02 10:00", end_time: "2026-12-02 11:00",
                        recurring_end: "2026-12-16", name: "Partial")
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["booked"]).to eq(2)
+      expect(response.parsed_body).not_to have_key("booked")
       expect(response.parsed_body["failed"]).to eq(["2026-12-09"])
-      expect(response.parsed_body["summary"]).to eq("Booked 2 of 3 occurrences. Not booked: 2026-12-09.")
+      expect(response.parsed_body["summary"]).to eq("The series was not created, so nothing was booked. Not booked: " \
+              "2026-12-09 (This time slot is already booked.).")
       expect(flash[:notice]).to be_nil
       expect(flash[:alert]).to be_nil
-      expect(toronto_walls("Partial")).to eq(["2026-12-02 10:00", "2026-12-16 10:00"])
+      expect(toronto_walls("Partial")).to be_empty
     end
 
-    it "answers a partial series with an HTML redirect and the summary alert when HTML is asked for" do
+    it "answers a refused series with an HTML redirect and the summary alert when HTML is asked for" do
       block!("2026-12-09 10:30", "2026-12-09 11:30")
       log_in!(user)
       post sub_space_booking_index_path,
@@ -555,7 +558,8 @@ RSpec.describe "Sub space booking past-date rule",
       expect(response).to redirect_to(
         sub_space_booking_index_path(anchor: "booking-calendar-tab", room: subspace.id)
       )
-      expect(flash[:alert]).to eq("Booked 2 of 3 occurrences. Not booked: 2026-12-09.")
+      expect(flash[:alert]).to eq("The series was not created, so nothing was booked. Not booked: " \
+              "2026-12-09 (This time slot is already booked.).")
       expect(flash[:notice]).to be_nil
     end
 

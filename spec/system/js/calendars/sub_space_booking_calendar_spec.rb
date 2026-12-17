@@ -211,7 +211,7 @@ RSpec.describe "Sub-space booking calendar", :booking_clock, type: :system do
       expect(SubSpaceBooking.where(name: "Laser practice")).to be_empty
     end
 
-    it "keeps the occurrences that fit and says so when part of a series is blocked", js: true, skip_bullet: true do
+    it "books none of a series and says which date is blocked", js: true, skip_bullet: true do
       create(:sub_space_booking, sub_space: subspace, user: admin, name: "Maintenance", blocking: true, public: true,
                                  start_time: eastern.local(2027, 3, 23, 9), end_time: eastern.local(2027, 3, 23, 12))
       open_calendar
@@ -221,9 +221,8 @@ RSpec.describe "Sub-space booking calendar", :booking_clock, type: :system do
       pick("book-recurring-end", "2027-03-30")
       click_button "bookSave"
 
-      expect(page).to have_css("#booking_toast.show", text: "Booking partly done")
-      expect(page).to have_no_css("#bookModal.show", visible: :all)
-      expect(SubSpaceBooking.where(name: "Laser practice").count).to eq(2)
+      expect(page).to have_css("#booking_toast.show", text: "Not booked: 2027-03-23")
+      expect(SubSpaceBooking.where(name: "Laser practice")).to be_empty
     end
 
     it "lets an admin block the room", js: true, skip_bullet: true do
