@@ -503,6 +503,16 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       expect(stranger.reload.reputation).to eq(0)
     end
 
+    it "shows the refusal of a create on that page only, not again on the next one" do
+      content_login!(stranger)
+      post repositories_path(stranger.username), params: valid_params(title: "")
+      expect(Nokogiri::HTML(response.body).at_css("#flash .alert-danger")).to be_present
+
+      get new_repository_path(stranger.username)
+
+      expect(Nokogiri::HTML(response.body).at_css("#flash .alert-danger")).to be_nil
+    end
+
     it "shows a message naming the refused field when a create is refused" do
       content_login!(stranger)
       post repositories_path(stranger.username), params: valid_params(title: "")
