@@ -33,6 +33,14 @@ module Repository::Hideable
     end
   end
 
+  # Moves the reputation of every member by amount (negative to take it back), as atomic increments. Callers
+  # run it inside the transaction of the write the reputation belongs to, so the two stand or fall together.
+  # Always true, so it can end a chain of writes.
+  def move_members_reputation(amount)
+    users.each { |member| member.increment!(:reputation, amount) }
+    true
+  end
+
   # Hides the repository on behalf of user (the member or admin deleting it): its photos, files,
   # comments, likes and makes stay as they were (and so do the stored files, which are no longer
   # served), and the members lose the reputation creating it gave them. The reason recorded is
@@ -45,7 +53,7 @@ module Repository::Hideable
       lock!
       next false if deleted?
 
-      users.each { |u| u.decrement!(:reputation, creation_reputation) }
+      move_members_reputation(-creation_reputation)
       update_columns(deleted: true, hidden_reason: deletion_reason_for(by).to_s, updated_at: Time.current)
       ActiveRecord.after_all_transactions_commit { clear_zip_cache }
       true
@@ -66,7 +74,7 @@ module Repository::Hideable
       errors.add(:base, reason) if reason
       next false if reason
 
-      users.each { |u| u.increment!(:reputation, creation_reputation) } if reputation_taken_by_hiding?
+      move_members_reputation(creation_reputation) if reputation_taken_by_hiding?
       update_columns(deleted: false, hidden_reason: nil, updated_at: Time.current)
       true
     end
