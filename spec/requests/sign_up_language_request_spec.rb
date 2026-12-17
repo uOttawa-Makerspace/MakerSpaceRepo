@@ -16,7 +16,7 @@ RSpec.describe "Sign-up language",
   def sign_up_and_confirm
     perform_enqueued_jobs { post users_path, params: { user: attrs } }
     user = User.find_by!(username: attrs[:username])
-    post confirm_users_path, params: { token: user.generate_token_for(:email_confirmation) }
+    perform_enqueued_jobs { post confirm_users_path, params: { token: user.generate_token_for(:email_confirmation) } }
     user.reload
   end
 

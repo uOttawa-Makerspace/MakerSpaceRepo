@@ -107,7 +107,7 @@ RSpec.describe "Current-password re-authentication", type: :request, mutant_expr
                     -> { user.reload.authenticate_password(new_password) }
   end
 
-  describe "POST /change_email" do
+  describe "POST /change_email", :perform_jobs do
     it_behaves_like "a throttled re-authentication", ->(pw, **o) { change_email!(pw, **o) },
                     -> { ActionMailer::Base.deliveries.any? { |m| m.to == ["new.addr@example.com"] } }
   end

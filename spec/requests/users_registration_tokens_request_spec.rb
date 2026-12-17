@@ -431,7 +431,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     let(:unconfirmed) { create(:user, :regular_user_not_confirmed) }
     let(:confirm_token) { unconfirmed.generate_token_for(:email_confirmation) }
 
-    it "confirms the account and sends the welcome email" do
+    it "confirms the account and sends the welcome email", :perform_jobs do
       post confirm_users_path, params: { token: confirm_token }
       expect(response).to redirect_to(root_path)
       expect(flash[:notice]).to eq(
@@ -461,7 +461,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       end
     end
 
-    it "cannot be replayed: the second use is refused and sends no second welcome email" do
+    it "cannot be replayed: the second use is refused and sends no second welcome email", :perform_jobs do
       # the token is bound to the confirmed flag
       token = confirm_token
       2.times { post confirm_users_path, params: { token: token } }
@@ -618,7 +618,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       end
     end
 
-    it "full flow: emailed link resets the password, confirms by email, and the new password works" do
+    it "full flow: emailed link resets the password, confirms by email, and the new password works", :perform_jobs do
       perform_enqueued_jobs { patch reset_password_path, params: { email: user.email } }
       link = deliveries.first.body.to_s[/reset_password_form\?[^"'\s<]+/]
       query = Rack::Utils.parse_query(CGI.unescapeHTML(link.split("?", 2).last))
@@ -974,7 +974,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       expect(deliveries).to be_empty
     end
 
-    it "sends a confirmation to the NEW address when the current password is right" do
+    it "sends a confirmation to the NEW address when the current password is right", :perform_jobs do
       login!(user)
       post change_email_users_path, params: change_params
       expect(response).to redirect_to(settings_admin_path)
@@ -1054,7 +1054,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       expect(deliveries).to be_empty
     end
 
-    it "POST applies the change and notifies the OLD address" do
+    it "POST applies the change and notifies the OLD address", :perform_jobs do
       old = user.email
       login!(user)
       post confirm_edited_email_users_path, params: { token: user.generate_email_change_token(new_email) }
@@ -1066,7 +1066,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       expect(deliveries.first.subject).to eq("Makerepo | Email has changed")
     end
 
-    it "works end to end from the emailed link" do
+    it "works end to end from the emailed link", :perform_jobs do
       login!(user)
       post change_email_users_path, params: change_params
       token = CGI.unescape(deliveries.first.body.to_s[/confirm_edited_email\?token=([^"'&\s<]+)/, 1])

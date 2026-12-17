@@ -116,7 +116,7 @@ class UsersController < SessionsController
     user = User.find_by_token_for(:email_confirmation, params[:token])
     if user
       user.confirm_email!
-      MsrMailer.welcome_email(user).deliver_now
+      MsrMailer.welcome_email(user).deliver_later
       flash[
         :notice
       ] = 'The email has been confirmed, you can now fully use your Makerepo Account !'
@@ -144,7 +144,7 @@ class UsersController < SessionsController
     if !email_change_token_for_current_user?(user)
       nil # the alert is set
     elsif change_email_to(user, new_email)
-      MsrMailer.email_changed_email(user, @old_email).deliver_now
+      MsrMailer.email_changed_email(user, @old_email).deliver_later
       flash[:notice] = "The email has been updated to #{user.email} !"
     else
       flash[:alert] = email_update_failure_alert(user)
@@ -267,7 +267,7 @@ class UsersController < SessionsController
           params[:new_email],
           @user,
           @user.generate_email_change_token(params[:new_email])
-        ).deliver_now
+        ).deliver_later
         flash[:notice] = 'A confirmation email has been sent to the new email'
       end
     else
@@ -532,7 +532,7 @@ class UsersController < SessionsController
     render_password_settings
   else
     session[:token_version] = @user.token_version if session[:user_id] # this session stays signed in
-    MsrMailer.confirm_password_change(@user).deliver_now
+    MsrMailer.confirm_password_change(@user).deliver_later
     redirect_to settings_admin_path,
                 notice:
                   'Password changed successfully, an email will be sent to confirm.'
@@ -562,7 +562,7 @@ class UsersController < SessionsController
     redirect_to root_path
   else
     session[:token_version] = user.token_version if session[:user_id] == user.id
-    MsrMailer.confirm_password_change(user).deliver_now
+    MsrMailer.confirm_password_change(user).deliver_later
     flash[
       :notice
     ] = 'Your password has been updated, an email will be sent to confirm!'
