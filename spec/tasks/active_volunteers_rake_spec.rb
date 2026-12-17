@@ -35,4 +35,35 @@ RSpec.describe "active_volunteers:check_volunteers_tasks_performance" do
 
     expect(program_active).to be(false)
   end
+
+  it "marks a volunteer with no tasks inactive and leaves a volunteer with a completed task active" do
+    user.programs.find_by(program_type: Program::VOLUNTEER).update!(active: true)
+    other = create(:user, :volunteer_with_volunteer_program)
+    task = create(:volunteer_task, status: "completed")
+    create(:volunteer_task_join, :completed, volunteer_task: task, user: other)
+
+    Rake::Task["active_volunteers:check_volunteers_tasks_performance"].invoke
+
+    expect(program_active).to be(false)
+    expect(other.programs.find_by(program_type: Program::VOLUNTEER).active).to be(true)
+  end
+
+  # The database refuses to set a volunteer program inactive (a check constraint, undone with the test transaction):
+  # the first volunteer's change must not be kept when a later one cannot be made.
+  it "changes no volunteer when one of the changes is refused" do
+    task = create(:volunteer_task, status: "completed")
+    create(:volunteer_task_join, :completed, volunteer_task: task, user: user)
+    user.programs.find_by(program_type: Program::VOLUNTEER).update!(active: false)
+    idle = create(:user, :volunteer_with_volunteer_program)
+    idle.programs.find_by(program_type: Program::VOLUNTEER).update!(active: true)
+    ActiveRecord::Base.connection.execute(
+      "ALTER TABLE programs ADD CONSTRAINT refuse_inactive_in_spec CHECK (active IS NOT FALSE) NOT VALID"
+    )
+
+    expect { Rake::Task["active_volunteers:check_volunteers_tasks_performance"].invoke }
+      .to raise_error(ActiveRecord::StatementInvalid)
+
+    expect(program_active).to be(false)
+    expect(idle.programs.find_by(program_type: Program::VOLUNTEER).active).to be(true)
+  end
 end
