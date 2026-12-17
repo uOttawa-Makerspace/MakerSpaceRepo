@@ -24,7 +24,7 @@ module GoogleCalendar
       end
     end
 
-    # One transaction for the booking and its status; a failed write rolls both back and is reported. Two syncs of the same event cannot both insert it: the
+    # One save for the booking and its status; a failed write rolls both back and is reported. Two syncs of the same event cannot both insert it: the
     # unique index on google_booking_id makes the later one wait for the earlier commit and then fail, and it
     # runs again to update the booking the earlier one created.
     def self.upsert_ss_booking(event, sub_space)
@@ -34,7 +34,7 @@ module GoogleCalendar
     end
 
     def self.save_in_transaction(event, sub_space)
-      SubSpaceBooking.transaction { save_mirrored_booking(event, sub_space) }
+      save_mirrored_booking(event, sub_space)
     rescue ActiveRecord::RecordInvalid => e
       report(e, event)
     end
@@ -100,11 +100,8 @@ module GoogleCalendar
       booking = SubSpaceBooking.find_by(google_booking_id: event.id)
       return unless booking
 
-      # Clearing the old status pointer and deleting the booking happen together or not at all.
-      SubSpaceBooking.transaction do
-        booking.update_column(:sub_space_booking_status_id, nil)
-        booking.delete
-      end
+      # One delete statement: the database cascade removes the old status row that points at the booking.
+      booking.delete
     end
   end
 end
