@@ -55,6 +55,54 @@ RSpec.describe "Admin users paging", type: :request do
     end
   end
 
+  describe "out-of-range pages" do
+    before { sign_in(admin) }
+
+    it "shows the first page of the list for page 0" do
+      get admin_users_path(page: "0")
+      expect(response).to have_http_status(:ok)
+      expect(listed).to eq(20)
+      expect(doc.text.squish).to include("Displaying 1 - 20 of 26 users")
+    end
+
+    it "shows the first page of the search for page 0" do
+      get search_admin_users_path(q: "pagetest", page: "0")
+      expect(response).to have_http_status(:ok)
+      expect(listed).to eq(20)
+      expect(doc.text.squish).to include("Displaying 1 - 20 of 25 users")
+    end
+
+    it "shows no users but the page links on the list past the last page" do
+      get admin_users_path(page: "999")
+      expect(response).to have_http_status(:ok)
+      expect(listed).to eq(0)
+      expect(doc.css("ul.pagination a.page-link")).not_to be_empty
+    end
+
+    it "shows no users and no page links on the search past the last page" do
+      get search_admin_users_path(q: "pagetest", page: "999")
+      expect(response).to have_http_status(:ok)
+      expect(listed).to eq(0)
+      expect(doc.css("ul.pagination")).to be_empty
+    end
+  end
+
+  describe "the range line" do
+    before { sign_in(admin) }
+
+    it "names the users shown on the list, in English and in French" do
+      get admin_users_path(page: "2")
+      expect(doc.text.squish).to include("Displaying 21 - 26 of 26 users")
+      get admin_users_path(page: "2", locale: "fr")
+      expect(doc.text.squish).to include("Affichage de 21 à 26 sur 26 utilisateurs")
+    end
+
+    it "names the users shown on the search" do
+      get search_admin_users_path(q: "pagetest", page: "2")
+      expect(doc.text.squish).to include("Displaying 21 - 25 of 25 users")
+    end
+  end
+
   describe "page links" do
     before { sign_in(admin) }
 

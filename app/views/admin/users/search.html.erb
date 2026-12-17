@@ -68,7 +68,7 @@
       <% end %>
     </table>
 
-  <%= render PaginationComponent.new(pagy: @pagy) %>
+    <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.users')) %>
   <% elsif @query.present? %>
     <%= t('admin_area.users.search.no_results') %>
   <% end %>

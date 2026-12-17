@@ -97,6 +97,6 @@
       </table>
     <% end %>
 
-    <%= render PaginationComponent.new(pagy: @pagy) %>
+    <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.users')) %>
   </div>
 </section>
