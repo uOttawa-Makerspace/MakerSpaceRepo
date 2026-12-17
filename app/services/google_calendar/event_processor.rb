@@ -24,16 +24,16 @@ module GoogleCalendar
       end
     end
 
-    # One save for the booking and its status; a failed write rolls both back and is reported. Two syncs of the same event cannot both insert it: the
+    # One save of the booking (its status is kept in the booking's own columns); a failed save is reported. Two syncs of the same event cannot both insert it: the
     # unique index on google_booking_id makes the later one wait for the earlier commit and then fail, and it
     # runs again to update the booking the earlier one created.
     def self.upsert_ss_booking(event, sub_space)
-      save_in_transaction(event, sub_space)
+      save_or_report(event, sub_space)
     rescue ActiveRecord::RecordNotUnique
-      save_in_transaction(event, sub_space)
+      save_or_report(event, sub_space)
     end
 
-    def self.save_in_transaction(event, sub_space)
+    def self.save_or_report(event, sub_space)
       save_mirrored_booking(event, sub_space)
     rescue ActiveRecord::RecordInvalid => e
       report(e, event)
