@@ -68,3 +68,27 @@ describe.each(["user-search", "kit-user"])("%s server search", (name) => {
     expect(toasts.map((t) => t.type)).toEqual(["error"]);
   });
 });
+
+describe("a slow answer to an older text", () => {
+  it.each(["user-search", "kit-user"])(
+    "does not replace the answer to the text now typed in the %s search",
+    async (name) => {
+      const { pending } = manualFetch();
+      const { load } = tomSelectPreset(name, document.createElement("select"));
+      const callback = vi.fn();
+      const ts = { clearOptions: vi.fn(), loadedSearches: {} };
+      load.call(ts, "ab", callback);
+      load.call(ts, "abc", callback);
+      pending.abc();
+      await settle();
+      pending.ab();
+      await settle();
+      const offered = callback.mock.calls
+        .map(([users]) => users)
+        .filter(Boolean)
+        .flat()
+        .map((user) => user.name);
+      expect(offered).toEqual(["abc"]);
+    },
+  );
+});
