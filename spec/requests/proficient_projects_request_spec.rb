@@ -879,6 +879,26 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       end
     end
 
+    it "does not attach files posted with the approval" do
+      content_sign_in_as(:admin)
+      post approve_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "fine", files: [content_pdf_upload] } }
+      oi.reload
+      expect(oi.status).to eq("Awarded")
+      expect(oi.admin_comments).to eq("fine")
+      expect(oi.files).not_to be_attached
+    end
+
+    it "keeps the submission files already stored when files are posted with the approval" do
+      oi.files.attach(content_pdf_upload)
+      content_sign_in_as(:admin)
+      expect do
+        post approve_project_proficient_projects_path,
+             params: { oi_id: oi.id, order_item: { admin_comments: "fine", files: [content_pdf_upload] } }
+      end.not_to(change { oi.reload.files.blobs.map(&:id) })
+      expect(oi.status).to eq("Awarded")
+    end
+
     it "an unknown order item flashes an error and redirects to the staff queue (admin)" do
       content_sign_in_as(:admin)
       post approve_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" } }
@@ -976,6 +996,17 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
   describe "POST revoke_project", mutant_expression: "ProficientProjectsController#revoke_project" do
     let!(:oi) { order_item_for(buyer, status: "Waiting for approval") }
 
+    it "keeps the submission files already stored when files are posted with the revocation" do
+      oi.files.attach(content_pdf_upload)
+      content_sign_in_as(:admin)
+      expect do
+        post revoke_project_proficient_projects_path,
+             params: { oi_id: oi.id, order_item: { admin_comments: "no", files: [content_pdf_upload] } }
+      end.not_to(change { oi.reload.files.blobs.map(&:id) })
+      expect(oi.status).to eq("Revoked")
+      expect(oi.admin_comments).to eq("no")
+    end
+
     it "refuses a regular user and the item's own buyer, changing and emailing nothing" do
       [create(:user, :regular_user), buyer].each do |user|
         content_login!(user)
@@ -1035,14 +1066,12 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
     it "says why a revoke could not be saved: nothing is written and no mail is sent" do
       content_sign_in_as(:admin)
       ActionMailer::Base.deliveries.clear
-      file = Rack::Test::UploadedFile.new(StringIO.new("PK"), "application/zip", original_filename: "work.zip")
+      oi.update_column(:quantity, 0)
       post revoke_project_proficient_projects_path,
-           params: { oi_id: oi.id, order_item: { admin_comments: "x", files: [file] } }
-      expect(flash[:alert])
-        .to start_with("The submission could not be revoked: Files file should be one of application/pdf")
+           params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
+      expect(flash[:alert]).to start_with("The submission could not be revoked: Quantity")
       expect(oi.reload.status).to eq("Waiting for approval")
       expect(oi.admin_comments).to be_blank
-      expect(oi.files).not_to be_attached
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 

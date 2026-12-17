@@ -145,7 +145,7 @@ class ProficientProjectsController < DevelopmentProgramsController
     elsif !order_items.in_progress.exists?
       flash[:alert] = I18n.t("errors.shop.projects.not_in_progress")
     elsif (submission = order_items.in_progress.first).update(
-          order_item_params.merge(status: "Waiting for approval")
+          submission_params.merge(status: "Waiting for approval")
         )
       MsrMailer.send_admin_pp_evaluation(@proficient_project).deliver_now
       MsrMailer.send_user_pp_evaluation(
@@ -235,12 +235,14 @@ class ProficientProjectsController < DevelopmentProgramsController
     )
   end
 
-  def order_item_params
-    params.require(:order_item).permit(
-      :user_comments,
-      :admin_comments,
-      files: []
-    )
+  # What the submit form posts: the comments and the files.
+  def submission_params
+    params.require(:order_item).permit(:user_comments, :admin_comments, files: [])
+  end
+
+  # What the approve and revoke forms post: comments only. The submitted files stay as the member sent them.
+  def review_params
+    params.require(:order_item).permit(:user_comments, :admin_comments)
   end
 
   # Awards the badge for a submission waiting for approval, then mails the result. A submission in
@@ -261,7 +263,7 @@ class ProficientProjectsController < DevelopmentProgramsController
 
   # :awarded, :not_waiting, or the RecordInvalid / RecordNotSaved that rolled the award back.
   def award_result(order_item)
-    return :awarded if order_item.award!(@user, order_item_params)
+    return :awarded if order_item.award!(@user, review_params)
 
     order_item.errors.added?(:order, :cancelled) ? :cancelled : :not_waiting
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
@@ -286,7 +288,7 @@ class ProficientProjectsController < DevelopmentProgramsController
 
   # :revoked, :not_waiting, :cancelled, or the RecordInvalid / RecordNotSaved that rolled the revoke back.
   def revoke_result(order_item)
-    return :revoked if order_item.reject!(order_item_params)
+    return :revoked if order_item.reject!(review_params)
 
     order_item.errors.added?(:order, :cancelled) ? :cancelled : :not_waiting
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
