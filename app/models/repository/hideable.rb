@@ -83,7 +83,7 @@ module Repository::Hideable
   end
 
   def creation_reputation
-    make_id.present? ? 15 : 25
+    make_id.present? ? Repository::Makeable::MAKE_REPUTATION : 25
   end
 
   def restore_refusal

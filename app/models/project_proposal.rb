@@ -175,6 +175,18 @@ class ProjectProposal < ApplicationRecord
     "#{season.capitalize} #{year}" if season && year
   end
 
+  # Saves this new proposal as a revision of +original+. It shares the original's photo and file blobs (nothing is
+  # copied, uploaded or moved, so the original keeps every file) and gets a copy of each of its categories. All of it
+  # is stored or none of it: a refused step raises ActiveRecord::RecordInvalid and the whole save rolls back.
+  def save_as_revision_of!(original)
+    transaction do
+      save!
+      attach_blobs_from!(original.photos, photos)
+      attach_blobs_from!(original.project_files, project_files)
+      original.categories.each { |category| Category.create!(name: category.name, project_proposal_id: id) }
+    end
+  end
+
   def clear_semester
     update(season: nil, year: nil)
   end
@@ -202,6 +214,12 @@ class ProjectProposal < ApplicationRecord
   end
 
   private
+
+  def attach_blobs_from!(old_attachments, attachments)
+    return unless old_attachments.attached?
+
+    attachments.attach(old_attachments.map(&:blob)) || raise(ActiveRecord::RecordInvalid, self)
+  end
 
   # A semester is a season and a year together. Proposals saved before this rule may hold only one of
   # them; they are checked when either value is changed, so their other edits are not blocked.

@@ -1595,6 +1595,42 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
+    context "when copying the categories is refused after the proposal, photos and files are stored" do
+      before do
+        avatar = File.open(Rails.root.join("spec/support/assets/avatar.png"))
+        approved.photos.attach(io: avatar, filename: "a.png", content_type: "image/png")
+        approved.project_files.attach(io: StringIO.new("kept bytes"), filename: "f.txt", content_type: "text/plain")
+        Category.create!(name: "cat", project_proposal_id: approved.id)
+        content_login!(owner)
+        # A category has no validation and a foreign key a form cannot break, so the refusal is stubbed at the
+        # model's boundary.
+        allow(Category).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(Category.new))
+      end
+
+      it "stores no revision, attachment or category, and tells the user" do
+        expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: approved.id } }
+          .not_to(change { [ProjectProposal.count, ActiveStorage::Attachment.count, Category.count] })
+        expect(response).to redirect_to(project_proposal_path(approved))
+        expect(flash[:alert]).to eq("The revision was not created.")
+        expect(ProjectProposal.where(linked_project_proposal_id: approved.id)).to be_empty
+      end
+
+      it "leaves the original's photos, files, categories and stored bytes as they were" do
+        post create_revision_project_proposals_path, params: { old_project_proposal_id: approved.id }
+        approved.reload
+        expect(approved.photos.count).to eq(1)
+        expect(approved.project_files.first.download).to eq("kept bytes")
+        expect(approved.categories.pluck(:name)).to eq(["cat"])
+        expect(approved.photos.first.blob.service.exist?(approved.photos.first.blob.key)).to be(true)
+      end
+
+      it "gives a JSON caller the same refusal as a redirect" do
+        post create_revision_project_proposals_path(format: :json), params: { old_project_proposal_id: approved.id }
+        expect(response).to redirect_to(project_proposal_path(approved))
+        expect(ProjectProposal.where(linked_project_proposal_id: approved.id)).to be_empty
+      end
+    end
+
     it "does not carry over season/year/approval (a revision starts unreviewed)" do
       approved.update_columns(season: ProjectProposal.seasons[:fall], year: 2024)
       content_login!(owner)
