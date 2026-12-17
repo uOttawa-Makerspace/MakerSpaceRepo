@@ -138,6 +138,7 @@ en:
         capacity_not_updated: "The space capacity was not updated."
         keycode_not_updated: "The space keycode was not updated."
         manager_not_added: "The space manager was not added."
+        sub_space_not_created: "The sub space was not created."
         sub_space_not_renamed: "The sub space was not renamed."
         booking_limit_missing: "Choose a sub space and enter the number of hours for the limit you want to change."
         approval_limit_missing: "Choose a sub space and enter the number of hours for the automatic approval limit."
