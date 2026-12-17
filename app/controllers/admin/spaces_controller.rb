@@ -21,15 +21,10 @@ class Admin::SpacesController < AdminAreaController
 
   def create_sub_space
     if params[:name].present?
-      sub_space =
-        SubSpace.create(
-          name: params[:name],
-          space: Space.find(params[:space_id])
-        )
-      sub_space.approval_required =
-        params[:approval_required] == "1"
-      sub_space.save
-      flash[:notice] = t("admin_area.spaces.flash.sub_space_created")
+      sub_space = SubSpace.new(name: params[:name], space: Space.find(params[:space_id]),
+                               approval_required: params[:approval_required] == "1")
+      write_flash(sub_space, "errors.admin.spaces.sub_space_not_created",
+                  t("admin_area.spaces.flash.sub_space_created")) { sub_space.save }
     else
       flash[:alert] = t("admin_area.spaces.flash.sub_space_name_missing")
     end

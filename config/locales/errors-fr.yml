@@ -138,6 +138,7 @@ fr:
         capacity_not_updated: "La capacité de l'espace n'a pas été modifiée."
         keycode_not_updated: "Le code d'accès de l'espace n'a pas été modifié."
         manager_not_added: "Le responsable de l'espace n'a pas été ajouté."
+        sub_space_not_created: "Le sous-espace n'a pas été créé."
         sub_space_not_renamed: "Le sous-espace n'a pas été renommé."
         booking_limit_missing: "Choisissez un sous-espace et entrez le nombre d'heures de la limite à modifier."
         approval_limit_missing: "Choisissez un sous-espace et entrez le nombre d'heures de la limite d'approbation automatique."

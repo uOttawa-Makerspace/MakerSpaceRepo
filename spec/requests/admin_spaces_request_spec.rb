@@ -192,6 +192,16 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(SubSpace.find_by!(name: "Room C").approval_required).to be(false)
       end
 
+      it "says why and creates nothing when the sub space cannot be saved" do
+        # Blank names are refused earlier, so the model's refusal is forced with an invalid record.
+        allow(SubSpace).to receive(:new).and_return(SubSpace.new(space: space, name: nil))
+        count = SubSpace.count
+        put admin_space_create_sub_space_path(space_id: space.id), params: { name: "Room D", approval_required: "1" }
+        expect(SubSpace.count).to eq(count)
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq("The sub space was not created. Name A name is required for the space")
+      end
+
       it "alerts when the name is blank and 404s for an unknown space" do
         expect {
           put admin_space_create_sub_space_path(space_id: space.id), params: { name: "" }
