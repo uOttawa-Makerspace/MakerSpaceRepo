@@ -726,7 +726,7 @@ class User < ApplicationRecord
   # to each, in ONE transaction: a space that does not exist (SpacesNotAssignedError) leaves everyone as they were.
   # Names that match no user are skipped. Their existing spaces are kept.
   def self.promote_and_add_spaces!(usernames, space_ids, actor: nil)
-    users = where(username: Array(usernames)).to_a
+    users = where(username: Array(usernames)).order(:id).to_a
     space_ids = Array(space_ids).map(&:to_i)
     transaction do
       promote_to_staff!(users.map(&:id), actor: actor)

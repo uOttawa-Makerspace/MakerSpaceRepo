@@ -19,13 +19,13 @@ RSpec.describe "StaffSpaces",
 
   describe "auth" do
     it "sends a guest to login with back_to" do
-      expect { post bulk_add_users_staff_spaces_path, params: params }.not_to change { state }
+      expect { post bulk_add_users_staff_spaces_path, params: params }.not_to(change { state })
       expect(response).to redirect_to(login_path)
     end
 
     it "sends a regular user to root with an alert" do
       sign_in_as(:regular)
-      expect { post bulk_add_users_staff_spaces_path, params: params }.not_to change { state }
+      expect { post bulk_add_users_staff_spaces_path, params: params }.not_to(change { state })
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq("You don't have access to that page.")
     end
@@ -80,10 +80,12 @@ RSpec.describe "StaffSpaces",
         expect(StaffSpace.where(user: other).pluck(:space_id)).to match_array([space_a.id, space_b.id])
       end
 
-      it "changes nobody when a chosen space does not exist" do
+      it "changes nobody when a chosen space does not exist, and names the first user by id" do
         other = create(:user, :regular_user)
-        bad_params = params.merge(user_ids: [target.username, other.username], space_ids: [space_a.id, 0])
-        expect { post bulk_add_users_staff_spaces_path, params: bad_params }.not_to change { state + [other.reload.role] }
+        target.update!(name: "Pat Target") # rewrites the row, so it no longer comes first in an unordered read
+        bad_params = params.merge(user_ids: [other.username, target.username], space_ids: [space_a.id, 0])
+        expect { post bulk_add_users_staff_spaces_path, params: bad_params }
+          .not_to(change { state + [other.reload.role] })
         expect(response).to redirect_to(root_path)
         expect(flash[:alert]).to eq(I18n.t("admin_area.users.flash.spaces_not_changed", name: target.name))
         expect(flash[:notice]).to be_nil
@@ -108,7 +110,7 @@ RSpec.describe "StaffSpaces",
   # only admins may promote users to staff / attach them to spaces
   it "refuses a plain staff user (no promotion, no StaffSpace)" do
     sign_in_as(:staff)
-    expect { post bulk_add_users_staff_spaces_path, params: params }.not_to change { state }
+    expect { post bulk_add_users_staff_spaces_path, params: params }.not_to(change { state })
     expect(response).to redirect_to(root_path)
     expect(flash[:alert]).to eq("You don't have access to that page.")
   end
