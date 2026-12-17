@@ -80,11 +80,6 @@ multiple_writes:
       reason: "only called inside the transaction of copy_published_events",
     }
   - {
-      file: app/controllers/faqs_controller.rb,
-      method: "FaqsController#reorder",
-      reason: "known gap (low): one update per FAQ, a failure midway leaves part of the new order",
-    }
-  - {
       file: app/controllers/job_orders_controller.rb,
       method: "JobOrdersController#apply_option_prices!",
       reason: "runs inside the order transition's row lock",
