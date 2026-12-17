@@ -37,7 +37,7 @@ RSpec.describe "Picker settings", type: :system, skip_bullet: true do
   end
 
   def team_captain
-    defaults("labelField" => "username", "load" => "function", "maxOptions" => 5, "searchField" => ["username"],
+    defaults("labelField" => "username", "load" => "function", "maxOptions" => 10, "searchField" => ["username"],
              "searchOnKeyUp" => true, "searchPlaceholder" => "Add Team Captain...", "valueField" => "id")
   end
 
@@ -74,11 +74,11 @@ RSpec.describe "Picker settings", type: :system, skip_bullet: true do
     expect_pickers(admin_add_new_staff_index_path, "new_staff_select" => defaults(
       "closeAfterSelect" => false, "hideSelected" => true, "labelField" => "name", "load" => "function",
       "maxItems" => nil, "placeholder" => "Choose User...", "plugins" => ["remove_button"],
-      "searchField" => "name", "valueField" => "id"
+      "searchField" => %w[name username], "valueField" => "id"
     ))
     expect_pickers(new_project_kit_path, "kit_user_select" => defaults(
-      "labelField" => "name", "load" => "function", "maxOptions" => 5, "placeholder" => "Choose User...",
-      "searchField" => ["name"], "searchOnKeyUp" => true, "valueField" => "id"
+      "labelField" => "name", "load" => "function", "maxOptions" => 10, "placeholder" => "Choose User...",
+      "searchField" => %w[name username], "searchOnKeyUp" => true, "valueField" => "id"
     ))
     expect_pickers(new_staff_training_session_path(space_id: space.id),
                    "user_id" => defaults("placeholder" => "Select a user", "plugins" => ["remove_button"]))
@@ -136,8 +136,8 @@ RSpec.describe "Picker settings", type: :system, skip_bullet: true do
                                          "space-select" => name_search("placeholder" => "Choose Space..."))
       expect_pickers(edit_admin_key_path(key), "space-select" => name_search)
       expect_pickers(new_event_volunteers_path, "user_select" => defaults(
-        "labelField" => "name", "load" => "function", "maxOptions" => 5, "placeholder" => "Type to search volunteer...",
-        "searchField" => ["name"], "searchOnKeyUp" => true, "searchPlaceholder" => "Choose User...", "valueField" => "id"
+        "labelField" => "name", "load" => "function", "maxOptions" => 10, "placeholder" => "Type to search volunteer...",
+        "searchField" => %w[name username], "searchOnKeyUp" => true, "searchPlaceholder" => "Choose User...", "valueField" => "id"
       ))
       several = { "hideSelected" => true, "maxItems" => nil, "plugins" => ["remove_button"], "sortField" => [{ "field" => "text" }] }
       expect_pickers(new_volunteer_task_path,
@@ -172,7 +172,7 @@ RSpec.describe "Picker settings", type: :system, skip_bullet: true do
       expect_pickers(new_repository_path(user_username: owner.username),
                      "owner_select" => defaults(
                        "hideSelected" => true, "labelField" => "username", "load" => "function", "maxItems" => nil,
-                       "maxOptions" => 5, "openOnFocus" => false, "placeholder" => "Search by Username...",
+                       "maxOptions" => 10, "openOnFocus" => false, "placeholder" => "Search by Username...",
                        "searchField" => ["username"], "searchOnKeyUp" => true, "searchPlaceholder" => "Add Owner...",
                        "valueField" => "id"
                      ),
