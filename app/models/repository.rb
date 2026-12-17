@@ -3,6 +3,7 @@
 class Repository < ApplicationRecord
   include BCrypt
   include Categorizable
+  include Reputable
   include Hideable
   include Makeable
   require 'bcrypt'

@@ -33,14 +33,6 @@ module Repository::Hideable
     end
   end
 
-  # Moves the reputation of every member by amount (negative to take it back), as atomic increments. Callers
-  # run it inside the transaction of the write the reputation belongs to, so the two stand or fall together.
-  # Always true, so it can end a chain of writes.
-  def move_members_reputation(amount)
-    users.each { |member| member.increment!(:reputation, amount) }
-    true
-  end
-
   # Hides the repository on behalf of user (the member or admin deleting it): its photos, files,
   # comments, likes and makes stay as they were (and so do the stored files, which are no longer
   # served), and the members lose the reputation creating it gave them. The reason recorded is

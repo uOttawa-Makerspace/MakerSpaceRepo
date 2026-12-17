@@ -12,12 +12,12 @@ class Repository
     # original's make count and the maker's reputation. All of it is stored or none of it: a refused step raises
     # (ActiveRecord::RecordInvalid for a record, a database error for a counter) and the whole save rolls back.
     # Nothing of the original changes except its make count.
-    def save_as_make_of!(original, maker)
+    def save_as_make_of!(original)
       transaction do
         save!
         copy_categories_and_equipment_from!(original)
         original.increment!(:make)
-        maker.increment!(:reputation, MAKE_REPUTATION)
+        move_members_reputation(MAKE_REPUTATION)
       end
     end
 

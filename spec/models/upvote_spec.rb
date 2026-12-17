@@ -113,6 +113,44 @@ RSpec.describe Upvote, type: :model do
     end
   end
 
+  describe "the author's reputation" do
+    let(:user) { create(:user, :regular_user) }
+    let(:comment) { create(:comment) }
+    let(:author) { comment.user }
+
+    it "moves with the vote: 2 for a cast, 4 for a switch, taken back with a retract" do
+      Upvote.cast(user, comment, false)
+      expect(author.reload.reputation).to eq(2)
+      Upvote.switch(user, comment, true)
+      expect(author.reload.reputation).to eq(-2)
+      Upvote.retract(user, comment, true)
+      expect(author.reload.reputation).to eq(0)
+    end
+
+    it "is left alone, and so is the vote, when the author's reputation cannot be written" do
+      # Stubbed on the author instance this spec holds: no real input makes the increment fail.
+      comment.association(:user).target = author
+      allow(author).to receive(:increment!).and_raise(ActiveRecord::StatementInvalid)
+      expect { Upvote.cast(user, comment, false) }.to raise_error(ActiveRecord::StatementInvalid)
+      expect([Upvote.count, comment.reload.upvote]).to eq([0, 0])
+    end
+
+    it "rolls back a switch and a retract when the author's reputation cannot be written" do
+      Upvote.cast(user, comment, false)
+      comment.association(:user).target = author
+      allow(author).to receive(:increment!).and_raise(ActiveRecord::StatementInvalid)
+      expect { Upvote.switch(user, comment, true) }.to raise_error(ActiveRecord::StatementInvalid)
+      expect { Upvote.retract(user, comment, false) }.to raise_error(ActiveRecord::StatementInvalid)
+      expect([Upvote.find_by(user: user).downvote, comment.reload.upvote]).to eq([false, 1])
+    end
+
+    it "counts the vote when the comment has no author any more" do
+      allow(comment).to receive(:user).and_return(nil)
+      expect(Upvote.cast(user, comment, false)).to be(true)
+      expect(comment.reload.upvote).to eq(1)
+    end
+  end
+
   describe "counting with the vote" do
     it "does not keep the vote when the counter cannot be written" do
       user = create(:user, :regular_user)
