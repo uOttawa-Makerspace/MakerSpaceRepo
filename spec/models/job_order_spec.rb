@@ -257,7 +257,47 @@ RSpec.describe JobOrder, type: :model do
     end
   end
 
-  describe "#prefix_file_names" do
+  describe "#save_with_prefixed_file_names",
+           mutant_expression: ["JobOrder#save_with_prefixed_file_names", "JobOrder#prefix_file_names",
+                               "PrefixedFileNames#prefix_blob_names"] do
+    let(:user) { create(:user, :regular_user) }
+
+    def new_order_with_file
+      build(:job_order, user: user).tap { |order| order.user_files.attach(FilesTestHelper.stl) }
+    end
+
+    it "saves a new order and stores its files under the order id, answering true" do
+      order = new_order_with_file
+
+      expect(order.save_with_prefixed_file_names).to be(true)
+
+      expect(order).to be_persisted
+      expect(order.reload.user_files.map { |file| file.filename.to_s }).to eq(["#{order.id}_test.stl"])
+    end
+
+    it "answers false with the errors on the order and stores nothing when the order is invalid" do
+      order = new_order_with_file
+      order.user_files.attach(FilesTestHelper.mp4)
+
+      expect(order.save_with_prefixed_file_names).to be(false)
+
+      expect([JobOrder.count, ActiveStorage::Attachment.count]).to eq([0, 0])
+      expect(order.errors).to be_present
+    end
+
+    # A rename cannot be made to fail with real data once the order is saved, so the failure is raised at the
+    # rename: the order and its files must not be kept.
+    it "keeps no order and no file when a file cannot be renamed" do
+      order = new_order_with_file
+      allow(order).to receive(:prefix_file_names).and_raise(ActiveRecord::RecordNotSaved, "rename refused")
+
+      expect { order.save_with_prefixed_file_names }.to raise_error(ActiveRecord::RecordNotSaved)
+
+      expect([JobOrder.count, ActiveStorage::Attachment.count]).to eq([0, 0])
+    end
+  end
+
+  describe "#prefix_file_names", mutant_expression: "PrefixedFileNames#prefix_blob_names" do
     it "prefixes stored user file blobs with the order id, twice-save safe" do
       order = create(:job_order, user: create(:user, :regular_user))
       order.update!(user_files: [FilesTestHelper.stl])
@@ -277,6 +317,34 @@ RSpec.describe JobOrder, type: :model do
       order.user_files.first.blob.update!(filename: "#{order.id}abc.stl")
       order.prefix_file_names
       expect(order.reload.user_files.first.filename.to_s).to eq("#{order.id}_#{order.id}abc.stl")
+    end
+
+    it "renames the files that still need it after one that already carries the prefix" do
+      order = create(:job_order, user: create(:user, :regular_user))
+      order.update!(user_files: [FilesTestHelper.stl, FilesTestHelper.stl])
+      order.user_files.first.blob.update!(filename: "#{order.id}_first.stl")
+      order.user_files.second.blob.update!(filename: "second.stl")
+
+      order.prefix_file_names
+
+      expect(order.reload.user_files.map { |file| file.filename.to_s }.sort)
+        .to eq(["#{order.id}_first.stl", "#{order.id}_second.stl"])
+    end
+
+    # Names already prefixed, so only the reads are counted: they must not grow with the number of files.
+    it "reads the files of an order in as many queries for three files as for one" do
+      counts = [1, 3].map do |files|
+        order = create(:job_order, user: create(:user, :regular_user))
+        order.update!(user_files: Array.new(files) { FilesTestHelper.stl })
+        order.prefix_file_names
+        count = 0
+        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+        fresh = JobOrder.find(order.id)
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { fresh.prefix_file_names }
+        count
+      end
+
+      expect(counts.last).to eq(counts.first)
     end
 
     it "prefixes staff files the same way" do
