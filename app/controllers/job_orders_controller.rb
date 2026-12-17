@@ -449,8 +449,9 @@ class JobOrdersController < SessionsController
   end
 
   # The quote form's writes, run by JobOrder#transition! under the order's row lock (the order was reloaded by
-  # lock!, so its tasks are read fresh, in id order, with their quote rows and options). Validation failures raise,
-  # which rolls the transition back.
+  # lock!, so its tasks are read fresh, in id order, with their quote rows and options), ending with the stored
+  # names of the staff files it attached. Validation failures and a failed rename raise, which rolls the transition
+  # back.
   def apply_quote_params!
     @job_order.job_tasks.includes(:job_task_quote, :job_task_options).find_each do |task|
       apply_task_quote_params!(task)
@@ -458,6 +459,7 @@ class JobOrdersController < SessionsController
     replace_quote_line_items! if params[:job_quote_line_items].present?
     apply_staff_comments
     @job_order.save!
+    @job_order.prefix_file_names
   end
 
   # One task's quote row (price, service quantity and price), then its option prices, then its staff files. The
@@ -561,7 +563,6 @@ class JobOrdersController < SessionsController
     # After the commit: the chat message's notification must not be enqueued by a quote that is rolled back, and
     # the quote mail is queued, so a mail failure can neither undo nor hide a quote whose old Shopify draft is
     # already deleted. The mail job retries transient errors.
-    @job_order.prefix_file_names
     post_user_comment
     JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_later
     notice_status_updated

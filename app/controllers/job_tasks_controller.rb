@@ -56,8 +56,6 @@ class JobTasksController < SessionsController
   def update
     return unless apply_change { apply_task_update! }
 
-    @job_task.prefix_file_names
-
     # The wizard's comments are posted to the order chat once the change has committed. They change neither the bill
     # nor the work, so they never send a quoted order back to staff.
     @job_order.post_chat_message(params[:comments], current_user) if params[:comments].present?
@@ -145,8 +143,8 @@ class JobTasksController < SessionsController
     @job_order.job_tasks.create!(title: "Task ##{next_task_number}")
   end
 
-  # The wizard step's writes. Raises ActiveRecord::RecordInvalid (rolling the whole step back) when the task, an
-  # option or a custom service does not validate.
+  # The wizard step's writes, with the stored names of the files it attached. Raises ActiveRecord::RecordInvalid
+  # (rolling the whole step back) when the task, an option or a custom service does not validate.
   def apply_task_update!
     use_custom_service! if params[:job_task] && params[:job_task][:job_service_id] == "custom"
 
@@ -156,6 +154,7 @@ class JobTasksController < SessionsController
     remove_unsubmitted_options!(submitted_options.keys) if params[:step].to_i == 3
 
     @job_task.update!(job_task_params.except(:job_task_options_attributes)) if job_task_params.present?
+    @job_task.prefix_file_names
     @job_task = create_next_task! if params[:add_another] == "true"
   end
 

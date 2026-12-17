@@ -274,6 +274,22 @@ RSpec.describe "Job order quote params", type: :request, mutant_expression: "Job
       expect(task.reload.staff_files).not_to be_attached
     end
 
+    # The database refuses a stored file name that starts with an order id (a check constraint, undone with the test
+    # transaction), so renaming the staff files fails after they are attached: the quote must not be kept.
+    it "stores no quote, status or staff file when a staff file cannot be renamed" do
+      ActiveRecord::Base.connection.execute(
+        "ALTER TABLE active_storage_blobs ADD CONSTRAINT refuse_prefixed_names_in_spec " \
+        "CHECK (filename !~ '^[0-9]+_') NOT VALID"
+      )
+
+      quote("job_task_quote_price_#{task.id}" => "10", "task_#{task.id}_staff_files" => [FilesTestHelper.stl])
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(stored_quote).to be_nil
+      expect(task.reload.staff_files).not_to be_attached
+      expect(status_names).to eq(["Waiting for Staff Approval"])
+    end
+
     it "attaches nothing when a refused quote sent staff files" do
       quote("job_task_quote_price_#{task.id}" => "-1", "task_#{task.id}_staff_files" => [FilesTestHelper.stl])
       expect_refused_invalid
