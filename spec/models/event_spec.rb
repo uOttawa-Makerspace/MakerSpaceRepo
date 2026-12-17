@@ -243,14 +243,16 @@ RSpec.describe Event, type: :model do
 
     describe ".remove_from_google_later" do
       it "queues the removal with the Google id and the calendar id" do
-        described_class.remove_from_google_later("abc123", "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com", 7)
+        described_class.remove_from_google_later(
+          Event::GoogleCopy.new("abc123", "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com", 7)
+        )
         expect(GoogleCalendar::EventDeleteJob).to have_been_enqueued
           .with("abc123", "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com", 7)
       end
 
       it "queues nothing without a Google id" do
-        described_class.remove_from_google_later(nil, "cal", 7)
-        described_class.remove_from_google_later("", "cal", 7)
+        described_class.remove_from_google_later(Event::GoogleCopy.new(nil, "cal", 7))
+        described_class.remove_from_google_later(Event::GoogleCopy.new("", "cal", 7))
         expect(GoogleCalendar::EventDeleteJob).not_to have_been_enqueued
       end
 
@@ -401,6 +403,48 @@ RSpec.describe Event, ".types_in", type: :model do
     create(:event, event_type: "other")
 
     expect(described_class.types_in(space.id)).to eq(%w[meeting shift])
+  end
+end
+
+RSpec.describe Event, "staff writes", type: :model do
+  let(:space) { create(:space) }
+  let(:creator) { create(:user, :staff) }
+  let(:staff) { create(:user, :staff) }
+  let(:attributes) do
+    { title: "Shift", event_type: "meeting", space_id: space.id, created_by_id: creator.id,
+      start_time: Time.utc(2027, 4, 1, 10), end_time: Time.utc(2027, 4, 1, 11) }
+  end
+
+  it "creates the event with its staff" do
+    event = described_class.create_with_staff!(attributes, [staff.id])
+    expect(event).to be_persisted
+    expect(event.users).to eq([staff])
+  end
+
+  it "keeps neither the event nor the staff when one staff member is refused" do
+    expect { described_class.create_with_staff!(attributes, [staff.id, 0]) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(described_class.count).to eq(0)
+    expect(EventAssignment.count).to eq(0)
+  end
+
+  it "replaces the staff on update, and keeps the old staff when the new ones are refused" do
+    event = described_class.create_with_staff!(attributes, [staff.id])
+    other = create(:user, :staff)
+    event.update_with_staff!({ title: "Renamed" }, [other.id])
+    expect(event.reload.users).to eq([other])
+    expect { event.update_with_staff!({ title: "Again" }, [0]) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(event.reload).to have_attributes(title: "Renamed")
+    expect(event.users).to eq([other])
+  end
+
+  it "destroys the drafts in the range together and hands back their Google copies" do
+    first = create(:event, :draft, space: space, google_event_id: "g1",
+                                   start_time: Time.utc(2027, 4, 1, 10), end_time: Time.utc(2027, 4, 1, 11))
+    create(:event, space: space, start_time: Time.utc(2027, 4, 1, 12), end_time: Time.utc(2027, 4, 1, 13))
+    range = Time.utc(2027, 4, 1)..Time.utc(2027, 4, 2)
+    copies = described_class.destroy_drafts!(space.id, range)
+    expect(copies).to eq([Event::GoogleCopy.new("g1", first.google_calendar, first.id)])
+    expect(described_class.count).to eq(1)
   end
 end
 
