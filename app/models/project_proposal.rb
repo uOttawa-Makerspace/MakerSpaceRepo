@@ -75,7 +75,6 @@ class ProjectProposal < ApplicationRecord
           normalized = query&.strip&.downcase
           return all if normalized.blank?
 
-          q = ActiveRecord::Base.connection.quote("%#{normalized}%")
           n = ActiveRecord::Base.connection.quote(normalized)
 
           similar = where(<<~SQL, normalized: normalized)
@@ -87,10 +86,10 @@ class ProjectProposal < ApplicationRecord
 
           matching_text(normalized, :title, :client, :description, :username)
             .or(similar)
-            .order(Arel.sql("LOWER(title)       ILIKE #{q} DESC"))
-            .order(Arel.sql("LOWER(client)      ILIKE #{q} DESC"))
-            .order(Arel.sql("LOWER(username)    ILIKE #{q} DESC"))
-            .order(Arel.sql("LOWER(description) ILIKE #{q} DESC"))
+            .order(Arel.sql("#{text_contains_sql(:title, normalized)} DESC"))
+            .order(Arel.sql("#{text_contains_sql(:client, normalized)} DESC"))
+            .order(Arel.sql("#{text_contains_sql(:username, normalized)} DESC"))
+            .order(Arel.sql("#{text_contains_sql(:description, normalized)} DESC"))
             .order(Arel.sql("similarity(LOWER(title),       #{n}) DESC"))
             .order(Arel.sql("similarity(LOWER(client),      #{n}) DESC"))
             .order(Arel.sql("similarity(LOWER(username),    #{n}) DESC"))
