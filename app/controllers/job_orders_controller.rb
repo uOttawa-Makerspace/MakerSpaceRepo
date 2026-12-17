@@ -100,8 +100,7 @@ class JobOrdersController < SessionsController
       job_type: params[:redirect_step].to_i == 2 ? JobType.design_services : nil
     )
 
-    if @job_order.save
-      @job_order.prefix_file_names
+    if @job_order.save_with_prefixed_file_names
       redirect_to edit_job_order_job_task_path(@job_order, @job_task, step: 1)
     else
       flash.now[:alert] = validation_message(@job_order, "errors.job_orders.create_failed", @job_task)
