@@ -30,14 +30,8 @@ RSpec.describe "Announcements bar caching",
   end
 
   # SQL that selects announcement rows (not the aggregate used for the cache key).
-  def announcement_list_queries
-    queries = []
-    callback = lambda do |*, payload|
-      sql = payload[:sql].to_s
-      queries << sql if sql.include?('FROM "announcements"') && sql.include?("public_goal")
-    end
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    queries
+  def announcement_list_queries(&)
+    capture_queries(ignore: [], cached: true, &).select { |sql| sql.include?('FROM "announcements"') && sql.include?("public_goal") }
   end
 
   def dismiss_forms
@@ -86,12 +80,7 @@ RSpec.describe "Announcements bar caching",
   # the user's dismissals, and no announcement rows. The role flags (volunteer? is a
   # query) are read once per request, not once per consumer.
   describe "the cost of a hit" do
-    def sql_during
-      queries = []
-      callback = ->(*, payload) { queries << payload[:sql].to_s unless payload[:name] == "SCHEMA" }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-      queries
-    end
+    def sql_during(&) = capture_queries(ignore: %w[SCHEMA], cached: true, &)
 
     it "is one aggregate query per table, and the flags are read once" do
       log_in!

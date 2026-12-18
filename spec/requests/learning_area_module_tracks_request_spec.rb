@@ -35,9 +35,7 @@ RSpec.describe "Learning area module tracks on the subskill and module pages", t
   end
 
   def track_queries(path)
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].include?('FROM "learning_module_tracks"') && !payload[:cached] }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get path }
+    sqls = capture_queries(ignore: []) { get path }.grep(/FROM "learning_module_tracks"/)
     expect(response).to have_http_status(:ok)
     sqls
   end

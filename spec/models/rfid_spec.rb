@@ -31,12 +31,7 @@ RSpec.describe Rfid, type: :model do
   end
 
   describe ".find_or_create_card" do
-    def queries
-      count = 0
-      counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
-      count
-    end
+    def queries(&) = count_queries(&)
 
     it "refuses a blank or nil number without any query" do
       [nil, "", "  "].each do |blank|

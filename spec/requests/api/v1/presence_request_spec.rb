@@ -157,13 +157,7 @@ RSpec.describe "/api/v1/spaces/:id/presence", type: :request, mutant_expression:
       create(:walk_in_safety_sheet, :is_adult, user: visitor, space: space)
       create(:membership, user: visitor)
       api_get "/api/v1/spaces/#{space.id}/presence", as: staff # warm up
-      count = lambda do
-        n = 0
-        sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| n += 1 unless %w[SCHEMA TRANSACTION].include?(p[:name]) }
-        api_get "/api/v1/spaces/#{space.id}/presence", as: staff
-        ActiveSupport::Notifications.unsubscribe(sub)
-        n
-      end
+      count = -> { count_queries(cached: true) { api_get "/api/v1/spaces/#{space.id}/presence", as: staff } }
       one = count.call
       4.times do
         u = create(:user, :regular_user)

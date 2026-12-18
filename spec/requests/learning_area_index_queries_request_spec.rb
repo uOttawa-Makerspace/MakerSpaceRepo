@@ -7,12 +7,7 @@ require "rails_helper"
 RSpec.describe "Learning area index progress counts", type: :request, mutant_expression: "LearningAreaController*" do
   let!(:user) { sign_in_as(:regular) }
 
-  def sql_during
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    sqls
-  end
+  def sql_during(&) = capture_queries(cached: true, &)
 
   def add_training(name)
     create(:training, name_en: name, name_fr: "#{name} fr").tap do |training|

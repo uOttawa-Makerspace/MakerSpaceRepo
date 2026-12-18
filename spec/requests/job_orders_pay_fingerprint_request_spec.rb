@@ -113,12 +113,8 @@ RSpec.describe "Job order pay link fingerprint", type: :request, mutant_expressi
     it "reads the current status twice on a served draft (the guard, the final re-read), not once more for the fast path" do
       order, = quoted_order!(:completed)
       pay_creates_draft!(order)
-      reads = []
-      counter = lambda do |*, payload|
-        reads << payload[:sql] if payload[:sql].include?("SELECT s.job_status_id FROM job_order_statuses s")
-      end
-
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { pay!(order) }
+      reads = capture_queries(ignore: [], cached: true) { pay!(order) }
+        .select { |sql| sql.include?("SELECT s.job_status_id FROM job_order_statuses s") }
 
       expect(response).to have_http_status(:ok)
       expect(reads.size).to eq(2)

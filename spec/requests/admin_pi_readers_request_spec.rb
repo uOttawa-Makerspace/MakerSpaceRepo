@@ -204,10 +204,7 @@ RSpec.describe "Admin pi readers",
       TapBoxLog.insert_all(rows)
       create(:pi_reader, pi_mac_address: "de:ad:be:ef:00:00").tap { |r| r.update_column(:pi_mac_address, "DE:AD:BE:EF:00:00") } # newest, registered: filtered out
 
-      sql = []
-      sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| sql << payload[:sql] }
-      get edit_admin_space_path(space)
-      ActiveSupport::Notifications.unsubscribe(sub)
+      sql = capture_queries(ignore: [], cached: true) { get edit_admin_space_path(space) }
 
       shown = response.body.scan(/de:ad:be:ef:00:[0-9a-f]{2}/).uniq.size
       expect(shown).to eq(50)

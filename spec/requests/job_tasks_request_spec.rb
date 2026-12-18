@@ -535,12 +535,9 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "J
         (2..5).each { |n| order.job_tasks.create!(title: "Task ##{n}", job_type: print_type) }
         task = order.job_tasks.first
         task.update!(job_type: print_type)
-        job_type_selects = []
-        callback = ->(*, payload) { job_type_selects << payload[:sql] if payload[:sql].match?(/\ASELECT .*FROM "job_types"/m) }
-
-        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        job_type_selects = capture_queries(ignore: [], cached: true) do
           patch job_order_job_task_path(order, task), params: { step: "4" }
-        end
+        end.grep(/\ASELECT .*FROM "job_types"/m)
 
         expect(status_names(order)).to eq(["Draft", "Waiting for Staff Approval"])
         expect(job_type_selects.size).to be <= 2 # the step's own task update, and one preload for the order's tasks

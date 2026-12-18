@@ -72,12 +72,7 @@ RSpec.describe Question, type: :model do
       expect(Question.find(question.id).answers.order(:id).map { |a| a.description.to_plain_text }).to eq((0..3).map { |i| "Edited #{i}" })
     end
 
-    def selects_while
-      queries = []
-      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].start_with?("SELECT") }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-      queries
-    end
+    def selects_while(&) = capture_queries(ignore: [], cached: true, &).grep(/\ASELECT/)
 
     # One query per language: the English and the French answer texts.
     it "loads the answer texts together and their embedded files together" do

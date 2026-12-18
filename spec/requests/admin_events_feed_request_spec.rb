@@ -153,14 +153,10 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     end
 
     it "reads the feed in eight queries, one of them the trainings of the training events, read together" do
-      count = 0
-      counter = lambda do |*, payload|
-        count += 1 unless payload[:name] == "SCHEMA" || payload[:sql].match?(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i)
-      end
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get json_admin_events_path(id: space.id) }
+      statements = capture_queries(ignore: %w[SCHEMA], cached: true) { get json_admin_events_path(id: space.id) }
 
       expect(response).to have_http_status(:ok)
-      expect(count).to eq(8)
+      expect(statements.grep_v(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i).size).to eq(8)
     end
 
     # One training event per day after the 20th, each with its own training, so no read of one is answered from the

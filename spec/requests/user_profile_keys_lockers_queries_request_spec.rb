@@ -30,12 +30,7 @@ RSpec.describe "Profile page keys and lockers",
   def locker_cards = html.css("#profile-lockers .card-body p.fs-4").map { |p| p.text.squish }
 
   # Every query the page runs, the ones answered from the query cache too.
-  def all_queries
-    count = 0
-    counter = ->(*, payload) { count += 1 unless QueryCounter::IGNORED_NAMES.include?(payload[:name]) }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
-    count
-  end
+  def all_queries(&) = count_queries(cached: true, &)
 
   it "lists each held key by its space's keycode and each supervised key by its own" do
     held = keys!(2)

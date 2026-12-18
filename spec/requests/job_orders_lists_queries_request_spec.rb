@@ -15,11 +15,8 @@ RSpec.describe "Job order lists: status queries", type: :request, mutant_express
     seed_job_types!
   end
 
-  def status_selects
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].match?(/\ASELECT .*FROM "?job_order_statuses"?[ )]/m) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    sqls
+  def status_selects(&)
+    capture_queries(ignore: [], cached: true, &).grep(/\ASELECT .*FROM "?job_order_statuses"?[ )]/m)
   end
 
   def orders!(count, owner:)
@@ -259,9 +256,7 @@ RSpec.describe "Job order lists: status queries", type: :request, mutant_express
   it "does not load the services of the orders on admin, which the list never shows" do
     session_login!(admin)
     orders!(2, owner: owner)
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].include?("job_orders_services") }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get admin_job_orders_path }
+    sqls = capture_queries(ignore: [], cached: true) { get admin_job_orders_path }.grep(/job_orders_services/)
 
     expect(response).to have_http_status(:ok)
     expect(sqls).to eq([])

@@ -360,10 +360,7 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
 
     it "reads the category options once for a known slug and not at all for an unknown one" do
       option_reads = lambda do |path|
-        sql = []
-        counter = ->(*, payload) { sql << payload[:sql] unless payload[:cached] }
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get path }
-        sql.grep(/FROM "category_options"/).size
+        capture_queries(ignore: []) { get path }.grep(/FROM "category_options"/).size
       end
 
       expect(option_reads.call(category_path(slug: "wearable"))).to eq(1)

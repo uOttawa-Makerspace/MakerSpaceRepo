@@ -113,11 +113,10 @@ RSpec.describe "Error answers",
       end
 
       it "does not touch the database to render" do
-        queries = []
-        callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+        queries = nil
         with_production_error_pages do
           allow_any_instance_of(StaticPagesController).to receive(:home).and_raise(RuntimeError)
-          ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get root_path }
+          queries = capture_queries(ignore: %w[SCHEMA], cached: true) { get root_path }
         end
         expect(queries).to be_empty
       end

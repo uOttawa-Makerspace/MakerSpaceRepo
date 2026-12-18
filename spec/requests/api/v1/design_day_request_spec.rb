@@ -61,10 +61,7 @@ RSpec.describe "GET /api/v1/design_day", type: :request, mutant_expression: "Api
     end
 
     it "does not query the schedules" do
-      queries = []
-      sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| queries << p[:sql] if p[:sql] =~ /design_day_schedules/ }
-      get "/api/v1/design_day"
-      ActiveSupport::Notifications.unsubscribe(sub)
+      queries = capture_queries(ignore: [], cached: true) { get "/api/v1/design_day" }.grep(/design_day_schedules/)
       expect(queries).to be_empty
     end
 

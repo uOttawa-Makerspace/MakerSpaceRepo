@@ -32,10 +32,7 @@ RSpec.describe "Learning area module statuses", type: :request, mutant_expressio
   end
 
   def track_queries
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].include?('FROM "learning_module_tracks"') && !payload[:cached] }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get learning_area_index_path }
-    sqls
+    capture_queries(ignore: []) { get learning_area_index_path }.grep(/FROM "learning_module_tracks"/)
   end
 
   it "does not look up the tracks module by module" do

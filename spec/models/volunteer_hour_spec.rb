@@ -90,9 +90,7 @@ RSpec.describe VolunteerHour, type: :model do
     end
 
     it "runs one query" do
-      queries = []
-      counter = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+      queries = capture_queries(ignore: %w[SCHEMA], cached: true) do
         VolunteerHour.approved_totals_for([ann.id, bob.id, cy.id])
       end
       expect(queries.size).to eq(1)
@@ -136,10 +134,8 @@ RSpec.describe VolunteerHour, type: :model do
     end
 
     it "loads each hour's task with the hours, in one query" do
-      queries = []
-      counter = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
       reviewed = nil
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+      queries = capture_queries(ignore: %w[SCHEMA], cached: true) do
         reviewed = VolunteerHour.reviewed_for([ann.id, bob.id, cy.id])
       end
       expect(queries.size).to eq(2)

@@ -124,12 +124,10 @@ RSpec.describe PopularHour, type: :model do
       end
 
       it "runs a fixed number of queries however many spaces there are" do
-        queries = []
-        counter = ->(*, payload) { queries << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        queries = count_queries(cached: true) do
           PopularHour.popular_hours_per_period(start_date, end_date)
         end
-        expect(queries.size).to be <= 3
+        expect(queries).to be <= 3
       end
     end
 

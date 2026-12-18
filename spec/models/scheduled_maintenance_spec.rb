@@ -105,9 +105,8 @@ RSpec.describe "scheduled maintenance" do
       4.times { volunteer(last_seen_at: 3.months.ago, active: true) }
       4.times { volunteer(last_seen_at: 1.week.ago, active: false) }
 
-      updates = []
-      counter = ->(*, payload) { updates << payload[:sql] if payload[:sql].start_with?("UPDATE") }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { described_class.refresh_volunteer_activity! }
+      statements = capture_queries(ignore: [], cached: true) { described_class.refresh_volunteer_activity! }
+      updates = statements.grep(/\AUPDATE/)
 
       expect(updates.size).to eq(2)
     end

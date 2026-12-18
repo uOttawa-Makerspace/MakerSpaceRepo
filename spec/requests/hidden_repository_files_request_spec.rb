@@ -114,10 +114,7 @@ RSpec.describe "Files of a deleted repository",
 
   describe "query cost" do
     def attachment_queries(&block)
-      count = 0
-      counter = ->(*, payload) { count += 1 if payload[:sql].include?('FROM "active_storage_attachments"') }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
-      count
+      capture_queries(ignore: [], cached: true, &block).grep(/FROM "active_storage_attachments"/).size
     end
 
     it "asks for one set of attachments for an avatar" do

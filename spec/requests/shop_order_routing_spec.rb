@@ -89,8 +89,7 @@ RSpec.describe "Shopify order routing",
   # The tables a job run writes, in order (INSERT and UPDATE statements), without the queue's own tables.
   def writes_during(&)
     tables = []
-    callback = lambda do |*, payload|
-      sql = payload[:sql].to_s
+    capture_queries(ignore: [], cached: true, &).each do |sql|
       # a statement with a WITH clause writes its own table last (the CTE writes first)
       targets = sql.match?(/\A\s*WITH\b/i) ? sql.scan(/(?:INSERT INTO|UPDATE)\s+"?(\w+)"?/i).flatten : []
       next unless (table = targets.last || sql.match(/\A\s*(?:INSERT INTO|UPDATE)\s+"?(\w+)"?/i)&.[](1))
@@ -98,7 +97,6 @@ RSpec.describe "Shopify order routing",
 
       tables << table
     end
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record", &)
     tables.chunk_while { |a, b| a == b }.map(&:first)
   end
 

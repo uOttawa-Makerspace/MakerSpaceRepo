@@ -75,12 +75,11 @@ RSpec.describe "/api/v1 printer types, assignments and issues",
 
     it "does not query per type or printer" do
       create_list(:printer, 3, :Random)
-      count = 0
-      cb = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:sql].match?(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i) }
       token = auth(staff)
-      ActiveSupport::Notifications.subscribed(cb, "sql.active_record") do
+      statements = capture_queries(ignore: %w[SCHEMA], cached: true) do
         get "/api/v1/printer_types?include=printers", headers: json_headers.merge(token)
       end
+      count = statements.grep_v(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i).size
       expect(count).to be <= 6 # user/token lookup + types + printers + issues
     end
   end
@@ -188,10 +187,9 @@ RSpec.describe "/api/v1 printer types, assignments and issues",
           "description" => i.description, "created_at" => i.created_at.as_json, "active" => i.active }
       end
       expect(body).to match_array(legacy)
-      count = 0
-      cb = ->(*, payload) { count += 1 if payload[:sql].match?(/FROM "users"/) }
       token = auth(staff)
-      ActiveSupport::Notifications.subscribed(cb, "sql.active_record") { get "/api/v1/printer_issues", headers: json_headers.merge(token) }
+      statements = capture_queries(ignore: [], cached: true) { get "/api/v1/printer_issues", headers: json_headers.merge(token) }
+      count = statements.grep(/FROM "users"/).size
       expect(count).to be <= 2 # the token's user + one reporters query
     end
   end

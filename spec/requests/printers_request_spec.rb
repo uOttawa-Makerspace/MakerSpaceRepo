@@ -326,19 +326,17 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
 
     it "refuses array values for printer and user ids without creating a session or running them as SQL" do
       user
-      statements = []
-      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| statements << payload[:sql] }
-      expect do
-        patch link_printer_to_user_printers_path(format: :json), params: { printer: { printer_id: um2p.id, user_id: ["1=1"] } }
-        expect(response).to have_http_status(:bad_request)
-        expect(json).to eq("alert" => "Please add both printer and user.")
-        patch link_printer_to_user_printers_path(format: :json), params: { printer: { printer_id: ["1=1"], user_id: user.id } }
-        expect(response).to have_http_status(:bad_request)
-        expect(json).to eq("alert" => "Please add both printer and user.")
-      end.not_to change(PrinterSession, :count)
+      statements = capture_queries(ignore: [], cached: true) do
+        expect do
+          patch link_printer_to_user_printers_path(format: :json), params: { printer: { printer_id: um2p.id, user_id: ["1=1"] } }
+          expect(response).to have_http_status(:bad_request)
+          expect(json).to eq("alert" => "Please add both printer and user.")
+          patch link_printer_to_user_printers_path(format: :json), params: { printer: { printer_id: ["1=1"], user_id: user.id } }
+          expect(response).to have_http_status(:bad_request)
+          expect(json).to eq("alert" => "Please add both printer and user.")
+        end.not_to change(PrinterSession, :count)
+      end
       expect(statements.grep(/WHERE \(1=1\)/)).to be_empty
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
     it "refuses hash values for printer and user ids" do

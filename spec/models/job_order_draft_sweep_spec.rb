@@ -375,12 +375,7 @@ RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder
     end
 
     describe "the up-front count" do
-      def queries_during
-        sqls = []
-        callback = ->(*, payload) { sqls << payload[:sql] }
-        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-        sqls
-      end
+      def queries_during(&) = capture_queries(ignore: [], cached: true, &)
 
       let(:latest_status_reads) { ->(sqls) { sqls.count { |q| q.include?("job_order_statuses") && q.include?("is_deleted") } } }
 
