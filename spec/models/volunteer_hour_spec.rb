@@ -335,6 +335,8 @@ RSpec.describe VolunteerHour, "#save_hand_logged", type: :model do
     # The unique index on pending hours answers a repeat with the same message, so these cases are
     # made to fail on another field (a future date) to show the repeat is caught by the check itself.
     context "with a pending hour already stored" do
+      include ActiveSupport::Testing::TimeHelpers
+      before { freeze_time }
       let(:day) { Date.current + 3 }
       let(:repeat_message) { "You already sent these hours for this task and day; they are awaiting review." }
 
