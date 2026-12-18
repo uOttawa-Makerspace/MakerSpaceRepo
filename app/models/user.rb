@@ -539,6 +539,13 @@ class User < ApplicationRecord
   
   scope :staff, -> { where(role: %w[admin staff]) }
 
+  # Every list of people sorts this way: by name ignoring case ("alice" next to "Alice"), then by id so two
+  # people with the same name always keep the same order. Not usable under SELECT DISTINCT (the sort key is
+  # not a selected column): select the users with where(id: subquery) instead of joins + distinct.
+  def self.by_name
+    order("LOWER(users.name) ASC", id: :asc)
+  end
+
   # Everyone who may be offered a key: staff and admins (listed whether or not
   # they have filed a key request) plus anyone who has a key request, such as a
   # Teams program member. Whether the request is approved is checked on assign.
@@ -567,7 +574,7 @@ class User < ApplicationRecord
     return none if term.to_s.strip.length < PICKER_MIN_LENGTH
 
     columns = picker_fields(viewer).map { |field| "users.#{field}" }
-    matching_text(term, *columns).order(:name, :id).limit(PICKER_LIMIT)
+    matching_text(term, *columns).by_name.limit(PICKER_LIMIT)
   end
 
   # Staff-facing substring search over name, email and username (accent- and

@@ -72,12 +72,12 @@ class Admin::KeysController < AdminAreaController
 
   def assign
     @admin_options =
-      User.where(role: "admin").order("LOWER(name) ASC").pluck(:name, :id)
+      User.where(role: "admin").by_name.pluck(:name, :id)
     @staff_options =
       User
         .key_assignable
         .includes(:key_request)
-        .order("LOWER(name) ASC")
+        .by_name
         .map { |user| ["#{user.name} #{request_label(user.key_request)}", user.id] }
   end
 

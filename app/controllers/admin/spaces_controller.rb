@@ -85,7 +85,7 @@ class Admin::SpacesController < AdminAreaController
     unknown = TapBoxLog.unknown_readers_seen.reject { |mac, _seen| registered.include?(mac) }
     @unknown_readers = unknown.first(UNKNOWN_READERS_SHOWN)
     @unknown_readers_more = unknown.size - @unknown_readers.size
-    admins = User.where(role: "admin").order("LOWER(name) ASC")
+    admins = User.where(role: "admin").by_name
     @admin_options = admins.map { |admin| [admin.name, admin.id] }
     @admin_options.unshift([t("admin_area.spaces.edit.select_admin"), -1])
     @space = Space.find(params[:id])

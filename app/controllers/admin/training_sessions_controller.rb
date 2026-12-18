@@ -12,7 +12,7 @@ class Admin::TrainingSessionsController < AdminAreaController
     @sessions = within_picked_days(TrainingSession.filter_by_date_range(date_range, @listed_years)).filtered_by(params)
 
     # Trainers with deleted accounts stay in the filter, so their old sessions can still be found.
-    @trainers = User.including_deleted.joins(:training_sessions).distinct.order(:name)
+    @trainers = User.including_deleted.where(id: TrainingSession.select(:user_id)).by_name
 
     @course_names = CourseName.all.order(:name)
 

@@ -18,7 +18,7 @@ class Admin::TeamsController < AdminAreaController
 
   def show
     @team_members =
-      @team.team_memberships.order(role: :desc).joins(:user).order("users.name")
+      @team.team_memberships.order(role: :desc).includes(:user).references(:user).merge(User.by_name)
   end
 
   def new
@@ -37,8 +37,9 @@ class Admin::TeamsController < AdminAreaController
       @team
         .team_memberships
         .except(:captain)
-        .joins(:user)
-        .order("LOWER(users.name) ASC")
+        .includes(:user)
+        .references(:user)
+        .merge(User.by_name)
     team_memberships.each do |tm|
       @captain_select << [
         tm.user.name + " (" + tm.user.username + ")",

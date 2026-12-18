@@ -1106,6 +1106,35 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe ".by_name" do
+    let!(:upper_mia) { create(:user, name: "Mia Quill") }
+    let!(:zed) { create(:user, name: "Zed Quill") }
+    let!(:lower_mia) { create(:user, name: "mia quill") }
+    let!(:adam) { create(:user, name: "adam Quill") }
+
+    it "sorts by name ignoring case, then by id for the same name" do
+      expect(User.where(id: [upper_mia, zed, lower_mia, adam]).by_name).to eq([adam, upper_mia, lower_mia, zed])
+    end
+
+    it "sorts the rows of a join the same way" do
+      [zed, lower_mia, adam, upper_mia].each { |user| create(:volunteer_hour, user_id: user.id) }
+      create(:volunteer_hour, user_id: adam.id)
+      expect(User.joins(:volunteer_hours).by_name.to_a.uniq).to eq([adam, upper_mia, lower_mia, zed])
+    end
+
+    it "sorts a once-each list picked with a subquery, which SELECT DISTINCT would not allow" do
+      [zed, lower_mia, adam, upper_mia].each { |user| 2.times { create(:volunteer_hour, user_id: user.id) } }
+      expect(User.where(id: VolunteerHour.select(:user_id)).by_name).to eq([adam, upper_mia, lower_mia, zed])
+      distinct_sorted = User.joins(:volunteer_hours).distinct.by_name
+      expect { distinct_sorted.to_a }.to raise_error(ActiveRecord::StatementInvalid, /DISTINCT/)
+    end
+
+    it "keeps the order after a limit and a plucked column" do
+      first_two = User.where(id: [upper_mia, zed, lower_mia, adam]).by_name.limit(2)
+      expect(first_two.pluck(:name)).to eq(["adam Quill", "Mia Quill"])
+    end
+  end
+
   describe ".picker_search" do
     let!(:target) { create(:user, name: "Émile Zola", username: "emilez") }
     let!(:other) { create(:user, name: "Someone Else", username: "someoneelse") }
@@ -1122,6 +1151,14 @@ RSpec.describe User, type: :model do
     it "gives everyone else a match on username only" do
       expect(User.picker_search("milez", regular_viewer)).to contain_exactly(target)
       expect(User.picker_search("zola", regular_viewer)).to be_empty
+    end
+
+    it "lists the matches by name ignoring case, then by id" do
+      first = create(:user, name: "zora match", username: "zoramatch1")
+      second = create(:user, name: "Zora Match", username: "zoramatch2")
+      early = create(:user, name: "Aaron Zora", username: "aaronzora")
+      found = User.picker_search("zora", staff_viewer).where(id: [first, second, early])
+      expect(found.to_a).to eq([early, first, second])
     end
 
     it "never searches email" do
