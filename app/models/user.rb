@@ -1468,9 +1468,9 @@ class User < ApplicationRecord
     Hash.new(0).merge!(CcMoney.where(user_id: user_ids).group(:user_id).sum(:cc))
   end
 
-  # Approved volunteer hours of the user; the rule lives in VolunteerHour.approved_totals_for.
+  # Approved volunteer hours of the user; the rule lives in VolunteerHour.approved_hours_total.
   def get_total_hours
-    VolunteerHour.approved_totals_for([id])[id]
+    volunteer_hours.approved_hours_total
   end
 
   # ============================================
