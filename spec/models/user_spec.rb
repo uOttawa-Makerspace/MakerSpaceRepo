@@ -1189,6 +1189,15 @@ RSpec.describe User, type: :model do
       gone = create(:user, name: "Émile Gone", username: "emilegone", deleted: true)
       expect(User.picker_search("emilegone", staff_viewer)).not_to include(gone)
     end
+
+    # Pickers narrow who can be offered with a scope that may join tables with their own name column.
+    it "searches the user's own name and username when the scope joins a table that also has a name" do
+      create(:space, name: "Zola Room")
+      target.update!(space_id: Space.find_by!(name: "Zola Room").id)
+      expect(User.joins(:space).picker_search("emile", staff_viewer)).to contain_exactly(target)
+      expect(User.joins(:space).picker_search("zola", staff_viewer)).to contain_exactly(target)
+      expect(User.joins(:space).picker_search("milez", regular_viewer)).to contain_exactly(target)
+    end
   end
 
   describe "avatar helpers" do

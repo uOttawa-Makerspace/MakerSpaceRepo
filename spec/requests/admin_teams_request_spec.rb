@@ -58,6 +58,49 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
       expect(response.body).to include("#{captain.name} (#{captain.username})")
     end
 
+    describe "edit", mutant_expression: "Admin::TeamsController#edit" do
+      def captain_options
+        Nokogiri::HTML5(response.body).css("select#edit_captain_select option").map { |o| [o.text, o["value"].to_i] }
+      end
+
+      def option_for(user)
+        ["#{user.name} (#{user.username})", user.id]
+      end
+
+      # The captain is offered first, then every membership of the team (the captain's included) by name ignoring case.
+      it "offers the team's people as captain as name (username) with the user's id" do
+        zed = create(:user, :regular_user, name: "zed Member", username: "zedm")
+        amy = create(:user, :regular_user, name: "Amy Member", username: "amym")
+        TeamMembership.create!(team: team, user: zed, role: :lead)
+        TeamMembership.create!(team: team, user: amy, role: :regular_member)
+        outsider = create(:user, :regular_user, name: "Elsewhere Person", username: "elsewhere")
+        TeamMembership.create!(team: Team.create!(name: "Other"), user: outsider, role: :captain)
+
+        get edit_admin_team_path(team)
+
+        by_name = [captain, amy, zed].sort_by { |u| [u.name.downcase, u.id] }
+        expect(captain_options).to eq([option_for(captain)] + by_name.map { |u| option_for(u) })
+        expect(captain_options).not_to include(option_for(outsider))
+      end
+    end
+
+    describe "show", mutant_expression: "Admin::TeamsController#show" do
+      def listed_names
+        Nokogiri::HTML5(response.body).css("tbody tr td:first-child").map { |td| td.text.strip }
+      end
+
+      it "lists captain, then leads, then regular members, each group by name ignoring case" do
+        { "bob Lead" => :lead, "Ann Lead" => :lead, "dave Regular" => :regular_member, "Cy Regular" => :regular_member }
+          .each do |name, role|
+            TeamMembership.create!(team: team, user: create(:user, :regular_user, name: name), role: role)
+          end
+
+        get admin_team_path(team)
+
+        expect(listed_names).to eq([captain.name, "Ann Lead", "bob Lead", "Cy Regular", "dave Regular"])
+      end
+    end
+
     it "show redirects to the index when the team is unknown" do
       get admin_team_path(0)
       expect(response).to redirect_to(admin_teams_path)
