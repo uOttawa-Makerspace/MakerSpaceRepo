@@ -24,7 +24,9 @@ RSpec.describe "Key request department options", type: :request do
       expect(response).to have_http_status(:ok)
       expect(space_select["name"]).to eq("key_request[space_id]")
       expect(space_pairs).to match_array(Space.pluck(:name, :id).map { |name, id| [name, id.to_s] })
-      expect(space_pairs).to include(["Alpha Lab", alpha.id.to_s], ["Bravo Lab", bravo.id.to_s], ["Charlie Lab", charlie.id.to_s])
+      expect(space_pairs).to include(
+        ["Alpha Lab", alpha.id.to_s], ["Bravo Lab", bravo.id.to_s], ["Charlie Lab", charlie.id.to_s]
+      )
     end
 
     it "sorts spaces by name" do
