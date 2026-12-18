@@ -160,11 +160,10 @@ RSpec.describe ArchiveUnusedLegacyTables do
   end
 
   it "bounds its lock waits in both directions" do
-    statements = []
-    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| statements << payload[:sql] }
-    migrate(:up)
-    migrate(:down)
-    ActiveSupport::Notifications.unsubscribe(subscriber)
+    statements = capture_queries(ignore: [], cached: true) do
+      migrate(:up)
+      migrate(:down)
+    end
 
     expect(statements.grep(/\ASET LOCAL lock_timeout = '5s'\z/).size).to eq(2)
     expect(statements.first).to eq("SET LOCAL lock_timeout = '5s'")
