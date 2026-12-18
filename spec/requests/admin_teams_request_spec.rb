@@ -58,6 +58,39 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
       expect(response.body).to include("#{captain.name} (#{captain.username})")
     end
 
+    describe "index", mutant_expression: "Admin::TeamsController#index" do
+      def captain_cells
+        Nokogiri::HTML5(response.body).css(".card").map do |card|
+          [card.at_css(".card-title").text.strip, card.css(".card-text a").map { |a| [a.text, a["href"]] }]
+        end
+      end
+
+      it "shows each team with its captain's linked name, or none, by team name" do
+        TeamMembership.create!(team: Team.create!(name: "Bravo"), user: member, role: :lead)
+        gone = create(:user, :regular_user)
+        TeamMembership.create!(team: Team.create!(name: "Charlie"), user: gone, role: :captain)
+        gone.update_columns(deleted: true)
+
+        get admin_teams_path
+
+        expect(captain_cells).to eq(
+          [["Alpha", [[captain.name, user_path(captain.username)]]], ["Bravo", []], ["Charlie", []]]
+        )
+      end
+
+      it "looks up each team's captain once, however many teams there are" do
+        get admin_teams_path
+        one_team = capture_queries { get admin_teams_path }.grep(/"team_memberships"."role"/).size
+
+        3.times do |i|
+          TeamMembership.create!(team: Team.create!(name: "More #{i}"), user: create(:user), role: :captain)
+        end
+        four_teams = capture_queries { get admin_teams_path }.grep(/"team_memberships"."role"/).size
+
+        expect(four_teams - one_team).to eq(3)
+      end
+    end
+
     describe "edit", mutant_expression: "Admin::TeamsController#edit" do
       def captain_options
         Nokogiri::HTML5(response.body).css("select#edit_captain_select option").map { |o| [o.text, o["value"].to_i] }
@@ -114,6 +147,27 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         get admin_team_path(team)
 
         expect(listed_names).to eq([captain.name, "adam Lead", "Zed Lead", "amy Regular", "Bob Regular"])
+      end
+
+      it "renders a team with a soft-deleted member" do
+        gone = create(:user, :regular_user, name: "Gone Member")
+        TeamMembership.create!(team: team, user: gone, role: :regular_member)
+        gone.update_columns(deleted: true)
+
+        get admin_team_path(team)
+
+        expect(response).to have_http_status(:ok)
+        expect(listed_names).to eq([captain.name])
+      end
+
+      it "renders a team whose captain has a soft-deleted account, listing the other members" do
+        TeamMembership.create!(team: team, user: member, role: :lead)
+        captain.update_columns(deleted: true)
+
+        get admin_team_path(team)
+
+        expect(response).to have_http_status(:ok)
+        expect(listed_names).to eq([member.name])
       end
     end
 

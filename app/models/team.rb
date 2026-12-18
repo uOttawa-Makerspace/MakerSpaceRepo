@@ -41,9 +41,8 @@ class Team < ApplicationRecord
     end
   end
 
+  # The captain's user, or nil without a captain (also when the captain's account is soft-deleted).
   def captain
-    captains = team_memberships.where(role: :captain)
-
-    captains.empty? ? nil : team_memberships.where(role: :captain).first.user
+    User.joins(:team_memberships).merge(team_memberships.role_captain).first
   end
 end
