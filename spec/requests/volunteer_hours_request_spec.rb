@@ -837,16 +837,16 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       members = page.css("td.username").to_h do |cell|
         main = cell.parent
         detail = main.next_element
-        [cell.text.squish.downcase,
+        [cell.text.squish,
           {total: main.css("b").text.strip,
            rows: detail.css("th.volunteer_task").map { |th| th.parent.css("th").map { |c| c.text.squish } }}]
       end
-      expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.downcase })
-      expect(members[owner.name.downcase][:total]).to eq("3.0")
-      expect(members[other_volunteer.name.downcase])
+      expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.titleize })
+      expect(members[owner.name.titleize][:total]).to eq("3.0")
+      expect(members[other_volunteer.name.titleize])
         .to eq(total: "5.5", rows: [["front desk", "Time Worked: 5.5", "Approved"]])
-      expect(members[third.name.downcase][:total]).to eq("0.0")
-      expect(members[third.name.downcase][:rows].map(&:last)).to eq(["Not Approved"])
+      expect(members[third.name.titleize][:total]).to eq("0.0")
+      expect(members[third.name.titleize][:rows].map(&:last)).to eq(["Not Approved"])
     end
 
     it "runs the same number of queries whatever the number of members on the page", :skip_bullet do
