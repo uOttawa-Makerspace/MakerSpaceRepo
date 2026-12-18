@@ -18,6 +18,41 @@ RSpec.describe Comment, type: :model do
     end
   end
 
+  describe "#count_vote" do
+    let(:comment) { create(:comment) }
+    let(:bystander) { create(:user, :regular_user) }
+
+    it "adds the votes to the comment's counter and two reputation each to its author, and returns true" do
+      other_comment = create(:comment)
+      expect(comment.count_vote(3)).to be(true)
+      expect([comment.reload.upvote, comment.user.reload.reputation]).to eq([3, 6])
+      untouched = [other_comment.reload.upvote, other_comment.user.reload.reputation, bystander.reload.reputation]
+      expect(untouched).to eq([0, 0, 0])
+    end
+
+    it "takes votes off the same way" do
+      comment.count_vote(2)
+      expect(comment.count_vote(-2)).to be(true)
+      expect([comment.reload.upvote, comment.user.reload.reputation]).to eq([0, 0])
+    end
+
+    it "counts the votes when the comment has no author any more" do
+      allow(comment).to receive(:user).and_return(nil)
+      expect(comment.count_vote(1)).to be(true)
+      expect(comment.reload.upvote).to eq(1)
+    end
+
+    it "raises, naming the comment, and leaves the author's reputation alone when the comment row is gone" do
+      author = comment.user
+      Comment.where(id: comment.id).delete_all
+      expect { comment.count_vote(1) }.to raise_error(
+        ActiveRecord::RecordNotFound,
+        "Comment #{comment.id} is gone; the vote was not changed"
+      )
+      expect(author.reload.reputation).to eq(0)
+    end
+  end
+
   describe "Validations" do
     context "presence" do
       it { should validate_presence_of(:content) }
