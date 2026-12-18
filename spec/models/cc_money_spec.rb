@@ -176,14 +176,7 @@ RSpec.describe CcMoney, type: :model do
       expect(user.cc_moneys.pluck(:cc)).to eq([100])
     end
 
-    def sql_during
-      sqls = []
-      sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-      yield
-      sqls
-    ensure
-      ActiveSupport::Notifications.unsubscribe(sub)
-    end
+    def sql_during(&) = capture_queries(ignore: [], cached: true, &)
 
     def user_locks(sqls) = sqls.count { |q| q.include?('FROM "users"') && q.include?("FOR NO KEY UPDATE") }
 
@@ -249,10 +242,7 @@ RSpec.describe CcMoney, type: :model do
     end
 
     it "locks the user row (FOR NO KEY UPDATE) before writing" do
-      sqls = []
-      sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-      in_caller_transaction { CcMoney.debit!(user, 0) }
-      ActiveSupport::Notifications.unsubscribe(sub)
+      sqls = capture_queries(ignore: [], cached: true) { in_caller_transaction { CcMoney.debit!(user, 0) } }
       lock_at = sqls.index { |q| q.include?('FROM "users"') && q.include?("FOR NO KEY UPDATE") }
       insert_at = sqls.index { |q| q.start_with?('INSERT INTO "cc_moneys"') }
       expect(lock_at).to be < insert_at

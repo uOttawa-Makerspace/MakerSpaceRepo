@@ -502,9 +502,8 @@ RSpec.describe LockerRental, type: :model do
 
     it "stamps paid_at with ONE statement (UPDATE ... RETURNING), no extra read" do
       rental = create(:locker_rental, :active)
-      statements = []
-      callback = ->(*, payload) { statements << payload[:sql] if payload[:sql].include?("locker_rentals") && payload[:name] != "SCHEMA" }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { rental.stamp_paid_at(Time.utc(2026, 10, 1)) }
+      statements = capture_queries(ignore: %w[SCHEMA], cached: true) { rental.stamp_paid_at(Time.utc(2026, 10, 1)) }
+        .grep(/locker_rentals/)
       expect(statements.size).to eq(1)
       expect(statements.first).to match(/GREATEST\(paid_at, .*RETURNING paid_at/)
       expect(rental.paid_at).to eq(Time.utc(2026, 10, 1))
@@ -1168,11 +1167,8 @@ RSpec.describe LockerRental, type: :model do
 
     it "reads the renter FOR SHARE (the lock that conflicts with deactivate!'s FOR NO KEY UPDATE) when validating" do
       rental = build(:locker_rental, rented_by: renter)
-      sql = []
-      callback = ->(*, payload) { sql << payload[:sql] if payload[:sql].include?('FROM "users"') }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
-        described_class.transaction { rental.valid? }
-      end
+      sql = capture_queries(ignore: [], cached: true) { described_class.transaction { rental.valid? } }
+        .grep(/FROM "users"/)
       expect(sql.grep(/FOR SHARE/)).not_to be_empty
       expect(sql.grep(/FOR SHARE/).first).to match(/"deleted" = \$1/).and match(/"deactivated_at" IS NULL/)
     end

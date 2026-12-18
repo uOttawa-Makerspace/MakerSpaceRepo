@@ -194,11 +194,9 @@ RSpec.describe JobOrder, type: :model do
     it "is one query however many orders there are (no query per order)" do
       3.times { order_in(:staff_approval) }
       JobStatus.draft # memoized: not part of the scope's own cost
-      statements = []
-      counter = ->(*, payload) { statements << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { JobOrder.without_drafts.to_a }
+      statements = count_queries(cached: true) { JobOrder.without_drafts.to_a }
 
-      expect(statements.size).to eq(1)
+      expect(statements).to eq(1)
     end
 
     it "raises JobStatus::Missing, instead of excluding nothing, when Draft is not seeded" do
@@ -337,11 +335,8 @@ RSpec.describe JobOrder, type: :model do
         order = create(:job_order, user: create(:user, :regular_user))
         order.update!(user_files: Array.new(files) { FilesTestHelper.stl })
         order.prefix_file_names
-        count = 0
-        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
         fresh = JobOrder.find(order.id)
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { fresh.prefix_file_names }
-        count
+        count_queries(ignore: %w[SCHEMA]) { fresh.prefix_file_names }
       end
 
       expect(counts.last).to eq(counts.first)
@@ -369,11 +364,8 @@ RSpec.describe JobOrder, type: :model do
         end
       end
       queries = lambda do |job_order|
-        count = 0
-        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
         fresh = JobOrder.find(job_order.id)
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { fresh.prefix_file_names }
-        count
+        count_queries(ignore: %w[SCHEMA]) { fresh.prefix_file_names }
       end
 
       expect(queries.call(orders[1])).to eq(queries.call(orders[0]))
@@ -600,18 +592,14 @@ RSpec.describe JobOrder, type: :model do
         quote.job_task_quote_options.create!(job_option: option, price: 3)
         order.reload
 
-        task_loads = 0
-        counter = lambda do |*, payload|
-          task_loads += 1 if payload[:sql].match?(/\ASELECT\b.*FROM "job_tasks"/m)
-        end
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        task_loads = capture_queries(ignore: [], cached: true) do
           order.total_price
           order.quote_fingerprint
           order.shopify_draft_order_line_items
           order.total_price
-        end
+        end.grep(/\ASELECT\b.*FROM "job_tasks"/m)
 
-        expect(task_loads).to eq(1)
+        expect(task_loads.size).to eq(1)
       end
 
       it "does not fingerprint display titles: renaming a task or an option leaves it unchanged" do
@@ -751,10 +739,8 @@ RSpec.describe JobOrder, type: :model do
     it "loads job types and service groups once, whatever the number of tasks" do
       order = create(:job_order)
       3.times { order.job_tasks.create!(title: "T", job_type: create(:job_type)) }
-      queries = []
-      callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { order.tasks_missing_information }
-      expect(queries.size).to eq(3)
+      queries = count_queries(ignore: %w[SCHEMA], cached: true) { order.tasks_missing_information }
+      expect(queries).to eq(3)
     end
 
     it "uses the tasks it is given" do
