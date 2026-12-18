@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# The "current space" select (id set_space_id, read by setSpace() in the page script) appears on four pages.
+# The "current space" select (id set_space_id, changed through the space-picker controller) appears on four pages.
 # Each page keeps its own classes and wrapper; the select itself is otherwise the same.
 RSpec.describe "Current space picker", type: :request, mutant_expression: "StaffAreaController#define_spaces" do
   let!(:space) { create(:space, name: "Mid space") }
@@ -29,7 +29,7 @@ RSpec.describe "Current space picker", type: :request, mutant_expression: "Staff
 
   def base_attrs(klass)
     { "name" => "space_id", "id" => "set_space_id", "aria-label" => I18n.t("common.names.space"),
-      "class" => klass, "onchange" => "setSpace()" }
+      "class" => klass, "data-controller" => "space-picker", "data-action" => "change->space-picker#change" }
   end
 
   it "renders on the question bank with its compact padding class, inside two strong tags" do

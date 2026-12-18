@@ -74,34 +74,6 @@ document.addEventListener("turbo:load", () => {
   disableTurboUnlessOptedIn();
 });
 
-window.setSpace = async function () {
-  const spaceIdInput = document.getElementById("set_space_id");
-  if (!spaceIdInput) return;
-
-  const space_id = spaceIdInput.value;
-  const url = "/staff_dashboard/change_space";
-
-  try {
-    await requestJson(url, {
-      method: "PUT",
-      credentials: "include",
-      headers: csrfHeaders({
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      }),
-      body: JSON.stringify({
-        space_id: space_id,
-        training: window.location.href.includes("training_sessions"),
-        questions: window.location.href.includes("questions"),
-        shifts: window.location.href.includes("shifts"),
-      }),
-    });
-    window.location.reload();
-  } catch (error) {
-    reportFailure(error);
-  }
-};
-
 /** @type {any} */ (window).debounce = function (func, wait, immediate) {
   let timeout;
   return function (...args) {

@@ -42,11 +42,17 @@ RSpec.describe "Toasts and copy buttons", type: :system do
       log_in_as(staff, to: staff_dashboard_index_path)
     end
 
+    def choose_space_again
+      page.execute_script(<<~JS)
+        document.getElementById("set_space_id").dispatchEvent(new Event("change", { bubbles: true }))
+      JS
+    end
+
     it "shows the server's error message in a Bootstrap toast" do
       page.execute_script(<<~JS)
         window.fetch = () => Promise.resolve(new Response(JSON.stringify({ error: "Space is closed" }), { status: 422 }));
       JS
-      page.execute_script("window.setSpace()")
+      choose_space_again
 
       expect(page).to have_css("#toast-container .toast.text-bg-danger.show", text: "Space is closed")
     end
@@ -55,7 +61,7 @@ RSpec.describe "Toasts and copy buttons", type: :system do
       page.execute_script(<<~JS)
         window.fetch = () => Promise.resolve(new Response("{}", { status: 500 }));
       JS
-      page.execute_script("window.setSpace()")
+      choose_space_again
 
       expect(page).to have_css("#toast-container .toast.show", text: I18n.t("errors.generic.request_failed"))
       find("#toast-container .toast.show .btn-close").click
