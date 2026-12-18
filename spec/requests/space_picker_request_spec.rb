@@ -32,9 +32,9 @@ RSpec.describe "Current space picker", type: :request do
       "class" => klass, "onchange" => "setSpace()" }
   end
 
-  it "renders on the question bank with its padding style, inside two strong tags" do
+  it "renders on the question bank with its compact padding class, inside two strong tags" do
     get questions_path
-    expect(attrs).to eq(base_attrs("form-select").merge("style" => "padding: 2px;"))
+    expect(attrs).to eq(base_attrs("form-select question-space-picker"))
     expect(options).to eq(expected_options)
     expect(picker.parent.name).to eq("strong")
     expect(picker.parent.parent.name).to eq("strong")
