@@ -430,4 +430,18 @@ RSpec.describe "Staff my calendar", type: :request, mutant_expression: "Staff::M
       expect(response.parsed_body.map { |e| e["start"] }.size).to eq(3)
     end
   end
+
+  describe "GET index space dropdown order" do
+    it "lists the staff member's spaces by name, not creation order, with the saved space selected" do
+      zulu = create(:space, name: "Zulu Lab")
+      alpha = create(:space, name: "Alpha Lab")
+      staff = sign_in_as(:staff)
+      staff.update!(space_id: zulu.id)
+      [zulu, alpha].each { |s| create(:staff_space, user: staff, space: s) }
+      get staff_my_calendar_index_path
+      options = Nokogiri::HTML(response.body).css("select#space_id option")
+      expect(options.map { [it.text, it["value"].to_i] }).to eq([["Alpha Lab", alpha.id], ["Zulu Lab", zulu.id]])
+      expect(options.select { it["selected"] }.map { it["value"].to_i }).to eq([zulu.id])
+    end
+  end
 end

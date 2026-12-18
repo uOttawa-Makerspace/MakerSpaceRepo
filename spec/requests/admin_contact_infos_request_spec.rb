@@ -190,4 +190,34 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)",
       expect(ContactInfo.order(:id).last.name).to eq("")
     end
   end
+
+  describe "space dropdown order" do
+    before do
+      login!(admin)
+      @zulu = create(:space, name: "Zulu Lab")
+      @alpha = create(:space, name: "Alpha Lab")
+    end
+
+    def option_pairs(path, field = "select#contact_info_space_id")
+      get path
+      Nokogiri::HTML(response.body).css("#{field} option").map { [it.text, it["value"].to_i] }
+    end
+
+    it "lists the spaces by name on the new form" do
+      pairs = option_pairs(new_admin_contact_info_path)
+      expect(pairs).to eq(Space.order(:name).pluck(:name, :id))
+      expect(pairs.index(["Alpha Lab", @alpha.id])).to be < pairs.index(["Zulu Lab", @zulu.id])
+    end
+
+    it "lists the spaces by name on the edit form, with the saved space selected" do
+      info.update!(space_id: @zulu.id)
+      # A required select starts with a blank prompt option.
+      pairs = option_pairs(edit_admin_contact_info_path(info))
+      expect(pairs.first).to eq(["", 0])
+      pairs.shift
+      expect(pairs).to eq(Space.order(:name).pluck(:name, :id))
+      selected = Nokogiri::HTML(response.body).css("select#contact_info_space_id option[selected]")
+      expect(selected.map { it["value"].to_i }).to eq([@zulu.id])
+    end
+  end
 end

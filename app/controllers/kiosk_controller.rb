@@ -7,7 +7,7 @@ class KioskController < ApplicationController
   before_action :ensure_staff
 
   def index
-    @spaces = current_user.workable_spaces.pluck(:name, :id)
+    @spaces = current_user.workable_spaces.options
   end
 
   def show
