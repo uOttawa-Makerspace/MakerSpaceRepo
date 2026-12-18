@@ -86,6 +86,12 @@ RSpec.describe CredentialAuthenticator do
     expect(described_class.call("nobody-here", "x")).to have_attributes(user: nil, refusal: nil, candidate: nil)
   end
 
+  it "runs no dummy comparison when the login names an account" do
+    expect(described_class).not_to receive(:compare_dummy)
+    expect(described_class.call(user.username, "x")).to have_attributes(user: nil, refusal: nil, candidate: user)
+    expect(described_class.call(user.email, password)).to have_attributes(user: user, refusal: nil)
+  end
+
   it "refuses inactive and unconfirmed accounts after a correct password" do
     User.unscoped.where(id: user.id).update_all(deactivated_at: Time.current)
     expect(described_class.call(user.username, password).refusal).to eq(:inactive)
@@ -139,6 +145,15 @@ RSpec.describe CredentialAuthenticator, "password hash cost" do
     expect(stored).not_to eq(old_hash)
     expect(BCrypt::Password.new(stored).cost).to eq(5)
     expect(BCrypt::Password.new(stored)).to eq(password)
+  end
+
+  it "stores a password sent as a number again, and the stored hash still verifies the digits" do
+    user.password = BCrypt::Password.create("123456", cost: 4).to_s
+    user.save!(validate: false)
+    expect(described_class.call(user.username, 123_456).user).to eq(user)
+    stored = BCrypt::Password.new(user.reload.password)
+    expect(stored.cost).to eq(5)
+    expect(stored).to eq("123456")
   end
 
   it "changes only the password column" do
