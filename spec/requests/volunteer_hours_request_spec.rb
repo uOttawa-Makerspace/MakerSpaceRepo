@@ -787,4 +787,32 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       end
     end
   end
+
+  describe "volunteer_hour_per_user rows" do
+    let(:other_task) { create(:volunteer_task, title: "front desk") }
+
+    before do
+      make_hour(approval: true, total_time: 2)
+      create(:volunteer_hour, user: owner, volunteer_task: other_task, approval: false, total_time: 4)
+      create(:volunteer_hour, user: owner, volunteer_task: other_task, approval: true, total_time: 1)
+      make_hour(approval: nil, total_time: 7)
+      vol_sign_in_as(:staff)
+    end
+
+    it "lists reviewed rows with task, hours and outcome, approved first, and no pending rows", :skip_bullet do
+      get volunteer_hour_per_user_volunteer_hours_path
+      page = Nokogiri::HTML(response.body)
+      rows = page.css("th.volunteer_task").map { |th| th.parent.css("th").map { |c| c.text.squish } }
+      expect(response).to have_http_status(:ok)
+      expect(rows.map(&:first)).to match_array(["booth", "front desk", "front desk"])
+      expect(rows.map(&:last)).to eq(["Approved", "Approved", "Not Approved"])
+      expect(rows.flatten.join(" ")).not_to include("Pending")
+      expect(page.css("td.username + td b").map { |b| b.text.strip }).to eq(["3.0"])
+    end
+
+    it "loads each row's task without one query per row" do
+      get volunteer_hour_per_user_volunteer_hours_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
 end

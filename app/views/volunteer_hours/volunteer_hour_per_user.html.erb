@@ -42,7 +42,7 @@
               <td colspan="3">
                 <table class="table sessions-table">
                   <thead>
-                  <% user.volunteer_hours.processed.order(approval: :desc).each do |vh| %>
+                  <% user.volunteer_hours.processed.with_task.order(approval: :desc).each do |vh| %>
                     <tr>
                       <th class = "volunteer_task">
                         <%= link_to vh.volunteer_task.title, volunteer_task_path(vh.volunteer_task.id) %>
