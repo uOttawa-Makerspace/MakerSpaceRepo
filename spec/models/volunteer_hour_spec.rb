@@ -98,11 +98,11 @@ RSpec.describe VolunteerHour, type: :model do
   end
 
   describe ".totals_by_approval" do
-    it "reads as a decimal zero requested and integer zero approved and rejected without hours" do
+    it "reads as a decimal zero in every state without hours" do
       expect(VolunteerHour.totals_by_approval).to eq(requested: 0, approved: 0, rejected: 0)
       expect(VolunteerHour.totals_by_approval[:requested]).to be_a(BigDecimal)
-      expect(VolunteerHour.totals_by_approval[:approved]).to be_an(Integer)
-      expect(VolunteerHour.totals_by_approval[:rejected]).to be_an(Integer)
+      expect(VolunteerHour.totals_by_approval[:approved]).to be_a(BigDecimal)
+      expect(VolunteerHour.totals_by_approval[:rejected]).to be_a(BigDecimal)
     end
 
     it "adds up every review state, pending included in the requested total only" do
@@ -115,12 +115,13 @@ RSpec.describe VolunteerHour, type: :model do
       )
     end
 
-    it "keeps a state with no hours at integer zero next to states that have some" do
+    it "keeps a state with no hours at decimal zero next to states that have some" do
       create(:volunteer_hour, approval: nil, total_time: 3)
       totals = VolunteerHour.totals_by_approval
       expect(totals).to eq(requested: 3, approved: 0, rejected: 0)
       expect(totals[:requested]).to be_a(BigDecimal)
-      expect(totals[:approved]).to be_an(Integer)
+      expect(totals[:approved]).to be_a(BigDecimal)
+      expect(totals[:rejected]).to be_a(BigDecimal)
     end
 
     it "runs one query" do

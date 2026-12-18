@@ -49,13 +49,13 @@ class VolunteerHour < ApplicationRecord
   end
 
   # Hours of every row, by review state, in one query: requested (all hours, pending included), approved and
-  # rejected. Approved and rejected read as the integer 0 when there are none; requested as a decimal 0.
+  # rejected, each a decimal (0.0 when there are none).
   def self.totals_by_approval
     by_approval = group(:approval).sum(:total_time)
     {
       requested: by_approval.values.sum(BigDecimal(0)),
-      approved: by_approval.fetch(true, 0),
-      rejected: by_approval.fetch(false, 0)
+      approved: by_approval.fetch(true, BigDecimal(0)),
+      rejected: by_approval.fetch(false, BigDecimal(0))
     }
   end
 

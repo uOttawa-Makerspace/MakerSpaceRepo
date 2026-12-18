@@ -851,8 +851,8 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       page = per_user_page
       expect(header_lines(page)).to include(
         a_string_including("requested until now: 0.0 hours"),
-        a_string_including("approved until now: 0 hours"),
-        a_string_including("rejected until now: 0 hours")
+        a_string_including("approved until now: 0.0 hours"),
+        a_string_including("rejected until now: 0.0 hours")
       )
       expect(page.css("td.username")).to be_empty
       expect(page.css("#query")).to be_empty
@@ -873,23 +873,23 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       )
     end
 
-    it "shows each total as a decimal when hours are fractional and 0 for a state without hours" do
+    it "shows each total as a decimal when hours are fractional and 0.0 for a state without hours" do
       make_hour(approval: true, total_time: 0.25)
       make_hour(approval: nil, total_time: 1.75)
       lines = header_lines(per_user_page)
       expect(lines).to include(
         "Total volunteer hours requested until now: 2.0 hours",
         "Total volunteer hours approved until now: 0.25 hours",
-        "Total volunteer hours rejected until now: 0 hours"
+        "Total volunteer hours rejected until now: 0.0 hours"
       )
     end
 
-    it "counts only rejected hours as rejected and shows 0 approved" do
+    it "counts only rejected hours as rejected and shows 0.0 approved" do
       make_hour(approval: false, total_time: 2.5)
       lines = header_lines(per_user_page)
       expect(lines).to include(
         "Total volunteer hours requested until now: 2.5 hours",
-        "Total volunteer hours approved until now: 0 hours",
+        "Total volunteer hours approved until now: 0.0 hours",
         "Total volunteer hours rejected until now: 2.5 hours"
       )
     end
