@@ -2,9 +2,7 @@
 
 class Membership
   # Older data can hold more than one pending membership for a member and tier: one open checkout per pair was not
-  # enforced by the database. Merging two accounts (rake users:merge_duplicates) meets the same case across users: the
-  # kept account's row checkout serves is kept and the other account's pending row for that tier is closed the same
-  # way. Of each such pair the row checkout serves is kept (Membership.served_pending: its draft
+  # enforced by the database. Of each such pair the row checkout serves is kept (Membership.served_pending: its draft
   # is the link the member holds). Each other one has its Shopify draft closed and is then marked failed, and a
   # Membership::DuplicateClosure row records what it was, so the change can be traced and put back
   # (Membership::DuplicateClosure#restore). No row is deleted.
@@ -24,21 +22,15 @@ class Membership
         pending.group(:user_id, :membership_tier_id).having('count(*) > 1').order(:user_id, :membership_tier_id)
                .pluck(:user_id, :membership_tier_id, Arel.sql('array_agg(id ORDER BY id)'))
       end
-
-      # The pending memberships of `other_user` for a tier `user` also has a pending membership for, by id: the rows a
-      # merge of `other_user` into `user` closes (each with #close_as_duplicate_of, in favour of `user`'s served row).
-      def pending_conflicts(user, other_user)
-        pending.where(user_id: other_user.id, membership_tier_id: pending.where(user_id: user.id).select(:membership_tier_id)).order(:id)
-      end
     end
 
     # Closes this extra pending membership in favour of `kept`, the row checkout serves for the same tier. Both rows
-    # must belong to `allowed_user_ids`: by default this row's own member; a merge passes the two accounts it merges.
+    # must belong to the same member.
     # Returns :closed (draft closed, row marked failed and recorded), :paid (the draft is paid: nothing changed),
     # :open (Shopify kept the draft payable: the row stays pending) or :changed (the row is left as it is: `kept` is no
     # longer the row checkout serves, this row changed, or another membership holds its draft). Shopify errors raise.
-    def close_as_duplicate_of(kept, allowed_user_ids: [user_id])
-      return :changed unless duplicate_of?(kept, allowed_user_ids)
+    def close_as_duplicate_of(kept)
+      return :changed unless duplicate_of?(kept)
 
       gid = shopify_draft_order_id
       seen = updated_at
@@ -50,13 +42,13 @@ class Membership
 
     private
 
-    def duplicate_of?(kept, allowed_user_ids)
-      closable_for?(kept, allowed_user_ids) && kept_served?(kept) && unchanged_pending? && !draft_shared?
+    def duplicate_of?(kept)
+      closable_for?(kept) && kept_served?(kept) && unchanged_pending? && !draft_shared?
     end
 
-    # Another row of the same tier, and both rows belong to the accounts allowed.
-    def closable_for?(kept, allowed_user_ids)
-      kept.id != id && kept.membership_tier_id == membership_tier_id && ([kept.user_id, user_id] - allowed_user_ids).empty?
+    # Another row of the same tier and the same member.
+    def closable_for?(kept)
+      kept.id != id && kept.membership_tier_id == membership_tier_id && kept.user_id == user_id
     end
 
     def kept_served?(kept)
