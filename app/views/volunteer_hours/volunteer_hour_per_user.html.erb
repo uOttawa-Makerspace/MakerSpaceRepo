@@ -32,7 +32,7 @@
                 <%= link_to user.name.titleize, user_path(user.username) %>
               </td>
               <td class="">
-                <b><%= user.volunteer_hours.approved.sum(:total_time) %></b>
+                <b><%= @approved_totals[user.id] %></b>
               </td>
               <td>
                 <i class="fa fa-plus"></i>
@@ -42,7 +42,7 @@
               <td colspan="3">
                 <table class="table sessions-table">
                   <thead>
-                  <% user.volunteer_hours.processed.with_task.order(approval: :desc).each do |vh| %>
+                  <% @reviewed_hours[user.id].each do |vh| %>
                     <tr>
                       <th class = "volunteer_task">
                         <%= link_to vh.volunteer_task.title, volunteer_task_path(vh.volunteer_task.id) %>

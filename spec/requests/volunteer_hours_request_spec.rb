@@ -805,7 +805,70 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
     end
   end
 
-  describe "volunteer_hour_per_user rows" do
+  describe "volunteer_hour_per_user header figures and member list",
+    mutant_expression: "VolunteerHoursController#volunteer_hour_per_user" do
+    def per_user_page
+      get volunteer_hour_per_user_volunteer_hours_path
+      Nokogiri::HTML(response.body)
+    end
+
+    def header_lines(page)
+      page.css("h5").map { |h| h.text.squish }
+    end
+
+    before { vol_sign_in_as(:staff) }
+
+    it "shows zero hours and no member table when nobody logged hours" do
+      page = per_user_page
+      expect(header_lines(page)).to include(
+        a_string_including("requested until now: 0.0 hours"),
+        a_string_including("approved until now: 0 hours"),
+        a_string_including("rejected until now: 0 hours")
+      )
+      expect(page.css("td.username")).to be_empty
+      expect(page.css("#query")).to be_empty
+    end
+
+    it "shows the requested, approved and rejected totals of every hour, and the number of volunteers" do
+      make_hour(approval: true, total_time: 2)
+      make_hour(approval: true, total_time: 1.5)
+      make_hour(user: other_volunteer, approval: false, total_time: 4)
+      make_hour(user: other_volunteer, approval: nil, total_time: 8)
+      create(:user, :volunteer_with_volunteer_program)
+      lines = header_lines(per_user_page)
+      expect(lines).to include(
+        "Total number of Volunteers: 3",
+        "Total volunteer hours requested until now: 15.5 hours",
+        "Total volunteer hours approved until now: 3.5 hours",
+        "Total volunteer hours rejected until now: 4.0 hours"
+      )
+    end
+
+    it "lists each volunteer with hours once, not volunteers without hours or users outside the program" do
+      make_hour(approval: true)
+      make_hour(approval: false)
+      make_hour(approval: nil)
+      create(:user, :volunteer_with_volunteer_program)
+      outsider = create(:user)
+      create(:volunteer_hour, user: outsider, volunteer_task: task, approval: true)
+      page = per_user_page
+      expect(page.css("td.username").map { |cell| cell.text.squish }).to eq([owner.name.titleize])
+      expect(page.css("td.username a").first["href"]).to eq(user_path(owner.username))
+      expect(page.css("#query").first["placeholder"]).to eq("Find by: User")
+    end
+
+    it "shows 15 members on a page and the rest on the next" do
+      members = create_list(:user, 16, :volunteer_with_volunteer_program)
+      members.each { |member| make_hour(user: member, approval: true) }
+      first = Nokogiri::HTML(get(volunteer_hour_per_user_volunteer_hours_path) && response.body)
+      second = Nokogiri::HTML(get(volunteer_hour_per_user_volunteer_hours_path(page: 2)) && response.body)
+      expect(first.css("td.username").size).to eq(15)
+      expect(second.css("td.username").size).to eq(1)
+    end
+  end
+
+  describe "volunteer_hour_per_user rows",
+    mutant_expression: "VolunteerHoursController#volunteer_hour_per_user" do
     let(:other_task) { create(:volunteer_task, title: "front desk") }
 
     before do
@@ -825,6 +888,49 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(rows.map(&:last)).to eq(["Approved", "Approved", "Not Approved"])
       expect(rows.flatten.join(" ")).not_to include("Pending")
       expect(page.css("td.username + td b").map { |b| b.text.strip }).to eq(["3.0"])
+    end
+
+    it "shows each member's approved total and reviewed rows, also for a member with no approved hours" do
+      third = create(:user, :volunteer_with_volunteer_program)
+      create(:volunteer_hour, user: other_volunteer, volunteer_task: other_task, approval: true, total_time: 5.5)
+      create(:volunteer_hour, user: third, volunteer_task: task, approval: false, total_time: 6)
+      create(:volunteer_hour, user: third, volunteer_task: task, approval: nil, total_time: 8)
+      get volunteer_hour_per_user_volunteer_hours_path
+      page = Nokogiri::HTML(response.body)
+      members = page.css("td.username").to_h do |cell|
+        main = cell.parent
+        detail = main.next_element
+        [cell.text.squish,
+          {total: main.css("b").text.strip,
+           rows: detail.css("th.volunteer_task").map { |th| th.parent.css("th").map { |c| c.text.squish } }}]
+      end
+      expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.titleize })
+      expect(members[owner.name.titleize][:total]).to eq("3.0")
+      expect(members[other_volunteer.name.titleize])
+        .to eq(total: "5.5", rows: [["front desk", "Time Worked: 5.5", "Approved"]])
+      expect(members[third.name.titleize][:total]).to eq("0.0")
+      expect(members[third.name.titleize][:rows].map(&:last)).to eq(["Not Approved"])
+    end
+
+    it "runs the same number of queries whatever the number of members on the page", :skip_bullet do
+      count_queries = lambda do
+        count = 0
+        counter = lambda do |*, payload|
+          count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached]
+        end
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          get volunteer_hour_per_user_volunteer_hours_path
+        end
+        count
+      end
+      count_queries.call # warm caches
+      before_count = count_queries.call
+      3.times do
+        member = create(:user, :volunteer_with_volunteer_program)
+        create(:volunteer_hour, user: member, volunteer_task: other_task, approval: true, total_time: 2)
+        create(:volunteer_hour, user: member, volunteer_task: task, approval: false, total_time: 1)
+      end
+      expect(count_queries.call).to eq(before_count)
     end
 
     it "loads each row's task without one query per row" do

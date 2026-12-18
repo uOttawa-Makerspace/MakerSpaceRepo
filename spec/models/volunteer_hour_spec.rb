@@ -53,6 +53,101 @@ RSpec.describe VolunteerHour, type: :model do
     end
   end
 
+  describe ".approved_totals_for" do
+    let(:ann) { create(:user) }
+    let(:bob) { create(:user) }
+    let(:cy) { create(:user) }
+
+    before do
+      create(:volunteer_hour, user: ann, approval: true, total_time: 2)
+      create(:volunteer_hour, user: ann, approval: true, total_time: 1.5)
+      create(:volunteer_hour, user: ann, approval: false, total_time: 10)
+      create(:volunteer_hour, user: ann, approval: nil, total_time: 20)
+      create(:volunteer_hour, user: bob, approval: true, total_time: 4)
+      create(:volunteer_hour, user: cy, approval: true, total_time: 8)
+    end
+
+    it "sums only the approved hours of each asked-for user, keyed by user id" do
+      totals = VolunteerHour.approved_totals_for([ann.id, bob.id])
+      expect(totals.to_h).to eq(ann.id => BigDecimal("3.5"), bob.id => BigDecimal(4))
+    end
+
+    it "leaves out users that were not asked for" do
+      expect(VolunteerHour.approved_totals_for([bob.id]).keys).to eq([bob.id])
+    end
+
+    it "reads as zero for a user without approved hours, and for an unknown id" do
+      totals = VolunteerHour.approved_totals_for([ann.id])
+      expect(totals[bob.id]).to eq(0)
+      expect(totals[0]).to be_a(BigDecimal)
+      expect(totals.key?(bob.id)).to be(false)
+    end
+
+    it "does not store the zero default for a missing user" do
+      totals = VolunteerHour.approved_totals_for([ann.id])
+      totals[bob.id]
+      expect(totals.size).to eq(1)
+    end
+
+    it "runs one query" do
+      queries = []
+      counter = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        VolunteerHour.approved_totals_for([ann.id, bob.id, cy.id])
+      end
+      expect(queries.size).to eq(1)
+    end
+  end
+
+  describe ".reviewed_for", :skip_bullet do
+    let(:ann) { create(:user) }
+    let(:bob) { create(:user) }
+    let(:cy) { create(:user) }
+    let(:task_a) { create(:volunteer_task, title: "task a") }
+    let(:task_b) { create(:volunteer_task, title: "task b") }
+
+    let!(:ann_rejected) { create(:volunteer_hour, user: ann, volunteer_task: task_a, approval: false, total_time: 1) }
+    let!(:ann_approved) { create(:volunteer_hour, user: ann, volunteer_task: task_b, approval: true, total_time: 2) }
+    let!(:ann_pending) { create(:volunteer_hour, user: ann, volunteer_task: task_a, approval: nil, total_time: 3) }
+    let!(:bob_approved) { create(:volunteer_hour, user: bob, volunteer_task: task_b, approval: true, total_time: 4) }
+    let!(:cy_approved) { create(:volunteer_hour, user: cy, volunteer_task: task_a, approval: true, total_time: 5) }
+
+    it "groups the reviewed hours by user id, approved first, without pending hours" do
+      reviewed = VolunteerHour.reviewed_for([ann.id, bob.id])
+      expect(reviewed.keys).to match_array([ann.id, bob.id])
+      expect(reviewed[ann.id]).to eq([ann_approved, ann_rejected])
+      expect(reviewed[bob.id]).to eq([bob_approved])
+    end
+
+    it "leaves out users that were not asked for" do
+      expect(VolunteerHour.reviewed_for([bob.id]).keys).to eq([bob.id])
+    end
+
+    it "reads as an empty list for an unknown user, without storing it" do
+      reviewed = VolunteerHour.reviewed_for([ann.id])
+      expect(reviewed[0]).to eq([])
+      expect(reviewed.keys).to eq([ann.id])
+    end
+
+    it "reads as an empty list for a user with only pending hours" do
+      create(:volunteer_hour, user: create(:user), approval: nil)
+      only_pending = VolunteerHour.last.user_id
+      expect(VolunteerHour.reviewed_for([only_pending])[only_pending]).to eq([])
+    end
+
+    it "loads each hour's task with the hours, in one query" do
+      queries = []
+      counter = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+      reviewed = nil
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        reviewed = VolunteerHour.reviewed_for([ann.id, bob.id, cy.id])
+      end
+      expect(queries.size).to eq(2)
+      expect(reviewed[ann.id].map { |hour| hour.association(:volunteer_task).loaded? }).to all(be(true))
+      expect(reviewed[ann.id].map { |hour| hour.volunteer_task.title }).to eq(["task b", "task a"])
+    end
+  end
+
   describe "model methods" do
     context "#was_approved?" do
       it "should be processed" do
