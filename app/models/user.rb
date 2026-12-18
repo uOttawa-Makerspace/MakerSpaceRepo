@@ -794,6 +794,29 @@ class User < ApplicationRecord
     @pword ||= Password.new(password)
   end
 
+  # Whether the stored hash was made at a lower bcrypt cost than the one new passwords get.
+  def password_hash_outdated?
+    pword.cost < BCrypt::Engine.cost
+  end
+
+  # After the correct plaintext was checked: stores it again at the current bcrypt cost when the stored hash
+  # is at a lower one (the old hash is replaced). Writes the password column only: no validations, no token
+  # version change, so sessions stay valid. The write only happens while the stored hash is still the one that
+  # was checked, so a password changed meanwhile is never overwritten. Returns whether a new hash was stored.
+  # A pending password-reset link stops working afterwards: that token is derived from the stored hash
+  # (generates_token_for :password_reset).
+  def rehash_password!(plain_password)
+    return false unless password_hash_outdated?
+
+    hashed = Password.create(plain_password)
+    return false unless self.class.where(id: id, password: password).update_all(password: hashed.to_s) == 1
+
+    self.password = hashed.to_s
+    clear_attribute_changes([:password])
+    @pword = hashed
+    true
+  end
+
   # The memoized Password must not outlive the row it was built from
   # (a rolled-back change_password reloads the user).
   def reload(*)
@@ -1057,7 +1080,9 @@ class User < ApplicationRecord
   # token_version (so a password change/reset or an admin lock ends a pending
   # change too); purpose-scoped, valid for 24 hours.
   def generate_email_change_token(new_email)
-    EMAIL_CHANGE_VERIFIER.call.generate([id, new_email, email, token_version], purpose: :email_change, expires_in: 24.hours)
+    EMAIL_CHANGE_VERIFIER.call.generate(
+      [id, new_email, email, token_version], purpose: :email_change, expires_in: 24.hours
+    )
   end
 
   # Returns [user, new_email] for a live token, nil otherwise.

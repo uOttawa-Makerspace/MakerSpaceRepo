@@ -35,6 +35,33 @@ RSpec.describe "Sessions (HTTP contract)", type: :request, mutant_expression: "S
     ActionMailer::Base.deliveries
   end
 
+  describe "POST /login_authentication password hash cost" do
+    around do |example|
+      original = BCrypt::Engine.cost
+      BCrypt::Engine.cost = 5
+      example.run
+    ensure
+      BCrypt::Engine.cost = original
+    end
+
+    it "stores the password again at the current cost after a successful sign-in, and keeps the session" do
+      user
+      login!(user)
+      expect(response).to redirect_to(root_path)
+      stored = BCrypt::Password.new(user.reload.password)
+      expect(stored.cost).to eq(5)
+      expect(stored).to eq(password)
+      get root_path
+      expect(session[:user_id]).to eq(user.id)
+    end
+
+    it "changes nothing after a wrong password" do
+      hash = user.password
+      login!(user, pw: "wrong")
+      expect(user.reload.password).to eq(hash)
+    end
+  end
+
   describe "GET /login", mutant_expression: "SessionsController#login" do
     it "renders the form for a guest" do
       get login_path

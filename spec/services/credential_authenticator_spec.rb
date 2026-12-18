@@ -116,3 +116,61 @@ RSpec.describe CredentialAuthenticator, "#candidate" do
     expect(described_class.call(user.username, "asa32A353#").candidate).to eq(user)
   end
 end
+
+# Users made by the factory always hold a hash at the lowest bcrypt cost (4). The examples set the engine cost,
+# which is what new hashes get, to 5 (or 4 where the stored hash is already current).
+RSpec.describe CredentialAuthenticator, "password hash cost" do
+  let(:password) { "asa32A353#" }
+  let(:user) { create(:user) }
+
+  around do |example|
+    original = BCrypt::Engine.cost
+    BCrypt::Engine.cost = 5
+    example.run
+  ensure
+    BCrypt::Engine.cost = original
+  end
+
+  it "stores a correct password again at the current cost when the stored hash is at a lower one" do
+    old_hash = user.password
+    result = described_class.call(user.username, password)
+    expect(result.user).to eq(user)
+    stored = user.reload.password
+    expect(stored).not_to eq(old_hash)
+    expect(BCrypt::Password.new(stored).cost).to eq(5)
+    expect(BCrypt::Password.new(stored)).to eq(password)
+  end
+
+  it "changes only the password column" do
+    before = user.reload.attributes.except("password", "updated_at")
+    described_class.call(user.username, password)
+    expect(user.reload.attributes.except("password", "updated_at")).to eq(before)
+  end
+
+  it "leaves a hash already at the current cost byte for byte unchanged" do
+    BCrypt::Engine.cost = 4
+    hash = user.password
+    described_class.call(user.username, password)
+    expect(user.reload.password).to eq(hash)
+  end
+
+  it "changes nothing for a wrong password" do
+    hash = user.password
+    described_class.call(user.username, "wrong")
+    expect(user.reload.password).to eq(hash)
+  end
+
+  it "stores the hash again when the correct password meets a deactivated account" do
+    account = create(:user, deactivated_at: Time.current)
+    hash = account.password
+    expect(described_class.call(account.username, password).refusal).to eq(:inactive)
+    expect(account.reload.password).not_to eq(hash)
+  end
+
+  it "leaves the hash of a locked account alone" do
+    account = create(:user, locked: true, locked_until: 5.minutes.from_now)
+    hash = account.password
+    expect(described_class.call(account.username, password).refusal).to eq(:locked)
+    expect(account.reload.password).to eq(hash)
+  end
+end

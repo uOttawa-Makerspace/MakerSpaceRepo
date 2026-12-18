@@ -1673,3 +1673,38 @@ RSpec.describe User, type: :model do
     end
   end
 end
+
+RSpec.describe User, "#rehash_password!" do
+  let(:user) { create(:user) }
+
+  around do |example|
+    original = BCrypt::Engine.cost
+    BCrypt::Engine.cost = 5
+    example.run
+  ensure
+    BCrypt::Engine.cost = original
+  end
+
+  it "stores the password again at the current cost and returns true" do
+    expect(user.rehash_password!("asa32A353#")).to be(true)
+    expect(BCrypt::Password.new(user.reload.password).cost).to eq(5)
+    expect(user.authenticate_password("asa32A353#")).to be(true)
+  end
+
+  it "writes nothing and returns false when the stored password changed after this instance was loaded" do
+    stale = User.find(user.id)
+    stale.password
+    User.find(user.id).store_new_password!("Newer-pass-77!")
+    newer_hash = user.reload.password
+
+    expect(stale.rehash_password!("asa32A353#")).to be(false)
+    expect(user.reload.password).to eq(newer_hash)
+    expect(BCrypt::Password.new(newer_hash)).to eq("Newer-pass-77!")
+    expect(BCrypt::Password.new(newer_hash)).not_to eq("asa32A353#")
+  end
+
+  it "returns false for a hash already at the current cost" do
+    BCrypt::Engine.cost = 4
+    expect(user.rehash_password!("asa32A353#")).to be(false)
+  end
+end
