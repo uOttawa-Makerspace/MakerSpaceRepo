@@ -6,8 +6,8 @@
 
 <h1 class="text-center pt-2 mb-3">
     <span><%= t('staff_dashboard.welcome_to') %></span>
-    <%= select_tag :space_id, options_from_collection_for_select(@all_spaces, :id, :name, @space.id),
-                   id: 'set_space_id', aria: { label: t('common.names.space') }, class: 'form-select fs-2 w-auto d-inline-block', onchange: 'setSpace()' %>
+    <%= render 'shared/space_picker', options: options_from_collection_for_select(@all_spaces, :id, :name, @space.id),
+                                      css_class: 'form-select fs-2 w-auto d-inline-block' %>
 </h1>
 
 <%= render "staff_dashboard/no_assigned_spaces" %>

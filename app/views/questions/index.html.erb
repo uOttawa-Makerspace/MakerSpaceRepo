@@ -2,7 +2,7 @@
   <div class="py-3 padding-10 text-center">
 
     <h2 class="fw-bold"><%= t('questions.index.title') %>
-      <strong><strong><%= select_tag :space_id, options_for_select(Space.options, @space.id), id: 'set_space_id', aria: { label: t('common.names.space') }, class: 'form-select', onchange: 'setSpace()', style: 'padding: 2px;' %></strong></strong>
+      <strong><strong><%= render 'shared/space_picker', options: options_for_select(Space.options, @space.id), css_class: 'form-select question-space-picker' %></strong></strong>
     </h2>
 
     <%= link_to t('questions.index.new'), new_question_path, class: 'btn btn-primary m-5' %>
