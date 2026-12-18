@@ -30,6 +30,17 @@ class Team < ApplicationRecord
     end
   end
 
+  # [label, user id] pairs for choosing a captain among the members: the captain first (if there is one),
+  # then everyone else by name.
+  def captain_options
+    memberships = team_memberships.eager_load(:user).merge(User.by_name)
+    captains, others = memberships.partition(&:role_captain?)
+    (captains + others).map do |membership|
+      user = membership.user
+      ["#{user.name} (#{user.username})", user.id]
+    end
+  end
+
   def captain
     captains = team_memberships.where(role: :captain)
 

@@ -79,6 +79,24 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         expect(others).to eq([["amy Member (amym)", amy.id], ["Zed Member (zedm)", zed.id]])
         expect(options.map(&:last)).not_to include(outsider.id)
       end
+
+      it "lists the captain exactly once, first" do
+        TeamMembership.create!(team: team, user: member, role: :regular_member)
+
+        get edit_admin_team_path(team)
+
+        expect(captain_options.map(&:last)).to eq([captain.id, member.id])
+      end
+
+      it "renders for a team with no captain, offering its members" do
+        TeamMembership.where(team: team).delete_all
+        TeamMembership.create!(team: team, user: member, role: :lead)
+
+        get edit_admin_team_path(team)
+
+        expect(response).to have_http_status(:ok)
+        expect(captain_options).to eq([["#{member.name} (#{member.username})", member.id]])
+      end
     end
 
     describe "show", mutant_expression: "Admin::TeamsController#show" do
