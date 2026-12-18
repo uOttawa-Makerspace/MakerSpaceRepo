@@ -75,6 +75,18 @@ RSpec.describe "Questions (admin question bank)", type: :request, mutant_express
       expect(response.body).not_to include("Other space question")
     end
 
+    it "offers every space sorted by name with the admin's space selected" do
+      space.update!(name: "Mid space")
+      create(:space, name: "Zeta space")
+      create(:space, name: "Alpha space")
+      get questions_path
+      select_html = response.body[/<select[^>]*id="set_space_id".*?<\/select>/m]
+      options = select_html.scan(/<option(?: selected="selected")? value="(\d+)"(?: selected="selected")?>([^<]*)<\/option>/)
+      expect(options.map(&:last)).to eq(["Alpha space", "Mid space", "Zeta space"])
+      expect(options.map(&:first).map(&:to_i)).to eq(Space.order(:name).pluck(:id))
+      expect(select_html).to match(/<option selected="selected" value="#{space.id}">Mid space<\/option>/)
+    end
+
     it "lists a question that has no author with the deleted user label" do
       create(:question, description: "Orphan question here now please", user: nil, trainings: [training])
       get questions_path
