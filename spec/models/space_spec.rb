@@ -54,6 +54,16 @@ RSpec.describe Space, type: :model do
     end
   end
 
+  describe ".options" do
+    it "lists name and id pairs sorted by name" do
+      later = create(:space, name: "Zed Space")
+      earlier = create(:space, name: "Abe Space")
+
+      expect(Space.options).to eq(Space.all.sort_by(&:name).map { |s| [s.name, s.id] })
+      expect(Space.options.values_at(0, -1)).to eq([["Abe Space", earlier.id], ["Zed Space", later.id]])
+    end
+  end
+
   describe "methods" do
     context "#signed_in_users" do
       it "should show the signed in users" do

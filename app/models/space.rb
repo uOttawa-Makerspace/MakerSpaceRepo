@@ -38,6 +38,9 @@ class Space < ApplicationRecord
             presence: true,
             uniqueness: { case_sensitive: false }
 
+  # Dropdown options as [name, id] pairs, sorted by name like the other space lists.
+  def self.options = order(:name).pluck(:name, :id)
+
   # The records this space still has, as the associations that block its deletion. Empty when it can be deleted.
   def blocking_records
     BLOCKING_ASSOCIATIONS.select { |association| public_send(association).exists? }
