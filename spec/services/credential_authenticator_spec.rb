@@ -77,13 +77,7 @@ RSpec.describe CredentialAuthenticator do
 
   it "answers a soft-deleted account as an unknown login" do
     User.unscoped.where(id: user.id).update_all(deleted: true)
-    expect(described_class).to receive(:compare_dummy).once.and_call_original
     expect(described_class.call(user.username, password)).to have_attributes(user: nil, refusal: nil, candidate: nil)
-  end
-
-  it "runs one dummy bcrypt comparison for a login that matches no account" do
-    expect(described_class).to receive(:compare_dummy).with("x").once.and_call_original
-    expect(described_class.call("nobody-here", "x")).to have_attributes(user: nil, refusal: nil, candidate: nil)
   end
 
   it "refuses inactive and unconfirmed accounts after a correct password" do
@@ -181,5 +175,62 @@ RSpec.describe CredentialAuthenticator, "password hash cost" do
     hash = account.password
     expect(described_class.call(account.username, password).refusal).to eq(:locked)
     expect(account.reload.password).to eq(hash)
+  end
+end
+
+# A login that names no account still does one real bcrypt comparison, so it takes about as long as a
+# login for an account that exists. The examples watch the bcrypt work (hash computations), not how the
+# code gets there.
+RSpec.describe CredentialAuthenticator, "dummy comparison" do
+  let(:password) { "asa32A353#" }
+  let(:salts) { [] }
+  let(:secrets) { [] }
+
+  before do
+    # Warm up so the one-time creation of the fixed hash is not counted below.
+    described_class.call("nobody-here", "x")
+    allow(BCrypt::Engine).to receive(:hash_secret).and_wrap_original do |original, secret, salt|
+      salts << salt
+      secrets << secret
+      original.call(secret, salt)
+    end
+  end
+
+  it "does the same single computation for a soft-deleted account as for an unknown login" do
+    user = create(:user)
+    user.update!(deleted: true)
+    salts.clear
+    described_class.call(user.username, password)
+    expect(salts.size).to eq(1)
+  end
+
+  it "does exactly one bcrypt computation, at the current cost, for a login that matches no account" do
+    described_class.call("nobody-here", "x")
+    expect(salts.size).to eq(1)
+    expect(salts.first[4, 2].to_i).to eq(BCrypt::Engine.cost)
+  end
+
+  it "computes against the password that was sent, as text" do
+    described_class.call("nobody-here", "typed-password")
+    described_class.call("nobody-here", 123_456)
+    described_class.call("nobody-here", nil)
+    expect(secrets).to eq(["typed-password", "123456", ""])
+  end
+
+  it "does the same single computation whatever the password" do
+    described_class.call("nobody-here", "")
+    described_class.call("nobody-here", 123_456)
+    described_class.call("nobody-here", nil)
+    expect(salts.size).to eq(3)
+  end
+
+  it "does no extra computation for a login that names an account (one for a wrong password, one for the right one)" do
+    account = create(:user)
+    salts.clear
+    described_class.call(account.username, "wrong")
+    expect(salts.size).to eq(1)
+    salts.clear
+    described_class.call(account.username, password)
+    expect(salts.size).to eq(1)
   end
 end
