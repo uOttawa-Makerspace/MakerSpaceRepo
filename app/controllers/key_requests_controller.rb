@@ -7,6 +7,7 @@ class KeyRequestsController < SessionsController
   before_action :set_key_request, only: %i[show steps update_steps]
   before_action :ensure_request_owner, only: %i[steps update_steps]
   before_action :ensure_editable, only: %i[steps update_steps]
+  before_action :set_supervisor_options, only: %i[new create steps update_steps]
 
   def index
     if @user.key_request.nil?
@@ -97,6 +98,11 @@ class KeyRequestsController < SessionsController
   end
 
   private
+
+  # The first form (new request and wizard step 1) offers every admin as supervisor.
+  def set_supervisor_options
+    @supervisor_options = User.admin_options
+  end
 
   def wizard_step
     params[:step].present? ? params[:step].to_i : 1
