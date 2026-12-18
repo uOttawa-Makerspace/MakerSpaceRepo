@@ -219,17 +219,23 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
       expect(booking_for("timed")).to have_attributes(start_time: Time.utc(2026, 11, 1, 5), end_time: Time.utc(2026, 11, 1, 7))
     end
 
-    it "saves the booking on a second attempt when the database refuses the first insert as a duplicate" do
-      attempts = 0
-      allow_any_instance_of(SubSpaceBooking).to receive(:save_with_status!).and_wrap_original do |original, *args|
-        attempts += 1
-        attempts == 1 ? raise(ActiveRecord::RecordNotUnique, "duplicate google_booking_id") : original.call(*args)
+    # Two syncs of the same new event: the other one commits its insert after this one looked for the booking.
+    it "updates the booking the other sync inserted when the database refuses the duplicate insert" do
+      first_lookup = true
+      allow(SubSpaceBooking).to receive(:find_or_initialize_by).and_wrap_original do |original, *args|
+        if first_lookup
+          first_lookup = false
+          described_class.process(c18_gcal_event(summary: "Winner"))
+          SubSpaceBooking.new(google_booking_id: "evt-1")
+        else
+          original.call(*args)
+        end
       end
 
-      described_class.process(c18_gcal_event)
+      described_class.process(c18_gcal_event(summary: "Loser", location: "STM 126"))
 
-      expect(booking_for("evt-1")).to have_attributes(name: "Team meeting", sub_space: stm124)
       expect(SubSpaceBooking.where(google_booking_id: "evt-1").count).to eq(1)
+      expect(booking_for("evt-1")).to have_attributes(name: "Loser", sub_space: stm126)
     end
 
     it "reports the second attempt's validation failure instead of raising" do
