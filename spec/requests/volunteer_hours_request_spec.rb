@@ -913,24 +913,15 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
     end
 
     it "runs the same number of queries whatever the number of members on the page", :skip_bullet do
-      count_queries = lambda do
-        count = 0
-        counter = lambda do |*, payload|
-          count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached]
-        end
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
-          get volunteer_hour_per_user_volunteer_hours_path
-        end
-        count
-      end
-      count_queries.call # warm caches
-      before_count = count_queries.call
+      page_queries = -> { count_queries { get volunteer_hour_per_user_volunteer_hours_path } }
+      page_queries.call # warm caches
+      before_count = page_queries.call
       3.times do
         member = create(:user, :volunteer_with_volunteer_program)
         create(:volunteer_hour, user: member, volunteer_task: other_task, approval: true, total_time: 2)
         create(:volunteer_hour, user: member, volunteer_task: task, approval: false, total_time: 1)
       end
-      expect(count_queries.call).to eq(before_count)
+      expect(page_queries.call).to eq(before_count)
     end
 
     it "loads each row's task without one query per row" do
