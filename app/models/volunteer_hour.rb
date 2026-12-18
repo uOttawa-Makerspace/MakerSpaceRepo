@@ -33,6 +33,7 @@ class VolunteerHour < ApplicationRecord
   scope :rejected, -> { where(approval: false) }
   scope :not_processed, -> { where(approval: nil) }
   scope :processed, -> { where(approval: [false, true]) }
+  scope :with_task, -> { includes(:volunteer_task) }
 
   def was_processed?
     approval.nil? ? false : true
