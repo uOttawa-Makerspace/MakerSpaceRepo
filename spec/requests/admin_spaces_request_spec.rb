@@ -160,6 +160,16 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(response.body).not_to include("Room Elsewhere")
       end
 
+      it "lists this space's sub spaces ordered by name" do
+        create(:sub_space, space: space, name: "Room C")
+        create(:sub_space, space: space, name: "Room B")
+
+        get edit_admin_space_path(space)
+
+        names = Nokogiri::HTML(response.body).css("input[id^=sub_space_name_]").map { |input| input["value"] }
+        expect(names).to eq(["Room A", "Room B", "Room C"])
+      end
+
       it "offers an empty new training form for this space" do
         get edit_admin_space_path(space)
 

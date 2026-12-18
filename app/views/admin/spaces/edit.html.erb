@@ -251,7 +251,7 @@
         <th><%= t('admin_area.spaces.edit.delete_sub_space') %></th>
       </tr>
       </thead>
-      <% SubSpace.where(space: @space).order(:name).each do |sub_space| %>
+      <% @sub_spaces.each do |sub_space| %>
         <tr>
           <td>
             <%= form_tag admin_space_update_sub_space_path(space_id: @space.id, id: sub_space.id), method: :patch, class: 'input-group input-group-sm' do %>
