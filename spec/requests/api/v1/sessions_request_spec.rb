@@ -23,6 +23,33 @@ RSpec.describe "/api/v1/session", type: :request, mutant_expression: "Api::V1::S
 
   def bearer(token) = { "Authorization" => "Bearer #{token}" }
 
+  describe "password hash cost" do
+    around do |example|
+      original = BCrypt::Engine.cost
+      BCrypt::Engine.cost = 5
+      example.run
+    ensure
+      BCrypt::Engine.cost = original
+    end
+
+    it "stores the password again at the current cost after a successful sign-in, with the usual 201 answer" do
+      user
+      login
+      expect(response).to have_http_status(:created)
+      expect(body.keys).to match_array(%w[access_token access_token_expires_at refresh_token user])
+      stored = BCrypt::Password.new(user.reload.password)
+      expect(stored.cost).to eq(5)
+      expect(stored).to eq(password)
+    end
+
+    it "changes nothing and answers 401 for a wrong password" do
+      hash = user.password
+      login(pw: "wrong")
+      expect(response).to have_http_status(:unauthorized)
+      expect(user.reload.password).to eq(hash)
+    end
+  end
+
   describe "POST /api/v1/session", mutant_expression: "Api::V1::SessionsController#create" do
     it "201s with a token pair and the allowlisted user" do
       freeze_time do

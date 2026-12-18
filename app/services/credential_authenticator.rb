@@ -6,7 +6,8 @@
 # bookkeeping (so a locked account has its lock and count left alone, and a wrong
 # password gets the same bad-credentials answer as an unknown login; a lapsed timed
 # lockout is cleared), then the password is checked with the failed-attempt bookkeeping
-# (User.authenticate), then a deactivated account and an unconfirmed one
+# (User.authenticate; a correct password stored at a lower bcrypt cost than the current one is
+# stored again at the current cost), then a deactivated account and an unconfirmed one
 # are refused. No session or token work happens here; callers do their own.
 #
 # Result#user is the authenticated User or nil; Result#refusal is nil (bad
@@ -29,6 +30,8 @@ class CredentialAuthenticator
     # Bad credentials: User.authenticate counted the failure on its own instance.
     return Result.new(candidate: refetch(candidate)) unless user
 
+    # The password was correct, whatever the account's state: a hash at a lower cost is stored again at the current one.
+    user.rehash_password!(password.to_s)
     result_for(user)
   end
 

@@ -794,6 +794,23 @@ class User < ApplicationRecord
     @pword ||= Password.new(password)
   end
 
+  # Whether the stored hash was made at a lower bcrypt cost than the one new passwords get.
+  def password_hash_outdated?
+    pword.cost < BCrypt::Engine.cost
+  end
+
+  # After the correct plaintext was checked: stores it again at the current bcrypt cost when the stored hash
+  # is at a lower one (the old hash is replaced). Writes the password column only: no validations, no token
+  # version change, so sessions stay valid. Returns whether a new hash was stored.
+  def rehash_password!(plain_password)
+    return false unless password_hash_outdated?
+
+    hashed = Password.create(plain_password)
+    update_column(:password, hashed.to_s)
+    @pword = hashed
+    true
+  end
+
   # The memoized Password must not outlive the row it was built from
   # (a rolled-back change_password reloads the user).
   def reload(*)
