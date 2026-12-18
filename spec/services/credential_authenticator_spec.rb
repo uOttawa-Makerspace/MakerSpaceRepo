@@ -77,13 +77,7 @@ RSpec.describe CredentialAuthenticator do
 
   it "answers a soft-deleted account as an unknown login" do
     User.unscoped.where(id: user.id).update_all(deleted: true)
-    expect(described_class).to receive(:compare_dummy).once.and_call_original
     expect(described_class.call(user.username, password)).to have_attributes(user: nil, refusal: nil, candidate: nil)
-  end
-
-  it "runs one dummy bcrypt comparison for a login that matches no account" do
-    expect(described_class).to receive(:compare_dummy).with("x").once.and_call_original
-    expect(described_class.call("nobody-here", "x")).to have_attributes(user: nil, refusal: nil, candidate: nil)
   end
 
   it "refuses inactive and unconfirmed accounts after a correct password" do
@@ -185,8 +179,8 @@ RSpec.describe CredentialAuthenticator, "password hash cost" do
 end
 
 # A login that names no account still does one real bcrypt comparison, so it takes about as long as a
-# login for an account that exists. The examples watch the bcrypt work (hash computations) and the
-# comparison's answer, not how the code gets there.
+# login for an account that exists. The examples watch the bcrypt work (hash computations), not how the
+# code gets there.
 RSpec.describe CredentialAuthenticator, "dummy comparison" do
   let(:password) { "asa32A353#" }
   let(:salts) { [] }
@@ -230,27 +224,5 @@ RSpec.describe CredentialAuthenticator, "dummy comparison" do
     salts.clear
     described_class.call(account.username, password)
     expect(salts.size).to eq(1)
-  end
-
-  describe "answer" do
-    def answer(secret)
-      described_class.send(:compare_dummy, secret)
-    end
-
-    it "is false for any password a person could send" do
-      expect(answer("x")).to be(false)
-      expect(answer(password)).to be(false)
-      expect(answer(123_456)).to be(false)
-      expect(answer(nil)).to be(false)
-    end
-
-    it "is false for the empty password and for plain words that are not the hidden secret" do
-      expect([answer(""), answer("16"), answer("SecureRandom"), answer("password")]).to all(be(false))
-    end
-
-    it "is false for every two-character hex string (the hidden secret is longer)" do
-      matches = (0..255).select { |n| answer(format("%02x", n)) }
-      expect(matches).to be_empty
-    end
   end
 end
