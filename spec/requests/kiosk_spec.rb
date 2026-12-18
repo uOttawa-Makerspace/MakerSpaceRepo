@@ -258,4 +258,16 @@ RSpec.describe "Kiosks", type: :request, mutant_expression: "KioskController*" d
       end
     end
   end
+
+  describe "GET /kiosk space list order" do
+    it "lists the spaces by name, not creation order, with each space's id as the link target" do
+      zulu = create(:space, name: "Zulu Lab")
+      alpha = create(:space, name: "Alpha Lab")
+      sign_in_as(:admin)
+      get kiosk_index_path
+      names = Nokogiri::HTML(response.body).text
+      expect(names.index("Alpha Lab")).to be < names.index("Zulu Lab")
+      expect(response.body).to include(kiosk_path(alpha.id), kiosk_path(zulu.id))
+    end
+  end
 end

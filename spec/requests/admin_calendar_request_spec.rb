@@ -863,4 +863,20 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
       expect(row.reload.color).to eq(stored)
     end
   end
+
+  describe "GET index space dropdown order" do
+    let(:page) { Nokogiri::HTML(response.body) }
+
+    it "lists the admin's spaces by name, not creation order, with the saved space selected" do
+      zulu = create(:space, name: "Zulu Lab")
+      alpha = create(:space, name: "Alpha Lab")
+      log_in!(admin)
+      admin.update!(space_id: zulu.id)
+      [zulu, alpha].each { |s| StaffSpace.create!(user: admin, space: s, color: "#111111") }
+      get admin_calendar_index_path
+      options = page.css("select#space_id option")
+      expect(options.map { [it.text, it["value"].to_i] }).to eq([["Alpha Lab", alpha.id], ["Zulu Lab", zulu.id]])
+      expect(options.select { it["selected"] }.map { it["value"].to_i }).to eq([zulu.id])
+    end
+  end
 end
