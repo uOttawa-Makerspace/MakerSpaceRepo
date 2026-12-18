@@ -15,7 +15,7 @@ class StaffAreaController < SessionsController
   end
 
   def define_spaces
-    @all_spaces ||= current_user.workable_spaces.order(:name)
+    @space_options ||= current_user.workable_spaces.options
   end
 
   # For the actions that need @space: with no space to work in, the page says so (JSON and scripts get a 403).

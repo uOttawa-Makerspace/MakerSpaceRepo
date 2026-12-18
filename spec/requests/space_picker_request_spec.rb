@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The "current space" select (id set_space_id, read by setSpace() in the page script) appears on four pages.
 # Each page keeps its own classes and wrapper; the select itself is otherwise the same.
-RSpec.describe "Current space picker", type: :request do
+RSpec.describe "Current space picker", type: :request, mutant_expression: "StaffAreaController#define_spaces" do
   let!(:space) { create(:space, name: "Mid space") }
   let!(:other) { create(:space, name: "Alpha space") }
   let!(:admin) { create(:user, :admin, space: space) }
