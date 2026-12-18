@@ -78,7 +78,9 @@ class Admin::TeamsController < AdminAreaController
   def add_member
     if TeamMembership.roles.key?(params[:role])
       tm = TeamMembership.new(user_id: @member.id, team_id: @team.id, role: params[:role])
-      write_flash(tm, "errors.admin.teams.member_not_added", I18n.t("admin_pages.teams.flash.member_added")) { tm.save }
+      write_flash(tm, "errors.admin.teams.member_not_added", I18n.t("admin_pages.teams.flash.member_added")) do
+        tm.refusing_second_captain { tm.save }
+      end
     else
       flash[:alert] = I18n.t("errors.admin.teams.role_unknown")
     end

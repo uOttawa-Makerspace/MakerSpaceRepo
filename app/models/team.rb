@@ -26,7 +26,7 @@ class Team < ApplicationRecord
 
     transaction do
       current&.update!(role: :lead)
-      new_captain_membership.update!(role: :captain)
+      new_captain_membership.refusing_second_captain { new_captain_membership.update!(role: :captain) }
     end
   end
 
