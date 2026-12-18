@@ -92,6 +92,39 @@ RSpec.describe "Staff lists of people sorted by name", type: :request do
       expect_names_in_order
     end
 
+    context "with a team whose members include a deleted account and a membership without a user" do
+      let!(:team) do
+        Team.create!(name: "Sorted").tap { |t| TeamMembership.create!(team: t, user: admin, role: :captain) }
+      end
+      let!(:gone) do
+        create(:user, :regular_user, name: "Gone Member").tap do |user|
+          TeamMembership.create!(team: team, user: user, role: :regular_member)
+          user.update!(deleted: true)
+        end
+      end
+      let!(:kept) do
+        create(:user, :regular_user, name: "Kept Member").tap do |user|
+          TeamMembership.create!(team: team, user: user, role: :regular_member)
+        end
+      end
+
+      before { TeamMembership.new(team: team, role: :regular_member).save!(validate: false) }
+
+      it "shows the team without the deleted member" do
+        get admin_team_path(team)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Kept Member")
+        expect(response.body).not_to include("Gone Member")
+      end
+
+      it "offers the team's live members as captain without the deleted one" do
+        get edit_admin_team_path(team)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Kept Member")
+        expect(response.body).not_to include("Gone Member")
+      end
+    end
+
     it "lists the volunteers by name, each once" do
       people = create_people(:volunteer_with_volunteer_program)
       get volunteer_list_volunteers_path
