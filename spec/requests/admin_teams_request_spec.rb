@@ -109,20 +109,6 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         expect(role_of(captain)).to eq("lead")
       end
 
-      # Legacy data can hold two captains (no database constraint); promoting is then refused by the
-      # model, and the rename and the demotion must roll back with it.
-      it "changes nothing when the new captain is refused" do
-        other = create(:user, :regular_user)
-        TeamMembership.create!(team: team, user: member, role: :regular_member)
-        TeamMembership.new(team: team, user: other, role: :captain).save!(validate: false)
-        patch admin_team_path(team), params: { team: { name: "Alpha5" }, captain: member.id }
-        expect(response).to redirect_to(edit_admin_team_path)
-        expect(flash[:alert]).to eq("The team was not updated. Role has already been taken")
-        expect(team.reload.name).to eq("Alpha")
-        expect(role_of(captain)).to eq("captain")
-        expect(role_of(member)).to eq("regular_member")
-      end
-
       it "promotes the chosen member when the team has no captain" do
         TeamMembership.where(team: team).destroy_all
         TeamMembership.create!(team: team, user: member, role: :lead)
@@ -183,6 +169,19 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         expect(role_of(member)).to be_nil
         patch add_member_admin_team_path(team, member_id: captain.id), params: { role: "lead" }
         expect(flash[:alert]).to eq("The user was not added to the team. User has already been taken")
+      end
+
+      # Two requests can both pass the uniqueness check; the database then refuses the second captain. The check is
+      # skipped on the membership the controller builds so that the index is what refuses it.
+      it "refuses a captain the database refuses, with the same message as the check" do
+        membership = TeamMembership.new(team: team, user: member, role: :captain)
+        allow(membership).to receive(:valid?).and_return(true)
+        allow(TeamMembership).to receive(:new).and_return(membership)
+        patch add_member_admin_team_path(team, member_id: member.id), params: { role: "captain" }
+        expect(response).to redirect_to(admin_team_path(team.id))
+        expect(flash[:alert]).to eq("The user was not added to the team. Role has already been taken")
+        expect(role_of(member)).to be_nil
+        expect(role_of(captain)).to eq("captain")
       end
 
       it "asks for a known role when the role is unknown" do

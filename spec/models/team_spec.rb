@@ -32,6 +32,35 @@ RSpec.describe Team, type: :model do
     end
   end
 
+  describe "#update_with_captain!" do
+    let(:team) { Team.create!(name: "T") }
+    let!(:old_captain) { TeamMembership.create!(team: team, user: create(:user), role: :captain) }
+    let!(:member) { TeamMembership.create!(team: team, user: create(:user)) }
+
+    it "renames the team and swaps the captain together" do
+      team.update_with_captain!({ name: "Renamed" }, member)
+      expect(team.reload.name).to eq("Renamed")
+      expect([old_captain.reload.role, member.reload.role]).to eq(%w[lead captain])
+    end
+
+    # Another request made someone else captain after this one read the team (stale read), and the uniqueness
+    # check is skipped on this membership, so the index is what refuses the second captain. Both are stubbed to
+    # stage that race.
+    it "changes nothing when the database refuses the new captain" do
+      other = create(:user)
+      allow(team.team_memberships).to receive(:role_captain).and_return(TeamMembership.none)
+      allow(member).to receive(:valid?).and_return(true)
+      old_captain.update!(role: :lead)
+      TeamMembership.create!(team: team, user: other, role: :captain)
+
+      expect { team.update_with_captain!({ name: "Renamed" }, member) }
+        .to raise_error(ActiveRecord::RecordInvalid, /Role has already been taken/)
+      expect(team.reload.name).to eq("T")
+      expect(member.reload.role).to eq("regular_member")
+      expect(team.team_memberships.role_captain.pluck(:user_id)).to eq([other.id])
+    end
+  end
+
   it "destroys memberships with the team" do
     team = Team.create!(name: "T")
     TeamMembership.create!(team: team, user: create(:user))

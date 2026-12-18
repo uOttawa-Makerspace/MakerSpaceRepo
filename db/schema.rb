@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1677,6 +1677,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_130000) do
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index ["team_id"], name: "index_team_memberships_on_team_id"
+    t.index ["team_id"], name: "index_team_memberships_on_team_id_captain", unique: true, where: "(role = 2)"
     t.index ["user_id"], name: "index_team_memberships_on_user_id"
     t.check_constraint "role = ANY (ARRAY[0, 1, 2])", name: "team_memberships_role_check"
   end
