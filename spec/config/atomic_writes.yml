@@ -260,6 +260,11 @@ multiple_writes:
       reason: "only called inside the transaction of add_spaces!",
     }
   - {
+      file: app/models/user.rb,
+      method: "User#rehash_password!",
+      reason: "one write (a compare-and-set update_all); Password.create builds a bcrypt hash in memory",
+    }
+  - {
       file: app/models/volunteer_task.rb,
       method: "VolunteerTask#add_joins",
       reason: "only called inside the transaction of update_from_form",
