@@ -1,6 +1,9 @@
 class Team < ApplicationRecord
   has_many :team_memberships, dependent: :destroy
   has_many :members, through: :team_memberships, source: :user
+  has_one :captain_membership, -> { role_captain }, class_name: "TeamMembership", inverse_of: :team, dependent: nil
+  # The captain's user, or nil without a captain (also when the captain's account is soft-deleted).
+  has_one :captain, through: :captain_membership, source: :user
 
   validates :name, presence: true
 
@@ -39,21 +42,5 @@ class Team < ApplicationRecord
       user = membership.user
       ["#{user.name} (#{user.username})", user.id]
     end
-  end
-
-  # The captain's user, or nil without a captain (also when the captain's account is soft-deleted).
-  # Reads the loaded memberships (with their users) when they are loaded, so a list of teams needs no query per team.
-  def captain
-    return team_memberships.find(&:role_captain?)&.user if team_memberships.loaded?
-
-    User.joins(:team_memberships).merge(team_memberships.role_captain).first
-  end
-
-  # How many members have an account that is not soft-deleted, the same as members.count.
-  # Reads the loaded memberships (with their users) when they are loaded.
-  def member_count
-    return team_memberships.count(&:user) if team_memberships.loaded?
-
-    members.count
   end
 end

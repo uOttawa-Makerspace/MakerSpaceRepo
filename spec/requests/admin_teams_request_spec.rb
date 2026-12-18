@@ -66,9 +66,9 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
       end
 
       it "shows each team with its captain's linked name, or none, by team name" do
-        TeamMembership.create!(team: Team.create!(name: "Bravo"), user: member, role: :lead)
         gone = create(:user, :regular_user)
         TeamMembership.create!(team: Team.create!(name: "Charlie"), user: gone, role: :captain)
+        TeamMembership.create!(team: Team.create!(name: "Bravo"), user: member, role: :lead)
         gone.update_columns(deleted: true)
 
         get admin_teams_path
@@ -90,7 +90,7 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         TeamMembership.create!(team: bravo, user: create(:user, :regular_user), role: :regular_member)
         gone = create(:user, :regular_user)
         TeamMembership.create!(team: bravo, user: gone, role: :regular_member)
-        gone.update_columns(deleted: true)
+        gone.update!(deleted: true)
         TeamMembership.create!(team: team, user: create(:user, :regular_user), role: :regular_member)
 
         get admin_teams_path
@@ -105,17 +105,19 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
       end
 
       it "runs the same number of queries however many teams there are" do
-        get admin_teams_path
-        one_team = capture_queries { get admin_teams_path }.size
-
-        3.times do |i|
-          other = Team.create!(name: "More #{i}")
+        add_team = lambda do |name|
+          other = Team.create!(name: name)
           TeamMembership.create!(team: other, user: create(:user), role: :captain)
           TeamMembership.create!(team: other, user: create(:user), role: :lead)
         end
+        add_team.call("More 0")
+        get admin_teams_path
+        two_teams = capture_queries { get admin_teams_path }.size
+
+        2.times { |i| add_team.call("More #{i + 1}") }
         four_teams = capture_queries { get admin_teams_path }.size
 
-        expect(four_teams).to eq(one_team)
+        expect(four_teams).to eq(two_teams)
       end
     end
 
