@@ -42,7 +42,7 @@ RSpec.describe Team, type: :model do
     end
 
     it "creates neither the team nor a membership when the captain cannot be saved as a member" do
-      missing_user = User.new(id: User.maximum(:id).to_i + 1000)
+      missing_user = create(:user).tap(&:delete)
       expect { Team.create_with_captain!({ name: "Alpha" }, missing_user) }
         .to raise_error(ActiveRecord::InvalidForeignKey)
       expect([Team.count, TeamMembership.count]).to eq([0, 0])
