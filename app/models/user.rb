@@ -546,6 +546,10 @@ class User < ApplicationRecord
     order("LOWER(users.name) ASC", id: :asc)
   end
 
+  # Dropdown options as [name, id] pairs, sorted with by_name: every admin, and every admin or staff member.
+  def self.admin_options = where(role: "admin").by_name.pluck(:name, :id)
+  def self.staff_options = staff.by_name.pluck(:name, :id)
+
   # Everyone who may be offered a key: staff and admins (listed whether or not
   # they have filed a key request) plus anyone who has a key request, such as a
   # Teams program member. Whether the request is approved is checked on assign.

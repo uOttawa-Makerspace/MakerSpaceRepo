@@ -71,8 +71,7 @@ class Admin::KeysController < AdminAreaController
   end
 
   def assign
-    @admin_options =
-      User.where(role: "admin").by_name.pluck(:name, :id)
+    @admin_options = User.admin_options
     @staff_options =
       User
         .key_assignable

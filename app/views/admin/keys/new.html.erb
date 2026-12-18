@@ -38,7 +38,7 @@
         </div>
         <div class="mb-4">
           <%= f.label :supervisor_id, t('admin_pages.keys.supervisor_optional'), for: 'supervisor-select', class: 'form-label' %>
-          <%= f.select :supervisor_id, User.where(role: 'admin').by_name.pluck(:name, :id), { prompt: t('admin_pages.keys.choose_supervisor') }, { class: 'form-control', id: 'supervisor-select', data: { controller: 'tom-select', tom_select_preset_value: 'name-select' }, aria: { label: t('common.names.supervisor') } } %>
+          <%= f.select :supervisor_id, User.admin_options, { prompt: t('admin_pages.keys.choose_supervisor') }, { class: 'form-control', id: 'supervisor-select', data: { controller: 'tom-select', tom_select_preset_value: 'name-select' }, aria: { label: t('common.names.supervisor') } } %>
         </div>
         <div class="mb-5" id="notes-container">
           <%= f.trix_label :additional_info, t('admin_pages.keys.notes_optional'), class: 'form-label' %>
