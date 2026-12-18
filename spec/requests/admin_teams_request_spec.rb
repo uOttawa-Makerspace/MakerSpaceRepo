@@ -190,6 +190,13 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         expect(role_of(member)).to be_nil
       end
 
+      it "asks for a role when none is sent" do
+        patch add_member_admin_team_path(team, member_id: member.id)
+        expect(response).to redirect_to(admin_team_path(team.id))
+        expect(flash[:alert]).to eq("Choose a role for the new member: regular member, lead or captain.")
+        expect(role_of(member)).to be_nil
+      end
+
       it "redirects to the index when the team or member is unknown" do
         patch add_member_admin_team_path(0, member_id: member.id), params: { role: "lead" }
         expect(response).to redirect_to(admin_teams_path)

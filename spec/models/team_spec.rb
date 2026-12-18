@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Team, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
+
   it { should have_many(:team_memberships).dependent(:destroy) }
   it { should have_many(:members).through(:team_memberships) }
 
@@ -58,6 +60,66 @@ RSpec.describe Team, type: :model do
       expect(team.reload.name).to eq("T")
       expect(member.reload.role).to eq("regular_member")
       expect(team.team_memberships.role_captain.pluck(:user_id)).to eq([other.id])
+    end
+  end
+
+  describe "#change_captain!" do
+    let(:team) { Team.create!(name: "T") }
+    let!(:old_captain) { TeamMembership.create!(team: team, user: create(:user), role: :captain) }
+    let!(:member) { TeamMembership.create!(team: team, user: create(:user)) }
+
+    it "makes the current captain a lead and the given member the captain" do
+      team.change_captain!(member)
+      expect([old_captain.reload.role, member.reload.role]).to eq(%w[lead captain])
+    end
+
+    it "leaves the other members and the other teams' captains as they were" do
+      lead = TeamMembership.create!(team: team, user: create(:user), role: :lead)
+      other_team = Team.create!(name: "U")
+      other_captain = TeamMembership.create!(team: other_team, user: create(:user), role: :captain)
+      team.change_captain!(member)
+      expect([lead.reload.role, other_captain.reload.role]).to eq(%w[lead captain])
+    end
+
+    it "writes nothing when the given member already is the captain" do
+      before = old_captain.reload.updated_at
+      travel_to(1.hour.from_now) { team.change_captain!(old_captain) }
+      expect(old_captain.reload).to have_attributes(role: "captain", updated_at: before)
+    end
+
+    it "makes the member captain of a team that has none" do
+      old_captain.update!(role: :lead)
+      team.change_captain!(member)
+      expect([old_captain.reload.role, member.reload.role]).to eq(%w[lead captain])
+    end
+
+    it "finds the captain among members who joined before the captain did" do
+      other_team = Team.create!(name: "V")
+      early_lead = TeamMembership.create!(team: other_team, user: create(:user), role: :lead)
+      late_captain = TeamMembership.create!(team: other_team, user: create(:user), role: :captain)
+      newcomer = TeamMembership.create!(team: other_team, user: create(:user))
+      other_team.change_captain!(newcomer)
+      expect([early_lead, late_captain, newcomer].map { |m| m.reload.role }).to eq(%w[lead lead captain])
+    end
+
+    # Another request made someone else captain after this one read the team (stale read), and the uniqueness
+    # check is skipped on this membership, so the index is what refuses the second captain.
+    it "reports the database's refusal of a second captain as a validation error and changes nothing" do
+      other = create(:user)
+      allow(team.team_memberships).to receive(:role_captain).and_return(TeamMembership.none)
+      allow(member).to receive(:valid?).and_return(true)
+      old_captain.update!(role: :lead)
+      TeamMembership.create!(team: team, user: other, role: :captain)
+
+      expect { team.change_captain!(member) }
+        .to raise_error(ActiveRecord::RecordInvalid, /Role has already been taken/)
+      expect(member.reload.role).to eq("regular_member")
+    end
+
+    it "keeps the current captain when the new one cannot be saved" do
+      allow(member).to receive(:update!).and_raise(ActiveRecord::StatementInvalid)
+      expect { team.change_captain!(member) }.to raise_error(ActiveRecord::StatementInvalid)
+      expect([old_captain.reload.role, member.reload.role]).to eq(%w[captain regular_member])
     end
   end
 
