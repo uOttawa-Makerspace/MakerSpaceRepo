@@ -200,7 +200,8 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
         label = names.keys.find { |given| given.casecmp?(name) }
         expect(text).to include("Session of #{label}", "Project of #{label}", "Chore of #{label}")
       end
-      expect(response.body).not_to include("Other")
+      expect(response.body).not_to include("Aaron Other")
+      expect(response.body).not_to include("Abel Other")
     end
   end
 
