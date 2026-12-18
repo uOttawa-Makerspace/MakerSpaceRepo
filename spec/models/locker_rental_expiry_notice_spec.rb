@@ -6,7 +6,8 @@ require "rails_helper"
 # The mail itself, the schedule and the retry rules are pinned in the rake task and job specs.
 RSpec.describe LockerRental, type: :model,
                              mutant_expression: ["LockerRental.notify_expired_rentals!",
-                                                 "LockerRental#send_expiry_notice!"] do
+                                                 "LockerRental#send_expiry_notice!",
+                                                 "LockerRental#expiry_notice_skip_reason"] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -34,6 +35,16 @@ RSpec.describe LockerRental, type: :model,
         "Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker.specifier})"
       end)
       expect { perform_enqueued_jobs }.to change { ActionMailer::Base.deliveries.size }.by(2)
+    end
+
+    it "queues and logs a rental that has no locker assigned" do
+      rental = expired_rental
+      described_class.connection.execute("UPDATE locker_rentals SET locker_id = NULL WHERE id = #{rental.id}")
+
+      count, lines = notify
+
+      expect(count).to eq(1)
+      expect(lines).to eq(["Sent expiration notice for Locker Rental ##{rental.id} (Locker #)"])
     end
 
     it "returns zero and logs nothing when no rental is due" do
@@ -89,12 +100,13 @@ RSpec.describe LockerRental, type: :model,
 
     it "logs to the application log by default" do
       rental = expired_rental
-      allow(Rails.logger).to receive(:info)
+      app_log = instance_spy(ActiveSupport::Logger)
+      allow(Rails).to receive(:logger).and_return(app_log)
 
       described_class.notify_expired_rentals!
 
       sent = "Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker.specifier})"
-      expect(Rails.logger).to have_received(:info).with("[LockerRental] #{sent}")
+      expect(app_log).to have_received(:info).with("[LockerRental] #{sent}")
     end
   end
 
