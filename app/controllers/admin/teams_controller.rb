@@ -13,7 +13,7 @@ class Admin::TeamsController < AdminAreaController
                 only: %i[add_member remove_member promote_member demote_member]
 
   def index
-    @teams = Team.order(name: :asc)
+    @teams = Team.order(name: :asc).includes(team_memberships: :user)
   end
 
   def show

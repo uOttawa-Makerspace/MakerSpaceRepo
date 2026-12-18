@@ -83,8 +83,57 @@ RSpec.describe Team, type: :model do
       user.update_columns(deleted: true)
       expect(count_queries { team.captain }).to eq(1)
 
-      team.team_memberships.delete_all
+      TeamMembership.where(team: team).delete_all
       expect(count_queries { team.captain }).to eq(1)
+    end
+
+    it "gives the same captain without a query when the memberships are loaded with their users" do
+      user = create(:user)
+      TeamMembership.create!(team: team, user: create(:user), role: :lead)
+      TeamMembership.create!(team: team, user: user, role: :captain)
+      TeamMembership.create!(team: team, user: create(:user), role: :regular_member)
+      loaded = Team.includes(team_memberships: :user).find(team.id)
+
+      expect(count_queries { loaded.captain }).to eq(0)
+      expect(loaded.captain).to eq(user)
+
+      user.update_columns(deleted: true)
+      expect(Team.includes(team_memberships: :user).find(team.id).captain).to be_nil
+    end
+
+    it "is nil without a query when the loaded memberships have no captain" do
+      TeamMembership.create!(team: team, user: create(:user), role: :lead)
+      loaded = Team.includes(team_memberships: :user).find(team.id)
+
+      expect(count_queries { loaded.captain }).to eq(0)
+      expect(loaded.captain).to be_nil
+    end
+  end
+
+  describe "#member_count" do
+    let(:team) { Team.create!(name: "T") }
+
+    before do
+      TeamMembership.create!(team: team, user: create(:user), role: :captain)
+      TeamMembership.create!(team: team, user: create(:user), role: :lead)
+      gone = create(:user)
+      TeamMembership.create!(team: team, user: gone, role: :regular_member)
+      gone.update_columns(deleted: true)
+    end
+
+    it "counts members whose accounts are not soft-deleted" do
+      expect(team.member_count).to eq(2)
+    end
+
+    it "counts in one query when the memberships are not loaded" do
+      expect(count_queries { team.member_count }).to eq(1)
+    end
+
+    it "gives the same count without a query when the memberships are loaded with their users" do
+      loaded = Team.includes(team_memberships: :user).find(team.id)
+
+      expect(count_queries { loaded.member_count }).to eq(0)
+      expect(loaded.member_count).to eq(2)
     end
   end
 

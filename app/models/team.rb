@@ -42,7 +42,18 @@ class Team < ApplicationRecord
   end
 
   # The captain's user, or nil without a captain (also when the captain's account is soft-deleted).
+  # Reads the loaded memberships (with their users) when they are loaded, so a list of teams needs no query per team.
   def captain
+    return team_memberships.find(&:role_captain?)&.user if team_memberships.loaded?
+
     User.joins(:team_memberships).merge(team_memberships.role_captain).first
+  end
+
+  # How many members have an account that is not soft-deleted, the same as members.count.
+  # Reads the loaded memberships (with their users) when they are loaded.
+  def member_count
+    return team_memberships.count(&:user) if team_memberships.loaded?
+
+    members.count
   end
 end
