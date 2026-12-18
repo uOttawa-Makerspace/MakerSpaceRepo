@@ -16,7 +16,8 @@ class AddUniqueCaptainIndexToTeamMemberships < ActiveRecord::Migration[8.1]
   def up
     add_unique_index_concurrently :team_memberships, :team_id,
                                   name: INDEX_NAME, where: "role = #{CAPTAIN_ROLE}",
-                                  remedy: "Give all but one captain of each team another role, then run the migration again"
+                                  remedy: "Give all but one captain of each team another role, " \
+                                          "then run the migration again"
   end
 
   def down

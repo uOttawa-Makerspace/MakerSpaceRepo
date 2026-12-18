@@ -17,8 +17,9 @@ RSpec.describe AddUniqueCaptainIndexToTeamMemberships do
   before { conn.execute("DROP INDEX IF EXISTS #{index}") }
 
   after do
-    TeamMembership.where(team_id: [team.id, clean_team.id]).delete_all
-    Team.where(id: [team.id, clean_team.id]).delete_all
+    team_ids = [team.id, clean_team.id]
+    TeamMembership.where(team_id: team_ids).delete_all
+    Team.where(id: team_ids).delete_all
     users.each(&:destroy)
     migrate(:up) unless found
   end
@@ -31,13 +32,12 @@ RSpec.describe AddUniqueCaptainIndexToTeamMemberships do
   end
 
   def insert(team, user, role)
-    TeamMembership.insert_all!([{ team_id: team.id, user_id: user.id, role: role, created_at: Time.current,
-                                  updated_at: Time.current }]).rows.flatten.first
+    TeamMembership.new(team_id: team.id, user_id: user.id, role: role).tap { |tm| tm.save!(validate: false) }.id
   end
 
   it "stops naming the team and its captain rows when a team has two captains, and changes nothing" do
-    ids = [insert(team, users[0], 2), insert(team, users[1], 2)]
-    insert(clean_team, users[2], 2)
+    ids = [insert(team, users[0], :captain), insert(team, users[1], :captain)]
+    insert(clean_team, users[2], :captain)
 
     expect { migrate }.to raise_error(UniqueIndexGuard::DuplicatesFound, /team_id=#{team.id} -> ids #{ids.join(',')}/)
     expect(found).to be_nil
@@ -45,16 +45,16 @@ RSpec.describe AddUniqueCaptainIndexToTeamMemberships do
   end
 
   it "builds a valid partial unique index over captains only and removes it on down" do
-    insert(team, users[0], 2)
-    insert(team, users[1], 1)
-    insert(team, users[2], 0)
+    insert(team, users[0], :captain)
+    insert(team, users[1], :lead)
+    insert(team, users[2], :regular_member)
 
     migrate
 
     expect(found).to have_attributes(unique: true, columns: ["team_id"], where: "(role = 2)")
     expect(found).to be_valid
-    expect { insert(team, users[3], 2) }.to raise_error(ActiveRecord::RecordNotUnique)
-    expect { insert(clean_team, users[3], 2) }.not_to raise_error
+    expect { insert(team, users[3], :captain) }.to raise_error(ActiveRecord::RecordNotUnique)
+    expect { insert(clean_team, users[3], :captain) }.not_to raise_error
 
     migrate(:down)
     expect(found).to be_nil
