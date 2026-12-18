@@ -827,7 +827,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(page.css("td.username + td b").map { |b| b.text.strip }).to eq(["3.0"])
     end
 
-    it "shows each member's approved total and reviewed rows, including a member with no approved hours" do
+    it "shows each member's approved total and reviewed rows, also for a member with no approved hours" do
       third = create(:user, :volunteer_with_volunteer_program)
       create(:volunteer_hour, user: other_volunteer, volunteer_task: other_task, approval: true, total_time: 5.5)
       create(:volunteer_hour, user: third, volunteer_task: task, approval: false, total_time: 6)
@@ -843,9 +843,31 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       end
       expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.downcase })
       expect(members[owner.name.downcase][:total]).to eq("3.0")
-      expect(members[other_volunteer.name.downcase]).to eq(total: "5.5", rows: [["front desk", "Time Worked: 5.5", "Approved"]])
+      expect(members[other_volunteer.name.downcase])
+        .to eq(total: "5.5", rows: [["front desk", "Time Worked: 5.5", "Approved"]])
       expect(members[third.name.downcase][:total]).to eq("0.0")
       expect(members[third.name.downcase][:rows].map(&:last)).to eq(["Not Approved"])
+    end
+
+    it "runs the same number of queries whatever the number of members on the page", :skip_bullet do
+      count_queries = lambda do
+        count = 0
+        counter = lambda do |*, payload|
+          count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached]
+        end
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          get volunteer_hour_per_user_volunteer_hours_path
+        end
+        count
+      end
+      count_queries.call # warm caches
+      before_count = count_queries.call
+      3.times do
+        member = create(:user, :volunteer_with_volunteer_program)
+        create(:volunteer_hour, user: member, volunteer_task: other_task, approval: true, total_time: 2)
+        create(:volunteer_hour, user: member, volunteer_task: task, approval: false, total_time: 1)
+      end
+      expect(count_queries.call).to eq(before_count)
     end
 
     it "loads each row's task without one query per row" do

@@ -93,6 +93,9 @@ class VolunteerHoursController < VolunteersController
     scope = User.volunteers.joins(:volunteer_hours).distinct
     @pagy, @users_with_volunteer_hours = pagy(scope, limit: 15)
     @total_volunteers = User.volunteers.count
+    user_ids = @users_with_volunteer_hours.map(&:id)
+    @approved_totals = VolunteerHour.approved_totals_for(user_ids)
+    @reviewed_hours = VolunteerHour.reviewed_for(user_ids)
   end
 
   private
