@@ -41,8 +41,8 @@ class VolunteerHour < ApplicationRecord
     Hash.new(BigDecimal(0)).merge(approved.where(user_id: user_ids).group(:user_id).sum(:total_time))
   end
 
-  # Approved hours of the rows in the current scope, added up in Ruby so that a limited scope (one page of
-  # a list) totals only its own rows. An empty scope reads as the integer 0.
+  # Approved hours of the rows in the current scope, added up in one query. A limited scope totals only its
+  # own rows, so call it on the whole list, not on one page of it. An empty scope reads as the integer 0.
   def self.approved_hours_total
     approved.pluck(:total_time).sum
   end

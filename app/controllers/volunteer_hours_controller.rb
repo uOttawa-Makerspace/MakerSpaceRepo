@@ -15,7 +15,7 @@ class VolunteerHoursController < VolunteersController
     @user = current_user
     scope = VolunteerHour.where(user_id: @user.id).with_task.order(created_at: :desc)
     @pagy, @user_volunteer_hours = pagy(scope, limit: 50)
-    @total_hours = @user_volunteer_hours.approved_hours_total
+    @total_hours = scope.approved_hours_total
     load_new_hour_form
   end
 
