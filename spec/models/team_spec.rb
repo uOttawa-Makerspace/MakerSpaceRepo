@@ -60,6 +60,32 @@ RSpec.describe Team, type: :model do
       TeamMembership.create!(team: team, user: user, role: :captain)
       expect(team.captain).to eq(user)
     end
+
+    it "is nil when the captain's account is soft-deleted, though the membership remains" do
+      user = create(:user)
+      TeamMembership.create!(team: team, user: user, role: :captain)
+      user.update_columns(deleted: true)
+
+      expect(team.captain).to be_nil
+      expect(team.team_memberships.role_captain.count).to eq(1)
+    end
+
+    it "ignores the captains of other teams" do
+      TeamMembership.create!(team: Team.create!(name: "Other"), user: create(:user), role: :captain)
+      expect(team.captain).to be_nil
+    end
+
+    it "runs one query for a captain, a missing captain and a soft-deleted captain" do
+      user = create(:user)
+      TeamMembership.create!(team: team, user: user, role: :captain)
+      expect(count_queries { team.captain }).to eq(1)
+
+      user.update_columns(deleted: true)
+      expect(count_queries { team.captain }).to eq(1)
+
+      team.team_memberships.delete_all
+      expect(count_queries { team.captain }).to eq(1)
+    end
   end
 
   describe "#update_with_captain!" do
