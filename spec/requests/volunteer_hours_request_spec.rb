@@ -827,6 +827,27 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(page.css("td.username + td b").map { |b| b.text.strip }).to eq(["3.0"])
     end
 
+    it "shows each member's approved total and reviewed rows, including a member with no approved hours" do
+      third = create(:user, :volunteer_with_volunteer_program)
+      create(:volunteer_hour, user: other_volunteer, volunteer_task: other_task, approval: true, total_time: 5.5)
+      create(:volunteer_hour, user: third, volunteer_task: task, approval: false, total_time: 6)
+      create(:volunteer_hour, user: third, volunteer_task: task, approval: nil, total_time: 8)
+      get volunteer_hour_per_user_volunteer_hours_path
+      page = Nokogiri::HTML(response.body)
+      members = page.css("td.username").to_h do |cell|
+        main = cell.parent
+        detail = main.next_element
+        [cell.text.squish.downcase,
+          {total: main.css("b").text.strip,
+           rows: detail.css("th.volunteer_task").map { |th| th.parent.css("th").map { |c| c.text.squish } }}]
+      end
+      expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.downcase })
+      expect(members[owner.name.downcase][:total]).to eq("3.0")
+      expect(members[other_volunteer.name.downcase]).to eq(total: "5.5", rows: [["front desk", "Time Worked: 5.5", "Approved"]])
+      expect(members[third.name.downcase][:total]).to eq("0.0")
+      expect(members[third.name.downcase][:rows].map(&:last)).to eq(["Not Approved"])
+    end
+
     it "loads each row's task without one query per row" do
       get volunteer_hour_per_user_volunteer_hours_path
       expect(response).to have_http_status(:ok)
