@@ -25,11 +25,18 @@ RSpec.describe Upvote, type: :model do
     context "#voted?" do
       it "should see the voted comment" do
         upvote = create(:upvote)
-        expect(Upvote.voted?(upvote.user_id, upvote.comment_id)).to be_truthy
+        expect(Upvote.voted?(upvote.user_id, upvote.comment_id)).to be(true)
       end
 
       it "should see no voted comment" do
-        expect(Upvote.voted?(0, 10_055)).to be_falsey
+        expect(Upvote.voted?(0, 10_055)).to be(false)
+      end
+
+      it "is false for another user's vote on the comment and for the user's vote on another comment" do
+        upvote = create(:upvote)
+        other_user = create(:user, :regular_user)
+        expect(Upvote.voted?(other_user.id, upvote.comment_id)).to be(false)
+        expect(Upvote.voted?(upvote.user_id, create(:comment).id)).to be(false)
       end
     end
   end
@@ -52,6 +59,16 @@ RSpec.describe Upvote, type: :model do
   describe ".cast" do
     let(:user) { create(:user, :regular_user) }
     let(:comment) { create(:comment) }
+
+    it "records a downvote as a downvote and counts it as minus one" do
+      expect(Upvote.cast(user, comment, true)).to be(true)
+      expect([Upvote.sole.downvote, comment.reload.upvote]).to eq([true, -1])
+    end
+
+    it "records an upvote as not a downvote" do
+      Upvote.cast(user, comment, false)
+      expect(Upvote.sole.downvote).to be(false)
+    end
 
     it "records the vote and counts it once" do
       expect(Upvote.cast(user, comment, false)).to be(true)
@@ -92,11 +109,65 @@ RSpec.describe Upvote, type: :model do
       expect(Upvote.retract(user, comment, true)).to be(true)
       expect([Upvote.count, comment.reload.upvote]).to eq([0, 0])
     end
+
+    it "takes the vote off the counter by its own weight, up or down" do
+      Upvote.cast(user, comment, true)
+      Upvote.retract(user, comment, true)
+      expect(comment.reload.upvote).to eq(0)
+      Upvote.cast(user, comment, false)
+      Upvote.retract(user, comment, false)
+      expect(comment.reload.upvote).to eq(0)
+    end
+
+    it "returns false and changes nothing when the user has no vote" do
+      expect(Upvote.retract(user, comment, false)).to be(false)
+      expect(comment.reload.upvote).to eq(0)
+    end
+
+    it "returns false and keeps the vote when it is of the other kind" do
+      Upvote.cast(user, comment, false)
+      expect(Upvote.retract(user, comment, true)).to be(false)
+      expect([Upvote.count, comment.reload.upvote]).to eq([1, 1])
+    end
+
+    it "removes only the user's own vote on that comment" do
+      other = create(:user, :regular_user)
+      other_comment = create(:comment)
+      Upvote.cast(other, comment, false)
+      Upvote.cast(user, other_comment, false)
+      expect(Upvote.retract(user, comment, false)).to be(false)
+      expect(Upvote.count).to eq(2)
+    end
   end
 
   describe ".switch" do
     let(:user) { create(:user, :regular_user) }
     let(:comment) { create(:comment) }
+
+    it "changes only the user's own vote on that comment" do
+      other = create(:user, :regular_user)
+      other_comment = create(:comment)
+      Upvote.cast(other, comment, false)
+      Upvote.cast(user, other_comment, false)
+      expect(Upvote.switch(user, comment, true)).to be(false)
+      expect(Upvote.pluck(:downvote)).to eq([false, false])
+      expect(comment.reload.upvote).to eq(1)
+    end
+
+    it "leaves the user's votes on other comments as they were" do
+      other_comment = create(:comment)
+      Upvote.cast(user, comment, false)
+      Upvote.cast(user, other_comment, false)
+      Upvote.switch(user, comment, true)
+      expect(user.upvotes.find_by(comment_id: other_comment.id).downvote).to be(false)
+      expect(other_comment.reload.upvote).to eq(1)
+    end
+
+    it "keeps the new kind on the vote" do
+      Upvote.cast(user, comment, false)
+      Upvote.switch(user, comment, true)
+      expect(Upvote.sole.downvote).to be(true)
+    end
 
     it "moves the counter by two each way and counts nothing when the vote is already of that kind" do
       Upvote.cast(user, comment, false)
@@ -113,7 +184,7 @@ RSpec.describe Upvote, type: :model do
     end
   end
 
-  describe "the author's reputation" do
+  describe "the author's reputation", mutant_expression: %w[Upvote.cast Upvote.switch Upvote.retract] do
     let(:user) { create(:user, :regular_user) }
     let(:comment) { create(:comment) }
     let(:author) { comment.user }
@@ -151,7 +222,7 @@ RSpec.describe Upvote, type: :model do
     end
   end
 
-  describe "counting with the vote" do
+  describe "counting with the vote", mutant_expression: %w[Upvote.cast Upvote.switch Upvote.retract] do
     it "does not keep the vote when the counter cannot be written" do
       user = create(:user, :regular_user)
       comment = create(:comment)
@@ -161,7 +232,7 @@ RSpec.describe Upvote, type: :model do
     end
   end
 
-  describe "when no comment row is counted" do
+  describe "when no comment row is counted", mutant_expression: %w[Upvote.cast Upvote.switch Upvote.retract] do
     let(:user) { create(:user, :regular_user) }
     let(:comment) { create(:comment) }
 
