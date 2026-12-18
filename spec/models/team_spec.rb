@@ -19,6 +19,34 @@ RSpec.describe Team, type: :model do
     expect(Team.new(name: "Same")).to be_valid
   end
 
+  describe "#captain_options", mutant_expression: "Team#captain_options" do
+    let(:team) { Team.create!(name: "Alpha") }
+
+    def join(user, role) = TeamMembership.create!(team: team, user: user, role: role)
+
+    it "puts the captain first, then the other members by name ignoring case, each once" do
+      zed = create(:user, :regular_user, name: "Zed", username: "zedu")
+      amy = create(:user, :regular_user, name: "amy", username: "amyu")
+      boss = create(:user, :regular_user, name: "Zzz Boss", username: "boss")
+      join(zed, :lead)
+      join(amy, :regular_member)
+      join(boss, :captain)
+
+      expect(team.captain_options).to eq([["Zzz Boss (boss)", boss.id], ["amy (amyu)", amy.id], ["Zed (zedu)", zed.id]])
+    end
+
+    it "lists the members when the team has no captain" do
+      amy = create(:user, :regular_user, name: "amy", username: "amyu")
+      join(amy, :lead)
+
+      expect(team.captain_options).to eq([["amy (amyu)", amy.id]])
+    end
+
+    it "is empty for a team with no members" do
+      expect(team.captain_options).to eq([])
+    end
+  end
+
   describe "#captain" do
     let(:team) { Team.create!(name: "T") }
 

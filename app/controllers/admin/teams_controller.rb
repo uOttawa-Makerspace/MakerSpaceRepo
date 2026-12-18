@@ -26,26 +26,7 @@ class Admin::TeamsController < AdminAreaController
   end
 
   def edit
-    @captain_select = []
-    captain = @team.captain
-    @captain_select << [
-      captain.name + " (" + captain.username + ")",
-      captain.id
-    ]
-
-    team_memberships =
-      @team
-        .team_memberships
-        .except(:captain)
-        .includes(:user)
-        .references(:user)
-        .merge(User.by_name)
-    team_memberships.each do |tm|
-      @captain_select << [
-        tm.user.name + " (" + tm.user.username + ")",
-        tm.user.id
-      ]
-    end
+    @captain_select = @team.captain_options
   end
 
   def create
