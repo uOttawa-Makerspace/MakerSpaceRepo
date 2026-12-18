@@ -1327,6 +1327,7 @@ RSpec.describe User, type: :model do
     end
 
     it "is valid just before 24 hours and dead from 24 hours on" do
+      freeze_time
       token = u.generate_email_change_token(new_email)
       travel_to(24.hours.from_now - 1.second) { expect(User.email_change_from_token(token)).to eq([u, new_email]) }
       travel_to(24.hours.from_now + 1.second) { expect(User.email_change_from_token(token)).to be_nil }
