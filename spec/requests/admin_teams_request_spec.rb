@@ -87,7 +87,8 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
       end
 
       it "lists captain, then leads, then regular members, each group by name ignoring case" do
-        { "Zed Lead" => :lead, "adam Lead" => :lead, "Bob Regular" => :regular_member, "amy Regular" => :regular_member }
+        { "Zed Lead" => :lead, "adam Lead" => :lead,
+          "Bob Regular" => :regular_member, "amy Regular" => :regular_member }
           .each do |name, role|
             TeamMembership.create!(team: team, user: create(:user, :regular_user, name: name), role: role)
           end
