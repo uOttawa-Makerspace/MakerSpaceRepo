@@ -219,5 +219,20 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)",
       selected = Nokogiri::HTML(response.body).css("select#contact_info_space_id option[selected]")
       expect(selected.map { it["value"].to_i }).to eq([@zulu.id])
     end
+
+    it "marks no space as selected on the edit form when the contact has none" do
+      info.update!(space_id: nil)
+      get edit_admin_contact_info_path(info)
+      expect(Nokogiri::HTML(response.body).css("select#contact_info_space_id option[selected]")).to be_empty
+    end
+
+    it "keeps the full ordered list with nothing selected when a failed create re-renders the new form" do
+      allow_any_instance_of(ContactInfo).to receive(:save) { |record| record.errors.add(:email, "is invalid") && false }
+      post admin_contact_infos_path, params: valid_params(space_id: @zulu.id.to_s)
+      doc = Nokogiri::HTML(response.body)
+      pairs = doc.css("select#contact_info_space_id option").map { [it.text, it["value"].to_i] }
+      expect(pairs).to eq(Space.order(:name).pluck(:name, :id))
+      expect(doc.css("select#contact_info_space_id option[selected]")).to be_empty
+    end
   end
 end

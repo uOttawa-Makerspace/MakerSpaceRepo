@@ -1,4 +1,6 @@
 class Admin::ContactInfosController < AdminAreaController
+  before_action :load_space_options, only: %i[new create edit]
+
   def index
     @contact_infos = ContactInfo.all.order(name: :asc)
   end
@@ -41,6 +43,10 @@ class Admin::ContactInfosController < AdminAreaController
   end
 
   private
+
+  def load_space_options
+    @space_options = Space.options
+  end
 
   def contact_infos_params
     params.expect(
