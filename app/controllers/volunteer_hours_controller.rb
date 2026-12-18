@@ -15,8 +15,7 @@ class VolunteerHoursController < VolunteersController
     @user = current_user
     scope = VolunteerHour.where(user_id: @user.id).with_task.order(created_at: :desc)
     @pagy, @user_volunteer_hours = pagy(scope, limit: 50)
-    @total_hours =
-      calculate_hours(@user_volunteer_hours.approved.pluck(:total_time))
+    @total_hours = @user_volunteer_hours.approved_hours_total
     load_new_hour_form
   end
 
@@ -86,10 +85,10 @@ class VolunteerHoursController < VolunteersController
   end
 
   def volunteer_hour_per_user
-    total_hours_by_approval = VolunteerHour.group(:approval).sum(:total_time)
-    @total_volunteer_hours_requested = VolunteerHour.sum(:total_time)
-    @total_volunteer_hour_approved = total_hours_by_approval[true]
-    @total_volunteer_hour_rejected = total_hours_by_approval[false]
+    totals = VolunteerHour.totals_by_approval
+    @total_volunteer_hours_requested = totals[:requested]
+    @total_volunteer_hour_approved = totals[:approved]
+    @total_volunteer_hour_rejected = totals[:rejected]
     scope = User.where(id: User.volunteers.joins(:volunteer_hours)).by_name
     @pagy, @users_with_volunteer_hours = pagy(scope, limit: 15)
     @total_volunteers = User.volunteers.count

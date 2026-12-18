@@ -97,6 +97,67 @@ RSpec.describe VolunteerHour, type: :model do
     end
   end
 
+  describe ".totals_by_approval" do
+    it "reads as a decimal zero requested and integer zero approved and rejected without hours" do
+      expect(VolunteerHour.totals_by_approval).to eq(requested: 0, approved: 0, rejected: 0)
+      expect(VolunteerHour.totals_by_approval[:requested]).to be_a(BigDecimal)
+      expect(VolunteerHour.totals_by_approval[:approved]).to be_an(Integer)
+      expect(VolunteerHour.totals_by_approval[:rejected]).to be_an(Integer)
+    end
+
+    it "adds up every review state, pending included in the requested total only" do
+      create(:volunteer_hour, approval: true, total_time: 2)
+      create(:volunteer_hour, approval: true, total_time: 1.25)
+      create(:volunteer_hour, approval: false, total_time: 4.5)
+      create(:volunteer_hour, approval: nil, total_time: 8)
+      expect(VolunteerHour.totals_by_approval).to eq(
+        requested: BigDecimal("15.75"), approved: BigDecimal("3.25"), rejected: BigDecimal("4.5")
+      )
+    end
+
+    it "keeps a state with no hours at integer zero next to states that have some" do
+      create(:volunteer_hour, approval: nil, total_time: 3)
+      totals = VolunteerHour.totals_by_approval
+      expect(totals).to eq(requested: 3, approved: 0, rejected: 0)
+      expect(totals[:requested]).to be_a(BigDecimal)
+      expect(totals[:approved]).to be_an(Integer)
+    end
+
+    it "runs one query" do
+      create(:volunteer_hour, approval: true, total_time: 2)
+      expect(count_queries(ignore: %w[SCHEMA], cached: true) { VolunteerHour.totals_by_approval }).to eq(1)
+    end
+  end
+
+  describe ".approved_hours_total" do
+    it "adds up the approved hours of the scope only" do
+      user = create(:user)
+      create(:volunteer_hour, user: user, approval: true, total_time: 2)
+      create(:volunteer_hour, user: user, approval: true, total_time: 1.25)
+      create(:volunteer_hour, user: user, approval: false, total_time: 4)
+      create(:volunteer_hour, user: user, approval: nil, total_time: 8)
+      create(:volunteer_hour, approval: true, total_time: 16)
+      total = VolunteerHour.where(user_id: user.id).approved_hours_total
+      expect(total).to eq(BigDecimal("3.25"))
+      expect(total).to be_a(BigDecimal)
+    end
+
+    it "totals only the rows of a limited scope" do
+      user = create(:user)
+      create(:volunteer_hour, user: user, approval: true, total_time: 1, created_at: 3.days.ago)
+      create(:volunteer_hour, user: user, approval: true, total_time: 2, created_at: 2.days.ago)
+      create(:volunteer_hour, user: user, approval: true, total_time: 4, created_at: 1.day.ago)
+      page = VolunteerHour.where(user_id: user.id).order(created_at: :desc).limit(2)
+      expect(page.approved_hours_total).to eq(6)
+    end
+
+    it "reads as the integer 0 without approved hours" do
+      create(:volunteer_hour, approval: nil, total_time: 8)
+      expect(VolunteerHour.approved_hours_total).to eq(0)
+      expect(VolunteerHour.approved_hours_total).to be_an(Integer)
+    end
+  end
+
   describe ".reviewed_for", :skip_bullet do
     let(:ann) { create(:user) }
     let(:bob) { create(:user) }
