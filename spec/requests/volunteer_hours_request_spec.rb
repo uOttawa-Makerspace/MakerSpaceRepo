@@ -865,6 +865,18 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(first.css("td.username").size).to eq(15)
       expect(second.css("td.username").size).to eq(1)
     end
+
+    it "lists every member once across the pages, ordered by name" do
+      names = (1..17).map { |i| format("Member %02d", i) }
+      names.reverse_each do |name|
+        make_hour(user: create(:user, :volunteer_with_volunteer_program, name: name), approval: true)
+      end
+      shown = (1..2).flat_map do |page|
+        get volunteer_hour_per_user_volunteer_hours_path(page: page)
+        Nokogiri::HTML(response.body).css("td.username").map { |cell| cell.text.squish }
+      end
+      expect(shown).to eq(names)
+    end
   end
 
   describe "volunteer_hour_per_user rows",
