@@ -42,7 +42,7 @@ class VolunteerHour < ApplicationRecord
   end
 
   # Approved hours of the rows in the current scope, added up in one query: the one rule for a user's approved
-  # total. A limited scope totals only its own rows, so call it on the whole list, not on one page of it.
+  # total. A SQL sum ignores limit and offset, so one page of a list still totals the whole list.
   # An empty scope reads as a decimal 0.
   def self.approved_hours_total
     approved.sum(:total_time)
