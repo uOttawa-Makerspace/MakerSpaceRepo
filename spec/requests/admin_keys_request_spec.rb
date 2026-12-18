@@ -262,6 +262,28 @@ RSpec.describe "Admin keys",
       expect(response.body.scan(/<option /).size).to be >= 4
     end
 
+    it "offers the admins as supervisors and the staff as holders, each by name ignoring case" do
+      lower = create(:user, :admin, name: "bravo supervisor")
+      upper = create(:user, :admin, name: "Alpha Supervisor")
+      supervisor.update!(name: "Zed Supervisor")
+      signed_in = User.where(role: "admin").where.not(id: [lower.id, upper.id, supervisor.id]).sole
+      signed_in.update!(name: "Yan Admin")
+      holder.update!(name: "Zoe Holder")
+      lower_holder = create(:user, :staff, name: "abe holder")
+      regular = create(:user, :regular_user, name: "Aaron Regular")
+
+      get admin_key_assign_path(key)
+
+      page = Nokogiri::HTML(response.body)
+      supervisors = page.css("#supervisor-select option").map { |option| [option.text, option["value"]] }
+      expect(supervisors.drop(1)).to eq([["Alpha Supervisor", upper.id.to_s], ["bravo supervisor", lower.id.to_s],
+                                         ["Yan Admin", signed_in.id.to_s], ["Zed Supervisor", supervisor.id.to_s]])
+      expect(supervisors.first.last).to eq("")
+      holders = page.css("#key-request-select option").map { |option| option["value"] }
+      expect(holders.index(lower_holder.id.to_s)).to be < holders.index(holder.id.to_s)
+      expect(holders).not_to include(regular.id.to_s)
+    end
+
     it "assigns an inventory key: key becomes held and a KeyTransaction with the deposit is created" do
       expect {
         patch admin_key_assign_key_path(key), params: { key: { user_id: holder.id, supervisor_id: supervisor.id }, deposit_amount: 25 }

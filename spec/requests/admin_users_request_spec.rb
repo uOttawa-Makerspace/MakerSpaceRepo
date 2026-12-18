@@ -329,6 +329,38 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
       expect(response).to have_http_status(:ok)
     end
 
+    it "manage_roles lists the admins and the staff, each table by name ignoring case" do
+      admin.update!(name: "Zed Admin")
+      create(:user, :admin, name: "bravo admin")
+      create(:user, :admin, name: "Alpha Admin")
+      create(:user, :staff, name: "yan staff")
+      create(:user, :staff, name: "Bea Staff")
+      create(:user, :regular_user, name: "Aaron Regular")
+
+      get manage_roles_admin_users_path
+
+      page = Nokogiri::HTML(response.body)
+      names = ->(table) { page.css("#{table} tr:has(td a) td:first-child").map { |cell| cell.text.strip } }
+      expect(names.call("#admin_table")).to eq(["Alpha Admin", "bravo admin", "Zed Admin"])
+      expect(names.call("#staff_table")).to eq(["Bea Staff", "yan staff"])
+    end
+
+    it "manage_roles lists the volunteer program members by name ignoring case, and nobody else" do
+      later = create(:user, :regular_user, name: "bravo volunteer")
+      earlier = create(:user, :regular_user, name: "Alpha Volunteer")
+      other_program = create(:user, :regular_user, name: "Aaron Developer")
+      create(:program, :volunteer_program, user: later)
+      create(:program, :volunteer_program, user: earlier)
+      create(:program, :development_program, user: other_program)
+
+      get manage_roles_admin_users_path
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("td.username-cell").map { |cell| cell.text.strip }).to eq([earlier.username, later.username])
+      expect(page.css("td.name-cell").map { |cell| cell.text.strip }).to eq(["Alpha Volunteer", "bravo volunteer"])
+      expect(page.css("td.email-cell").map { |cell| cell.text.strip }).to eq([earlier.email, later.email])
+    end
+
     it "manage_roles ticks each admin's and staff member's spaces in a number of queries that does not grow with them", :aggregate_failures do
       spaces = create_list(:space, 2)
       add_people = lambda do

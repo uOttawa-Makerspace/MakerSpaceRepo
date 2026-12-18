@@ -138,6 +138,51 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
       expect(response).to have_http_status(:not_found)
     end
 
+    describe "edit page contents", mutant_expression: "Admin::SpacesController#edit" do
+      let!(:other_space) { create(:space, name: "Bravo") }
+
+      it "shows only this space's calendars and sub spaces" do
+        StaffNeededCalendar.create!(space: space, name: "Mine", calendar_url: "https://x.test/mine.ics",
+                                    color: "#112233")
+        StaffNeededCalendar.create!(space: other_space, name: "Theirs", calendar_url: "https://x.test/theirs.ics",
+                                    color: "#445566")
+        create(:sub_space, space: other_space, name: "Room Elsewhere")
+
+        get edit_admin_space_path(space)
+
+        page = Nokogiri::HTML(response.body)
+        calendar_values = lambda do |field|
+          page.css("#link-container input[name='#{field}']").map { |input| input["value"] }
+        end
+        expect(calendar_values.call("staff_needed_calendar[]")).to eq(["https://x.test/mine.ics"])
+        expect(calendar_values.call("staff_needed_calendar_name[]")).to eq(["Mine"])
+        expect(page.css("input[id^=sub_space_name_]").map { |input| input["value"] }).to eq(["Room A"])
+        expect(response.body).not_to include("Room Elsewhere")
+      end
+
+      it "offers an empty new training form for this space" do
+        get edit_admin_space_path(space)
+
+        form = Nokogiri::HTML(response.body).at_css("form[action='/admin/trainings']")
+        expect(form.at_css("input[name='training[name]']")["value"]).to be_nil
+        expect(form.at_css("input[name='training[space_id]']")["value"]).to eq(space.id.to_s)
+      end
+
+      it "offers a select-an-admin prompt first, then only the admins by name ignoring case" do
+        admin.update!(name: "Zed Admin")
+        lower = create(:user, :admin, name: "bravo admin")
+        upper = create(:user, :admin, name: "Alpha Admin")
+        create(:user, :staff, name: "Aaron Staff")
+
+        get edit_admin_space_path(space)
+
+        options = Nokogiri::HTML(response.body).css("#space-manager-select option")
+                          .map { |option| [option.text, option["value"].to_i] }
+        expect(options).to eq([["Select an Admin", -1], ["Alpha Admin", upper.id], ["bravo admin", lower.id],
+                               ["Zed Admin", admin.id]])
+      end
+    end
+
     describe "create", mutant_expression: "Admin::SpacesController#create" do
       it "creates a space and redirects back with a notice" do
         expect {
