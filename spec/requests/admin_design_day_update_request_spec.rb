@@ -8,11 +8,14 @@ RSpec.describe "PATCH /admin/design_day", type: :request,
   mutant_expression: ["Admin::DesignDaysController*", "DesignDay#update_with_floorplan_details"] do
   after { DesignDay.unscoped.find_each(&:destroy) }
 
+  let(:design_day) { DesignDay.instance }
   let(:upload) { fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png") }
   let(:params) do
     { design_day: { day: "2026-03-14", sheet_key: "KEY123", floorplans: [upload], floorplan_title: ["Level 1"],
                     floorplan_day: ["1"] } }
   end
+
+  def signed_ids = design_day.floorplans.map { it.blob.signed_id }
 
   it "makes the preview of each uploaded floorplan when an admin saves" do
     sign_in_as(:admin)
@@ -45,7 +48,6 @@ RSpec.describe "PATCH /admin/design_day", type: :request,
   end
 
   describe "the details stored with each floorplan" do
-    let(:design_day) { DesignDay.instance }
 
     before do
       %w[level1 atrium].each do |name|
@@ -54,8 +56,6 @@ RSpec.describe "PATCH /admin/design_day", type: :request,
       end
       sign_in_as(:admin)
     end
-
-    def signed_ids = design_day.floorplans.map { it.blob.signed_id }
 
     def stored_details
       DesignDay.current.floorplans.map { |plan| plan.metadata.values_at("floorplan_title", "floorplan_day") }
@@ -162,7 +162,6 @@ RSpec.describe "PATCH /admin/design_day", type: :request,
   # A blob whose stored service name is blank is refused by its own validation, which is how the metadata write of
   # the second floorplan can fail after the design day and the first floorplan were written.
   context "when one floorplan's details cannot be stored" do
-    let(:design_day) { DesignDay.instance }
 
     before do
       %w[level1 atrium].each do |name|
@@ -178,7 +177,6 @@ RSpec.describe "PATCH /admin/design_day", type: :request,
     it "reports the refusal once, as handled" do
       reports = []
       allow(Rails.error).to receive(:report) { |error, **options| reports << [error.class, options[:handled]] }
-      signed_ids = design_day.floorplans.map { it.blob.signed_id }
 
       patch "/admin/design_day", params: { design_day: { sheet_key: "CHANGED", floorplans: signed_ids,
                                                          floorplan_title: %w[First Second], floorplan_day: %w[2 2] } }
@@ -187,7 +185,6 @@ RSpec.describe "PATCH /admin/design_day", type: :request,
     end
 
     it "stores nothing and queues no preview, and tells the admin" do
-      signed_ids = design_day.floorplans.map { it.blob.signed_id }
       expect do
         patch "/admin/design_day", params: { design_day: {
           day: "2026-03-14", sheet_key: "CHANGED", floorplans: signed_ids,

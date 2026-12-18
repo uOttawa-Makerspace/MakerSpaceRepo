@@ -1030,7 +1030,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       booking = booking_by(create(:user, :regular_user, booking_approval: true))
       # freeze the clock AFTER login (the session expires 72h from sign-in, so
       # travelling to a distant fixed date would sign the staff user out)
-      frozen_now = Time.zone.now.change(usec: 0)
+      frozen_now = whole_second_now
       travel_to(frozen_now)
 
       put sub_space_booking_approve_path(

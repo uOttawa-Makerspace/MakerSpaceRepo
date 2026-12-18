@@ -351,7 +351,7 @@ RSpec.describe "Booking access requests", type: :request, mutant_expression: "Su
 
     it "declining a pending request keeps it as declined, with who, when and why" do
       row = make_row(status: "pending")
-      decided_at = Time.current.change(usec: 0)
+      decided_at = whole_second_now
       travel_to(decided_at) { deny(row, reason: "  Not a GNG student  ") }
 
       expect(flash[:notice]).to eq("Access request declined successfully.")

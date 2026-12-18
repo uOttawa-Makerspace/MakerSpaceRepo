@@ -23,7 +23,7 @@ RSpec.describe LockerExpiryNoticeJob, type: :job,
       mail = instance_double(ActionMailer::MessageDelivery)
       allow(mail).to receive(:deliver_now).and_raise(error_class, "refused")
       allow(LockerMailer).to receive(:with).and_return(double("parameterized mailer", rental_expired: mail))
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
 
       travel_to(now) do
         described_class.perform_later(rental)

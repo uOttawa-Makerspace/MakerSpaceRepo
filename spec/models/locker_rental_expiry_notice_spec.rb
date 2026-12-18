@@ -99,7 +99,7 @@ RSpec.describe LockerRental, type: :model,
   describe "#send_expiry_notice!" do
     it "records the claim at the given time, sends the notice and answers true" do
       rental = expired_rental
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
 
       expect(rental.send_expiry_notice!(now)).to be(true)
 
@@ -128,7 +128,7 @@ RSpec.describe LockerRental, type: :model,
 
     it "uses the current time when none is given" do
       rental = expired_rental
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
 
       travel_to(now) { rental.send_expiry_notice! }
 

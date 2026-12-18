@@ -7,7 +7,7 @@ require "rails_helper"
 RSpec.describe "Admin users last sign in column", type: :request, mutant_expression: "Admin::UsersController*" do
   let(:admin) { create(:user, :admin) }
   let(:space) { create(:space) }
-  let(:now) { Time.zone.now.change(usec: 0) }
+  let(:now) { whole_second_now }
 
   let!(:never) { create(:user, :regular_user, username: "lsnever", name: "Ls Never") }
   let!(:ordered) { create(:user, :regular_user, username: "lsordered", name: "Ls Ordered") }
