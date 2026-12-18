@@ -287,6 +287,14 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
       expect(booking_for("evt-1")).to be_present
     end
 
+    [nil, ""].each do |blank_id|
+      it "leaves a booking made in the app alone when the cancelled event has the id #{blank_id.inspect}" do
+        own = create(:sub_space_booking, google_booking_id: nil)
+        described_class.process(Google::Apis::CalendarV3::Event.new(id: blank_id, status: "cancelled"))
+        expect(SubSpaceBooking.find_by(id: own.id)).to be_present
+      end
+    end
+
     it "does not touch the booking of a live event outside the STM rooms" do
       described_class.process(c18_gcal_event(location: "Elsewhere", summary: "Moved"))
       expect(booking_for("evt-1").name).to eq("Team meeting")

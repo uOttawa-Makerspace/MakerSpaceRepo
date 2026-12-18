@@ -101,6 +101,9 @@ module GoogleCalendar
     end
 
     def self.delete_ss_booking(event)
+      # No id would match every booking made in the app, which has no Google id.
+      return if event.id.blank?
+
       booking = SubSpaceBooking.find_by(google_booking_id: event.id)
       return unless booking
 
