@@ -117,18 +117,23 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       )
     end
 
-    it "totals the approved hours of the hours listed on the page, not of every page" do
+    it "totals the approved hours of every page of the user's hours, the same on each page" do
       51.times do |i|
         create(:volunteer_hour, user: owner, volunteer_task: task, approval: true, total_time: 1,
                                 created_at: (51 - i).minutes.ago)
       end
       create(:volunteer_hour, user: owner, volunteer_task: task, approval: true, total_time: 0.25,
                               created_at: 2.hours.ago)
+      create(:volunteer_hour, user: owner, volunteer_task: task, approval: nil, total_time: 7,
+                              created_at: 3.hours.ago)
+      create(:volunteer_hour, user: owner, volunteer_task: task, approval: false, total_time: 9,
+                              created_at: 4.hours.ago)
+      make_hour(user: other_volunteer, approval: true, total_time: 100)
       vol_login!(owner)
       get volunteer_hours_path
-      expect(response.body).to include("Total volunteer hours until now: <b>50.0 hours</b>")
+      expect(response.body).to include("Total volunteer hours until now: <b>51.25 hours</b>")
       get volunteer_hours_path, params: { page: 2 }
-      expect(response.body).to include("Total volunteer hours until now: <b>1.25 hours</b>")
+      expect(response.body).to include("Total volunteer hours until now: <b>51.25 hours</b>")
     end
 
     it "lists 50 hours a page, newest first" do
