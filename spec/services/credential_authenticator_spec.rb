@@ -196,6 +196,14 @@ RSpec.describe CredentialAuthenticator, "dummy comparison" do
     end
   end
 
+  it "does the same single computation for a soft-deleted account as for an unknown login" do
+    user = create(:user)
+    user.update!(deleted: true)
+    salts.clear
+    described_class.call(user.username, password)
+    expect(salts.size).to eq(1)
+  end
+
   it "does exactly one bcrypt computation, at the current cost, for a login that matches no account" do
     described_class.call("nobody-here", "x")
     expect(salts.size).to eq(1)
