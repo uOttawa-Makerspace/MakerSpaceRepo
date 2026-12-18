@@ -90,7 +90,7 @@ class VolunteerHoursController < VolunteersController
     @total_volunteer_hours_requested = VolunteerHour.sum(:total_time)
     @total_volunteer_hour_approved = total_hours_by_approval[true]
     @total_volunteer_hour_rejected = total_hours_by_approval[false]
-    scope = User.volunteers.joins(:volunteer_hours).distinct
+    scope = User.volunteers.joins(:volunteer_hours).distinct.order(:name, :id)
     @pagy, @users_with_volunteer_hours = pagy(scope, limit: 15)
     @total_volunteers = User.volunteers.count
     user_ids = @users_with_volunteer_hours.map(&:id)
