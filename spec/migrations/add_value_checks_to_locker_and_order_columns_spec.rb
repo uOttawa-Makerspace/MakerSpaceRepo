@@ -6,7 +6,7 @@ require Rails.root.join("db/migrate/20261117200100_add_value_checks_to_locker_an
 RSpec.describe AddValueChecksToLockerAndOrderColumns do
   it_behaves_like "a migration adding value checks",
                   rows: {
-                    locker_rentals: -> { create(:locker_rental) },
+                    locker_rentals: -> { create(:locker_rental, :active) },
                     lockers: -> { create(:locker) },
                     order_items: -> { create(:order_item) },
                     job_order_statuses: lambda {

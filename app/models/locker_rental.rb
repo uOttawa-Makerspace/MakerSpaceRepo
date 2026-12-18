@@ -205,7 +205,7 @@ class LockerRental < ApplicationRecord
 
       LockerExpiryNoticeJob.perform_later(rental)
       count += 1
-      log.call("Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker&.specifier})")
+      log.call("Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker.specifier})")
     end
     count
   end
