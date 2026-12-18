@@ -1106,6 +1106,25 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "dropdown options" do
+    let!(:upper_admin) { create(:user, :admin, name: "Bea Admin") }
+    let!(:lower_admin) { create(:user, :admin, name: "adam admin") }
+    let!(:upper_staff) { create(:user, :staff, name: "Cy Staff") }
+    let!(:lower_staff) { create(:user, :staff, name: "abe staff") }
+    let!(:regular) { create(:user, :regular_user, name: "Aaron Regular") }
+
+    it "offers only the admins as [name, id] pairs sorted by name ignoring case" do
+      expect(User.admin_options).to eq([["adam admin", lower_admin.id], ["Bea Admin", upper_admin.id]])
+    end
+
+    it "offers admins and staff, not other roles, as [name, id] pairs sorted by name ignoring case" do
+      expect(User.staff_options).to eq(
+        [["abe staff", lower_staff.id], ["adam admin", lower_admin.id],
+         ["Bea Admin", upper_admin.id], ["Cy Staff", upper_staff.id]]
+      )
+    end
+  end
+
   describe ".by_name" do
     let!(:upper_mia) { create(:user, name: "Mia Quill") }
     let!(:zed) { create(:user, name: "Zed Quill") }

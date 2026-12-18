@@ -19,6 +19,8 @@ RSpec.describe "Dropdowns of people on admin and staff pages", type: :request do
     Nokogiri::HTML(response.body).css("#{selector} option").map { |o| [o.text.strip, o["value"]] }
   end
 
+  def supervisor_prompt = [[I18n.t("admin_pages.keys.choose_supervisor"), ""]]
+
   def pairs(*users) = users.map { |u| [u.name, u.id.to_s] }
 
   let(:admins_in_order) { pairs(admin_low, admin_up, signed_in).sort_by { |name, id| [name.downcase, id.to_i] } }
@@ -28,18 +30,19 @@ RSpec.describe "Dropdowns of people on admin and staff pages", type: :request do
 
   it "offers the admins as space managers after the select prompt" do
     get edit_admin_space_path(space)
-    expect(options("#space-manager-select")).to eq([[I18n.t("admin_area.spaces.edit.select_admin"), "-1"]] + admins_in_order)
+    prompt = [[I18n.t("admin_area.spaces.edit.select_admin"), "-1"]]
+    expect(options("#space-manager-select")).to eq(prompt + admins_in_order)
   end
 
   it "offers the admins as supervisors on the new key form" do
     get new_admin_key_path
-    expect(options("#supervisor-select")).to eq([[I18n.t("admin_pages.keys.choose_supervisor"), ""]] + admins_in_order)
+    expect(options("#supervisor-select")).to eq(supervisor_prompt + admins_in_order)
   end
 
   it "offers the admins as supervisors on the edit key form" do
     key = create(:key, :regular_key_type, :inventory_status, space: space, number: 6)
     get edit_admin_key_path(key)
-    expect(options("#supervisor-select")).to eq([[I18n.t("admin_pages.keys.choose_supervisor"), ""]] + admins_in_order)
+    expect(options("#supervisor-select")).to eq(supervisor_prompt + admins_in_order)
   end
 
   context "on the assign key page" do
@@ -47,7 +50,7 @@ RSpec.describe "Dropdowns of people on admin and staff pages", type: :request do
 
     it "offers the admins as supervisors" do
       get admin_key_assign_path(key)
-      expect(options("#supervisor-select")).to eq([[I18n.t("admin_pages.keys.choose_supervisor"), ""]] + admins_in_order)
+      expect(options("#supervisor-select")).to eq(supervisor_prompt + admins_in_order)
     end
 
     it "offers staff and admins as holders, labelled with their key request" do
@@ -55,7 +58,8 @@ RSpec.describe "Dropdowns of people on admin and staff pages", type: :request do
       offered = options("#key-request-select")
       expect(offered.first.last).to eq("")
       expect(offered.drop(1).map(&:last)).to eq(staff_in_order.map(&:last))
-      expect(offered.drop(1).map { |label, _| label.split(" ").first }).to eq(staff_in_order.map { |n, _| n.split(" ").first })
+      first_names = ->(rows) { rows.map { |label, _| label.split.first } }
+      expect(first_names.call(offered.drop(1))).to eq(first_names.call(staff_in_order))
       expect(offered.map(&:last)).not_to include(regular.id.to_s)
     end
   end
