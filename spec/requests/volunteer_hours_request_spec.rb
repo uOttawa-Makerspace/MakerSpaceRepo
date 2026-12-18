@@ -907,6 +907,16 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(page.css("#query").first["placeholder"]).to eq("Find by: User")
     end
 
+    it "shows each listed member's approved hours, 0.0 when they have none" do
+      make_hour(approval: true, total_time: 2)
+      make_hour(approval: true, total_time: 0.25)
+      make_hour(approval: nil, total_time: 8)
+      make_hour(user: other_volunteer, approval: false, total_time: 4)
+      page = per_user_page
+      totals = page.css("tr:has(td.username)").to_h { |row| [row.at_css("td.username").text.squish, row.at_css("td b").text.squish] }
+      expect(totals).to eq(owner.name.titleize => "2.25", other_volunteer.name.titleize => "0.0")
+    end
+
     it "shows 15 members on a page and the rest on the next" do
       members = create_list(:user, 16, :volunteer_with_volunteer_program)
       members.each { |member| make_hour(user: member, approval: true) }

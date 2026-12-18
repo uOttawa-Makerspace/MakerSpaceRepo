@@ -372,6 +372,19 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(ivar(:@volunteer)).to eq(user)
     end
 
+    it "shows the approved volunteer hours as a decimal, 0.0 without any" do
+      user = create(:user, :regular_user)
+      vol_login!(user)
+      get transcript_volunteers_path
+      expect(Nokogiri::HTML(response.body).at_css(".kpi-box div.fs-3").text.squish).to eq("0.0")
+
+      task = create(:volunteer_task)
+      create(:volunteer_hour, user: user, volunteer_task: task, approval: true, total_time: 1.75)
+      create(:volunteer_hour, user: user, volunteer_task: task, approval: false, total_time: 8)
+      get transcript_volunteers_path
+      expect(Nokogiri::HTML(response.body).at_css(".kpi-box div.fs-3").text.squish).to eq("1.75")
+    end
+
     it "names the Centre for Entrepreneurship and Engineering Design and its staff in English" do
       vol_login!(create(:user, :regular_user, name: "Ada Lovelace"))
       get transcript_volunteers_path(locale: "en")
@@ -474,6 +487,19 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
   end
 
   describe "GET /volunteers/my_stats", mutant_expression: "VolunteersController#my_stats" do
+    it "shows the approved volunteer hours logged, 0.0 without any" do
+      user = create(:user, :volunteer_with_volunteer_program)
+      vol_login!(user)
+      get my_stats_volunteers_path
+      expect(Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }).to include("0.0")
+
+      task = create(:volunteer_task)
+      create(:volunteer_hour, user: user, volunteer_task: task, approval: true, total_time: 2.5)
+      create(:volunteer_hour, user: user, volunteer_task: task, approval: nil, total_time: 8)
+      get my_stats_volunteers_path
+      expect(Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }).to include("2.5")
+    end
+
     it "paginates the user's approved processed requests" do
       user = create(:user, :volunteer_with_volunteer_program)
       create_list(:volunteer_task_request, 2, :approved, user: user)
