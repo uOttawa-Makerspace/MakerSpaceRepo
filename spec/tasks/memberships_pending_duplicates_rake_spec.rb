@@ -223,16 +223,13 @@ RSpec.describe "memberships:pending_duplicates" do
       expect(extra.reload).to be_pending
     end
 
-    it "refuses to close a row in favour of another member's row unless both accounts are allowed" do
+    it "refuses to close a row in favour of another member's row" do
       extra = pending
       other = pending(user: create(:user, :regular_user))
 
       expect(extra.close_as_duplicate_of(other)).to eq(:changed)
-      expect(extra.close_as_duplicate_of(other, allowed_user_ids: [extra.user_id])).to eq(:changed)
       expect(fake.calls).to be_empty
       expect(extra.reload).to be_pending
-
-      expect(extra.close_as_duplicate_of(other, allowed_user_ids: [extra.user_id, other.user_id])).to eq(:closed)
     end
 
     it "leaves a row alone once no row of its pair is pending" do

@@ -64,25 +64,6 @@ RSpec.describe Membership::Deduplication, type: :model do
     end
   end
 
-  describe ".pending_conflicts" do
-    it "lists the other member's pending rows for the tiers the member also has pending, by id" do
-      pending
-      conflicts = [pending(user: other_member), pending(user: other_member)]
-      pending(user: other_member, tier_for: other_tier)
-      pending(user: other_member, status: "failed")
-      pending(user: member, tier_for: create(:membership_tier, title_en: "Third tier"), status: "paid")
-
-      expect(Membership.pending_conflicts(member, other_member).to_a).to eq(conflicts)
-    end
-
-    it "lists none for a tier the member holds only a closed row for" do
-      pending(status: "expired")
-      pending(user: other_member)
-
-      expect(Membership.pending_conflicts(member, other_member)).to be_empty
-    end
-  end
-
   describe "#close_as_duplicate_of" do
     let!(:kept) { pending(age: 2.days) }
 
@@ -185,32 +166,11 @@ RSpec.describe Membership::Deduplication, type: :model do
       it_behaves_like "leaves both rows alone"
     end
 
-    context "in favour of another member's row the caller does not allow" do
+    context "in favour of another member's row" do
       let(:extra) { pending(user: other_member) }
-      let(:outcome) { extra.close_as_duplicate_of(kept, allowed_user_ids: [other_member.id]) }
+      let(:outcome) { extra.close_as_duplicate_of(kept) }
 
       it_behaves_like "leaves both rows alone"
-    end
-
-    context "for another member's row the caller does not allow, in favour of an allowed row" do
-      let(:extra) { pending(user: other_member) }
-      let(:outcome) { extra.close_as_duplicate_of(kept, allowed_user_ids: [member.id]) }
-
-      it_behaves_like "leaves both rows alone"
-    end
-
-    context "in favour of a row that is no longer pending, when its member has none" do
-      let(:extra) { pending(user: other_member) }
-      let(:outcome) do
-        Membership.where(id: kept.id).update_all(status: "paid")
-        extra.close_as_duplicate_of(kept, allowed_user_ids: [member.id, other_member.id])
-      end
-
-      it "answers :changed, calling no outside service" do
-        expect(outcome).to eq(:changed)
-        expect(fake.calls).to be_empty
-        expect(extra.reload).to be_pending
-      end
     end
 
     it "closes a row whose blank draft id another row also holds" do
@@ -270,13 +230,6 @@ RSpec.describe Membership::Deduplication, type: :model do
       let(:outcome) { extra.close_as_duplicate_of(kept) }
 
       it_behaves_like "leaves both rows alone"
-    end
-
-    it "closes another member's row when the caller allows both accounts" do
-      extra = pending(user: other_member)
-
-      expect(extra.close_as_duplicate_of(kept, allowed_user_ids: [member.id, other_member.id])).to eq(:closed)
-      expect(extra.reload).to be_failed
     end
 
     it "is safe to run twice: the second call changes nothing" do

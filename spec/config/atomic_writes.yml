@@ -279,23 +279,3 @@ multiple_writes:
       method: "ScormExtractor#purge_previous",
       reason: "per blob by design: a failed purge is reported and the rest go on",
     }
-  - {
-      file: lib/tasks/merge_duplicate_users.rake,
-      method: "#merge_has_many_association",
-      reason: "only called inside the per-pair merge transaction",
-    }
-  - {
-      file: lib/tasks/merge_duplicate_users.rake,
-      method: "#merge_through_association",
-      reason: "only called inside the per-pair merge transaction",
-    }
-  - {
-      file: lib/tasks/merge_duplicate_users.rake,
-      method: "#rename_duplicated_username",
-      reason: "known gap (audit row 11): one save per account; unreachable once the unique username index exists",
-    }
-  - {
-      file: lib/tasks/merge_duplicate_users.rake,
-      method: "#repoint_remaining_user_references",
-      reason: "only called inside the per-pair merge transaction",
-    }
