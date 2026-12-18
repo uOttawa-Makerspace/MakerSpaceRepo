@@ -19,6 +19,36 @@ RSpec.describe Team, type: :model do
     expect(Team.new(name: "Same")).to be_valid
   end
 
+  describe ".create_with_captain!", mutant_expression: "Team.create_with_captain!" do
+    it "returns the saved team, with the given user as its only member and captain" do
+      captain = create(:user)
+      team = Team.create_with_captain!({ name: "Alpha" }, captain)
+
+      expect(team).to be_persisted.and have_attributes(name: "Alpha")
+      expect(team.team_memberships.map { |m| [m.user_id, m.role] }).to eq([[captain.id, "captain"]])
+      expect(team.captain).to eq(captain)
+    end
+
+    it "leaves other teams without members" do
+      other = Team.create!(name: "Other")
+      Team.create_with_captain!({ name: "Alpha" }, create(:user))
+      expect(other.team_memberships).to be_empty
+    end
+
+    it "creates neither the team nor a membership when the team is invalid" do
+      expect { Team.create_with_captain!({ name: "" }, create(:user)) }
+        .to raise_error(ActiveRecord::RecordInvalid, "Validation failed: Name A team name is required.")
+      expect([Team.count, TeamMembership.count]).to eq([0, 0])
+    end
+
+    it "creates neither the team nor a membership when the captain cannot be saved as a member" do
+      missing_user = create(:user).tap(&:delete)
+      expect { Team.create_with_captain!({ name: "Alpha" }, missing_user) }
+        .to raise_error(ActiveRecord::InvalidForeignKey)
+      expect([Team.count, TeamMembership.count]).to eq([0, 0])
+    end
+  end
+
   describe "#captain_options", mutant_expression: "Team#captain_options" do
     let(:team) { Team.create!(name: "Alpha") }
 
