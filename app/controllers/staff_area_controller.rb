@@ -3,8 +3,9 @@
 class StaffAreaController < SessionsController
   include StaffOnly
   require_authorization
-  before_action :current_user, :default_space, :define_spaces
+  before_action :current_user, :default_space
   before_action :ensure_staff, except: %i[dismiss]
+  helper_method :space_options
 
   private
 
@@ -14,7 +15,8 @@ class StaffAreaController < SessionsController
     @space = current_user.current_space
   end
 
-  def define_spaces
+  # The spaces the user may work in as [name, id] pairs, read once and only by the pages and actions that show them.
+  def space_options
     @space_options ||= current_user.workable_spaces.options
   end
 
