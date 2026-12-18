@@ -159,6 +159,52 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
     end
   end
 
+  describe "GET /volunteers/volunteer_list directory", mutant_expression: "VolunteersController#volunteer_list" do
+    def volunteer_named(name, factory)
+      join = factory == :volunteer_with_volunteer_program ? :active : :completed
+      create(:user, factory, name: name).tap do |volunteer|
+        task = create(:volunteer_task, title: "Chore of #{name}")
+        create(:volunteer_task_join, join, volunteer_task: task, user: volunteer)
+        training = create(:training, name_en: "Session of #{name}")
+        session = create(:training_session, training: training)
+        Certification.create!(user: volunteer, level: "Beginner", training_session: session)
+        project_cert = Certification.create!(user: volunteer, level: "Beginner")
+        project = create(:proficient_project, training: create(:training, name_en: "Project of #{name}"))
+        create(:proficient_project_session, certification: project_cert, user: volunteer, proficient_project: project)
+      end
+    end
+
+    def listed(tab)
+      Nokogiri::HTML5(response.body).css("##{tab} tbody tr").map do |row|
+        [row.at_css("a[href^='/'][class*='fw-bold']").text.strip, row.text.squish]
+      end
+    end
+
+    it "lists each tab's volunteers by name with their tasks and certifications, and no one outside the program" do
+      names = { "Dora" => :volunteer_with_volunteer_program, "amy" => :volunteer_with_volunteer_program,
+                "Ben" => :unactive_volunteer_with_volunteer_program,
+                "anna" => :unactive_volunteer_with_volunteer_program }
+      names.each { |name, factory| volunteer_named(name, factory) }
+      other = create(:user, :regular_user, name: "Aaron Other")
+      create(:program, :development_program, user: other, active: true)
+      create(:program, :teams_program, user: create(:user, :regular_user, name: "Abel Other"), active: false)
+      vol_login!(create(:user, :staff))
+
+      get volunteer_list_volunteers_path
+
+      active = listed("active-volunteers")
+      inactive = listed("inactive-volunteers")
+      expect(active.map(&:first)).to eq(%w[Amy Dora])
+      expect(inactive.map(&:first)).to eq(%w[Anna Ben])
+      (active + inactive).each do |name, text|
+        label = names.keys.find { |given| given.casecmp?(name) }
+        expect(text).to include("Session of #{label}", "Project of #{label}", "Chore of #{label}")
+      end
+      expect(response.body).not_to include("Aaron Other")
+      expect(response.body).not_to include("Abel Other")
+    end
+  end
+
   describe "GET /volunteers/emails", mutant_expression: "VolunteersController#emails" do
     it "lists volunteer emails: all, active and inactive" do
       a = create(:user, :volunteer_with_volunteer_program)
