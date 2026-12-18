@@ -41,7 +41,6 @@ class VolunteersController < SessionsController
 
   def volunteer_list
     base_scope = User.volunteers
-                     .distinct
                      .includes(
                        :programs,
                        { volunteer_task_joins: :volunteer_task },
@@ -51,7 +50,7 @@ class VolunteersController < SessionsController
                          ]
                        }
                      )
-                     .order(name: :asc)
+                     .by_name
 
     # Load into memory arrays to avoid duplicate COUNT(*) and SELECT queries
     @active_volunteers = base_scope.where(programs: { active: true }).to_a

@@ -188,11 +188,11 @@ class Admin::UsersController < AdminAreaController
   end
 
   def manage_roles
-    @admins = User.where(role: "admin").order(Arel.sql("lower(name) ASC"))
-    @staff = User.where(role: "staff").order(Arel.sql("lower(name) ASC"))
+    @admins = User.where(role: "admin").by_name
+    @staff = User.where(role: "staff").by_name
     @volunteers = User.joins(:programs)
                       .where(programs: { program_type: Program::VOLUNTEER })
-                      .order(Arel.sql("lower(name) ASC"))
+                      .by_name
     @roles = User::ASSIGNABLE_ROLES
     @space_list = Space.all
 
