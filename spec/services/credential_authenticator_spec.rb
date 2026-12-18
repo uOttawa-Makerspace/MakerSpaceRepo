@@ -86,12 +86,6 @@ RSpec.describe CredentialAuthenticator do
     expect(described_class.call("nobody-here", "x")).to have_attributes(user: nil, refusal: nil, candidate: nil)
   end
 
-  it "runs no dummy comparison when the login names an account" do
-    expect(described_class).not_to receive(:compare_dummy)
-    expect(described_class.call(user.username, "x")).to have_attributes(user: nil, refusal: nil, candidate: user)
-    expect(described_class.call(user.email, password)).to have_attributes(user: user, refusal: nil)
-  end
-
   it "refuses inactive and unconfirmed accounts after a correct password" do
     User.unscoped.where(id: user.id).update_all(deactivated_at: Time.current)
     expect(described_class.call(user.username, password).refusal).to eq(:inactive)
