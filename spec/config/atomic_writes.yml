@@ -135,6 +135,11 @@ multiple_writes:
       reason: "refuses to run outside a caller's transaction (require_caller_transaction!)",
     }
   - {
+      file: app/models/comment.rb,
+      method: "Comment#count_vote",
+      reason: "counter and author reputation; only called inside the transactions of Upvote.cast, switch and retract",
+    }
+  - {
       file: app/models/concerns/categorizable.rb,
       method: "Categorizable#replace_categories",
       reason: "only called inside the transaction of update_with_categories",
@@ -248,11 +253,6 @@ multiple_writes:
       file: app/models/uni_program/import.rb,
       method: "UniProgram::Import#retire",
       reason: "only called inside the transaction of Import#run",
-    }
-  - {
-      file: app/models/upvote.rb,
-      method: "Upvote.count_on",
-      reason: "counter and author reputation; private, only called inside the transactions of cast, switch and retract",
     }
   - {
       file: app/models/user.rb,

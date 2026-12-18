@@ -8,6 +8,9 @@ module GoogleCalendar
       # The id only: a title can name a person.
       Rails.logger.info "[GCAL] Processing event #{event.id}"
 
+      # A deleted event carries little more than its id (and status), so it is handled before the location is read.
+      return delete_ss_booking(event) if removed?(event)
+
       location = event.location.to_s.strip
       return unless VALID_LOCATIONS.include?(location)
 
@@ -17,11 +20,12 @@ module GoogleCalendar
         return
       end
 
-      if event.status == "cancelled" || event.start.nil? || event.end.nil?
-        delete_ss_booking(event)
-      else
-        upsert_ss_booking(event, sub_space)
-      end
+      upsert_ss_booking(event, sub_space)
+    end
+
+    # Cancelled, or without the start or end a live event always has.
+    def self.removed?(event)
+      event.status == "cancelled" || event.start.nil? || event.end.nil?
     end
 
     # One save of the booking (its status is kept in the booking's own columns); a failed save is reported. Two syncs of the same event cannot both insert it: the
@@ -97,6 +101,9 @@ module GoogleCalendar
     end
 
     def self.delete_ss_booking(event)
+      # No id would match every booking made in the app, which has no Google id.
+      return if event.id.blank?
+
       booking = SubSpaceBooking.find_by(google_booking_id: event.id)
       return unless booking
 

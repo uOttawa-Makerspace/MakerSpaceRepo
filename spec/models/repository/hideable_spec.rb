@@ -79,7 +79,7 @@ RSpec.describe Repository::Hideable do
     end
 
     it "stamps the time it was hidden" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
 
       travel_to(now) { repo.hide!(by: owner) }
 
@@ -217,7 +217,7 @@ RSpec.describe Repository::Hideable do
     end
 
     it "stamps the time it was restored" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
 
       travel_to(now) { repo.restore! }
 

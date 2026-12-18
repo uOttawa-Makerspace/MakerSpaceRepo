@@ -31,7 +31,7 @@ RSpec.describe LockerRental, type: :model do
     expect(rental.reload.shopify_draft_order_id).to eq("gid://shopify/DraftOrder/41")
   end
 
-  it "sends no expiry notice to a renter with no email and leaves the rental unrecorded" do
+  it "sends no expiry notice to a renter with no email, logs the skip and leaves the rental unrecorded" do
     rental = create(:locker_rental, :active, owned_until: 2.days.ago)
     rental.rented_by.update_column(:email, "")
     lines = []
@@ -39,6 +39,6 @@ RSpec.describe LockerRental, type: :model do
     expect(perform_enqueued_jobs { described_class.notify_expired_rentals!(log: ->(line) { lines << line }) }).to eq(0)
     expect(ActionMailer::Base.deliveries).to be_empty
     expect(rental.reload.notified_of_cancellation_at).to be_nil
-    expect(lines).to be_empty
+    expect(lines).to eq(["Skipped Locker Rental ##{rental.id}: renter has no email address, not notified"])
   end
 end

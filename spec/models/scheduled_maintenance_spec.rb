@@ -113,7 +113,7 @@ RSpec.describe "scheduled maintenance" do
     end
 
     it "treats a volunteer last seen six weeks ago as active and one last seen ten weeks ago as inactive" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       recent = volunteer(last_seen_at: now - 6.weeks, active: false)
       lapsed = volunteer(last_seen_at: now - 10.weeks, active: true)
 
@@ -123,7 +123,7 @@ RSpec.describe "scheduled maintenance" do
     end
 
     it "counts a volunteer last seen exactly two months ago as active" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       edge = volunteer(last_seen_at: now - 2.months, active: false)
 
       described_class.refresh_volunteer_activity!(now)
@@ -132,7 +132,7 @@ RSpec.describe "scheduled maintenance" do
     end
 
     it "treats a volunteer program with no activity recorded like an inactive or an active one" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       stale = volunteer(last_seen_at: now - 3.months, active: true)
       seen = volunteer(last_seen_at: now - 1.week, active: true)
       [stale, seen].each { |program| program.update!(active: nil) }
@@ -143,7 +143,7 @@ RSpec.describe "scheduled maintenance" do
     end
 
     it "stamps the given time on the programs it deactivates and on those it reactivates" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       stale = volunteer(last_seen_at: now - 3.months, active: true)
       back = volunteer(last_seen_at: now - 1.week, active: false)
 
@@ -153,7 +153,7 @@ RSpec.describe "scheduled maintenance" do
     end
 
     it "leaves the other programs of a seen or unseen user as they are" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       seen_user = create(:user, :regular_user, last_seen_at: now - 1.week)
       unseen_user = create(:user, :regular_user, last_seen_at: now - 1.year)
       idle = create(:program, :development_program, user: seen_user, active: false)
@@ -182,7 +182,7 @@ RSpec.describe "scheduled maintenance" do
   describe Program, ".refresh_volunteer_task_activity!",
     mutant_expression: ["Program.refresh_volunteer_task_activity!", "Program.set_volunteer_activity!"] do
     it "stamps the given time on the volunteer programs it changes" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       doing = create(:user, :volunteer_with_volunteer_program)
       idle = create(:user, :volunteer_with_volunteer_program)
       task = create(:volunteer_task, status: "completed")

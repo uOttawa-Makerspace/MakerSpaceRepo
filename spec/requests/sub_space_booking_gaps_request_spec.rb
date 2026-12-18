@@ -183,7 +183,7 @@ RSpec.describe "Sub space booking gaps",
 
     it "stamps approved_at and approved_by on an admin booking" do
       log_in!(admin)
-      frozen = Time.zone.now.change(usec: 0)
+      frozen = whole_second_now
       travel_to(frozen)
       create_booking(subspace)
       booking = SubSpaceBooking.find_by!(name: "Fresh")

@@ -341,7 +341,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request, mutant_expression
       order = active_order!
       ChatMessage.create!(job_order: order, sender: owner, message: "owner starts the thread")
       session_login!(staff)
-      travel_to(Time.zone.now.change(usec: 0))
+      travel_to(whole_second_now)
 
       perform_enqueued_jobs { post_message(order, "first") }
       expect(ActionMailer::Base.deliveries.size).to eq(1)
@@ -356,7 +356,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request, mutant_expression
       order = active_order!
       ChatMessage.create!(job_order: order, sender: owner, message: "owner starts the thread")
       session_login!(staff)
-      frozen_now = Time.zone.now.change(usec: 0)
+      frozen_now = whole_second_now
       travel_to(frozen_now)
 
       # (its own notification is only ENQUEUED here, outside perform_enqueued_jobs)

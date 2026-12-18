@@ -198,10 +198,8 @@ class LockerRental < ApplicationRecord
   def self.notify_expired_rentals!(log: ->(line) { Rails.logger.info("[LockerRental] #{line}") })
     count = 0
     expiry_notice_due.find_each do |rental|
-      next unless rental.rented_by&.email.present?
-
-      unless rental.renter_eligible?(lock: false)
-        log.call("Skipped Locker Rental ##{rental.id}: renter is deactivated or deleted, not notified")
+      if (reason = rental.expiry_notice_skip_reason)
+        log.call("Skipped Locker Rental ##{rental.id}: #{reason}, not notified")
         next
       end
 
@@ -210,6 +208,15 @@ class LockerRental < ApplicationRecord
       log.call("Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker&.specifier})")
     end
     count
+  end
+
+  # Why the renter of this rental cannot be sent its expiry notice, or nil when it can. Never names the renter.
+  def expiry_notice_skip_reason
+    if rented_by&.email.blank?
+      "renter has no email address"
+    elsif !renter_eligible?(lock: false)
+      "renter is deactivated or deleted"
+    end
   end
 
   # Claims this rental's expiry notice and mails the renter, in one transaction: the claim (notified_of_cancellation_at,

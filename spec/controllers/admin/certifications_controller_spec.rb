@@ -108,6 +108,15 @@ RSpec.describe Admin::CertificationsController, type: :controller do
         expect(user.flagged).to be(false)
       end
 
+      it "keeps the user's other flag sentences and the flag when a demotion is cleared" do
+        user = @certification.user
+        user.update!(flag_message: "Left a machine running", flagged: true)
+        patch :update, params: { id: @certification.id, certification: { active: false, demotion_reason: "Unsafe" } }
+        patch :update, params: { id: @certification.id, certification: { active: true } }
+
+        expect(user.reload).to have_attributes(flag_message: "Left a machine running", flagged: true)
+      end
+
       it "demotes and flags a user whose record fails an unrelated validation" do
         legacy = build(:user, name: "Bad <name>").tap { |user| user.save(validate: false) }
         @certification.update!(user: legacy)

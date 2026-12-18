@@ -270,9 +270,34 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
         .not_to change(SubSpaceBooking, :count)
     end
 
-    it "does not delete when the cancelled event's location is not an STM room (the location filter runs first)" do
+    it "deletes the booking of a cancelled event whatever its location (checked only for live events)" do
       described_class.process(c18_gcal_event(status: "cancelled", location: "Elsewhere"))
+      expect(booking_for("evt-1")).to be_nil
+    end
+
+    # Google guarantees only the id (and status) on a deleted event.
+    it "deletes the booking of a cancelled event that carries only its id" do
+      described_class.process(Google::Apis::CalendarV3::Event.new(id: "evt-1", status: "cancelled"))
+      expect(booking_for("evt-1")).to be_nil
+    end
+
+    it "does nothing for a cancelled event carrying only an id that was never stored" do
+      stub = Google::Apis::CalendarV3::Event.new(id: "never", status: "cancelled")
+      expect { described_class.process(stub) }.not_to change(SubSpaceBooking, :count)
       expect(booking_for("evt-1")).to be_present
+    end
+
+    [nil, ""].each do |blank_id|
+      it "leaves a booking made in the app alone when the cancelled event has the id #{blank_id.inspect}" do
+        own = create(:sub_space_booking, google_booking_id: nil)
+        described_class.process(Google::Apis::CalendarV3::Event.new(id: blank_id, status: "cancelled"))
+        expect(SubSpaceBooking.find_by(id: own.id)).to be_present
+      end
+    end
+
+    it "does not touch the booking of a live event outside the STM rooms" do
+      described_class.process(c18_gcal_event(location: "Elsewhere", summary: "Moved"))
+      expect(booking_for("evt-1").name).to eq("Team meeting")
     end
   end
   describe "logging" do

@@ -60,7 +60,7 @@ RSpec.describe LockerRental, type: :model,
 
     # A renter row that was removed, or has no address, cannot be mailed: a row that got there by a write that
     # skipped the validations (the model refuses both).
-    it "skips a rental whose renter row is gone, without a word, and carries on with the next one" do
+    it "skips a rental whose renter row is gone, says so, and carries on with the next one" do
       orphan = expired_rental
       described_class.connection.execute("UPDATE locker_rentals SET rented_by_id = NULL WHERE id = #{orphan.id}")
       sent = expired_rental
@@ -68,11 +68,12 @@ RSpec.describe LockerRental, type: :model,
       count, lines = notify
 
       expect(count).to eq(1)
-      expect(lines.size).to eq(1)
-      expect(lines.first).to include("##{sent.id}")
+      expect(lines.size).to eq(2)
+      expect(lines.first).to eq("Skipped Locker Rental ##{orphan.id}: renter has no email address, not notified")
+      expect(lines.last).to include("##{sent.id}")
     end
 
-    it "skips a rental whose renter has no address, without a word, and carries on with the next one" do
+    it "skips a rental whose renter has no address, says so, and carries on with the next one" do
       mute = expired_rental
       User.connection.execute("UPDATE users SET email = '' WHERE id = #{mute.rented_by_id}")
       sent = expired_rental
@@ -80,8 +81,9 @@ RSpec.describe LockerRental, type: :model,
       count, lines = notify
 
       expect(count).to eq(1)
-      expect(lines.size).to eq(1)
-      expect(lines.first).to include("##{sent.id}")
+      expect(lines.size).to eq(2)
+      expect(lines.first).to eq("Skipped Locker Rental ##{mute.id}: renter has no email address, not notified")
+      expect(lines.last).to include("##{sent.id}")
       expect { perform_enqueued_jobs }.to change { ActionMailer::Base.deliveries.size }.by(1)
     end
 
@@ -99,7 +101,7 @@ RSpec.describe LockerRental, type: :model,
   describe "#send_expiry_notice!" do
     it "records the claim at the given time, sends the notice and answers true" do
       rental = expired_rental
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
 
       expect(rental.send_expiry_notice!(now)).to be(true)
 
@@ -128,7 +130,7 @@ RSpec.describe LockerRental, type: :model,
 
     it "uses the current time when none is given" do
       rental = expired_rental
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
 
       travel_to(now) { rental.send_expiry_notice! }
 

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Deleting a repository hides it (repositories.deleted) instead of removing it, and an admin can
-# bring it back.
+# bring it back. Uses Repository::Reputable#move_members_reputation, so Repository includes Reputable too.
 #
 # The default scope leaves hidden repositories out of every query, so they are a 404 and missing
 # from lists, search and profiles. The rows that belong to a repository (comments, likes, photos,

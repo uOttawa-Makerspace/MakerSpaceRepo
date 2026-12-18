@@ -49,7 +49,7 @@ RSpec.describe "lockers:notify_expired_rentals",
     end
 
     it "notifies rentals that expired inside window plus grace, not one just outside, and none that is still running" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       travel_to(now) do
         inside = create(:locker_rental, :active, owned_until: now - 14.days + 1.minute)
         edge = create(:locker_rental, :active, owned_until: now - 15.days)

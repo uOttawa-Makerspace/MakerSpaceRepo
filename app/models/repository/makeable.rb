@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 class Repository
-  # A make is a repository whose make_id points at the repository it was built from.
+  # A make is a repository whose make_id points at the repository it was built from. Uses
+  # Repository::Reputable#move_members_reputation, so Repository includes Reputable too.
   module Makeable
     extend ActiveSupport::Concern
 

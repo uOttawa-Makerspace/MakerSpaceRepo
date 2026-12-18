@@ -136,7 +136,7 @@ RSpec.describe JobOrder, type: :model do
       expect(JobOrder.without_drafts).not_to include(order) # created_at says COMPLETED is latest, the id says DRAFT
 
       tied = create(:job_order, user: owner)
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       tied.job_order_statuses.create!(job_status: JobStatus.completed, user: owner, created_at: now)
       tied.job_order_statuses.create!(job_status: JobStatus.draft, user: owner, created_at: now)
       expect(JobOrder.without_drafts).not_to include(tied)

@@ -9,7 +9,7 @@ RSpec.describe "A visit that is still running", type: :request do
 
   let!(:space) { create(:space, name: "Here Lab") }
   let!(:elsewhere) { create(:space, name: "Elsewhere Lab") }
-  let(:now) { Time.zone.now.change(usec: 0) }
+  let(:now) { whole_second_now }
   let(:running) { create(:user, :regular_user, name: "Running Visitor", username: "runningvisitor") }
   let(:ending) { create(:user, :regular_user, name: "Ending Visitor", username: "endingvisitor") }
   let(:away) { create(:user, :regular_user, name: "Away Visitor", username: "awayvisitor") }
