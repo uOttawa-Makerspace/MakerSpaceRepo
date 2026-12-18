@@ -418,6 +418,23 @@ RSpec.describe User, type: :model do
         create(:volunteer_hour, :approved1)
         expect(User.last.get_total_hours).to eq(10)
       end
+
+      it "reads as a zero decimal for a user without any hours" do
+        total = create(:user, :regular_user).get_total_hours
+        expect(total).to be_a(BigDecimal)
+        expect(total.to_s).to eq("0.0")
+      end
+
+      it "adds up only the approved hours of that user" do
+        user = create(:user, :regular_user)
+        create(:volunteer_hour, :approved1, user: user)
+        create(:volunteer_hour, :approved1, user: user)
+        create(:volunteer_hour, :not_approved1, user: user)
+        create(:volunteer_hour, :not_processed, user: user)
+        create(:volunteer_hour, :approved1)
+        expect(user.get_total_hours).to eq(20)
+        expect(user.get_total_hours).to be_a(BigDecimal)
+      end
     end
 
     context "#get_total_cc" do
