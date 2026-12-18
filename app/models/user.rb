@@ -1074,7 +1074,9 @@ class User < ApplicationRecord
   # token_version (so a password change/reset or an admin lock ends a pending
   # change too); purpose-scoped, valid for 24 hours.
   def generate_email_change_token(new_email)
-    EMAIL_CHANGE_VERIFIER.call.generate([id, new_email, email, token_version], purpose: :email_change, expires_in: 24.hours)
+    EMAIL_CHANGE_VERIFIER.call.generate(
+      [id, new_email, email, token_version], purpose: :email_change, expires_in: 24.hours
+    )
   end
 
   # Returns [user, new_email] for a live token, nil otherwise.
