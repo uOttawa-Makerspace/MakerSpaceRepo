@@ -37,14 +37,16 @@ RSpec.describe LockerRental, type: :model,
       expect { perform_enqueued_jobs }.to change { ActionMailer::Base.deliveries.size }.by(2)
     end
 
-    it "queues and logs a rental that has no locker assigned" do
+    it "cannot meet a due rental that has no locker, because the database refuses an active rental without one" do
       rental = expired_rental
-      described_class.connection.execute("UPDATE locker_rentals SET locker_id = NULL WHERE id = #{rental.id}")
 
-      count, lines = notify
-
-      expect(count).to eq(1)
-      expect(lines).to eq(["Sent expiration notice for Locker Rental ##{rental.id} (Locker #)"])
+      expect do
+        described_class.transaction(requires_new: true) do
+          described_class.connection.execute("UPDATE locker_rentals SET locker_id = NULL WHERE id = #{rental.id}")
+        end
+      end.to raise_error(ActiveRecord::StatementInvalid, /locker_rentals_reserved_has_locker_check/)
+      line = "Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker.specifier})"
+      expect(notify).to eq([1, [line]])
     end
 
     it "returns zero and logs nothing when no rental is due" do

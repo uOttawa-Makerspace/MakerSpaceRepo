@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -893,6 +893,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
     t.index ["preferred_locker_id"], name: "index_locker_rentals_on_preferred_locker_id"
     t.index ["rented_by_id"], name: "index_locker_rentals_on_rented_by_id"
     t.check_constraint "requested_as::text = ANY (ARRAY['staff'::character varying, 'student'::character varying, 'general'::character varying]::text[])", name: "locker_rentals_requested_as_check"
+    t.check_constraint "(state::text <> ALL (ARRAY['await_payment'::character varying, 'active'::character varying]::text[])) OR locker_id IS NOT NULL", name: "locker_rentals_reserved_has_locker_check"
     t.check_constraint "state::text = ANY (ARRAY['reviewing'::character varying, 'await_payment'::character varying, 'active'::character varying, 'cancelled'::character varying]::text[])", name: "locker_rentals_state_check"
   end
 
