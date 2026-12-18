@@ -1707,4 +1707,52 @@ RSpec.describe User, "#rehash_password!" do
     BCrypt::Engine.cost = 4
     expect(user.rehash_password!("asa32A353#")).to be(false)
   end
+
+  it "leaves the instance holding the stored hash, with no unsaved change and the new cost" do
+    expect(user.password_hash_outdated?).to be(true)
+    stored_before = user.password
+
+    expect(user.rehash_password!("asa32A353#")).to be(true)
+
+    stored_now = User.where(id: user.id).pick(:password)
+    expect(stored_now).not_to eq(stored_before)
+    expect(user.password).to eq(stored_now)
+    expect(user.password.class).to eq(String)
+    expect(user.changed?).to be(false)
+    expect(user.password_changed?).to be(false)
+    expect(user.pword.cost).to eq(5)
+    expect(user.pword.to_s).to eq(stored_now)
+    expect(user.password_hash_outdated?).to be(false)
+    expect(user.authenticate_password("asa32A353#")).to be(true)
+  end
+
+  it "keeps the other unsaved changes of the instance and does not save them" do
+    user.name = "Unsaved Name"
+
+    expect(user.rehash_password!("asa32A353#")).to be(true)
+
+    expect(user.changed).to eq(["name"])
+    expect(User.where(id: user.id).pick(:name)).not_to eq("Unsaved Name")
+  end
+
+  it "keeps the token version and updates only the password column of the row" do
+    version = user.token_version
+    other_columns = User.where(id: user.id).pick(:name, :email, :updated_at)
+
+    user.rehash_password!("asa32A353#")
+
+    expect(User.where(id: user.id).pick(:token_version)).to eq(version)
+    expect(User.where(id: user.id).pick(:name, :email, :updated_at)).to eq(other_columns)
+  end
+
+  it "updates only its own row, even when another row holds the same hash" do
+    other = create(:user)
+    other.password = user.password
+    other.save!(validate: false)
+
+    user.rehash_password!("asa32A353#")
+
+    expect(User.where(id: other.id).pick(:password)).not_to eq(User.where(id: user.id).pick(:password))
+    expect(BCrypt::Password.new(User.where(id: other.id).pick(:password)).cost).to eq(4)
+  end
 end
