@@ -142,19 +142,25 @@ RSpec.describe VolunteerHour, type: :model do
       expect(total).to be_a(BigDecimal)
     end
 
-    it "totals only the rows of a limited scope" do
+    it "totals the whole list, not one page of it" do
       user = create(:user)
       create(:volunteer_hour, user: user, approval: true, total_time: 1, created_at: 3.days.ago)
       create(:volunteer_hour, user: user, approval: true, total_time: 2, created_at: 2.days.ago)
       create(:volunteer_hour, user: user, approval: true, total_time: 4, created_at: 1.day.ago)
       page = VolunteerHour.where(user_id: user.id).order(created_at: :desc).limit(2)
-      expect(page.approved_hours_total).to eq(6)
+      expect(page.approved_hours_total).to eq(7)
     end
 
-    it "reads as the integer 0 without approved hours" do
+    it "adds up in one query" do
+      user = create(:user)
+      create(:volunteer_hour, user: user, approval: true, total_time: 2)
+      expect(count_queries(ignore: %w[SCHEMA], cached: true) { user.volunteer_hours.approved_hours_total }).to eq(1)
+    end
+
+    it "reads as a decimal 0 without approved hours" do
       create(:volunteer_hour, approval: nil, total_time: 8)
       expect(VolunteerHour.approved_hours_total).to eq(0)
-      expect(VolunteerHour.approved_hours_total).to be_an(Integer)
+      expect(VolunteerHour.approved_hours_total).to be_a(BigDecimal)
     end
   end
 

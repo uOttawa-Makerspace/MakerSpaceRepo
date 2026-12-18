@@ -425,6 +425,12 @@ RSpec.describe User, type: :model do
         expect(total.to_s).to eq("0.0")
       end
 
+      it "totals in one query" do
+        user = create(:user, :regular_user)
+        create(:volunteer_hour, :approved1, user: user)
+        expect(count_queries(ignore: %w[SCHEMA], cached: true) { user.get_total_hours }).to eq(1)
+      end
+
       it "adds up only the approved hours of that user" do
         user = create(:user, :regular_user)
         create(:volunteer_hour, :approved1, user: user)

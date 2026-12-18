@@ -113,7 +113,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       vol_login!(owner)
       get volunteer_hours_path
       expect(Nokogiri::HTML(response.body).css("h5").map { |h| h.text.squish }).to include(
-        "Total volunteer hours until now: 0 hours"
+        "Total volunteer hours until now: 0.0 hours"
       )
     end
 
@@ -905,6 +905,17 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(page.css("td.username").map { |cell| cell.text.squish }).to eq([owner.name.titleize])
       expect(page.css("td.username a").first["href"]).to eq(user_path(owner.username))
       expect(page.css("#query").first["placeholder"]).to eq("Find by: User")
+    end
+
+    it "shows each listed member's approved hours, 0.0 when they have none" do
+      make_hour(approval: true, total_time: 2)
+      make_hour(approval: true, total_time: 0.25)
+      make_hour(approval: nil, total_time: 8)
+      make_hour(user: other_volunteer, approval: false, total_time: 4)
+      page = per_user_page
+      rows = page.css("tr:has(td.username)")
+      totals = rows.to_h { |row| [row.at_css("td.username").text.squish, row.at_css("td b").text.squish] }
+      expect(totals).to eq(owner.name.titleize => "2.25", other_volunteer.name.titleize => "0.0")
     end
 
     it "shows 15 members on a page and the rest on the next" do
