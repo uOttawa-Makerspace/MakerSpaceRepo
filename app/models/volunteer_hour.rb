@@ -38,13 +38,13 @@ class VolunteerHour < ApplicationRecord
   # Approved hours of each of the users, in one query: { user_id => total }. A user without approved hours
   # reads as zero.
   def self.approved_totals_for(user_ids)
-    Hash.new(BigDecimal(0)).merge!(approved.where(user_id: user_ids).group(:user_id).sum(:total_time))
+    Hash.new(BigDecimal(0)).merge(approved.where(user_id: user_ids).group(:user_id).sum(:total_time))
   end
 
   # Approved and rejected hours of each of the users with their tasks, approved first, in one query:
   # { user_id => [hours] }. A user without such hours reads as an empty list.
   def self.reviewed_for(user_ids)
-    Hash.new { [] }.merge!(processed.with_task.where(user_id: user_ids).order(approval: :desc).group_by(&:user_id))
+    Hash.new { [] }.merge(processed.with_task.where(user_id: user_ids).order(approval: :desc).group_by(&:user_id))
   end
 
   def was_processed?
