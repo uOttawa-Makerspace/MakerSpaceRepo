@@ -47,9 +47,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
     it "renders a repository with several photos without per-photo attachment queries" do
       create(:photo, repository: repo)
       create(:photo, repository: repo)
-      queries = []
-      counter = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?('FROM "active_storage_attachments"') }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get repo_path }
+      queries = capture_queries(ignore: [], cached: true) { get repo_path }.grep(/FROM "active_storage_attachments"/)
       expect(response).to have_http_status(:ok)
       expect(queries.size).to eq(1)
     end
@@ -584,12 +582,9 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       %w[A B C D E].each { |name| EquipmentOption.create!(name: name) }
       content_login!(stranger)
       option_queries = lambda do |names|
-        count = 0
-        counter = ->(*, payload) { count += 1 if payload[:sql].include?('"equipment_options"') && !payload[:cached] }
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        capture_queries(ignore: []) do
           post repositories_path(owner.username), params: valid_params(title: "Count #{names.size}", equipments: names)
-        end
-        count
+        end.grep(/"equipment_options"/).size
       end
       expect(option_queries.call(%w[A B C D E])).to eq(option_queries.call(%w[A]))
     end

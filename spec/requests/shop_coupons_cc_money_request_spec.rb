@@ -451,10 +451,7 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)",
         CcMoney.create!(user: user, cc: 30)
         user.update_column(:wallet, 0)
         shop_log_in!(user)
-        sqls = []
-        sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-        get cc_moneys_path
-        ActiveSupport::Notifications.unsubscribe(sub)
+        sqls = capture_queries(ignore: [], cached: true) { get cc_moneys_path }
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Your CC Balance")
         expect(Nokogiri::HTML5(response.body).at_css(".card h2.text-primary").text.strip).to eq("30")

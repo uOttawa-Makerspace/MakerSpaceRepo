@@ -52,10 +52,7 @@ RSpec.describe "GET /api/v1/contact_infos", type: :request, mutant_expression: "
 
   it "does not run a query per contact" do
     create_list(:contact_info, 3, show_hours: true).each { |c| create(:opening_hour, contact_info: c) }
-    queries = []
-    sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| queries << p[:sql] if p[:sql] =~ /FROM "opening_hours"/ }
-    get "/api/v1/contact_infos"
-    ActiveSupport::Notifications.unsubscribe(sub)
+    queries = capture_queries(ignore: [], cached: true) { get "/api/v1/contact_infos" }.grep(/FROM "opening_hours"/)
     expect(queries.size).to eq(1)
   ensure
     OpeningHour.where(contact_info_id: ContactInfo.where(show_hours: true).where.not(id: [zeta.id, alpha.id])).delete_all

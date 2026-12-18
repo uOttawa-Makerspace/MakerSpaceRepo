@@ -15,11 +15,8 @@ RSpec.describe "Job order show page: status queries", type: :request, mutant_exp
   end
 
   # Every read of the status history, the ones answered from the query cache too.
-  def status_reads
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].match?(/\ASELECT .*FROM "?job_order_statuses"?[ )]/m) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    sqls
+  def status_reads(&)
+    capture_queries(ignore: [], cached: true, &).grep(/\ASELECT .*FROM "?job_order_statuses"?[ )]/m)
   end
 
   # An order waiting for staff approval after going back and forth `rounds` times.

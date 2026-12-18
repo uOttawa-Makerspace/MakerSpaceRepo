@@ -1020,10 +1020,9 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
         validations += 1
         m.call(*args)
       end
-      sqls = []
-      sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-      expect(Order.checkout!(order, user).first).to eq(:completed)
-      ActiveSupport::Notifications.unsubscribe(sub)
+      result = nil
+      sqls = capture_queries(ignore: [], cached: true) { result = Order.checkout!(order, user) }
+      expect(result.first).to eq(:completed)
       expect(validations).to eq(2)
       expect(sqls.count { |q| q.start_with?('SELECT "order_items".*') }).to eq(1)
       expect(order.reload[:subtotal]).to eq(25)
@@ -1075,12 +1074,9 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
       shop_log_in!(user)
       count_for = lambda do |orders_shown|
         Order.where(id: (paid - orders_shown).map(&:id)).update_all(user_id: other.id)
-        sqls = []
-        sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-        get orders_path
-        ActiveSupport::Notifications.unsubscribe(sub)
+        queries = count_queries(ignore: [], cached: true) { get orders_path }
         Order.where(id: paid.map(&:id)).update_all(user_id: user.id)
-        sqls.size
+        queries
       end
       count_for.call(paid) # warm-up (first-request caches)
       one = count_for.call([paid.first])
@@ -1102,11 +1098,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
     it "the admin all-orders table shows 'Open' for open carts without pricing them (no per-row queries)" do
       shop_log_in!(admin)
       queries_for = lambda do
-        sqls = []
-        sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-        get orders_path
-        ActiveSupport::Notifications.unsubscribe(sub)
-        sqls.size
+        count_queries(ignore: [], cached: true) { get orders_path }
       end
       cart_for(create(:user, :regular_user), 10)
       queries_for.call # warm-up (first-request caches)

@@ -141,10 +141,7 @@ RSpec.describe "Profile page queries",
   describe "repositories and makes tabs" do
     def join_rows_read(path)
       get path
-      statements = []
-      collect = ->(*, payload) { statements << payload[:sql] unless payload[:cached] }
-      ActiveSupport::Notifications.subscribed(collect, "sql.active_record") { get path }
-      statements.grep(/\ASELECT "project_joins"\.\* FROM "project_joins"/)
+      capture_queries(ignore: []) { get path }.grep(/\ASELECT "project_joins"\.\* FROM "project_joins"/)
     end
 
     def card_row_count = Nokogiri::HTML(response.body).css("section.mb-3 > div.row").size

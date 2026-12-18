@@ -41,16 +41,13 @@ RSpec.describe "Profile certifications tab",
   end
 
   def queries_reading_the_list
-    queries = 0
-    counter = ->(*, payload) { queries += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+    count_queries(ignore: %w[SCHEMA]) do
       Certification.highest_certifications(learner.id).each do |cert|
         cert.training.localized_name
         cert.trainer.name
         cert.training_session
       end
     end
-    queries
   end
 
   it "loads the trainings and trainers of all listed certifications in a fixed number of queries" do

@@ -55,16 +55,7 @@ RSpec.describe "Training standing, badge and recommended hours on the skills pag
     end
   end
 
-  def counted?(payload)
-    payload[:sql].match?(HELPER_TABLES) && payload[:name] != "SCHEMA"
-  end
-
-  def sql_during
-    queries = []
-    callback = ->(*, payload) { queries << payload[:sql] if counted?(payload) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    queries
-  end
+  def sql_during(&) = capture_queries(ignore: %w[SCHEMA], cached: true, &).grep(HELPER_TABLES)
 
   def page_text
     Nokogiri::HTML(response.body).text.squish

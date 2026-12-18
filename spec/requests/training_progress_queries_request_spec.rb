@@ -27,13 +27,8 @@ RSpec.describe "Training progress on profile and volunteer stats pages",
     create(:learning_module_track, :completed, user: user, learning_module: done)
   end
 
-  def progress_queries
-    queries = []
-    callback = lambda do |*, payload|
-      queries << payload[:sql] if payload[:sql].match?(PROGRESS_TABLES) && payload[:name] != "SCHEMA"
-    end
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    queries.size
+  def progress_queries(&)
+    capture_queries(ignore: %w[SCHEMA], cached: true, &).grep(PROGRESS_TABLES).size
   end
 
   def page_queries(path)

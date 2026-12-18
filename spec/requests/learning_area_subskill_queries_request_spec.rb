@@ -9,12 +9,7 @@ RSpec.describe "Learning area subskill page attachments", type: :request,
   let!(:user) { sign_in_as(:regular) }
   let(:training) { create(:training) }
 
-  def sql_during
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    sqls
-  end
+  def sql_during(&) = capture_queries(cached: true, &)
 
   def asset(name, type)
     Rack::Test::UploadedFile.new(Rails.root.join("spec/support/assets", name), type)

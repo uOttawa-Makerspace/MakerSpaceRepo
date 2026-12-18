@@ -229,13 +229,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       end
       http_login!(owner)
       tables = Hash.new(0)
-      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
-        %w[job_service_groups].each { |t| tables[t] += 1 if payload[:sql].match?(/FROM "#{t}"/) }
-      end
-      begin
-        get job_order_path(order)
-      ensure
-        ActiveSupport::Notifications.unsubscribe(subscriber)
+      capture_queries(ignore: [], cached: true) { get job_order_path(order) }.each do |sql|
+        %w[job_service_groups].each { |t| tables[t] += 1 if sql.match?(/FROM "#{t}"/) }
       end
 
       expect(response).to have_http_status(:ok)
@@ -304,12 +299,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       end
 
       def show_queries(order)
-        queries = []
-        counter = lambda do |*, payload|
-          queries << payload[:sql] if payload[:sql].match?(/FROM "(job_types|job_services|job_task_options)"|COUNT\(\*\) FROM "job_tasks"/)
-        end
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get job_order_path(order) }
-        queries
+        capture_queries(ignore: [], cached: true) { get job_order_path(order) }
+          .grep(/FROM "(job_types|job_services|job_task_options)"|COUNT\(\*\) FROM "job_tasks"/)
       end
 
       it "lists the tasks oldest first with their type and service" do
@@ -1384,13 +1375,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "
       http_login!(staff)
       JobStatus::STATUS_NAMES.each_key { |key| JobStatus.public_send(key) } # the per-process lookups are warm in a running app
       tables = Hash.new(0)
-      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
-        %w[job_order_statuses job_statuses users].each { |t| tables[t] += 1 if payload[:sql].match?(/FROM "#{t}"/) }
-      end
-      begin
-        get job_order_timeline_modal_path(order)
-      ensure
-        ActiveSupport::Notifications.unsubscribe(subscriber)
+      capture_queries(ignore: [], cached: true) { get job_order_timeline_modal_path(order) }.each do |sql|
+        %w[job_order_statuses job_statuses users].each { |t| tables[t] += 1 if sql.match?(/FROM "#{t}"/) }
       end
 
       expect(response).to have_http_status(:ok)

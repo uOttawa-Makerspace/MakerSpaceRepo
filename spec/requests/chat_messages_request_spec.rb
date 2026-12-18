@@ -134,9 +134,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request, mutant_expression
           get chat_messages_path(job_order_id: order.id) # warm caches
           counts = []
           2.times do
-            queries = 0
-            counter = ->(*, payload) { queries += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
-            ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+            queries = count_queries(ignore: %w[SCHEMA]) do
               get chat_messages_path(job_order_id: order.id)
             end
             counts << queries

@@ -130,12 +130,11 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
       ev = shift(start_time: t0 + i.hours, end_time: t0 + i.hours + 30.minutes)
       users.each { |u| EventAssignment.create!(event: ev, user: u) }
     end
-    count = 0
-    cb = ->(*, payload) { count += 1 if payload[:sql].match?(/FROM "(events|event_assignments|users|staff_spaces)"/) }
     token = auth(staff)
-    ActiveSupport::Notifications.subscribed(cb, "sql.active_record") do
+    statements = capture_queries(ignore: [], cached: true) do
       get "/api/v1/spaces/#{space.id}/shifts", params: window, headers: json_headers.merge(token)
     end
+    count = statements.grep(/FROM "(events|event_assignments|users|staff_spaces)"/).size
     expect(body.size).to eq(4)
     expect(count).to be <= 8 # token user, space, assignment check, events, assignments, users, staff_spaces, + slack
   end
@@ -151,11 +150,7 @@ RSpec.describe "GET /api/v1/spaces/:id/shifts", type: :request,
 
     # Reads of the tables the listing touches while the block runs.
     def queries(&)
-      count = 0
-      tables = /FROM "(events|event_assignments|users|staff_spaces)"/
-      counter = ->(*, payload) { count += 1 if payload[:sql].match?(tables) }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
-      count
+      capture_queries(ignore: [], cached: true, &).grep(/FROM "(events|event_assignments|users|staff_spaces)"/).size
     end
 
     def list_for_staff
