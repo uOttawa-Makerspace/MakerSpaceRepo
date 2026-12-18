@@ -387,6 +387,18 @@ RSpec.describe "Admin training area",
           expect(many.size).to eq(few.size)
         end
 
+        it "reads the oldest session date once to offer the years, however the list is filtered" do
+          oldest = []
+          sub = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+            oldest << payload[:sql] if payload[:sql].match?(/MIN\("training_sessions"\."created_at"\)/)
+          end
+          get admin_training_sessions_path(date_range: Date.current.year.to_s)
+          ActiveSupport::Notifications.unsubscribe(sub)
+
+          expect(response).to have_http_status(:ok)
+          expect(oldest.size).to eq(1)
+        end
+
         it "widens the window with date_range=1_year" do
           old = create(:training_session, user: trainer)
           old.update_columns(created_at: 40.days.ago)
