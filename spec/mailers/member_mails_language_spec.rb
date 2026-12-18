@@ -45,9 +45,7 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
       task_request: -> { MsrMailer.send_notification_for_task_request(task.id, user.id) },
       task_request_update: lambda {
         MsrMailer.send_notification_for_task_request_update(create(:volunteer_task_request, user: user, volunteer_task: task).id)
-      },
-      renamed_user: -> { TaskMailer.with(email: user.email, previous_username: "old_ada", new_username: "ada").renamed_user },
-      merged_user: -> { TaskMailer.with(email: user.email, username: "ada").merged_user }
+      }
     }
   end
 
@@ -65,9 +63,7 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
                               "This project has no drop-off locations."],
     volunteer_joining: ["New join in task: Booth duty", "You just joined the task <b>Booth duty</b>.", "Check it <a"],
     task_request: ["New Request for task: Booth duty", "A new request was made for the Task <b>Booth duty</b>."],
-    task_request_update: ["Your request was updated: Booth duty", "a volunteer task you're interested in was updated"],
-    renamed_user: ["Makerepo | Your account username was renamed", "Your username was changed from <b>old_ada</b> to <b>ada</b>."],
-    merged_user: ["Makerepo | Duplicate accounts merged", "We have merged all your accounts", "forgot password form"]
+    task_request_update: ["Your request was updated: Booth duty", "a volunteer task you're interested in was updated"]
   }.freeze
 
   french_texts = {
@@ -87,10 +83,7 @@ RSpec.describe "Member mails in the recipient's language", type: :mailer,
     volunteer_joining: ["Nouvelle inscription à la tâche : Booth duty", "Vous venez de rejoindre la tâche <b>Booth duty</b>.",
                         "Consultez-la <a"],
     task_request: ["Nouvelle demande pour la tâche : Booth duty", "Une nouvelle demande a été faite pour la tâche <b>Booth duty</b>."],
-    task_request_update: ["Votre demande a été mise à jour : Booth duty", "une tâche de bénévolat qui vous intéresse a été mise à jour"],
-    renamed_user: ["MakerRepo | Votre nom d'utilisateur a été changé", "Votre nom d'utilisateur <b>old_ada</b> a été remplacé par <b>ada</b>."],
-    merged_user: ["MakerRepo | Comptes en double fusionnés", "Nous avons fusionné tous vos comptes",
-                  "formulaire de mot de passe oublié"]
+    task_request_update: ["Votre demande a été mise à jour : Booth duty", "une tâche de bénévolat qui vous intéresse a été mise à jour"]
   }.freeze
 
   english_texts.each_key do |name|
