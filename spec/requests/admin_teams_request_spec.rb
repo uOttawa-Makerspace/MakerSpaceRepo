@@ -78,16 +78,44 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
         )
       end
 
-      it "looks up each team's captain once, however many teams there are" do
+      def member_texts
+        Nokogiri::HTML5(response.body).css(".card").map do |card|
+          [card.at_css(".card-title").text.strip, card.css(".card-text")[1].text.strip]
+        end
+      end
+
+      it "counts each team's members, leaving out soft-deleted accounts, and a captain-only team counts one" do
+        bravo = Team.create!(name: "Bravo")
+        TeamMembership.create!(team: bravo, user: member, role: :lead)
+        TeamMembership.create!(team: bravo, user: create(:user, :regular_user), role: :regular_member)
+        gone = create(:user, :regular_user)
+        TeamMembership.create!(team: bravo, user: gone, role: :regular_member)
+        gone.update_columns(deleted: true)
+        TeamMembership.create!(team: team, user: create(:user, :regular_user), role: :regular_member)
+
         get admin_teams_path
-        one_team = capture_queries { get admin_teams_path }.grep(/"team_memberships"."role"/).size
+
+        expect(member_texts.map { |name, text| [name, text[/\d+/].to_i] }).to eq([["Alpha", 2], ["Bravo", 2]])
+      end
+
+      it "counts one member for a team with only a captain" do
+        get admin_teams_path
+
+        expect(member_texts.map { |name, text| [name, text[/\d+/].to_i] }).to eq([["Alpha", 1]])
+      end
+
+      it "runs the same number of queries however many teams there are" do
+        get admin_teams_path
+        one_team = capture_queries { get admin_teams_path }.size
 
         3.times do |i|
-          TeamMembership.create!(team: Team.create!(name: "More #{i}"), user: create(:user), role: :captain)
+          other = Team.create!(name: "More #{i}")
+          TeamMembership.create!(team: other, user: create(:user), role: :captain)
+          TeamMembership.create!(team: other, user: create(:user), role: :lead)
         end
-        four_teams = capture_queries { get admin_teams_path }.grep(/"team_memberships"."role"/).size
+        four_teams = capture_queries { get admin_teams_path }.size
 
-        expect(four_teams - one_team).to eq(3)
+        expect(four_teams).to eq(one_team)
       end
     end
 
