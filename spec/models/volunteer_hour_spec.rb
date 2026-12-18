@@ -88,6 +88,108 @@ RSpec.describe VolunteerHour, "state and defaults", type: :model do
   let(:user) { create(:user, :volunteer_with_volunteer_program) }
   let(:task) { create(:volunteer_task) }
 
+  it "saves in the default context without the hand-logged limits or the task check (awards take the task's hours)" do
+    expect(VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 36, Time.current)).to be_persisted
+    expect(VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 0, Time.current)).to be_persisted
+  end
+
+  it "requires a volunteer task that exists but the default context does not limit total_time: negative hours are saved" do
+    expect(VolunteerHour.new(user: user, volunteer_task_id: 0, total_time: -2)).not_to be_valid
+    expect { VolunteerHour.create!(user: user, volunteer_task: task, total_time: -2, date_of_task: Date.current) }.to change(VolunteerHour, :count).by(1)
+  end
+
+  it "defaults total_time to 0 and approval to nil" do
+    hour = VolunteerHour.create!(user: user, volunteer_task: task, date_of_task: Date.current)
+    expect([hour.total_time, hour.approval]).to eq([0, nil])
+  end
+
+  it "rounds total_time to 2 decimals and raises RangeError beyond precision 9" do
+    expect(VolunteerHour.create!(user: user, volunteer_task: task, total_time: 0.125, date_of_task: Date.current).total_time).to eq(0.13)
+    expect { VolunteerHour.create!(user: user, volunteer_task: task, total_time: 10**8, date_of_task: Date.current) }.to raise_error(ActiveRecord::RangeError)
+  end
+
+  it "requires a volunteer task in the model and a user at the database level only" do
+    expect { VolunteerHour.create!(volunteer_task: task, date_of_task: Date.current) }.to raise_error(ActiveRecord::NotNullViolation)
+    expect { VolunteerHour.create!(user: user, date_of_task: Date.current) }.to raise_error(ActiveRecord::RecordInvalid, /Volunteer task/)
+  end
+
+  it "requires date_of_task" do
+    hour = build(:volunteer_hour, date_of_task: nil)
+    expect(hour).not_to be_valid
+    expect(hour.errors[:date_of_task]).to be_present
+    expect(build(:volunteer_hour, date_of_task: Date.current)).to be_valid
+  end
+
+  it "was_processed? is true for both approved and rejected" do
+    expect(build(:volunteer_hour, :approved1).was_processed?).to be(true)
+    expect(build(:volunteer_hour, :not_approved1).was_processed?).to be(true)
+    expect(build(:volunteer_hour, :not_processed).was_processed?).to be(false)
+  end
+
+  describe ".create_volunteer_hour_from_approval(task_id, user_id, hours, date)" do
+    it "creates an approved hour with the arguments in that order" do
+      hour = VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 4.5, Time.current)
+      expect(hour).to be_persisted
+      expect(hour.attributes.values_at("volunteer_task_id", "user_id", "approval")).to eq([task.id, user.id, true])
+      expect(hour.total_time).to eq(4.5)
+    end
+
+    it "dates the hour with the date it is given" do
+      worked = Time.zone.parse("2026-01-15 09:30")
+      hour = VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 1, worked)
+      expect(hour.reload.date_of_task).to eq(worked)
+    end
+
+    it "does not create an hour without a date" do
+      expect { VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 1, nil) }
+        .not_to change(VolunteerHour, :count)
+    end
+
+    it "raises NotNullViolation (not a soft failure) when the user id is missing" do
+      expect { VolunteerHour.create_volunteer_hour_from_approval(task.id, nil, 1, Time.current) }
+        .to raise_error(ActiveRecord::NotNullViolation)
+    end
+  end
+
+  it "feeds User#get_total_hours from approved hours only" do
+    create(:volunteer_hour, :approved1, user: user)
+    create(:volunteer_hour, :not_processed, user: user)
+    create(:volunteer_hour, :not_approved1, user: user)
+    expect(user.get_total_hours).to eq(10)
+  end
+
+  describe "#approvable_by?" do
+    let(:subject_user) { create(:user, :regular_user) }
+    let(:record) { create(:volunteer_hour, :not_processed, user: subject_user) }
+
+    it "is refused for the person it belongs to" do
+      expect(record.approvable_by?(subject_user)).to be(false)
+    end
+
+    it "is refused for an admin it belongs to" do
+      admin = create(:user, :admin)
+      expect(create(:volunteer_hour, :not_processed, user: admin).approvable_by?(admin)).to be(false)
+    end
+
+    it "is allowed for other staff" do
+      expect(record.approvable_by?(create(:user, :staff))).to be(true)
+    end
+
+    it "is allowed for another admin" do
+      expect(record.approvable_by?(create(:user, :admin))).to be(true)
+    end
+
+    it "is refused for a guest" do
+      expect(record.approvable_by?(User.new)).to be(false)
+    end
+  end
+end
+
+
+RSpec.describe VolunteerHour, "#save_hand_logged", type: :model do
+  let(:user) { create(:user, :volunteer_with_volunteer_program) }
+  let(:task) { create(:volunteer_task) }
+
   describe "hand-logged hours (save_hand_logged)" do
     let(:reviewer) { create(:user, :staff) }
 
@@ -229,101 +331,53 @@ RSpec.describe VolunteerHour, "state and defaults", type: :model do
       row.save!
       expect(VolunteerHour.find(row.id).save_hand_logged({ total_time: 2 }, by: reviewer)).to be(true)
     end
-  end
 
-  it "saves in the default context without the hand-logged limits or the task check (awards take the task's hours)" do
-    expect(VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 36, Time.current)).to be_persisted
-    expect(VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 0, Time.current)).to be_persisted
-  end
+    # The unique index on pending hours answers a repeat with the same message, so these cases are
+    # made to fail on another field (a future date) to show the repeat is caught by the check itself.
+    context "with a pending hour already stored" do
+      let(:day) { Date.current + 3 }
+      let(:repeat_message) { "You already sent these hours for this task and day; they are awaiting review." }
 
-  it "requires a volunteer task that exists but the default context does not limit total_time: negative hours are saved" do
-    expect(VolunteerHour.new(user: user, volunteer_task_id: 0, total_time: -2)).not_to be_valid
-    expect { VolunteerHour.create!(user: user, volunteer_task: task, total_time: -2, date_of_task: Date.current) }.to change(VolunteerHour, :count).by(1)
-  end
+      def stored_pending(overrides = {})
+        defaults = { user: user, volunteer_task: task, date_of_task: day, total_time: 2.55 }
+        VolunteerHour.create!(defaults.merge(overrides))
+      end
 
-  it "defaults total_time to 0 and approval to nil" do
-    hour = VolunteerHour.create!(user: user, volunteer_task: task, date_of_task: Date.current)
-    expect([hour.total_time, hour.approval]).to eq([0, nil])
-  end
+      def errors_for(overrides = {})
+        hour = VolunteerHour.new(user: user)
+        submitted = attrs({ date_of_task: day, total_time: 2.55 }.merge(overrides))
+        expect(hour.save_hand_logged(submitted, by: reviewer)).to be(false)
+        hour.errors
+      end
 
-  it "rounds total_time to 2 decimals and raises RangeError beyond precision 9" do
-    expect(VolunteerHour.create!(user: user, volunteer_task: task, total_time: 0.125, date_of_task: Date.current).total_time).to eq(0.13)
-    expect { VolunteerHour.create!(user: user, volunteer_task: task, total_time: 10**8, date_of_task: Date.current) }.to raise_error(ActiveRecord::RangeError)
-  end
+      it "reports the repeat together with the other errors" do
+        stored_pending
+        errors = errors_for
+        expect(errors[:base]).to eq([repeat_message])
+        expect(errors[:date_of_task]).to eq(["cannot be in the future"])
+      end
 
-  it "requires a volunteer task in the model and a user at the database level only" do
-    expect { VolunteerHour.create!(volunteer_task: task, date_of_task: Date.current) }.to raise_error(ActiveRecord::NotNullViolation)
-    expect { VolunteerHour.create!(user: user, date_of_task: Date.current) }.to raise_error(ActiveRecord::RecordInvalid, /Volunteer task/)
-  end
+      it "matches the hours as stored to two decimals" do
+        stored_pending(total_time: 2.5)
+        expect(errors_for(total_time: 2.5)[:base]).to eq([repeat_message])
+        expect(errors_for(total_time: 2.55)[:base]).to be_empty
+      end
 
-  it "requires date_of_task" do
-    hour = build(:volunteer_hour, date_of_task: nil)
-    expect(hour).not_to be_valid
-    expect(hour.errors[:date_of_task]).to be_present
-    expect(build(:volunteer_hour, date_of_task: Date.current)).to be_valid
-  end
+      it "does not report a stored hour of another person, task, day or length" do
+        other = create(:user, :volunteer_with_volunteer_program)
+        other_task = create(:volunteer_task)
+        stored_pending(user: other)
+        stored_pending(volunteer_task: other_task)
+        stored_pending(date_of_task: day + 1)
+        stored_pending(total_time: 2.6)
+        expect(errors_for[:base]).to be_empty
+      end
 
-  it "was_processed? is true for both approved and rejected" do
-    expect(build(:volunteer_hour, :approved1).was_processed?).to be(true)
-    expect(build(:volunteer_hour, :not_approved1).was_processed?).to be(true)
-    expect(build(:volunteer_hour, :not_processed).was_processed?).to be(false)
-  end
-
-  describe ".create_volunteer_hour_from_approval(task_id, user_id, hours, date)" do
-    it "creates an approved hour with the arguments in that order" do
-      hour = VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 4.5, Time.current)
-      expect(hour).to be_persisted
-      expect(hour.attributes.values_at("volunteer_task_id", "user_id", "approval")).to eq([task.id, user.id, true])
-      expect(hour.total_time).to eq(4.5)
-    end
-
-    it "dates the hour with the date it is given" do
-      worked = Time.zone.parse("2026-01-15 09:30")
-      hour = VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 1, worked)
-      expect(hour.reload.date_of_task).to eq(worked)
-    end
-
-    it "does not create an hour without a date" do
-      expect { VolunteerHour.create_volunteer_hour_from_approval(task.id, user.id, 1, nil) }
-        .not_to change(VolunteerHour, :count)
-    end
-
-    it "raises NotNullViolation (not a soft failure) when the user id is missing" do
-      expect { VolunteerHour.create_volunteer_hour_from_approval(task.id, nil, 1, Time.current) }
-        .to raise_error(ActiveRecord::NotNullViolation)
-    end
-  end
-
-  it "feeds User#get_total_hours from approved hours only" do
-    create(:volunteer_hour, :approved1, user: user)
-    create(:volunteer_hour, :not_processed, user: user)
-    create(:volunteer_hour, :not_approved1, user: user)
-    expect(user.get_total_hours).to eq(10)
-  end
-
-  describe "#approvable_by?" do
-    let(:subject_user) { create(:user, :regular_user) }
-    let(:record) { create(:volunteer_hour, :not_processed, user: subject_user) }
-
-    it "is refused for the person it belongs to" do
-      expect(record.approvable_by?(subject_user)).to be(false)
-    end
-
-    it "is refused for an admin it belongs to" do
-      admin = create(:user, :admin)
-      expect(create(:volunteer_hour, :not_processed, user: admin).approvable_by?(admin)).to be(false)
-    end
-
-    it "is allowed for other staff" do
-      expect(record.approvable_by?(create(:user, :staff))).to be(true)
-    end
-
-    it "is allowed for another admin" do
-      expect(record.approvable_by?(create(:user, :admin))).to be(true)
-    end
-
-    it "is refused for a guest" do
-      expect(record.approvable_by?(User.new)).to be(false)
+      it "does not report a stored hour that was approved or rejected" do
+        stored_pending(approval: true)
+        stored_pending(approval: false)
+        expect(errors_for[:base]).to be_empty
+      end
     end
   end
 end
