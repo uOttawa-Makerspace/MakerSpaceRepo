@@ -141,6 +141,15 @@ RSpec.describe CredentialAuthenticator, "password hash cost" do
     expect(BCrypt::Password.new(stored)).to eq(password)
   end
 
+  it "stores a password sent as a number again, and the stored hash still verifies the digits" do
+    user.password = BCrypt::Password.create("123456", cost: 4).to_s
+    user.save!(validate: false)
+    expect(described_class.call(user.username, 123_456).user).to eq(user)
+    stored = BCrypt::Password.new(user.reload.password)
+    expect(stored.cost).to eq(5)
+    expect(stored).to eq("123456")
+  end
+
   it "changes only the password column" do
     before = user.reload.attributes.except("password", "updated_at")
     described_class.call(user.username, password)
