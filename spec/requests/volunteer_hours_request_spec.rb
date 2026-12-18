@@ -107,6 +107,23 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(response.body).not_to include("100.0 Hours")
     end
 
+    it "lists 50 hours a page, newest first" do
+      51.times do |i|
+        hour_task = create(:volunteer_task, title: format("Hours Task %02d", i))
+        create(:volunteer_hour, :approved1, user: owner, volunteer_task: hour_task, created_at: (51 - i).minutes.ago)
+      end
+      vol_login!(owner)
+
+      get volunteer_hours_path
+      first_page = response.body.scan(/Hours Task \d\d/).uniq
+      expect(first_page.size).to eq(50)
+      expect(first_page).to include("Hours Task 50", "Hours Task 01")
+      expect(first_page).not_to include("Hours Task 00")
+
+      get volunteer_hours_path, params: { page: 2 }
+      expect(response.body.scan(/Hours Task \d\d/).uniq).to eq(["Hours Task 00"])
+    end
+
     # the database refuses an hour that points at a missing task, so the index never meets one
     it "cannot hold an hour that references a missing task" do
       expect { VolunteerHour.new(user: owner, volunteer_task_id: 999_999, total_time: 1, date_of_task: Date.current).save!(validate: false) }
