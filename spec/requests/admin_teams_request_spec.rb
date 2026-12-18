@@ -80,12 +80,12 @@ RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsCo
 
       it "looks up each team's captain once, however many teams there are" do
         get admin_teams_path
-        one_team = capture_queries { get admin_teams_path }.grep(/FROM "users"/).size
+        one_team = capture_queries { get admin_teams_path }.grep(/"team_memberships"."role"/).size
 
         3.times do |i|
           TeamMembership.create!(team: Team.create!(name: "More #{i}"), user: create(:user), role: :captain)
         end
-        four_teams = capture_queries { get admin_teams_path }.grep(/FROM "users"/).size
+        four_teams = capture_queries { get admin_teams_path }.grep(/"team_memberships"."role"/).size
 
         expect(four_teams - one_team).to eq(3)
       end

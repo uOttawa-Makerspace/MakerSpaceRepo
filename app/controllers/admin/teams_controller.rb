@@ -18,7 +18,7 @@ class Admin::TeamsController < AdminAreaController
 
   def show
     @team_members =
-      @team.team_memberships.order(role: :desc).includes(:user).references(:user).merge(User.by_name)
+      @team.team_memberships.order(role: :desc).eager_load(:user).merge(User.by_name)
   end
 
   def new
