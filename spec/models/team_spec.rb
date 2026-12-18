@@ -78,13 +78,13 @@ RSpec.describe Team, type: :model do
     it "runs one query for a captain, a missing captain and a soft-deleted captain" do
       user = create(:user)
       TeamMembership.create!(team: team, user: user, role: :captain)
-      expect(count_queries { team.captain }).to eq(1)
+      expect(count_queries { Team.find(team.id).captain }).to eq(2)
 
       user.update_columns(deleted: true)
-      expect(count_queries { team.captain }).to eq(1)
+      expect(count_queries { Team.find(team.id).captain }).to eq(2)
 
-      team.team_memberships.delete_all
-      expect(count_queries { team.captain }).to eq(1)
+      TeamMembership.where(team: team).delete_all
+      expect(count_queries { Team.find(team.id).captain }).to eq(2)
     end
   end
 
