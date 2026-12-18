@@ -1268,6 +1268,92 @@ RSpec.describe User, type: :model do
       u.update_columns(locked: true, locked_until: 99.years.from_now, auth_attempts: 5)
       expect { u.record_failed_attempt! }.not_to(change { u.reload.locked_until })
     end
+
+    it "locks an unlocked account and mails a working unlock link to its address" do
+      freeze_time
+      u.lock_account!
+      perform_enqueued_jobs
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.to).to eq([u.email])
+      expect(User.unlock_link_valid?(u.generate_token_for(:account_unlock))).to be(true)
+      expect(mail.body.encoded).to include(CGI.escape(u.generate_token_for(:account_unlock)))
+    end
+
+    it "is a no-op when the lock already ends at the moment a new lock would" do
+      freeze_time
+      u.update!(locked: true, locked_until: User::LOCK_DURATION.from_now)
+      expect { u.lock_account! }.not_to have_enqueued_mail(MsrMailer, :unlock_account)
+      expect(u.reload.locked_until).to eq(User::LOCK_DURATION.from_now)
+    end
+
+    it "extends a shorter lock still in effect and mails again" do
+      freeze_time
+      u.update!(locked: true, locked_until: 1.minute.from_now)
+      expect { u.lock_account! }.to have_enqueued_mail(MsrMailer, :unlock_account)
+      expect(u.reload.locked_until).to eq(User::LOCK_DURATION.from_now)
+    end
+
+    it "locks again when the earlier lock has lapsed" do
+      freeze_time
+      u.update!(locked: true, locked_until: 1.minute.ago)
+      expect { u.lock_account! }.to have_enqueued_mail(MsrMailer, :unlock_account)
+      expect(u.reload.locked_until).to eq(User::LOCK_DURATION.from_now)
+    end
+
+    it "locks an account that is not flagged locked even when a later locked_until is stored" do
+      freeze_time
+      u.update!(locked: false, locked_until: 99.years.from_now)
+      expect { u.lock_account! }.to have_enqueued_mail(MsrMailer, :unlock_account)
+      expect(u.reload).to have_attributes(locked: true, locked_until: User::LOCK_DURATION.from_now)
+    end
+  end
+
+  describe "#generate_email_change_token" do
+    let(:u) { create(:user, :regular_user) }
+    let(:new_email) { "fresh.address@example.com" }
+
+    it "resolves to the user and the new address" do
+      expect(User.email_change_from_token(u.generate_email_change_token(new_email))).to eq([u, new_email])
+    end
+
+    it "resolves to the user it was issued for, not another one" do
+      other = create(:user, :regular_user)
+      expect(User.email_change_from_token(other.generate_email_change_token(new_email))).to eq([other, new_email])
+    end
+
+    it "carries the address it was issued for" do
+      expect(User.email_change_from_token(u.generate_email_change_token("a@example.com")).last).to eq("a@example.com")
+      expect(User.email_change_from_token(u.generate_email_change_token("b@example.com")).last).to eq("b@example.com")
+    end
+
+    it "is valid just before 24 hours and dead from 24 hours on" do
+      token = u.generate_email_change_token(new_email)
+      travel_to(24.hours.from_now - 1.second) { expect(User.email_change_from_token(token)).to eq([u, new_email]) }
+      travel_to(24.hours.from_now + 1.second) { expect(User.email_change_from_token(token)).to be_nil }
+    end
+
+    it "stops resolving once the account's address changes" do
+      token = u.generate_email_change_token(new_email)
+      u.update!(email: "moved.elsewhere@example.com")
+      expect(User.email_change_from_token(token)).to be_nil
+    end
+
+    it "stops resolving once the account's sessions are ended" do
+      token = u.generate_email_change_token(new_email)
+      u.update!(token_version: u.token_version + 1)
+      expect(User.email_change_from_token(token)).to be_nil
+    end
+
+    it "still resolves after an unrelated change to another user's session version" do
+      token = u.generate_email_change_token(new_email)
+      create(:user, :regular_user).update!(token_version: 7)
+      expect(User.email_change_from_token(token)).to eq([u, new_email])
+    end
+
+    it "is not accepted by another purpose's verifier" do
+      token = u.generate_email_change_token(new_email)
+      expect(Rails.application.message_verifier(:email_change).verified(token, purpose: :other)).to be_nil
+    end
   end
 
   describe "#timed_lockout? (one-day threshold, matching the migration backfill)" do
