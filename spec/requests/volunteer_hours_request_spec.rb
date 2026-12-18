@@ -107,6 +107,30 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
       expect(response.body).not_to include("100.0 Hours")
     end
 
+    it "shows 0 hours when the user has no approved hours, whatever else they logged" do
+      make_hour(approval: nil, total_time: 9)
+      make_hour(approval: false, total_time: 4)
+      vol_login!(owner)
+      get volunteer_hours_path
+      expect(Nokogiri::HTML(response.body).css("h5").map { |h| h.text.squish }).to include(
+        "Total volunteer hours until now: 0 hours"
+      )
+    end
+
+    it "totals the approved hours of the hours listed on the page, not of every page" do
+      51.times do |i|
+        create(:volunteer_hour, user: owner, volunteer_task: task, approval: true, total_time: 1,
+                                created_at: (51 - i).minutes.ago)
+      end
+      create(:volunteer_hour, user: owner, volunteer_task: task, approval: true, total_time: 0.25,
+                              created_at: 2.hours.ago)
+      vol_login!(owner)
+      get volunteer_hours_path
+      expect(response.body).to include("Total volunteer hours until now: <b>50.0 hours</b>")
+      get volunteer_hours_path, params: { page: 2 }
+      expect(response.body).to include("Total volunteer hours until now: <b>1.25 hours</b>")
+    end
+
     it "lists 50 hours a page, newest first" do
       51.times do |i|
         hour_task = create(:volunteer_task, title: format("Hours Task %02d", i))
@@ -841,6 +865,27 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
         "Total volunteer hours requested until now: 15.5 hours",
         "Total volunteer hours approved until now: 3.5 hours",
         "Total volunteer hours rejected until now: 4.0 hours"
+      )
+    end
+
+    it "shows each total as a decimal when hours are fractional and 0 for a state without hours" do
+      make_hour(approval: true, total_time: 0.25)
+      make_hour(approval: nil, total_time: 1.75)
+      lines = header_lines(per_user_page)
+      expect(lines).to include(
+        "Total volunteer hours requested until now: 2.0 hours",
+        "Total volunteer hours approved until now: 0.25 hours",
+        "Total volunteer hours rejected until now: 0 hours"
+      )
+    end
+
+    it "counts only rejected hours as rejected and shows 0 approved" do
+      make_hour(approval: false, total_time: 2.5)
+      lines = header_lines(per_user_page)
+      expect(lines).to include(
+        "Total volunteer hours requested until now: 2.5 hours",
+        "Total volunteer hours approved until now: 0 hours",
+        "Total volunteer hours rejected until now: 2.5 hours"
       )
     end
 

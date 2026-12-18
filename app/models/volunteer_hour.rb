@@ -41,6 +41,23 @@ class VolunteerHour < ApplicationRecord
     Hash.new(BigDecimal(0)).merge(approved.where(user_id: user_ids).group(:user_id).sum(:total_time))
   end
 
+  # Approved hours of the rows in the current scope, added up in Ruby so that a limited scope (one page of
+  # a list) totals only its own rows. An empty scope reads as the integer 0.
+  def self.approved_hours_total
+    approved.pluck(:total_time).sum
+  end
+
+  # Hours of every row, by review state, in one query: requested (all hours, pending included), approved and
+  # rejected. Approved and rejected read as the integer 0 when there are none; requested as a decimal 0.
+  def self.totals_by_approval
+    by_approval = group(:approval).sum(:total_time)
+    {
+      requested: by_approval.values.sum(BigDecimal(0)),
+      approved: by_approval.fetch(true, 0),
+      rejected: by_approval.fetch(false, 0)
+    }
+  end
+
   # Approved and rejected hours of each of the users with their tasks, approved first, in one query:
   # { user_id => [hours] }. A user without such hours reads as an empty list.
   def self.reviewed_for(user_ids)
