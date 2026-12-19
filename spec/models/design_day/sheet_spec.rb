@@ -46,7 +46,7 @@ RSpec.describe DesignDay::Sheet, type: :model do
         stub_request(:get, batch).to_return(status: 200, body: { "valueRanges" => ranges }.to_json)
         first = sheet.copy
         travel 61.seconds
-        stub_request(:get, /sheets\.googleapis\.com/)
+        stub_request(:get, %r{\Ahttps://sheets\.googleapis\.com/})
           .to_return(status: code, body: error_body.to_json)
         expect(Rails.error).to receive(:report).with(an_instance_of(DesignDay::SheetSource::Error), anything)
         expect(sheet.copy).to eq(first)

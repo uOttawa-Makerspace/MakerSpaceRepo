@@ -62,14 +62,14 @@ RSpec.describe "GET /api/v1/design_day/sheet", type: :request,
     get "/api/v1/design_day/sheet"
     expect(response).to have_http_status(:service_unavailable)
     expect(body.dig("error", "code")).to eq("sheet_unavailable")
-    expect(a_request(:get, /sheets\.googleapis\.com/)).not_to have_been_made
+    expect(a_request(:get, %r{\Ahttps://sheets\.googleapis\.com/})).not_to have_been_made
   end
 
   it "answers 404 when the design day has no sheet id" do
     DesignDay.first.update!(sheet_key: "")
     get "/api/v1/design_day/sheet"
     expect(response).to have_http_status(:not_found)
-    expect(a_request(:get, /sheets\.googleapis\.com/)).not_to have_been_made
+    expect(a_request(:get, %r{\Ahttps://sheets\.googleapis\.com/})).not_to have_been_made
   end
 
   it "allows 600 requests a minute per address, then answers 429" do
