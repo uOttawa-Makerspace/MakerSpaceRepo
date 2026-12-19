@@ -6,7 +6,10 @@
     reads and writes the same fragments. %>
 <%# The role flags are in the key: the cards branch on staff?, admin?, volunteer?
     and dev_program?, so a promotion or a program join shows at once. %>
-<% home_cache_key = ["v5_home_page", current_user&.id || "anonymous", I18n.locale, *current_role_flags,
+<%# The request's scheme and host are in the key: image_tag builds full image URLs
+    from them, so a copy cached for one host (such as the server's own address)
+    is never served on another. %>
+<% home_cache_key = ["v5_home_page", request.base_url, current_user&.id || "anonymous", I18n.locale, *current_role_flags,
                      ActiveSupport::Digest.hexdigest(@recent_projects.map(&:cache_key_with_version).join(",")),
                      ActiveSupport::Digest.hexdigest(@workshops.to_json)] %>
 <section id="home">
