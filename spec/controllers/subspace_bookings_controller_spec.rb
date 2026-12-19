@@ -292,26 +292,22 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
               bulk_status: "approve",
               sub_space_booking_ids: first_two_ids
             }
-        first_two_ids.each do |b_id|
-          expect(
-            SubSpaceBooking
-              .find(b_id)
-              .booking_status_id
-          ).to eq(BookingStatus.approved.id)
+        expect(
+          SubSpaceBooking.where(id: first_two_ids).pluck(:booking_status_id)
+        ).to eq([BookingStatus.approved.id] * first_two_ids.size)
 
-          #decline the last one
-          last_id = booking_ids.last
-          put :bulk_approve_decline,
-              params: {
-                bulk_status: "decline",
-                sub_space_booking_ids: [last_id]
-              }
-          expect(
-            SubSpaceBooking
-              .find(last_id)
-              .booking_status_id
-          ).to eq(BookingStatus.declined.id)
-        end
+        #decline the last one
+        last_id = booking_ids.last
+        put :bulk_approve_decline,
+            params: {
+              bulk_status: "decline",
+              sub_space_booking_ids: [last_id]
+            }
+        expect(
+          SubSpaceBooking
+            .find(last_id)
+            .booking_status_id
+        ).to eq(BookingStatus.declined.id)
       end
     end
 

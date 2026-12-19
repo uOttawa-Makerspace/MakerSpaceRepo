@@ -17,7 +17,8 @@ RSpec.describe "Learning module track index queries", type: :request,
   end
 
   def complete(*titles)
-    titles.each { |title| create(:learning_module_track, :completed, user: user, learning_module: LearningModule.find_by!(title: title)) }
+    modules = LearningModule.where(title: titles).index_by(&:title)
+    titles.each { |title| create(:learning_module_track, :completed, user: user, learning_module: modules.fetch(title)) }
   end
 
   def accordion(training)
