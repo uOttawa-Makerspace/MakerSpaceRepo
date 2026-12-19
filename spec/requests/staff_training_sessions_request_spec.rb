@@ -8,7 +8,7 @@ require "rails_helper"
 # sent to new_staff_training_session_path with "Can't access training session").
 # Spaces/scheduling belongs to chunk 14.
 
-RSpec.describe "Staff training sessions", type: :request do
+RSpec.describe "Staff training sessions", type: :request, mutant_expression: "Staff::TrainingSessionsController*" do
   let(:space) { create(:space) }
   let(:training) { create(:training, spaces: [space]) }
   # The trainer is assigned to the space; admins are assigned nowhere and may work in any space.
@@ -21,7 +21,7 @@ RSpec.describe "Staff training sessions", type: :request do
       training_session: { space_id: space.id }, training_session_users: [student.id] }.merge(overrides)
   end
 
-  describe "new form for staff not assigned to any space" do
+  describe "new form for staff not assigned to any space", mutant_expression: "Staff::TrainingSessionsController#new" do
     it "shows the form for their saved space" do
       loner = create(:user, :staff)
       loner.update_columns(space_id: space.id)
@@ -32,7 +32,39 @@ RSpec.describe "Staff training sessions", type: :request do
     end
   end
 
-  describe "role matrix" do
+  describe "signed in column of the users inside", mutant_expression: "Staff::TrainingSessionsController#new" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    it "shows when the newest visit, in any space, started" do
+      travel_to(Time.zone.local(2026, 3, 10, 12)) do
+        other = create(:space)
+        inside = create(:user, :regular_user)
+        create(:lab_session, user: inside, space: space, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
+        create(:lab_session, user: inside, space: other, sign_in_time: 3.days.ago, sign_out_time: 3.days.ago + 1.hour)
+        log_in!(trainer)
+
+        get new_staff_training_session_path(space_id: space.id)
+
+        cell = Nokogiri::HTML(response.body).at_css("#staff-users-table td.signed-in-cell")
+        expect(cell.text.squish).to eq("3 days ago")
+      end
+    end
+  end
+
+  describe "role matrix",
+    mutant_expression: [
+      "Staff::TrainingSessionsController#index",
+      "Staff::TrainingSessionsController#new",
+      "Staff::TrainingSessionsController#create",
+      "Staff::TrainingSessionsController#show",
+      "Staff::TrainingSessionsController#update",
+      "Staff::TrainingSessionsController#certify_trainees",
+      "Staff::TrainingSessionsController#revoke_certification",
+      "Staff::TrainingSessionsController#destroy",
+      "Staff::TrainingSessionsController#training_report",
+    ] do
+    let!(:trainee_certification) { create(:certification, user: student, training_session: record, training: training) }
+
     let(:calls) do
       {
         index: -> { get staff_training_sessions_path },
@@ -41,7 +73,9 @@ RSpec.describe "Staff training sessions", type: :request do
         show: -> { get staff_training_session_path(record) },
         update: -> { patch staff_training_session_path(record), params: { changed_params: { level: "Advanced" } } },
         certify: -> { post certify_trainees_staff_training_session_path(record) },
-        revoke: -> { delete revoke_certification_staff_training_session_path(record), params: { cert_id: 0 } },
+        revoke: lambda {
+          delete revoke_certification_staff_training_session_path(record), params: { cert_id: trainee_certification.id }
+        },
         destroy: -> { delete staff_training_session_path(record) },
         report: -> { get training_report_staff_training_session_path(record) }
       }
@@ -64,25 +98,41 @@ RSpec.describe "Staff training sessions", type: :request do
         calls.each_value do |call|
           expect { instance_exec(&call) }.not_to change { [TrainingSession.count, Certification.count, record.reload.level] }
           expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq("You cannot access this area.")
+          expect(flash[:alert]).to eq("You don't have access to that page.")
         end
+      end
+    end
+
+    it "refuses the JSON form data to a guest, a regular user and a volunteer without any email" do
+      student_email = create(:user, :regular_user).email
+      get new_staff_training_session_path(format: :json)
+      expect(response).to have_http_status(:found)
+      expect(response.location).to start_with("http://www.example.com/login")
+      expect(response.body).not_to include(student_email)
+      %i[regular volunteer].each do |role|
+        sign_in_as(role)
+        get new_staff_training_session_path(format: :json)
+        expect(response).to have_http_status(:forbidden)
+        expect(response.body).not_to include(student_email)
+        expect(response.body).not_to include("@")
       end
     end
 
     it "bounces a staff member who is not the trainer from show/update/certify/destroy, to the new-session page" do
       sign_in_as(:staff)
-      [calls[:show], calls[:update], calls[:certify], calls[:destroy], calls[:report]].each do |call|
+      [calls[:show], calls[:update], calls[:certify], calls[:revoke], calls[:destroy], calls[:report]].each do |call|
         expect { instance_exec(&call) }.not_to change { [TrainingSession.count, Certification.count, record.reload.level] }
         expect(response).to redirect_to(new_staff_training_session_path)
         expect(flash[:alert]).to eq("Can't access training session")
       end
+      expect(trainee_certification.reload).to be_active
     end
   end
 
   describe "as the trainer" do
     before { log_in!(trainer) }
 
-    describe "GET index" do
+    describe "GET index", mutant_expression: "Staff::TrainingSessionsController#index" do
       it "lists only my sessions (html) and exposes them as JSON with nested data" do
         create(:training_session, user: create(:user, :staff))
         get staff_training_sessions_path
@@ -99,12 +149,55 @@ RSpec.describe "Staff training sessions", type: :request do
         user = JSON.parse(response.body).first["users"].first
         expect(user.keys).to match_array(%w[id username name email role])
       end
+
+      def listed_session_ids
+        Nokogiri::HTML(response.body).css("td.action-cell a.btn-success").map { |a| a["href"][%r{/(\d+)\z}, 1].to_i }
+      end
+
+      # Bullet under CI=1 raises if the preload of the associations the page reads is removed.
+      it "lists only my sessions in the page, newest first" do
+        older = create(:training_session, user: trainer, training: training, space: space)
+        older.update_columns(created_at: 2.days.ago)
+        record.update_columns(created_at: 1.day.ago)
+        newer = create(:training_session, user: trainer, training: training, space: space)
+        newer.update_columns(created_at: 1.hour.from_now)
+        [record, older, newer].each do |session|
+          session.users << create(:user, :regular_user)
+          create(:certification, training_session: session, training: training, user: create(:user, :regular_user))
+        end
+        create(:training_session, user: create(:user, :staff))
+        # The model's default order is updated_at; with equal values the index falls back to created_at.
+        TrainingSession.unscoped.where(id: [record, older, newer]).update_all(updated_at: Time.zone.parse("2026-01-01 12:00"))
+
+        get staff_training_sessions_path
+
+        expect(response).to have_http_status(:ok)
+        expect(listed_session_ids).to eq([newer.id, record.id, older.id])
+      end
+
+      it "shows 50 sessions per page and the rest on the next page" do
+        create_list(:training_session, 50, user: trainer, training: training, space: space)
+
+        get staff_training_sessions_path
+        first_page = listed_session_ids
+        get staff_training_sessions_path(page: 2)
+
+        expect(first_page.size).to eq(50)
+        expect(listed_session_ids.size).to eq(1)
+        expect(first_page + listed_session_ids).to match_array(TrainingSession.where(user_id: trainer.id).ids)
+      end
     end
 
-    describe "GET new" do
-      it "renders the form" do
+    describe "GET new", mutant_expression: "Staff::TrainingSessionsController#new" do
+      it "renders the form posting a new session to the create action, with the space and the field names" do
         get new_staff_training_session_path
         expect(response).to have_http_status(:ok)
+        form = Nokogiri::HTML(response.body).at_css("form#new_training_session")
+        expect(form["action"]).to eq(staff_training_sessions_path)
+        expect(form["method"]).to eq("post")
+        expect(form.at_css("input[type=hidden][name='training_session[space_id]']")["value"]).to eq(space.id.to_s)
+        expect(form.css("select").map { |select| select["name"] }).to include("training_id", "level", "course")
+        expect(form.css("select[name=training_id] option").map { |o| o["value"] }).to include(training.id.to_s)
       end
 
       it "answers the JSON used by the form: trainings of the space, levels, course names, staff, signed-in users" do
@@ -113,9 +206,24 @@ RSpec.describe "Staff training sessions", type: :request do
         expect(body.keys).to match_array(%w[trainings level course_names admins users])
         expect(body["level"]).to eq(%w[Beginner Intermediate Advanced])
       end
+
+      it "fills the JSON with exact ids, names and emails" do
+        CourseName.find_or_create_by!(name: "ENG 101")
+        create(:lab_session, user: student, space: space, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
+        other_staff = create(:user, :admin)
+        create(:user, :regular_user)
+
+        get new_staff_training_session_path(format: :json)
+
+        body = JSON.parse(response.body)
+        expect(body["trainings"]).to eq([[training.id, training.name_en]])
+        expect(body["course_names"]).to eq(CourseName.pluck(:name))
+        expect(body["admins"]).to match_array([[trainer.id, trainer.name], [other_staff.id, other_staff.name]])
+        expect(body["users"]).to eq([[student.id, student.name, student.email]])
+      end
     end
 
-    describe "POST create" do
+    describe "POST create", mutant_expression: "Staff::TrainingSessionsController#create" do
       it "creates a session owned by the current staff member with the enrolled users and redirects to it" do
         expect { post staff_training_sessions_path, params: create_params }.to change(TrainingSession, :count).by(1)
         created = TrainingSession.unscoped.order(:id).last
@@ -198,12 +306,24 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "GET show" do
+    describe "GET show", mutant_expression: "Staff::TrainingSessionsController#show" do
       it "renders the session" do
         record.users << student
         get staff_training_session_path(record)
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(student.name)
+      end
+
+      # Exams are not sent from this page for now; the send action itself is unchanged.
+      it "does not offer Send Exams, also when the training has enough questions" do
+        record.users << student
+        # ten questions: the most any environment asks an exam to hold
+        create_list(:question, 10, level: record.level, trainings: [training])
+        send_path = create_from_training_exams_path(training_session_id: record.id)
+        get staff_training_session_path(record)
+        expect(response.body).to include(certify_trainees_staff_training_session_path(record))
+        expect(response.body).not_to include("Send Exams")
+        expect(response.body).not_to include(CGI.escapeHTML(send_path))
       end
 
       # certify_user returns an existing certification of another
@@ -227,7 +347,8 @@ RSpec.describe "Staff training sessions", type: :request do
 
       # finishing an expired exam is blocked and nothing grades
       # it, so staff must be able to resend it or the trainee is locked out.
-      describe "Resend Exam" do
+      describe "Resend Exam",
+        mutant_expression: ["Staff::TrainingSessionsController#show", "ExamsController#create_for_single_user"] do
         let(:resend_path) do
           create_for_single_user_exams_path(training_session_id: record.id, user_id: student.id)
         end
@@ -283,7 +404,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "PATCH update" do
+    describe "PATCH update", mutant_expression: "Staff::TrainingSessionsController#update" do
       it "updates level/course and enrols added users by username (deduplicated)" do
         patch staff_training_session_path(record),
               params: { changed_params: { level: "Advanced" }, added_users: [student.username, student.username] }
@@ -297,6 +418,12 @@ RSpec.describe "Staff training sessions", type: :request do
         patch staff_training_session_path(record), params: { changed_params: { training_id: 0 } }
         expect(flash[:alert]).to eq("The training session was not updated. Training A training subject is required")
         expect(record.reload.training_id).to eq(training.id)
+      end
+
+      it "refuses a level the form does not offer with a message and keeps the level" do
+        patch staff_training_session_path(record), params: { changed_params: { level: "Expert" } }
+        expect(flash[:alert]).to eq("The training session was not updated. Level must be one of Beginner, Intermediate, Advanced")
+        expect(record.reload.level).to eq("Beginner")
       end
 
       context "when the session already awarded certifications" do
@@ -387,6 +514,37 @@ RSpec.describe "Staff training sessions", type: :request do
         expect(Certification.unscoped.find(cert.id).active).to be(true)
       end
 
+      it "changes nothing and says so when a dropped trainee's certification cannot be deactivated" do
+        record.users << student
+        cert = create(:certification, user: student, training_session: record, training: training)
+        # No stored certification can be made to refuse an update, so its deactivation is refused at the model boundary.
+        allow(TrainingSession).to receive(:find).and_wrap_original do |original, *args|
+          original.call(*args).tap do |found|
+            held = Certification.where(training_session_id: found.id)
+            allow(held).to receive(:find_by).and_wrap_original do |find_by, **conditions|
+              find_by.call(**conditions).tap do |c|
+                allow(c).to receive(:deactivate) { c.errors.add(:base, "It is locked") && false }
+              end
+            end
+            allow(found).to receive(:certifications).and_return(held)
+          end
+        end
+        patch staff_training_session_path(record),
+              params: {
+                changed_params: { course: "Changed" },
+                added_users: [create(:user).username],
+                dropped_users: [student.username]
+              }
+        expect(flash[:alert]).to eq(
+          "The training session was not updated and nothing was changed. " \
+            "The certification of #{student.username} could not be removed."
+        )
+        expect(flash[:notice]).to be_nil
+        expect(record.reload.course).not_to eq("Changed")
+        expect(record.users).to eq([student])
+        expect(Certification.find(cert.id)).to be_active
+      end
+
       it "refuses to change the trainer unless admin" do
         other = create(:user, :staff)
         patch staff_training_session_path(record), params: { changed_params: { user_id: other.id } }
@@ -401,7 +559,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "POST certify_trainees" do
+    describe "POST certify_trainees", mutant_expression: "Staff::TrainingSessionsController#certify_trainees" do
       let(:second) { create(:user, :regular_user) }
 
       before { record.users << [student, second] }
@@ -459,7 +617,35 @@ RSpec.describe "Staff training sessions", type: :request do
 
       it "does not require an exam pass: certification is a manual staff decision" do
         expect(Exam.where(user: student)).to be_empty
-        expect { post certify_trainees_staff_training_session_path(record) }.to change { student.certifications.count }.by(1)
+        expect { post certify_trainees_staff_training_session_path(record) }
+        .to change { student.certifications.count }.by(1)
+      end
+
+      context "when one trainee's certification cannot be saved" do
+        # Every trainee shares the session's level, so no stored data makes only one fail: the second
+        # trainee's save is refused at the model boundary.
+        before do
+          allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+            original.call(**attributes).tap do |cert|
+              next unless cert.user_id == second.id
+
+              allow(cert).to receive(:save) { cert.errors.add(:base, "It is locked") && false }
+            end
+          end
+        end
+
+        it "certifies nobody and alerts with the trainee and the reason (html)" do
+          expect { post certify_trainees_staff_training_session_path(record) }.not_to change(Certification, :count)
+          expect(response).to redirect_to(staff_dashboard_index_path)
+          expect(flash[:alert]).to eq("No one was certified. #{second.username}: It is locked")
+          expect(flash[:notice]).to be_nil
+        end
+
+        it "certifies nobody and answers JSON { certified: false }" do
+          expect { post certify_trainees_staff_training_session_path(record, format: :json) }
+            .not_to change(Certification, :count)
+          expect(JSON.parse(response.body)).to eq("certified" => false)
+        end
       end
 
       context "when the instructor is among the trainees" do
@@ -486,7 +672,8 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "DELETE revoke_certification" do
+    describe "DELETE revoke_certification",
+      mutant_expression: "Staff::TrainingSessionsController#revoke_certification" do
       # the certification is looked up through the URL's session, so another session's certification is a 404
       it "does not delete a certification that belongs to another trainer's session" do
         foreign_session = create(:training_session, user: create(:user, :staff))
@@ -520,7 +707,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "DELETE destroy" do
+    describe "DELETE destroy", mutant_expression: "Staff::TrainingSessionsController#destroy" do
       let(:refusal_en) do
         "The training session was not deleted. " \
           "This training session has awarded certifications or has exams, so it cannot be deleted."
@@ -580,7 +767,7 @@ RSpec.describe "Staff training sessions", type: :request do
       end
     end
 
-    describe "GET training_report" do
+    describe "GET training_report", mutant_expression: "Staff::TrainingSessionsController#training_report" do
       # the action serves only .xlsx (the dead format.html branch was removed); any other format is a 406
       it "answers 406 for the html report (xlsx only)" do
         get training_report_staff_training_session_path(record)
@@ -597,13 +784,19 @@ RSpec.describe "Staff training sessions", type: :request do
         record.update_columns(training_id: nil, space_id: nil)
         get training_report_staff_training_session_path(record, format: :xlsx)
         expect(response).to have_http_status(:ok)
-        expect(response.media_type).to eq("application/octet-stream")
+        expect(response.media_type).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.body.bytes.first(2)).to eq([0x50, 0x4b])
       end
     end
   end
 
-  describe "as admin" do
+  describe "as admin",
+    mutant_expression: [
+      "Staff::TrainingSessionsController#show",
+      "Staff::TrainingSessionsController#update",
+      "Staff::TrainingSessionsController#destroy",
+      "Staff::TrainingSessionsController#create",
+    ] do
     before { log_in!(create(:user, :admin)) }
 
     it "can open, update and delete another trainer's session" do
@@ -614,6 +807,28 @@ RSpec.describe "Staff training sessions", type: :request do
       expect(flash[:notice]).to eq("Training session updated succesfully")
       expect(record.reload.user).to eq(new_trainer)
       expect { delete staff_training_session_path(record) }.to change(TrainingSession, :count).by(-1)
+    end
+
+    it "certifies the enrolled trainees of another trainer's session" do
+      record.users << student
+      expect { post certify_trainees_staff_training_session_path(record) }
+        .to change { student.certifications.count }.by(1)
+      expect(response).to redirect_to(staff_dashboard_index_path)
+      expect(flash[:notice]).to start_with("Training Session Completed Successfully")
+    end
+
+    it "revokes a certification of another trainer's session" do
+      cert = create(:certification, user: student, training_session: record, training: training)
+      delete revoke_certification_staff_training_session_path(record), params: { cert_id: cert.id }
+      expect(response).to redirect_to(user_path(student.username))
+      expect(flash[:notice]).to eq("Revoked Successfully")
+      expect(Certification.unscoped.find(cert.id)).not_to be_active
+    end
+
+    it "downloads the report of another trainer's session" do
+      get training_report_staff_training_session_path(record, format: :xlsx)
+      expect(response).to have_http_status(:ok)
+      expect(response.body.bytes.first(2)).to eq([0x50, 0x4b])
     end
 
     it "opens a session whose trainer's account was soft-deleted" do
@@ -659,6 +874,35 @@ RSpec.describe "Staff training sessions", type: :request do
           .not_to change(TrainingSession, :count)
         expect(flash[:alert]).to eq("The training session was not created. Space This field is required.")
       end
+    end
+  end
+
+  describe "instructor and trainer selects", mutant_expression: "Staff::TrainingSessionsController#new" do
+    let!(:zed_admin) { create(:user, :admin, name: "Zed Admin") }
+    let!(:amy_staff) { create(:user, :staff, name: "Amy Staff") }
+    let!(:regular) { create(:user, :regular_user, name: "Reg Ular") }
+    let!(:gone) { create(:user, :staff, name: "Gone Staff", deleted: true) }
+
+    def option_names(select_name)
+      Nokogiri::HTML(response.body).css("select[name='#{select_name}'] option").map(&:text).reject(&:blank?)
+    end
+
+    it "offers staff and admins by name on the new form, never regular users or deleted staff" do
+      log_in!(zed_admin)
+      get new_staff_training_session_path
+      names = option_names("user_id")
+      expect(names).to include("Amy Staff", "Zed Admin")
+      expect(names).not_to include("Reg Ular", "Gone Staff")
+      expect(names.index("Amy Staff")).to be < names.index("Zed Admin")
+    end
+
+    it "offers the same trainers on the session page for an admin" do
+      log_in!(zed_admin)
+      get staff_training_session_path(record)
+      names = option_names("changed_params[user_id]")
+      expect(names).to include("Amy Staff", "Zed Admin", trainer.name)
+      expect(names).not_to include("Reg Ular", "Gone Staff")
+      expect(names.index("Amy Staff")).to be < names.index("Zed Admin")
     end
   end
 end

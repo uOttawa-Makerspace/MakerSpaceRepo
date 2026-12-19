@@ -72,18 +72,14 @@ RSpec.describe Question, type: :model do
       expect(Question.find(question.id).answers.order(:id).map { |a| a.description.to_plain_text }).to eq((0..3).map { |i| "Edited #{i}" })
     end
 
-    def selects_while
-      queries = []
-      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].start_with?("SELECT") }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-      queries
-    end
+    def selects_while(&) = capture_queries(ignore: [], cached: true, &).grep(/\ASELECT/)
 
+    # One query per language: the English and the French answer texts.
     it "loads the answer texts together and their embedded files together" do
       fresh = Question.find(question.id)
       attributes = answers_attributes_for(question)
       queries = selects_while { fresh.update_from_form(description: "Changed?", answers_attributes: attributes) }
-      expect(queries.grep(/FROM "action_text_rich_texts"/).size).to eq(1)
+      expect(queries.grep(/FROM "action_text_rich_texts"/).size).to eq(2)
       expect(queries.grep(/FROM "active_storage_attachments".*"record_type" = \$1/m).size).to eq(1)
     end
 
@@ -91,7 +87,7 @@ RSpec.describe Question, type: :model do
       fresh = Question.find(question.id)
       attributes = answers_attributes_for(question).tap { |a| a["1"][:description] = "" }
       queries = selects_while { fresh.update_from_form(answers_attributes: attributes) }
-      expect(queries.grep(/FROM "action_text_rich_texts"/).size).to eq(1)
+      expect(queries.grep(/FROM "action_text_rich_texts"/).size).to eq(2)
       expect(queries.grep(/SELECT "active_storage_attachments"\.\*/)).to be_empty
     end
 
@@ -112,6 +108,22 @@ RSpec.describe Question, type: :model do
       attributes = answers_attributes_for(question).tap { |a| a["1"][:description] = "" }
       expect(fresh.update_from_form(answers_attributes: attributes)).to be(false)
       expect(Question.find(question.id).answers.order(:id).map { |a| a.description.to_plain_text }).to eq((0..3).map { |i| "Answer #{i}" })
+    end
+  end
+
+  describe "#answers_in_form_order" do
+    # The database returns the answers of a question in no defined order, so they are loaded here newest first:
+    # a fixed order that differs from the form order.
+    it "lists the correct answer first, then saved answers by id, then unsaved ones, however they were loaded" do
+      question = create(:question, level: "Beginner")
+      wrong_first = Answer.create!(question:, correct: false, description: "Wrong first")
+      correct = Answer.create!(question:, correct: true, description: "Right")
+      later = Array.new(2) { |n| Answer.create!(question:, correct: false, description: "Wrong #{n}") }
+      loaded = Question.eager_load(:answers).order(Answer.arel_table[:id].desc).find(question.id)
+      expect(loaded.answers).to eq([*later.reverse, correct, wrong_first])
+      blank = loaded.answers.build(correct: false)
+
+      expect(loaded.answers_in_form_order).to eq([correct, wrong_first, *later, blank])
     end
   end
 

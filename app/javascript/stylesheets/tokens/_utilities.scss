@@ -1,0 +1,74 @@
+// Feeds Bootstrap's colour utilities from the purpose tokens. Imported after
+// Bootstrap's functions, variables and utilities, before Bootstrap itself.
+
+// Returns Bootstrap's `$name` utility with each listed value reading a CSS
+// variable first and falling back to Bootstrap's own value, so a theme sets the
+// colour by setting the variable instead of overriding the !important utility class.
+@function utility-variables($name, $variables) {
+  $utility: map-get($utilities, $name);
+  @if not $utility {
+    @error "Bootstrap has no `#{$name}` utility.";
+  }
+  $values: map-get($utility, values);
+  @each $key, $variable in $variables {
+    @if not map-has-key($values, $key) {
+      @error "Bootstrap's `#{$name}` utility has no `#{$key}` value.";
+    }
+    $values: map-merge(
+      $values,
+      (
+        $key: var(#{$variable}, #{map-get($values, $key)}),
+      )
+    );
+  }
+  @return map-merge(
+    $utility,
+    (
+      values: $values,
+    )
+  );
+}
+
+// The app's changes to Bootstrap's utilities, made once Bootstrap has built its
+// map. utility-variables() reads $utilities as it was before this merge, so it
+// can only change a utility Bootstrap already has, not one added here.
+// .text-primary, .text-secondary, .text-danger and .text-dark use the app's text
+// colours in both themes (--mr-color-action-text, --mr-color-text-muted,
+// --mr-color-danger-text, --mr-color-text). .text-success reads a feed that
+// accessibility.scss sets to --mr-color-success-text on the element itself. The
+// other feeds are set on the dark theme only (tokens/_themes.scss); on the light
+// theme Bootstrap's own colours apply.
+$utilities: map-merge(
+  $utilities,
+  (
+    // Adds .overflow-clip.
+    "overflow": (
+        property: overflow,
+        values: visible hidden clip scroll auto,
+      ),
+    "color": utility-variables(
+        "color",
+        (
+          "primary": "--mr-color-action-text",
+          "secondary": "--mr-color-text-muted",
+          "success": "--mr-color-utility-success-text",
+          "danger": "--mr-color-danger-text",
+          "dark": "--mr-color-text",
+          "muted": "--mr-color-utility-text-muted",
+        )
+      ),
+    "background-color": utility-variables(
+        "background-color",
+        (
+          "light": "--mr-color-utility-surface-raised",
+          "white": "--mr-color-utility-surface-raised",
+        )
+      ),
+    "border-color": utility-variables(
+        "border-color",
+        (
+          "primary": "--mr-color-utility-action-border",
+        )
+      )
+  )
+);

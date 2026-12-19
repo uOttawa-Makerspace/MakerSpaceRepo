@@ -4,7 +4,9 @@ require "rails_helper"
 
 # the server refuses sub-daily (and unparseable) recurrence rules for
 # events and staff unavailabilities, and still accepts every rule the forms build.
-RSpec.describe "Recurrence rule validation", type: :request do
+RSpec.describe "Recurrence rule validation",
+  type: :request,
+  mutant_expression: ["Admin::EventsController*", "Staff::UnavailabilitiesController*", "RecurrenceRuleValidator*"] do
   include SpacesSpecHelpers
 
   RRV_MINUTELY = "DTSTART:20270301T150000Z\nRRULE:FREQ=MINUTELY"
@@ -21,7 +23,12 @@ RSpec.describe "Recurrence rule validation", type: :request do
   ].freeze
   RRV_REFUSED = [RRV_MINUTELY, "FREQ=SECONDLY", "RRULE:FREQ=HOURLY;COUNT=3", "garbage", "COUNT=3"].freeze
 
-  describe "admin events" do
+  describe "admin events",
+    mutant_expression: [
+      "Admin::EventsController#create",
+      "Admin::EventsController#update",
+      "Admin::EventsController#delete_with_scope",
+    ] do
     let(:space) { create(:space) }
     let(:admin) { create(:user, :admin, booking_approval: true) }
     before { log_in!(admin) }
@@ -99,7 +106,12 @@ RSpec.describe "Recurrence rule validation", type: :request do
     end
   end
 
-  describe "staff unavailabilities" do
+  describe "staff unavailabilities",
+    mutant_expression: [
+      "Staff::UnavailabilitiesController#create",
+      "Staff::UnavailabilitiesController#update",
+      "Staff::UnavailabilitiesController#delete_with_scope",
+    ] do
     let!(:staff) { sign_in_as(:staff) }
 
     def payload(overrides = {})

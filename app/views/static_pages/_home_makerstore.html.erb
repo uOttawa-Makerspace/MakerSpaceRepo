@@ -7,16 +7,16 @@
             <button class="col-auto btn btn-link text-secondary fs-1" aria-label="<%= t('common.previous') %>" onclick="document.getElementById('storeCarousel').scrollBy({left: -250, behavior: 'smooth'})"><i class="fa fa-angle-left"></i></button>
             <div class="col carouselCardPack" id="storeCarousel">
                 <div class="card-group d-flex flex-nowrap">
-                    <% @makerstore_links.each do |item| %>
-                        <%= link_to item["url"], class: 'card link-dark', target: '_blank', rel: 'noopener' do %>
-                            <%= image_tag item["image"], alt: item["title"], class: 'card-img-top object-fit-cover', loading: 'lazy' %>
+                    <% @makerstore_links.each do |collection| %>
+                        <%= link_to collection.url, class: 'card link-dark', target: '_blank', rel: 'noopener' do %>
+                            <%= image_tag collection.image_url, alt: '', class: 'card-img-top object-fit-cover', loading: 'lazy' %>
                             <div class="card-body">
-                                <p class="fs-5 card-title"><%= item["title"] %></p>
+                                <p class="fs-5 card-title"><%= collection.title %></p>
                             </div>
-                        <% end rescue next %>
+                        <% end %>
                     <% end %>
                     <%= link_to 'https://makerstore.ca', class: 'card link-dark', target: '_blank', rel: 'noopener' do %>
-                        <%= vite_image_tag 'images/C_square.png', alt: 'The Makerstore', class: 'card-img-top', loading: 'lazy' %>
+                        <%= vite_image_tag 'images/C_square.png', alt: '', width: 273, height: 273, class: 'card-img-top object-fit-contain', loading: 'lazy' %>
                         <div class="card-body">
                             <p class="fs-5 card-title">Makerstore</p>
                         </div>

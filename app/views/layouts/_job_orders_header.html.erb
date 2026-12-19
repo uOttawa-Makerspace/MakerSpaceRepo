@@ -16,7 +16,7 @@
           <%= link_to t('job_orders.public_page.create_a_new_job_order'), new_job_order_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
         </li>
 
-        <% if current_user.staff? || current_user.admin? %>
+        <% if current_user.staff? %>
           <li class="nav-item">
             <%= link_to t('job_orders.navigation.all_job_orders_staff_only'), admin_job_orders_path, class: 'nav-link px-xl-1 px-xxl-2 text-nowrap' %>
           </li>

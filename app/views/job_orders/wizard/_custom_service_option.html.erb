@@ -1,0 +1,11 @@
+<%# A group's "enter custom settings" choice. custom_service is the task's own custom service when it is in this group. %>
+<div class="form-check mb-2">
+  <%= f.radio_button :job_service_id, 'custom',
+      checked: custom_service.present?,
+      class: 'form-check-input service-radio',
+      id: "custom_service_radio_#{service_group.id}",
+      data: { service_group: service_group.id } %>
+  <%= f.label :job_service_id, t('job_orders.wizard.step_2.enter_custom_settings'),
+      value: 'custom', class: 'form-check-label', for: "custom_service_radio_#{service_group.id}" %>
+  <%= text_field_tag "job_service_name_#{service_group.id}", custom_service&.name, class: 'form-control mt-2 service-name-field', data: { service_group: service_group.id } %>
+</div>

@@ -266,4 +266,78 @@ describe("date range", () => {
     document.dispatchEvent(new Event("turbo:load"));
     expect(searchFilters).toHaveLength(0);
   });
+
+  it("keeps every row when the page has no computed days field", () => {
+    load();
+    $("computed_days").remove();
+    const cell = document.createElement("td");
+    cell.dataset.sort = "2000-01-01T00:00:00Z";
+    expect(searchFilters[0]({ cells: [[0, 0, 0, 0, cell]] }, [], 0)).toBe(true);
+  });
+
+  it("reads the days from the radio picked inside the date range fieldset", () => {
+    load(
+      "/job_orders/admin",
+      PAGE.replace(/<select id="date_range">[\s\S]*?<\/select>/, "").replace(
+        /(<label><input type="radio" name="date_range" id="default_date"[\s\S]*?This semester<\/label>)/,
+        '<fieldset id="date_range">$1</fieldset>',
+      ),
+    );
+    $("week").checked = true;
+    $("week").dispatchEvent(new Event("change", { bubbles: true }));
+    expect($("computed_days").value).toBe("7");
+    expect(tags()).toEqual(["Last week"]);
+    expect($("active-filters").classList.contains("d-none")).toBe(false);
+  });
+});
+
+describe("admin filters edge cases", () => {
+  beforeEach(() => load());
+
+  it("searches the assignee column for the ticked values as plain text", () => {
+    tick(box("assigned_to_filter", "Ann"));
+    tick(box("assigned_to_filter", "Assign"));
+    expect(tables[0].searches[7]).toEqual(["Ann|Assign", false, false]);
+    expect(tags()).toEqual(["Ann", "Unassigned"]);
+  });
+
+  it("shows an empty tag when no date range is picked", () => {
+    $("default_date").checked = false;
+    tick(box("job_type_filter", "Laser"));
+    expect($("active-filters").classList.contains("d-none")).toBe(false);
+    expect(tags()).toEqual(["", "Laser"]);
+  });
+
+  it("puts the ticked values in the page's order, not the order ticked", () => {
+    tick(box("job_type_filter", "3D Print"));
+    tick(box("job_type_filter", "Laser"));
+    expect(tables[0].searches[5]).toEqual(["Laser|3D Print", true, false]);
+  });
+
+  it("searches every column again on each change", () => {
+    tick(box("job_status_filter", "Open"));
+    expect(tables[0].searches).toEqual({
+      5: ["", true, false],
+      6: ["Open", true, false],
+      7: ["", false, false],
+    });
+  });
+
+  it("counts the semester from January 1 early in the year", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 0, 11, 12));
+    load();
+    $("date_range").value = "semester";
+    $("date_range").dispatchEvent(new Event("change"));
+    expect($("computed_days").value).toBe("10");
+  });
+
+  it("counts the semester from September 1 in the fall", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 14, 12));
+    load();
+    $("date_range").value = "semester";
+    $("date_range").dispatchEvent(new Event("change"));
+    expect($("computed_days").value).toBe("104");
+  });
 });

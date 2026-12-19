@@ -1,5 +1,5 @@
 <% provide :title, '3D-Printer Usage Log' %>
-<section class="padding-10 mt-4">
+<section class="padding-10 mt-4" data-controller="print-failed">
   <div>
     <h1 class="title">3D-Printer Usage Log</h1>
     <%= render partial: 'printers/link_box', locals: { staff_updates: true } %>
@@ -59,7 +59,7 @@
                   <div class="btn-group text-nowrap" role="group" aria-label="<%= t('common.names.printer_actions') %>">
                     <% unless last_session.nil? %>
                     <button type="button" class="btn btn-danger btn-block print-failed-button" data-bs-toggle="modal" data-bs-target="#printFailedModal"
-                            data-username="<%= active_session&.user&.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
+                            data-action="print-failed#fill" data-username="<%= last_session.user&.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
                     <% end %>
                     <div class="btn-group" role="group">
                       <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown">Maintenance</button>
@@ -86,4 +86,3 @@
     <% end %>
   </div>
 </section>
-<%= vite_javascript_tag 'staff_printers_updates' %>

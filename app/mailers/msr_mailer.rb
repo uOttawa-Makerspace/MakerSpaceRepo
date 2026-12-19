@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
 class MsrMailer < ApplicationMailer
+  # The report workbooks mailed on a schedule: attachment name and the generator that builds it.
+  REPORT_BUILDERS = {
+    "NewMakerRepoUsers.xlsx" => :generate_new_users_report,
+    "Visitors.xlsx" => :generate_visitors_report,
+    "TrainingAttendees.xlsx" => :generate_training_attendees_report
+  }.freeze
+
   def confirmation_email(user, hash)
     @user = user
     @hash = hash
@@ -27,6 +34,13 @@ class MsrMailer < ApplicationMailer
   def email_changed_email(user, old_email)
     @user = user
     mail(to: old_email, locale: user.locale)
+  end
+
+  # Tells a member that an admin changed their username, with the old and the new one and a link to the profile.
+  def username_changed_email(user, old_username)
+    @user = user
+    @old_username = old_username
+    mail(to: @user.email)
   end
 
   def confirm_password_change(user)
@@ -111,83 +125,21 @@ class MsrMailer < ApplicationMailer
   end
 
   def send_training_report(to)
-    start_date = 1.week.ago.beginning_of_week
-    end_date = 1.week.ago.end_of_week
-
-    attachments["TrainingAttendees.xlsx"] = {
-      mime_type: "text/xlsx",
-      content:
-        ReportGenerator
-          .generate_training_attendees_report(start_date, end_date)
-          .to_stream
-          .read
-    }
+    attach_reports(1.week.ago.beginning_of_week, 1.week.ago.end_of_week, ["TrainingAttendees.xlsx"])
 
     mail(to: "makerspace@uottawa.ca", subject: "Training Reports", bcc: to)
   end
 
   # @param [Array<String>] to
   def send_monthly_report(to)
-    start_date = 1.month.ago.beginning_of_month
-    end_date = 1.month.ago.end_of_month
-
-    attachments["NewMakerRepoUsers.xlsx"] = {
-      mime_type: "application/xlsx",
-      content:
-        ReportGenerator
-          .generate_new_users_report(start_date, end_date)
-          .to_stream
-          .read
-    }
-    attachments["Visitors.xlsx"] = {
-      mime_type: "application/xlsx",
-      content:
-        ReportGenerator
-          .generate_visitors_report(start_date, end_date)
-          .to_stream
-          .read
-    }
-    attachments["TrainingAttendees.xlsx"] = {
-      mime_type: "text/xlsx",
-      content:
-        ReportGenerator
-          .generate_training_attendees_report(start_date, end_date)
-          .to_stream
-          .read
-    }
+    attach_reports(1.month.ago.beginning_of_month, 1.month.ago.end_of_month)
 
     mail(to: "makerspace@uottawa.ca", subject: "Monthly Reports", bcc: to)
   end
 
   # @param [Array<String>] to
   def send_weekly_report(to)
-    start_date = 1.week.ago.beginning_of_week
-    end_date = 1.week.ago.end_of_week
-
-    attachments["NewMakerRepoUsers.xlsx"] = {
-      mime_type: "application/xlsx",
-      content:
-        ReportGenerator
-          .generate_new_users_report(start_date, end_date)
-          .to_stream
-          .read
-    }
-    attachments["Visitors.xlsx"] = {
-      mime_type: "application/xlsx",
-      content:
-        ReportGenerator
-          .generate_visitors_report(start_date, end_date)
-          .to_stream
-          .read
-    }
-    attachments["TrainingAttendees.xlsx"] = {
-      mime_type: "text/xlsx",
-      content:
-        ReportGenerator
-          .generate_training_attendees_report(start_date, end_date)
-          .to_stream
-          .read
-    }
+    attach_reports(1.week.ago.beginning_of_week, 1.week.ago.end_of_week)
 
     mail(to: "makerspace@uottawa.ca", subject: "Weekly Reports", bcc: to)
   end
@@ -278,17 +230,23 @@ class MsrMailer < ApplicationMailer
     mail(to: email)
   end
 
-  def finishing_exam(user, exam)
+  # result: what Exam#grade! returned for the exam (by default its status). A fail with no retake
+  # (:failed_no_attempts_left, :failed_no_questions) says why instead of offering one more try.
+  def finishing_exam(user, exam, result: exam.status.to_sym)
     @user = user
     @exam = exam
+    @result = result
     @training_session = exam.training_session
     email = @user.email
     mail(to: email)
   end
 
-  def exam_results_staff(user, exam)
+  # result: as for #finishing_exam. A fail with no retake says why (attempts used up, or no questions to
+  # draw a retake from: add some) instead of saying nothing more is needed.
+  def exam_results_staff(user, exam, result: exam.status.to_sym)
     @user = user
     @exam = exam
+    @result = result
     @training_session = exam.training_session
     @staff = @training_session.user
     email = @staff.email
@@ -314,7 +272,7 @@ class MsrMailer < ApplicationMailer
     email_staff = (staff ? staff.email : "volunteer@makerepo.com")
     mail(
       to: email_staff,
-      subject: subject_for(email_staff, task: @volunteer_task.title.capitalize)
+      subject: subject_for(email_staff, task: @volunteer_task.localized_title(recipient_locale(email_staff)).capitalize)
     )
   end
 
@@ -334,7 +292,7 @@ class MsrMailer < ApplicationMailer
     email_volunteer = volunteer.email
     mail(
       to: email_volunteer,
-      subject: subject_for(email_volunteer, task: @volunteer_task.title.capitalize)
+      subject: subject_for(email_volunteer, task: @volunteer_task.localized_title(recipient_locale(email_volunteer)).capitalize)
     )
   end
 
@@ -345,7 +303,7 @@ class MsrMailer < ApplicationMailer
     email_volunteer = volunteer.email
     mail(
       to: email_volunteer,
-      subject: subject_for(email_volunteer, task: @volunteer_task.title.capitalize),
+      subject: subject_for(email_volunteer, task: @volunteer_task.localized_title(recipient_locale(email_volunteer)).capitalize),
       bcc: @email_staff
     )
   end
@@ -358,7 +316,7 @@ class MsrMailer < ApplicationMailer
     email_volunteer = volunteer_task_request.user.email
     mail(
       to: email_volunteer,
-      subject: subject_for(email_volunteer, task: @volunteer_task.title.capitalize)
+      subject: subject_for(email_volunteer, task: @volunteer_task.localized_title(recipient_locale(email_volunteer)).capitalize)
     )
   end
 
@@ -376,6 +334,14 @@ class MsrMailer < ApplicationMailer
   end
 
   private
+
+  # Attaches the named report workbooks (all of them by default) for the period.
+  def attach_reports(start_date, end_date, filenames = REPORT_BUILDERS.keys)
+    filenames.each do |filename|
+      package = ReportGenerator.public_send(REPORT_BUILDERS.fetch(filename), start_date, end_date)
+      attachments[filename] = SpreadsheetFile.new(package, filename).attachment
+    end
+  end
 
   def assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:)
     @account = account

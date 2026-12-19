@@ -4,7 +4,8 @@ require "rails_helper"
 
 # The locker pages and their messages follow the chosen language, dates included. The JSON
 # answers and the Shopify product data shown on the pages are not translated.
-RSpec.describe "Locker pages in French", type: :request do
+RSpec.describe "Locker pages in French", type: :request,
+  mutant_expression: ["LockersController*", "LockerRentalsController*"] do
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
   let(:owner) { create(:user, :regular_user, username: "owneruser") }

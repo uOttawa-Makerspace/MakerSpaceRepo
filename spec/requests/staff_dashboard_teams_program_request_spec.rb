@@ -2,7 +2,9 @@
 
 require "rails_helper"
 
-RSpec.describe "Staff dashboard add_signed_in_users_to_teams", type: :request do
+RSpec.describe "Staff dashboard add_signed_in_users_to_teams",
+  type: :request,
+  mutant_expression: ["StaffDashboardController*", "StaffDashboardController#add_signed_in_users_to_teams"] do
   let!(:space) { create(:space, name: "JMTS") }
   let!(:newcomer) { create(:user, :regular_user) }
   let!(:member) { create(:user, :regular_user) }

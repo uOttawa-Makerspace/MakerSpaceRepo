@@ -8,19 +8,14 @@ require "rails_helper"
 RSpec.describe VolunteerTaskRequest, "#pay_award under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(VolunteerHour, CcMoney, VolunteerTaskRequest, VolunteerTask, Space, Program, User) }
   let!(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let!(:task) { create(:volunteer_task, cc: 12, hours: 3.5) }
   let!(:first) { create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: task) }
   let!(:second) { create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: task) }
 
-  after do
-    VolunteerHour.where(user_id: volunteer.id).delete_all
-    CcMoney.where(user_id: volunteer.id).delete_all
-    VolunteerTaskRequest.where(user_id: volunteer.id).delete_all
-    task.destroy
-    Space.where(id: task.space_id).delete_all
-    User.unscoped.where(id: volunteer.id).destroy_all
-  end
+  after { delete_created_since_mark(VolunteerHour, CcMoney, VolunteerTaskRequest, VolunteerTask, Space, Program, User) }
 
   def blocked_backends
     ActiveRecord::Base.connection.select_value(
@@ -44,7 +39,7 @@ RSpec.describe VolunteerTaskRequest, "#pay_award under concurrency", type: :mode
       if Thread.current == leader
         leader = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -79,7 +74,7 @@ RSpec.describe VolunteerTaskRequest, "#pay_award under concurrency", type: :mode
       if Thread.current == leader
         leader = nil
         inserted << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       row
     end
@@ -110,6 +105,6 @@ RSpec.describe VolunteerTaskRequest, "#pay_award under concurrency", type: :mode
 
     expect(CcMoney.where(user_id: volunteer.id, volunteer_task_id: task.id).pluck(:cc)).to eq([12])
     expect(VolunteerHour.where(user_id: volunteer.id, volunteer_task_id: task.id)).to be_empty
-    expect(volunteer.reload.wallet).to eq(CcMoney.where(user_id: volunteer.id).sum(:cc))
+    expect(volunteer.reload.get_total_cc).to eq(CcMoney.where(user_id: volunteer.id).sum(:cc))
   end
 end

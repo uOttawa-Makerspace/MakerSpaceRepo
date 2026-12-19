@@ -28,7 +28,7 @@
         <i class="fa-solid fa-calendar-days"></i>
         <span><%= t('volunteer_area.shifts.view_calendar') %></span>
       <% end %>
-      <% if current_user.staff? || current_user.admin? %>
+      <% if current_user.staff? %>
         <%= link_to new_event_volunteers_path, class: "btn btn-primary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center shadow-sm" do %>
           <i class="fa-solid fa-calendar-plus"></i>
           <span><%= t('volunteer_area.shared.add_shadowing_shift') %></span>
@@ -39,7 +39,7 @@
 
   <!-- Metric Overview Cards -->
   <div class="row g-3 mb-4">
-    <div class="col-12 <%= current_user.staff? || current_user.admin? ? 'col-sm-6' : '' %>">
+    <div class="col-12 <%= current_user.staff? ? 'col-sm-6' : '' %>">
       <div class="card border rounded-3 shadow-sm bg-body h-100">
         <div class="card-body p-3 p-md-4 d-flex align-items-center gap-3">
           <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center p-3 fs-4">
@@ -52,7 +52,7 @@
         </div>
       </div>
     </div>
-    <% if current_user.staff? || current_user.admin? %>
+    <% if current_user.staff? %>
       <div class="col-12 col-sm-6">
         <div class="card border rounded-3 shadow-sm bg-body h-100">
           <div class="card-body p-3 p-md-4 d-flex align-items-center gap-3">
@@ -72,19 +72,19 @@
   <!-- Shifts Main Container Card -->
   <div class="card border rounded-3 shadow-sm bg-body">
     
-    <% if current_user.staff? || current_user.admin? %>
+    <% if current_user.staff? %>
       <!-- Tabs for Staff / Admin -->
       <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4">
         <ul class="nav nav-pills gap-2" id="shiftTabs" role="tablist">
           <li class="nav-item" role="presentation">
-            <button class="nav-link active fw-semibold d-inline-flex align-items-center gap-2" id="my-shifts-tab" data-bs-toggle="pill" data-bs-target="#my-shifts" type="button" role="tab" aria-controls="my-shifts" aria-selected="true">
+            <button class="nav-link active d-inline-flex align-items-center gap-2" id="my-shifts-tab" data-bs-toggle="pill" data-bs-target="#my-shifts" type="button" role="tab" aria-controls="my-shifts" aria-selected="true">
               <i class="fa-solid fa-user"></i>
               <span><%= t('volunteer_area.shared.my_shifts') %></span>
               <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-1"><%= @shifts.count %></span>
             </button>
           </li>
           <li class="nav-item" role="presentation">
-            <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2" id="all-shifts-tab" data-bs-toggle="pill" data-bs-target="#all-shifts" type="button" role="tab" aria-controls="all-shifts" aria-selected="false">
+            <button class="nav-link d-inline-flex align-items-center gap-2" id="all-shifts-tab" data-bs-toggle="pill" data-bs-target="#all-shifts" type="button" role="tab" aria-controls="all-shifts" aria-selected="false">
               <i class="fa-solid fa-users"></i>
               <span><%= t('volunteer_area.shifts.all_tab') %></span>
               <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill ms-1"><%= @all_shifts.count %></span>
@@ -102,10 +102,10 @@
       </div>
     <% end %>
 
-    <div class="<%= 'tab-content' if current_user.staff? || current_user.admin? %>" id="shiftTabsContent">
+    <div class="<%= 'tab-content' if current_user.staff? %>" id="shiftTabsContent">
 
       <!-- Pane 1: Current User's Shifts -->
-      <div class="<%= current_user.staff? || current_user.admin? ? 'tab-pane fade show active' : '' %>" id="my-shifts" role="tabpanel" aria-labelledby="my-shifts-tab">
+      <div class="<%= current_user.staff? ? 'tab-pane fade show active' : '' %>" id="my-shifts" role="tabpanel" aria-labelledby="my-shifts-tab">
         <% if @shifts.any? %>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
@@ -115,7 +115,7 @@
                   <th class="py-3" scope="col"><%= t('volunteer_area.shared.date') %></th>
                   <th class="py-3" scope="col"><%= t('volunteer_area.shifts.shift_time') %></th>
                   <th class="py-3" scope="col"><%= t('volunteer_area.shifts.duration') %></th>
-                  <% if current_user.staff? || current_user.admin? %>
+                  <% if current_user.staff? %>
                     <th class="pe-3 pe-md-4 py-3 text-end" scope="col"><%= t('volunteer_area.shared.actions') %></th>
                   <% end %>
                 </tr>
@@ -160,7 +160,7 @@
                     </td>
 
                     <!-- Actions (Staff/Admin) -->
-                    <% if current_user.staff? || current_user.admin? %>
+                    <% if current_user.staff? %>
                       <td class="pe-3 pe-md-4 py-3 text-end">
                         <%= button_to delete_event_volunteers_path(event_id: s.event_id), method: :delete, **confirmation_options(t('confirmations.shadowing_shifts.cancel')), class: "btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" do %>
                           <i class="fa-solid fa-trash-can"></i>
@@ -180,7 +180,7 @@
             </div>
             <h5 class="fw-bold text-body-emphasis"><%= t('volunteer_area.shifts.none_mine_title') %></h5>
             <p class="text-body-secondary small mb-4"><%= t('volunteer_area.shifts.none_mine_body') %></p>
-            <% if current_user.staff? || current_user.admin? %>
+            <% if current_user.staff? %>
               <div class="d-flex flex-wrap justify-content-center gap-2">
                 <%= link_to new_event_volunteers_path(space: 'makerspace'), class: "btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" do %>
                   <i class="fa-solid fa-cube"></i>
@@ -202,7 +202,7 @@
       </div>
 
       <!-- Pane 2: All Shifts (Staff Only) -->
-      <% if current_user.staff? || current_user.admin? %>
+      <% if current_user.staff? %>
         <div class="tab-pane fade" id="all-shifts" role="tabpanel" aria-labelledby="all-shifts-tab">
           <% if @all_shifts.any? %>
             <div class="table-responsive">

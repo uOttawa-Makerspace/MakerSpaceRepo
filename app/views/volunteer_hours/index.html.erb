@@ -12,6 +12,8 @@
 
       <br />
 
+      <%= render PaginationComponent.new(pagy: @pagy) %>
+
       <div class="table-responsive">
         <table class="table sessions-table">
 
@@ -25,7 +27,6 @@
           </tr>
 
           <tbody>
-          <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
           <% @user_volunteer_hours.each do |vh| %>
             <tr>
               <td data-sort-as="<%= vh.created_at.iso8601 %>">
@@ -35,7 +36,7 @@
               </td>
 
               <td>
-                <%= vh.volunteer_task.title %>
+                <%= vh.volunteer_task.localized_title %>
               </td>
 
               <td data-sort-as="<%= vh.date_of_task&.iso8601 %>">

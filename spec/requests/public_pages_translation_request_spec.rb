@@ -5,7 +5,14 @@ require "rails_helper"
 # Logged-out pages read from the locale files: the English page keeps its wording and the same
 # page under ?locale=fr is in French. Text is compared with whitespace collapsed, as a browser
 # shows it.
-RSpec.describe "Public pages in English and French", type: :request do
+RSpec.describe "Public pages in English and French",
+  type: :request,
+  mutant_expression: [
+    "LicensesController*",
+    "GettingStartedController*",
+    "StaticPagesController*",
+    "UsersController*",
+  ] do
   def freedom = "Share — copy and redistribute the material in any medium or format."
   def adapt = "Adapt — remix, transform, and build upon the material for any purpose, even commercially."
   def revoke = "The licensor cannot revoke these freedoms as long as you follow the license terms."
@@ -89,16 +96,20 @@ RSpec.describe "Public pages in English and French", type: :request do
     end
   end
 
-  describe "getting started" do
+  describe "getting started",
+    mutant_expression: [
+      "GettingStartedController#setting_up_account",
+      "GettingStartedController#creating_repository",
+    ] do
     it "keeps the account page's English wording" do
       text = visit(getting_started_sua_path, "en")
       expect(text).to include(
         "Setting Up An Account",
-        "If you don't have an MakerRepo account yet, just head on over to makerepo.com/new or click the Sign Up button on the home page.",
-        "Create a short, memorable repository name. All of your own repository names must be unique and must not contain special characters with the exception of a hyphen. For example, \"hello-world\".",
+        "If you don't have a MakerRepo account yet, just head on over to makerepo.com/new or click the Sign Up button on the home page.",
+        "Choose a username. Your username must be unique (upper and lower case count as the same), use only letters (accented letters are allowed) and numbers, and be at most 20 characters long. A few names the site uses itself, such as \"admin\", are not available. For example, \"johndoe\".",
         "Enter in a valid email address. For example, \"johndoe@example.com\".",
-        "Enter in your password. Your password must contain: 10 characters, 5 unique characters, and not be a commonly used password.",
-        "Signing up and creating an MakerRepo account is totally free! After you sign up, please be sure to complete your profile and link your MakerRepo account to your Github account.",
+        "Enter in your password. Your password must contain: at least 10 characters, including 5 different characters, and must not be a commonly used password or contain your username or email address.",
+        "Signing up and creating a MakerRepo account is totally free! After you sign up, please be sure to complete your profile.",
         "Help Center / Getting Started", "Setting up an account", "Creating a repository",
         "If any error occurs, or if you would like to make a suggestion, do not hesitate to contact us."
       )
@@ -113,27 +124,26 @@ RSpec.describe "Public pages in English and French", type: :request do
         "In the upper-right corner of any page, click the Create button.",
         "Create a short, memorable repository name. All of your repository names must be unique and must not contain special characters with the exception of a hyphen. For example, \"hello-world\".",
         "Optionally, submit a description of your repository.",
-        "Optionally, create a github repository or link to an existing repository. You must have your account linked to github to have this option.",
-        "Optionally, add files. Files are stored inside of your github repository.",
+        "Optionally, add files.",
         "Submit photos of your projects. A minimum of one photo must be submitted.",
         "Select a category that best fits your repository.",
         "Optionally, add tags.",
-        "Select a license, there are five different license that may be chosen from. For example, the Creative Common - Attribution license."
+        "Select one of the available licenses. For example, the Creative Commons - Attribution license."
       )
     end
 
     it "is in French" do
       text = visit(getting_started_sua_path, "fr")
-      expect(text).to include("Créer un compte", "Centre d'Aide / Pour commencer", "Créer un dépôt", "nous contacter", "page d'accueil", "lier votre compte MakerRepo à votre compte GitHub")
+      expect(text).to include("Créer un compte", "Centre d'Aide / Pour commencer", "Créer un dépôt", "nous contacter", "page d'accueil")
       expect(text).not_to include("Setting Up An Account", "contact us")
       text = visit(getting_started_cr_path, "fr")
-      expect(text).to include("Créer un dépôt", "Si vous le souhaitez, ajoutez des étiquettes.", "lié votre compte à GitHub", "licence Creative Commons - Attribution")
+      expect(text).to include("Créer un dépôt", "Si vous le souhaitez, ajoutez des étiquettes.", "licence Creative Commons - Attribution")
       expect(text).not_to include("Optionally")
       expect(response.body).to include("<title>Pour commencer | MakerRepo</title>")
     end
   end
 
-  describe "about and contact" do
+  describe "about and contact", mutant_expression: ["StaticPagesController#about", "StaticPagesController#contact"] do
     it "keeps the English wording" do
       text = visit(about_path, "en")
       expect(text).to include(
@@ -165,7 +175,12 @@ RSpec.describe "Public pages in English and French", type: :request do
     end
   end
 
-  describe "links from emails" do
+  describe "links from emails",
+    mutant_expression: [
+      "UsersController#confirm",
+      "UsersController#unlock_account",
+      "UsersController#resend_confirmation",
+    ] do
     let(:user) { create(:user, :regular_user) }
     let(:confirm_path) { confirm_users_path(token: user.generate_token_for(:email_confirmation)) }
     let(:unlock_path) { unlock_account_users_path(token: user.generate_token_for(:account_unlock)) }

@@ -4,7 +4,8 @@ require "rails_helper"
 
 # Two simultaneous requests that both take back the same like, remove the same vote or switch it the same way:
 # the row is locked first, so only one of them reports a change (and is the only one that counts it).
-RSpec.describe "taking back likes and votes under concurrency", type: :model do
+RSpec.describe "taking back likes and votes under concurrency", type: :model,
+  mutant_expression: ["Like.take_back", "Like.give", "Upvote.cast", "Upvote.switch", "Upvote.retract"] do
   self.use_transactional_tests = false
 
   let!(:owner) { create(:user, :regular_user) }
@@ -40,7 +41,7 @@ RSpec.describe "taking back likes and votes under concurrency", type: :model do
       ActiveRecord::Base.transaction do
         result = yield
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         result
       end
     end

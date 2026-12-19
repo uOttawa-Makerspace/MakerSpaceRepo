@@ -4,6 +4,8 @@ require "rails_helper"
 
 # Closing checkouts nobody paid: the draft order is deleted and the row is marked failed, never destroyed.
 RSpec.describe Membership, "expiry of stale pending memberships", type: :model do
+  include ActiveSupport::Testing::TimeHelpers
+
   let!(:fake) { stub_shopify_admin! }
   let(:member) { create(:user, :regular_user) }
   let(:tier) { create(:membership_tier, title_en: "1 Semester Membership", duration: 120) }
@@ -13,6 +15,13 @@ RSpec.describe Membership, "expiry of stale pending memberships", type: :model d
   def pending_membership(age:, draft: gid, user: member)
     create(:membership, user: user, membership_tier: tier, status: "pending", start_date: nil, end_date: nil,
                         shopify_draft_order_id: draft, created_at: age.ago, updated_at: age.ago)
+  end
+
+  # Changes the row the moment Shopify is asked to delete its draft, as a member or a payment would.
+  def while_deleting(membership, **columns)
+    fake.on_query = lambda do |query, _|
+      Membership.where(id: membership.id).update_all(columns) if query.include?("draftOrderDelete")
+    end
   end
 
   it "deletes the draft of a pending membership older than a week and marks the row expired, keeping it" do
@@ -31,6 +40,21 @@ RSpec.describe Membership, "expiry of stale pending memberships", type: :model d
 
     expect(fake.calls).to be_empty
     expect(fresh.reload).to be_pending
+  end
+
+  it "expires a checkout untouched for just over seven days and keeps one untouched for exactly seven" do
+    freeze_time do
+      at_cutoff = pending_membership(age: 7.days)
+      past_cutoff = pending_membership(age: 7.days + 1.second, draft: nil, user: create(:user, :regular_user))
+
+      expect(Membership.stale_pending).to eq([past_cutoff])
+      expect(at_cutoff.expire_if_stale).to eq(:changed)
+      expect(Membership.expire_stale_pending!).to eq(expired: 1)
+
+      expect(at_cutoff.reload).to be_pending
+      expect(past_cutoff.reload).to be_expired
+      expect(fake.calls).to be_empty
+    end
   end
 
   it "touches no paid, revoked, failed or expired membership, however old" do
@@ -78,6 +102,18 @@ RSpec.describe Membership, "expiry of stale pending memberships", type: :model d
     expect(Membership.expire_stale_pending!).to eq(open: 1)
 
     expect(stale.reload).to be_pending
+  end
+
+  it "labels the refused-delete log line with the membership" do
+    fake.delete_user_errors = [{ "field" => "id", "message" => "nope" }]
+    stale = pending_membership(age: 8.days)
+    logged = []
+    allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s }
+
+    Membership.expire_stale_pending!
+
+    expect(logged.grep(/\AShopify refused/))
+      .to eq(["Shopify refused draft order delete (Membership #{stale.id}, draft #{gid}): nope"])
   end
 
   it "reports a Shopify outage, keeps the row pending and carries on with the next one" do
@@ -169,6 +205,47 @@ RSpec.describe Membership, "expiry of stale pending memberships", type: :model d
     expect(Membership.find(stale.id).expire_if_stale).to eq(:changed)
 
     expect(stale.reload).to be_pending
+  end
+
+  it "expires the row when the draft is gone from Shopify by the time it is deleted" do
+    fake.lose_delete_race = :gone
+    stale = pending_membership(age: 8.days)
+
+    expect(Membership.expire_stale_pending!).to eq(expired: 1)
+
+    expect(stale.reload).to be_expired
+  end
+
+  it "does not close a checkout the member came back to while its draft was being deleted" do
+    stale = pending_membership(age: 8.days)
+    while_deleting(stale, updated_at: Time.current)
+
+    expect(Membership.find(stale.id).expire_if_stale).to eq(:changed)
+
+    expect(stale.reload).to be_pending
+  end
+
+  it "does not close a checkout touched to exactly seven days old while its draft was being deleted" do
+    freeze_time do
+      stale = pending_membership(age: 8.days)
+      while_deleting(stale, updated_at: 7.days.ago)
+
+      expect(Membership.find(stale.id).expire_if_stale).to eq(:changed)
+
+      expect(stale.reload).to be_pending
+    end
+  end
+
+  it "reports a membership it cannot settle with the membership and the step" do
+    fake.status = 502
+    stale = pending_membership(age: 8.days)
+    allow(Rails.error).to receive(:report)
+
+    expect(stale.expire_if_stale).to eq(:error)
+
+    context = { membership_id: stale.id, step: "expire_stale_pending" }
+    expect(Rails.error).to have_received(:report)
+      .with(kind_of(StandardError), handled: true, severity: :error, context: context)
   end
 
   it "is safe to run twice" do

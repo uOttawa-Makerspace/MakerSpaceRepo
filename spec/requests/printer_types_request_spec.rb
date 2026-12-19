@@ -1,9 +1,9 @@
 require "rails_helper"
 
 # Chunk 15: PrinterTypesController. StaffAreaController gate first (guest ->
-# login, regular -> root alert), then an admin-only gate: staff are sent
-# back (root without referer) with "You cannot access this area".
-RSpec.describe "Printer types", type: :request do
+# login, regular -> root alert), then the admin-only gate: staff are sent
+# home with the no-access message.
+RSpec.describe "Printer types", type: :request, mutant_expression: "PrinterTypesController*" do
   let!(:type) { create(:printer_type, :UM2P) }
 
   describe "auth matrix" do
@@ -18,14 +18,14 @@ RSpec.describe "Printer types", type: :request do
       sign_in_as(:regular)
       get printer_types_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
     it "bounces staff from every action with the admin alert and changes nothing" do
       sign_in_as(:staff)
       get printer_types_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       get new_printer_type_path
       expect(response).to redirect_to(root_path)
       get edit_printer_type_path(type)
@@ -36,10 +36,10 @@ RSpec.describe "Printer types", type: :request do
       expect { delete printer_type_path(type) }.not_to change(PrinterType, :count)
     end
 
-    it "redirects back to the referer when there is one" do
+    it "sends staff home even when there is a referer" do
       sign_in_as(:staff)
       get printer_types_path, headers: { "HTTP_REFERER" => staff_printers_printers_url }
-      expect(response).to redirect_to(staff_printers_printers_url)
+      expect(response).to redirect_to(root_path)
     end
   end
 
@@ -89,9 +89,9 @@ RSpec.describe "Printer types", type: :request do
       expect(type.reload).to have_attributes(name: "UM2 Plus", available: false)
     end
 
-    it "alerts when the update is invalid" do
+    it "says why the update is invalid" do
       patch printer_type_path(type), params: { printer_type: { name: "" } }
-      expect(flash[:alert]).to eq("Failed to update printer model")
+      expect(flash[:alert]).to eq("The printer model was not updated. Name This field is required.")
       expect(type.reload.name).to eq("Ultimaker 2+")
     end
 

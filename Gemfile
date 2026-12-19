@@ -22,7 +22,6 @@ gem "fastimage", "~> 2.4"
 gem "file_validators"
 gem "google-apis-calendar_v3"
 gem "googleauth"
-gem "graphlient"
 gem "groupdate"
 gem "icalendar"
 gem "image_processing"
@@ -64,7 +63,10 @@ group :development, :test do
   gem "factory_bot_rails"
   gem "i18n-tasks", "1.2.1", require: false
   gem "faker", "~> 3.1"
+  gem "flay", "2.14.5", require: false
   gem "listen", "~> 3.7"
+  gem "mutant", "0.17.1", require: false
+  gem "mutant-rspec", "0.17.1", require: false
   gem "rspec-json_expectations"
   gem "rspec-rails", "~> 8.0"
   gem "ruby_audit", require: false

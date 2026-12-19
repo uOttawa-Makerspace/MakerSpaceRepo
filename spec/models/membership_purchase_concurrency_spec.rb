@@ -10,10 +10,11 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
   let!(:member) { create(:user, :regular_user) }
   let!(:tier) { create(:membership_tier, title_en: "1 Semester Membership", duration: 120, internal_price: 25, external_price: 40) }
   let!(:fake) { stub_shopify_admin! }
+  let!(:other_tier) { create(:membership_tier, title_en: "Other Semester Membership", duration: 120) }
 
   after do
     Membership.where(user_id: member.id).delete_all
-    MembershipTier.where(id: tier.id).delete_all
+    MembershipTier.where(id: [tier.id, other_tier.id]).delete_all
     User.unscoped.where(id: member.id).delete_all
   end
 
@@ -31,7 +32,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -65,7 +66,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       result
     end
@@ -86,7 +87,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
 
   it "stacks two memberships paid at the same time instead of overlapping them" do
     a = Membership.create!(user: member, membership_tier: tier)
-    b = Membership.create!(user: member, membership_tier: tier)
+    b = Membership.create!(user: member, membership_tier: other_tier)
     first = nil
     paused = Queue.new
     resume = Queue.new
@@ -94,7 +95,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -132,7 +133,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       result
     end
@@ -166,7 +167,7 @@ RSpec.describe Membership, "purchase under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       result
     end

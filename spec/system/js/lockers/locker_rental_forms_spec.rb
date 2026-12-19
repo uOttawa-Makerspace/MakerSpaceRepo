@@ -7,7 +7,6 @@ require "rails_helper"
 # hover notes) on the locker rental pages. The payment journey is in
 # spec/system/journeys/locker_journey_spec.rb; its Shopify stubs are reused here.
 RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
-  include ApplicationHelper # end_of_this_semester
   include_context "with lockers on"
 
   before do
@@ -178,7 +177,7 @@ RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
     it "starts the checkout and assign forms with the proposed end date enabled and Indefinite unticked" do
       expect(page).to have_field("owned_until_checkout", disabled: false)
       expect(page).to have_unchecked_field("indefinite_assign")
-      expect(page).to have_field("owned_until_assign", disabled: false, with: end_of_this_semester.to_date.iso8601)
+      expect(page).to have_field("owned_until_assign", disabled: false, with: Semester.current.end_of_term.to_date.iso8601)
     end
 
     it "clears and disables the end date while Indefinite is ticked on the checkout form" do
@@ -191,18 +190,18 @@ RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
     it "assigns the locker with the proposed end date and activates the request" do
       within(:xpath, "//form[.//button[contains(normalize-space(.),'Assign Now')]]") do
         pick_in_form "locker_rental_locker_id_assign", "401"
-        accept_confirm { click_button "Assign Now" }
+        accept_confirm_click "Assign Now"
       end
       expect_flash("Locker rental updated")
       expect(rental.reload).to have_attributes(state: "active", locker_id: locker.id)
-      expect(rental.owned_until.to_date).to eq(end_of_this_semester.to_date)
+      expect(rental.owned_until.to_date).to eq(Semester.current.end_of_term.to_date)
     end
 
     it "assigns the locker without an end date when Indefinite is ticked" do
       within(:xpath, "//form[.//button[contains(normalize-space(.),'Assign Now')]]") do
         pick_in_form "locker_rental_locker_id_assign", "401"
         check "indefinite_assign"
-        accept_confirm { click_button "Assign Now" }
+        accept_confirm_click "Assign Now"
       end
       expect_flash("Locker rental updated")
       expect(rental.reload).to have_attributes(state: "active", locker_id: locker.id, owned_until: nil)
@@ -211,14 +210,14 @@ RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
     it "keeps the request unchanged when the assignment is not confirmed" do
       within(:xpath, "//form[.//button[contains(normalize-space(.),'Assign Now')]]") do
         pick_in_form "locker_rental_locker_id_assign", "401"
-        dismiss_confirm { click_button "Assign Now" }
+        dismiss_confirm_click "Assign Now"
       end
       expect(page).to have_text("Staff Actions")
       expect(rental.reload.state).to eq("reviewing")
     end
 
     it "cancels the request after confirmation" do
-      accept_confirm { click_button "Cancel Request" }
+      accept_confirm_click "Cancel Request"
       expect(page).to have_text("This locker request has been finished and cannot be re-enabled.")
       expect(rental.reload.state).to eq("cancelled")
     end
@@ -240,7 +239,7 @@ RSpec.describe "Locker rental forms", type: :system, skip_bullet: true do
     it "ends the rental after confirmation" do
       log_in_as(staff_user, to: locker_rental_path(rental))
       expect(page).to have_text("Staff Actions")
-      accept_confirm { click_button "End Rental" }
+      accept_confirm_click "End Rental"
       expect(page).to have_text("This locker request has been finished and cannot be re-enabled.")
       expect(rental.reload.state).to eq("cancelled")
     end

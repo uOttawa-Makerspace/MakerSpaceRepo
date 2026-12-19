@@ -11,13 +11,6 @@ FactoryBot.define do
       images { [FilesTestHelper.stl] }
     end
 
-    factory :question_with_training do
-      transient { training_count { 1 } }
-      after(:create) do |question, evaluator|
-        create_list(:training, evaluator.training_count, question: question)
-      end
-    end
-
     factory :question_with_answers do
       transient { answer_count { 5 } }
       after(:create) do |question, evaluator|

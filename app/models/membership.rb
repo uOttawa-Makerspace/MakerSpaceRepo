@@ -3,6 +3,7 @@ class Membership < ApplicationRecord
   include Checkout
   include Expiry
   include Deduplication
+  include OrphanDraft
 
   belongs_to :user
   belongs_to :membership_tier
@@ -20,6 +21,12 @@ class Membership < ApplicationRecord
        default: 'pending'
 
   before_create :set_dates
+
+  # One open checkout per member and tier (the unique index index_memberships_on_pending_user_and_tier holds it in
+  # the database too).
+  validates :membership_tier_id, uniqueness: { scope: :user_id, conditions: -> { pending },
+                                               message: 'already has an open checkout for this member' },
+                                 if: :pending?
 
   scope :active, -> { where('end_date > ?', Time.current).where(status: :paid).order(end_date: :desc) }
 

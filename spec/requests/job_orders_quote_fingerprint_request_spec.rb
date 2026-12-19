@@ -8,7 +8,7 @@ require "rails_helper"
 # option names), cannot change it. The quote is loaded once per request (one
 # query per table, no N+1) and reused for the fingerprint, the draft and the
 # total.
-RSpec.describe "Job order quote fingerprint", type: :request do
+RSpec.describe "Job order quote fingerprint", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/invoice" } }
 
@@ -95,14 +95,8 @@ RSpec.describe "Job order quote fingerprint", type: :request do
   it "serves a current draft without taking the row lock (no SELECT ... FOR UPDATE)" do
     order = completed_order!
     pay!(order) # creates the draft (locked path)
-    sql = []
-    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| sql << payload[:sql] }
     shopify.calls.clear
-    begin
-      pay!(order)
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscriber)
-    end
+    sql = capture_queries(ignore: [], cached: true) { pay!(order) }
 
     expect(response.body).to include("https://pay.example/invoice")
     expect(shopify_ops).to eq(["getDraftOrder"])
@@ -113,13 +107,7 @@ RSpec.describe "Job order quote fingerprint", type: :request do
     order = completed_order!
     pay!(order)
     order.job_tasks.min_by(&:id).job_task_quote.update_column(:price, 1) # changed behind the draft
-    sql = []
-    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| sql << payload[:sql] }
-    begin
-      pay!(order)
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscriber)
-    end
+    sql = capture_queries(ignore: [], cached: true) { pay!(order) }
 
     expect(sql.grep(/FOR UPDATE/)).not_to be_empty
     expect(status_names(order).last).to eq("Waiting for Staff Approval")
@@ -129,15 +117,10 @@ RSpec.describe "Job order quote fingerprint", type: :request do
     order = completed_order!
     pay!(order) # creates the draft
     tables = Hash.new(0)
-    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+    capture_queries(ignore: [], cached: true) { pay!(order) }.each do |sql|
       %w[job_tasks job_task_quotes job_task_quote_options job_options job_quote_line_items].each do |table|
-        tables[table] += 1 if payload[:sql].match?(/FROM "#{table}"/)
+        tables[table] += 1 if sql.match?(/FROM "#{table}"/)
       end
-    end
-    begin
-      pay!(order)
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
     expect(response.body).to include("https://pay.example/invoice")

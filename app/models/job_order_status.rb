@@ -1,12 +1,9 @@
 class JobOrderStatus < ApplicationRecord
   include DisplayUser
   belongs_to :job_order, optional: true
-  belongs_to :job_status, optional: true
-  belongs_to :user, optional: true
+  belongs_to :job_status
+  belongs_to :user
   display_user_for :user
-
-  validates :job_status_id, presence: true
-  validates :user_id, presence: true
 
   # Why a row was added outside the normal flow (see JobOrder#apply_owner_change! and #checkout_link); nil for ordinary transitions.
   REASONS = %w[owner_change invoice_mismatch].freeze

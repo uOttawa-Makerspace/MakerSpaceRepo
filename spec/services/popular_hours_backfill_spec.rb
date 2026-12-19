@@ -54,7 +54,7 @@ RSpec.describe PopularHoursBackfill do
       session(sign_in: now - 3.hours, sign_out: now + 20.minutes)
       session(sign_in: now - 3.hours, sign_out: now - 2.hours)
       expected = begin
-        sessions = LabSession.between_dates_picked(now.beginning_of_hour, now.end_of_hour)
+        sessions = LabSession.where(created_at: now.beginning_of_hour..now.end_of_hour)
         (sessions.where(space: space).to_a + space.lab_sessions.where("sign_out_time > ?", now).to_a).uniq.count
       end
       popular = row(hour: 18, count: 2, mean: 1.0)

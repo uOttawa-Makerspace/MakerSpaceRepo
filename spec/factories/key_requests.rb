@@ -1,5 +1,9 @@
 FactoryBot.define do
   factory :key_request do
+    association :user
+    association :supervisor, factory: %i[user staff]
+    association :space
+    status { :in_progress }
     student_number { "300000001" }
     phone_number { "6135550100" }
     emergency_contact { Faker::Name.name }

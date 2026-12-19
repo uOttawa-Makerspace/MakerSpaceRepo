@@ -13,13 +13,13 @@ RSpec.describe "Confirm dialogs", type: :system do
   end
 
   it "does not remove the avatar when the confirmation is dismissed" do
-    dismiss_confirm { click_button I18n.t("settings.profile.delete_avatar") }
+    dismiss_confirm_click I18n.t("settings.profile.delete_avatar")
     expect(page).to have_current_path(settings_profile_path)
     expect(user.reload.avatar).to be_attached
   end
 
   it "removes the avatar when the confirmation is accepted" do
-    accept_confirm { click_button I18n.t("settings.profile.delete_avatar") }
+    accept_confirm_click I18n.t("settings.profile.delete_avatar")
     expect(page).to have_no_button(I18n.t("settings.profile.delete_avatar"))
     expect(user.reload.avatar).not_to be_attached
   end
@@ -50,16 +50,16 @@ RSpec.describe "Confirm dialogs", type: :system do
 
   it "lets the click through only when the confirmation is accepted" do
     add_confirming_button
-    dismiss_confirm("Sure?") { click_button "Probe go" }
+    dismiss_confirm_click "Probe go", "Sure?"
     expect(page.evaluate_script("window.buttonRuns")).to eq(0)
-    accept_confirm("Sure?") { click_button "Probe go" }
+    accept_confirm_click "Probe go", "Sure?"
     expect(page.evaluate_script("window.buttonRuns")).to eq(1)
   end
 
   # No helper waits for page scripts: a confirming button is rendered disabled and
-  # Capybara's click_button only matches enabled buttons, so the click (and the
-  # prompt it raises) waits for that button's own controller, on whichever page
-  # is current. This one connects its controller late.
+  # accept_confirm_click finds only enabled buttons, so the click (and the prompt
+  # it raises) waits for that button's own controller, on whichever page is
+  # current. This one connects its controller late.
   it "waits for a confirming button whose controller connects late" do
     page.evaluate_script(<<~JS)
       (() => {
@@ -73,7 +73,7 @@ RSpec.describe "Confirm dialogs", type: :system do
         setTimeout(() => { b.dataset.controller = "confirmation"; }, 400);
       })()
     JS
-    accept_confirm("Sure?") { click_button "Late go" }
+    accept_confirm_click "Late go", "Sure?"
     expect(page.evaluate_script("window.buttonRuns")).to eq(1)
   end
 end

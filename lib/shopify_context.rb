@@ -40,6 +40,20 @@ module ShopifyContext
   # never the credentials or a Context.setup error message. Callers that already rescue Shopify errors rescue this the same way.
   class NotConfigured < StandardError; end
 
+  # Raised by refuse_production_shop! when an environment other than production is about to contact the production
+  # store. A NotConfigured, so callers handle it like Shopify not being set up.
+  class ProductionShopRefused < NotConfigured
+    def initialize(env)
+      super("The #{env} environment may not contact the production Shopify store: " \
+            "point credentials.#{env}.shopify at a development store, or remove it")
+    end
+  end
+
+  # The production store's myshopify.com subdomain (the store's public admin name, not a secret).
+  PRODUCTION_SHOP = "uottawa-makerspace"
+  # The environments that may contact the production store. Staging shares it until it has a store of its own.
+  PRODUCTION_SHOP_ENVS = %w[production staging].freeze
+
   # At most one failure report per kind per 10 minutes per process; every failure is still logged.
   # A kind is the error class plus, for MissingConfig, the sorted missing key names and, for
   # SetupFailed, the class Context.setup raised: a different misconfiguration still reports.
@@ -90,13 +104,26 @@ module ShopifyContext
     session
   end
 
+  # Whether `shop` ("<name>.myshopify.com" or "<name>") is the production store.
+  def self.production_shop?(shop)
+    shop.to_s.delete_suffix(".myshopify.com").casecmp?(PRODUCTION_SHOP)
+  end
+
+  # Raises ProductionShopRefused when `shop` is the production store and `env` may not contact it.
+  # Payments::ShopifyAdapter.admin_client calls this before it builds any client.
+  def self.refuse_production_shop!(shop, env = Rails.env)
+    return if PRODUCTION_SHOP_ENVS.include?(env.to_s) || !production_shop?(shop)
+
+    raise ProductionShopRefused, env
+  end
+
   # Reads the credentials once, validates them and runs Context.setup when needed.
-  # Returns [config, nil] on success and [config, error] on failure; the error is MissingConfig
+  # Returns [config, nil] on success and [nil, error] on failure; the error is MissingConfig
   # or SetupFailed, whose messages hold key names / an error class and never a value.
   def self.setup_context
     config = Rails.application.credentials.dig(Rails.env.to_sym, :shopify) || {}
     missing = REQUIRED_KEYS.reject { |key| config[key].present? }
-    return [config, MissingConfig.new(missing)] unless missing.empty?
+    return [nil, MissingConfig.new(missing)] unless missing.empty?
 
     args = {
       # to_s: sorbet type-checks these as String, and a YAML token of only digits parses as an Integer
@@ -118,7 +145,7 @@ module ShopifyContext
     # (Airbrake reports causes, and its message can echo a credential): SetupFailed is built, never raised here.
     failure = SetupFailed.new(e.class.name)
     failure.set_backtrace(e.backtrace)
-    [config || {}, failure]
+    [nil, failure]
   end
   private_class_method :setup_context
 
@@ -137,12 +164,10 @@ module ShopifyContext
     %w[production staging].include?(env.to_s)
   end
 
+  # `error` is what setup_context failed with: a MissingConfig or a SetupFailed.
   def self.throttle_kind(error)
-    case error
-    when MissingConfig then [error.class.name, *error.keys]
-    when SetupFailed then [error.class.name, error.error_class_name]
-    else [error.class.name]
-    end
+    detail = error.is_a?(MissingConfig) ? error.keys : [error.error_class_name]
+    [error.class.name, *detail]
   end
   private_class_method :throttle_kind
 

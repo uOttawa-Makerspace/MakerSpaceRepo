@@ -3,36 +3,36 @@
     <div class="col-md-8 col-lg-6">
       <div class="card shadow border-0 rounded-4 bg-body">
         <div class="card-header text-bg-primary text-center py-3">
-          <h4 class="mb-0 fw-bold">Edit Booking</h4>
+          <h4 class="mb-0 fw-bold"><%= t("sub_space_booking.edit.title") %></h4>
         </div>
         <div class="card-body p-4 p-md-5">
           <%= form_for @sub_space_booking, url: { controller: 'sub_space_booking', action: 'update' }, html: { id: 'bookingEdit', class: 'needs-validation', novalidate: 'novalidate' } do |f| %>
             <%= f.hidden_field :sub_space_booking_id, value: @sub_space_booking.id %>
 
             <div class="form-floating mb-3">
-              <%= f.text_field :name, class: 'form-control', required: true, placeholder: 'Event Name' %>
-              <%= f.label :name, 'Event Name' %>
+              <%= f.text_field :name, class: 'form-control', required: true, placeholder: t('sub_space_booking.edit.event_name') %>
+              <%= f.label :name, t('sub_space_booking.edit.event_name') %>
             </div>
 
             <div class="form-floating mb-4">
-              <%= f.text_area :description, class: 'form-control', required: true, placeholder: 'Description', style: "height: 100px" %>
-              <%= f.label :description, 'Task Description' %>
+              <%= f.text_area :description, class: 'form-control', required: true, placeholder: t('sub_space_booking.edit.description_placeholder'), style: "height: 100px" %>
+              <%= f.label :description, t('sub_space_booking.edit.description') %>
             </div>
 
             <div class="p-3 bg-body-tertiary border border-secondary-subtle rounded mb-4">
-              <h6 class="fw-bold mb-3 text-body-secondary">Time Slot</h6>
+              <h6 class="fw-bold mb-3 text-body-secondary"><%= t("sub_space_booking.edit.time_slot") %></h6>
               <div class="form-floating mb-3">
-                <%= f.text_field :start_time, class: 'form-control', placeholder: 'Start Time', data: { controller: 'date-time-picker' } %>
-                <%= f.label :start_time, 'Start Time' %>
+                <%= f.text_field :start_time, class: 'form-control', placeholder: t('sub_space_booking.edit.start_time'), data: { controller: 'date-time-picker' } %>
+                <%= f.label :start_time, t('sub_space_booking.edit.start_time') %>
               </div>
               <div class="form-floating mb-0">
-                <%= f.text_field :end_time, class: 'form-control', placeholder: 'End Time', data: { controller: 'date-time-picker' } %>
-                <%= f.label :end_time, 'End Time' %>
+                <%= f.text_field :end_time, class: 'form-control', placeholder: t('sub_space_booking.edit.end_time'), data: { controller: 'date-time-picker' } %>
+                <%= f.label :end_time, t('sub_space_booking.edit.end_time') %>
               </div>
             </div>
 
             <div class="d-grid gap-2">
-              <%= f.submit 'Update Booking', class: 'btn btn-primary btn-lg fw-bold' %>
+              <%= f.submit t('sub_space_booking.edit.submit'), class: 'btn btn-primary btn-lg fw-bold' %>
             </div>
           <% end %>
           
@@ -40,7 +40,7 @@
           
           <div class="text-center">
              <%= button_to sub_space_booking_delete_path(sub_space_booking_id: @sub_space_booking.id), method: :delete, **confirmation_options(t('confirmations.bookings.delete')), class: 'btn btn-outline-danger' do %>
-                <i class="fa fa-trash me-1"></i> Delete Booking Permanently
+                <i class="fa-solid fa-trash-can me-1"></i> <%= t("sub_space_booking.edit.delete") %>
              <% end %>
           </div>
         </div>

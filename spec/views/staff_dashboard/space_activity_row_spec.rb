@@ -36,7 +36,8 @@ RSpec.describe "staff_dashboard/_space_activity_row", type: :view do
 
     def render_signed_in_row(locale)
       I18n.with_locale(locale) do
-        ApplicationController.render(partial: "staff_dashboard/space_activity_row", collection: [User.find(user.id)], locals: { space: ceed })
+        ApplicationController.render(partial: "staff_dashboard/space_activity_row", collection: [User.find(user.id)],
+                                     locals: { space: ceed, unlinked_cards: [] })
       end
     end
 

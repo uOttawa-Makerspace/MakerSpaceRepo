@@ -24,7 +24,8 @@ module AxeAudit
   # until the library fixes it.
   SKIPPED_RULES = %w[scrollable-region-focusable].freeze
   # Colour rules judge the palette, which is a design decision rather than
-  # something a spec can settle; the page crawl leaves them out.
+  # something a spec can settle; every default audit leaves them out. A spec
+  # can still ask for one explicitly with `only:`.
   COLOUR_RULES = %w[color-contrast link-in-text-block].freeze
   # Rules about the document itself (its <title> and <html lang>). A fragment
   # that a page fetches and inserts has neither; the host page provides them.
@@ -43,21 +44,29 @@ module AxeAudit
     def strict? = !ENV["AXE_STRICT"].to_s.match?(/\A(0|false|no)\z/i)
 
     # `only:` restricts the audit to the named axe rule ids (for focused specs);
-    # `skip:` leaves out more rules on top of SKIPPED_RULES; `frames: false`
+    # `skip:` leaves out more rules on top of SKIPPED_RULES and COLOUR_RULES;
+    # `frames: false`
     # audits the page without the documents inside its frames (the frame
     # elements themselves are still checked). Only violations are reported, so
     # axe skips the details of passing and inapplicable checks.
     def run(page, only: nil, skip: [], frames: true)
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       config = Axe::Configuration.instance
-      config.legacy_mode = true
-      config.skip_iframes = !frames
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      begin
+        config.legacy_mode = true
+        config.skip_iframes = !frames
+        Axe::Core.new(page).call(build_run(only:, skip:, frames:)).results.violations
+      ensure
+        config.skip_iframes = nil
+        @seconds += Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      end
+    end
+
+    def build_run(only: nil, skip: [], frames: true)
       run = Axe::API::Run.new.excluding(*EXCLUDED).with_options(resultTypes: ["violations"], iframes: frames)
-      run = only ? run.checking_only(*only) : run.according_to(*TAGS).skipping(*SKIPPED_RULES, *skip)
-      Axe::Core.new(page).call(run).results.violations
-    ensure
-      config.skip_iframes = nil
-      @seconds += Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+      return run.checking_only(*only) if only
+
+      run.according_to(*TAGS).skipping(*SKIPPED_RULES, *COLOUR_RULES, *skip)
     end
 
     def record(rules, path, label)
@@ -93,13 +102,22 @@ module AxeAudit
   LOADING_MARKERS = "[aria-busy='true'], turbo-frame[busy], .turbo-progress-bar, .dataTables_processing, " \
                     ".spinner-border, #spinner_container"
 
-  # Waits (Capybara waiting, no sleeping) until the page has finished loading and
-  # no loading marker is visible, so the audit never sees a half-rendered page.
+  # Counts the CSS transitions and finite CSS animations still playing, such as
+  # a Bootstrap tab pane or modal fading in. Selenium already treats a pane at
+  # opacity 0.01 as visible, and axe blends that opacity into the text colour,
+  # so an audit during the fade reports contrast the user never sees. Endless
+  # animations (spinners) never finish; LOADING_MARKERS covers those.
+  RUNNING_ANIMATIONS = "(() => document.getAnimations().filter((a) => a.playState === 'running' && " \
+                       "Number.isFinite(a.effect?.getComputedTiming().endTime)).length)()"
+
+  # Waits (Capybara waiting, no sleeping) until the page has finished loading,
+  # no loading marker is visible and no transition is still playing, so the
+  # audit never sees a half-rendered or half-faded page. `wait_until` comes from
+  # JourneyHelpers, included in every system spec.
   def wait_for_page_settled
-    page.document.synchronize do
-      raise Capybara::ExpectationNotMet, "document still loading" unless page.evaluate_script("document.readyState") == "complete"
-    end
+    wait_until("document still loading") { page.evaluate_script("document.readyState") == "complete" }
     expect(page).to have_no_css(LOADING_MARKERS)
+    wait_until("transitions still playing") { page.evaluate_script(RUNNING_ANIMATIONS).zero? }
   end
 
   def audit_accessibility(label = nil, only: nil)

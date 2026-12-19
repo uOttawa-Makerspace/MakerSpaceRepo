@@ -1,10 +1,13 @@
 class KeyRequestsController < SessionsController
+  include KeyAreaAccess
+
   before_action :signed_in
-  before_action :ensure_staff_or_teams_program
+  before_action :ensure_can_request_keys
   before_action :check_key_request, only: %i[new create]
   before_action :set_key_request, only: %i[show steps update_steps]
   before_action :ensure_request_owner, only: %i[steps update_steps]
   before_action :ensure_editable, only: %i[steps update_steps]
+  before_action :set_form_options, only: %i[new create steps update_steps]
 
   def index
     if @user.key_request.nil?
@@ -20,7 +23,7 @@ class KeyRequestsController < SessionsController
   end
 
   def show
-    if !@user.eql?(@key_request.user) && !@user.admin?
+    unless @key_request.viewable_by?(@user)
       redirect_to staff_dashboard_index_path,
                   alert: "You don't have the permissions to view this"
     end
@@ -96,6 +99,12 @@ class KeyRequestsController < SessionsController
 
   private
 
+  # The first form (new request and wizard step 1) offers every space as department and every admin as supervisor.
+  def set_form_options
+    @space_options = Space.options
+    @supervisor_options = User.admin_options
+  end
+
   def wizard_step
     params[:step].present? ? params[:step].to_i : 1
   end
@@ -141,7 +150,7 @@ class KeyRequestsController < SessionsController
   end
 
   def ensure_request_owner
-    return if @user.eql?(@key_request.user)
+    return if @key_request.owned_by?(@user)
 
     redirect_to staff_dashboard_index_path,
                 alert: "You don't have the permission to edit this key request."
@@ -191,15 +200,6 @@ class KeyRequestsController < SessionsController
 
     if @key_request.nil?
       redirect_to staff_dashboard_index_path, alert: "Key was not found."
-    end
-  end
-
-  def ensure_staff_or_teams_program
-    @user = current_user
-    unless @user.staff? || @user.admin? ||
-             @user.programs.pluck(:program_type).include?(Program::TEAMS)
-      redirect_to root_path
-      flash[:alert] = "You cannot access this area."
     end
   end
 end

@@ -1,8 +1,12 @@
 class SubSpaceBookingController < SessionsController
+  include AdminOnly
+  include StaffOnly
+  include AnswersUserPicker
+
   before_action :no_container
   before_action :user_account
   before_action :user_approved, only: [:create]
-  before_action :user_admin_or_staff,
+  before_action :ensure_staff,
                 only: %i[
                   approve
                   decline
@@ -13,7 +17,7 @@ class SubSpaceBookingController < SessionsController
                   get_sub_space_booking
                   bulk_approve_decline
                 ]
-  before_action :user_admin, only: [:publish]
+  before_action :ensure_admin, only: [:publish]
   before_action :user_booking_belongs, only: %i[delete edit update]
 
   # We're using the standard layout, no real control over the partial rendering
@@ -21,30 +25,16 @@ class SubSpaceBookingController < SessionsController
 
   def index
     @subspace = SubSpace.find(params[:room]) if params[:room].present?
-    @bookings =
-      SubSpaceBooking
-        .where(user_id: current_user.id)
-        .joins(:user)
-        .includes(:sub_space)
-        .order(start_time: :desc)
-
-    load_admin_queues if current_user.admin?
-    @supervisors = SpaceManagerJoin.supervisor_options
+    load_index
   end
 
+  # A request without a reason, or a Staff request without a staff supervisor, shows the form
+  # again with what the member chose and typed, and each message beside its field.
   def request_access
-    if params[:comments].blank?
-      flash[:alert] = t("sub_space_booking.messages.reason_missing")
-      redirect_to root_path
-      return
-    end
+    @access_request_errors = access_request_errors
+    return refuse_access_request if @access_request_errors.any?
 
     emails = access_request_recipients(params[:identity])
-    if emails.nil?
-      redirect_to root_path
-      return
-    end
-
     booking_approval = current_user.request_booking_access(comments: params[:comments], identity: params[:identity])
     if booking_approval.persisted?
       BookingMailer.send_booking_approval_request_sent(booking_approval.id, emails).deliver_later
@@ -56,16 +46,11 @@ class SubSpaceBookingController < SessionsController
   end
 
   def approve_access
-    if params[:id].nil?
-      user = User.find(params[:user_id])
-      id = user.approve_booking_access(by: current_user)
-      granted_notice = t("sub_space_booking.messages.access_granted")
-    else
-      request = UserBookingApproval.find(params[:id])
-      user = request.user
-      id = user.approve_booking_access(by: current_user, request_id: request.id)
-      granted_notice = t("sub_space_booking.messages.access_request_approved")
-    end
+    request, user = access_request_and_user
+    return refuse_own_access_grant(user) unless user.booking_access_grantable_by?(current_user)
+
+    id = user.approve_booking_access(by: current_user, request_id: request&.id)
+    granted_notice = t(request ? "sub_space_booking.messages.access_request_approved" : "sub_space_booking.messages.access_granted")
     if id.nil?
       redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                   notice: t("sub_space_booking.messages.already_has_access", name: user.name)
@@ -98,33 +83,33 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    approved_ids = grant_pending_access(params[:user_booking_approval_ids])
+    requests = UserBookingApproval.where(id: params[:user_booking_approval_ids]).reorder(:user_id, :id).includes(:user).to_a
+    grantable, own = requests.partition { |request| request.user.booking_access_grantable_by?(current_user) }
+    approved_ids = grant_pending_access(grantable)
     approved_ids.each do |id|
       BookingMailer.send_booking_approval_request_approved(id).deliver_later
     end
 
-    skipped = Array(params[:user_booking_approval_ids]).uniq.size - approved_ids.size
     set_bulk_result_flash(
-      approved_ids.size,
-      skipped,
-      notice: t("sub_space_booking.bulk.access_approved"),
-      all_notice: t("sub_space_booking.bulk.access_all_approved"),
-      alert: t("sub_space_booking.bulk.access_skipped", count: skipped)
+      "access",
+      { selected: Array(params[:user_booking_approval_ids]).uniq.size, applied: approved_ids.size, own: own.count(&:pending?) },
+      notice: t("sub_space_booking.bulk.access_approved"), all_notice: t("sub_space_booking.bulk.access_all_approved")
     )
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab")
   rescue ActiveRecord::RecordInvalid => e
     approval_failed(e)
   end
 
-  # Typeahead for the "grant access" picker: at most 30 non-deleted users whose name or username contains the
-  # query, as id and name. A blank or too short query lists nobody.
+  # Typeahead for the "grant access" picker: the users User.picker_search finds for the query, as id and name.
   def users
-    render json: User.directory_search(params[:query]).order(:name, :id).as_json(only: %i[id name])
+    render json: user_picker_rows(params[:query], :id, :name)
   end
 
   def bookings
     current_user
-    @viewer_may_open_details = viewer_may_open_details
+    # Only staff and admins may fetch a booking's details (get_sub_space_booking), so the feed tells the page
+    # whether a click can open one.
+    @viewer_may_open_details = @user.staff?
     @bookings = params[:room].present? ? feed_bookings.map { |booking| feed_event(booking) } : []
     # TODO: Allow search by recurring id
     render json: @bookings
@@ -155,13 +140,10 @@ class SubSpaceBookingController < SessionsController
   def edit
     @sub_space_booking = SubSpaceBooking.find(params[:sub_space_booking_id])
 
-    if (
-         @sub_space_booking.pending? && !@user.admin? &&
-           !@user.eql?(@sub_space_booking.user)
-       ) || (@sub_space_booking.approved? && !@user.admin?)
-      redirect_to sub_space_booking_index_path,
-                  alert: t("sub_space_booking.messages.edit_refused")
-    end
+    return if @sub_space_booking.editable_by?(@user)
+
+    redirect_to sub_space_booking_index_path,
+                alert: t("sub_space_booking.messages.edit_refused")
   end
 
   def update
@@ -177,15 +159,16 @@ class SubSpaceBookingController < SessionsController
     refusal = update_refusal(@sub_space_booking)
     return render_update_limit_error(refusal) if refusal
 
-    if @sub_space_booking.update(sub_space_booking_update_params)
-      render_updated
-    else
-      render_update_invalid
-    end
+    save_update ? render_updated : render_update_invalid
   end
 
   def approve
     sub_space_booking = SubSpaceBooking.find(params[:sub_space_booking_id])
+    unless sub_space_booking.approvable_by?(current_user)
+      redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
+                  alert: t("sub_space_booking.messages.own_booking_approval")
+      return
+    end
 
     unless sub_space_booking.approve_if_pending!(by: current_user)
       redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
@@ -193,7 +176,7 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    BookingMailer.send_booking_approved(sub_space_booking.id).deliver_later
+    mail_decision(:send_booking_approved, [sub_space_booking])
 
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                 notice: t("sub_space_booking.messages.approved", room: sub_space_booking.sub_space.name)
@@ -208,7 +191,7 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    BookingMailer.send_booking_declined(sub_space_booking.id).deliver_later
+    mail_decision(:send_booking_declined, [sub_space_booking])
 
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                 notice: t("sub_space_booking.messages.declined", room: sub_space_booking.sub_space.name)
@@ -229,15 +212,12 @@ class SubSpaceBookingController < SessionsController
       return
     end
 
-    booking_ids = apply_bulk_booking_status(bulk_status)
+    bookings, own = apply_bulk_booking_status(bulk_status)
 
-    mail_bulk_result(bulk_status, booking_ids)
-    skipped = Array(params[:sub_space_booking_ids]).uniq.size - booking_ids.size
+    mail_bulk_result(bulk_status, bookings)
     set_bulk_result_flash(
-      booking_ids.size,
-      skipped,
-      notice: t(bulk_status == "approve" ? "sub_space_booking.bulk.bookings_approved" : "sub_space_booking.bulk.bookings_declined"),
-      alert: t("sub_space_booking.bulk.bookings_skipped", count: skipped)
+      "bookings", { selected: Array(params[:sub_space_booking_ids]).uniq.size, applied: bookings.size, own: own },
+      notice: t(bulk_status == "approve" ? "sub_space_booking.bulk.bookings_approved" : "sub_space_booking.bulk.bookings_declined")
     )
 
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab")
@@ -262,7 +242,7 @@ class SubSpaceBookingController < SessionsController
 
   def delete_remaining_recurring
     booking = SubSpaceBooking.find(params[:id])
-    unless current_user.admin? || booking.user_id == current_user.id
+    unless booking.managed_by?(current_user)
       return(
         redirect_to root_path,
                     alert: t("sub_space_booking.messages.not_authorized")
@@ -283,7 +263,7 @@ class SubSpaceBookingController < SessionsController
     remaining_bookings =
       SubSpaceBooking.where(recurring_booking: booking.recurring_booking).where(
         start_time: booking.start_time..
-      ) # endless range
+      ).includes(:sub_space_booking_status) # endless range
     # Is a transaction necessary here?
     ActiveRecord::Base.transaction do
       remaining_bookings.each(&:destroy_with_status!)
@@ -297,12 +277,6 @@ class SubSpaceBookingController < SessionsController
   end
 
   private
-
-  # Only staff and admins may fetch a booking's details (get_sub_space_booking),
-  # so the calendar feed tells the page whether a click can open one.
-  def viewer_may_open_details
-    @user.admin? || @user.staff?
-  end
 
   # A delete from the booking page's fetch (JSON) is answered 204 and the page reloads to show the notice; any other
   # request is redirected to the bookings list.
@@ -382,65 +356,43 @@ class SubSpaceBookingController < SessionsController
   end
 
   # Books every occurrence that does not start in the past, all in one
-  # RecurringBooking group, and renders once at the end. If the first
-  # occurrence that is not in the past cannot be booked, the series is refused
-  # and nothing is saved.
-  # A later failed occurrence does not stop the rest (a partial series is
-  # kept and reported). The mail goes out for the first occurrence actually
-  # booked.
+  # RecurringBooking group, or none of them: when any occurrence is refused
+  # nothing is saved and the answer names every refused date and why. The mail
+  # goes out for the first occurrence once the whole series is saved.
   def book_series(attrs, occurrences, now)
-    recurring_booking = RecurringBooking.new
-    booked = 0
-    last_booked = nil
-    failures = [] # [date, failure]
-    occurrences.each do |start_time, end_time|
-      booking = new_occurrence(attrs.merge(start_time: start_time, end_time: end_time), now)
-      next if SubSpaceBooking.start_in_past?(booking.start_time, now)
+    bookings = future_occurrences(attrs, occurrences, now)
+    return render_booking_failure(past_series_refusal) if bookings.empty?
 
-      failure = book_occurrence(booking, recurring_booking: recurring_booking, send_email: booked.zero?)
-      if failure
-        return render_first_occurrence_refused(booking, failure) if booked.zero?
+    refused = RecurringBooking.book_all(bookings, by: current_user) { |booking| occurrence_refusal(booking) }
+    return render_series_refused(refused) if refused.any?
 
-        failures << [booking.start_time.to_date.iso8601, failure]
-      else
-        booked += 1
-        last_booked = booking
-      end
-    end
-
-    render_series_result(failures, booked, last_booked)
+    send_booking_created_mail(bookings.first)
+    render_booking_success(bookings.first.sub_space)
   end
 
-  def render_series_result(failures, booked, last_booked)
-    if failures.any?
-      render_series_failure(failures, booked)
-    elsif booked.zero? # every occurrence was in the past
-      message = SubSpaceBooking.past_start_message
-      render_booking_failure(SubSpaceBooking::Refusal.new(errors: [message], alert: message))
-    else
-      render_booking_success(last_booked.sub_space)
-    end
+  # The bookings of the occurrences that do not start in the past.
+  def future_occurrences(attrs, occurrences, now)
+    occurrences
+      .map { |start_time, end_time| new_occurrence(attrs.merge(start_time: start_time, end_time: end_time), now) }
+      .reject { |booking| SubSpaceBooking.start_in_past?(booking.start_time, now) }
   end
 
-  # Checks one occurrence against the room's blocks and limits, then saves it
+  def past_series_refusal
+    message = SubSpaceBooking.past_start_message
+    SubSpaceBooking::Refusal.new(errors: [message], alert: message)
+  end
+
+  # Checks one booking against the room's blocks and limits, then saves it
   # with its status in one transaction, so a failure leaves no half-made row.
-  # The record's own checks already passed in create: a series occurrence
-  # differs from the first only by its date, and past ones are skipped; save!
-  # still runs them. Renders nothing:
-  # returns nil when booked, or a SubSpaceBooking::Refusal for
-  # the caller to render.
-  def book_occurrence(booking, recurring_booking: nil, send_email: true)
-    failure = occurrence_refusal(booking)
+  # The record's own checks already passed in create; save! still runs them.
+  # Renders nothing: returns nil when booked, or a SubSpaceBooking::Refusal
+  # for the caller to render.
+  def book_occurrence(booking)
+    failure = occurrence_refusal(booking) || booking.save_booked_by(current_user)
     return failure if failure
 
-    booking.apply_initial_state(by: current_user)
-    booking.recurring_booking = recurring_booking # Attach the RecurringBooking handle, is saved with the booking itself
-    booking.save!
-
-    send_booking_created_mail(booking) if send_email
+    send_booking_created_mail(booking)
     nil
-  rescue ActiveRecord::RecordInvalid => e
-    SubSpaceBooking::Refusal.invalid(e.record)
   end
 
   # A new booking may not overlap a block unless it is a block itself, and only
@@ -468,7 +420,10 @@ class SubSpaceBookingController < SessionsController
     end
   end
 
+  # A room block is an admin closing the room, not a booking anyone waits on or is told about: it mails nobody.
   def send_booking_created_mail(booking)
+    return if booking.blocking
+
     if booking.pending?
       BookingMailer.send_booking_needs_approval(booking.id).deliver_later
     else # approved: a new booking is saved as pending or approved
@@ -498,35 +453,24 @@ class SubSpaceBookingController < SessionsController
     end
   end
 
-  # The first occurrence failed, so no occurrence was booked: 422 with the
-  # failure's errors, as for a single booking, and a message that says the
-  # series was not created.
-  def render_first_occurrence_refused(booking, failure)
-    summary = I18n.t("sub_space_booking.series.first_failed",
-                     date: booking.start_time.to_date.iso8601, reason: failure.alert)
+  # A refused occurrence means no occurrence was booked: 422 with the first
+  # refusal's errors, as for a single booking, the refused dates, and a
+  # message that says the series was not created and why each date was refused.
+  def render_series_refused(refused)
+    dates = refused.map { |item| item.booking.start_time.to_date.iso8601 }
+    summary = series_refused_summary(dates, refused.map { |item| item.refusal.alert })
     respond_to do |format|
       format.json do
-        render json: { errors: failure.errors, summary: summary }, status: :unprocessable_content
+        render json: { errors: refused.first.refusal.errors, failed: dates, summary: summary },
+               status: :unprocessable_content
       end
       format.html { redirect_to booking_calendar_path, alert: summary }
     end
   end
 
-  # A partial series is kept, so the answer says what happened: 422 (not
-  # every occurrence was booked) with the first failure's errors, as before,
-  # plus how many were booked and the dates that were not. No success notice.
-  def render_series_failure(failures, booked)
-    failed_dates = failures.map(&:first)
-    summary = I18n.t("sub_space_booking.series.partial",
-                     booked: booked, total: booked + failures.size, failed: failed_dates.join(", "))
-    respond_to do |format|
-      format.json do
-        render json: { errors: failures.first.last.errors, booked: booked, failed: failed_dates,
-                       summary: summary },
-               status: :unprocessable_content
-      end
-      format.html { redirect_to booking_calendar_path, alert: summary }
-    end
+  def series_refused_summary(dates, reasons)
+    failed = dates.zip(reasons).map { |date, reason| "#{date} (#{reason})" }
+    I18n.t("sub_space_booking.series.refused", failed: failed.join(", "))
   end
 
   # JSON: an empty 204, as before (the page reloads to show the notice). HTML:
@@ -562,6 +506,17 @@ class SubSpaceBookingController < SessionsController
     return slot_taken_failure if booking.moving? && booking.overlaps_block?
 
     room_limit_failure(booking) if !@user.admin? && booking.times_changing?
+  end
+
+  # Saves the edit. Once it is saved, the booker is mailed the new details when its times, room, title or
+  # description changed; an edit that changes nothing they were told sends no mail. A room block (as saved) is an
+  # admin's closure of the room, not a booking someone is waiting on, so editing one sends no mail.
+  def save_update
+    details_changing = @sub_space_booking.details_changing?
+    saved = @sub_space_booking.update(sub_space_booking_update_params)
+    mail_booker = saved && details_changing && !@sub_space_booking.blocking
+    BookingMailer.send_booking_updated(@sub_space_booking.id).deliver_later if mail_booker
+    saved
   end
 
   def refuse_approved_edit
@@ -601,7 +556,7 @@ class SubSpaceBookingController < SessionsController
   def access_request_recipients(identity)
     case identity
     when "JMTS" then jmts_access_request_recipients
-    when "Staff" then staff_access_request_recipients
+    when "Staff" then [staff_supervisor.email]
     when "GNG" then ["makerlab@uottawa.ca"]
     else [BookingMailer::MTC_MAILBOX]
     end
@@ -620,57 +575,98 @@ class SubSpaceBookingController < SessionsController
     emails.empty? ? [BookingMailer::MTC_MAILBOX] : emails
   end
 
-  # Returns nil (after setting the alert) when no staff supervisor was chosen.
-  def staff_access_request_recipients
+  # The chosen supervisor when it is a staff member or an admin, else nil. Looked up once per request, so the
+  # check and the mail recipient read the same user.
+  def staff_supervisor
+    return @staff_supervisor if defined?(@staff_supervisor)
+
     supervisor = User.find_by(id: params[:supervisor]) if params[:supervisor].present?
-    if supervisor.nil? || !supervisor.staff?
-      flash[:alert] = t("sub_space_booking.messages.supervisor_missing")
-      return nil
-    end
-    [supervisor.email]
+    @staff_supervisor = (supervisor if supervisor&.staff?)
+  end
+
+  # The message for each field of the access request form that the member must fix.
+  def access_request_errors
+    {
+      comments: (t("sub_space_booking.messages.reason_missing") if params[:comments].blank?),
+      supervisor: (t("sub_space_booking.messages.supervisor_missing") if supervisor_missing?)
+    }.compact
+  end
+
+  def supervisor_missing?
+    params[:identity] == "Staff" && staff_supervisor.nil?
+  end
+
+  def refuse_access_request
+    load_index
+    render :index, status: :unprocessable_content
+  end
+
+  def load_index
+    @bookings =
+      SubSpaceBooking
+        .where(user_id: current_user.id)
+        .joins(:user)
+        .includes(:sub_space, :booking_status)
+        .order(start_time: :desc)
+
+    load_admin_queues if current_user.admin?
+    @supervisors = SpaceManagerJoin.supervisor_options
   end
 
   # Users are locked in id order so two bulk approvals cannot wait on each other.
-  def grant_pending_access(ids)
+  def grant_pending_access(requests)
     UserBookingApproval.transaction do
-      UserBookingApproval
-        .where(id: ids)
-        .reorder(:user_id, :id)
-        .filter_map { |uba| uba.user.approve_booking_access(by: current_user, request_id: uba.id) }
+      requests.filter_map { |request| request.user.approve_booking_access(by: current_user, request_id: request.id) }
     end
   end
 
-  # Only bookings that are still pending are changed; returns their ids.
+  # Only bookings that are still pending are changed; returns them.
   def apply_bulk_booking_status(bulk_status)
-    booking_ids = []
     SubSpaceBooking.transaction do
       pending = SubSpaceBooking.pending.where(id: params[:sub_space_booking_ids]).to_a
 
       if bulk_status == "approve"
-        booking_ids = pending.map(&:id)
-        SubSpaceBooking.change_status_of!(pending, BookingStatus.approved)
-        # update_all bypasses validations identically to update_columns
-        SubSpaceBooking.where(id: booking_ids).update_all(
-          approved_at: DateTime.now,
-          approved_by_id: current_user.id
-        )
+        approvable, own = pending.partition { |booking| booking.approvable_by?(current_user) }
+        [approve_bookings(approvable), own.size]
       else
-        booking_ids = pending.select(&:decline_if_pending!).map(&:id)
+        [pending.select(&:decline_if_pending!), 0]
       end
     end
-    booking_ids
+  end
+
+  def approve_bookings(bookings)
+    booking_ids = bookings.map(&:id)
+    SubSpaceBooking.change_status_of!(bookings, BookingStatus.approved)
+    # update_all bypasses validations identically to update_columns
+    SubSpaceBooking.where(id: booking_ids).update_all(approved_at: DateTime.now, approved_by_id: current_user.id)
+    bookings
   end
 
   # Queues the booker's mail for each booking the bulk action changed.
-  def mail_bulk_result(bulk_status, booking_ids)
-    mailer_method = bulk_status == "approve" ? :send_booking_approved : :send_booking_declined
-    booking_ids.each { |id| BookingMailer.public_send(mailer_method, id).deliver_later }
+  def mail_bulk_result(bulk_status, bookings)
+    mail_decision(bulk_status == "approve" ? :send_booking_approved : :send_booking_declined, bookings)
   end
 
-  # Notice when something was applied (all_notice when nothing was skipped), alert when something was skipped.
-  def set_bulk_result_flash(applied, skipped, notice:, alert:, all_notice: notice)
-    flash[:notice] = skipped.positive? ? notice : all_notice if applied.positive?
-    flash[:alert] = alert if skipped.positive?
+  # Queues the booker's approved or declined mail for each booking decided. A room block is an admin closing the
+  # room, not a booking anyone waits on, so deciding one mails nobody (like creating or editing one).
+  def mail_decision(mailer_method, bookings)
+    bookings.reject(&:blocking).each { |booking| BookingMailer.public_send(mailer_method, booking.id).deliver_later }
+  end
+
+  # Of the `selected` items, `applied` were changed and `own` were the person's own pending ones, left out
+  # because someone else must approve them; the rest were skipped. Notice when something was applied (all_notice
+  # when nothing was left out), alert saying how many were skipped and how many were their own.
+  def set_bulk_result_flash(key, counts, notice:, all_notice: notice)
+    selected, applied, own = counts.values_at(:selected, :applied, :own)
+    skipped = selected - applied - own
+    left_out = skipped + own
+    flash[:notice] = left_out.positive? ? notice : all_notice if applied.positive?
+    return unless left_out.positive?
+
+    flash[:alert] = [
+      (t("sub_space_booking.bulk.#{key}_skipped", count: skipped) if skipped.positive?),
+      (t("sub_space_booking.bulk.#{key}_own_skipped", count: own) if own.positive?)
+    ].compact.join(" ")
   end
 
   # The request was refused (access already held or already pending, said as is on the base) or failed
@@ -681,6 +677,17 @@ class SubSpaceBookingController < SessionsController
     validation_message(booking_approval, "errors.bookings.access_request_failed")
   end
 
+  # The request being approved (when approving one by id) and the user it is for.
+  def access_request_and_user
+    request = UserBookingApproval.find(params[:id]) if params[:id]
+    [request, request ? request.user : User.find(params[:user_id])]
+  end
+
+  def refuse_own_access_grant(user)
+    redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
+                alert: t("sub_space_booking.messages.own_access_grant", name: user.name)
+  end
+
   def approval_failed(error)
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                 alert: validation_message(error.record, "errors.bookings.access_approve_failed")
@@ -689,14 +696,14 @@ class SubSpaceBookingController < SessionsController
   def load_admin_queues
     @current_time = Time.now
 
-    @pagy_pending, @pending_bookings = current_bookings(BookingStatus.pending.id, page_key: "pending_page")
+    @pagy_pending, @pending_bookings = current_bookings(SubSpaceBooking.pending, page_key: "pending_page")
     load_recurring_bookings_for_page(@pending_bookings)
 
-    @pagy_approved, @approved_bookings = current_bookings(BookingStatus.approved.id, page_key: "approved_page")
-    @pagy_declined, @declined_bookings = current_bookings(BookingStatus.declined.id, page_key: "declined_page")
-    @pagy_old_pending, @old_pending_bookings = old_bookings(BookingStatus.pending.id, page_key: "old_pending_page")
-    @pagy_old_approved, @old_approved_bookings = old_bookings(BookingStatus.approved.id, page_key: "old_approved_page")
-    @pagy_old_declined, @old_declined_bookings = old_bookings(BookingStatus.declined.id, page_key: "old_declined_page")
+    @pagy_approved, @approved_bookings = current_bookings(SubSpaceBooking.approved, page_key: "approved_page")
+    @pagy_declined, @declined_bookings = current_bookings(SubSpaceBooking.declined, page_key: "declined_page")
+    @pagy_old_pending, @old_pending_bookings = old_bookings(SubSpaceBooking.pending, page_key: "old_pending_page")
+    @pagy_old_approved, @old_approved_bookings = old_bookings(SubSpaceBooking.approved, page_key: "old_approved_page")
+    @pagy_old_declined, @old_declined_bookings = old_bookings(SubSpaceBooking.declined, page_key: "old_declined_page")
     @pending_access_requests = UserBookingApproval.pending.from_active_accounts.includes(:user).to_a
   end
 
@@ -722,18 +729,27 @@ class SubSpaceBookingController < SessionsController
   end
 
   # The pending and approved bookings of the room, which are the ones the
-  # calendar shows. A booking without a status is neither, so it is not listed.
+  # calendar shows.
   # Bookings with no owner or a deleted owner are listed too: they still hold the room.
   # Owners are loaded, in one query, only for the entries whose title names them.
   def feed_bookings
     bookings = SubSpaceBooking
                  .where(sub_space_id: params[:room])
-                 .where(booking_status_id: [BookingStatus.approved.id, BookingStatus.pending.id])
+                 .and(SubSpaceBooking.approved.or(SubSpaceBooking.pending))
                  .order(:start_time, :id)
                  .to_a
-    ActiveRecord::Associations::Preloader.new(records: bookings.select { |booking| owner_shown?(booking) },
-                                              associations: :display_user).call
+    preload(bookings.select { |booking| owner_shown?(booking) }, :display_user)
+    preload(bookings.reject { |booking| shown_as_blocked?(booking) }, :booking_status)
     bookings
+  end
+
+  def preload(records, association)
+    ActiveRecord::Associations::Preloader.new(records: records, associations: association).call
+  end
+
+  # A blocking booking whose details the viewer may not see: its feed entry reads no status.
+  def shown_as_blocked?(booking)
+    booking.blocking && !booking.details_visible_to?(@user)
   end
 
   def feed_event(booking)
@@ -747,10 +763,12 @@ class SubSpaceBookingController < SessionsController
     }
   end
 
+  # A booking whose details the viewer may not see is named only by what it does to the room.
   def feed_title(booking)
-    return t("sub_space_booking.feed.blocked") if blocked_for_viewer?(booking)
+    details_visible = booking.details_visible_to?(@user)
+    return t("sub_space_booking.feed.blocked") if booking.blocking && !details_visible
 
-    title = details_visible?(booking) ? "#{booking.name} - #{booking.description}" : t("sub_space_booking.feed.booked")
+    title = details_visible ? "#{booking.name} - #{booking.description}" : t("sub_space_booking.feed.booked")
     title = t("sub_space_booking.feed.pending", title: title) if booking.pending?
     owner = feed_owner_name(booking)
     title += " - #{owner}" if owner
@@ -764,25 +782,12 @@ class SubSpaceBookingController < SessionsController
   end
 
   def owner_shown?(booking)
-    @user.admin? && !own_booking?(booking) && !blocked_for_viewer?(booking)
+    @user.admin? && !booking.owned_by?(@user)
   end
 
-  # The feed is for signed-in users only, so the viewer always has an id.
-  def own_booking?(booking)
-    booking.user_id == @user.id
-  end
-
-  def blocked_for_viewer?(booking)
-    booking.blocking && !booking.public && (!@user.admin? || !own_booking?(booking))
-  end
-
-  def details_visible?(booking)
-    @user.admin? || own_booking?(booking) || booking.public
-  end
-
-  def current_bookings(booking_status_id, page_key: "pending_page")
-    scope = SubSpaceBooking
-              .where(booking_status_id: booking_status_id)
+  # The bookings of one status (a SubSpaceBooking status scope) that have not ended yet.
+  def current_bookings(in_status, page_key: "pending_page")
+    scope = in_status
               .where("sub_space_bookings.end_time > ?", @current_time)
               .includes(:display_user, sub_space: :space)
               .order(start_time: :asc)
@@ -790,9 +795,9 @@ class SubSpaceBookingController < SessionsController
     pagy(scope, page_key: page_key, limit: 15)
   end
 
-  def old_bookings(booking_status_id, page_key: "old_approved_page")
-    scope = SubSpaceBooking
-              .where(booking_status_id: booking_status_id)
+  # The bookings of one status (a SubSpaceBooking status scope) that have ended.
+  def old_bookings(in_status, page_key: "old_approved_page")
+    scope = in_status
               .where("sub_space_bookings.end_time < ?", @current_time)
               .includes(:display_user, sub_space: :space)
               .order(start_time: :desc)
@@ -802,33 +807,20 @@ class SubSpaceBookingController < SessionsController
 
   def user_account
     return if signed_in?
-      redirect_to login_path, alert: t("sub_space_booking.messages.login_required")
-    
+
+    redirect_to login_path, alert: t("sub_space_booking.messages.login_required")
   end
+
   def user_approved
     return if current_user.booking_approval || current_user.admin?
-      redirect_to root_path,
-                  alert: t("sub_space_booking.messages.approval_required")
-    
+
+    redirect_to root_path, alert: t("sub_space_booking.messages.approval_required")
   end
-  def user_admin_or_staff
-    return if current_user.admin? || current_user.staff?
-      redirect_to root_path,
-                  alert: t("sub_space_booking.messages.staff_required")
-    
-  end
-  def user_admin
-    return if current_user.admin?
-      redirect_to root_path, alert: t("sub_space_booking.messages.admin_required")
-    
-  end
+
   def user_booking_belongs
-    unless SubSpaceBooking.find(params[:sub_space_booking_id]).user_id ==
-             current_user.id || current_user.admin?
-      redirect_to root_path,
-                  alert:
-                    t("sub_space_booking.messages.owner_required")
-    end
+    return if SubSpaceBooking.find(params[:sub_space_booking_id]).managed_by?(current_user)
+
+    redirect_to root_path, alert: t("sub_space_booking.messages.owner_required")
   end
 
   def sub_space_booking_params

@@ -103,6 +103,24 @@ RSpec.describe "memberships:restore_duplicate_closures" do
     expect(rows).to eq(closed)
   end
 
+  it "restores only the first of two closures of one member and tier while the unique index exists, blocking the second" do
+    kept = pending(age: 3.days)
+    first = pending(age: 2.days)
+    second = pending
+    close_extras!(2)
+    kept.update_columns(status: "expired")
+    conn.add_index(:memberships, %i[user_id membership_tier_id], name: index, unique: true, where: "status = 'pending'")
+    closures = Membership::DuplicateClosure.order(:membership_id).to_a
+
+    expect(closures.first.restore).to eq(:restored)
+    after_first = rows
+    expect(closures.last.restore).to eq(:blocked)
+
+    expect(rows).to eq(after_first)
+    expect([first.reload.status, second.reload.status]).to eq(%w[pending failed])
+    expect(closures.last.reload.restored_at).to be_nil
+  end
+
   it "answers :already for a closure restored before, and changes nothing when the row moves between check and update" do
     pending
     extra = pending

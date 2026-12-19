@@ -42,6 +42,14 @@ fr:
         shortcut_name: Lien abrégé
       proficient_project:
         title: Titre
+        level: Niveau
+      training_requirement:
+        level: Niveau
+      project_proposal:
+        project_type: Type de projet
+        client_type: Type de client
+      volunteer_task_join:
+        user_type: Type d'utilisateur
       repository:
         title: Titre
         description: Description
@@ -59,6 +67,7 @@ fr:
         pdf_file_9: Fichier PDF 9
         pdf_file_10: Fichier PDF 10
       locker_rental:
+        requested_as: Type de demande
         state: État
         locker: Casier
         owned_until: Date de fin de la location
@@ -69,6 +78,7 @@ fr:
         section_name: Section
         team_name: Nom de l'équipe
       locker:
+        audience: Public
         specifier: Numéro du casier
         locker_size: Taille du casier
       locker_size:
@@ -84,8 +94,10 @@ fr:
         name: Nom
         files: Fichiers
       job_service_group:
+        text_field: Saisie de texte
         name: Nom
         job_type_id: Type de commande
+        job_type: Type de commande
       job_option:
         name: Nom
         fee: Frais
@@ -96,11 +108,15 @@ fr:
         start_date: Date de début
         end_date: Date de fin
       key:
+        status: Statut
+        key_type: Type de clé
         user: Utilisateur
         supervisor: Superviseur
         space: Espace
         number: Numéro de clé
         custom_keycode: Code d'accès
+      key_transaction:
+        deposit_amount: Montant du dépôt
       key_request:
         question_1: Question 1
         question_2: Question 2
@@ -131,6 +147,7 @@ fr:
       sub_space_booking:
         sub_space: Sous-espace
         booking_status: Statut de la réservation
+        status: Statut
         name: Nom
         description: Description
         start_time: Heure de début
@@ -141,8 +158,6 @@ fr:
         space: Espace
         start_time: Heure de début
         end_time: Heure de fin
-        created_by_id: Créé par
-        space_id: Espace
         event_type: Type d'événement
         training_id: Formation
         recurrence_rule: Règle de récurrence

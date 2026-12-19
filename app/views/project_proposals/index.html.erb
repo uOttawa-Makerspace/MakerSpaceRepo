@@ -69,9 +69,7 @@
             <ul class="list-unstyled">
                 <%= render partial: 'proposal_row', collection: @project_proposals, as: :project_proposal %>
             </ul>
-            <div class="d-flex justify-content-center mt-3">
-                <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-            </div>
+            <%= render PaginationComponent.new(pagy: @pagy) %>
         <% else %>
             <div class="alert alert-info text-center py-4">
                 <i class="fa fa-info-circle fa-2x mb-2 d-block"></i>

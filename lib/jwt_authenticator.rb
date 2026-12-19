@@ -83,8 +83,8 @@ module ApiAccessToken
 
   # The User an `Authorization: Bearer <access>` header authenticates, or nil.
   def user_for(authorization_header)
-    scheme, token, extra = authorization_header.to_s.split(" ")
-    return nil unless scheme.to_s.casecmp?("Bearer") && token.present? && extra.nil?
+    token = bearer_token(authorization_header)
+    return nil unless token
 
     payload, = JWT.decode(token, secret, true, { algorithm: "HS256", verify_expiration: true })
     return nil unless payload["typ"] == TYPE
@@ -96,6 +96,12 @@ module ApiAccessToken
     user
   rescue JWT::DecodeError
     nil
+  end
+
+  # The token of an `Authorization: Bearer <token>` header, or nil for any other shape.
+  def bearer_token(authorization_header)
+    scheme, token, extra = authorization_header.to_s.split(" ")
+    token if scheme.to_s.casecmp?("Bearer") && token.present? && extra.nil?
   end
 end
 

@@ -5,7 +5,9 @@ require "rails_helper"
 # The certifications tab lists the highest certification of each training with its training,
 # trainer and session; with Bullet raising under CI=1 a profile with several trainings that loads
 # these one certification at a time fails.
-RSpec.describe "Profile certifications tab", type: :request do
+RSpec.describe "Profile certifications tab",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   include ContentSpecHelpers
 
   let(:admin) { create(:user, :admin) }
@@ -39,16 +41,13 @@ RSpec.describe "Profile certifications tab", type: :request do
   end
 
   def queries_reading_the_list
-    queries = 0
-    counter = ->(*, payload) { queries += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+    count_queries(ignore: %w[SCHEMA]) do
       Certification.highest_certifications(learner.id).each do |cert|
         cert.training.localized_name
         cert.trainer.name
         cert.training_session
       end
     end
-    queries
   end
 
   it "loads the trainings and trainers of all listed certifications in a fixed number of queries" do

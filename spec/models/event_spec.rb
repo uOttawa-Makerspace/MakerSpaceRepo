@@ -72,7 +72,18 @@ RSpec.describe Event, type: :model do
       event = described_class.new
       expect(event).not_to be_valid
       expect(event.errors.attribute_names)
-        .to include(:start_time, :end_time, :created_by_id, :space_id, :event_type, :created_by, :space)
+        .to include(:start_time, :end_time, :event_type, :created_by, :space)
+    end
+
+    {
+      en: ["Created by must exist", "Space must exist"],
+      fr: ["Créé par doit exister", "Espace doit exister"]
+    }.each do |locale, messages|
+      it "names a missing creator and space in #{locale}" do
+        event = build_event(created_by: nil, space: nil)
+        I18n.with_locale(locale) { event.validate }
+        I18n.with_locale(locale) { expect(event.errors.full_messages).to eq(messages) }
+      end
     end
 
     it "requires the start to be before the end" do
@@ -148,6 +159,17 @@ RSpec.describe Event, type: :model do
       expect(event.reload.display_title).to eq("Meeting for Alex One")
     end
 
+    it "leaves a missing course or language out of a training title, and marks a draft unless asked not to" do
+      event = create(:event, :training, space: space, created_by: creator, training: create(:training, name_en: "Laser 101"),
+                                        course_name: create(:course_name, name: "GNG1103"), language: nil, draft: true)
+      create(:event_assignment, event: event, user: create(:user, :staff, name: "Alex One"))
+      event.reload
+      expect(event.display_title).to eq("✎ Laser 101 (GNG1103) for Alex One")
+      expect(event.display_title(include_draft_indicator: false)).to eq("Laser 101 (GNG1103) for Alex One")
+      event.update_columns(course_name_id: nil, language: "French")
+      expect(event.reload.display_title(include_draft_indicator: false)).to eq("Laser 101 (French) for Alex One")
+    end
+
     it "leaves out an assignment whose user is gone from a training title" do
       event = create(:event, :training, space: space, created_by: creator, title: "Training",
                                         training: create(:training, name_en: "Laser 101"), language: nil, course_name: nil)
@@ -221,14 +243,16 @@ RSpec.describe Event, type: :model do
 
     describe ".remove_from_google_later" do
       it "queues the removal with the Google id and the calendar id" do
-        described_class.remove_from_google_later("abc123", "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com", 7)
+        described_class.remove_from_google_later(
+          Event::GoogleCopy.new("abc123", "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com", 7)
+        )
         expect(GoogleCalendar::EventDeleteJob).to have_been_enqueued
           .with("abc123", "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com", 7)
       end
 
       it "queues nothing without a Google id" do
-        described_class.remove_from_google_later(nil, "cal", 7)
-        described_class.remove_from_google_later("", "cal", 7)
+        described_class.remove_from_google_later(Event::GoogleCopy.new(nil, "cal", 7))
+        described_class.remove_from_google_later(Event::GoogleCopy.new("", "cal", 7))
         expect(GoogleCalendar::EventDeleteJob).not_to have_been_enqueued
       end
 
@@ -283,6 +307,11 @@ RSpec.describe Event, type: :model do
     end
   end
 
+  # A stored repeat rule that is no longer valid, so the event can be saved only until it is published.
+  def with_unpublishable_rule(event)
+    event.tap { |row| row.update_column(:recurrence_rule, "DTSTART:20270402T140000Z\nRRULE:FREQ=MINUTELY") }
+  end
+
   describe ".publish_drafts" do
     let(:editor) { create(:user, :admin) }
     let(:range) { Time.utc(2027, 4, 1)..Time.utc(2027, 4, 3) }
@@ -292,23 +321,62 @@ RSpec.describe Event, type: :model do
                              end_time: Time.utc(2027, 4, 2, 15), **attrs)
     end
 
-    it "publishes the space's drafts in the range as the editor, yielding each saved one, and returns the failures" do
+    def broken_draft(**attrs) = with_unpublishable_rule(draft(**attrs))
+
+    it "publishes the space's drafts in the range as the editor and returns them, leaving the others as they were" do
       first = draft
-      broken = draft(title: "Broken")
-      broken.update_column(:recurrence_rule, "DTSTART:20270402T140000Z\nRRULE:FREQ=MINUTELY")
+      second = draft(title: "Second")
       outside = draft(start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15))
       elsewhere = create(:event, :draft, space: create(:space), created_by: creator, start_time: Time.utc(2027, 4, 2, 14),
                                          end_time: Time.utc(2027, 4, 2, 15))
-      yielded = []
 
-      published, failed = described_class.publish_drafts(space.id, range, by: editor) { |event| yielded << event }
+      published, failed = described_class.publish_drafts(space.id, range, by: editor)
 
-      expect(published).to eq([first])
-      expect(yielded).to eq([first])
-      expect(failed).to eq([broken])
-      expect(failed.first.errors[:recurrence_rule]).to be_present
-      expect(first.reload).to have_attributes(draft: false, updated_by: editor)
-      expect([broken, outside, elsewhere].map { |event| event.reload.draft }).to eq([true, true, true])
+      expect(published).to contain_exactly(first, second)
+      expect(failed).to be_empty
+      expect([first, second].map { |event| event.reload.attributes.slice("draft", "updated_by_id") })
+        .to all(eq("draft" => false, "updated_by_id" => editor.id))
+      expect([outside, elsewhere].map { |event| event.reload.draft }).to eq([true, true])
+    end
+
+    it "publishes none of the drafts when one cannot be saved, and returns every one that could not be" do
+      good = draft
+      broken = broken_draft(title: "Broken")
+      also_broken = broken_draft(title: "Also broken")
+
+      published, failed = described_class.publish_drafts(space.id, range, by: editor)
+
+      expect(published).to be_empty
+      expect(failed).to contain_exactly(broken, also_broken)
+      expect(failed.map { |event| event.errors[:recurrence_rule] }).to all(be_present)
+      expect([good, broken, also_broken].map { |event| event.reload.attributes.slice("draft", "updated_by_id") })
+        .to all(eq("draft" => true, "updated_by_id" => nil))
+    end
+
+    it "still publishes none of them when the caller is already inside a transaction" do
+      good = draft
+      broken_draft
+
+      described_class.transaction do
+        published, = described_class.publish_drafts(space.id, range, by: editor)
+        expect(published).to be_empty
+        expect(described_class.where(id: good.id, draft: false)).to be_empty
+      end
+
+      expect(good.reload.draft).to be(true)
+    end
+  end
+
+  describe "#publish" do
+    it "makes one draft live as the editor, or answers false and leaves it a draft" do
+      editor = create(:user, :admin)
+      event = create(:event, :draft, space: space, created_by: creator)
+      broken = with_unpublishable_rule(create(:event, :draft, space: space, created_by: creator))
+
+      expect(event.publish(by: editor)).to be(true)
+      expect(broken.publish(by: editor)).to be(false)
+      expect(event.reload).to have_attributes(draft: false, updated_by: editor)
+      expect(broken.reload).to have_attributes(draft: true, updated_by_id: nil)
     end
   end
 
@@ -335,5 +403,74 @@ RSpec.describe Event, ".types_in", type: :model do
     create(:event, event_type: "other")
 
     expect(described_class.types_in(space.id)).to eq(%w[meeting shift])
+  end
+end
+
+RSpec.describe Event, "staff writes", type: :model do
+  let(:space) { create(:space) }
+  let(:creator) { create(:user, :staff) }
+  let(:staff) { create(:user, :staff) }
+  let(:attributes) do
+    { title: "Shift", event_type: "meeting", space_id: space.id, created_by_id: creator.id,
+      start_time: Time.utc(2027, 4, 1, 10), end_time: Time.utc(2027, 4, 1, 11) }
+  end
+
+  it "creates the event with its staff" do
+    event = described_class.create_with_staff!(attributes, [staff.id])
+    expect(event).to be_persisted
+    expect(event.users).to eq([staff])
+  end
+
+  it "keeps neither the event nor the staff when one staff member is refused" do
+    expect { described_class.create_with_staff!(attributes, [staff.id, 0]) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(described_class.count).to eq(0)
+    expect(EventAssignment.count).to eq(0)
+  end
+
+  it "replaces the staff on update, and keeps the old staff when the new ones are refused" do
+    event = described_class.create_with_staff!(attributes, [staff.id])
+    other = create(:user, :staff)
+    event.update_with_staff!({ title: "Renamed" }, [other.id])
+    expect(event.reload.users).to eq([other])
+    expect { event.update_with_staff!({ title: "Again" }, [0]) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(event.reload).to have_attributes(title: "Renamed")
+    expect(event.users).to eq([other])
+  end
+
+  it "destroys the drafts in the range together and hands back their Google copies" do
+    first = create(:event, :draft, space: space, google_event_id: "g1",
+                                   start_time: Time.utc(2027, 4, 1, 10), end_time: Time.utc(2027, 4, 1, 11))
+    create(:event, space: space, start_time: Time.utc(2027, 4, 1, 12), end_time: Time.utc(2027, 4, 1, 13))
+    range = Time.utc(2027, 4, 1)..Time.utc(2027, 4, 2)
+    copies = described_class.destroy_drafts!(space.id, range)
+    expect(copies).to eq([Event::GoogleCopy.new("g1", first.google_calendar, first.id)])
+    expect(described_class.count).to eq(1)
+  end
+end
+
+RSpec.describe Event, "event_type values", type: :model do
+  # The values the database check on events.event_type allows.
+  it "accepts every value the database allows" do
+    ["shift", "training", "meeting", "other", "unavailability"].each do |value|
+      record = build(:event, event_type: value)
+      record.valid?
+      expect(record.errors[:event_type]).to be_empty, "expected #{value.inspect} to be accepted"
+    end
+  end
+
+  it "reports a blank type as required only" do
+    record = build(:event, event_type: "")
+    expect(record).not_to be_valid
+    expect(record.errors.details[:event_type]).to eq([{ error: :blank }])
+  end
+
+  it "refuses any other value with a message in English and French" do
+    record = build(:event, event_type: "party")
+    expect(record).not_to be_valid
+    expect(record.errors.full_messages_for(:event_type)).to eq(["Event type must be one of the types the calendar offers"])
+    I18n.with_locale(:fr) do
+      record.valid?
+      expect(record.errors.full_messages_for(:event_type)).to eq(["Type d'événement doit être l'un des types proposés par le calendrier"])
+    end
   end
 end

@@ -5,7 +5,13 @@ require "rails_helper"
 # The exam pages and the admin question bank read their wording from config/locales/exams.yml:
 # the same page under ?locale=fr is in French, while questions and answers are shown as the
 # admin wrote them. Text is compared with whitespace collapsed, as a browser shows it.
-RSpec.describe "Exam pages in French", type: :request do
+RSpec.describe "Exam pages in French",
+  type: :request,
+  mutant_expression: [
+    "ExamsController*",
+    "ExamResponsesController*",
+    "QuestionsController*",
+  ] do
   include ActiveJob::TestHelper
 
   around { |example| travel_to(Time.zone.local(2026, 3, 4, 15, 7, 0)) { example.run } }
@@ -91,6 +97,23 @@ RSpec.describe "Exam pages in French", type: :request do
       perform_enqueued_jobs { post finish_exam_exams_path(exam_id: exam.id, locale: "fr") }
 
       expect(flash[:notice]).to eq("Note : 0. Vous avez échoué à l'examen.")
+    end
+
+    it "says in French, in the notice and the mail, that a failed last attempt leaves no more attempts" do
+      student.update!(locale: "fr")
+      exam_for(Exam::STATUS[:failed], score: 0)
+      answer_all(exam, correct: false)
+      expect { perform_enqueued_jobs { post finish_exam_exams_path(exam_id: exam.id, locale: "fr") } }
+        .not_to change(Exam, :count)
+
+      expect(flash[:notice]).to eq("Note : 0. Vous avez échoué à l'examen. Vous avez utilisé toutes vos tentatives. " \
+                                   "Aucune autre tentative n'est donc possible. Communiquez avec le personnel du " \
+                                   "Makerspace si vous souhaitez réessayer.")
+      body = CGI.unescapeHTML(ActionMailer::Base.deliveries.last.body.decoded)
+      expect(body).to include("Vous avez échoué à l'examen.",
+                              "Vous avez utilisé toutes vos tentatives pour cet examen. Aucune autre tentative " \
+                              "n'est donc possible. Communiquez avec le personnel du Makerspace")
+      expect(body).not_to include("S'il s'agit de votre première tentative")
     end
 
     it "keeps the English score message" do

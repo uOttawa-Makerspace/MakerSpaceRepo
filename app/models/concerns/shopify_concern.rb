@@ -71,20 +71,16 @@ module ShopifyConcern
     update_column(:shopify_draft_order_id, new_id)
   end
 
-  # Whether the record, read again under its row lock, may still take a new draft (#keep_draft_order_id_unless_taken).
-  # A model whose drafts belong to one state overrides this.
-  def may_take_draft_order? = true
-
   # THE step that keeps a draft Shopify has just created (`new_id`, made outside any lock) or deletes it again.
   # Under the row lock, with the row read again, the id is stored (#store_shopify_draft_order_id) only when the row
-  # still has no draft and the record may still take one (#may_take_draft_order?). A draft that is not stored
-  # (another request stored its draft first, the record moved on, or storing failed) is deleted on Shopify once the
-  # lock is released, so a record is never left with a second payable draft; a stored draft is never deleted here.
+  # still has no draft and the record may still take one (#may_take_draft_order?, which a model that keeps its drafts
+  # this way defines: Membership only takes one while pending). A draft that is not stored (another request stored
+  # its draft first, the record moved on, or storing failed) is deleted on Shopify once the lock is released, so a
+  # record is never left with a second payable draft; a stored draft is never deleted here.
   # Afterwards the record holds the row's draft id: this one when kept, else the winner's (or none). True when kept;
-  # a failure to store re-raises after the delete. A block, when given, runs right after the store, under the same
-  # lock and in the same transaction (a record written beside the stored id).
-  def keep_draft_order_id_unless_taken(new_id, &after_store)
-    kept = store_draft_order_id_unless_taken(new_id, &after_store)
+  # a failure to store re-raises after the delete.
+  def keep_draft_order_id_unless_taken(new_id)
+    kept = store_draft_order_id_unless_taken(new_id)
     discard_unused_draft(new_id) unless kept
     kept
   end
@@ -94,7 +90,6 @@ module ShopifyConcern
       next false unless shopify_draft_order_id.blank? && may_take_draft_order?
 
       store_shopify_draft_order_id(new_id)
-      yield if block_given?
       true
     end
   rescue StandardError
@@ -108,11 +103,11 @@ module ShopifyConcern
   # was paid meanwhile (it became an order), needs nothing. A draft Shopify still has open, and any error asking
   # Shopify, is reported and never raised: the caller goes on with the draft the row stores.
   def discard_unused_draft(gid)
-    result = Payments::ShopifyAdapter::DraftRemoval.call(gid)
+    result = Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}")
     return unless result.outcome == :open
 
     raise DraftOrderNotDeleted,
-          "Shopify did not delete the unused draft order #{gid}: #{result.user_errors.map { |e| e['message'] }.join(', ')}"
+          "Shopify did not delete the unused draft order #{gid}: #{result.refusal}"
   rescue StandardError => e
     Rails.error.report(e, handled: true, severity: :error,
                           context: { "#{self.class.model_name.singular}_id": id, step: 'delete_unused_shopify_draft_order' })

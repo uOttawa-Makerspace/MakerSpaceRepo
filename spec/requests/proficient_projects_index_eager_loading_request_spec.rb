@@ -5,7 +5,7 @@ require "rails_helper"
 # The proficient projects page shows each project's own order items, photo, training and
 # requirements; with Bullet raising under CI=1 a page of several projects that loads these one
 # project at a time fails.
-RSpec.describe "Proficient projects page", type: :request do
+RSpec.describe "Proficient projects page", type: :request, mutant_expression: "ProficientProjectsController*" do
   include ContentSpecHelpers
 
   let(:user) { create(:user, :regular_user) }

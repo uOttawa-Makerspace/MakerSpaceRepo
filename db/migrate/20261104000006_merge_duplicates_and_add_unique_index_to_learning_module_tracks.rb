@@ -5,10 +5,9 @@ require Rails.root.join("lib/learning_module_track_merge")
 # the model-level uniqueness check could not prevent under concurrent requests,
 # are merged into the oldest row of each group. Nothing else references a track.
 #
-# The merge rule (status, dates, SCORM state) is LearningModuleTrackMerge, shared with
-# users:merge_duplicates; no completion is ever lost. Every removed row is copied in full
-# into learning_module_tracks_merged, with the kept row's values before and after, by the
-# same statement that removes it, so down can put the rows back exactly.
+# The merge rule (status, dates, SCORM state) is LearningModuleTrackMerge; no completion is
+# ever lost. Every removed row is copied in full into learning_module_tracks_merged, with
+# the kept row's values before and after, by the same statement that removes it, so down can put the rows back exactly.
 #
 # The unique index on (user_id, learning_module_id) is built right after the merge,
 # CONCURRENTLY, so writes to the table are not blocked. A request can still create a

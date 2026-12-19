@@ -1,17 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 
-const selects = [];
-vi.mock("tom-select", () => ({
-  default: class {
-    constructor(target, config) {
-      this.target = target;
-      this.config = config;
-      target.tomselect = this;
-      selects.push(this);
-    }
-  },
-}));
 vi.mock("../../../app/javascript/src/file_upload.js", () => ({}));
 
 // Each load imports the page script afresh, and removes the turbo:load
@@ -19,7 +8,6 @@ vi.mock("../../../app/javascript/src/file_upload.js", () => ({}));
 let pageLoad;
 async function load(html) {
   document.body.innerHTML = html;
-  selects.length = 0;
   vi.resetModules();
   vi.spyOn(console, "log").mockImplementation(() => {});
   if (pageLoad) document.removeEventListener("turbo:load", pageLoad);
@@ -36,25 +24,6 @@ const submit = (form) => {
   form.dispatchEvent(event);
   return event;
 };
-
-describe("categories", () => {
-  it("lets a proposal pick up to five categories", async () => {
-    await load('<select id="project_proposal_categories"></select>');
-    expect(selects[0].target).toBe($("project_proposal_categories"));
-    expect(selects[0].config.maxItems).toBe(5);
-  });
-
-  it("does not decorate the select twice", async () => {
-    await load('<select id="project_proposal_categories"></select>');
-    expect(selects).toHaveLength(1);
-  });
-
-  it("keeps the select's picker on a later load of the same page", async () => {
-    await load('<select id="project_proposal_categories"></select>');
-    document.dispatchEvent(new Event("turbo:load"));
-    expect(selects).toHaveLength(1);
-  });
-});
 
 describe("later page loads", () => {
   const page = `<ul class="main_ul"></ul><button id="link-list"></button>`;
@@ -127,6 +96,16 @@ describe("past experience links", () => {
       <input id="ignore_past_experiences" value="notes|https://a,https://b,">`);
     expect(links().map((i) => i.value)).toEqual(["https://a", "https://b"]);
     expect(links()[0].placeholder).toBe("Ajoutez un lien / Add a link");
+  });
+
+  it("splits saved links only at bars and commas, not at a backslash", async () => {
+    await load(`<ul class="main_ul"></ul>
+      <input id="ignore_past_experiences" value="notes|https://a\\b|https://c,https://d">`);
+    expect(links().map((i) => i.value)).toEqual([
+      "https://a\\b",
+      "https://c",
+      "https://d",
+    ]);
   });
 
   it("restores nothing when there are no saved links", async () => {
@@ -217,7 +196,9 @@ describe("attachments", () => {
       const clone = rows[1];
       expect(clone.querySelector("input").value).toBe("");
       expect(clone.children[1].className).toBe("btn btn-danger");
-      expect(clone.children[1].children[0].className).toBe("fa fa-trash");
+      expect(clone.children[1].children[0].className).toBe(
+        "fa-solid fa-trash-can",
+      );
 
       clone.children[1].children[0].click();
       expect(document.querySelectorAll(".input-group")).toHaveLength(1);
@@ -244,7 +225,7 @@ describe("attachments", () => {
     "%s rows a page restored from the cache comes back with can be removed",
     async (id) => {
       await load(
-        `<div class="wrap"><div class="input-group"><input type="file"><button type="button" id="${id}" class="btn btn-success"><i class="fa fa-plus"></i></button></div><div class="input-group"><input type="file"><button type="button" class="btn btn-danger"><i class="fa fa-trash"></i></button></div></div>`,
+        `<div class="wrap"><div class="input-group"><input type="file"><button type="button" id="${id}" class="btn btn-success"><i class="fa fa-plus"></i></button></div><div class="input-group"><input type="file"><button type="button" class="btn btn-danger"><i class="fa-solid fa-trash-can"></i></button></div></div>`,
       );
       document.querySelector(".btn-danger i").click();
       expect(document.querySelectorAll(".input-group")).toHaveLength(1);

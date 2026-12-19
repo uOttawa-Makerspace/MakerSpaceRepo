@@ -6,7 +6,12 @@ require "rails_helper"
 #
 # Gates: `signed_in` on every action; create/vote also run the private-repository
 # password gate; destroy is author-or-admin only.
-RSpec.describe "Comments (HTTP contract)", type: :request do
+RSpec.describe "Comments (HTTP contract)",
+  type: :request,
+  mutant_expression: [
+    "CommentsController*",
+    "RepositoriesController*",
+  ] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -24,7 +29,7 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
          params: { comment_id: comment.id, downvote: downvote }.compact
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "CommentsController#create" do
     it "sends a guest to login and persists nothing" do
       expect { post_comment("hi") }.not_to change(Comment, :count)
       expect(response).to redirect_to(login_path)
@@ -104,7 +109,7 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE destroy" do
+  describe "DELETE destroy", mutant_expression: "CommentsController#destroy" do
     let!(:comment) { create(:comment, repository: repo, user: author, username: author.username) }
 
     it "sends a guest to login and keeps the comment" do
@@ -154,7 +159,7 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST vote" do
+  describe "POST vote", mutant_expression: "CommentsController#vote" do
     let!(:comment) { create(:comment, repository: repo, user: author, username: author.username) }
 
     it "sends a guest to login and records nothing" do
@@ -199,6 +204,14 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
 
       expect(response).to redirect_to(anchor_path)
       expect(author.reload.reputation).to eq(reputation)
+    end
+
+    it "stores no vote and no count when the author's reputation cannot be written" do
+      content_login!(voter)
+      allow(User).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid)
+      expect { vote(comment) }.not_to change(Upvote, :count)
+      expect(response).to have_http_status(:internal_server_error)
+      expect(comment.reload.upvote).to eq(0)
     end
 
     it "downvote: -1 counter, -2 reputation" do
@@ -288,9 +301,9 @@ RSpec.describe "Comments (HTTP contract)", type: :request do
     end
   end
 
-  describe "comments on the repository page" do
+  describe "comments on the repository page", mutant_expression: "RepositoriesController#show" do
     # N+1 pinned
-    it "orders by score by default and by recency with comment_filter=newest; 5 per page", skip_bullet: true do
+    it "orders by score by default and by recency with comment_filter=newest; 5 per page" do
       create(:comment, repository: repo, user: author, content: "LOWCOMMENT", upvote: 0, created_at: 1.day.ago)
       create(:comment, repository: repo, user: author, content: "HIGHCOMMENT", upvote: 9, created_at: 2.days.ago)
       get repository_path(owner.username, repo.id)

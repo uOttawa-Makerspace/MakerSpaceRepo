@@ -9,17 +9,17 @@
     <%= form_tag staff_dashboard_change_space_path, method: :put do %>
         <div class="input-group mb-3">
             <%= label_tag :space_id, t('admin.calendar_page.space'), class: 'input-group-text' %>
-            <%= select_tag :space_id, options_for_select(@spaces.pluck(:name, :id), selected: @space_id), class: 'form-select', id: "space_id" %>
+            <%= select_tag :space_id, options_for_select(@spaces.options, selected: @space_id), class: 'form-select', id: "space_id" %>
             <button class="btn btn-outline-secondary" type="submit"><%= t("admin.calendar_page.go") %></button>
         </div>
     <% end %>
 </div>
 <div <%= tag.attributes(id: "admin_calendar", data: {
     controller: "admin-calendar",
-    admin_calendar_events_url_value: json_admin_events_path(id: @calendar_space_id),
-    admin_calendar_unavailabilities_url_value: unavailabilities_json_admin_calendar_index_path(id: @calendar_space_id),
-    admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @calendar_space_id)
-  }) if @calendar_space_id %>>
+    admin_calendar_events_url_value: json_admin_events_path(id: @space_id),
+    admin_calendar_unavailabilities_url_value: unavailabilities_json_admin_calendar_index_path(id: @space_id),
+    admin_calendar_imported_url_value: imported_calendars_json_admin_calendar_index_path(id: @space_id)
+  }) if @space_id %>>
 <section id="calendar_container" data-admin-calendar-target="container">
     <div class="row">
         <div id="checkbox_container" class="col-md-3">
@@ -27,7 +27,7 @@
                 <%= t("admin.calendar_page.add_event") %>
             </button>
             <div id="staff_load_error" class="alert alert-danger d-none" role="alert"><%= t("admin.calendar_staff_load_error") %></div>
-            <%= render "sidebar" if @calendar_space_id %>
+            <%= render "sidebar" if @space_id %>
             <div class="my-4">
                 <%= form_with url: "/admin/events/publish", method: :patch, local: false, html: { class: "useTurbo dropdown show mb-2" } do %>
                     <button id="publish_drafts_button" type="button" class="btn btn-info dropdown-toggle" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" data-admin-calendar-target="publishDrafts">

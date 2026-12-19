@@ -15,8 +15,14 @@
   <%= t(".responsible") %>
   <b><%= t(".session", training: @training_session.training.localized_name, date: l(@training_session.created_at, format: :exam_session_mail)) %></b> </br>
   <%= t(".result.#{@exam.status}", default: :"msr_mailer.exam_results_staff.result.other", name: @user.name.titleize, score: @exam.score, status: @exam.status) %> <br />
-  <% unless @exam.status == "passed" %>
-    <%= t(".retry") %> <br />
+  <% if @result == :failed_no_attempts_left %>
+    <%= t(".no_attempts_left", name: @user.name.titleize) %>
+  <% elsif @result == :failed_no_questions %>
+    <%= t(".no_retake") %>
+  <% else %>
+    <% unless @exam.status == "passed" %>
+      <%= t(".retry") %> <br />
+    <% end %>
+    <%= t(".no_action") %>
   <% end %>
-  <%= t(".no_action") %>
 </p>

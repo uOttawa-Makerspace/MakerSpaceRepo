@@ -7,7 +7,7 @@ class Admin::JobOptionsController < AdminAreaController
 
   def create
     @job_option = JobOption.new(job_option_params)
-    flash_write(@job_option, "job_options.not_created", I18n.t("admin_pages.job_settings.flash.option_created")) { @job_option.save }
+    write_flash(@job_option, "errors.admin.job_options.not_created", I18n.t("admin_pages.job_settings.flash.option_created")) { @job_option.save }
     redirect_to settings_job_orders_path
   end
 
@@ -15,12 +15,12 @@ class Admin::JobOptionsController < AdminAreaController
   end
 
   def update
-    flash_write(@job_option, "job_options.not_updated", I18n.t("admin_pages.job_settings.flash.option_updated")) { @job_option.update(job_option_params) }
+    write_flash(@job_option, "errors.admin.job_options.not_updated", I18n.t("admin_pages.job_settings.flash.option_updated")) { @job_option.update(job_option_params) }
     redirect_to settings_job_orders_path
   end
 
   def destroy
-    flash_write(@job_option, "job_options.not_deleted", I18n.t("admin_pages.job_settings.flash.option_deleted"), destroy: true) { @job_option.destroy }
+    write_flash(@job_option, "errors.admin.job_options.not_deleted", I18n.t("admin_pages.job_settings.flash.option_deleted"), destroy: true) { @job_option.destroy }
     redirect_to settings_job_orders_path
   end
 
@@ -29,7 +29,9 @@ class Admin::JobOptionsController < AdminAreaController
   def job_option_params
     params.require(:job_option).permit(
       :name,
+      :name_fr,
       :description,
+      :description_fr,
       :need_files,
       :fee,
       :is_job_wide,

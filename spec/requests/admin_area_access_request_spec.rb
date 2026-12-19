@@ -4,7 +4,7 @@ require "rails_helper"
 # to the login page and comes back to the page afterwards, a script or JSON
 # request from a guest gets a 401, a signed-in user who is not an admin goes
 # to the home page, and an admin gets in.
-RSpec.describe "Admin area access", type: :request do
+RSpec.describe "Admin area access", type: :request, mutant_expression: "AdminAreaController*" do
   pages = {
     "users" => -> { admin_users_path },
     "keys" => -> { admin_keys_path },
@@ -25,6 +25,15 @@ RSpec.describe "Admin area access", type: :request do
 
       it "sends a regular user to the home page" do
         sign_in_as(:regular)
+        get instance_exec(&path)
+
+        expect(response).to redirect_to("/")
+      end
+
+      it "sends a volunteer to the home page" do
+        volunteer = create(:user, :regular_user)
+        create(:program, :volunteer_program, user: volunteer)
+        post login_authentication_path, params: { username_email: volunteer.username, password: "asa32A353#" }
         get instance_exec(&path)
 
         expect(response).to redirect_to("/")

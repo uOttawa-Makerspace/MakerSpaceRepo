@@ -6,7 +6,8 @@ require "rails_helper"
 # the token) under the same job_orders row lock as the quote and the owner
 # change, so a re-quote, a customer approval and an owner change cannot
 # interleave. A quote reminder is only sent while the customer has a live quote.
-RSpec.describe "Job order status transitions under the row lock", type: :request do
+RSpec.describe "Job order status transitions under the row lock", type: :request,
+  mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
 
@@ -30,7 +31,12 @@ RSpec.describe "Job order status transitions under the row lock", type: :request
 
   # ------------------------------------------------------- transitions locked
 
-  describe "status transitions read the status under the row lock" do
+  describe "status transitions read the status under the row lock",
+    mutant_expression: [
+      "JobOrdersController#user_magic_approval_confirmation",
+      "JobOrdersController#user_approval",
+      "JobOrdersController#resend_quote_email",
+    ] do
     # runs `side_effect` once, right before this request's lock is granted
     def before_lock(&side_effect)
       done = false
@@ -72,6 +78,7 @@ RSpec.describe "Job order status transitions under the row lock", type: :request
       patch job_order_user_approval_path(order), params: { approved: "true" }
 
       expect(status_names(order).last).to eq("Waiting for Staff Approval")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -82,6 +89,7 @@ RSpec.describe "Job order status transitions under the row lock", type: :request
       patch job_order_resend_quote_email_path(order)
 
       expect(status_names(order).last).to eq("Waiting for Staff Approval")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
   end

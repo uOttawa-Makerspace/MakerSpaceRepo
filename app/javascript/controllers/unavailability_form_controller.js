@@ -17,6 +17,15 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const COLLECTION_PATH = "/staff/unavailabilities";
 
+// The instant of the Toronto wall time in a datetime-local field.
+function isoOfField(value) {
+  return new Date(wallToInstant(wallOfField(value))).toISOString();
+}
+
+function showIf(element, shown, display = "block") {
+  element.style.display = shown ? display : "none";
+}
+
 // Stimulus defines the target accessors at runtime; this tells the type checker.
 const TypedController = /** @type {new () => Controller<HTMLElement> & {
   exitMessageValue: string,
@@ -100,8 +109,7 @@ export default class extends TypedController {
 
     this.labelTarget.textContent = "Add Unavailability";
     this.saveButtonTarget.value = "Save";
-    this.modalButtonsTarget.appendChild(this.saveButtonTarget);
-    this.updateDropdownTarget.style.display = "none";
+    this.placeSaveButton(false);
 
     this.modal.show();
   }
@@ -125,14 +133,14 @@ export default class extends TypedController {
     this.pointFormAt(entry.id);
     this.fillTimes(entry);
     this.filledTimes = this.timesShown();
-    this.titleFieldTarget.value = entry.title || "";
-    this.descriptionFieldTarget.value = entry.description || "";
+    this.titleFieldTarget.value = entry.title;
+    this.descriptionFieldTarget.value = entry.description;
     if (repeats) this.restoreSeries(entry.series);
 
     this.labelTarget.textContent = "Edit Unavailability";
     this.saveButtonTarget.value = "Update";
     this.placeSaveButton(repeats);
-    this.showDeleteChoices(entry, repeats);
+    this.showDeleteChoices(entry);
   }
 
   get modal() {
@@ -151,10 +159,7 @@ export default class extends TypedController {
   fillTimes(entry) {
     if (entry.allDay) {
       this.allDayTarget.checked = true;
-      const startDate = startOfDay(wallFromCalendar(entry.startStr));
-      this.startTimeTarget.value = fieldValue(startDate);
-      this.endTimeTarget.value = fieldValue(startDate + DAY_MS);
-      this.endTimeTarget.disabled = true;
+      this.fillWholeDay(wallFromCalendar(entry.startStr));
     } else {
       const start = wallFromCalendar(entry.startStr);
       this.startTimeTarget.value = fieldValue(start);
@@ -165,37 +170,34 @@ export default class extends TypedController {
   // The repeat fields of a series as the feed sent it: its frequency, its
   // weekdays and the day it repeats until (the rule is built again on submit).
   restoreSeries({ frequency, weekdays, until }) {
-    const weekly = frequency === "WEEKLY";
-    this.optionsTarget.style.display = "block";
-    this.weeklyOptionsTarget.style.display = weekly ? "block" : "none";
     this.frequencyTarget.value = frequency;
+    showIf(this.optionsTarget, true);
+    showIf(this.weeklyOptionsTarget, this.weekly);
     this.dayCheckboxTargets.forEach((box) => {
-      box.checked = weekly && weekdays.includes(box.value);
+      box.checked = this.weekly && weekdays.includes(box.value);
     });
     this.untilTarget.value = until || "";
   }
 
   // A repeating entry saves through the "update this / all" menu.
   placeSaveButton(repeats) {
-    if (repeats) {
-      this.updateDropdownItemsTarget.appendChild(this.saveButtonTarget);
-    } else {
-      this.modalButtonsTarget.appendChild(this.saveButtonTarget);
-    }
-    this.updateDropdownTarget.style.display = repeats ? "block" : "none";
+    const place = repeats
+      ? this.updateDropdownItemsTarget
+      : this.modalButtonsTarget;
+    place.appendChild(this.saveButtonTarget);
+    showIf(this.updateDropdownTarget, repeats);
   }
 
-  showDeleteChoices(entry, repeats) {
+  showDeleteChoices(entry) {
+    const repeats = Boolean(entry.series);
     const id = encodeURIComponent(entry.id);
     const path = `${COLLECTION_PATH}/${id}/delete_with_scope`;
     this.deleteFormTargets.forEach((form) => {
       form.action = path;
       // Only a repeating entry can be deleted from here on or as a series
-      if (form.dataset.repeatingOnly) {
-        form.style.display = repeats ? "block" : "none";
-      }
+      if (form.dataset.repeatingOnly) showIf(form, repeats);
     });
-    this.deleteChoicesTarget.style.display = "flex";
+    showIf(this.deleteChoicesTarget, true, "flex");
 
     // The instant of the clicked occurrence, as the server sent it
     this.deleteStartDateTargets.forEach((input) => {
@@ -208,13 +210,16 @@ export default class extends TypedController {
   // ---------------------------------------
   // The form fields hold Toronto wall-clock times, like the calendar.
   validateTimeRange() {
-    const startDate = wallOfField(this.startTimeTarget.value);
-    const endDate = wallOfField(this.endTimeTarget.value);
-    const valid = endDate > startDate;
-
+    const valid =
+      wallOfField(this.startTimeTarget.value) <
+      wallOfField(this.endTimeTarget.value);
     this.timeErrorTarget.classList.toggle("d-none", valid);
-    this.saveButtonTarget.disabled = !valid;
-    this.saveButtonTarget.classList.toggle("disabled", !valid);
+    this.enableSave(valid);
+  }
+
+  enableSave(on) {
+    this.saveButtonTarget.disabled = !on;
+    this.saveButtonTarget.classList.toggle("disabled", !on);
   }
 
   startChanged() {
@@ -223,18 +228,16 @@ export default class extends TypedController {
   }
 
   snapToAllDay() {
-    const startDate = startOfDay(wallOfField(this.startTimeTarget.value));
+    this.fillWholeDay(wallOfField(this.startTimeTarget.value));
+    if (this.weekly) this.tickOnly(this.startWeekday);
+  }
 
+  // The whole Toronto day of a wall time, with the end locked.
+  fillWholeDay(wallMs) {
+    const startDate = startOfDay(wallMs);
     this.startTimeTarget.value = fieldValue(startDate);
     this.endTimeTarget.value = fieldValue(startDate + DAY_MS);
     this.endTimeTarget.disabled = true;
-
-    if (this.frequencyTarget.value === "WEEKLY") {
-      const dayIndex = new Date(startDate).getUTCDay();
-      this.dayCheckboxTargets.forEach((checkbox, index) => {
-        checkbox.checked = index === dayIndex;
-      });
-    }
   }
 
   allDayChanged() {
@@ -249,23 +252,27 @@ export default class extends TypedController {
   }
 
   frequencyChanged() {
-    const freq = this.frequencyTarget.value;
-    this.optionsTarget.style.display = freq ? "block" : "none";
-    this.weeklyOptionsTarget.style.display =
-      freq === "WEEKLY" ? "block" : "none";
+    showIf(this.optionsTarget, this.frequencyTarget.value !== "");
+    showIf(this.weeklyOptionsTarget, this.weekly);
     this.dayFreqErrorTarget.classList.add("d-none");
+    // A weekly repeat starts on the weekday of the start
+    this.tickOnly(this.weekly ? this.startWeekday : null);
+  }
 
-    this.dayCheckboxTargets.forEach((checkbox) => {
-      checkbox.checked = false;
+  get weekly() {
+    return this.frequencyTarget.value === "WEEKLY";
+  }
+
+  // The weekday of the start's Toronto wall time (0 is Sunday, like the boxes).
+  get startWeekday() {
+    return new Date(wallOfField(this.startTimeTarget.value)).getUTCDay();
+  }
+
+  // Ticks the box of that weekday only, or none.
+  tickOnly(weekday) {
+    this.dayCheckboxTargets.forEach((box, index) => {
+      box.checked = index === weekday;
     });
-    // Tick the weekday of the start if frequency is WEEKLY
-    if (freq === "WEEKLY") {
-      const dayIndex = new Date(
-        wallOfField(this.startTimeTarget.value),
-      ).getUTCDay();
-      const box = this.dayCheckboxTargets[dayIndex];
-      if (box) box.checked = true;
-    }
   }
 
   warnWithoutWeekday() {
@@ -293,14 +300,13 @@ export default class extends TypedController {
     this.allDayTarget.checked = false;
     this.endTimeTarget.disabled = false;
     this.timeErrorTarget.classList.add("d-none");
-    this.saveButtonTarget.disabled = false;
-    this.saveButtonTarget.classList.remove("disabled");
+    this.enableSave(true);
     // close the recurrence options
-    this.optionsTarget.style.display = "none";
-    this.weeklyOptionsTarget.style.display = "none";
+    showIf(this.optionsTarget, false);
+    showIf(this.weeklyOptionsTarget, false);
     new Collapse(this.collapseTarget, { toggle: false }).hide();
     // hide delete forms
-    this.deleteChoicesTarget.style.display = "none";
+    showIf(this.deleteChoicesTarget, false);
     this.returnFocusTo?.focus();
     this.returnFocusTo = null;
   }
@@ -325,12 +331,8 @@ export default class extends TypedController {
     // the field ("1") is sent only while the times are as they were filled
     this.keepTimesTarget.disabled = this.timesShown() !== this.filledTimes;
 
-    this.utcStartTarget.value = new Date(
-      wallToInstant(wallOfField(this.startTimeTarget.value)),
-    ).toISOString();
-    this.utcEndTarget.value = new Date(
-      wallToInstant(wallOfField(this.endTimeTarget.value)),
-    ).toISOString();
+    this.utcStartTarget.value = isoOfField(this.startTimeTarget.value);
+    this.utcEndTarget.value = isoOfField(this.endTimeTarget.value);
   }
 
   // The time fields as they stand.
@@ -345,20 +347,14 @@ export default class extends TypedController {
   // The rule as it is stored: the start in Toronto time, the end a UTC stamp.
   buildRule() {
     const frequency = this.frequencyTarget.value;
-    if (frequency === "") {
-      this.ruleFieldTarget.value = "";
-      return;
-    }
-
-    this.ruleFieldTarget.value = storedRule(
-      {
-        freq: RRule[frequency] || RRule.DAILY,
-        byweekday: this.dayCheckboxTargets
-          .filter((cb) => cb.checked)
-          .map((cb) => RRule[cb.value]),
-      },
-      wallOfField(this.startTimeTarget.value),
-      this.untilTarget.value,
-    );
+    const byweekday = this.dayCheckboxTargets
+      .filter((cb) => cb.checked)
+      .map((cb) => RRule[cb.value]);
+    const start = wallOfField(this.startTimeTarget.value);
+    const options = { freq: RRule[frequency], byweekday };
+    this.ruleFieldTarget.value =
+      frequency === ""
+        ? ""
+        : storedRule(options, start, this.untilTarget.value);
   }
 }

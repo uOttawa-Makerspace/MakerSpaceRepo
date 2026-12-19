@@ -56,6 +56,7 @@
                     <div class="invalid-feedback"><%= t('volunteer_area.tasks.form.title_missing') %></div>
                   </div>
                 </div>
+                <%= render 'french_field', f:, attribute: :title, field: :text_field, label: t('volunteer_area.tasks.form.title') %>
 
                 <!-- Category -->
                 <div class="col-12 col-sm-6">
@@ -91,6 +92,7 @@
                   <%= f.text_area :description, rows: 5, placeholder: t('volunteer_area.tasks.form.description_placeholder_new'), class: 'form-control', required: true %>
                   <div class="invalid-feedback"><%= t('volunteer_area.tasks.form.description_missing') %></div>
                 </div>
+                <%= render 'french_field', f:, attribute: :description, field: :text_area, options: { rows: 5 }, label: t('volunteer_area.tasks.form.description') %>
               </div>
             </div>
           </div>
@@ -112,7 +114,7 @@
                     <span><%= t('volunteer_area.tasks.form.required_certifications') %></span>
                   <% end %>
                   <p class="text-body-secondary small mb-2"><%= t('volunteer_area.tasks.form.certifications_hint_new_html') %></p>
-                  <%= select_tag :certifications_id, options_from_collection_for_select(@certifications, 'id', 'localized_name'), multiple: true, id: 'task_certifications', class: 'form-select', size: 4, aria: { labelledby: 'task_certifications_label' } %>
+                  <%= select_tag :certifications_id, options_from_collection_for_select(@certifications, 'id', 'localized_name'), multiple: true, id: 'task_certifications', class: 'form-select', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: nil, sortField: [{ field: 'text' }] } }, size: 4, aria: { labelledby: 'task_certifications_label' } %>
                 </div>
 
                 <!-- Photos -->
@@ -225,7 +227,7 @@
                     <i class="fa-solid fa-user-tie text-body-secondary"></i>
                     <span><%= t('volunteer_area.tasks.form.staff_lead') %></span>
                   <% end %>
-                  <%= select_tag :staff_id, options_from_collection_for_select(User.all.staff, 'id', 'name'), prompt: t('volunteer_area.tasks.form.staff_lead_prompt'), class: 'form-select', aria: { labelledby: 'staff_id_label' } %>
+                  <%= select_tag :staff_id, options_from_collection_for_select(User.all.staff, 'id', 'name'), prompt: t('volunteer_area.tasks.form.staff_lead_prompt'), class: 'form-select', data: { controller: 'tom-select', tom_select_options_value: { maxItems: 1, sortField: [{ field: 'text' }] } }, aria: { labelledby: 'staff_id_label' } %>
                   <div class="form-text text-body-secondary small"><%= t('volunteer_area.tasks.form.staff_lead_hint') %></div>
                 </div>
 
@@ -235,7 +237,7 @@
                     <i class="fa-solid fa-hand-holding-heart text-body-secondary"></i>
                     <span><%= t('volunteer_area.tasks.form.assign_volunteer') %></span>
                   <% end %>
-                  <%= select_tag :volunteer_id, options_from_collection_for_select(User.all.volunteers, 'id', 'name'), prompt: t('volunteer_area.tasks.form.assign_volunteer_prompt'), class: 'form-select', aria: { labelledby: 'volunteer_id_label' } %>
+                  <%= select_tag :volunteer_id, options_from_collection_for_select(User.all.volunteers, 'id', 'name'), prompt: t('volunteer_area.tasks.form.assign_volunteer_prompt'), class: 'form-select', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: nil, sortField: [{ field: 'text' }] } }, aria: { labelledby: 'volunteer_id_label' } %>
                   <div class="form-text text-body-secondary small"><%= t('volunteer_area.tasks.form.assign_volunteer_hint') %></div>
                 </div>
               </div>

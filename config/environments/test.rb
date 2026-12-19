@@ -31,13 +31,6 @@ Rails.application.configure do
   # CI step) instead of re-hashing app/javascript on every layout render.
   # VITE_RUBY_AUTO_BUILD=true restores the per-request staleness check.
   ENV["VITE_RUBY_AUTO_BUILD"] ||= "false"
-  # JS_COVERAGE=1 builds the instrumented bundle into its own output and build
-  # cache directories, so switching the variable on or off never reuses a build
-  # made the other way.
-  if ENV["JS_COVERAGE"] == "1"
-    ENV["VITE_RUBY_PUBLIC_OUTPUT_DIR"] ||= "vite-test-coverage"
-    ENV["VITE_RUBY_BUILD_CACHE_DIR"] ||= "tmp/cache/vite-coverage"
-  end
 
   # Show full error reports and disable caching.
   config.consider_all_requests_local = true
@@ -85,6 +78,10 @@ Rails.application.configure do
   # No database connection in test environment.
   #Environment attempts to connect to a database and fails otherwise
   config.solid_queue.connects_to = nil
+
+  # The queue dashboard (/solid_queue) reads Solid Queue's own tables whatever adapter runs the jobs. Specs that open
+  # it build those tables in the example's transaction (db/queue_schema.rb).
+  config.mission_control.jobs.adapters = [:solid_queue]
 
   # This makes creating users and signing in (Auth) nearly instant.
   ActiveModel::SecurePassword.min_cost = true

@@ -35,7 +35,7 @@ RSpec.describe GoogleCalendar::WebhookRegistrar, "overlapping runs", type: :serv
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       { status: 200, headers: { "Content-Type" => "application/json" },
         body: { id: "chan-#{n}", resourceId: "res-#{n}", expiration: (((Time.current + 7.days).to_f) * 1000).to_i.to_s }.to_json }

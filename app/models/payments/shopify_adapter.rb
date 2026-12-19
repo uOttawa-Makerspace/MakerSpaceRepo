@@ -17,6 +17,7 @@ module Payments
   #
   # The products that still keep their own draft id (lockers, memberships, job orders) call the Shopify-level parts
   # directly: DraftOrders (fetch, create, delete, list), DraftStatus (paid or payable), DraftRemoval (the delete-and-classify rule) and Metafields.
+  # PaidOrders lists past paid orders, read only (ShopOrderAudit).
   #
   # checkout_status answers :unknown when Shopify answers with an error (a 2xx other than 200, or GraphQL errors) or
   # with a draft in a status it does not know. cancel_checkout raises when the check after a refused delete gets no
@@ -26,8 +27,8 @@ module Payments
   # `lines` are Shopify DraftOrderLineItemInput hashes, passed through unchanged.
   class ShopifyAdapter
     PROVIDER = "shopify"
-    # The marker tag that names the record (each model's draft_marker_name); memberships carry no marker.
-    MARKERS = { "locker" => "locker_rental", "job_order" => "job_order" }.freeze
+    # The marker tag that names the record (each model's draft_marker_name).
+    MARKERS = { "locker" => "locker_rental", "job_order" => "job_order", "membership" => "membership" }.freeze
     CANCEL_OUTCOMES = { deleted: :cancelled, gone: :gone, completed: :already_paid, open: :failed }.freeze
 
     OPEN_CHECKOUT_QUERY = <<~GRAPHQL
@@ -50,13 +51,15 @@ module Payments
     end
 
     # THE Admin GraphQL client builder. Without a session it starts the configured one; a caller that needs another
-    # store or token passes its own session.
+    # store or token passes its own session. Outside production it refuses the production store
+    # (ShopifyContext.refuse_production_shop!), so no request reaches it.
     def self.admin_client(session: nil)
       unless session
         ShopifyContext.start_session!
         session = ShopifyAPI::Context.active_session
       end
-      ShopifyAPI::Clients::Graphql::Admin.new(session: session)
+      ShopifyContext.refuse_production_shop!(session.shop)
+      ShopifyAPI::Clients::Graphql::Admin.new(session: session).extend(ClientErrors)
     end
 
     # A draft's or order's tags as a list of stripped strings, whether Shopify gave an array or a comma-separated
@@ -81,7 +84,8 @@ module Payments
     end
 
     def create_checkout(lines:, reference:)
-      id, pay_url = DraftOrders.create(draft_input(lines, reference))
+      record = "#{reference.kind} #{reference.record_id}"
+      id, pay_url = DraftOrders.create(variables: draft_input(lines, reference), record: record)
       Checkout.new(id: id, pay_url: pay_url)
     end
 
@@ -136,7 +140,7 @@ module Payments
       }
     end
 
-    # The operating tag, the record marker (lockers and job orders) and the checkout tag (when the reference has one).
+    # The operating tag, the record marker and the checkout tag (when the reference has one).
     def draft_tags(reference)
       marker = MARKERS[reference.kind]
       [

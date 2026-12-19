@@ -3,7 +3,7 @@
    ================================================================ */
 .file-upload-drop-zone {
   position: relative;
-  border: 2px dashed #dee2e6;
+  border: 2px dashed var(--mr-color-border-pale);
   border-radius: 0.5rem;
   padding: 1rem;
   transition:
@@ -12,7 +12,7 @@
 }
 
 .file-upload-drop-zone.file-upload-drop-active {
-  border-color: #0d6efd;
+  border-color: var(--mr-color-action-text);
   background-color: rgba(13, 110, 253, 0.04);
 }
 
@@ -39,9 +39,9 @@
   flex-direction: column;
   align-items: center;
   width: 120px;
-  border: 1px solid #dee2e6;
+  border: 1px solid var(--mr-color-border-pale);
   border-radius: 0.375rem;
-  background: #fff;
+  background: var(--mr-color-paper);
   text-align: center;
   transition:
     opacity 0.15s,
@@ -71,7 +71,7 @@
 .file-upload-item-preview .file-upload-preview-failed {
   width: 60px;
   height: 60px;
-  background: #f8f9fa;
+  background: var(--mr-color-surface-pale);
   border-radius: 0.25rem;
   display: flex;
   align-items: center;
@@ -79,9 +79,10 @@
 }
 .file-upload-item-preview .file-upload-preview-failed::after {
   content: "\f15b";
-  font-family: FontAwesome;
+  // FontAwesome draws the icon; serif is the browsers' default fallback.
+  font-family: FontAwesome, serif;
   font-size: 1.5rem;
-  color: #adb5bd;
+  color: var(--mr-color-text-muted);
 }
 
 /* ================================================================
@@ -91,12 +92,12 @@
   cursor: grab;
   user-select: none;
   height: 3rem;
-  color: #6c757d;
+  color: var(--mr-color-text-hint);
   line-height: 1;
   transition: color 0.15s;
 }
 .file-upload-drag-handle:hover {
-  color: #212529;
+  color: var(--mr-color-text-on-light);
 }
 .file-upload-drag-handle:active {
   cursor: grabbing;
@@ -105,7 +106,7 @@
 /* Ghost: the semi-transparent placeholder left behind */
 .file-upload-dragging {
   opacity: 0.35;
-  box-shadow: 0 0 0 2px #0d6efd;
+  box-shadow: 0 0 0 2px var(--mr-color-action-text);
 }
 
 /* Chosen: the item you've picked up (before it starts moving) */
@@ -127,9 +128,9 @@
   font-size: 0.7rem;
   padding: 0.15rem 0.5rem;
   margin-top: 0.25rem;
-  color: #dc3545;
+  color: var(--mr-color-danger);
   background: transparent;
-  border: 1px solid #dc3545;
+  border: 1px solid var(--mr-color-danger);
   border-radius: 0.25rem;
   cursor: pointer;
   transition:
@@ -137,8 +138,8 @@
     color 0.15s;
 }
 .file-upload-item-delete:hover {
-  background: #dc3545;
-  color: #fff;
+  background: var(--mr-color-danger);
+  color: var(--mr-color-text-on-action);
 }
 
 /* ================================================================
@@ -146,8 +147,12 @@
    ================================================================ */
 #repositoryCarousel,
 #proposalCarousel {
+  // The slides sit on an always-dark panel, so the white arrows stay white: Bootstrap's
+  // dark theme inverts them (it assumes light slides), which made them black on black.
+  --bs-carousel-control-icon-filter: none;
+
   .carousel-inner {
-    background: #1a1a1a;
+    background: var(--mr-color-surface-inverse);
     aspect-ratio: 16 / 9;
     overflow: hidden;
   }
@@ -210,7 +215,7 @@
 }
 .carousel-thumbnail.active {
   opacity: 1;
-  border-color: #0d6efd;
+  border-color: var(--mr-color-action-text);
 }
 .carousel-thumbnail img {
   width: 100%;

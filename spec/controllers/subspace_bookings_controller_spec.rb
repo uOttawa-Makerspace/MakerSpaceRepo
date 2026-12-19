@@ -46,9 +46,7 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
         @user = create(:user, :regular_user)
         booking = create(:sub_space_booking, sub_space: @subspace, user: @user)
         put :decline, params: { sub_space_booking_id: booking.id }
-        expect(flash[:alert]).to eq(
-          "You must be an admin or staff to view this page."
-        )
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
 
       it "should return 302 and decline the booking" do
@@ -71,14 +69,12 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
         @user = create(:user, :regular_user)
         booking = create(:sub_space_booking, sub_space: @subspace, user: @user)
         put :approve, params: { sub_space_booking_id: booking.id }
-        expect(flash[:alert]).to eq(
-          "You must be an admin or staff to view this page."
-        )
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
       it "should return 302 and approve the booking" do
         @user = create(:user, :admin)
         session[:user_id] = @user.id
-        booking = create(:sub_space_booking, sub_space: @subspace, user: @user)
+        booking = create(:sub_space_booking, sub_space: @subspace, user: create(:user, :regular_user))
         put :approve, params: { sub_space_booking_id: booking.id }
         expect(flash[:notice]).to eq(
           "Booking for #{booking.sub_space.name} approved successfully."
@@ -90,7 +86,7 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
       it "should send confirmation email when approving a booking" do
         @user = create(:user, :admin)
         session[:user_id] = @user.id
-        booking = create(:sub_space_booking, sub_space: @subspace, user: @user)
+        booking = create(:sub_space_booking, sub_space: @subspace, user: create(:user, :regular_user))
         
         ActionMailer::Base.deliveries.clear
         perform_enqueued_jobs do
@@ -126,10 +122,7 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
       it "doesn't create a request when the reason is missing" do
         put :request_access, params: { identity: "Other" }
 
-        expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq(
-          "Please provide a reason for booking access."
-        )
+        expect(response).to have_http_status(:unprocessable_content)
         expect(UserBookingApproval.where(user: @user)).to be_empty
       end
 
@@ -279,12 +272,16 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
         %w[approve decline].each do |bulk_status|
           put :bulk_approve_decline,
               params: { bulk_status: bulk_status, sub_space_booking_ids: booking_ids }
-          expect(response).to redirect_to(root_path)
+          # the create above was sent as JSON and the format carries over in this controller spec, so the staff
+          # gate answers these as JSON requests
+          expect(response).to have_http_status(:forbidden)
         end
         expect(
           SubSpaceBooking.where(id: booking_ids).order(:id).map { |b| b.booking_status_id }
         ).to eq(statuses_before)
         @user.update_column(:role, "staff")
+        # someone else must approve: the bookings belong to another user from here on
+        SubSpaceBooking.where(id: booking_ids).update_all(user_id: create(:user, :regular_user).id)
         SubSpaceBooking.where(id: booking_ids).each do |b|
           b.change_status!(BookingStatus.pending)
         end
@@ -295,26 +292,22 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
               bulk_status: "approve",
               sub_space_booking_ids: first_two_ids
             }
-        first_two_ids.each do |b_id|
-          expect(
-            SubSpaceBooking
-              .find(b_id)
-              .booking_status_id
-          ).to eq(BookingStatus.approved.id)
+        expect(
+          SubSpaceBooking.where(id: first_two_ids).pluck(:booking_status_id)
+        ).to eq([BookingStatus.approved.id] * first_two_ids.size)
 
-          #decline the last one
-          last_id = booking_ids.last
-          put :bulk_approve_decline,
-              params: {
-                bulk_status: "decline",
-                sub_space_booking_ids: [last_id]
-              }
-          expect(
-            SubSpaceBooking
-              .find(last_id)
-              .booking_status_id
-          ).to eq(BookingStatus.declined.id)
-        end
+        #decline the last one
+        last_id = booking_ids.last
+        put :bulk_approve_decline,
+            params: {
+              bulk_status: "decline",
+              sub_space_booking_ids: [last_id]
+            }
+        expect(
+          SubSpaceBooking
+            .find(last_id)
+            .booking_status_id
+        ).to eq(BookingStatus.declined.id)
       end
     end
 
@@ -322,8 +315,9 @@ RSpec.describe SubSpaceBookingController, :booking_clock, type: :controller do
       it "should send confirmation emails for each bulk approved booking" do
         @user = create(:user, :admin)
         session[:user_id] = @user.id
-        booking1 = create(:sub_space_booking, sub_space: @subspace, user: @user)
-        booking2 = create(:sub_space_booking, sub_space: @subspace, user: @user)
+        booker = create(:user, :regular_user)
+        booking1 = create(:sub_space_booking, sub_space: @subspace, user: booker)
+        booking2 = create(:sub_space_booking, sub_space: @subspace, user: booker)
         
         ActionMailer::Base.deliveries.clear
         perform_enqueued_jobs do

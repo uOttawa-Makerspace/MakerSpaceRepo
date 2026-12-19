@@ -134,6 +134,18 @@ describe("imported event details dialog", () => {
     ).toBe(true);
   });
 
+  it("shows an all-day event without an end as its one day", async () => {
+    const controller = await boot();
+    controller.show({
+      title: "Holiday",
+      startStr: "2027-03-17",
+      endStr: "",
+      allDay: true,
+      extendedProps: {},
+    });
+    expect(text("time")).toBe("Mar 17, 2027 · All day");
+  });
+
   it("shows a timed event ending on another day with both dates", async () => {
     const controller = await boot();
     controller.show({

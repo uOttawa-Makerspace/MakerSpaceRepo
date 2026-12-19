@@ -5,7 +5,8 @@ require "rails_helper"
 # The skills overview shows, for every training, the lowest level the signed-in user still has modules to do, how many
 # of its modules they finished and which modules are next. Those are worked out from one load of the trainings'
 # modules and of the user's completed modules, so the number of queries does not grow with the number of trainings.
-RSpec.describe "Learning module track index queries", type: :request do
+RSpec.describe "Learning module track index queries", type: :request,
+  mutant_expression: "LearningModuleTrackController*" do
   let!(:user) { sign_in_as(:regular) }
   let(:skill) { create(:skill, name: "Fabrication") }
 
@@ -16,7 +17,8 @@ RSpec.describe "Learning module track index queries", type: :request do
   end
 
   def complete(*titles)
-    titles.each { |title| create(:learning_module_track, :completed, user: user, learning_module: LearningModule.find_by!(title: title)) }
+    modules = LearningModule.where(title: titles).index_by(&:title)
+    titles.each { |title| create(:learning_module_track, :completed, user: user, learning_module: modules.fetch(title)) }
   end
 
   def accordion(training)

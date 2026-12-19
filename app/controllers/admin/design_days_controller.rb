@@ -25,28 +25,28 @@ class Admin::DesignDaysController < AdminAreaController
   end
 
   def update
-    if @design_day.update(design_day_params)
-      titles = params[:design_day][:floorplan_title] || []
-      days = params[:design_day][:floorplan_day] || []
-      @design_day.floorplans.each_with_index do |floorplan, index|
-        # Hopefully this doesn't get obliterated by some routine cleanup or post-processing?
-        floorplan.blob.update(
-          metadata:
-            floorplan.blob.metadata.merge(
-              floorplan_title: titles[index],
-              floorplan_day: days[index].presence || "1"
-            )
-        )
-      end
+    if save_design_day
+      @design_day.prepare_floorplan_previews_later
       flash[:notice] = I18n.t("admin_pages.design_days.flash.updated")
       redirect_to admin_design_day_path(day: selected_day)
     else
-      flash[:alert] = I18n.t("admin_pages.design_days.flash.not_updated")
+      flash.now[:alert] = I18n.t("admin_pages.design_days.flash.not_updated")
       render :show, status: :unprocessable_content
     end
   end
 
   private
+
+  # The preview jobs are queued by the caller, once this has committed.
+  def save_design_day
+    form = design_day_form
+    titles = form[:floorplan_title] || []
+    days = form[:floorplan_day] || []
+    @design_day.update_with_floorplan_details(design_day_params, titles, days)
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
+    report_unexpected(e)
+    false
+  end
 
   def selected_day
     (params[:selected_day] || params[:day]).presence_in(%w[1 2]) || "1"
@@ -72,8 +72,12 @@ class Admin::DesignDaysController < AdminAreaController
     # end
   end
 
+  def design_day_form
+    params.require(:design_day)
+  end
+
   def design_day_params
-    params.require(:design_day).permit(
+    design_day_form.permit(
       :day,
       :is_live,
       :sheet_key,

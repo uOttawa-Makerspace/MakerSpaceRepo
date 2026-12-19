@@ -47,18 +47,24 @@ RSpec.describe MergeDuplicatesAndAddUniqueIndexToLearningModuleTracks do
     expect(status_of(tracks.first)).to eq("Completed")
   end
 
-  it "keeps In progress over any other status when nothing is completed" do
-    track(status: "In progress", created: 1, updated: 1)
-    track(status: "Other", created: 2, updated: 9)
-    migrate
-    expect(status_of(tracks.sole)).to eq("In progress")
-  end
+  # This merge ran before learning_module_tracks.status was held to its two values, when rows could hold any
+  # other text, so these examples drop that check (the rollback puts it back).
+  context "with statuses from before the status check" do
+    before { connection.remove_check_constraint(:learning_module_tracks, name: "learning_module_tracks_status_check") }
 
-  it "takes the status of the most recently updated row when none is Completed or In progress" do
-    track(status: "Old", created: 1, updated: 8)
-    track(status: "New", created: 2, updated: 9)
-    migrate
-    expect(status_of(tracks.sole)).to eq("New")
+    it "keeps In progress over any other status when nothing is completed" do
+      track(status: "In progress", created: 1, updated: 1)
+      track(status: "Other", created: 2, updated: 9)
+      migrate
+      expect(status_of(tracks.sole)).to eq("In progress")
+    end
+
+    it "takes the status of the most recently updated row when none is Completed or In progress" do
+      track(status: "Old", created: 1, updated: 8)
+      track(status: "New", created: 2, updated: 9)
+      migrate
+      expect(status_of(tracks.sole)).to eq("New")
+    end
   end
 
   it "takes the earliest created_at and the latest updated_at" do
@@ -166,7 +172,7 @@ RSpec.describe MergeDuplicatesAndAddUniqueIndexToLearningModuleTracks do
 
     let!(:kept) { track(status: "In progress", created: 1, updated: 2, scorm: { "cmi.location" => "a" }) }
     let!(:second) { track(status: "Completed", created: 2, updated: 5) }
-    let!(:third) { track(status: "Other", created: 3, updated: 9, scorm: { "cmi.location" => "b" }) }
+    let!(:third) { track(status: "In progress", created: 3, updated: 9, scorm: { "cmi.location" => "b" }) }
 
     it "holds every removed row in full, with the kept row's id and its values before and after" do
       before_rows = snapshot
@@ -199,7 +205,7 @@ RSpec.describe MergeDuplicatesAndAddUniqueIndexToLearningModuleTracks do
 
     it "raises, changes nothing and keeps the archive when a kept row was edited since the merge" do
       migrate
-      LearningModuleTrack.where(id: kept.id).update_all(status: "Edited")
+      LearningModuleTrack.where(id: kept.id).update_all(status: "In progress")
       before_rows = snapshot
 
       expect { restore }.to raise_error(/kept rows #{kept.id} were changed after the merge/)
@@ -235,7 +241,7 @@ RSpec.describe MergeDuplicatesAndAddUniqueIndexToLearningModuleTracks do
 
     it "raises and changes nothing when a removed row cannot be put back" do
       migrate
-      LearningModuleTrack.insert_all!([{ id: second.id, user_id: nil, learning_module_id: nil, status: "x", created_at: t0, updated_at: t0 }])
+      LearningModuleTrack.insert_all!([{ id: second.id, user_id: nil, learning_module_id: nil, status: "In progress", created_at: t0, updated_at: t0 }])
       before_rows = snapshot
 
       expect { restore }.to raise_error(/only 1 of 2 merged rows could be put back/)

@@ -13,14 +13,7 @@
           You have no orders. Please check our <%= link_to 'projects', proficient_projects_path, class: 'text-info' %> and add some items to your cart.
         </p>
       <% else %>
-        <div class="apple_pagination text-center mb-3">
-          <% if @pagy.count > 0 %>
-            <small class="text-muted d-block mb-2">
-              Displaying orders <b><%= @pagy.from %></b> - <b><%= @pagy.to %></b> of <b><%= @pagy.count %></b> in total
-            </small>
-          <% end %>
-          <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-        </div>
+        <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.orders')) %>
         <div class="table-responsive">
           <table class="table table-striped">
           <thead class="table-primary">
@@ -37,12 +30,12 @@
                 <tr>
                   <td>
                     <% order.order_items.each do |order_item| %>
-                      <p><b><%= link_to order_item.proficient_project.title, proficient_project_path(order_item.proficient_project.id) %></b> / <%= order_item.quantity %></p>
+                      <p><b><%= link_to order_item.proficient_project.localized_title, proficient_project_path(order_item.proficient_project.id) %></b> / <%= order_item.quantity %></p>
                     <% end %>
                   </td>
                   <td><p><%= order.created_at.strftime('%Y/%m/%d') %></p></td>
                   <td><p><%= order.subtotal %></p></td>
-                  <td><p><%= order.order_status.name %></p></td>
+                  <td><p><%= order.status_name %></p></td>
                   <td><p><%= order.total %></p></td>
                 </tr>
               <% end %>
@@ -64,14 +57,7 @@
             No orders were made.
           </p>
         <% else %>
-          <div class="apple_pagination text-center mb-3">
-            <% if @pagy_all && @pagy_all.count > 0 %>
-              <small class="text-muted d-block mb-2">
-                Displaying orders <b><%= @pagy_all.from %></b> - <b><%= @pagy_all.to %></b> of <b><%= @pagy_all.count %></b> in total
-              </small>
-            <% end %>
-            <%== @pagy_all.series_nav(:bootstrap) if @pagy_all && @pagy_all.pages > 1 %>
-          </div>
+          <%= render PaginationComponent.new(pagy: @pagy_all, noun: t('pagination.nouns.orders')) %>
 
           <div class="table-responsive">
             <table class="table table-striped">
@@ -97,10 +83,12 @@
                   </td>
                   <td><p><%= order.created_at.strftime('%Y/%m/%d') %></p></td>
                   <td><p><%= order.in_progress? ? "Open" : order.subtotal %></p></td>
-                  <td><p><%= order.order_status.name %></p></td>
+                  <td><p><%= order.status_name %></p></td>
                   <td><p><%= order.total %></p></td>
                   <td>
-                    <%= button_to 'Delete', order, method: :delete, **confirmation_options(t('confirmations.orders.delete')), class: 'btn btn-danger' %>
+                    <% if order.cancellable? %>
+                      <%= button_to t('orders.cancellation.button'), order_cancellation_path(order), method: :post, **confirmation_options(t('confirmations.orders.cancel')), class: 'btn btn-danger' %>
+                    <% end %>
                   </td>
                 </tr>
               <% end %>

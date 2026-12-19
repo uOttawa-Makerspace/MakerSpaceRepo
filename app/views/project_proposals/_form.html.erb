@@ -118,7 +118,25 @@
         </div>
     </div>
 
-    <div class="mb-3">
+    <% if @project_proposal.persisted? && @project_proposal.project_files.attached? %>
+        <div class="mb-3" data-controller="removal-list">
+            <ul class="list-group" aria-label="<%= t('project_proposal.edit.stored_files') %>">
+                <% @project_proposal.project_files_attachments.includes(:blob).order(:id).each do |file| %>
+                    <li class="list-group-item d-flex justify-content-between align-items-center gap-2" data-removal-list-target="item">
+                        <span class="text-break"><i class="fa-regular fa-file me-1" aria-hidden="true"></i><%= file.filename %></span>
+                        <%= button_tag t('project_proposal.admin.delete'),
+                                       type: 'button',
+                                       class: 'btn btn-sm btn-outline-danger flex-shrink-0',
+                                       aria: { label: t('project_proposal.edit.delete_named', name: file.filename) },
+                                       data: { action: 'removal-list#remove', removal_list_id_param: file.id } %>
+                    </li>
+                <% end %>
+            </ul>
+            <%= hidden_field_tag 'deletefiles', nil, id: 'deletefiles', data: { removal_list_target: 'ids' } %>
+        </div>
+    <% end %>
+
+    <div class="mb-3" data-controller="removal-list">
         <%= f.label :photos, t('project_proposal.new.gallery'), class: 'form-label' %>
         <div class="file-upload-drop-zone">
             <div class="input-group mb-3">
@@ -144,20 +162,21 @@
                  data-file-upload-sortable
                  class="file-upload-preview-pane">
                 <%= hidden_field_tag "project_proposal[photos][]", "" %>
-                <% @project_proposal.photos.each do |photo| %>
-                    <div class="file-upload-item-preview">
+                <% @project_proposal.photos_in_upload_order.each do |photo| %>
+                    <div class="file-upload-item-preview" data-removal-list-target="item">
                         <%= hidden_field_tag "project_proposal[photos][]", photo.signed_id %>
                         <%= image_tag photo, alt: '' %>
                         <span title="<%= photo.filename %>"><%= photo.filename %></span>
                         <%= button_tag t('project_proposal.admin.delete'),
                                        class: 'file-upload-item-delete',
-                                       data: { file_upload_item_delete: true },
                                        type: 'button',
-                                       onclick: "this.closest('.file-upload-item-preview').remove();" %>
+                                       aria: { label: t('project_proposal.edit.delete_named', name: photo.filename) },
+                                       data: { action: 'removal-list#remove', removal_list_id_param: photo.id } %>
                     </div>
                 <% end %>
             </div>
         </div>
+        <%= hidden_field_tag 'deleteimages', nil, id: 'deleteimages', data: { removal_list_target: 'ids' } %>
     </div>
 
     <div class="mb-3">
@@ -233,7 +252,7 @@
         <%= f.select :categories,
                      options_from_collection_for_select(CategoryOption.show_options, :name, :name, @project_proposal.categories.pluck(:name)),
                      { include_blank: t('project_proposal.new.categories_placeholder') },
-                     { class: 'form-control form-select', multiple: true, id: 'project_proposal_categories', aria: { labelledby: 'project_proposal_categories_label' } } %>
+                     { class: 'form-control form-select', multiple: true, id: 'project_proposal_categories', data: { controller: 'tom-select', tom_select_options_value: { plugins: ['remove_button'], maxItems: 5 } }, aria: { labelledby: 'project_proposal_categories_label' } } %>
     </div>
 
     <%# No captcha if logged in %>

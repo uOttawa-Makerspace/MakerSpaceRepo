@@ -71,6 +71,12 @@ RSpec.describe ErrorReporting do
       expect(host.send(:validation_message, User.new, "errors.generic.not_found")).to eq("Could not save.")
     end
 
+    it "fills the sentence's interpolations" do
+      refused = User.new.tap { |user| user.errors.add(:base, "It has rentals") }
+      expect(host.send(:validation_message, refused, "errors.lockers.locker_not_deleted", specifier: "B-12"))
+        .to eq("Locker B-12 was not deleted: It has rentals")
+    end
+
     it "adds the messages of related records after the record's own, in one sentence" do
       allow(I18n).to receive(:t).and_call_original
       allow(I18n).to receive(:t).with("errors.generic.not_found").and_return("Could not save.")

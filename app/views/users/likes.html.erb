@@ -45,7 +45,8 @@
   <% @repositories.each_with_index do |repository, i| %>
     <div class="repository-container">
 
-      <div class="repo-display-wrapper" <%= "style=background-image:url('#{url_for(repository.photos.first.image) if repository.photos.present? && repository.photos.first.present? && repository.photos.first.image.attached?}')" %> >
+      <% thumbnail = repository.thumbnail_variant(:repo_display_wrapper) %>
+      <div class="repo-display-wrapper" <%= "style=background-image:url('#{url_for(thumbnail) if thumbnail}')" %> >
         <%= link_to '', repository_path(repository.user_username, repository.id), class: 'link' %>
       </div>
 
@@ -60,7 +61,5 @@
     </div>
   <% end %>
   </section>
-  <div class="text-center my-3">
-    <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-  </div>
+  <%= render PaginationComponent.new(pagy: @pagy) %>
 </section>

@@ -6,3 +6,9 @@ public
 tmp
 # Written by eslint --prune-suppressions; formatting it would make the pruning check see a change
 eslint-suppressions.json
+# Written by stylelint --suppress; formatting it would make the pruning check see a change
+stylelint-suppressions.json
+# Written by spec/controllers/role_matrix_spec.rb (ROLE_MATRIX_WRITE=1), one flow-style row per route; formatting it would be undone on the next write
+spec/fixtures/role_matrix.yml
+# One flow-style line per callback by design (the spec asks to add or remove lines); Prettier would split each into a block
+spec/config/model_callbacks.yml

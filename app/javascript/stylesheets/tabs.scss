@@ -1,0 +1,7 @@
+// The site's active tab style: a grey tab with body text on every tab bar. Only
+// --mr-color-text sits on the sunken surface (muted or orange text there is under 4.5:1).
+.nav-tabs .nav-link.active,
+.nav-tabs .nav-item.show .nav-link {
+  background-color: var(--mr-color-surface-sunken);
+  color: var(--mr-color-text);
+}

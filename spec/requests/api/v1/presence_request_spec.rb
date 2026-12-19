@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/presence.md
-RSpec.describe "/api/v1/spaces/:id/presence", type: :request do
+RSpec.describe "/api/v1/spaces/:id/presence", type: :request, mutant_expression: "Api::V1::PresenceController*" do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
@@ -32,7 +32,7 @@ RSpec.describe "/api/v1/spaces/:id/presence", type: :request do
     create(:lab_session, user: user, space: target, sign_in_time: 1.hour.ago, sign_out_time: out)
   end
 
-  describe "a space the staff member is not assigned to" do
+  describe "a space the staff member is not assigned to", mutant_expression: "Api::V1::PresenceController#show" do
     it "lets staff read, sign in and sign out there" do
       in_space(visitor, unassigned_space)
       api_get "/api/v1/spaces/#{unassigned_space.id}/presence", as: staff
@@ -55,7 +55,7 @@ RSpec.describe "/api/v1/spaces/:id/presence", type: :request do
     end
   end
 
-  describe "GET /api/v1/spaces/:id/presence" do
+  describe "GET /api/v1/spaces/:id/presence", mutant_expression: "Api::V1::PresenceController#show" do
     it "401s a guest, 403s a regular user" do
       api_get "/api/v1/spaces/#{space.id}/presence"
       expect(response).to have_http_status(:unauthorized)
@@ -157,13 +157,7 @@ RSpec.describe "/api/v1/spaces/:id/presence", type: :request do
       create(:walk_in_safety_sheet, :is_adult, user: visitor, space: space)
       create(:membership, user: visitor)
       api_get "/api/v1/spaces/#{space.id}/presence", as: staff # warm up
-      count = lambda do
-        n = 0
-        sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| n += 1 unless %w[SCHEMA TRANSACTION].include?(p[:name]) }
-        api_get "/api/v1/spaces/#{space.id}/presence", as: staff
-        ActiveSupport::Notifications.unsubscribe(sub)
-        n
-      end
+      count = -> { count_queries(cached: true) { api_get "/api/v1/spaces/#{space.id}/presence", as: staff } }
       one = count.call
       4.times do
         u = create(:user, :regular_user)
@@ -177,7 +171,7 @@ RSpec.describe "/api/v1/spaces/:id/presence", type: :request do
     end
   end
 
-  describe "POST /api/v1/spaces/:id/presence" do
+  describe "POST /api/v1/spaces/:id/presence", mutant_expression: "Api::V1::PresenceController#create" do
     it "401s a guest, 403s a regular user, writing nothing" do
       expect do
         api_send :post, "/api/v1/spaces/#{space.id}/presence", { username: visitor.username }
@@ -255,7 +249,7 @@ RSpec.describe "/api/v1/spaces/:id/presence", type: :request do
     end
   end
 
-  describe "DELETE /api/v1/spaces/:id/presence/:username" do
+  describe "DELETE /api/v1/spaces/:id/presence/:username", mutant_expression: "Api::V1::PresenceController#destroy" do
     it "401s a guest, 403s a regular user, ending nothing" do
       session = in_space(visitor)
       api_send :delete, "/api/v1/spaces/#{space.id}/presence/#{visitor.username}"

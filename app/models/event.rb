@@ -1,9 +1,12 @@
 class Event < ApplicationRecord
   include Reschedulable
+  # Where an event's Google copy is, read before the event is destroyed or unpublished.
+  GoogleCopy = Data.define(:google_event_id, :calendar_id, :event_id)
   # The longest span a calendar feed answers in one request (the staff calendar and the shifts API).
   MAX_FEED_RANGE = 100.days
-  # The feed colour of an assignee with no colour in the space, and of an event nobody is assigned to.
+  # The colour of an assignee with no colour in the space, and of an event nobody is assigned to, in each calendar.
   UNASSIGNED_COLOR = "#bbb"
+  MY_CALENDAR_UNASSIGNED_COLOR = "#3788d8"
 
   # Whether a feed range is longer than the limit. An hour of slack lets a range counted in local days across a
   # clock change (an hour longer in seconds) through.
@@ -24,7 +27,11 @@ class Event < ApplicationRecord
   belongs_to :training, optional: true
   belongs_to :course_name, optional: true
 
-  validates :start_time, :end_time, :created_by_id, :space_id, :event_type, presence: true
+  # The types the admin calendar offers.
+  TYPES = %w[shift training meeting other unavailability].freeze
+
+  validates :start_time, :end_time, :event_type, presence: true
+  validates :event_type, inclusion: { in: TYPES }, allow_blank: true
   
   # Only require a training if event_type is 'training' AND it's not a draft
   validates :training_id, presence: true, if: -> { event_type == 'training' && !draft? }
@@ -39,24 +46,48 @@ class Event < ApplicationRecord
     will_save_change_to_recurrence_rule? || will_save_change_to_draft?(from: true, to: false)
   end
 
-  # Publishes the space's drafts that start in the range, as `by`, and yields each one once it is saved (the caller
-  # pushes it to Google). Returns the published events and the ones that could not be saved, with their errors.
+  # Publishes the space's drafts that start in the range, as `by`, all or none: when any draft cannot be
+  # saved nothing is published. Returns the published events (none after a refusal) and the ones that could not be
+  # saved, with their errors. The caller pushes each published event to Google (push_to_google_later) after the commit.
   def self.publish_drafts(space_id, range, by:)
     published = []
     failed = []
-    where(space_id: space_id, start_time: range, draft: true).find_each do |event|
-      next failed << event unless event.publish(by: by)
+    # requires_new makes this a savepoint, so the rollback holds even when the caller is already in a transaction.
+    transaction(requires_new: true) do
+      where(space_id: space_id, start_time: range, draft: true).find_each do |event|
+        (event.publish(by: by) ? published : failed) << event
+      end
+      next if failed.empty?
 
-      published << event
-      yield event
+      published.clear
+      raise ActiveRecord::Rollback
     end
     [published, failed]
   end
 
-  # Loads, in one query for the list, the training of each event whose display_title names it.
+  # Saves a new event and assigns its staff, all or none: a refused event or staff member raises
+  # ActiveRecord::RecordInvalid (the record is on the error) and nothing is kept. The caller pushes the event to
+  # Google (push_to_google_later) after this returns.
+  def self.create_with_staff!(attributes, staff_ids)
+    transaction do
+      create!(attributes).tap { |event| event.assign_staff!(staff_ids) }
+    end
+  end
+
+  # Destroys the space's non-recurring drafts that start in the range, all or none, and returns the Google copy of
+  # each one (see destroy_for_google_removal!). A draft that cannot be destroyed raises and nothing is deleted.
+  # The caller queues the removals with remove_from_google_later after this returns.
+  def self.destroy_drafts!(space_id, range)
+    transaction do
+      where(space_id: space_id, start_time: range, draft: true, recurrence_rule: [nil, ""]).includes(:space).order(:id)
+        .map(&:destroy_for_google_removal!)
+    end
+  end
+
+  # Loads, in one query each for the list, the training and course of each event whose display_title names them.
   def self.preload_title_trainings(events)
     titled = events.select { |event| event.event_type == 'training' && event.titled_by_assignees? }
-    ActiveRecord::Associations::Preloader.new(records: titled, associations: :training).call
+    ActiveRecord::Associations::Preloader.new(records: titled, associations: [:training, :course_name]).call
   end
 
   # Whether display_title names the assignees (and, for a training, the training) instead of the stored title: the
@@ -67,21 +98,8 @@ class Event < ApplicationRecord
 
   # Single source of truth for event title formatting across the entire app
   def display_title(include_draft_indicator: true)
-    prefix = (draft && include_draft_indicator) ? '✎ ' : ''
-
-    return "#{prefix}#{title}" unless titled_by_assignees?
-
-    if event_type == 'training'
-      t_name = training&.name || 'Training'
-      details = [course_name&.name, language].compact_blank.join(' - ')
-      details_str = details.present? ? " (#{details})" : ''
-      assigned = event_assignments.map { |ea| ea.user&.name }.compact.join(', ')
-
-      "#{prefix}#{t_name}#{details_str} for #{assigned}"
-    else
-      assigned = event_assignments.map { |ea| ea.user&.name }.compact.join(', ')
-      "#{prefix}#{event_type.capitalize} for #{assigned}"
-    end
+    prefix = draft && include_draft_indicator ? '✎ ' : ''
+    "#{prefix}#{titled_by_assignees? ? assignees_title : title}"
   end
 
   # The event as the admin calendar draws it; staff_colors holds each staff member's colour in the space, by user id.
@@ -125,15 +143,85 @@ class Event < ApplicationRecord
     update(draft: false, updated_by: by)
   end
 
-  # Queues the removal of a destroyed event's copy in Google Calendar. Takes what was read from the event
-  # (id, google_event_id and google_calendar) before it was destroyed.
-  def self.remove_from_google_later(google_event_id, calendar_id, event_id)
-    return if google_event_id.blank?
+  # Updates the event and replaces its staff with `staff_ids`, all or none: a refused change or staff member raises
+  # ActiveRecord::RecordInvalid and the event and its staff stay as they were. The caller pushes the event to
+  # Google after this returns.
+  def update_with_staff!(attributes, staff_ids)
+    transaction do
+      update!(attributes)
+      event_assignments.destroy_all
+      assign_staff!(staff_ids)
+    end
+  end
 
-    GoogleCalendar::PendingChange.ask_removal(event_id, google_event_id, calendar_id).enqueue
+  # Ends this series at one occurrence: the series gets `rule` (its rule with the occurrence excluded) and a new
+  # one-off `replacement` (a new, unsaved event) with `staff_ids` takes the occurrence's place, all or none. A refused
+  # series, replacement or staff member raises ActiveRecord::RecordInvalid and nothing is kept. The caller pushes
+  # both events to Google after this returns.
+  def split_occurrence!(rule, replacement, staff_ids, by:)
+    transaction do
+      update!(recurrence_rule: rule, updated_by: by)
+      replacement.save!
+      replacement.assign_staff!(staff_ids)
+    end
+  end
+
+  # Assigns each user id to the event. A user id that is not a user raises ActiveRecord::RecordInvalid, so call this
+  # inside the transaction of the write that owns it.
+  def assign_staff!(staff_ids)
+    staff_ids.each { |staff_id| event_assignments.create!(user_id: staff_id) }
+  end
+
+  # Destroys the event and returns its GoogleCopy, read before the row is gone, for the caller to pass to
+  # remove_from_google_later once the surrounding transaction has committed.
+  def destroy_for_google_removal!
+    copy = google_copy
+    destroy!
+    copy
+  end
+
+  # Where the event's Google copy is: its Google id, the calendar that holds it and the event id.
+  def google_copy
+    GoogleCopy.new(google_event_id: google_event_id, calendar_id: google_calendar, event_id: id)
+  end
+
+  # Queues the removal of a destroyed event's copy in Google Calendar. Takes the GoogleCopy read from the event
+  # before it was destroyed or unpublished; nothing is queued for an event that was never pushed.
+  def self.remove_from_google_later(copy)
+    return if copy.google_event_id.blank?
+
+    GoogleCalendar::PendingChange.ask_removal(copy.event_id, copy.google_event_id, copy.calendar_id).enqueue
+  end
+
+  # The event as My Calendar colours it: the feed's stripes, but plain blue when nobody is assigned.
+  def my_calendar_background(staff_colors)
+    return MY_CALENDAR_UNASSIGNED_COLOR if event_assignments.empty?
+
+    feed_background(staff_colors, fallback: MY_CALENDAR_UNASSIGNED_COLOR)
   end
 
   private
+
+  # Equal stripes in each assignee's colour (fallback for a missing one); a draft is faded.
+  def feed_background(staff_colors, fallback: UNASSIGNED_COLOR)
+    colors = event_assignments.map { |assignment| staff_colors[assignment.user_id] || fallback }
+    colors = [fallback] if colors.empty?
+    width = 100.0 / colors.size
+    stops = colors.map.with_index { |color, i| "#{color} #{width * i}%, #{color} #{width * (i + 1)}%" }
+    "linear-gradient(to right, #{stops.join(', ')});#{' opacity: 0.8;' if draft}"
+  end
+
+  # "<subject> for <assignees>": the subject is the type, or for a training its name, course and language.
+  def assignees_title
+    "#{assignees_title_subject} for #{event_assignments.filter_map { |ea| ea.user&.name }.join(', ')}"
+  end
+
+  def assignees_title_subject
+    return event_type.capitalize unless event_type == 'training'
+
+    details = [course_name&.name, language].compact_blank.join(' - ')
+    "#{training&.name || 'Training'}#{" (#{details})" if details.present?}"
+  end
 
   # A series' rule and its length in milliseconds (the browser repeats it); nothing for a one-off.
   def feed_recurrence
@@ -147,15 +235,6 @@ class Event < ApplicationRecord
     return [{ id: 0, name: "Unassigned" }] if event_assignments.empty?
 
     event_assignments.map { |assignment| { id: assignment.user&.id, name: assignment.user&.name } }
-  end
-
-  # Equal stripes in each assignee's colour; a draft is faded.
-  def feed_background(staff_colors)
-    colors = event_assignments.map { |assignment| staff_colors[assignment.user_id] || UNASSIGNED_COLOR }
-    colors = [UNASSIGNED_COLOR] if colors.empty?
-    width = 100.0 / colors.size
-    stops = colors.map.with_index { |color, i| "#{color} #{width * i}%, #{color} #{width * (i + 1)}%" }
-    "linear-gradient(to right, #{stops.join(', ')});#{' opacity: 0.8;' if draft}"
   end
 
   def assign_google_event_id

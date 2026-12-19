@@ -28,7 +28,7 @@ class SessionsController < ApplicationController
         format.html { redirect_to(safe_back_to || root_path) }
         format.json do
           render json: {
-                   user: @user.as_json,
+                   user: @user.staff_app_session_json,
                    signed_in: true,
                    token: @user.token
                  }
@@ -88,7 +88,7 @@ class SessionsController < ApplicationController
     if signed_in?
       render json: {
                signed_in: "true",
-               user: @user.as_json,
+               user: @user.staff_app_session_json,
                token: @user.token
              }
     else
@@ -138,8 +138,8 @@ class SessionsController < ApplicationController
   # (user_id / repository.users), or a password already entered this session
   # (the session stores the repository id, never the raw URL segment).
   def repository_unlocked?(repository)
-    authorized_repo_ids.include?(repository.id) || @user.admin? ||
-      @user.staff? || repository.editable_by?(@user)
+    authorized_repo_ids.include?(repository.id) || @user.staff? ||
+      repository.editable_by?(@user)
   end
 
   # Redirects to the password page when a private repository is still locked.

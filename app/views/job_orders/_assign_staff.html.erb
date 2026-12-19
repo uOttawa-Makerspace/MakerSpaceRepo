@@ -1,8 +1,8 @@
+<%# The assign form of one job order, on its page. %>
 <%= form_with url: job_order_assign_staff_path(jo.id), method: :patch, class: "d-inline useTurbo" do |f| %>
-  <%= f.select :staff_id, 
+  <%= f.select :staff_id,
     options_from_collection_for_select(staff, :id, :name, jo.assigned_staff_id),
-    { include_blank: jo.assigned_staff_id ? false : "Select staff..." }, 
-    { id: "jo-staff-select-#{jo.id}", class: "jo-staff-select", aria: { label: t('common.names.assigned_staff') } } %>
+    { include_blank: jo.assigned_staff_id ? false : "Select staff..." },
+    { id: "jo-staff-select-#{jo.id}", class: "jo-staff-select", aria: { label: t('common.names.assigned_staff') }, data: { controller: "staff-picker" } } %>
   <%= f.submit "Assign", class: "btn btn-primary mt-1 w-100" %>
 <% end %>
-<%= vite_javascript_tag 'assign_staff_to_job' %>

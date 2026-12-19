@@ -18,6 +18,11 @@
                 <% end %>
             </p>
         <% end %>
+        <% unless local_assigns[:signed_out] || user.rfid %>
+            <div class="mt-1">
+                <%= render UnlinkedCardMenuComponent.new(user: user, cards: unlinked_cards, menu_id: "unlinked_card_menu_#{user.id}", small: true) %>
+            </div>
+        <% end %>
     </td>
     <td class="align-middle"><%= user.email %></td>
     <% unless local_assigns[:signed_out] %>
@@ -35,8 +40,7 @@
         </td>
 
         <td class="align-middle">
-            <% user.certifications.each do |certification| %>
-                <% next unless space.ceed? || certification.training.spaces.include?(space) %>
+            <% user.certifications_in(space).each do |certification| %>
                 <div class="cert-name" style="display:inline">
                     <div class="cert-holder" style="display:inline">
                         <%= certification.training.localized_name %>

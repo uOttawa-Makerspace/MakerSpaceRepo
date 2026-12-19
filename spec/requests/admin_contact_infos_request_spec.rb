@@ -5,7 +5,9 @@ require "rails_helper"
 # Characterization spec for Admin::ContactInfosController (chunk 9 "Identity"):
 # admin-only CRUD, with the odd name-from-space_id behavior on create.
 
-RSpec.describe "Admin::ContactInfos (HTTP contract)", type: :request do
+RSpec.describe "Admin::ContactInfos (HTTP contract)",
+  type: :request,
+  mutant_expression: "Admin::ContactInfosController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
@@ -55,6 +57,16 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)", type: :request do
       get admin_contact_infos_path
       expect(response).to have_http_status(:ok)
       expect(response.body.index("Aardvark Office")).to be < response.body.index("Front Desk")
+    end
+
+    it "refuses an opening-hours day state outside the list with a message and changes nothing" do
+      hours = create(:opening_hour, contact_info: info)
+      patch admin_contact_info_path(info), params: { contact_info: { opening_hours_attributes: [
+        { id: hours.id, target_en: "Staff", target_fr: "Personnel", sunday_closed_all_day: "bogus" }
+      ] } }
+      expect(response).to redirect_to(admin_contact_infos_path)
+      expect(flash[:alert]).to include("Selection is not valid.")
+      expect(hours.reload.sunday_closed_all_day).to eq(hours.sunday_closed_all_day)
     end
 
     it "new renders" do
@@ -176,6 +188,51 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)", type: :request do
       expect { post admin_contact_infos_path, params: valid_params(space_id: "", email: "") }
         .to change(ContactInfo, :count).by(1)
       expect(ContactInfo.order(:id).last.name).to eq("")
+    end
+  end
+
+  describe "space dropdown order" do
+    before do
+      login!(admin)
+      @zulu = create(:space, name: "Zulu Lab")
+      @alpha = create(:space, name: "Alpha Lab")
+    end
+
+    def option_pairs(path, field = "select#contact_info_space_id")
+      get path
+      Nokogiri::HTML(response.body).css("#{field} option").map { [it.text, it["value"].to_i] }
+    end
+
+    it "lists the spaces by name on the new form" do
+      pairs = option_pairs(new_admin_contact_info_path)
+      expect(pairs).to eq(Space.order(:name).pluck(:name, :id))
+      expect(pairs.index(["Alpha Lab", @alpha.id])).to be < pairs.index(["Zulu Lab", @zulu.id])
+    end
+
+    it "lists the spaces by name on the edit form, with the saved space selected" do
+      info.update!(space_id: @zulu.id)
+      # A required select starts with a blank prompt option.
+      pairs = option_pairs(edit_admin_contact_info_path(info))
+      expect(pairs.first).to eq(["", 0])
+      pairs.shift
+      expect(pairs).to eq(Space.order(:name).pluck(:name, :id))
+      selected = Nokogiri::HTML(response.body).css("select#contact_info_space_id option[selected]")
+      expect(selected.map { it["value"].to_i }).to eq([@zulu.id])
+    end
+
+    it "marks no space as selected on the edit form when the contact has none" do
+      info.update!(space_id: nil)
+      get edit_admin_contact_info_path(info)
+      expect(Nokogiri::HTML(response.body).css("select#contact_info_space_id option[selected]")).to be_empty
+    end
+
+    it "keeps the full ordered list with nothing selected when a failed create re-renders the new form" do
+      allow_any_instance_of(ContactInfo).to receive(:save) { |record| record.errors.add(:email, "is invalid") && false }
+      post admin_contact_infos_path, params: valid_params(space_id: @zulu.id.to_s)
+      doc = Nokogiri::HTML(response.body)
+      pairs = doc.css("select#contact_info_space_id option").map { [it.text, it["value"].to_i] }
+      expect(pairs).to eq(Space.order(:name).pluck(:name, :id))
+      expect(doc.css("select#contact_info_space_id option[selected]")).to be_empty
     end
   end
 end

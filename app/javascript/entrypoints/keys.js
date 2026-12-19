@@ -1,5 +1,4 @@
 import { flatpickrOptions } from "../src/page_locale.js";
-import { newTomSelect } from "../src/tom_select.js";
 import { bindOnce } from "../src/bind_once.js";
 import "flatpickr";
 
@@ -7,10 +6,7 @@ import "flatpickr";
 // restore after it.
 document.addEventListener("turbo:load", () => {
   setUpDepositDatePicker();
-  setUpNameSearch("supervisor-select");
   setUpNotesToggle();
-  setUpNameSearch("space-select");
-  setUpNameSearch("key-request-select");
   setUpKeyTypeToggle();
   setUpPrintButton();
 });
@@ -33,20 +29,6 @@ function bindDepositDate(depositDateInput) {
   clearButton.addEventListener("click", () => {
     depositDatePicker.clear();
   });
-}
-
-// A select whose options are searched by name, unless it already has a widget
-function setUpNameSearch(id) {
-  const select = document.getElementById(id);
-  if (select && !select.tomselect) {
-    newTomSelect(select, {
-      searchField: ["name"],
-      valueField: "id",
-      labelField: "name",
-      maxOptions: null,
-      searchOnKeyUp: true,
-    });
-  }
 }
 
 // The notes are hidden for a key in inventory

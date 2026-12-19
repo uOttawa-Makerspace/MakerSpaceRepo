@@ -9,9 +9,6 @@ en:
       admin_date_seconds: "%B %d, %Y %H:%M:%S"
   admin_area:
     time_ago: "%{time} ago"
-    previous_page: "< Previous page"
-    next_page: "Next page >"
-    input_invalid: "Input is invalid"
     home:
       title: "Settings"
       general_settings: "General Settings"
@@ -31,6 +28,7 @@ en:
     users:
       rfid_current: "%{card} (current)"
       rfid_unset: "Unset"
+      deleted_badge: "Deleted"
       filters:
         name: "Name"
         email: "Email"
@@ -61,6 +59,8 @@ en:
         no_results: "No results"
       show:
         title: "Show user"
+        deleted_note: "This account is deleted. Its history is kept; restore it from its profile page to change it."
+        open_profile: "Open profile"
         signed_in: "Currently signed in"
         signed_out: "Currently signed out"
         faculty: "Faculty of %{faculty}"
@@ -120,8 +120,10 @@ en:
         unlocked: "User unlocked!"
         no_username: "No username provided"
         renamed: "User renamed successfully"
-        no_permission: "You do not have permission to do that!"
+        username_unchanged: "The username is unchanged."
+        deleted_account: "This account is deleted. Restore it from its profile page before changing it."
         spaces_changed: "Successfully changed spaces for the user(s)."
+        spaces_not_changed: "No spaces were changed: a space chosen for %{name} does not exist."
     spaces:
       manager: "Spaces Manager"
       unique_name: "Enter a unique name"
@@ -265,6 +267,7 @@ en:
       end_date: "End Date:"
       training_label: "Training:"
       trainers_label: "Trainers:"
+      deleted_trainer: "%{name} (Deleted)"
       course_label: "CourseName:"
       status_label: "Status:"
       completed: "Completed"
@@ -283,10 +286,10 @@ en:
       visit: "Visit"
       download: "Download"
       destroy: "Destroy"
-      displaying_html: "Displaying <b>%{from}</b> - <b>%{to}</b> of <b>%{total}</b>"
       flash:
         updated: "Updated Successfully"
         deleted: "Deleted Successfully"
+        unusable_dates: "The start and end dates could not be used (a date could not be read, is out of range, or the end is before the start), so the list is not limited to the picked days."
     certifications:
       demote_heading_html: "Demote: <b>%{training} - %{level}</b>"
       reason_placeholder: "Write a reason for demotion..."
@@ -311,6 +314,10 @@ en:
       flash:
         updated: "Action completed."
         deleted: "Certification deleted. This action can't be undone"
+    pi_readers:
+      flash:
+        registered: "Reader registered"
+        updated: "Updated successfully"
     skills:
       manager: "Admin's Skill Manager"
       name: "Name"
@@ -330,7 +337,7 @@ en:
         created: "Skill added successfully!"
         renamed: "Skill renamed successfully"
         deleted: "Skill Deleted successfully"
-        not_deleted: "An error occured while deleting the skill."
+        not_deleted: "The skill type was not deleted."
     uni_programs:
       download: "Download University Programs"
       upload_intro: "Upload CSV file to update programs. Programs missing from the file are marked inactive and no longer offered on the sign-up and profile forms"
@@ -341,6 +348,12 @@ en:
       flash:
         upload_error: "Programs upload error: %{error}"
         upload_complete: "Upload complete, %{found} programs found (%{added} added, %{updated} updated, %{restored} restored, %{retired} retired)"
+      import_errors:
+        not_csv: "Choose a .csv file to upload."
+        malformed: "The file is not a valid CSV file (line %{line})."
+        wrong_header: "Wrong header, expecting %{expected} but found %{found}."
+        empty_value: "Error at line number %{line}, column %{column} is empty."
+        unknown_faculty: "Unknown faculty %{faculty} at line number %{line}."
 fr:
   time:
     formats:
@@ -349,9 +362,6 @@ fr:
       admin_date_seconds: "%-d %B %Y à %H:%M:%S"
   admin_area:
     time_ago: "il y a %{time}"
-    previous_page: "< Page précédente"
-    next_page: "Page suivante >"
-    input_invalid: "Les données saisies ne sont pas valides"
     home:
       title: "Paramètres"
       general_settings: "Paramètres généraux"
@@ -371,6 +381,7 @@ fr:
     users:
       rfid_current: "%{card} (actuelle)"
       rfid_unset: "Aucune"
+      deleted_badge: "Supprimé"
       filters:
         name: "Nom"
         email: "Courriel"
@@ -401,6 +412,8 @@ fr:
         no_results: "Aucun résultat"
       show:
         title: "Voir l'utilisateur"
+        deleted_note: "Ce compte est supprimé. Son historique est conservé; restaurez-le depuis sa page de profil pour le modifier."
+        open_profile: "Ouvrir le profil"
         signed_in: "Présent en ce moment"
         signed_out: "Absent en ce moment"
         faculty: "Faculté : %{faculty}"
@@ -460,8 +473,10 @@ fr:
         unlocked: "Utilisateur déverrouillé!"
         no_username: "Aucun nom d'utilisateur fourni"
         renamed: "Utilisateur renommé"
-        no_permission: "Vous n'avez pas la permission de faire cela!"
+        username_unchanged: "Le nom d'utilisateur n'a pas changé."
+        deleted_account: "Ce compte est supprimé. Restaurez-le depuis sa page de profil avant de le modifier."
         spaces_changed: "Les espaces des utilisateurs ont été modifiés."
+        spaces_not_changed: "Aucun espace n'a été modifié : un espace choisi pour %{name} n'existe pas."
     spaces:
       manager: "Gestion des espaces"
       unique_name: "Entrez un nom unique"
@@ -605,6 +620,7 @@ fr:
       end_date: "Date de fin :"
       training_label: "Formation :"
       trainers_label: "Formateurs :"
+      deleted_trainer: "%{name} (Supprimé)"
       course_label: "Cours :"
       status_label: "Statut :"
       completed: "Terminée"
@@ -623,10 +639,10 @@ fr:
       visit: "Ouvrir"
       download: "Télécharger"
       destroy: "Supprimer"
-      displaying_html: "Affichage de <b>%{from}</b> à <b>%{to}</b> sur <b>%{total}</b>"
       flash:
         updated: "La séance a été mise à jour"
         deleted: "La séance a été supprimée"
+        unusable_dates: "Les dates de début et de fin ne peuvent pas être utilisées (date illisible ou hors limites, ou fin avant le début) ; la liste n'est donc pas limitée aux jours choisis."
     certifications:
       demote_heading_html: "Rétrograder : <b>%{training} - %{level}</b>"
       reason_placeholder: "Indiquez la raison de la rétrogradation..."
@@ -651,6 +667,10 @@ fr:
       flash:
         updated: "Action effectuée."
         deleted: "La certification a été supprimée. Cette action est irréversible"
+    pi_readers:
+      flash:
+        registered: "Lecteur enregistré"
+        updated: "Mis à jour"
     skills:
       manager: "Gestion des types de compétences"
       name: "Nom"
@@ -670,7 +690,7 @@ fr:
         created: "Le type de compétence a été ajouté!"
         renamed: "Le type de compétence a été renommé"
         deleted: "Le type de compétence a été supprimé"
-        not_deleted: "Une erreur s'est produite lors de la suppression du type de compétence."
+        not_deleted: "Le type de compétence n'a pas été supprimé."
     uni_programs:
       download: "Télécharger les programmes universitaires"
       upload_intro: "Téléversez un fichier CSV pour mettre à jour les programmes. Les programmes absents du fichier sont marqués inactifs et ne sont plus offerts dans les formulaires d'inscription et de profil"
@@ -681,3 +701,9 @@ fr:
       flash:
         upload_error: "Erreur lors du téléversement des programmes : %{error}"
         upload_complete: "Téléversement terminé, %{found} programmes trouvés (%{added} ajoutés, %{updated} mis à jour, %{restored} restaurés, %{retired} retirés)"
+      import_errors:
+        not_csv: "Choisissez un fichier .csv à téléverser."
+        malformed: "Le fichier n'est pas un fichier CSV valide (ligne %{line})."
+        wrong_header: "En-tête incorrect : %{expected} attendu, mais %{found} trouvé."
+        empty_value: "Ligne %{line} : la colonne %{column} est vide."
+        unknown_faculty: "Faculté inconnue %{faculty} à la ligne %{line}."

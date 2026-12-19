@@ -40,7 +40,8 @@ RSpec.describe "Removed routes", type: :routing do
     [:get, "/admin/job_options", "admin/job_options"],
     [:get, "/admin/job_service_groups", "admin/job_service_groups"],
     [:delete, "/project_proposals/destroy/1", "project_proposals"],
-    [:patch, "/admin/training_sessions/1/update", "admin/training_sessions"]
+    [:patch, "/admin/training_sessions/1/update", "admin/training_sessions"],
+    [:get, "/saml/wiki_metadata", "saml_idp#wiki_metadata"]
   ].each do |verb, path, controller|
     it "no longer routes #{verb.to_s.upcase} #{path} to #{controller}" do
       expect(reaches?(verb, path, controller)).to be(false)
@@ -84,6 +85,12 @@ RSpec.describe "Removed routes", type: :routing do
       expect(admin_calendar_index_path).to eq("/admin/calendar")
       expect(staff_unavailability_path(1)).to eq("/staff/unavailabilities/1")
       expect(admin_job_types_path).to eq("/admin/job_types")
+    end
+
+    it "keeps the SAML identity provider routes" do
+      expect(get: "/saml/auth").to route_to("saml_idp#login")
+      expect(post: "/saml/auth").to route_to("saml_idp#auth")
+      expect(get: "/saml/metadata").to route_to("saml_idp#metadata")
     end
 
     it "keeps one staff training sessions index and the Track Hours form" do

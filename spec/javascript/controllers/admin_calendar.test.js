@@ -329,7 +329,9 @@ describe("loading the calendar", () => {
     expect(document.getElementById("stale")).toBeNull();
     expect($("calendar_container").style.display).toBe("block");
     expect($("spinner_container").style.display).toBe("none");
-    expect(window.scrollTo).toHaveBeenCalled();
+    expect(window.scrollTo).toHaveBeenCalledWith(
+      expect.objectContaining({ behavior: "instant" }),
+    );
   });
 
   it("asks each feed for the range shown", async () => {

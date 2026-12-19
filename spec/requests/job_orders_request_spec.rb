@@ -28,7 +28,9 @@ require "rails_helper"
 # * Mail is pinned by DELIVERED outcome (`perform_enqueued_jobs` +
 #   `ActionMailer::Base.deliveries`: recipient + subject), never by enqueue
 #   mechanism.
-RSpec.describe "JobOrders (HTTP contract)", type: :request do
+RSpec.describe "JobOrders (HTTP contract)", type: :request, mutant_expression: "JobOrdersController*" do
+  include FailingMailServer
+
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -104,7 +106,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET index
 
-  describe "GET /job_orders (index)" do
+  describe "GET /job_orders (index)", mutant_expression: "JobOrdersController#index" do
     it "renders My Job Orders and, for a regular user, no admin link" do
       http_login!(owner)
       get job_orders_path
@@ -142,7 +144,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET show
 
-  describe "GET /job_orders/:id (show)" do
+  describe "GET /job_orders/:id (show)", mutant_expression: "JobOrdersController#show" do
     it "renders the Job Order heading for the owner" do
       order = order_with_task!(owner: owner)
       http_login!(owner)
@@ -227,13 +229,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       end
       http_login!(owner)
       tables = Hash.new(0)
-      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
-        %w[job_service_groups].each { |t| tables[t] += 1 if payload[:sql].match?(/FROM "#{t}"/) }
-      end
-      begin
-        get job_order_path(order)
-      ensure
-        ActiveSupport::Notifications.unsubscribe(subscriber)
+      capture_queries(ignore: [], cached: true) { get job_order_path(order) }.each do |sql|
+        %w[job_service_groups].each { |t| tables[t] += 1 if sql.match?(/FROM "#{t}"/) }
       end
 
       expect(response).to have_http_status(:ok)
@@ -302,19 +299,15 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       end
 
       def show_queries(order)
-        queries = []
-        counter = lambda do |*, payload|
-          queries << payload[:sql] if payload[:sql].match?(/FROM "(job_types|job_services|job_task_options)"|COUNT\(\*\) FROM "job_tasks"/)
-        end
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get job_order_path(order) }
-        queries
+        capture_queries(ignore: [], cached: true) { get job_order_path(order) }
+          .grep(/FROM "(job_types|job_services|job_task_options)"|COUNT\(\*\) FROM "job_tasks"/)
       end
 
       it "lists the tasks oldest first with their type and service" do
         order = make_job_order!(owner: owner, status_key: :draft)
         second = add_complete_task!(order, "Second task")
         first = add_complete_task!(order, "First task")
-        first.update_columns(created_at: 2.days.ago) # rubocop:disable Rails/SkipsModelValidations
+        first.update!(created_at: 2.days.ago)
         http_login!(owner)
 
         get job_order_path(order)
@@ -339,7 +332,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- POST create
 
-  describe "POST /job_orders (create)" do
+  describe "POST /job_orders (create)", mutant_expression: ["JobOrdersController#create", "JobOrdersController#new"] do
     before do
       # The Design-Services flow resolves JobType by name (seeded by the
       # migration data in any deployed DB).
@@ -370,6 +363,32 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(task.job_type.name).to eq("Design Services")
     end
 
+    it "shows the creation failure on the rendered page only, not on the next page" do
+      post job_orders_path, params: { job_order: { user_files: [FilesTestHelper.mp4] }, redirect_step: "1" }
+      expect(response.body).to include(I18n.t("errors.job_orders.create_failed"))
+
+      get new_job_orders_path
+      expect(response.body).not_to include(I18n.t("errors.job_orders.create_failed"))
+    end
+
+    it "creates the order with no job type when redirect_step is missing" do
+      expect do
+        post job_orders_path, params: { job_order: { job_type_id: nil } }
+      end.to change(JobOrder, :count).by(1).and change(JobTask, :count).by(1)
+
+      order = JobOrder.order(:id).last
+      expect(response).to redirect_to(edit_job_order_job_task_path(order, order.job_tasks.first, step: 1))
+      expect(order.job_tasks.first.job_type).to be_nil
+    end
+
+    it "creates the order with no job type when redirect_step is not a number" do
+      expect do
+        post job_orders_path, params: { job_order: { job_type_id: nil }, redirect_step: "abc" }
+      end.to change(JobOrder, :count).by(1)
+
+      expect(JobOrder.order(:id).last.job_tasks.first.job_type).to be_nil
+    end
+
     it "still creates one order and one task with an unknown redirect_step" do
       expect do
         post job_orders_path, params: { job_order: { job_type_id: nil }, redirect_step: "99" }
@@ -394,7 +413,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET new
 
-  describe "GET /job_orders/new" do
+  describe "GET /job_orders/new", mutant_expression: ["JobOrdersController#new", "JobOrdersController#create"] do
     it "renders the two entry cards and the hidden redirect_step fields" do
       http_login!(owner)
       seed_job_types!
@@ -446,7 +465,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- GET landing
 
-  describe "GET /job_orders/landing" do
+  describe "GET /job_orders/landing", mutant_expression: "JobOrdersController#landing" do
     it "is reachable without sign-in and keeps the global nav" do
       get landing_job_orders_path
       expect(response).to have_http_status(:ok)
@@ -460,7 +479,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- DELETE destroy
 
-  describe "DELETE /job_orders/:id (destroy)" do
+  describe "DELETE /job_orders/:id (destroy)", mutant_expression: "JobOrdersController#destroy" do
     it "soft-deletes (is_deleted = true), redirects to the client index with a flash" do
       order = order_with_task!(owner: owner)
       http_login!(owner)
@@ -506,7 +525,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- PATCH user_approval
 
-  describe "PATCH /job_orders/:id/user_approval" do
+  describe "PATCH /job_orders/:id/user_approval", mutant_expression: "JobOrdersController#user_approval" do
     it "moves USER_APPROVAL → WAITING_PROCESSED, notifies staff and confirms to the customer by mail, redirects (HTML)" do
       order = order_with_task!(owner: owner)
       advance_to!(order, :user_approval)
@@ -560,6 +579,65 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.wrong_state"))
     end
 
+    context "when a decision mail cannot be sent" do
+      let(:order) do
+        order_with_task!(owner: owner).tap { |o| advance_to!(o, :user_approval) }
+      end
+
+      before do
+        http_login!(owner)
+        allow(Rails.error).to receive(:report)
+      end
+
+      def decision_alert
+        I18n.t("job_orders.alerts.decision_saved_email_failed", reference: response.request.request_id.first(8))
+      end
+
+      def expect_reported(operation)
+        expect(Rails.error).to have_received(:report).with(
+          an_instance_of(Errno::ECONNREFUSED),
+          hash_including(handled: true, context: hash_including(job_order_id: order.id, operation: operation))
+        )
+      end
+
+      it "keeps a decline, still confirms to the customer and tells them when the staff mail fails" do
+        allow(JobOrderMailer).to receive(:send_job_user_declined).and_raise(Errno::ECONNREFUSED)
+        patch job_order_user_approval_path(order), params: { approved: "false" }
+
+        expect(response).to redirect_to(job_order_path(order))
+        expect(order.reload.latest_status.job_status).to eq(JobStatus.declined)
+        expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[owner.email]])
+        expect(flash[:alert]).to eq(decision_alert)
+        expect_reported("staff decline email")
+      end
+
+      it "keeps an approval and still tells staff when the customer confirmation fails" do
+        allow(JobOrderMailer).to receive(:send_job_decision_confirmation).and_raise(Errno::ECONNREFUSED)
+        patch job_order_user_approval_path(order), params: { approved: "true" }
+
+        expect(response).to redirect_to(job_order_path(order))
+        expect(order.reload.latest_status.job_status).to eq(JobStatus.waiting_processed)
+        expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["makerspace@uottawa.ca"]])
+        expect(flash[:alert]).to eq(decision_alert)
+        expect_reported("decision confirmation email")
+      end
+
+      it "reports each failed mail under its own operation when both fail" do
+        allow(JobOrderMailer).to receive(:send_job_user_approval).and_raise(Errno::ECONNREFUSED)
+        allow(JobOrderMailer).to receive(:send_job_decision_confirmation).and_raise(Errno::ECONNREFUSED)
+        patch job_order_user_approval_path(order), params: { approved: "true" }
+
+        expect(order.reload.latest_status.job_status).to eq(JobStatus.waiting_processed)
+        expect_reported("staff approval email")
+        expect_reported("decision confirmation email")
+      end
+
+      it "shows no alert when both mails are sent" do
+        patch job_order_user_approval_path(order), params: { approved: "true" }
+        expect(flash[:alert]).to be_nil
+      end
+    end
+
     it "answers format.js on row actions with a redirect to the order page, as for html" do
       order = order_with_task!(owner: owner)
       advance_to!(order, :user_approval)
@@ -575,7 +653,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- PATCH quote
 
-  describe "PATCH /job_orders/:id/quote" do
+  describe "PATCH /job_orders/:id/quote", mutant_expression: "JobOrdersController#quote" do
     let(:order) { order_with_task!(owner: owner, status_key: :staff_approval) }
 
     def quote_params(order, task)
@@ -593,7 +671,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       http_login!(owner)
       patch_quote order, quote_params(order, order.job_tasks.first)
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+      expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
     end
 
     context "as staff" do
@@ -602,8 +680,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       it "saves task quote, staff comments, chat message, sets USER_APPROVAL and emails the quote" do
         task = order.job_tasks.first
         expect do
-          patch_quote order, quote_params(order, task)
-        end.to change { ActionMailer::Base.deliveries.size }.by(1)
+          perform_enqueued_jobs { patch_quote order, quote_params(order, task) }
+        end.to change { ActionMailer::Base.deliveries.size }.by(2)
 
         expect(response).to redirect_to(job_order_path(order))
         expect(flash[:notice])
@@ -620,7 +698,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
           .to eq(["Waiting for Staff Approval", "Waiting for User Approval"])
         expect(order.job_order_statuses.last.user).to eq(staff)
 
-        mail = ActionMailer::Base.deliveries.last
+        mail = ActionMailer::Base.deliveries.find { |m| m.subject.start_with?("Votre commande") }
         expect(mail.subject)
           .to eq("Votre commande ##{order.id} a été approuvée // Your job order ##{order.id} has been approved")
         expect(mail.to).to eq([order.user.email])
@@ -632,8 +710,10 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
       it "switches to the re-approved wording after a second quote submission" do
         task = order.job_tasks.first
-        patch_quote order, quote_params(order, task)
-        patch_quote order, quote_params(order, task)
+        perform_enqueued_jobs do
+          patch_quote order, quote_params(order, task)
+          patch_quote order, quote_params(order, task)
+        end
 
         second = ActionMailer::Base.deliveries.last
         expect(second.subject)
@@ -678,6 +758,24 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
           .to eq(I18n.t("job_orders.alerts.updated_job_status_to_x", status: "Declined"))
       end
 
+      it "keeps the decline, tells staff the email was not sent, and reports the error when the mail fails" do
+        task = order.job_tasks.first
+        allow(JobOrderMailer).to receive(:send_job_declined).and_raise(Errno::ECONNREFUSED)
+        allow(Rails.error).to receive(:report)
+
+        patch_quote order, quote_params(order, task).merge(approved: "false")
+
+        expect(response).to redirect_to(job_order_path(order.id))
+        expect(status_names(order.reload)).to end_with("Declined")
+        expect(flash[:alert]).to eq(
+          I18n.t("job_orders.alerts.decline_recorded_email_failed", reference: response.request.request_id.first(8))
+        )
+        expect(Rails.error).to have_received(:report).with(
+          an_instance_of(Errno::ECONNREFUSED),
+          hash_including(handled: true, context: hash_including(job_order_id: order.id, operation: "decline email"))
+        )
+      end
+
       it "blank approved just flashes the error and renders nothing (204)" do
         task = order.job_tasks.first
         patch_quote order, quote_params(order, task).merge(approved: "")
@@ -686,12 +784,25 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
         expect(flash[:alert]).to eq(I18n.t("errors.job_orders.quote_choice_missing"))
         expect(status_names(order)).to eq(["Waiting for Staff Approval"])
       end
+
+      it "an approved value other than true or false redirects back with the error and changes nothing" do
+        task = order.job_tasks.first
+        expect do
+          patch_quote order, quote_params(order, task).merge(approved: "maybe")
+        end.not_to(change { ActionMailer::Base.deliveries.size })
+        expect(response).to redirect_to(job_order_path(order))
+        expect(flash[:alert]).to eq(I18n.t("errors.job_orders.quote_choice_missing"))
+        expect(flash[:notice]).to be_nil
+        expect(status_names(order)).to eq(["Waiting for Staff Approval"])
+        expect(task.reload.job_task_quote&.price).not_to eq(124.5)
+        expect(order.reload.chat_messages).to be_empty
+      end
     end
   end
 
   # ------------------------------------------------------- PATCH comments
 
-  describe "PATCH /job_orders/:id/comments" do
+  describe "PATCH /job_orders/:id/comments", mutant_expression: "JobOrdersController#comments" do
     it "lets staff persist comment fields and redirects with a notice" do
       order = order_with_task!(owner: owner)
       http_login!(staff)
@@ -703,7 +814,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(order.reload.staff_comments).to eq("annotated on the staff panel")
     end
 
-    it "bounces regular users (grant_access) to root" do
+    it "bounces regular users (the staff gate) to root" do
       order = order_with_task!(owner: owner)
       http_login!(owner)
       patch job_order_comments_path(order),
@@ -745,7 +856,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
   }.freeze
 
   transitions.each do |action, flow|
-    describe "PATCH /job_orders/:id/#{action}" do
+    describe "PATCH /job_orders/:id/#{action}", mutant_expression: "JobOrdersController##{action}" do
       it "rejects guests with the login?back_to redirect" do
         order = order_with_task!(owner: owner)
         patch send("job_order_#{action}_path", order),
@@ -754,13 +865,13 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
           .to redirect_to(login_path)
       end
 
-      it "rejects regular users to root with cannot_access_area" do
+      it "rejects regular users to root with the no-access message" do
         order = order_with_task!(owner: owner)
         http_login!(owner)
         patch send("job_order_#{action}_path", order),
               params: { flow.fetch(:ok_param) => "true" }
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+        expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
       end
 
       context "as staff" do
@@ -800,12 +911,12 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /job_orders/:id/paid mail" do
+  describe "PATCH /job_orders/:id/paid mail", mutant_expression: "JobOrdersController#paid" do
     before { http_login!(staff) }
 
     it "sends the ready-for-pickup mail to the owner once, and not again when marked paid twice" do
       order = order_with_task!(owner: owner, status_key: :completed)
-      2.times { patch job_order_paid_path(order), params: { paid: "true" } }
+      perform_enqueued_jobs { 2.times { patch job_order_paid_path(order), params: { paid: "true" } } }
 
       expect(status_names(order).count("Paid (Waiting for Pick-Up)")).to eq(1)
       expect(ActionMailer::Base.deliveries.size).to eq(1)
@@ -814,9 +925,21 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(mail.to).to eq([owner.email])
     end
 
+    it "shows the success page for an order marked paid when the mail server refuses the mail" do
+      order = order_with_task!(owner: owner, status_key: :completed)
+      with_failing_mail_server { patch job_order_paid_path(order), params: { paid: "true" } }
+
+      expect(response).to redirect_to(job_order_path(order))
+      expect(status_names(order)).to end_with("Paid (Waiting for Pick-Up)")
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries.map { |m| [m.to, m.subject] })
+        .to eq([[[owner.email], "Your Job Order ##{order.id} is now ready for pickup"]])
+    end
+
     it "sends nothing when the order is not completed" do
       order = order_with_task!(owner: owner, status_key: :being_processed)
       patch job_order_paid_path(order), params: { paid: "true" }
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -829,7 +952,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /job_orders/:id/processed special predicates" do
+  describe "PATCH /job_orders/:id/processed special predicates", mutant_expression: "JobOrdersController#processed" do
     before { http_login!(staff) }
 
     it "auto-pays (Paid status + payment_succeeded mail) when total_price is 0" do
@@ -880,7 +1003,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
   # ("réapprouvée/re-approved") wording by counting the order's USER_APPROVAL
   # history rows (>1) — the `reminder` argument it receives is ignored for
   # wording purposes.
-  describe "PATCH /job_orders/:id/resend_quote_email" do
+  describe "PATCH /job_orders/:id/resend_quote_email", mutant_expression: "JobOrdersController#resend_quote_email" do
     before { http_login!(staff) }
 
     it "records Sent a Quote Reminder and re-delivers the quote mail" do
@@ -908,11 +1031,25 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(ActionMailer::Base.deliveries.last.subject)
         .to eq("Votre commande ##{order.id} a été réapprouvée // Your job order ##{order.id} has been re-approved")
     end
+
+    it "sends the reminder again for an order whose last status is already Sent a Quote Reminder" do
+      order = order_with_task!(owner: owner, status_key: :user_approval)
+      advance_to!(order, :sent_reminder)
+
+      expect do
+        patch job_order_resend_quote_email_path(order)
+      end.to change { ActionMailer::Base.deliveries.size }.by(1)
+
+      expect(response).to redirect_to(job_order_path(order))
+      expect(flash[:alert]).to be_nil
+      expect(status_names(order).last(2)).to eq(["Sent a Quote Reminder", "Sent a Quote Reminder"])
+      expect(ActionMailer::Base.deliveries.last.to).to eq([order.user.email])
+    end
   end
 
   # ------------------------------------------------------- assign_staff
 
-  describe "PATCH /job_orders/:id/assign_staff" do
+  describe "PATCH /job_orders/:id/assign_staff", mutant_expression: "JobOrdersController#assign_staff" do
     it "lets an admin assign a staff member and delivers the staff_assigned mail to them" do
       order = order_with_task!(owner: owner)
       http_login!(admin)
@@ -947,21 +1084,23 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       perform_enqueued_jobs do
         patch job_order_assign_staff_path(order), params: { staff_id: admin.id }
       end
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(order.reload.assigned_staff).to eq(admin)
       expect(flash[:notice]).to eq("#{admin.name} has been assigned to this job order.")
     end
 
-    # assign_staff goes through grant_access (staff/admin only)
+    # assign_staff is behind the staff gate (staff/admin only)
     it "refuses a regular user self-assigning (staff_id == own id)" do
       order = order_with_task!(owner: owner)
       http_login!(other)
       perform_enqueued_jobs do
         patch job_order_assign_staff_path(order), params: { staff_id: other.id }
       end
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+      expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
       expect(order.reload.assigned_staff).to be_nil
     end
 
@@ -979,6 +1118,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
         patch job_order_assign_staff_path(order), params: { staff_id: staff.id }
       end
       expect(order.reload.assigned_staff).to eq(staff)
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -1037,7 +1177,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- admin / settings
 
-  describe "GET /job_orders/admin" do
+  describe "GET /job_orders/admin", mutant_expression: "JobOrdersController#admin" do
     it "lists non-draft orders for staff and keeps the drafts out (no # anchor markers)" do
       draft = make_job_order!(owner: owner, status_key: :draft)
       listed = order_with_task!(owner: owner, status_key: :staff_approval)
@@ -1051,29 +1191,49 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(response.body).not_to include("<td>#{draft.id}</td>")
     end
 
-    it "puts each order's assign-staff dialog outside the table, one per order with its staff picker" do
+    it "gives the admin one assign-staff dialog after the table, opened by each unassigned row's button for its order" do
       first = order_with_task!(owner: owner, status_key: :staff_approval)
       second = order_with_task!(owner: owner, status_key: :staff_approval)
+      assigned = order_with_task!(owner: owner, status_key: :staff_approval)
+      assigned.update!(assigned_staff: staff)
 
       http_login!(admin)
       get admin_job_orders_path
       html = Nokogiri::HTML(response.body)
       expect(html.css("table .modal")).to be_empty
+      # one dialog and one staff picker however many orders are listed
+      expect(html.css(".modal select.jo-staff-select").size).to eq(1)
+      expect(html.css("#assignStaffModal form select#jo-staff-select-list").size).to eq(1)
+      # Assign stays disabled until the dialog is opened from a row
+      expect(html.at_css("#assignStaffModal form input[type=submit]")["disabled"]).to eq("disabled")
       [first, second].each do |order|
-        expect(html.css("tr#job-order-row-#{order.id} button[data-bs-target='#assignStaffModal-#{order.id}']").size).to eq(1)
-        expect(html.css("#assignStaffModal-#{order.id} select#jo-staff-select-#{order.id}").size).to eq(1)
+        button = html.css("tr#job-order-row-#{order.id} button[data-bs-target='#assignStaffModal']")
+        expect(button.size).to eq(1)
+        expect(button.first["data-assign-staff-url"]).to eq(job_order_assign_staff_path(order))
       end
+      expect(html.css("tr#job-order-row-#{assigned.id} button[data-bs-target='#assignStaffModal']")).to be_empty
+    end
+
+    it "gives staff who are not admins no assign-staff dialog" do
+      order_with_task!(owner: owner, status_key: :staff_approval)
+
+      http_login!(staff)
+      get admin_job_orders_path
+      html = Nokogiri::HTML(response.body)
+      expect(html.css("#assignStaffModal")).to be_empty
+      expect(html.css("select.jo-staff-select")).to be_empty
+      expect(response.body).to include("Assign Me")
     end
 
     it "bounces regular users to root" do
       http_login!(owner)
       get admin_job_orders_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+      expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
     end
   end
 
-  describe "GET /job_orders/settings" do
+  describe "GET /job_orders/settings", mutant_expression: "JobOrdersController#settings" do
     it "renders the admin settings page for staff" do
       http_login!(staff)
       get settings_job_orders_path
@@ -1090,7 +1250,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- invoice
 
-  describe "GET /job_orders/:id/invoice" do
+  describe "GET /job_orders/:id/invoice", mutant_expression: "JobOrdersController#invoice" do
     it "renders a printable (layout-free) invoice for the owner" do
       order = order_with_task!(owner: owner, status_key: :completed)
       order.job_tasks.first.build_job_task_quote(price: 42, service_price: 0, service_quantity: 0).save!
@@ -1122,7 +1282,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- timeline modal
 
-  describe "GET /job_orders/:id/timeline_modal" do
+  describe "GET /job_orders/:id/timeline_modal", mutant_expression: "JobOrdersController#timeline_modal" do
     # N+1 pinned
     it "renders the status history (layout: false) newest-first for staff" do
       order = order_with_task!(owner: owner)
@@ -1151,7 +1311,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       expect(text).to include("#{I18n.t('job_orders.status_reasons.owner_change')} (By: Unknown)")
     end
 
-    describe "approvals and declines answered for the customer" do
+    describe "approvals and declines answered for the customer",
+      mutant_expression: ["JobOrdersController#timeline_modal", "JobOrdersController#user_approval"] do
       let(:order) { order_with_task!(owner: owner).tap { |o| advance_to!(o, :user_approval) } }
 
       def timeline_text
@@ -1214,13 +1375,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       http_login!(staff)
       JobStatus::STATUS_NAMES.each_key { |key| JobStatus.public_send(key) } # the per-process lookups are warm in a running app
       tables = Hash.new(0)
-      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
-        %w[job_order_statuses job_statuses users].each { |t| tables[t] += 1 if payload[:sql].match?(/FROM "#{t}"/) }
-      end
-      begin
-        get job_order_timeline_modal_path(order)
-      ensure
-        ActiveSupport::Notifications.unsubscribe(subscriber)
+      capture_queries(ignore: [], cached: true) { get job_order_timeline_modal_path(order) }.each do |sql|
+        %w[job_order_statuses job_statuses users].each { |t| tables[t] += 1 if sql.match?(/FROM "#{t}"/) }
       end
 
       expect(response).to have_http_status(:ok)
@@ -1268,11 +1424,19 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- magic link approval
 
-  describe "magic-link user approval" do
+  describe "magic-link user approval",
+    mutant_expression: [
+      "JobOrdersController#user_magic_approval",
+      "JobOrdersController#user_magic_approval_confirmation",
+    ] do
     let(:magic_order) { order_with_task!(owner: owner, status_key: :user_approval) }
     let(:token) { magic_link_token_for(magic_order) }
 
-    describe "GET /job_orders/user_magic_approval" do
+    describe "GET /job_orders/user_magic_approval",
+      mutant_expression: [
+        "JobOrdersController#user_magic_approval",
+        "JobOrdersController#user_magic_approval_confirmation",
+      ] do
       it "renders the guest approval page with quote total and approve/deny buttons" do
         get user_magic_approval_job_orders_path, params: { token: token }
         expect(response).to have_http_status(:ok)
@@ -1389,7 +1553,8 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
       end
     end
 
-    describe "PATCH /job_orders/user_magic_approval_confirmation" do
+    describe "PATCH /job_orders/user_magic_approval_confirmation",
+      mutant_expression: "JobOrdersController#user_magic_approval_confirmation" do
       it "rejects invalid tokens with the accept/deny error flash and changes nothing" do
         patch user_magic_approval_confirmation_job_orders_path,
               params: { token: "not-a-token", approved: "true" }
@@ -1413,6 +1578,15 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
           expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["makerspace@uottawa.ca"], [owner.email]])
         end
 
+        it "shows the status-updated notice on the confirmation page only, not on the next page" do
+          patch user_magic_approval_confirmation_job_orders_path, params: { token: token, approved: "true" }
+          notice = I18n.t("job_orders.alerts.updated_job_status_to_x", status: "Waiting to be Processed")
+          expect(response.body).to include(ERB::Util.html_escape(notice))
+
+          get job_orders_path
+          expect(response.body).not_to include(ERB::Util.html_escape(notice))
+        end
+
         it "denies: appends Declined, notifies staff and confirms to the customer" do
           patch user_magic_approval_confirmation_job_orders_path,
                 params: { token: token, approved: "false" }
@@ -1421,6 +1595,29 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
           expect(status_names(magic_order)).not_to include("Waiting to be Processed")
           expect(ActionMailer::Base.deliveries.map(&:to)).to eq([["makerspace@uottawa.ca"], [owner.email]])
           expect(ActionMailer::Base.deliveries.first.subject).to eq("A user has declined a Job Order")
+        end
+
+        it "keeps the decision and shows the confirmation page with the mail alert when a mail fails" do
+          allow(Rails.error).to receive(:report)
+          allow(JobOrderMailer).to receive(:send_job_user_declined).and_raise(Errno::ECONNREFUSED)
+          patch user_magic_approval_confirmation_job_orders_path, params: { token: token, approved: "false" }
+
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include("Thank You for Approving/Denying the Job Order!")
+          expect(response.body).to include(
+            ERB::Util.html_escape(
+              I18n.t("job_orders.alerts.decision_saved_email_failed", reference: response.request.request_id.first(8))
+            )
+          )
+          expect(status_names(magic_order)).to end_with("Declined")
+          expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[owner.email]])
+          expect(Rails.error).to have_received(:report).with(
+            an_instance_of(Errno::ECONNREFUSED),
+            hash_including(
+              handled: true,
+              context: hash_including(job_order_id: magic_order.id, operation: "staff decline email")
+            )
+          )
         end
 
         # The status check is the only "one-time" guard: the token itself stays
@@ -1486,7 +1683,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
 
   # ------------------------------------------------------- pay (magic payment)
 
-  describe "GET /job_orders/pay" do
+  describe "GET /job_orders/pay", mutant_expression: "JobOrdersController#pay" do
     # The Shopify GraphQL client is the boundary (no sockets): the first visit
     # creates the draft order, then fetches its invoice URL.
     let!(:shopify) do
@@ -1585,7 +1782,7 @@ RSpec.describe "JobOrders (HTTP contract)", type: :request do
   end
 end
 
-RSpec.describe "GET /job_orders/new design help card", type: :request do
+RSpec.describe "GET /job_orders/new design help card", type: :request, mutant_expression: "JobOrdersController*" do
   include JobOrdersSpecHelpers if defined?(JobOrdersSpecHelpers)
 
   let(:user) { create(:user, :regular_user) }
@@ -1607,6 +1804,17 @@ RSpec.describe "GET /job_orders/new design help card", type: :request do
       .not_to change(JobOrder, :count)
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('name="redirect_step" id="redirect_step" value="2"')
+  end
+
+  it "shows the failure alert on the page that is rendered, and not on the next page" do
+    seed_job_statuses!
+    allow_any_instance_of(JobOrder).to receive(:save).and_return(false)
+    post job_orders_path, params: { job_order: { job_type_id: "" }, redirect_step: 1 }
+    expect(response.body).to include(I18n.t("errors.job_orders.create_failed"))
+
+    get new_job_orders_path
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include(I18n.t("errors.job_orders.create_failed"))
   end
 
   it "hides the card when there is no Design Services type" do

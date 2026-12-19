@@ -6,7 +6,7 @@ require "rails_helper"
 # processed, resend_quote_email and the magic-link approval pages.
 # Mail is asserted by delivered outcome (recipient + subject).
 
-RSpec.describe "JobOrders workflow", type: :request do
+RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -47,13 +47,13 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- quote
 
-  describe "PATCH quote" do
+  describe "PATCH quote", mutant_expression: "JobOrdersController#quote" do
     let!(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
 
     it "lets the admin role quote an order (the recorded status user is the admin)" do
       session_login!(admin)
-      patch_quote order, quote_params(task)
+      perform_enqueued_jobs { patch_quote order, quote_params(task) }
       expect(response).to redirect_to(job_order_path(order))
       expect(status_names(order)).to end_with("Waiting for User Approval")
       expect(order.job_order_statuses.last.user).to eq(admin)
@@ -67,6 +67,7 @@ RSpec.describe "JobOrders workflow", type: :request do
       expect(flash[:alert]).to eq(I18n.t("errors.job_orders.quote_choice_missing"))
       expect(status_names(order)).to eq(["Waiting for Staff Approval"])
       expect(task.reload.job_task_quote).to be_nil
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -101,7 +102,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
     it "puts the staff note for the customer in the quote email, escaped, and leaves the staff comments out" do
       session_login!(staff)
-      patch_quote order, quote_params(task, user_comments: "Supports <b>needed</b>")
+      perform_enqueued_jobs { patch_quote order, quote_params(task, user_comments: "Supports <b>needed</b>") }
 
       quote_mail = deliveries.find { |mail| mail.subject.start_with?("Votre commande") }
       body = quote_mail.body.decoded
@@ -112,7 +113,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
     it "leaves the note block out of the quote email when staff wrote none" do
       session_login!(staff)
-      patch_quote order, quote_params(task, user_comments: "")
+      perform_enqueued_jobs { patch_quote order, quote_params(task, user_comments: "") }
 
       quote_mail = deliveries.find { |mail| mail.subject.start_with?("Votre commande") }
       expect(quote_mail.body.decoded).not_to include("Note from the staff:")
@@ -151,6 +152,7 @@ RSpec.describe "JobOrders workflow", type: :request do
       end
       expect(status_names(order).count).to eq(1)
       expect(order.chat_messages).to be_empty
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -158,10 +160,12 @@ RSpec.describe "JobOrders workflow", type: :request do
       session_login!(staff)
       row_id = order.job_order_statuses.reorder(id: :desc).first.id
       patch_quote order, quote_params(task), status_row_id: row_id
+      clear_enqueued_jobs
       deliveries.clear
       patch_quote order, quote_params(task), status_row_id: row_id
 
       expect(status_names(order).count("Waiting for User Approval")).to eq(1)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(flash[:alert]).to be_present
 
@@ -187,11 +191,13 @@ RSpec.describe "JobOrders workflow", type: :request do
     it "declines an already declined order only once: no second status row, comment or email" do
       session_login!(staff)
       patch_quote order, { approved: "false", user_comments: "Sorry, we cannot make this" }
+      clear_enqueued_jobs
       deliveries.clear
       patch_quote order, { approved: "false", user_comments: "Sorry again" }
 
       expect(status_names(order).count("Declined")).to eq(1)
       expect(order.chat_messages.pluck(:message)).to eq(["Sorry, we cannot make this"])
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(response).to redirect_to(job_order_path(order))
       expect(flash[:alert]).to be_present
@@ -222,6 +228,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.quote_refused_paid"))
       expect(status_names(paid)).to eq(["Paid (Waiting for Pick-Up)"])
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -236,7 +243,7 @@ RSpec.describe "JobOrders workflow", type: :request do
     # which opens the approval page and approves with the owner's login.
     it "emails a magic link that opens the approval page and approves the quote" do
       session_login!(staff)
-      patch_quote order, quote_params(task)
+      perform_enqueued_jobs { patch_quote order, quote_params(task) }
       body = deliveries.last.body.decoded
       token = CGI.unescape(body[/user_magic_approval\?token=([^"&\s]+)/, 1].to_s)
       expect(token).to be_present
@@ -255,7 +262,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- comments
 
-  describe "PATCH comments" do
+  describe "PATCH comments", mutant_expression: "JobOrdersController#comments" do
     let!(:order) { order_with_task! }
 
     it "lets the admin role save staff comments" do
@@ -274,17 +281,38 @@ RSpec.describe "JobOrders workflow", type: :request do
       expect(order.staff_comments).to eq("kept")
     end
 
-    it "prefixes the stored name of a staff file added with the comments with the order id" do
+    it "saves the comments and attaches none of the files posted with them" do
       session_login!(staff)
-      patch job_order_comments_path(order), params: { job_order: { staff_files: [FilesTestHelper.stl] } }
-      expect(order.reload.staff_files.map { |f| f.filename.to_s }).to eq(["#{order.id}_#{FilesTestHelper.stl_name}"])
+      patch job_order_comments_path(order),
+            params: { job_order: { staff_comments: "kept note", staff_files: [FilesTestHelper.stl],
+                                   user_files: [FilesTestHelper.stl] } }
+      expect(response).to redirect_to(job_order_path(order))
+      expect(flash[:notice]).to eq(I18n.t("job_orders.alerts.updated_successfully"))
+      order.reload
+      expect(order.staff_comments).to eq("kept note")
+      expect(order.staff_files.count).to eq(0)
+      expect(order.user_files.count).to eq(0)
     end
 
-    it "flashes the generic error when the update is invalid (disallowed staff upload)" do
+    it "leaves files already stored on the order as they were" do
+      order.staff_files.attach(FilesTestHelper.stl)
       session_login!(staff)
-      patch job_order_comments_path(order), params: { job_order: { staff_files: [FilesTestHelper.mp4] } }
+      expect do
+        patch job_order_comments_path(order),
+              params: { job_order: { staff_comments: "again", staff_files: [FilesTestHelper.stl] } }
+      end.not_to(change { order.reload.staff_files.blobs.map(&:id) })
+      expect(order.staff_comments).to eq("again")
+    end
+
+    it "keeps the stored comments and shows the failure when a file already on the order no longer passes" do
+      order.update!(staff_comments: "before")
+      order.staff_files.attach(FilesTestHelper.stl)
+      order.staff_files.blobs.first.update!(content_type: "image/gif")
+      session_login!(staff)
+      patch job_order_comments_path(order), params: { job_order: { staff_comments: "after" } }
+      expect(response).to redirect_to(job_order_path(order))
       expect(flash[:alert]).to start_with(I18n.t("errors.job_orders.comments_failed"))
-      expect(order.reload.staff_files.count).to eq(0)
+      expect(order.reload.staff_comments).to eq("before")
     end
 
     it "redirects to root with the parameter-missing message when job_order is absent" do
@@ -297,7 +325,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- processed
 
-  describe "PATCH processed" do
+  describe "PATCH processed", mutant_expression: "JobOrdersController#processed" do
     let!(:order) { order_with_task!(status_key: :being_processed) }
     let(:task) { order.job_tasks.first }
 
@@ -384,7 +412,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
   # ------------------------------------------------------------- resend_quote_email
 
-  describe "PATCH resend_quote_email" do
+  describe "PATCH resend_quote_email", mutant_expression: "JobOrdersController#resend_quote_email" do
     # a reminder is only sent while the customer has a live quote
     # (USER_APPROVAL / SENT_REMINDER); a Draft order gets no reminder row, no mail
     # and its link does not open the approval page.
@@ -395,6 +423,7 @@ RSpec.describe "JobOrders workflow", type: :request do
 
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.wrong_state"))
       expect(status_names(draft)).to eq(["Draft"])
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
 
       token = magic_link_token_for(draft)
@@ -411,11 +440,27 @@ RSpec.describe "JobOrders workflow", type: :request do
       expect(status_names(waiting)).to eq(["Waiting for User Approval", "Sent a Quote Reminder"])
       expect(deliveries.last.to).to eq([owner.email])
     end
+
+    it "keeps the recorded reminder, tells staff the email was not sent, and reports the error" do
+      waiting = order_with_task!(status_key: :user_approval)
+      session_login!(staff)
+      allow(JobOrderMailer).to receive(:send_job_quote).and_raise(NoMethodError, "undefined method 'x'")
+      allow(Rails.error).to receive(:report)
+      patch job_order_resend_quote_email_path(waiting)
+
+      expect(response).to redirect_to(job_order_path(waiting.id))
+      reference = response.request.request_id.first(8)
+      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.reminder_recorded_email_failed", reference: reference))
+      expect(status_names(waiting)).to eq(["Waiting for User Approval", "Sent a Quote Reminder"])
+      expect(Rails.error).to have_received(:report).with(
+        an_instance_of(NoMethodError), hash_including(handled: true, context: hash_including(job_order_id: waiting.id))
+      )
+    end
   end
 
   # ------------------------------------------------------------- magic links
 
-  describe "GET user_magic_approval" do
+  describe "GET user_magic_approval", mutant_expression: "JobOrdersController#user_magic_approval" do
     let(:order) { order_with_task!(status_key: :user_approval) }
     let(:expired_flash) { I18n.t("job_orders.alerts.approval_magic_link_expired") }
 
@@ -471,7 +516,8 @@ RSpec.describe "JobOrders workflow", type: :request do
     end
   end
 
-  describe "PATCH user_magic_approval_confirmation" do
+  describe "PATCH user_magic_approval_confirmation",
+    mutant_expression: "JobOrdersController#user_magic_approval_confirmation" do
     let(:order) { order_with_task!(status_key: :user_approval) }
     let(:token) { magic_link_token_for(order) }
 

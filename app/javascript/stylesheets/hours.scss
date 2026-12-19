@@ -1,4 +1,4 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 #hours-of-operation {
   max-width: 1200px;
@@ -35,7 +35,7 @@
     .fa-asterisk {
       margin-right: 0.5rem;
       font-size: 0.75rem;
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
     }
 
     [data-bs-theme="dark"] & {

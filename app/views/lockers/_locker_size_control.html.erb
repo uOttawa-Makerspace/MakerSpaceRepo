@@ -17,24 +17,24 @@
     </div>
 <% end %>
 
-<% if @locker_product_info.present? && @locker_product_info[:variants].present? %>
+<% if @locker_product.variants.present? %>
     <div class="card mb-3">
         <div class="row g-0">
             <div class="col-md-4">
-                <% if @locker_product_info[:image].present? %>
-                    <%= image_tag @locker_product_info[:image], alt: '', class: 'rounded-start object-fit-cover w-100 h-100', style: "max-height: 15em" %>
+                <% if @locker_product[:image].present? %>
+                    <%= image_tag @locker_product[:image], alt: '', class: 'rounded-start object-fit-cover w-100 h-100', style: "max-height: 15em" %>
                 <% end %>
             </div>
             <div class="col-md-8">
                 <div class="card-body">
-                    <h3 class="card-subtitle text-body-secondary"><%= @locker_product_info[:title] %></h3>
+                    <h3 class="card-subtitle text-body-secondary"><%= @locker_product[:title] %></h3>
                     <h4 class="card-subtitle text-body-secondary"><%= t('lockers.size_control.main_product') %></h4>
                     <p class="card-text"><%= t('lockers.size_control.main_product_intro') %></p>
                     <p class="card-text">
-                        <b><%= t('lockers.size_control.status') %></b> <code><%= @locker_product_info[:status] %></code> <br />
-                        <b><%= t('lockers.size_control.product_id') %></b> <code><%= @locker_product_info[:id] %></code> <br />
-                        <b><%= t('lockers.size_control.received_pricing') %></b> <code><%= t('lockers.size_control.price_cad', price: @locker_product_info[:price]) %></code> <br />
-                        <b><%= t('lockers.size_control.variants_attached') %></b> <code><%= @locker_product_info[:variants].count %></code>
+                        <b><%= t('lockers.size_control.status') %></b> <code><%= @locker_product[:status] %></code> <br />
+                        <b><%= t('lockers.size_control.product_id') %></b> <code><%= @locker_product[:id] %></code> <br />
+                        <b><%= t('lockers.size_control.received_pricing') %></b> <code><%= t('lockers.size_control.price_cad', price: @locker_product[:price]) %></code> <br />
+                        <b><%= t('lockers.size_control.variants_attached') %></b> <code><%= @locker_product.variants.count %></code>
                     </p>
                 </div>
             </div>
@@ -45,7 +45,7 @@
 
     <p><%= t('lockers.size_control.variants_intro_html') %></p>
 
-    <% @locker_product_info[:variants].each do |gid, variant| %>
+    <% @locker_product.variants.each do |gid, variant| %>
         <div class="card mb-3">
             <div class="row g-0">
                 <div class="col-md-3" style="max-height: 15em">
@@ -88,7 +88,7 @@
         </div>
     <% end %>
 
-    <% unlinked = @locker_sizes.reject { |s| @makerstore_lookup&.key?(s.shopify_gid) } %>
+    <% unlinked = @locker_sizes.reject { |s| @locker_product.variants.key?(s.shopify_gid) } %>
     <% if unlinked.any? %>
         <h4 class="mt-4"><%= t('lockers.size_control.unlinked_sizes') %></h4>
         <div class="list-group">
@@ -101,7 +101,7 @@
                     <%= form_with model: size, method: :patch do |f| %>
                         <div class="input-group">
                             <%= f.select :shopify_gid,
-                                @locker_product_info[:variants].map { |_gid, v| [v[:displayName], v[:id], { 'data-data' => v.to_json }] },
+                                @locker_product.variants.map { |_gid, v| [v[:displayName], v[:id], { 'data-data' => v.to_json }] },
                              { include_blank: t('lockers.select_variant') },
                              { class: 'form-select form-select-sm' } %>
                             <%= f.submit t('lockers.size_control.link'), class: 'btn btn-sm btn-outline-primary' %>
@@ -147,9 +147,9 @@
             <%= f.text_field :size, placeholder: t('lockers.size_control.dimensions_placeholder'), class: 'form-control' %>
 
             <%= f.label :shopify_gid, t('lockers.size_control.checkout_variant'), class: 'input-group-text' %>
-            <%= f.select :shopify_gid, @locker_product_info[:variants].map {|_gid, v| [ v[:displayName], v[:id], { 'data-data' => v.to_json} ] },
+            <%= f.select :shopify_gid, @locker_product.variants.map {|_gid, v| [ v[:displayName], v[:id], { 'data-data' => v.to_json} ] },
              {include_blank: t('lockers.select_variant')},
-             {class: 'form-select locker-variant-select', aria: { label: t('common.names.product_variant') }} %>
+             {class: 'form-select locker-variant-select', data: { controller: 'tom-select', tom_select_preset_value: 'locker-variant' }, aria: { label: t('common.names.product_variant') }} %>
             <%= f.submit class: 'btn btn-success' %>
         </div>
     <% end %>

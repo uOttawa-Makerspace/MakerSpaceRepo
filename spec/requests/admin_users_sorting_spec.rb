@@ -5,7 +5,7 @@ require "rails_helper"
 # Ordering of the admin user list and search by the "Signed in" column.
 # A user shows once however many visits they have; users without any visit
 # sort as if they had never signed in.
-RSpec.describe "Admin::Users sorting by last sign in", type: :request do
+RSpec.describe "Admin::Users sorting by last sign in", type: :request, mutant_expression: "Admin::UsersController*" do
   let(:admin) { create(:user, :admin) }
   let(:space) { create(:space) }
 
@@ -31,7 +31,7 @@ RSpec.describe "Admin::Users sorting by last sign in", type: :request do
     response.body.scan(">#{username}<").size
   end
 
-  describe "GET /admin/users" do
+  describe "GET /admin/users", mutant_expression: "Admin::UsersController#index" do
     it "lists each user once without a sort" do
       get admin_users_path
       expect(response).to have_http_status(:ok)
@@ -59,7 +59,7 @@ RSpec.describe "Admin::Users sorting by last sign in", type: :request do
     end
   end
 
-  describe "GET /admin/users/search" do
+  describe "GET /admin/users/search", mutant_expression: "Admin::UsersController#search" do
     it "finds each match once without a sort" do
       get search_admin_users_path(q: "sort")
       expect(response).to have_http_status(:ok)
@@ -81,7 +81,11 @@ RSpec.describe "Admin::Users sorting by last sign in", type: :request do
 
   # More users than fit on one page that all tie on the sort value: every user must appear on
   # exactly one page and repeated requests must return the same order.
-  describe "paging through users that tie on the sort value" do
+  describe "paging through users that tie on the sort value",
+    mutant_expression: [
+      "Admin::UsersController#index",
+      "Admin::UsersController#search",
+    ] do
     let(:tied_time) { Time.zone.local(2026, 1, 15, 12, 0, 0) }
     let(:tied_names) { Array.new(25) { |i| format("tiepage%02d", i) } }
 

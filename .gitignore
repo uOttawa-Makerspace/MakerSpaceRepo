@@ -76,3 +76,13 @@ node_modules
 # Release notes written by CI for the image (never tracked)
 /CHANGELOG.md
 /release-notes.md
+
+# mutant result cache
+/.mutant
+
+# Personal AI agent instructions and settings (never committed)
+AGENTS.local.md
+CLAUDE.local.md
+/.claude/settings.local.json
+# Private maintainer notes (see AGENTS.md)
+/doc/flows

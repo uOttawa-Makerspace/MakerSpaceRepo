@@ -1,0 +1,5 @@
+<% if user.last_sign_in_time %>
+  <%= t('admin_area.time_ago', time: time_ago_in_words(user.last_sign_in_time)) %>
+<% else %>
+  -
+<% end %>

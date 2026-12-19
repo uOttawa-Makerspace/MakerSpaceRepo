@@ -14,15 +14,6 @@ class SamlIdpController < ApplicationController
   # else (SP metadata getter, DB, network) is a server failure and must surface.
   MALFORMED_REQUEST_ERRORS = SamlSignatureGuard::PARSE_ERRORS
 
-  # The wiki-server SP's metadata. No copy of it exists in the repository or its
-  # history, so placing it at config/saml/wiki_metadata.xml is a deploy step. The
-  # old precompile-dir path (git-ignored, hand-placed) is still read as a fallback
-  # so existing deploys keep working.
-  WIKI_METADATA_PATHS = [
-    Rails.root.join("config/saml/wiki_metadata.xml"),
-    Rails.root.join("public/assets/metadata.xml")
-  ].freeze
-
   before_action :enforce_saml_request, only: %i[login auth]
 
   # Password guesses over SAML draw on the SAME budget as
@@ -45,23 +36,11 @@ class SamlIdpController < ApplicationController
     render xml: SamlIdp::MetadataBuilder.new(metadata_configuration).signed
   end
 
-  def wiki_metadata
-    path = WIKI_METADATA_PATHS.find(&:file?)
-    if path.nil?
-      Rails.logger.error("SAML wiki metadata not found; looked in #{WIKI_METADATA_PATHS.join(', ')}")
-      return head :not_found
-    end
-
-    render xml: path.read
-  end
-
   def auth
     @current_user = user_for_submit
 
     if @current_user.nil?
       render template: "saml/login"
-    elsif refused_by_staff_only_sp?
-      render template: "saml/staff_only"
     else
       @saml_response = encode_response @current_user
       @saml_response_destination = saml_request.response_url
@@ -108,14 +87,6 @@ class SamlIdpController < ApplicationController
     end
   end
 
-  # A service provider marked staff_only in config/initializers/saml.rb never
-  # receives an assertion for a user who is not staff or admin. A LogoutRequest is
-  # never refused: its LogoutResponse carries no assertion, and answering it ends
-  # the MakerRepo session (single sign-out).
-  def refused_by_staff_only_sp?
-    saml_request.authn_request? && saml_request.service_provider.attributes[:staff_only] && !@current_user.staff?
-  end
-
   # The one verdict every caller of the gem's validation sees (validate_saml_request,
   # enforce_saml_request, any later direct call): the request must be valid AND the
   # gem must have recorded no error. The gem's valid_external_signature? returns a
@@ -130,10 +101,10 @@ class SamlIdpController < ApplicationController
   # only runs its signature checks on a nil (embedded) or present (external)
   # Signature, so "Signature=" would skip both.
   def saml_binding_params_wellformed?
-    return false unless params.values_at(:Signature, :SigAlg, :RelayState).all? { |v| v.nil? || v.is_a?(String) }
+    return false unless params.values_at(:Signature, :SigAlg, :RelayState).compact.all?(String)
+    return false if %i[Signature SigAlg].any? { |key| params.key?(key) && params[key].blank? }
 
-    %i[Signature SigAlg].none? { |key| params.key?(key) && params[key].blank? } &&
-      (params[:Signature].blank? || params[:SigAlg].present?)
+    params[:Signature].blank? || params[:SigAlg].present?
   end
 
   # The Issuer on assertions. With SAML_IDP_BASE_URL set it is the same value the
@@ -180,25 +151,28 @@ class SamlIdpController < ApplicationController
     return head :bad_request unless raw.is_a?(String) && raw.present?
     return head :bad_request unless saml_binding_params_wellformed?
 
-    begin
-      decode_request(raw, params[:Signature], params[:SigAlg], params[:RelayState])
-      return head :bad_request if saml_request.doctype?
+    status = saml_request_refusal(raw)
+    head status if status
+  end
 
-      valid = valid_saml_request?
-      malformed = saml_request.issuer.blank? || saml_request.errors.include?(:unaccepted_request)
-    rescue *MALFORMED_REQUEST_ERRORS => e # undecodable payload, bad XML, unparseable ACS URL
-      Rails.logger.info("SAML request rejected as malformed: #{e.class}")
-      return head :bad_request
-    rescue SamlIdp::XMLSecurity::SignedDocument::ValidationError => e # digest/fingerprint mismatch: a refusal
-      Rails.logger.warn("SAML request refused: signature invalid (#{e.message.to_s.truncate(100)})")
-      return head :forbidden
-    end
+  # nil when the request may go on, else the status to refuse it with.
+  def saml_request_refusal(raw)
+    decode_request(raw, params[:Signature], params[:SigAlg], params[:RelayState])
+    return :bad_request if saml_request.doctype?
 
+    valid = valid_saml_request?
+    malformed = saml_request.issuer.blank? || saml_request.errors.include?(:unaccepted_request)
     return if valid
-    return head :bad_request if malformed
+    return :bad_request if malformed
 
     Rails.logger.warn("SAML request refused for issuer #{saml_request.issuer.to_s.truncate(200).inspect}: #{saml_request.errors.join(',')}")
-    head :forbidden
+    :forbidden
+  rescue *MALFORMED_REQUEST_ERRORS => e # undecodable payload, bad XML, unparseable ACS URL
+    Rails.logger.info("SAML request rejected as malformed: #{e.class}")
+    :bad_request
+  rescue SamlIdp::XMLSecurity::SignedDocument::ValidationError => e # digest/fingerprint mismatch: a refusal
+    Rails.logger.warn("SAML request refused: signature invalid (#{e.message.to_s.truncate(100)})")
+    :forbidden
   end
 
   # The same refusals the HTML login words (SessionsController#login_authentication),

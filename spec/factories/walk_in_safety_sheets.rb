@@ -1,10 +1,13 @@
 FactoryBot.define do
   factory :walk_in_safety_sheet do
-    #association :user
+    association :user
     association :space
 
     emergency_contact_name { Faker::Name.name }
     emergency_contact_telephone { Faker::PhoneNumber.phone_number }
+    is_minor { false }
+    participant_signature { Faker::Name.name }
+    participant_telephone_at_home { Faker::PhoneNumber.phone_number }
 
     trait :is_adult do
       is_minor { false }
@@ -19,6 +22,8 @@ FactoryBot.define do
 
     trait :is_minor do
       is_minor { true }
+      participant_signature { nil }
+      participant_telephone_at_home { nil }
       guardian_signature { Faker::Name.name }
       minor_participant_name { Faker::Name.name }
       guardian_telephone_at_home { Faker::PhoneNumber.phone_number }
@@ -27,6 +32,8 @@ FactoryBot.define do
 
     trait :missing_minor_info do
       is_minor { true }
+      participant_signature { nil }
+      participant_telephone_at_home { nil }
       guardian_signature { "" }
       minor_participant_name { "" }
       guardian_telephone_at_home { "" }

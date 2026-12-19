@@ -17,13 +17,13 @@
 
         <button type="button" class="btn btn-outline-secondary mb-3 d-block mx-auto"
                 onclick="this.parentElement.querySelector('iframe').requestFullscreen()">
-            <i class="fa fa-expand"></i> <%= t('learning_area.scorm.fullscreen') %>
+            <i class="fa-solid fa-up-right-and-down-left-from-center"></i> <%= t('learning_area.scorm.fullscreen') %>
         </button>
         <noscript>
             <%= t('learning_area.scorm.javascript_needed') %>
         </noscript>
         <iframe src="<%= scorm_launch_learning_area_path(learning_module) %>"
-                title="<%= learning_module.title %>"
+                title="<%= learning_module.localized_title %>"
                 width="100%"
                 height="680px"
                 class="d-block border rounded"
@@ -73,7 +73,7 @@
 <% if learning_module.extract_valid_urls.present? %>
     <div class="border-top mt-3 pt-3">
         <% learning_module.extract_valid_urls.each do |url| %>
-            <iframe width="100%" height="600px" src="<%= url %>" title="<%= learning_module.title %>" class="d-block border-0"></iframe>
+            <iframe width="100%" height="600px" src="<%= url %>" title="<%= learning_module.localized_title %>" class="d-block border-0"></iframe>
         <% end %>
     </div>
 <% end %>

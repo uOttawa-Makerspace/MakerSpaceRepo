@@ -5,7 +5,8 @@ class ReportGenerator
 
   # What a sheet or title says for a session that has no space.
   UNKNOWN_SPACE = "Unknown"
-  # What a cell says for a session whose training or instructor is missing.
+  # What a cell says for a session whose training or instructor is missing,
+  # or for a user with no gender.
   UNKNOWN = "Unknown"
   # The header of the student number column, which follows every column the
   # user tables have always had. Those columns keep their order and headers
@@ -36,199 +37,159 @@ class ReportGenerator
   def self.generate_visitors_report(start_date, end_date)
     spreadsheet = Axlsx::Package.new
     spreadsheet.workbook.use_autowidth = true
+    all_visits = visits_between(start_date, end_date)
 
-    all_visits =
-      LabSession
-        .where(created_at: start_date..end_date)
-        .joins(:user, :space)
-        .left_joins(user: :uoeng_profile)
-        .select(
-          :"users.id",
-          User.shown_faculty_sql.as("faculty"),
-          :"users.gender",
-          :"users.identity",
-          :"users.program",
-          :"users.program",
-          :"spaces.name"
-        )
-        .to_a
-    # TODO: use visits[0].attributes to auto populate uniq map
-    all_columns = {
-      faculty: all_visits.map { |x| x.faculty }.uniq,
-      identity: all_visits.map { |x| x.identity }.uniq,
-      space: ["Report"] + all_visits.map { |x| x.name }.uniq
-    }
-
-    all_columns[:space].each do |space_name|
+    (["Report"] + all_visits.map(&:name).uniq).each do |space_name|
       spreadsheet
         .workbook
         .add_worksheet(name: space_name) do |sheet|
-          merge_cell = sheet.styles.add_style alignment: { vertical: :center }
-          grey_cell =
-            sheet.styles.add_style bg_color: "dddddd",
-                                   alignment: {
-                                     vertical: :center
-                                   }
-
-          header(sheet, "Visitors", start_date, end_date)
-          space_visits =
-            (
-              if space_name == "Report"
-                all_visits
-              else
-                all_visits.select { |x| x["name"] == space_name }
-              end
-            )
-
-          # Visits by space, special case if overview
-          if space_name == "Report"
-            title(sheet, "Overview")
-            sheet.add_row ["CEED-Wide unique visitors", all_visits.uniq.count]
-            sheet.add_row ["CEED-Wide total visitors", all_visits.count]
-          else
-            title(sheet, "Report for #{space_name}")
-          end
-
-          sheet.add_row # spacing
-
-          # sort by identity
-          table_header(
-            sheet,
-            ["Identity", "Distinct Users", "", "Total Visits"]
-          )
-          space_visits
-            .group_by { |d| User.identity_label(d["identity"]) }
-            .each do |identity, counts|
-              sheet.add_row [identity, counts.uniq.count, "", counts.count],
-                            types: LABEL_ROW
-            end
-
-          sheet.add_row # spacing
-
-          # sort by gender
-          table_header(sheet, %w[Gender Count])
-          space_visits
-            .group_by { |x| x["gender"] }
-            .sort
-            .each do |gender, counts|
-              sheet.add_row [gender, counts.uniq.count], types: LABEL_ROW
-            end
-
-          sheet.add_row # spacing
-
-          table_header(sheet, ["Faculty", "Distinct Users", "", "Total Visits"])
-
-          # sort by faculty
-          space_visits
-            .group_by { |d| User.faculty_label(d.faculty) }
-            .each do |faculty, counts|
-              sheet.add_row [
-                              faculty,
-                              counts.uniq.count,
-                              "",
-                              counts.count
-                            ],
-                            types: LABEL_ROW
-            end
-
-          # group by faculty, identity
-          sheet.add_row # spacing
-
-          table_header(
-            sheet,
-            ["Identity", "Distinct Users", "", "Total Visits", "", "Faculty"]
-          )
-          merge_cell = sheet.styles.add_style alignment: { vertical: :center }
-          grey_cell =
-            sheet.styles.add_style bg_color: "dddddd",
-                                   alignment: {
-                                     vertical: :center
-                                   }
-          toggle_grey = true
-          space_visits
-            .group_by { |x| User.identity_label(x.identity) }
-            .each do |identity, rest|
-              start_cell = sheet.rows.last.cells.first.pos # for merging
-              rest
-                .group_by { |y| User.faculty_label(y.faculty) }
-                .each do |faculty, counts|
-                  sheet.add_row [
-                                  identity,
-                                  counts.uniq.count,
-                                  "",
-                                  counts.count,
-                                  "",
-                                  faculty
-                                ],
-                                style: toggle_grey ? grey_cell : merge_cell,
-                                types: TWO_LABEL_TYPES
-                end
-              end_cell = sheet.rows.last.cells.first.pos
-              sheet.merge_cells Axlsx.cell_r(start_cell[0], start_cell[1] + 1) +
-                                  ":" + Axlsx.cell_r(end_cell[0], end_cell[1])
-              toggle_grey = !toggle_grey
-            end
-
-          # FIXME: test if sorting by users.faculty gives different count than
-          # users.program.include? engineering. Community users might affect this
-          # so also filter by identity == undergrad or grad
-
-          sheet.add_row # spacing
-
-          # group by engineering department
-          # Some programs have the BOM, we need to sanitize at input really
-          table_header(
-            sheet,
-            ["Department", "Distinct Users", "", "Total Visits", "", "Level"]
-          )
-          space_visits
-            .group_by { |x| get_program_department(x.program) }
-            .each do |program, rest|
-              start_cell = sheet.rows.last.cells.first.pos # for merging
-              rest
-                .group_by { |x| get_study_level(x.program) }
-                .sort
-                .each do |level, counts|
-                  sheet.add_row [
-                                  program,
-                                  counts.uniq.count,
-                                  "",
-                                  counts.count,
-                                  "",
-                                  level
-                                ],
-                                style: toggle_grey ? grey_cell : merge_cell,
-                                types: TWO_LABEL_TYPES
-                end
-              end_cell = sheet.rows.last.cells.first.pos
-              sheet.merge_cells Axlsx.cell_r(start_cell[0], start_cell[1] + 1) +
-                                  ":" + Axlsx.cell_r(end_cell[0], end_cell[1])
-              toggle_grey = !toggle_grey
-            end
+          visitors_sheet(sheet, space_name, all_visits, start_date, end_date)
         end
     end
 
     spreadsheet
       .workbook
       .add_worksheet(name: "Programs") do |sheet|
-        table_header(sheet, ["program", "Distinct Users", "", "Total Visits"])
-        all_visits
-          .group_by do |x|
-            if !x.program.nil? and !x.program&.empty?
-              x.program.strip.gsub(/^\W+/, "")
-            else
-              "None"
-            end
-          end
-          .sort
-          .each do |program, counts|
-            sheet.add_row [program, counts.uniq.count, "", counts.count],
-                          types: LABEL_ROW
-          end
+        visit_counts_table(
+          sheet,
+          "program",
+          all_visits.group_by { |visit| program_label(visit.program) }.sort
+        )
       end
 
     spreadsheet
   end
+
+  # The visits of the range, each with its user's identity, gender, shown
+  # faculty and program, and its space's name, oldest visit first: the space
+  # sheets and the groups of every table follow the first visit to each.
+  def self.visits_between(start_date, end_date)
+    LabSession
+      .where(created_at: start_date..end_date)
+      .order(:id)
+      .joins(:user, :space)
+      .left_joins(user: :uoeng_profile)
+      .select(
+        :"users.id",
+        User.shown_faculty_sql.as("faculty"),
+        :"users.gender",
+        :"users.identity",
+        :"users.program",
+        :"spaces.name"
+      )
+      .to_a
+  end
+  private_class_method :visits_between
+
+  # One visitors sheet: the overview of every visit ("Report") or the report
+  # for one space. The grouped tables shade every other group grey, the
+  # alternation carrying on from the faculty table to the department table.
+  def self.visitors_sheet(sheet, space_name, all_visits, start_date, end_date)
+    styles = shading_styles(sheet)
+    header(sheet, "Visitors", start_date, end_date)
+    space_visits = visitors_sheet_title(sheet, space_name, all_visits)
+    sheet.add_row # spacing
+    visitor_breakdowns(sheet, space_visits)
+    sheet.add_row # spacing
+    grey = grouped_visits_table(
+      sheet, %w[Identity Faculty], space_visits.group_by { |visit| User.identity_label(visit.identity) }, styles, true
+    ) { |visits| visits.group_by { |visit| User.faculty_label(visit.faculty) } }
+    sheet.add_row # spacing
+    grouped_visits_table(
+      sheet, %w[Department Level], space_visits.group_by { |visit| get_program_department(visit.program) }, styles, grey
+    ) { |visits| visits.group_by { |visit| get_study_level(visit.program) }.sort }
+  end
+  private_class_method :visitors_sheet
+
+  # Writes the sheet title (and on the overview the visitor totals) and
+  # returns the visits the sheet covers.
+  def self.visitors_sheet_title(sheet, space_name, all_visits)
+    if space_name == "Report"
+      title(sheet, "Overview")
+      sheet.add_row ["CEED-Wide unique visitors", all_visits.uniq.count]
+      sheet.add_row ["CEED-Wide total visitors", all_visits.count]
+      return all_visits
+    end
+
+    title(sheet, "Report for #{space_name}")
+    all_visits.select { |visit| visit["name"] == space_name }
+  end
+  private_class_method :visitors_sheet_title
+
+  # The identity, gender and faculty tables of a visitors sheet.
+  def self.visitor_breakdowns(sheet, visits)
+    visit_counts_table(sheet, "Identity", visits.group_by { |visit| User.identity_label(visit["identity"]) })
+    sheet.add_row # spacing
+    table_header(sheet, %w[Gender Count])
+    visits.group_by { |visit| gender_label(visit["gender"]) }.sort.each do |gender, counts|
+      sheet.add_row [gender, counts.uniq.count], types: LABEL_ROW
+    end
+    sheet.add_row # spacing
+    visit_counts_table(sheet, "Faculty", visits.group_by { |visit| User.faculty_label(visit.faculty) })
+  end
+  private_class_method :visitor_breakdowns
+
+  # A gender as the report tables list it: a missing one as Unknown.
+  def self.gender_label(gender)
+    gender || UNKNOWN
+  end
+  private_class_method :gender_label
+
+  # A table of distinct users and total visits for each group of visits.
+  def self.visit_counts_table(sheet, label, groups)
+    table_header(sheet, [label, "Distinct Users", "", "Total Visits"])
+    groups.each do |name, visits|
+      sheet.add_row [name, visits.uniq.count, "", visits.count], types: LABEL_ROW
+    end
+  end
+  private_class_method :visit_counts_table
+
+  # The row styles of a shaded table, by whether the row is grey.
+  def self.shading_styles(sheet)
+    plain = sheet.styles.add_style alignment: { vertical: :center }
+    grey = sheet.styles.add_style bg_color: "dddddd", alignment: { vertical: :center }
+    { true => grey, false => plain }
+  end
+  private_class_method :shading_styles
+
+  # A two-level table (outer and inner labels): one row per inner group, the
+  # outer label's cells merged down the group, and every other group shaded
+  # grey starting with grey when grey is true. Returns whether the next group
+  # would be grey.
+  def self.grouped_visits_table(sheet, (outer, inner), groups, styles, grey)
+    table_header(sheet, [outer, "Distinct Users", "", "Total Visits", "", inner])
+    groups.each do |label, visits|
+      merged_group(sheet) do
+        yield(visits).each do |sub_label, counts|
+          sheet.add_row [label, counts.uniq.count, "", counts.count, "", sub_label],
+                        style: styles[grey],
+                        types: TWO_LABEL_TYPES
+        end
+      end
+      grey = !grey
+    end
+    grey
+  end
+  private_class_method :grouped_visits_table
+
+  # Merges the first column of the rows the block adds, from the row after
+  # the last one before the block down to the last one it added.
+  def self.merged_group(sheet)
+    start_cell = sheet.rows.last.cells.first.pos
+    yield
+    end_cell = sheet.rows.last.cells.first.pos
+    sheet.merge_cells Axlsx.cell_r(start_cell[0], start_cell[1] + 1) + ":" + Axlsx.cell_r(end_cell[0], end_cell[1])
+  end
+  private_class_method :merged_group
+
+  # A program as the Programs sheet lists it: without surrounding spaces or
+  # leading non-word characters, None when blank.
+  def self.program_label(program)
+    return "None" if program.nil? || program.empty?
+
+    program.strip.gsub(/^\W+/, "")
+  end
+  private_class_method :program_label
 
   # @param [DateTime] start_date
   # @param [DateTime] end_date
@@ -241,10 +202,7 @@ class ReportGenerator
     spreadsheet
       .workbook
       .add_worksheet(name: "Report") do |sheet|
-        title(sheet, "Trainings")
-
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+        dated_title(sheet, "Trainings", start_date, end_date)
         sheet.add_row # spacing
 
         table_header(sheet, ["Training", "Session Count", "Total Attendees"])
@@ -312,151 +270,123 @@ class ReportGenerator
     spreadsheet
   end
 
-  # Fetch certifications, per space
-  # FIXME funfact some training sessions aren't marked as completed?
-  # We're
+  # Certifications per space: a sheet for each space (the sessions without one
+  # under Unknown), then a total sheet over every space. Each sheet counts the
+  # completed sessions and the certificates per training and course:
+  #
+  # ___________|_______Course 1_______|________Total_________|
+  # Training   | Sessions | Certs     | Sessions | Certs     |
+  # -----------|----------|-----------|----------|-----------|
+  # topic 1    |          |           |          |           |
+  # Total      |          |           |          |           |
   def self.generate_certifications_report(start_date, end_date)
     aggregate_data = get_certifications(start_date, end_date)
 
-    # completed sessions and certs awarded
-    # ___________|_______Course 1_______|________Total_________|
-    # Topic name | Sessions | Attendees | Sessions | Attendees |
-    # ----------------------|-----------|----------|-----------|
-    # topic 1    |          |           |          |           |
-    # topic 2    |          |           |          |           |
-    #
-    #
-
     spreadsheet = Axlsx::Package.new
     spreadsheet.workbook.use_autowidth = true
-    # heading_style = spreadsheet.workbook.styles.add_style
     centered_style =
       spreadsheet.workbook.styles.add_style alignment: { horizontal: :center }
-    outside_borders =
-      spreadsheet.workbook.styles.add_style border: {
-                                              style: :thick,
-                                              color: "FF000000",
-                                              edges: %i[left right top bottom]
-                                            }
+    # No cell uses this border style; it stays in the workbook's style table,
+    # which keeps the file as it has always been.
+    spreadsheet.workbook.styles.add_style border: {
+                                            style: :thick,
+                                            color: "FF000000",
+                                            edges: %i[left right top bottom]
+                                          }
 
-    # collect categories for easier looping
-    spaces = []
-    topics = []
-    courses = []
-    aggregate_data.each do |row|
-      spaces << row["space_name"]
-      topics << row["name"]
-      courses << row["course"]
-    end
-    # remove dupes, might include nil so put it at top
-    spaces =
-      spaces
-        .uniq
-        .sort do |a, b|
-          if a && b
-            a <=> b
-          else
-            a ? 1 : -1
-          end
-        end
-        .reverse
-    topics = topics.uniq
-    courses = courses.uniq # .map { |d| d || "None" }
-
-    (spaces + ["total"]).each do |space|
-      space_label = space || UNKNOWN_SPACE
+    table = {
+      courses: aggregate_data.map { |row| row["course"] }.uniq,
+      topics: aggregate_data.map { |row| row["name"] }.uniq,
+      style: centered_style
+    }
+    (certification_spaces(aggregate_data) + ["total"]).each do |space|
+      label = space || UNKNOWN_SPACE
+      rows = certification_rows(aggregate_data, space)
       spreadsheet
         .workbook
-        .add_worksheet(name: space_label) do |sheet|
-          title(sheet, "Makerepo Certifications report")
-          title_string = "Certifications granted in #{space_label}"
-          header(sheet, title_string, start_date, end_date)
-          sheet.column_widths title_string.length + 2
-
-          # push headers, add space to be merged
-          sheet.add_row [""] + courses.map { |d| [d || "Open", ""] }.flatten +
-                          ["Total", ""],
-                        style: centered_style,
-                        types: TEXT
-          # merge subheaders
-          # Plus the total header
-          (courses.count + 1).times do |n|
-            n = n * 2 + 1
-            # NOTE: Merging non-existent cells is bad.
-            # https://github.com/randym/axlsx/issues/189
-            sheet.merge_cells sheet.rows.last.cells[(n..n + 1)]
-          end
-
-          # add an extra for the topic totals
-          sheet.add_row ["Training"] +
-                          ["Completed sessions", "Certs awarded"] *
-                            (courses.count + 1),
-                        style: centered_style
-
-          course_totals = {}
-          courses.each { |c| course_totals[c] = { sessions: 0, certs: 0 } }
-
-          # push data, collect totals meanwhile
-          topics.each do |topic|
-            entry = [topic]
-            courses.each do |course|
-              # push number of completed sessions and certs
-              # for each space, course, topic, get numer of sessions and certs
-              # put each result into an array that looks like [[1,2], [3,4]...]
-              # then element wise sum each into a final [4, 6]
-              this_space =
-                aggregate_data
-                  .find_all do |d|
-                    # get all spaces if doing totals
-                    (d["space_name"] == space || space == "total") and
-                      d["name"] == topic and d["course"] == course
-                  end
-                  .map do |d|
-                    d.values_at("total_sessions", "total_certifications") # get from each result
-                  end
-                  .transpose
-                  .map(&:sum) # vector sum
-
-              # || [0, 0] # default if not found
-              entry += this_space == [] ? [0, 0] : this_space
-            end
-
-            # sum sessions
-            total_sessions = entry.drop(1).each_slice(2).map(&:first).sum
-            total_certs = entry.drop(1).each_slice(2).map(&:last).sum
-            entry += [total_sessions, total_certs]
-
-            # finally push row
-            sheet.add_row entry, style: centered_style, types: LABEL_ROW
-          end
-
-          # push final total row, for each course
-          totals_row = ["Total"]
-          courses.each do |course|
-            course_total =
-              aggregate_data
-                .find_all do |d|
-                  (d["space_name"] == space || space == "total") and
-                    d["course"] == course
-                end
-                .map do |d|
-                  d.values_at("total_sessions", "total_certifications")
-                end
-                .transpose
-                .map(&:sum)
-            course_total = [0, 0] if course_total == []
-            totals_row += course_total
-          end
-
-          totals_row += [
-            totals_row.drop(1).each_slice(2).map(&:first).sum,
-            totals_row.drop(1).each_slice(2).map(&:last).sum
-          ]
-          sheet.add_row totals_row, style: centered_style
+        .add_worksheet(name: label) do |sheet|
+          certifications_sheet(sheet, label, rows, table, start_date, end_date)
         end
     end
     spreadsheet
   end
+
+  # The certification rows of a space (nil for the sessions without one), or
+  # every row for the total sheet.
+  def self.certification_rows(aggregate_data, space)
+    return aggregate_data.to_a if space == "total"
+
+    aggregate_data.select { |row| row["space_name"] == space }
+  end
+  private_class_method :certification_rows
+
+  # The spaces of the certification rows, by name descending, the sessions
+  # without a space (nil) last.
+  def self.certification_spaces(aggregate_data)
+    aggregate_data
+      .map { |row| row["space_name"] }
+      .uniq
+      .sort do |a, b|
+        if a && b
+          a <=> b
+        else
+          a ? 1 : -1
+        end
+      end
+      .reverse
+  end
+  private_class_method :certification_spaces
+
+  # One certifications sheet: the title and dates, the course headings, a row
+  # per training and the totals row.
+  def self.certifications_sheet(sheet, space_label, rows, table, start_date, end_date)
+    title(sheet, "Makerepo Certifications report")
+    title_string = "Certifications granted in #{space_label}"
+    header(sheet, title_string, start_date, end_date)
+    sheet.column_widths title_string.length + 2
+    certification_headings(sheet, table[:courses], table[:style])
+
+    table[:topics].each do |topic|
+      counts = certification_counts(rows.select { |row| row["name"] == topic }, table[:courses])
+      sheet.add_row [topic, *counts], style: table[:style], types: LABEL_ROW
+    end
+    sheet.add_row ["Total", *certification_counts(rows, table[:courses])], style: table[:style]
+  end
+  private_class_method :certifications_sheet
+
+  # The two heading rows: each course (a blank course is Open) and Total over
+  # two merged columns, then the sessions and certificates columns under them.
+  def self.certification_headings(sheet, courses, style)
+    sheet.add_row [""] + courses.map { |course| [course || "Open", ""] }.flatten + ["Total", ""],
+                  style: style,
+                  types: TEXT
+    # Merging non-existent cells is bad: https://github.com/randym/axlsx/issues/189
+    (courses.count + 1).times do |n|
+      first = n * 2 + 1
+      sheet.merge_cells sheet.rows.last.cells[(first..first + 1)]
+    end
+    sheet.add_row ["Training"] + ["Completed sessions", "Certs awarded"] * (courses.count + 1),
+                  style: style
+  end
+  private_class_method :certification_headings
+
+  # The completed sessions and certificates of the rows for each course, then
+  # their totals over every course.
+  def self.certification_counts(rows, courses)
+    counts =
+      courses.flat_map do |course|
+        course_certification_counts(rows.select { |row| row["course"] == course })
+      end
+    counts + [counts.each_slice(2).sum(&:first), counts.each_slice(2).sum(&:last)]
+  end
+  private_class_method :certification_counts
+
+  # The completed sessions and certificates of the rows, [0, 0] for none.
+  def self.course_certification_counts(rows)
+    sums = rows.map { |row| row.values_at("total_sessions", "total_certifications") }.transpose.map(&:sum)
+    sums.empty? ? [0, 0] : sums
+  end
+  private_class_method :course_certification_counts
 
   def self.get_new_users(start_date, end_date)
     User.including_deleted.where(created_at: start_date..end_date)
@@ -465,212 +395,179 @@ class ReportGenerator
   # @param [DateTime] start_date
   # @param [DateTime] end_date
   def self.generate_new_users_report(start_date, end_date)
-    # users = User.between_dates_picked(start_date, end_date)
-    # users = User.where(created_at: start_date..end_date)
     users = get_new_users(start_date, end_date)
 
     # Breakdown by faculty, department (for engineering/non-engineer %), Study level
-
     spreadsheet = Axlsx::Package.new
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Demographics") do |sheet|
-        header(sheet, "New Users Breakdown", start_date, end_date)
-
-        sheet.add_row ["Total new users", users.count]
-        sheet.add_row
-
-        title(sheet, "Year of Study")
-        User
-          .years_of_study_in_order(users.current_years_of_study.tally)
-          .each do |year, count|
-            sheet.add_row [year, count], types: year_row_types(year)
-          end
-
-        sheet.add_row
-        title(sheet, "Level of Study")
-        push_hash(
-          sheet,
-          users
-            .group(:identity)
-            .count
-            .each_with_object(Hash.new(0)) do |(identity, count), counts|
-              counts[User.identity_label(identity)] += count
-            end
-        )
-
-        sheet.add_row
-        title(sheet, "Gender")
-        users
-          .group(:gender)
-          .count
-          .sort
-          .each { |key, value| sheet.add_row [key, value], types: LABEL_ROW }
-      end
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Faculties") do |sheet|
-        header(sheet, "Users by Faculty, Department", start_date, end_date)
-
-        merge_cell = sheet.styles.add_style alignment: { vertical: :center }
-        grey_cell =
-          sheet.styles.add_style bg_color: "dddddd",
-                                 alignment: {
-                                   vertical: :center
-                                 }
-
-        # By Study level
-        # Engineering/non-engineering
-
-        # By faculty
-        title(sheet, "By Faculty")
-        table_header(sheet, ["Faculty", "New Users"])
-        push_hash(
-          sheet,
-          users
-            .count_by_shown_faculty
-            .each_with_object(Hash.new(0)) do |(faculty, count), counts|
-              counts[User.faculty_label(faculty)] += count
-            end
-        )
-        sheet.add_row ["Total", users.count]
-        sheet.add_row
-
-        # program summaries as a cross table
-        # Count who's in engineering, who's not
-        # Count who's in Masters, phd, etc.
-        # HACK this is literally just a regex count.
-        # Try to categorize programs into a relational database
-        # Because I don't believe this is totally accurate
-        title(sheet, "By Department")
-        table_header(sheet, ["Department", "New Users", "", "Level"])
-        toggle_grey = true
-        users
-          .group_by { |x| get_program_department(x.program) }
-          .each do |program, counts|
-            start_cell = sheet.rows.last.cells.first.pos # for merging
-            counts
-              .group_by { |x| get_study_level(x.program) }
-              .each do |level, counts|
-                sheet.add_row [program, counts.count, "", level],
-                              style: toggle_grey ? grey_cell : merge_cell
-              end
-            toggle_grey = !toggle_grey
-            end_cell = sheet.rows.last.cells.first.pos
-            sheet.merge_cells Axlsx.cell_r(start_cell[0], start_cell[1] + 1) +
-                                ":" + Axlsx.cell_r(end_cell[0], end_cell[1])
-          end
-
-        sheet.add_row
-
-        # By program
-        programs = users.group(:program).count
-        title(sheet, "By program")
-        push_hash(
-          sheet,
-          programs
-            .transform_keys { |k| k == "" ? "Blank - No Program" : k }
-            .sort_by { |_k, v| [-v] }
-        )
-
-        sheet.column_widths 55
-      end
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Report") do |sheet|
-        title(sheet, "New Users")
-
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
-        sheet.add_row # spacing
-
-        sheet.add_row # spacing
-        sheet.add_row # spacing
-
-        male = users.where(gender: "Male").count
-        female = users.where(gender: "Female").count
-        other = users.where(gender: "Other").count
-        prefer_not = users.where(gender: "Prefer not to specify").count
-        final_other = other + prefer_not
-
-        sheet.add_chart(
-          Axlsx::Pie3DChart,
-          rot_x: 90,
-          start_at: "D1",
-          end_at: "G13",
-          grouping: :stacked,
-          show_legend: true,
-          title: "Gender of new users"
-        ) do |chart|
-          chart.add_series data: [male, female, final_other],
-                           labels: [
-                             "Male",
-                             "Female",
-                             "Other/Prefer not to specify"
-                           ],
-                           colors: %w[1FC3AA 8624F5 A8A8A8 A8A8A8]
-          chart.add_series data: [male, female, final_other],
-                           labels: [
-                             "Male",
-                             "Female",
-                             "Other/Prefer not to specify"
-                           ],
-                           colors: %w[FFFF00 FFFF00 FFFF00]
-          chart.d_lbls.show_percent = true
-          chart.d_lbls.d_lbl_pos = :bestFit
-        end
-
-        sheet.add_row # spacing
-        sheet.add_row # spacing
-        sheet.add_row # spacing
-        sheet.add_row # spacing
-
-        title(sheet, "Overview")
-
-        users
-          .group_by(&:identity)
-          .each do |identity, values|
-            sheet.add_row [identity, values.length], types: LABEL_ROW
-          end
-
-        sheet.add_row # spacing
-
-        columns = [
-          "Name",
-          "Username",
-          "Email",
-          "Gender",
-          "Identity",
-          "Faculty",
-          "Year of Study",
-          "Student ID",
-          "Joined on",
-          STUDENT_NUMBER
-        ]
-        table_header(sheet, columns)
-
-        users.with_shown_faculty.each do |user|
-          sheet.add_row [
-                          user.name,
-                          user.username,
-                          user.email,
-                          user.gender,
-                          user.identity,
-                          user.shown_faculty,
-                          user.current_year_of_study,
-                          user.created_at.in_time_zone.strftime("%Y-%m-%d %H:%M"),
-                          nil,
-                          user.student_id
-                        ],
-                        types: NEW_USER_TYPES
-        end
-      end
-
+    workbook = spreadsheet.workbook
+    workbook.add_worksheet(name: "Demographics") do |sheet|
+      new_users_demographics(sheet, users, start_date, end_date)
+    end
+    workbook.add_worksheet(name: "Faculties") do |sheet|
+      new_users_faculties(sheet, users, start_date, end_date)
+    end
+    workbook.add_worksheet(name: "Report") do |sheet|
+      new_users_list(sheet, users, start_date, end_date)
+    end
     spreadsheet
   end
+
+  # The Demographics sheet: the total, then the users by year of study, level
+  # of study and gender.
+  def self.new_users_demographics(sheet, users, start_date, end_date)
+    header(sheet, "New Users Breakdown", start_date, end_date)
+
+    sheet.add_row ["Total new users", users.count]
+    sheet.add_row
+
+    title(sheet, "Year of Study")
+    User
+      .years_of_study_in_order(users.current_years_of_study.tally)
+      .each { |year, count| sheet.add_row [year, count], types: year_row_types(year) }
+
+    sheet.add_row
+    title(sheet, "Level of Study")
+    push_hash(
+      sheet,
+      labelled_counts(users.group(:identity).order(:identity).count) { |identity| User.identity_label(identity) }
+    )
+
+    sheet.add_row
+    title(sheet, "Gender")
+    push_hash(sheet, labelled_counts(users.group(:gender).count) { |gender| gender_label(gender) }.sort)
+  end
+  private_class_method :new_users_demographics
+
+  # The Faculties sheet: the users by faculty, by department and level, and by
+  # program, most common first (programs with the same count by name).
+  def self.new_users_faculties(sheet, users, start_date, end_date)
+    header(sheet, "Users by Faculty, Department", start_date, end_date)
+    styles = shading_styles(sheet)
+
+    title(sheet, "By Faculty")
+    table_header(sheet, ["Faculty", "New Users"])
+    push_hash(sheet, labelled_counts(users.count_by_shown_faculty) { |faculty| User.faculty_label(faculty) })
+    sheet.add_row ["Total", users.count]
+    sheet.add_row
+
+    # HACK this is literally just a regex count. Try to categorize programs
+    # into a relational database, because this is not totally accurate.
+    new_users_departments(sheet, users, styles)
+    sheet.add_row
+
+    title(sheet, "By program")
+    push_hash(
+      sheet,
+      users
+        .group(:program)
+        .order(:program)
+        .count
+        .transform_keys { |program| program == "" ? "Blank - No Program" : program }
+        .sort_by.with_index { |(_program, count), index| [-count, index] }
+    )
+
+    sheet.column_widths 55
+  end
+  private_class_method :new_users_faculties
+
+  # The users by department, a row per level of study, the department's cells
+  # merged down its rows and every other department shaded grey. Departments
+  # and levels follow the first user of each.
+  def self.new_users_departments(sheet, users, styles)
+    title(sheet, "By Department")
+    table_header(sheet, ["Department", "New Users", "", "Level"])
+    grey = true
+    users
+      .order(:id)
+      .group_by { |user| get_program_department(user.program) }
+      .each do |department, members|
+        merged_group(sheet) do
+          members
+            .group_by { |user| get_study_level(user.program) }
+            .each { |level, counts| sheet.add_row [department, counts.count, "", level], style: styles[grey] }
+        end
+        grey = !grey
+      end
+  end
+  private_class_method :new_users_departments
+
+  # Counts added up under the label the block gives each key, in the order
+  # the labels first appear.
+  def self.labelled_counts(counts)
+    counts.each_with_object(Hash.new(0)) { |(key, count), labelled| labelled[yield(key)] += count }
+  end
+  private_class_method :labelled_counts
+
+  # The Report sheet: the dates, the gender chart, the users per identity and
+  # the list of new users.
+  def self.new_users_list(sheet, users, start_date, end_date)
+    dated_title(sheet, "New Users", start_date, end_date)
+    3.times { sheet.add_row } # spacing
+
+    new_users_gender_chart(sheet, users)
+    4.times { sheet.add_row } # spacing
+
+    title(sheet, "Overview")
+    push_hash(sheet, users.order(:id).group_by(&:identity).transform_values(&:length))
+    sheet.add_row # spacing
+
+    new_users_table(sheet, users)
+  end
+  private_class_method :new_users_list
+
+  # A pie chart of the new users' genders, Other and Prefer not to specify
+  # together.
+  def self.new_users_gender_chart(sheet, users)
+    data = [
+      users.where(gender: "Male").count,
+      users.where(gender: "Female").count,
+      users.where(gender: "Other").count + users.where(gender: "Prefer not to specify").count
+    ]
+    labels = ["Male", "Female", "Other/Prefer not to specify"]
+
+    sheet.add_chart(
+      Axlsx::Pie3DChart,
+      rot_x: 90,
+      start_at: "D1",
+      end_at: "G13",
+      grouping: :stacked,
+      show_legend: true,
+      title: "Gender of new users"
+    ) do |chart|
+      chart.add_series data: data, labels: labels, colors: %w[1FC3AA 8624F5 A8A8A8 A8A8A8]
+      chart.add_series data: data, labels: labels, colors: %w[FFFF00 FFFF00 FFFF00]
+      chart.d_lbls.show_percent = true
+      chart.d_lbls.d_lbl_pos = :bestFit
+    end
+  end
+  private_class_method :new_users_gender_chart
+
+  # The list of new users, oldest account first, in the columns it has always
+  # had (see STUDENT_NUMBER).
+  def self.new_users_table(sheet, users)
+    table_header(
+      sheet,
+      ["Name", "Username", "Email", "Gender", "Identity", "Faculty", "Year of Study", "Student ID", "Joined on",
+       STUDENT_NUMBER]
+    )
+
+    users.with_shown_faculty.order(:id).each do |user|
+      sheet.add_row [
+                      user.name,
+                      user.username,
+                      user.email,
+                      user.gender,
+                      user.identity,
+                      user.shown_faculty,
+                      user.current_year_of_study,
+                      user.created_at.in_time_zone.strftime("%Y-%m-%d %H:%M"),
+                      nil,
+                      user.student_id
+                    ],
+                    types: NEW_USER_TYPES
+    end
+  end
+  private_class_method :new_users_table
 
   # One attendee line, starting under the first header (see STUDENT_NUMBER),
   # with the student number in the last column. A missing attendee name,
@@ -715,72 +612,56 @@ class ReportGenerator
 
     spreadsheet = Axlsx::Package.new
 
-    certifications.each do |_space, space_certifications|
+    certifications.each_value do |space_certifications|
       space_name =
         space_certifications[0].training_session.space&.name || UNKNOWN_SPACE
       spreadsheet
         .workbook
         .add_worksheet(name: "Report - #{space_name}") do |sheet|
-          merge_cell = sheet.styles.add_style alignment: { vertical: :center }
-
-          title(sheet, "Training Attendees - #{space_name}")
-
-          sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-          sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
-          sheet.add_row # spacing
-
-          columns = [
-            "Student ID",
-            "Name",
-            "Email Address",
-            "Certification Type",
-            "Certification Date",
-            "Instructor",
-            "Course",
-            "Facility",
-            STUDENT_NUMBER
-          ]
-          table_header(sheet, columns)
-
-          space_certifications.each do |certification|
-            sheet.add_row attendee_row(certification), types: ATTENDEE_TYPES
-          end
-
-          sheet.add_row #spacing
-
-          one_decimal = sheet.styles.add_style format_code: "0.0"
-          month_header = ["Month"]
-          month_average = ["Month average of attendees per sessions"]
-          calendar_periods(start_date, end_date, :month).each do |month|
-            month_header << month.first.strftime("%B")
-            month_average << average_attendees_per_session(
-              space_certifications,
-              month
-            )
-          end
-
-          table_header(sheet, month_header)
-          sheet.add_row month_average, style: one_decimal
-          sheet.add_row # spacing
-
-          week_header = ["Week"]
-          week_average = ["Week average of attendees per sessions"]
-          calendar_periods(start_date, end_date, :week).each do |week|
-            week_header << "#{week.first.strftime("%Y-%m-%d")} to #{week.last.strftime("%Y-%m-%d")}"
-            week_average << average_attendees_per_session(
-              space_certifications,
-              week
-            )
-          end
-
-          table_header(sheet, week_header)
-          sheet.add_row week_average, style: one_decimal
-          sheet.add_row # spacing
+          attendees_sheet(sheet, space_name, space_certifications, start_date, end_date)
         end
     end
 
     spreadsheet
   end
+
+  # One space's attendees sheet: the attendee list, then the monthly and
+  # weekly averages of attendees per session.
+  def self.attendees_sheet(sheet, space_name, certifications, start_date, end_date)
+    # No cell uses this style; it stays in the workbook's style table, which
+    # keeps the file as it has always been.
+    sheet.styles.add_style alignment: { vertical: :center }
+
+    dated_title(sheet, "Training Attendees - #{space_name}", start_date, end_date)
+    sheet.add_row # spacing
+
+    table_header(
+      sheet,
+      ["Student ID", "Name", "Email Address", "Certification Type", "Certification Date", "Instructor", "Course",
+       "Facility", STUDENT_NUMBER]
+    )
+    certifications.each { |certification| sheet.add_row attendee_row(certification), types: ATTENDEE_TYPES }
+    sheet.add_row # spacing
+
+    one_decimal = sheet.styles.add_style format_code: "0.0"
+    months = calendar_periods(start_date, end_date, :month)
+    attendee_averages(sheet, ["Month", "Month average of attendees per sessions"], months, certifications,
+                      one_decimal) { |month| month.first.strftime("%B") }
+    weeks = calendar_periods(start_date, end_date, :week)
+    attendee_averages(sheet, ["Week", "Week average of attendees per sessions"], weeks, certifications,
+                      one_decimal) { |week| "#{week.first.strftime("%Y-%m-%d")} to #{week.last.strftime("%Y-%m-%d")}" }
+  end
+  private_class_method :attendees_sheet
+
+  # A heading row naming each period (as the block names it) and a row of the
+  # average attendees per session in each, then a spacing row.
+  def self.attendee_averages(sheet, (heading, label), periods, certifications, style)
+    table_header(sheet, [heading] + periods.map { |period| yield period })
+    sheet.add_row [label] + periods.map { |period| average_attendees_per_session(certifications, period) },
+                  style: style
+    sheet.add_row # spacing
+  end
+  private_class_method :attendee_averages
 
   def self.generate_new_projects_report(start_date, end_date)
     repositories =
@@ -790,101 +671,73 @@ class ReportGenerator
         .preload(:categories, :equipments)
 
     spreadsheet = Axlsx::Package.new
-
-    # Category|Count
-    # --------|-----
-    # cat 1   |10
-    # cat 2   |20
-
-    # group by category, first find all categories
-    # NOTE schema is messed up, yes there's a separate category for each repo
-    # category_count = Category.where(created_at: start_date..end_date).group(:name).count
-    # category_count = Category.where(created_at: start_date..end_date).joins(:repository).group(:name).count
-    # repositories.select(:category).group(:name).count
-
-    category_count = Hash.new(0)
-    equipment_count = Hash.new(0)
-    repositories.each do |repo|
-      repo.categories.each { |cat| category_count[cat.name] += 1 }
-      repo.equipments.each { |equip| equipment_count[equip.name] += 1 }
+    spreadsheet.workbook.add_worksheet(name: "Statistics") do |sheet|
+      new_projects_statistics(sheet, repositories, start_date, end_date)
     end
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Statistics") do |sheet|
-        title(sheet, "Various statistics")
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["Total New Projects", repositories.count]
-
-        sheet.add_row # spacing
-
-        title(sheet, "Categories")
-        push_hash(sheet, category_count)
-        # add total sum
-        sheet.add_row ["Total", category_count.values.sum]
-
-        sheet.add_row
-
-        title(sheet, "Equipment usage")
-        push_hash(sheet, equipment_count)
-        sheet.add_row ["Total", equipment_count.values.sum]
-
-        sheet.add_row
-
-        title(sheet, "Licenses")
-        total_licenses = 0
-        repositories
-          .group(:license)
-          .count
-          .each do |key, value|
-            sheet.add_row [key, value], types: LABEL_ROW
-            total_licenses += value
-          end
-        sheet.add_row ["Total", total_licenses]
-
-        sheet.add_row
-        title(sheet, "Share types")
-        total_share_type = 0
-        repositories
-          .group(:share_type)
-          .count
-          .each do |key, value|
-            sheet.add_row [key, value], types: LABEL_ROW
-            total_share_type += value
-          end
-        sheet.add_row ["Total", total_share_type]
-      end
-
-    spreadsheet
-      .workbook
-      .add_worksheet(name: "Report") do |sheet|
-        title(sheet, "New Projects")
-
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
-        sheet.add_row # spacing
-
-        # FIXME: this sucks, fix it
-        # Title, created_at, URL
-        table_header(sheet, %w[Title Users URL Categories])
-
-        repositories.each do |repository|
-          sheet.add_row [
-                          repository.title,
-                          repository.users.map(&:name).join(", "),
-                          Rails.application.routes.url_helpers.repository_path(
-                            id: repository.id,
-                            user_username: repository.user_username
-                          ),
-                          repository.categories.map(&:name).join(", ")
-                        ],
-                        types: TEXT
-        end
-      end
-
+    spreadsheet.workbook.add_worksheet(name: "Report") do |sheet|
+      new_projects_listing(sheet, repositories, start_date, end_date)
+    end
     spreadsheet
   end
+
+  # How many projects use each category and piece of equipment (every project has its own
+  # category rows, so they are counted by name), then the licence and share type tallies.
+  def self.new_projects_statistics(sheet, repositories, start_date, end_date)
+    dated_title(sheet, "Various statistics", start_date, end_date)
+    sheet.add_row ["Total New Projects", repositories.count]
+    sheet.add_row # spacing
+
+    title(sheet, "Categories")
+    tally_rows_by_name(sheet, repositories, :categories)
+    sheet.add_row
+
+    title(sheet, "Equipment usage")
+    tally_rows_by_name(sheet, repositories, :equipments)
+    sheet.add_row
+
+    title(sheet, "Licenses")
+    tally_rows_by_column(sheet, repositories, :license)
+    sheet.add_row
+    title(sheet, "Share types")
+    tally_rows_by_column(sheet, repositories, :share_type)
+  end
+  private_class_method :new_projects_statistics
+
+  def self.new_projects_listing(sheet, repositories, start_date, end_date)
+    dated_title(sheet, "New Projects", start_date, end_date)
+    sheet.add_row # spacing
+    table_header(sheet, %w[Title Users URL Categories])
+
+    repositories.each do |repository|
+      sheet.add_row [
+                      repository.title,
+                      repository.users.map(&:name).join(", "),
+                      Rails.application.routes.url_helpers.repository_path(
+                        id: repository.id,
+                        user_username: repository.user_username
+                      ),
+                      repository.categories.map(&:name).join(", ")
+                    ],
+                    types: TEXT
+    end
+  end
+  private_class_method :new_projects_listing
+
+  # One row per distinct name of the repositories' categories or equipment, then the total
+  def self.tally_rows_by_name(sheet, repositories, association)
+    counts = repositories.flat_map { |repository| repository.public_send(association).map(&:name) }.tally
+    push_hash(sheet, counts)
+    sheet.add_row ["Total", counts.values.sum]
+  end
+  private_class_method :tally_rows_by_name
+
+  # One row per value of the column, with how many repositories have it, then the total
+  def self.tally_rows_by_column(sheet, repositories, column)
+    counts = repositories.group(column).count
+    push_hash(sheet, counts)
+    sheet.add_row ["Total", counts.values.sum]
+  end
+  private_class_method :tally_rows_by_column
 
   # The type, location, date and instructor lines of a single session
   # workbook. A missing training, space or instructor shows Unknown.
@@ -935,7 +788,7 @@ class ReportGenerator
         .joins(:user)
         .where("space_id" => id)
         .where("sign_in_time < ?", now)
-        .where("sign_out_time > ?", now)
+        .active_at(now)
 
     spreadsheet = Axlsx::Package.new
 
@@ -1006,9 +859,7 @@ class ReportGenerator
     spreadsheet = Axlsx::Package.new
 
     spreadsheet.workbook.add_worksheet do |sheet|
-      title(sheet, "Visitors by Hour")
-      sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-      sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+      dated_title(sheet, "Visitors by Hour", start_date, end_date)
       sheet.add_row # spacing
 
       header = ["Date"]
@@ -1040,10 +891,7 @@ class ReportGenerator
     spreadsheet
       .workbook
       .add_worksheet(name: "Report") do |sheet|
-        title(sheet, "Purchased kits")
-
-        sheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-        sheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+        dated_title(sheet, "Purchased kits", start_date, end_date)
         sheet.add_row # spacing
 
         table_header(sheet, ["Kit name", "User", "Date", "Delivery Status"])
@@ -1068,7 +916,6 @@ class ReportGenerator
   def self.get_trainings(start_date, end_date)
     t = Training.arel_table
     ts = TrainingSession.arel_table
-    tsu = Arel::Table.new(:training_sessions_users)
     u = User.arel_table
     uu = User.arel_table.alias("trainers")
     s = Space.arel_table
@@ -1094,17 +941,13 @@ class ReportGenerator
           ts.join(t).on(t[:id].eq(ts[:training_id])).join_sources
         ) # training type
         # NOTE LEFT JOIN because some sessions aren't showing up otherwise
-        # .joins(ts.join(tsu).on(ts[:id].eq(tsu[:training_session_id])).join_sources)
         .joins(
           "LEFT JOIN training_sessions_users ON training_sessions_users.training_session_id=training_sessions.id"
         )
-        # .joins(ts.join(u).on(u[:id].eq(tsu[:user_id])).join_sources) # get users
         .joins("LEFT JOIN users ON users.id=training_sessions_users.user_id")
         .joins(
           ts.join(uu).on(uu[:id].eq(ts[:user_id])).join_sources
         ) # join trainers
-        # .joins('LEFT JOIN users trainers on trainers.id=training_sessions.user_id')
-        # .joins(ts.join(s).on(s[:id].eq(ts[:space_id])).join_sources)
         .joins(
           "LEFT JOIN spaces ON spaces.id=training_sessions.space_id"
         ) # some don't have space id?
@@ -1171,14 +1014,20 @@ class ReportGenerator
                          { style: :thick, color: "00000000", edges: [:bottom] }
   end
 
+  # The title row, then the From and To rows; returns the title and To rows.
+  def self.dated_title(worksheet, title, start_date, end_date)
+    top_row = self.title(worksheet, title)
+    worksheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
+    [top_row, worksheet.add_row(["To", end_date.strftime("%Y-%m-%d")])]
+  end
+
+  # The dated title with a border around it, then a spacing row.
   # @param [Axlsx::Worksheet] worksheet
   # @param [String] title
   # @param [DateTime] start_date
   # @param [DateTime] end_date
   def self.header(worksheet, title, start_date, end_date)
-    top_row = self.title(worksheet, title)
-    worksheet.add_row ["From", start_date.strftime("%Y-%m-%d")]
-    bottom_row = worksheet.add_row ["To", end_date.strftime("%Y-%m-%d")]
+    top_row, bottom_row = dated_title(worksheet, title, start_date, end_date)
     worksheet.add_border top_row.cells.first.reference + ":" +
                            bottom_row.cells.last.reference
     worksheet.add_row # spacing

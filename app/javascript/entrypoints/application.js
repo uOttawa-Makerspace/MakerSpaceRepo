@@ -10,7 +10,6 @@ import "../src/photo_gallery";
 import "../src/requests";
 import { csrfHeaders } from "../src/csrf";
 import { reportFailure, requestJson } from "../src/request_error";
-import "../src/settings";
 import "../src/sorting";
 import "../src/tabledata";
 import "../src/accordion-load";
@@ -25,6 +24,7 @@ import.meta.glob("../images/**", { eager: true });
 
 import { Tooltip, Popover } from "bootstrap";
 import "@hotwired/turbo-rails";
+import { disposeBootstrapComponents } from "../src/bootstrap_components";
 
 document.addEventListener("turbo:before-render", (event) => {
   event.detail.newBody
@@ -43,6 +43,12 @@ const disableTurboUnlessOptedIn = (root = document) => {
     if (turboOptedOut(el)) el.dataset.turbo = "false";
   });
 };
+
+// The page's Bootstrap components are disposed before Turbo keeps a copy of
+// the page it leaves, and again before it draws the next page (it keeps no
+// copy after a form is sent).
+document.addEventListener("turbo:before-cache", disposeBootstrapComponents);
+document.addEventListener("turbo:before-render", disposeBootstrapComponents);
 
 document.addEventListener("turbo:load", () => {
   // Initialize Bootstrap Tooltips
@@ -67,34 +73,6 @@ document.addEventListener("turbo:load", () => {
   // Disable Turbo on forms/links not explicitly opted in
   disableTurboUnlessOptedIn();
 });
-
-window.setSpace = async function () {
-  const spaceIdInput = document.getElementById("set_space_id");
-  if (!spaceIdInput) return;
-
-  const space_id = spaceIdInput.value;
-  const url = "/staff_dashboard/change_space";
-
-  try {
-    await requestJson(url, {
-      method: "PUT",
-      credentials: "include",
-      headers: csrfHeaders({
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      }),
-      body: JSON.stringify({
-        space_id: space_id,
-        training: window.location.href.includes("training_sessions"),
-        questions: window.location.href.includes("questions"),
-        shifts: window.location.href.includes("shifts"),
-      }),
-    });
-    window.location.reload();
-  } catch (error) {
-    reportFailure(error);
-  }
-};
 
 /** @type {any} */ (window).debounce = function (func, wait, immediate) {
   let timeout;

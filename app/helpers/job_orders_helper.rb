@@ -5,10 +5,11 @@ module JobOrdersHelper
     number_with_precision(amount, precision: 2, separator: ".", delimiter: "")
   end
 
-  # A listed service with the price per unit this user pays, in the page language: "PLA ($15.0/g)".
+  # A listed service with the price per unit this user pays, in the page language: "PLA ($15.0/g)"
+  # (the service's French name on French pages, when it has one).
   def job_service_label(service, user)
     price = user.internal? ? service.internal_price : service.external_price
-    t("job_orders.wizard.step_2.service_with_price", name: service.name, unit: service.unit,
+    t("job_orders.wizard.step_2.service_with_price", name: service.localized_name, unit: service.unit,
                                                      price: number_with_delimiter(price, delimiter: ""))
   end
 

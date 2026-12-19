@@ -43,7 +43,7 @@ RSpec.describe JobOrder, "#work_fingerprint", type: :model do
     task = order.job_tasks.create!(title: "Serviced", job_type: job_type, job_service: service)
     expect(fingerprint).to eq(digest([[task.id, job_type.id, service.id, "Nylon", [], [], []]]))
 
-    JobService.where(id: service.id).update_all(name: "Nylon 12") # rubocop:disable Rails/SkipsModelValidations
+    JobService.where(id: service.id).update_all(name: "Nylon 12") # rubocop:disable Rails/SkipsModelValidations -- update! copies a service (CopiesOnEdit) and the task keeps the old row
     expect(fingerprint).to eq(digest([[task.id, job_type.id, service.id, "Nylon 12", [], [], []]]))
   end
 

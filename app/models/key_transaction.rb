@@ -4,7 +4,10 @@ class KeyTransaction < ApplicationRecord
 
   validates :user, presence: true
   validates :key, presence: true
+  # The deposit the assign form accepts: 0 to 999.99, the range the column held before it was widened.
   validates :deposit_amount, presence: true
+  validates :deposit_amount, allow_nil: true,
+                             numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 999.99 }
 
   # A key has at most one open transaction. Key#assign_to! holds the key's row lock while it checks, and the
   # partial unique index on open transactions is the final guarantee.

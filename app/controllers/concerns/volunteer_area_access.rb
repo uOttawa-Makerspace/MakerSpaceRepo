@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
-# Gates for the volunteer area. Guests are sent to login; other users are refused.
-#   volunteer_access  staff, admins and volunteer-program members
-#   staff_access      staff and admins only
+# The volunteer area's gate: staff, admins and volunteer-program members. Guests are sent to login; other
+# users are refused. Staff-only pages of the area use StaffOnly#ensure_staff.
 module VolunteerAreaAccess
   extend ActiveSupport::Concern
 
@@ -17,16 +16,6 @@ module VolunteerAreaAccess
 
     if current_user.staff? || current_user.volunteer?
       record_authorization!(:volunteer)
-    else
-      deny_volunteer_area
-    end
-  end
-
-  def staff_access
-    return signed_in unless signed_in?
-
-    if current_user.staff?
-      record_authorization!(:staff)
     else
       deny_volunteer_area
     end

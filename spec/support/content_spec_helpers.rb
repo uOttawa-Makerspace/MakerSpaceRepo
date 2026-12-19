@@ -47,12 +47,14 @@ module ContentSpecHelpers
   end
 
   # Writes +content+ to a tmp file with the given (possibly hostile) +filename+
-  # and wraps it as an upload.
+  # and wraps it as an upload. The upload holds its own copy of the file, so
+  # the directory is removed straight away.
   def content_named_upload(filename, content: "hello", type: "text/plain")
-    dir = Dir.mktmpdir("content-upload")
-    path = File.join(dir, "payload")
-    File.binwrite(path, content)
-    Rack::Test::UploadedFile.new(path, type, original_filename: filename)
+    Dir.mktmpdir("content-upload") do |dir|
+      path = File.join(dir, "payload")
+      File.binwrite(path, content)
+      Rack::Test::UploadedFile.new(path, type, original_filename: filename)
+    end
   end
 
   # A one-pixel BMP: a picture FastImage can measure but photos do not accept.

@@ -6,7 +6,7 @@ require "rails_helper"
 # printer's last session; thread 2 then runs its whole request. Without a lock around the read,
 # close and open, both requests close the same old session and each leaves its own new session
 # in use. With the printer locked, the second request waits and then sees the first one's session.
-RSpec.describe "Linking one printer to two users at once", type: :request do
+RSpec.describe "Linking one printer to two users at once", type: :request, mutant_expression: "PrintersController*" do
   self.use_transactional_tests = false
 
   let(:password) { "asa32A353#" }
@@ -53,7 +53,7 @@ RSpec.describe "Linking one printer to two users at once", type: :request do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       last
     end

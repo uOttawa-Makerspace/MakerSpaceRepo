@@ -60,7 +60,7 @@ class Membership
       return :removed if state == :gone
       return :paid if Payments::ShopifyAdapter::DraftStatus.paid?(draft)
 
-      removal_outcome(Payments::ShopifyAdapter::DraftRemoval.call(gid).outcome)
+      removal_outcome(Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}").outcome)
     end
 
     def removal_outcome(outcome)

@@ -17,6 +17,11 @@ class BookingMailerPreview < ActionMailer::Preview
     BookingMailer.send_booking_approved(booking.id)
   end
 
+  def send_booking_updated
+    booking = find_or_build_booking
+    BookingMailer.send_booking_updated(booking.id)
+  end
+
   def send_booking_declined
     booking = find_or_build_booking
     BookingMailer.send_booking_declined(booking.id)

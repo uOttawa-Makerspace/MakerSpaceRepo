@@ -14,6 +14,7 @@ en:
     sign_out: "Sign out"
     shopping_cart: "Cart"
     no_assigned_spaces: "You are not assigned to any space. Ask an admin to assign you."
+    meta_description: "MakerRepo is the uOttawa Makerspace's platform. Share and download projects for 3D printers, CNCs, Arduino and much more!"
     names:
       space: "Space"
       supervisor: "Supervisor"
@@ -146,6 +147,7 @@ fr:
     sign_out: "Enregistrer le départ"
     shopping_cart: "Panier"
     no_assigned_spaces: "Aucun espace ne vous est assigné. Demandez à un administrateur de vous en assigner un."
+    meta_description: "MakerRepo est la plateforme du Makerspace de l'Université d'Ottawa. Partagez et téléchargez des projets pour imprimantes 3D, CNC, Arduino et bien plus encore."
     names:
       space: "Espace"
       supervisor: "Superviseur"

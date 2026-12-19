@@ -5,7 +5,7 @@ require "rails_helper"
 # The admin calendar's event feed (GET json) and the publish action, pinned as whole responses: the feed's JSON
 # is compared character for character (key order, number format and all), and publish by what it saved, what it
 # left alone, the messages it answered with and the Google pushes it queued.
-RSpec.describe "Admin events feed and publish", type: :request do
+RSpec.describe "Admin events feed and publish", type: :request, mutant_expression: "Admin::EventsController*" do
   let(:zone) { ActiveSupport::TimeZone["America/Toronto"] }
   let(:space) { create(:space) }
   let(:admin) { create(:user, :admin, booking_approval: true) }
@@ -21,7 +21,7 @@ RSpec.describe "Admin events feed and publish", type: :request do
 
   def pushed_ids = push_jobs.map { |job| job[:args].first }
 
-  describe "GET json" do
+  describe "GET json", mutant_expression: "Admin::EventsController#json" do
     let(:alice) { create(:user, :staff, name: "Alice Shift") }
     let(:bruno) { create(:user, :staff, name: "Bruno Shift") }
     let(:cara) { create(:user, :staff, name: "Cara Train") }
@@ -153,14 +153,10 @@ RSpec.describe "Admin events feed and publish", type: :request do
     end
 
     it "reads the feed in eight queries, one of them the trainings of the training events, read together" do
-      count = 0
-      counter = lambda do |*, payload|
-        count += 1 unless payload[:name] == "SCHEMA" || payload[:sql].match?(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i)
-      end
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get json_admin_events_path(id: space.id) }
+      statements = capture_queries(ignore: %w[SCHEMA], cached: true) { get json_admin_events_path(id: space.id) }
 
       expect(response).to have_http_status(:ok)
-      expect(count).to eq(8)
+      expect(statements.grep_v(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i).size).to eq(8)
     end
 
     # One training event per day after the 20th, each with its own training, so no read of one is answered from the
@@ -218,7 +214,21 @@ RSpec.describe "Admin events feed and publish", type: :request do
     expect(props["background"]).to eq("linear-gradient(to right, #123456 0.0%, #123456 50.0%, #bbb 50.0%, #bbb 100.0%);")
   end
 
-  describe "PATCH publish for the shown range" do
+  it "colours a series row's assignee without a colour in the space grey" do
+    event = create(:event, space: space, created_by: admin, title: "Meeting", event_type: "meeting",
+                           start_time: Time.utc(2027, 4, 1, 14), end_time: Time.utc(2027, 4, 1, 15),
+                           recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=2")
+    create(:event_assignment, event: event, user: create(:user, :staff, name: "Eli Plain"))
+    log_in!(admin)
+
+    get json_admin_events_path(id: space.id)
+
+    row = response.parsed_body.first["events"].first
+    expect(row["rrule"]).to be_present
+    expect(row.dig("extendedProps", "background")).to eq("linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);")
+  end
+
+  describe "PATCH publish for the shown range", mutant_expression: "Admin::EventsController#publish" do
     let(:referer) { "http://www.example.com/admin/calendar?space=#{space.id}" }
     let(:range) { { space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02" } }
 
@@ -236,19 +246,17 @@ RSpec.describe "Admin events feed and publish", type: :request do
                                               end_time: zone.local(2027, 3, 31, 1))
         elsewhere = create(:event, :draft, start_time: zone.local(2027, 4, 1, 9), end_time: zone.local(2027, 4, 1, 10))
         published = create(:event, space: space, start_time: zone.local(2027, 4, 1, 9), end_time: zone.local(2027, 4, 1, 10))
-        failing = create(:event, :draft, space: space, event_type: "training", title: "", training: nil,
-                                         start_time: zone.local(2027, 4, 1, 12), end_time: zone.local(2027, 4, 1, 13))
         log_in!(admin)
 
         publish_range
 
         expect(response).to redirect_to(referer)
         expect(flash[:notice]).to eq("3 event(s) published.")
-        expect(flash[:alert]).to eq("Failed to publish 1 event(s): Event ##{failing.id} (Training This field is required.)")
+        expect(flash[:alert]).to be_nil
         [single, series, at_end].each do |event|
           expect(event.reload).to have_attributes(draft: false, updated_by_id: admin.id)
         end
-        [after_end, before_start, elsewhere, failing].each do |event|
+        [after_end, before_start, elsewhere].each do |event|
           expect(event.reload).to have_attributes(draft: true, updated_by_id: nil)
         end
         expect(published.reload.updated_by_id).to be_nil
@@ -256,20 +264,24 @@ RSpec.describe "Admin events feed and publish", type: :request do
       end
     end
 
-    it "names a failing draft by its title and joins several failures in one sentence" do
+    it "publishes none of the drafts when one cannot be published, and names every one that failed" do
       travel_to(zone.local(2027, 4, 1, 18)) do
+        good = create(:event, :draft, space: space, start_time: zone.local(2027, 4, 1, 8), end_time: zone.local(2027, 4, 1, 9))
         first = create(:event, :draft, space: space, event_type: "training", title: "Lathe", training: nil,
                                        start_time: zone.local(2027, 4, 1, 9), end_time: zone.local(2027, 4, 1, 10))
-        second = create(:event, :draft, space: space, event_type: "training", title: "Mill", training: nil,
+        second = create(:event, :draft, space: space, event_type: "training", title: "", training: nil,
                                         start_time: zone.local(2027, 4, 1, 11), end_time: zone.local(2027, 4, 1, 12))
         log_in!(admin)
 
         publish_range
 
-        expect(flash[:notice]).to eq("0 event(s) published.")
-        expect(flash[:alert]).to start_with("Failed to publish 2 event(s): ")
-        expect(flash[:alert]).to include("Lathe (Training This field is required.)", "Mill (Training This field is required.)", " and ")
-        expect([first, second].map { |event| event.reload.draft }).to eq([true, true])
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq(
+          "2 event(s) could not be published, so none of the drafts were published: " \
+          "Lathe (Training This field is required.) and Event ##{second.id} (Training This field is required.)"
+        )
+        expect([good, first, second].map { |event| event.reload.attributes.slice("draft", "updated_by_id") })
+          .to all(eq("draft" => true, "updated_by_id" => nil))
         expect(push_jobs).to be_empty
       end
     end
@@ -300,7 +312,7 @@ RSpec.describe "Admin events feed and publish", type: :request do
     end
   end
 
-  describe "PATCH publish for one event" do
+  describe "PATCH publish for one event", mutant_expression: "Admin::EventsController#publish" do
     it "publishes it, records the editor, pushes it and answers the dialog with a stream" do
       event = create(:event, :draft, space: space)
       log_in!(admin)

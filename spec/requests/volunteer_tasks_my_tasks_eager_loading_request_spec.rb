@@ -4,7 +4,9 @@ require "rails_helper"
 
 # The my tasks page reads each in-progress task's space, required trainings and the user's pending
 # request; with Bullet raising under CI=1 a page of several tasks that loads these one task at a time fails.
-RSpec.describe "My volunteer tasks page", type: :request do
+RSpec.describe "My volunteer tasks page",
+  type: :request,
+  mutant_expression: ["VolunteerTasksController*", "VolunteerTasksController#my_tasks"] do
   include ContentSpecHelpers
 
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }

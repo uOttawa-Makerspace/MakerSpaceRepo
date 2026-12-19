@@ -27,13 +27,57 @@ RSpec.describe User::UoengConcern, type: :model do
       expect(m).to be_a(Membership)
       expect(m.status).to eq("paid")
       expect(m.membership_tier).to eq(tier)
-      expect(m.end_date).to be_within(1.second).of(eng.send(:end_of_this_semester))
+      expect(m.end_date).to be_within(1.second).of(Semester.current.end_of_term)
     end
 
     it "is idempotent: a second call returns the same membership" do
       first = eng.validate_uoeng_membership
       expect { eng.validate_uoeng_membership }.not_to change(Membership, :count)
       expect(eng.validate_uoeng_membership).to eq(first)
+    end
+
+    it "grants a membership that is still active at 21:00 Eastern on the last day of term, and finds it again then" do
+      first = travel_to(Time.zone.local(2026, 12, 10, 9)) { eng.validate_uoeng_membership }
+      travel_to(Time.zone.local(2026, 12, 31, 21)) do
+        expect(first.reload).to be_active
+        expect { expect(eng.validate_uoeng_membership).to eq(first) }.not_to change(Membership, :count)
+      end
+    end
+
+    it "finds the membership of the same term on a later check instead of creating a second one" do
+      first = travel_to(Time.zone.local(2026, 9, 5, 9)) { eng.validate_uoeng_membership }
+      travel_to(Time.zone.local(2026, 11, 20, 15)) do
+        expect { expect(eng.validate_uoeng_membership).to eq(first) }.not_to change(Membership, :count)
+      end
+    end
+
+    # Grants saved before a term ended at midnight Toronto time end at 23:59:59 UTC on its last day.
+    describe "for a student holding a grant that ends at 23:59:59 UTC on the last day of term" do
+      let!(:old_grant) do
+        create(:membership, user: eng, membership_tier: tier, status: "paid", start_date: Time.utc(2026, 9, 2),
+                            end_date: Time.utc(2026, 12, 31, 23, 59, 59.999999r))
+      end
+
+      [[2026, 11, 20, 12], [2026, 12, 31, 0, 30], [2026, 12, 31, 18, 58]].each do |clock|
+        it "at #{clock.inspect} Toronto keeps that one grant as stored" do
+          travel_to(Time.zone.local(*clock)) { 2.times { expect(eng.validate_uoeng_membership).to eq(old_grant) } }
+          expect(eng.memberships.pluck(:id)).to eq([old_grant.id])
+          expect(old_grant.reload.end_date.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+        end
+      end
+
+      it "on the last evening, after it ended, grants one membership to the end of the day in Toronto" do
+        travel_to(Time.zone.local(2026, 12, 31, 21)) { 2.times { eng.validate_uoeng_membership } }
+        expect(eng.memberships.where.not(id: old_grant.id).pluck(:end_date))
+          .to contain_exactly(Time.zone.local(2026, 12, 31).end_of_day.change(usec: 999_999))
+      end
+
+      it "does not take a grant ending after this term for this term's grant" do
+        old_grant.update_column(:end_date, Time.zone.local(2027, 1, 5))
+        granted = travel_to(Time.zone.local(2026, 11, 20, 12)) { eng.validate_uoeng_membership }
+        expect(granted).not_to eq(old_grant)
+        expect(granted.end_date).to eq(Time.zone.local(2026, 12, 31).end_of_day.change(usec: 999_999))
+      end
     end
 
     it "returns nil and creates nothing for non-engineering users" do
@@ -534,6 +578,14 @@ RSpec.describe User::UoengConcern, type: :model do
 
     it ".count_by_shown_faculty counts every user once, under the shown faculty" do
       expect(users.count_by_shown_faculty).to eq("Engineering" => 2, "Science" => 1, "Arts" => 1)
+    end
+
+    it ".count_by_shown_faculty lists the faculties in alphabetical order, a missing one last" do
+      %w[Telfer Medicine].each { |faculty| create(:user, :regular_user).update_columns(faculty: faculty) }
+      create(:user, :regular_user).update_columns(faculty: nil)
+      counts = User.count_by_shown_faculty.to_a
+      expect(counts.map(&:first)).to eq(counts.map(&:first).compact.sort + [nil])
+      expect(counts.map(&:first).compact).to include("Arts", "Engineering", "Medicine", "Science", "Telfer")
     end
   end
 end

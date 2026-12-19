@@ -8,17 +8,14 @@ require "rails_helper"
 RSpec.describe LockerRental, "assigning one locker twice at once", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: see delete_locker_records_since_mark.
+  before { mark_ids(LockerRental, Locker, LockerSize, User) }
   let!(:locker) { create(:locker) }
   let!(:decider) { create(:user, :staff) }
   let!(:first_renter) { create(:user) }
   let!(:second_renter) { create(:user) }
 
-  after do
-    LockerRental.where(locker_id: locker.id).delete_all
-    locker.destroy
-    locker.locker_size&.destroy
-    User.unscoped.where(id: [decider.id, first_renter.id, second_renter.id]).delete_all
-  end
+  after { delete_locker_records_since_mark }
 
   def blocked_backends
     ActiveRecord::Base.connection.select_value(
@@ -38,7 +35,7 @@ RSpec.describe LockerRental, "assigning one locker twice at once", type: :model 
       described_class.transaction do
         assignment(first_renter).save!
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       :committed
     end
@@ -46,7 +43,7 @@ RSpec.describe LockerRental, "assigning one locker twice at once", type: :model 
     rental = assignment(second_renter, state: :await_payment)
     second = in_thread { [rental.save, rental.errors.full_messages] }
     deadline = Time.current + 5
-    Thread.pass while blocked_backends.zero? && Time.current < deadline
+    Thread.pass while blocked_backends.zero? && second.alive? && Time.current < deadline
     resume << true
 
     expect(first.value).to eq(:committed)

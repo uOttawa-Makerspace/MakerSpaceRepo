@@ -1,14 +1,18 @@
 # frozen_string_literal: true
 
 # One-off clean-up of the locker drafts made before locker drafts carried a rental marker: open drafts with this
-# environment's locker tag, no locker_rental marker, and that no rental stores. Run by `rake lockers:untagged_drafts`,
-# which only lists them; `rake lockers:untagged_drafts[apply]` closes them after the list has been approved.
+# environment's locker tag, no locker_rental marker, and that no rental awaiting payment stores. Run by
+# `rake lockers:untagged_drafts`, which only lists them; `rake lockers:untagged_drafts[apply]` closes them after the
+# list has been approved.
 #
 # It is the ShopifyDraftSweep (listing, kill switch, fail-closed reporting, advisory lock) with a different rule for
-# what is listed and what is kept: a draft any rental stores, in any state, is kept (checked again inside the
-# transaction that deletes); a draft younger than MIN_AGE is left alone (during a rollout the previous code may still be
-# creating unmarked drafts whose rental has not stored them yet); a paid draft is never touched (it is not listed, and is
-# checked again when fetched); a draft with a marker is left to LockerRental::DraftSweep.
+# what is listed and what is kept: a draft a rental awaiting payment stores is kept, as it is that rental's invoice
+# (LockerRental.backs_draft?), checked again inside the transaction that deletes, which locks every rental storing the
+# draft; a draft stored by a rental in any other state is closed like one no rental stores (nobody may be asked to pay
+# it any more), and the rental keeps its stored id; a draft younger than MIN_AGE is left alone (during a rollout the
+# previous code may still be creating unmarked drafts whose rental has not stored them yet); a paid draft is never
+# touched (it is not listed, and is checked again when fetched); a draft with a marker is left to
+# LockerRental::DraftSweep.
 # No rental row is changed. A draft Shopify no longer has counts as cleared, so a second run changes nothing.
 class LockerRental
   class UntaggedDraftSweep < ShopifyDraftSweep
@@ -26,7 +30,7 @@ class LockerRental
       [sweep.run, sweep]
     end
 
-    def initialize(apply: false, max_deletes: MAX_DELETES)
+    def initialize(apply:, max_deletes:)
       super(max_deletes: max_deletes)
       @apply = apply
       @listed = []
@@ -57,8 +61,8 @@ class LockerRental
     end
 
     def orphan_count(drafts, _context)
-      stored = LockerRental.where(shopify_draft_order_id: drafts.map(&:first)).pluck(:shopify_draft_order_id)
-      drafts.count { |gid, _| stored.exclude?(gid) }
+      stored = LockerRental.where(shopify_draft_order_id: drafts.map(&:first)).pluck(:shopify_draft_order_id, :state)
+      drafts.count { |gid, _| !backed_by?(stored, gid) }
     end
 
     def reconcile_draft(gid, _gid, may_delete:, context:)
@@ -73,10 +77,10 @@ class LockerRental
       Outcome.refused(:draft_not_voidable, e)
     end
 
-    # Decided and deleted in one transaction: a rental that stores the draft is locked (and keeps it), and the check is
-    # made again right before the delete.
+    # Decided and deleted in one transaction: every rental that stores the draft is locked (so none moves back to
+    # awaiting payment meanwhile), and one awaiting payment keeps it; the check is made again right before the delete.
     def close_unless_stored(gid, may_delete)
-      return Outcome.done(:kept) if LockerRental.lock.exists?(shopify_draft_order_id: gid)
+      return Outcome.done(:kept) if backed?(LockerRental.lock, gid)
       return Outcome.refused(:delete_cap) unless may_delete
 
       outcome = LockerRental.settle_orphan_draft(gid, "the draft order is not an unmarked draft of this environment") { |tags| unmarked_here?(tags) }
@@ -85,10 +89,19 @@ class LockerRental
     end
 
     def dry_run_listing(gid)
-      return Outcome.done(:kept) if LockerRental.exists?(shopify_draft_order_id: gid)
+      return Outcome.done(:kept) if backed?(LockerRental, gid)
 
       @listed << gid
       Outcome.done(:listed)
+    end
+
+    # Whether a rental storing the draft `gid` backs it (LockerRental.backs_draft?: it awaits payment); `rentals` is
+    # LockerRental, or LockerRental.lock to lock every rental that stores it.
+    def backed?(rentals, gid) = backed_by?(rentals.where(shopify_draft_order_id: gid).pluck(:shopify_draft_order_id, :state), gid)
+
+    # Whether any [stored draft id, state] row backs the draft `gid`.
+    def backed_by?(rows, gid)
+      rows.any? { |stored_gid, state| LockerRental.backs_draft?(gid, state: state, stored_gid: stored_gid) }
     end
   end
 end

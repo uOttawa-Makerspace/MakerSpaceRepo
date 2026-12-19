@@ -13,7 +13,7 @@ div#video-container {
 tr.file-item {
   transition: 200ms linear;
   font-size: 0.8rem;
-  color: #666;
+  color: var(--mr-color-text-muted);
   padding: 0.2rem;
   max-width: 400px;
   td:nth-child(1) {
@@ -38,14 +38,14 @@ tr.file-item {
 span.delete-file-item,
 span.file-remove {
   font-size: 0.7rem;
-  color: #b22222;
+  color: var(--mr-color-danger-text);
   cursor: pointer;
   float: right;
 }
 
 span.video-remove {
   font-size: 0.7rem;
-  color: #b22222;
+  color: var(--mr-color-danger-text);
   cursor: pointer;
   float: right;
 }
@@ -61,7 +61,7 @@ div.files-show {
   padding: 0;
   margin-bottom: unset;
   font-size: 0.9rem;
-  color: #666;
+  color: var(--mr-color-text-muted);
   min-width: 0;
   a {
     text-wrap: nowrap;
@@ -71,48 +71,5 @@ div.files-show {
   }
   span {
     float: right;
-  }
-}
-
-nav.pagination {
-  text-align: center;
-  color: #eee;
-  span.current.page,
-  span.page.gap {
-    color: #a3e6db;
-    padding: 0.5rem;
-    text-align: center;
-    background-color: #19c1a5;
-    vertical-align: middle;
-    display: inline-block;
-  }
-  span.page.gap {
-    color: #eee;
-  }
-  span.page a {
-    padding: 0.5rem;
-    vertical-align: middle;
-    background-color: #19c1a5;
-  }
-  span.prev,
-  span.next {
-    background-color: #19c1a5;
-    vertical-align: middle;
-    font-size: 1.2rem;
-    text-align: center;
-    display: inline-block;
-    i {
-      text-align: center;
-      padding: 0.5rem;
-      display: inline-block;
-    }
-  }
-  span.prev {
-    border-bottom-left-radius: 3px;
-    border-top-left-radius: 3px;
-  }
-  span.next {
-    border-bottom-right-radius: 3px;
-    border-top-right-radius: 3px;
   }
 }

@@ -5,13 +5,13 @@ class Admin::CalendarController < AdminAreaController
   before_action :require_space_id, only: %i[unavailabilities_json imported_calendars_json]
 
   def index
-    @spaces = Space.where(id: StaffSpace.where(user_id: current_user.id).select(:space_id))
-    @space_id = @user.space_id || Space.first&.id
+    @spaces = current_user.calendar_spaces
+    @space_id = current_user.calendar_space&.id
     @colors = StaffSpace.includes(:user).where(space_id: @space_id).map do |staff_space|
       { id: staff_space.user.id, name: staff_space.user.name, username: staff_space.user.username, color: staff_space.color }
     end.sort_by { |user| user[:name].downcase }
     @modal_staff = StaffSpace.conflicts(@space_id, [])
-    flash[:alert] = "You are not assigned to any spaces." if @spaces.empty?
+    flash.now[:alert] = "You are not assigned to any spaces." if @spaces.empty?
     load_sidebar
   end
 
@@ -35,7 +35,7 @@ class Admin::CalendarController < AdminAreaController
   end
 
   def update_color
-    staff_space = StaffSpace.find_by(user_id: params[:user_id], space_id: @user.space_id) if params[:user_id].present?
+    staff_space = calendar_staff_space(params[:user_id])
 
     if params[:color].blank?
       render_color_error("errors.calendar.color_blank")
@@ -50,20 +50,23 @@ class Admin::CalendarController < AdminAreaController
 
   private
 
+  # The row of this user in the space the page shows, nil when they are not on it.
+  def calendar_staff_space(user_id)
+    StaffSpace.find_by(user_id: user_id, space_id: current_user.calendar_space&.id) if user_id.present?
+  end
+
   def require_space_id
     render json: { error: "Space ID is required" }, status: :bad_request if params[:id].blank?
   end
 
-  # The calendar shows the space the space picker shows: the admin's own space when it is offered, else the first
-  # one. Its sidebar lists its event types, its staff and its imported calendars.
+  # The sidebar lists the shown space's event types, its staff and its imported calendars.
   def load_sidebar
-    @calendar_space_id = (@spaces.find_by(id: @space_id) || @spaces.first)&.id
-    return if @calendar_space_id.nil?
+    return if @space_id.nil?
 
     @hidden = %i[hidden_staff hidden_staff_events hidden_events hidden_calendars].index_with { |param| params[param].to_s.split(",") }
-    @event_types = Event.types_in(@calendar_space_id)
-    @sidebar_staff = StaffSpace.calendar_sidebar(@calendar_space_id)
-    @imported_calendars = StaffNeededCalendar.where(space_id: @calendar_space_id).linked
+    @event_types = Event.types_in(@space_id)
+    @sidebar_staff = StaffSpace.calendar_sidebar(@space_id)
+    @imported_calendars = StaffNeededCalendar.where(space_id: @space_id).linked
   end
 
   def stored_rows(unavailability, staff_name, window)

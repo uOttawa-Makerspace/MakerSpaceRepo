@@ -2,14 +2,14 @@
 
 require "rails_helper"
 
-RSpec.describe "The language switch", type: :request do
+RSpec.describe "The language switch", type: :request, mutant_expression: ["LocalesController*", "RequestLocale*"] do
   let(:user) { create(:user, :regular_user) }
 
   before { block_external_http! }
 
   def sign_in = post(login_authentication_path, params: { username_email: user.username, password: "asa32A353#" })
 
-  describe "PATCH /locale" do
+  describe "PATCH /locale", mutant_expression: "LocalesController#update" do
     it "saves the language for a signed-in user, sets the page language and returns to the page" do
       sign_in
       patch locale_path, params: { locale: "fr", return_to: "/memberships?x=1" }
@@ -66,7 +66,7 @@ RSpec.describe "The language switch", type: :request do
     end
   end
 
-  describe "GET ?locale=" do
+  describe "GET ?locale=", mutant_expression: "RequestLocale*" do
     it "sets the page language and never writes to the database" do
       sign_in
       get root_path(locale: "fr")
@@ -76,7 +76,7 @@ RSpec.describe "The language switch", type: :request do
     end
   end
 
-  describe "page language order" do
+  describe "page language order", mutant_expression: "RequestLocale*" do
     it "opens pages in a signed-in user's saved language, after sign-in too" do
       user.update_column(:locale, "fr")
       sign_in

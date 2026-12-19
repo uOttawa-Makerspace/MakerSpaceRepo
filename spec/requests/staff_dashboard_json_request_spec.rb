@@ -5,7 +5,13 @@ require "rails_helper"
 # The React staff app (app.makerepo.com) reads GET /staff_dashboard.json for the
 # space dashboard; it uses id, username, name, email, flagged, certifications,
 # signed_safety_sheet and membership_status of each signed-in user.
-RSpec.describe "Staff dashboard JSON", type: :request do
+RSpec.describe "Staff dashboard JSON",
+  type: :request,
+  mutant_expression: [
+    "StaffDashboardController*",
+    "StaffDashboardController#index",
+    "StaffDashboardController#search",
+  ] do
   let!(:space) { create(:space) }
 
   it "lists signed-in users without the password hash or access token" do
@@ -23,11 +29,9 @@ RSpec.describe "Staff dashboard JSON", type: :request do
     expect(entry).not_to have_key("access_token")
     expect(entry).to include("username" => visitor.username, "name" => visitor.name, "email" => visitor.email)
     expect(entry).to include("certifications", "signed_safety_sheet", "membership_status", "flagged")
-    # The React app's contract: every column except the two secrets and the year-of-study
-    # reference point (year_of_study is sent as the current year), plus the three computed keys.
+    # Only what the React app reads: no contact details, role, lock state or other columns.
     expect(entry.keys).to match_array(
-      User.column_names - %w[password access_token year_of_study_entered year_of_study_set_on year_of_study_set_by] +
-        %w[certifications signed_safety_sheet membership_status]
+      %w[id username name email flagged certifications signed_safety_sheet membership_status]
     )
   end
 
@@ -62,7 +66,7 @@ RSpec.describe "Staff dashboard JSON", type: :request do
 
     body = response.parsed_body
     expect(body.keys).to match_array(%w[space space_users space_list])
-    expect(body["space"]).to include("id" => space.id, "name" => space.name)
+    expect(body["space"]).to eq("id" => space.id, "name" => space.name)
     expect(body["space_list"]).to include([space.name, space.id], [other_space.name, other_space.id])
     expect(body["space_list"].all? { |name, id| name.is_a?(String) && id.is_a?(Integer) }).to be(true)
     entry = body["space_users"].sole

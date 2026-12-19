@@ -14,6 +14,14 @@ RSpec.describe JobTask, type: :model do
     it { should have_one(:job_task_quote).dependent(:destroy) }
   end
 
+  describe "#design_services?" do
+    it "is true only for a task of the Design Services type" do
+      expect(described_class.new(job_type: JobType.new(name: "Design Services"))).to be_design_services
+      expect(described_class.new(job_type: JobType.new(name: "3D Print"))).not_to be_design_services
+      expect(described_class.new).not_to be_design_services
+    end
+  end
+
   describe "factory" do
     it "creates a task with no job type or service, which the task reports as missing information" do
       task = create(:job_task)
@@ -43,7 +51,7 @@ RSpec.describe JobTask, type: :model do
     it { should have_many_attached(:staff_files) }
   end
 
-  describe "uploads" do
+  describe "uploads", mutant_expression: "PrefixedFileNames#prefix_blob_names" do
     include JobOrderSpecHelpers
 
     let(:order) { create(:job_order, user: create(:user, :regular_user)) }
@@ -82,6 +90,17 @@ RSpec.describe JobTask, type: :model do
       task.prefix_file_names
       task.prefix_file_names
       expect(option.reload.option_file.filename.to_s).to eq("JMTS_#{FilesTestHelper.png_name}")
+    end
+
+    it "leaves an option that has no file alone while it names the files of another" do
+      empty = task.job_task_options.create!(job_option: create(:job_option))
+      filled = task.job_task_options.create!(job_option: create(:job_option))
+      filled.option_file.attach(FilesTestHelper.png)
+
+      expect { task.prefix_file_names }.not_to raise_error
+
+      expect(empty.reload.option_file).not_to be_attached
+      expect(filled.reload.option_file.filename.to_s).to eq("JMTS_#{FilesTestHelper.png_name}")
     end
 
     it "rejects a user file of a disallowed content type" do
@@ -149,6 +168,68 @@ RSpec.describe JobTask, type: :model do
     it "is false when the task has no job service, whatever the quantity (a new quote row defaults to 1)" do
       expect(task_with).not_to be_service_price_missing
       expect(task_with(service_price: nil, service_quantity: 1)).not_to be_service_price_missing
+    end
+  end
+
+  describe "#custom_service_in" do
+    let(:job_type) { create(:job_type) }
+    let(:group) { create(:job_service_group, job_type: job_type) }
+    let(:other_group) { create(:job_service_group, job_type: job_type) }
+    let(:task) { JobTask.new(job_type: job_type) }
+
+    it "is the task's custom service when it is in the group" do
+      task.job_service = create(:job_service, job_service_group: group, user_created: true)
+      expect(task.custom_service_in(group)).to eq(task.job_service)
+      expect(task.custom_service_in(other_group)).to be_nil
+    end
+
+    it "is nil for a listed service or no service" do
+      expect(task.custom_service_in(group)).to be_nil
+      task.job_service = create(:job_service, job_service_group: group, user_created: false)
+      expect(task.custom_service_in(group)).to be_nil
+    end
+  end
+
+  describe "#custom_service_group?" do
+    let(:job_type) { create(:job_type) }
+    let(:group) { create(:job_service_group, job_type: job_type) }
+
+    it "is true only for a group of the task's job type" do
+      task = JobTask.new(job_type: job_type)
+      expect(task.custom_service_group?(group.id)).to be true
+      expect(task.custom_service_group?(create(:job_service_group, job_type: create(:job_type)).id)).to be false
+      expect(task.custom_service_group?(reserve_id(JobServiceGroup))).to be false
+    end
+
+    it "is false for a task with no job type" do
+      expect(JobTask.new.custom_service_group?(group.id)).to be false
+    end
+  end
+
+  describe "#renamable_custom_service_in" do
+    let(:job_type) { JobType.find_or_create_by!(name: "3D Print") { |t| t.description = "Submit a file to be 3D Printed" } }
+    let(:group) { create(:job_service_group, job_type: job_type, name: "Other", text_field: :true) }
+    let(:order) { create(:job_order) }
+    let(:custom) { create(:job_service, job_service_group: group, user_created: true) }
+    let(:task) { order.job_tasks.create!(title: "Task #1", job_type: job_type) }
+
+    before { task.update_columns(job_service_id: custom.id) }
+
+    it "is the task's custom service in the group when no other task uses it" do
+      expect(task.renamable_custom_service_in(group.id)).to eq(custom)
+      expect(task.renamable_custom_service_in(create(:job_service_group, job_type: job_type, name: "PLA").id)).to be_nil
+    end
+
+    it "is nil when another task uses the service" do
+      order.job_tasks.create!(title: "Task #2", job_type: job_type).update_columns(job_service_id: custom.id)
+      expect(task.reload.renamable_custom_service_in(group.id)).to be_nil
+    end
+
+    it "is nil for a listed service or no service" do
+      task.update_columns(job_service_id: create(:job_service, job_service_group: group).id)
+      expect(task.reload.renamable_custom_service_in(group.id)).to be_nil
+      task.update_columns(job_service_id: nil)
+      expect(task.reload.renamable_custom_service_in(group.id)).to be_nil
     end
   end
 end

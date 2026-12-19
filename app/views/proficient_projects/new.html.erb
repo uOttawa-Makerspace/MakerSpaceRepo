@@ -6,11 +6,13 @@
       <div class="col-lg-12">
         <%= form_for @proficient_project, url: { controller: 'proficient_projects', action: 'create' }, html: { multipart: true } do |f| %>
           <div class="mb-3">
-            <div class="required"><%= f.label :title, 'Title', for: 'repository_title', class: 'form-label' %></div>
-            <%= f.text_field :title, id: 'repository_title', placeholder: 'Title of the proficient project...', class: 'form-control mb-5' %>
+            <%= render TranslatedFieldsComponent.new(form: f, attribute: :title, label: 'Title', id: 'repository_title',
+                                                     marked_required: true,
+                                                     placeholder: 'Title of the proficient project...') %>
 
-            <div class="required"><%= f.trix_label :description, 'Description (You can now input a wiki.makerepo.com link and the page will be displayed)', for: 'redactor', class: 'form-label' %></div>
-            <%= f.trix_editor :description, placeholder: 'Description of the proficient project...', class: 'form-control mb-5', id: 'redactor' %>
+            <%= render TranslatedFieldsComponent.new(form: f, attribute: :description, label: 'Description (You can now input a wiki.makerepo.com link and the page will be displayed)',
+                                                     field: :trix_editor, id: 'redactor', marked_required: true,
+                                                     placeholder: 'Description of the proficient project...') %>
 
             <div class="required"><%= f.label :training_id, 'Category', for: 'training_id_field', class: 'form-label' %></div>
             <%= f.select(:training_id, @training_categories, {}, { class: 'form-control form-select mb-5', id: 'training_id_field', aria: { label: t('common.names.category') } }) %>
@@ -58,7 +60,7 @@
                       <%= select_tag :training_requirements_id, options_for_select(@trainings.collect{ |t| [t.name_en, t.id] }), name: 'training_requirements_id[]' %>
                       <%= select_tag :training_requirements_level, options_for_select(@training_levels), name: 'training_requirements_level[]' %>
                       <button class="btn btn-danger tr-delete-button ms-2" type="button">
-                        <i class="fa fa-trash"></i>
+                        <i class="fa-solid fa-trash-can"></i>
                       </button>
                     </div>
                   <% end %>
@@ -113,7 +115,7 @@
               <%= select_tag :training_requirements_level, options_for_select(@training_levels), name: 'training_requirements_level[]' %>
               
                 <button class="btn btn-danger tr-delete-button ms-2" type="button">
-                <i class="fa fa-trash"></i>
+                <i class="fa-solid fa-trash-can"></i>
               </button>
             </div>
 </section>

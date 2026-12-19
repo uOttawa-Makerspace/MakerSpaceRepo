@@ -80,7 +80,8 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        # The same build production, staging and the devcontainer run (musl): text sorts differently on Debian.
+        image: postgres:17-alpine
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
@@ -223,6 +224,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Upload chromedriver logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: chromedriver-logs-shard-${{ matrix.shard }}
+          # a re-run of this job replaces the artifact of the failed attempt
+          overwrite: true
+          path: tmp/chromedriver
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Merges the three shards' coverage into one report (the `coverage` artifact) and their runtime
   # logs into the log the next run splits by. It runs when a shard failed too, so the log is still
   # saved, but the image builds wait for it only after every shard passed. It fails when a shard's
@@ -313,13 +325,17 @@ jobs:
       - name: Install Node dependencies
         run: yarn install --frozen-lockfile --prefer-offline
 
-      - name: Lint and type-check JavaScript
+      - name: Lint JavaScript, check formatting, lint stylesheets, type-check JavaScript
         run: |
           yarn lint:js
+          yarn prettier:check
+          yarn lint:css
+          yarn lint:css:prune
+          git diff --exit-code -- stylelint-suppressions.json || { echo "::error::stylelint-suppressions.json lists cases that are fixed. Run yarn lint:css:prune and commit the file."; exit 1; }
           yarn typecheck:js
 
-      - name: Run JavaScript unit tests
-        run: yarn test:js
+      - name: Run JavaScript unit tests with coverage thresholds
+        run: yarn test:js:coverage
 
   # ERB lint needs Ruby and the bundle but nothing else. It is its own job rather than a step of
   # js so it runs in parallel with the Node checks instead of after them, and so js stays free of Ruby.

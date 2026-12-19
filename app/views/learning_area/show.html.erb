@@ -2,7 +2,7 @@
 
 <section class="card mb-3">
     <div class="card-body">
-        <h1 class="mb-1"><%= @learning_module.title %></h1>
+        <h1 class="mb-1"><%= @learning_module.localized_title %></h1>
         <p class="mb-3">
             <span class="badge rounded-pill border <%= return_text_color(@learning_module.level) %>">
                 <%= t("learning_area.levels.#{@learning_module.level}") %>

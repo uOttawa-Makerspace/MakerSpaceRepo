@@ -6,22 +6,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const required =
     fileInputContainer.querySelector('input[type="file"]').required;
 
+  const rows = () => fileInputContainer.querySelectorAll(".upload-file-input");
+  // A required form always keeps its last file input.
+  const keepsLastRow = () => required && rows().length === 1;
+
   function updateDeleteButtons() {
-    const inputs = fileInputContainer.querySelectorAll(".upload-file-input");
-    inputs.forEach((div, index) => {
-      const deleteBtn = div.querySelector(".delete-file-button");
-      if (deleteBtn) {
-        deleteBtn.style.display =
-          required && inputs.length === 1 ? "none" : "inline-block";
-      }
+    const display = keepsLastRow() ? "none" : "inline-block";
+    rows().forEach((row) => {
+      const deleteBtn = row.querySelector(".delete-file-button");
+      if (deleteBtn) deleteBtn.style.display = display;
     });
   }
 
   function addDeleteEvent(button) {
     button.addEventListener("click", (e) => {
-      const allInputs =
-        fileInputContainer.querySelectorAll(".upload-file-input");
-      if (required && allInputs.length === 1) return;
+      if (keepsLastRow()) return;
       e.target.closest(".upload-file-input").remove();
       updateDeleteButtons();
     });
@@ -53,61 +52,42 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 // HANDLE INITAL SERVICE SELECTION
+// A service group's accordion header, and its description, shown as chosen or not.
+function markHeader(header, selected) {
+  header.classList.toggle("text-primary", selected);
+  header.classList.toggle("fw-bold", selected);
+  const desc = header.querySelector("p");
+  if (!desc) return;
+  desc.classList.toggle("text-primary", selected);
+  desc.classList.toggle("text-muted", !selected);
+}
+
+function highlightGroup(serviceGroup) {
+  const header = document.querySelector(
+    `.accordion-button[data-service-group="${serviceGroup}"]`,
+  );
+  if (header) markHeader(header, true);
+}
+
+// A custom choice clears the other groups' custom names, keeping its own
+function clearOtherCustomNames(serviceGroup) {
+  document.querySelectorAll(".service-name-field").forEach((field) => {
+    if (field.dataset.serviceGroup !== serviceGroup) field.value = "";
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const accordionButtons = document.querySelectorAll(".accordion-button");
-  const radioButtons = document.querySelectorAll(".service-radio");
 
-  radioButtons.forEach((radio) => {
+  document.querySelectorAll(".service-radio").forEach((radio) => {
     radio.addEventListener("change", () => {
       const serviceGroup = radio.dataset.serviceGroup;
-
-      // Highlight the selected accordion header
-      accordionButtons.forEach((btn) => {
-        btn.classList.remove("text-primary", "fw-bold");
-        const desc = btn.querySelector("p");
-        if (desc) desc.classList.remove("text-primary");
-        if (desc) desc.classList.add("text-muted");
-      });
-
-      const selectedHeader = document.querySelector(
-        `.accordion-button[data-service-group="${serviceGroup}"]`,
-      );
-      if (selectedHeader) {
-        selectedHeader.classList.add("text-primary", "fw-bold");
-        const desc = selectedHeader.querySelector("p");
-        if (desc) {
-          desc.classList.add("text-primary");
-          desc.classList.remove("text-muted");
-        }
-      }
-
-      // Clear inputs when custom is selected
-      if (radio.value === "custom") {
-        document.querySelectorAll(".service-name-field").forEach((field) => {
-          if (field.dataset.serviceGroupId !== serviceGroup) {
-            field.value = "";
-          }
-        });
-      }
+      accordionButtons.forEach((btn) => markHeader(btn, false));
+      highlightGroup(serviceGroup);
+      if (radio.value === "custom") clearOtherCustomNames(serviceGroup);
     });
   });
 
-  // Init selected state
-  const initiallySelectedRadio = document.querySelector(
-    ".service-radio:checked",
-  );
-  if (initiallySelectedRadio) {
-    const serviceGroup = initiallySelectedRadio.dataset.serviceGroup;
-    const selectedHeader = document.querySelector(
-      `.accordion-button[data-service-group="${serviceGroup}"]`,
-    );
-    if (selectedHeader) {
-      selectedHeader.classList.add("text-primary", "fw-bold");
-      const desc = selectedHeader.querySelector("p");
-      if (desc) {
-        desc.classList.add("text-primary");
-        desc.classList.remove("text-muted");
-      }
-    }
-  }
+  const checked = document.querySelector(".service-radio:checked");
+  if (checked) highlightGroup(checked.dataset.serviceGroup);
 });

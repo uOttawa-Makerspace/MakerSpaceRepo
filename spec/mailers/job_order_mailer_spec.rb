@@ -163,6 +163,42 @@ RSpec.describe JobOrderMailer, type: :mailer do
       end
     end
 
+    # A parts fee of a price per gram times a weight can land on half a cent (0.53 × 148.5 = 78.705,
+    # 0.15 × 146.5 = 21.975). The task line rounds it the same way as the Grand Total, to the cent, half up.
+    describe "quote amounts with a half-cent parts fee" do
+      let(:text) do
+        described_class.send_job_quote(order.id).deliver_now
+        html = (delivered.last.html_part || delivered.last).body.decoded
+        Nokogiri::HTML(html).text.gsub(/[[:space:]]+/, " ")
+      end
+
+      def quote_task!(title, price:, service_price:, service_quantity:)
+        order.job_tasks.create!(title: title)
+             .build_job_task_quote(price: price, service_price: service_price, service_quantity: service_quantity).save!
+      end
+
+      before { order.job_tasks.destroy_all }
+
+      it "shows the task line and the Grand Total at the same cent" do
+        quote_task!("Print A", price: 0, service_price: 0.53, service_quantity: 148.5)
+
+        expect(order.reload.total_price).to eq(BigDecimal("78.705"))
+        expect(text).to include("- Print A : CAD $78.71 (base fee of $0.00 plus 148.5 unit × $0.53 )")
+        expect(text).to include("Grand Total: CAD $78.71")
+        expect(text).to include("- Print A : 78,71 $ CA (frais de base de 0,00 $ plus 148,5 unité × 0,53 $ )")
+        expect(text).to include("Total général : 78,71 $ CA")
+      end
+
+      it "adds the base fee exactly, and shows a quote without a quantity at its base fee" do
+        quote_task!("Print A", price: 10.1, service_price: 0.15, service_quantity: 146.5)
+        quote_task!("Print B", price: 4.35, service_price: 0.53, service_quantity: nil)
+
+        expect(text).to include("- Print A : CAD $32.08 (base fee of $10.10 plus 146.5 unit × $0.15 )")
+        expect(text).to include("- Print B : CAD $4.35 (base fee of $4.35 plus )")
+        expect(text).to include("Grand Total: CAD $36.43")
+      end
+    end
+
     it "sends nothing for an unknown order" do
       described_class.send_job_quote(99_999_999).deliver_now
       expect(delivered).to be_empty

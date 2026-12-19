@@ -16,13 +16,13 @@
             <% end %>
           </li>
           <li class="breadcrumb-item active text-primary fw-medium" aria-current="page">
-            <%= truncate(@volunteer_task.title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 30) %>
+            <%= truncate(@volunteer_task.localized_title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 30) %>
           </li>
         </ol>
       </nav>
       <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
         <i class="fa-solid fa-file-lines text-primary"></i>
-        <span><%= @volunteer_task.title.to_s.capitalize %></span>
+        <span><%= @volunteer_task.localized_title.to_s.capitalize %></span>
       </h1>
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
         <!-- Category Badge -->
@@ -160,7 +160,7 @@
       <!-- Task Description -->
       <h6 class="text-body-secondary text-uppercase fw-semibold small mb-2"><%= t('volunteer_area.tasks.show.description') %></h6>
       <div class="text-body lh-base mb-4" style="white-space: pre-line;">
-        <%= @volunteer_task.description %>
+        <%= @volunteer_task.localized_description %>
       </div>
 
       <!-- Photo Gallery (PhotoSwipe Compatible) -->
@@ -174,8 +174,8 @@
         <!-- Main Featured Photo -->
         <div id="show-photo" class="mb-3">
           <div class="card border border-secondary-subtle overflow-hidden rounded-3 shadow-sm bg-body-secondary">
-            <%= image_tag @photos.first.image,
-                          alt: @volunteer_task.title.presence || t('volunteer_area.tasks.show.main_image'),
+            <%= image_tag image_at_size(@photos.first.image, :photo_slide_first),
+                          alt: @volunteer_task.localized_title.presence || t('volunteer_area.tasks.show.main_image'),
                           class: 'img-fluid w-100 object-fit-contain',
                           style: 'max-height: 480px;',
                           data: { width: @photos.first.try(:width), height: @photos.first.try(:height) } %>
@@ -186,10 +186,11 @@
         <div id="photo-slide" class="d-flex flex-wrap gap-2">
           <% @photos.each do |p| %>
             <div class="card border border-secondary-subtle overflow-hidden rounded-3 shadow-sm flex-shrink-0" style="width: 80px; height: 80px;">
-              <%= image_tag p.image,
+              <%= image_tag image_at_size(p.image, :gallery_thumbnail),
                             alt: t('common.names.task_thumbnail'),
                             class: 'w-100 h-100 object-fit-cover',
-                            data: { width: p.width, height: p.height } %>
+                            loading: 'lazy',
+                            data: { src: url_for(p.image), width: p.width, height: p.height } %>
             </div>
           <% end %>
         </div>

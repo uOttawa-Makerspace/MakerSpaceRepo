@@ -1,5 +1,8 @@
 FactoryBot.define do
   factory :printer do
+    association :printer_type
+    sequence(:number, &:to_s)
+
     trait :UM2P_01 do
       association :printer_type, :UM2P
       number { "01" }

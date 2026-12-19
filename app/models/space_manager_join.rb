@@ -7,7 +7,7 @@ class SpaceManagerJoin < ApplicationRecord
 
   # The space managers as [name, id] options, each once, sorted by name ignoring case.
   def self.supervisor_options
-    User.where(id: select(:user_id)).pluck(:name, :id).sort_by { |name, id| [name.downcase, id] }
+    User.where(id: select(:user_id)).by_name.pluck(:name, :id)
   end
 
   private

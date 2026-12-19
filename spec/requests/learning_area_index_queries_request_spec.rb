@@ -4,15 +4,10 @@ require "rails_helper"
 
 # The learning area index shows, for every training and level, how many modules the signed-in user completed. Those
 # counts are worked out from one load of the user's completed modules, not by a query per training and level.
-RSpec.describe "Learning area index progress counts", type: :request do
+RSpec.describe "Learning area index progress counts", type: :request, mutant_expression: "LearningAreaController*" do
   let!(:user) { sign_in_as(:regular) }
 
-  def sql_during
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    sqls
-  end
+  def sql_during(&) = capture_queries(cached: true, &)
 
   def add_training(name)
     create(:training, name_en: name, name_fr: "#{name} fr").tap do |training|

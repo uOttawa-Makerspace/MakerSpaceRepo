@@ -16,7 +16,7 @@ require "rails_helper"
 #     422 with an error message when it is not
 #   - ics_to_json route was removed → 404
 
-RSpec.describe "Admin calendar contract", type: :request do
+RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Admin::CalendarController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -52,6 +52,16 @@ RSpec.describe "Admin calendar contract", type: :request do
     get admin_calendar_index_path
     expect(response.status).to eq(200)
     expect(flash[:alert]).to eq("You are not assigned to any spaces.")
+  end
+
+  it "shows the no-spaces alert on the calendar page only, not on the next page" do
+    create(:space)
+    log_in!(admin)
+    get admin_calendar_index_path
+    expect(response.body).to include("You are not assigned to any spaces.")
+    get admin_trainings_path
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include("You are not assigned to any spaces.")
   end
 
   it "shows no loading spinner when the admin has no staffed spaces, since the calendar never loads" do
@@ -90,7 +100,7 @@ RSpec.describe "Admin calendar contract", type: :request do
     expect(response.parsed_body).to eq([])
   end
 
-  describe "GET unavailabilities_json" do
+  describe "GET unavailabilities_json", mutant_expression: "Admin::CalendarController#unavailabilities_json" do
     before do
       log_in!(admin)
     end
@@ -165,7 +175,7 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
 
     # N+1 pinned
-    it "orders staff by name descending", skip_bullet: true do
+    it "orders staff by name descending" do
       StaffSpace.create!(space: space, color: "#111111",
                               user: create(:user, :staff, name: "Zeta"))
       StaffSpace.create!(space: space, color: "#222222",
@@ -176,7 +186,7 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
   end
 
-  describe "GET imported_calendars_json" do
+  describe "GET imported_calendars_json", mutant_expression: "Admin::CalendarController#imported_calendars_json" do
     it "renders parse results of the space's ICS calendars (empty = [] here)" do
       log_in!(admin)
       get imported_calendars_json_admin_calendar_index_path(id: space.id), params: { start: "2027-03-14", end: "2027-03-21" }
@@ -191,6 +201,21 @@ RSpec.describe "Admin calendar contract", type: :request do
     log_in!(admin)
     get "/admin/calendar/ics_to_json"
     expect(response.status).to eq(404)
+  end
+
+  [nil, ""].each do |user_id|
+    it "update_color refuses a colour sent with #{user_id.inspect} as the staff, leaving a row with no user alone" do
+      log_in!(admin)
+      admin.update!(space_id: space.id)
+      StaffSpace.create!(user: admin, space: space, color: "#3788d8")
+      orphan = StaffSpace.create!(user: nil, space: space, color: "#111111")
+
+      post update_color_admin_calendar_index_path, params: { user_id: user_id, color: "#ff0000" }.compact
+
+      expect(response.status).to eq(422)
+      expect(response.parsed_body["error"]).to eq(I18n.t("errors.calendar.staff_not_in_space"))
+      expect(orphan.reload.color).to eq("#111111")
+    end
   end
 
   it "update_color answers 200 when the colour is saved and 422 when it is not" do
@@ -249,6 +274,7 @@ RSpec.describe "Admin calendar contract", type: :request do
     other_row = StaffSpace.create!(user: staff, space: other_space)
     own_row = StaffSpace.create!(user: staff, space: space)
     unrelated = StaffSpace.create!(user: admin, space: other_space)
+    StaffSpace.create!(user: admin, space: space)
     # the model assigns a palette colour on create; pin known values
     own_row.update_column(:color, "#3788d8")
     other_row.update_column(:color, "#00ff00")
@@ -328,7 +354,156 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
   end
 
-  describe "recurring and external ICS unavailabilities" do
+  describe "GET index with staff on two spaces" do
+    let(:other_space) { create(:space) }
+    let(:page) { Nokogiri::HTML(response.body) }
+
+    before do
+      log_in!(admin)
+      admin.update!(space_id: space.id)
+      StaffSpace.create!(user: admin, space: space, color: "#111111")
+      @mine = create(:user, :staff, name: "_zeta Mine", username: "zetamine")
+      @mine_row = StaffSpace.create!(user: @mine, space: space, color: "#222222")
+      @beta = create(:user, :staff, name: "Beta Mine", username: "betamine")
+      StaffSpace.create!(user: @beta, space: space, color: "#333333")
+      @other = create(:user, :staff, name: "Other Space Staff")
+      StaffSpace.create!(user: @other, space: other_space, color: "#444444")
+    end
+
+    it "offers the admin only the spaces they are staff in" do
+      get admin_calendar_index_path
+      expect(page.css("select#space_id option").map { [it.text, it["value"].to_i] }).to eq([[space.name, space.id]])
+    end
+
+    it "still says the admin is not assigned when only other staff are on spaces" do
+      StaffSpace.where(user: admin).delete_all
+      get admin_calendar_index_path
+      expect(flash[:alert]).to eq("You are not assigned to any spaces.")
+      expect(page.css("select#space_id option")).to be_empty
+    end
+
+    it "lists the colour of each staff member of the space with their id, name, profile link and colour" do
+      get admin_calendar_index_path
+      input = page.at_css("input#color-#{@mine.id}")
+      expect(input["data-user"]).to eq(@mine.id.to_s)
+      expect(input["value"]).to eq("#222222")
+      expect(page.at_css("input#color-#{@mine.id}").parent.at_css("a")["href"]).to eq("/zetamine")
+      expect(page.css("input.staff_color_select").map { it["data-user"].to_i }).not_to include(@other.id)
+    end
+
+    it "sorts the colours by name ignoring case, with a name that starts with a symbol before the letters" do
+      get admin_calendar_index_path
+      names = page.css("section.colors a").map(&:text)
+      expect(names.index("_zeta Mine")).to be < names.index("Beta Mine")
+    end
+
+    it "sorts the colours by name whatever the case or the order the staff were added" do
+      ["Zed Upper", "amy Lower"].each do |name|
+        StaffSpace.create!(user: create(:user, :staff, name: name), space: space, color: "#555555")
+      end
+
+      get admin_calendar_index_path
+
+      names = page.css("section.colors a").map(&:text)
+      expect(names).to eq(names.sort_by(&:downcase))
+      expect(names).to include("Zed Upper", "amy Lower", "_zeta Mine", "Beta Mine")
+    end
+
+    it "fills the event dialog's staff list with the space's staff and their colours" do
+      get admin_calendar_index_path
+      staff = JSON.parse(page.at_css("select#staff_select")["data-staff"])
+      expect(staff.map { it["id"] }).to match_array([admin.id, @mine.id, @beta.id])
+      expect(staff.find { it["id"] == @mine.id }).to include("name" => "_zeta Mine", "color" => "#222222")
+    end
+
+    it "shows the first space's colours and staff to an admin with no space of their own" do
+      admin.update!(space_id: nil)
+      get admin_calendar_index_path
+      shown = page.css("input.staff_color_select").map { it["data-user"].to_i }
+      expect(shown).to match_array([admin.id, @mine.id, @beta.id])
+      expect(JSON.parse(page.at_css("select#staff_select")["data-staff"]).size).to eq(3)
+      expect(page.css("input[name=space_id]").map { it["value"] }.uniq).to eq([space.id.to_s])
+    end
+
+    it "shows their own space's staff when the admin's chosen space is one they are not staffed in" do
+      unstaffed = create(:space)
+      admin.update!(space_id: unstaffed.id)
+      foreign = create(:user, :staff, name: "Unstaffed Space Staff")
+      StaffSpace.create!(user: foreign, space: unstaffed, color: "#555555")
+      get admin_calendar_index_path
+      mine_ids = [admin.id, @mine.id, @beta.id]
+      expect(page.css("input.staff_color_select").map { it["data-user"].to_i }).to match_array(mine_ids)
+      dialog_staff = JSON.parse(page.at_css("select#staff_select")["data-staff"])
+      expect(dialog_staff.map { it["id"] }).to match_array(mine_ids)
+      expect(page.css("input[name=space_id]").map { it["value"] }.uniq).to eq([space.id.to_s])
+      expect(page.at_css("select#space_id option[selected]")["value"]).to eq(space.id.to_s)
+    end
+  end
+
+  describe "GET index when the first space is not one the admin is staffed in" do
+    let(:page) { Nokogiri::HTML(response.body) }
+
+    before do
+      @first_space = create(:space)
+      @foreign = create(:user, :staff, name: "First Space Staff")
+      StaffSpace.create!(user: @foreign, space: @first_space, color: "#666666")
+      StaffSpace.create!(user: admin, space: space, color: "#111111")
+      log_in!(admin)
+    end
+
+    it "shows the admin's own space, not the first one, when they have no space of their own" do
+      admin.update!(space_id: nil)
+      get admin_calendar_index_path
+      expect(response.body).not_to include("First Space Staff")
+      expect(page.css("input.staff_color_select").map { it["data-user"].to_i }).to eq([admin.id])
+      dialog_staff = JSON.parse(page.at_css("select#staff_select")["data-staff"])
+      expect(dialog_staff.map { it["id"] }).to eq([admin.id])
+      expect(page.css("input[name=space_id]").map { it["value"] }.uniq).to eq([space.id.to_s])
+    end
+  end
+
+  describe "update_color on the space the page shows" do
+    before do
+      @first_space = create(:space)
+      @foreign = create(:user, :staff)
+      @foreign_row = StaffSpace.create!(user: @foreign, space: @first_space, color: "#666666")
+      @mine = create(:user, :staff)
+      @mine_row = StaffSpace.create!(user: @mine, space: space, color: "#111111")
+      StaffSpace.create!(user: admin, space: space, color: "#222222")
+      log_in!(admin)
+    end
+
+    [["no space of their own", nil], ["a space they are not staffed in", :first]].each do |label, chosen|
+      it "saves a colour for staff of the shown space when the admin has #{label}" do
+        admin.update!(space_id: chosen && @first_space.id)
+        post update_color_admin_calendar_index_path, params: { user_id: @mine.id, color: "#ff0000" }
+        expect(response.parsed_body).to eq("status" => "ok")
+        expect(@mine_row.reload.color).to eq("#ff0000")
+        get admin_calendar_index_path
+        expect(Nokogiri::HTML(response.body).at_css("input#color-#{@mine.id}")["value"]).to eq("#ff0000")
+      end
+
+      it "still refuses staff who are not in the shown space when the admin has #{label}" do
+        admin.update!(space_id: chosen && @first_space.id)
+        post update_color_admin_calendar_index_path, params: { user_id: @foreign.id, color: "#ff0000" }
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(@foreign_row.reload.color).to eq("#666666")
+      end
+    end
+
+    it "refuses every colour when the admin is staffed in no space" do
+      StaffSpace.where(user: admin).delete_all
+      post update_color_admin_calendar_index_path, params: { user_id: @mine.id, color: "#ff0000" }
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(@mine_row.reload.color).to eq("#111111")
+    end
+  end
+
+  describe "recurring and external ICS unavailabilities",
+    mutant_expression: [
+      "Admin::CalendarController#unavailabilities_json",
+      "Admin::CalendarController#imported_calendars_json",
+    ] do
     before do
       log_in!(admin)
       StaffSpace.create!(user: staff, space: space, color: "#000000")
@@ -426,7 +601,11 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
   end
 
-  describe "the feeds for the range the calendar shows (?start&end)" do
+  describe "the feeds for the range the calendar shows (?start&end)",
+    mutant_expression: [
+      "Admin::CalendarController#unavailabilities_json",
+      "Admin::CalendarController#imported_calendars_json",
+    ] do
     include ActiveSupport::Testing::TimeHelpers
 
     let(:zone) { RecurrenceRule::ZONE }
@@ -510,6 +689,11 @@ RSpec.describe "Admin calendar contract", type: :request do
       StaffSpace.create!(user: admin, space: space, color: "#111111")
     end
 
+    def linked_calendar(on_space, slug, name)
+      url = "https://calendar.example/#{slug}.ics"
+      StaffNeededCalendar.create!(space: on_space, calendar_url: url, name: name, color: "#123456")
+    end
+
     def labels(container)
       page_html.css("##{container} label").map { |label| label.text.strip }
     end
@@ -552,6 +736,44 @@ RSpec.describe "Admin calendar contract", type: :request do
                                  "checkbox-#{admin.id}" => true, "checkbox-events-#{admin.id}" => false,
                                  "checkbox-events-#{staff.id}" => true, "checkbox-shift" => false)
       expect(page_html.at_css("#imported_calendars_status").text).to eq("No calendars found")
+    end
+
+    it "lists only what belongs to the shown space and only the calendars with an address" do
+      other = create(:space)
+      create(:event, space: space, event_type: "shift")
+      create(:event, space: other, event_type: "meeting")
+      StaffSpace.create!(user: staff, space: space, color: "#222222")
+      stranger = create(:user, :staff, name: "Staff On Another Space")
+      StaffSpace.create!(user: stranger, space: other, color: "#333333")
+      linked_calendar(space, "mine", "Mine")
+      StaffNeededCalendar.create!(space: space, calendar_url: "", name: "Not Linked", color: "#123456")
+      linked_calendar(other, "theirs", "Theirs")
+
+      get admin_calendar_index_path
+
+      expect(labels("events_checkbox_container")).to eq(%w[Shift])
+      staff_names = labels("staff_checkbox_container") - ["/", "All Staff"]
+      expect(staff_names.map { it.delete_suffix(" (0 unavailabilities)") }).to match_array([staff.name, admin.name])
+      expect(labels("calendars_checkbox_container")).to eq(%w[Mine])
+    end
+
+    it "unticks the imported calendars the address lists as hidden" do
+      shown = linked_calendar(space, "shown", "Shown")
+      hidden = linked_calendar(space, "hidden", "Hidden")
+
+      get admin_calendar_index_path, params: { hidden_calendars: Digest::MD5.hexdigest(hidden.calendar_url) }
+
+      checked = page_html.css("#calendars_checkbox_container input").to_h { |box| [box["value"], box.key?("checked")] }
+      ids = [shown, hidden].map { Digest::MD5.hexdigest(it.calendar_url) }
+      expect(checked).to eq(ids.first => true, ids.last => false)
+    end
+
+    it "unticks a box only when its own value is listed, not when a listed value merely contains it" do
+      create(:event, space: space, event_type: "shift")
+
+      get admin_calendar_index_path, params: { hidden_events: "nightshift,meeting" }
+
+      expect(page_html.at_css("#checkbox-shift").key?("checked")).to be(true)
     end
 
     it "feeds the calendar from the space the space picker shows" do
@@ -608,7 +830,11 @@ RSpec.describe "Admin calendar contract", type: :request do
     end
   end
 
-  describe "a blank space id" do
+  describe "a blank space id",
+    mutant_expression: [
+      "Admin::CalendarController#unavailabilities_json",
+      "Admin::CalendarController#imported_calendars_json",
+    ] do
     before { log_in!(admin) }
 
     # the route needs a segment, but a space-only segment is present and blank
@@ -635,6 +861,22 @@ RSpec.describe "Admin calendar contract", type: :request do
       expect(response.status).to eq(422)
       expect(response.parsed_body).to eq("status" => "error", "error" => "That colour is not valid.")
       expect(row.reload.color).to eq(stored)
+    end
+  end
+
+  describe "GET index space dropdown order" do
+    let(:page) { Nokogiri::HTML(response.body) }
+
+    it "lists the admin's spaces by name, not creation order, with the saved space selected" do
+      zulu = create(:space, name: "Zulu Lab")
+      alpha = create(:space, name: "Alpha Lab")
+      log_in!(admin)
+      admin.update!(space_id: zulu.id)
+      [zulu, alpha].each { |s| StaffSpace.create!(user: admin, space: s, color: "#111111") }
+      get admin_calendar_index_path
+      options = page.css("select#space_id option")
+      expect(options.map { [it.text, it["value"].to_i] }).to eq([["Alpha Lab", alpha.id], ["Zulu Lab", zulu.id]])
+      expect(options.select { it["selected"] }.map { it["value"].to_i }).to eq([zulu.id])
     end
   end
 end

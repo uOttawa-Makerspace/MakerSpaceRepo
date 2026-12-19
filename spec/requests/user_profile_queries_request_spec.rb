@@ -6,7 +6,9 @@ require "rails_helper"
 # their membership history. The photos, badge trainings and membership tiers are loaded once for the whole page, so
 # the number of queries does not grow with the number of repositories, badges or memberships. The counts start at two
 # rows: with a single row, two lists of the same one training read it with the same query, and the second is cached.
-RSpec.describe "Profile page queries", type: :request do
+RSpec.describe "Profile page queries",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   let(:member) { create(:user, :regular_user) }
   let(:skill) { create(:skill) }
 
@@ -99,7 +101,7 @@ RSpec.describe "Profile page queries", type: :request do
       )
     end
 
-    it "shows a joined proposal's first photo as its card background, and no background without a photo" do
+    it "shows a joined proposal's first photo at card size as its card background, and no background without a photo" do
       with_photo, without_photo = join_proposals!(2)
       with_photo.photos.attach(FilesTestHelper.png)
 
@@ -109,7 +111,7 @@ RSpec.describe "Profile page queries", type: :request do
       backgrounds = Nokogiri::HTML(response.body).css(".repository-container").to_h do |row|
         [row.at_css(".title a").text, row.at_css(".repo-display-wrapper")["style"]]
       end
-      expect(backgrounds[with_photo.title]).to include("/rails/active_storage/blobs/").and include("test.png")
+      expect(backgrounds[with_photo.title]).to include("/rails/active_storage/representations/").and include("test.png")
       expect(backgrounds[without_photo.title]).to eq("background-image:url('')")
     end
 
@@ -139,10 +141,7 @@ RSpec.describe "Profile page queries", type: :request do
   describe "repositories and makes tabs" do
     def join_rows_read(path)
       get path
-      statements = []
-      collect = ->(*, payload) { statements << payload[:sql] unless payload[:cached] }
-      ActiveSupport::Notifications.subscribed(collect, "sql.active_record") { get path }
-      statements.grep(/\ASELECT "project_joins"\.\* FROM "project_joins"/)
+      capture_queries(ignore: []) { get path }.grep(/\ASELECT "project_joins"\.\* FROM "project_joins"/)
     end
 
     def card_row_count = Nokogiri::HTML(response.body).css("section.mb-3 > div.row").size

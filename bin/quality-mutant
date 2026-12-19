@@ -1,0 +1,22 @@
+#!/usr/bin/env sh
+# Mutation testing for Ruby code with mutant (config/mutant.yml). Dev only, not a CI check.
+#
+#   bin/quality-mutant 'Repository#hide!'     one method
+#   bin/quality-mutant Repository             every method of a class or module
+#   bin/quality-mutant --since staging        the methods changed since a git ref
+#   bin/quality-mutant --since staging Repository   those of them that belong to Repository
+#
+# Always runs in the test environment, on this checkout's own test database (the
+# suffix in config/test_db_suffix, set up by .wtenv in a worktree). It starts two
+# workers; MUTANT_JOBS changes that. Other mutant options (--fail-fast, ...) pass through.
+set -e
+cd "$(dirname "$0")/.."
+
+if [ "$#" -eq 0 ]; then
+  echo "usage: bin/quality-mutant [--since REF] SUBJECT..." >&2
+  echo "       SUBJECT is a method ('Repository#hide!') or a class or module ('Repository')" >&2
+  exit 64
+fi
+
+export RAILS_ENV=test CI=1
+exec bundle exec mutant run --jobs "${MUTANT_JOBS:-2}" "$@"

@@ -27,7 +27,7 @@ RSpec.describe PrinterTypesController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
 
         get :index
-        expect(flash[:alert]).to eq("You cannot access this area")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -93,7 +93,7 @@ RSpec.describe PrinterTypesController, type: :controller do
                 }
               }
 
-        expect(flash[:alert]).to eq("You cannot access this area")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 
@@ -134,7 +134,7 @@ RSpec.describe PrinterTypesController, type: :controller do
         delete :destroy, params: { id: @um2p.id }
 
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 

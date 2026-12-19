@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 class Announcement < ApplicationRecord
+  include Translatable
+
+  # localized_description: the French text (description_fr) on French pages, the English one
+  # (description) otherwise or when the French one is blank.
+  translates :description, prefix: "localized_", bare_en: true
+
   has_many :announcement_dismisses, dependent: :destroy
   belongs_to :user
 

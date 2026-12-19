@@ -7,6 +7,8 @@ class SearchController < SessionsController
   before_action :no_container
   before_action :set_query
 
+  helper_method :sort_options
+
   SEARCH_SORT_BY_OPTIONS = %i[
     newest
     most_likes
@@ -21,17 +23,12 @@ class SearchController < SessionsController
   end
 
   def search
-    scope = Repository.public_repos.with_card_data
-
-    scope = scope.fuzzy_search(@query) if @query
-
-    scope = scope.order([sort_order].to_h)
-
-    if signed_in? && params[:liked].present?
-      scope = scope.includes(:likes).where(likes: { user_id: @user.id })
-    end
-
-    scope = in_requested_categories(scope)
+    # With a search text and no sort chosen, the most relevant come first; a chosen sort comes first otherwise and
+    # relevance only breaks its ties.
+    @relevance_first = @query.present? && !SORT_ORDERS.key?(params[:sort])
+    scope = in_requested_categories(liked_only(Repository.public_repos.with_card_data))
+    scope = scope.order([sort_order].to_h) unless @relevance_first
+    scope = scope.search(@query) if @query
 
     @pagy, @repositories = pagy(scope, limit: 12)
 
@@ -60,6 +57,23 @@ class SearchController < SessionsController
   end
 
   private
+
+  # The sort applied: relevance when the search page orders by it, otherwise as on every repository listing.
+  def sort_key
+    @relevance_first ? "relevance" : super
+  end
+
+  # The sorts offered: relevance too while there is a search text.
+  def sort_options
+    @query ? [:relevance, *SEARCH_SORT_BY_OPTIONS] : SEARCH_SORT_BY_OPTIONS
+  end
+
+  # The signed-in user's liked repositories only, when the liked filter is on.
+  def liked_only(scope)
+    return scope unless signed_in? && params[:liked].present?
+
+    scope.includes(:likes).where(likes: { user_id: @user.id })
+  end
 
   # The search text as a plain string without NUL bytes; nil when it is
   # missing, blank, or sent as an array or hash.

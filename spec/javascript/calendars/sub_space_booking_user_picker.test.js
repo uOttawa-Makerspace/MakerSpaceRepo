@@ -191,6 +191,18 @@ describe("admin user picker", () => {
     expect(names()).toEqual(["Rita Requester"]);
   });
 
+  it("does not ask the server for a text no longer in the box when its lookup is due", async () => {
+    type("abc");
+    await vi.advanceTimersByTimeAsync(100);
+    picker.control_input.value = "xyz";
+    await settle();
+    expect(global.fetch).not.toHaveBeenCalled();
+    type("ab");
+    type("abc");
+    await settle();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("asks again when a text is typed again after its lookup failed", async () => {
     type("abc");
     await settle();

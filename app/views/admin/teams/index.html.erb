@@ -8,6 +8,7 @@
 
   <div class="row gy-3">
       <% @teams.each do |team| %>
+        <% captain = team.captain %>
         <div class="col-sm-6">
           <div class="card">
             <div class="card-header">
@@ -15,8 +16,8 @@
             </div>
             <div class="card-body">
               <div class="d-flex flex-row align-items-center justify-content-between flex-nowrap">
-                <p class="card-text"><%= t('admin_pages.teams.captain_label') %><%= link_to team.captain.name, user_path(team.captain.username), target: '_blank', rel: 'noopener' unless team.captain.nil? %></p>
-                <p class="card-text"><%= t('admin_pages.teams.members_label', count: team.members.count) %></p>
+                <p class="card-text"><%= t('admin_pages.teams.captain_label') %><%= link_to captain.name, user_path(captain.username), target: '_blank', rel: 'noopener' unless captain.nil? %></p>
+                <p class="card-text"><%= t('admin_pages.teams.members_label', count: team.members.length) %></p>
               </div>
               <div class="d-flex flex-row align-items-center justify-content-center gap-2 flex-nowrap mt-2">
                 <%= link_to t('admin_pages.common.show'), admin_team_path(team.id), class: 'btn btn-primary' %>

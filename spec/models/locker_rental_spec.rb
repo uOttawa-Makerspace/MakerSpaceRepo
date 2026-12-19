@@ -4,10 +4,9 @@ require "rails_helper"
 
 # Characterization of LockerRental (chunk 7). Pins validations, scopes, the
 # predicate helpers, record_payment, and the exact value of
-# ApplicationHelper#end_of_this_semester (DateTime at 23:59:59.999999999, UTC offset
-# +00:00 -- a later AcademicCalendar must reproduce it bit-for-bit).
+# Semester#end_of_term (the last moment of the term's last day in the
+# app time zone).
 RSpec.describe LockerRental, type: :model do
-  include ApplicationHelper
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -289,7 +288,8 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "#record_payment (Shopify paid activation)" do
+  describe "#record_payment (Shopify paid activation)",
+           mutant_expression: ["LockerRental#record_payment", "LockerRental#activate_for_payment"] do
     def pay(rental, id: "5001", **opts)
       rental.record_payment(shopify_order_id: id, **opts)
     end
@@ -320,7 +320,7 @@ RSpec.describe LockerRental, type: :model do
 
       rental.reload
       expect(rental.state).to eq("active")
-      expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2027-01-01T04:59:59.999999Z")
       expect(rental.paid_at).to eq(freeze)
       expect(payment).to have_attributes(
         status: "applied", hold_reason: nil, shopify_order_id: "5001", amount: BigDecimal("12.50"),
@@ -347,6 +347,22 @@ RSpec.describe LockerRental, type: :model do
       expect(rental.paid_at).to be_present
       expect(payment).to be_applied
       expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "keeps the end date an awaiting rental already has when its payment activates it" do
+      rental = create(:locker_rental, :await_payment, owned_until: Time.zone.local(2027, 4, 30).end_of_day)
+      travel_to(Time.zone.local(2026, 10, 20, 12)) { pay(rental) }
+
+      expect(rental.reload).to be_active
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2027-05-01T03:59:59.999999Z")
+    end
+
+    it "leaves the rental it could not activate as stored, also in memory" do
+      rental = create(:locker_rental, :reviewing)
+      pay(rental)
+
+      expect(rental).to have_attributes(state: "reviewing", owned_until: nil)
+      expect(rental).not_to be_changed
     end
 
     it "holds (not_activatable) instead of raising when the rental cannot be valid, e.g. no locker; nothing is mailed" do
@@ -486,9 +502,8 @@ RSpec.describe LockerRental, type: :model do
 
     it "stamps paid_at with ONE statement (UPDATE ... RETURNING), no extra read" do
       rental = create(:locker_rental, :active)
-      statements = []
-      callback = ->(*, payload) { statements << payload[:sql] if payload[:sql].include?("locker_rentals") && payload[:name] != "SCHEMA" }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { rental.stamp_paid_at(Time.utc(2026, 10, 1)) }
+      statements = capture_queries(ignore: %w[SCHEMA], cached: true) { rental.stamp_paid_at(Time.utc(2026, 10, 1)) }
+        .grep(/locker_rentals/)
       expect(statements.size).to eq(1)
       expect(statements.first).to match(/GREATEST\(paid_at, .*RETURNING paid_at/)
       expect(rental.paid_at).to eq(Time.utc(2026, 10, 1))
@@ -615,7 +630,8 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "#locker_line_amount" do
+  describe "#locker_line_amount",
+           mutant_expression: ["LockerRental#locker_line_amount", "LockerRental#line_discount"] do
     let(:rental) { create(:locker_rental, :await_payment) }
     let(:title) { "TEST locker on #{Rails.env} environment." }
 
@@ -635,6 +651,20 @@ RSpec.describe LockerRental, type: :model do
       # an entry that is not a Hash, or has no amount, is malformed too (never silently counted as 0)
       ["5.00", nil, 5, [], {}, { "amount" => nil }, { "amount" => "" }, { "code" => "X" }].each do |bad|
         expect { rental.locker_line_amount([with_both.merge("discount_allocations" => [bad])]) }.to raise_error(ArgumentError), bad.inspect
+      end
+    end
+
+    it "uses the legacy total_discount when discount_allocations is not an array" do
+      line = { "title" => title, "price" => "20.00", "quantity" => 1, "total_discount" => "5.00",
+               "discount_allocations" => {} }
+      expect(rental.locker_line_amount([line])).to eq(BigDecimal("15.00"))
+    end
+
+    it "names a malformed discount allocation in the error: one that is not a Hash, or has no amount" do
+      [{ "code" => "X" }, [], { "amount" => "" }].each do |bad|
+        line = { "title" => title, "price" => "20.00", "quantity" => 1, "discount_allocations" => [bad] }
+        expect { rental.locker_line_amount([line]) }
+          .to raise_error(ArgumentError, "malformed discount allocation"), bad.inspect
       end
     end
 
@@ -893,7 +923,8 @@ RSpec.describe LockerRental, type: :model do
     it "saving alone never calls Shopify; the explicit sync destroys the draft only after a save that cancelled" do
       rental = create(:locker_rental, :await_payment)
       rental.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/5")
-      expect(Payments::ShopifyAdapter::DraftRemoval).to receive(:call).with("gid://shopify/DraftOrder/5").once
+      expect(Payments::ShopifyAdapter::DraftRemoval).to receive(:call)
+        .with("gid://shopify/DraftOrder/5", record: anything).once
         .and_return(Payments::ShopifyAdapter::DraftRemoval::Result.new(:deleted, []))
       rental.update!(notes: "x")
       expect(rental.sync_shopify_draft_order_after_commit).to be(true) # nothing cancelled: nothing to do
@@ -979,13 +1010,21 @@ RSpec.describe LockerRental, type: :model do
           expect(reports).to be_empty
         end
 
-        it "a still-open draft is the only real failure: reported (with Shopify's message), id kept, false" do
+        it "a still-open draft is the only real failure: reported (with the count and fields of Shopify's user errors), id kept, false" do
           expect(rental.sync_shopify_draft_order_after_commit).to be(false)
           expect(rental.reload.shopify_draft_order_id).to eq(draft_id)
           expect(reports.size).to eq(1)
           expect(reports.first.first).to be_a(LockerRental::DraftOrderNotDeleted)
-          expect(reports.first.first.message).to include("Draft order is locked")
+          expect(reports.first.first.message).to include("1 user error(s) on")
           expect(reports.first.last[:context]).to include(locker_rental_id: rental.id)
+        end
+
+        it "logs Shopify's refusal against the rental" do
+          logged = []
+          allow(Rails.logger).to receive(:warn) { |line = nil, &block| logged << (line || block&.call).to_s }
+          rental.sync_shopify_draft_order_after_commit
+          expect(logged).to include("Shopify refused draft order delete (LockerRental #{rental.id}, " \
+                                    "draft #{draft_id}): Draft order is locked")
         end
 
         it "reports (and keeps the id) when the check that follows the refusal gets no answer" do
@@ -1003,6 +1042,21 @@ RSpec.describe LockerRental, type: :model do
         expect(rental.reload.shopify_draft_order_id).to be_nil
       end
 
+      [nil, ""].each do |stored|
+        it "starts a new term and cancels without a call to Shopify when the draft order id is #{stored.inspect}",
+           mutant_expression: "LockerRental#sync_shopify_draft_order_after_commit" do
+          fake = stub_shopify_admin!
+          ended = create(:locker_rental, :active, shopify_draft_order_id: stored)
+          ended.update!(state: :cancelled)
+          expect(ended.sync_shopify_draft_order_after_commit).to be(true)
+          ended.update!(state: :await_payment)
+          expect(ended.sync_shopify_draft_order_after_commit).to be(true)
+          expect(ended.old_draft_queued?).to be(false)
+          expect(fake.calls).to be_empty
+          expect(ended.reload.shopify_draft_order_id).to eq(stored)
+        end
+      end
+
       it "cancels without touching Shopify when there is no draft order id" do
         blank = create(:locker_rental, :await_payment)
         expect(blank.shopify_draft_order_id).to be_blank
@@ -1017,14 +1071,14 @@ RSpec.describe LockerRental, type: :model do
   describe "#state_icon / .state_icon" do
     it "maps states to font-awesome classes" do
       expect(LockerRental.state_icon("active")).to eq("fa-lock")
-      expect(LockerRental.state_icon("cancelled")).to eq("fa-clock-o text-danger")
+      expect(LockerRental.state_icon("cancelled")).to eq("fa-regular fa-clock text-danger")
       expect(LockerRental.state_icon("reviewing")).to eq("")
       expect(LockerRental.state_icon("await_payment")).to eq("")
       expect(build(:locker_rental, :active).state_icon).to eq("fa-lock")
     end
   end
 
-  describe "ApplicationHelper#end_of_this_semester (owned_until defaulting)" do
+  describe "Semester.current.end_of_term (owned_until defaulting)" do
     {
       "2026-01-15" => [2026, 4, 30],
       "2026-04-30" => [2026, 4, 30],
@@ -1034,25 +1088,21 @@ RSpec.describe LockerRental, type: :model do
       "2026-12-31" => [2026, 12, 31],
       "2027-01-01" => [2027, 4, 30]
     }.each do |today, (y, m, d)|
-      it "on #{today} is #{y}-#{m}-#{d} 23:59:59.999999999 +00:00" do
-        travel_to(Time.utc(*today.split("-").map(&:to_i), 12)) do
-          value = end_of_this_semester
-          expect(value).to be_a(DateTime)
-          expect(value).to eq(DateTime.new(y, m, d).end_of_month)
-          expect(value.sec_fraction).to eq(Rational(999_999_999, 1_000_000_000))
-          expect(value.hour).to eq(23)
-          expect(value.minute).to eq(59)
-          expect(value.second).to eq(59)
-          expect(value.offset).to eq(0)
-          expect(value.zone).to eq("+00:00")
-          expect(value.iso8601(9)).to eq(format("%04d-%02d-%02dT23:59:59.999999999+00:00", y, m, d))
+      it "on #{today} is #{y}-#{m}-#{d} 23:59:59.999999999 in the app time zone" do
+        travel_to(Time.zone.local(*today.split("-").map(&:to_i), 12)) do
+          value = Semester.current.end_of_term
+          expect(value).to eq(Time.zone.local(y, m, d).end_of_day)
+          expect(value.time_zone).to eq(Time.zone)
+          expect(value.nsec).to eq(999_999_999)
+          expect([value.hour, value.min, value.sec]).to eq([23, 59, 59])
+          expect(value.utc_offset).to eq(m == 12 ? -5.hours : -4.hours)
         end
       end
     end
 
     it "uses the local date: late on 31 December Eastern is still the fall semester" do
       travel_to(Time.zone.local(2026, 12, 31, 22)) do # 03:00 UTC on 1 January
-        expect(end_of_this_semester).to eq(DateTime.new(2026, 12).end_of_month)
+        expect(Semester.current.end_of_term).to eq(Time.zone.local(2026, 12, 31).end_of_day)
       end
     end
 
@@ -1060,7 +1110,15 @@ RSpec.describe LockerRental, type: :model do
       rental = create(:locker_rental, :await_payment)
       rental.update_column(:owned_until, nil)
       travel_to(Time.utc(2026, 2, 10, 9)) { rental.reload.record_payment(shopify_order_id: "77") }
-      expect(rental.reload.owned_until.utc.iso8601(6)).to eq("2026-04-30T23:59:59.999999Z")
+      expect(rental.reload.owned_until.utc.iso8601(6)).to eq("2026-05-01T03:59:59.999999Z")
+    end
+
+    it "keeps a rental that defaulted to the semester end owned until midnight Eastern on the last day" do
+      rental = create(:locker_rental, :await_payment)
+      rental.update_column(:owned_until, nil)
+      travel_to(Time.zone.local(2026, 12, 10, 9)) { rental.reload.record_payment(shopify_order_id: "78") }
+      travel_to(Time.zone.local(2026, 12, 31, 21)) { expect(rental.reload).not_to be_expired }
+      travel_to(Time.zone.local(2027, 1, 1, 0, 0, 1)) { expect(rental.reload).to be_expired }
     end
   end
 
@@ -1109,11 +1167,8 @@ RSpec.describe LockerRental, type: :model do
 
     it "reads the renter FOR SHARE (the lock that conflicts with deactivate!'s FOR NO KEY UPDATE) when validating" do
       rental = build(:locker_rental, rented_by: renter)
-      sql = []
-      callback = ->(*, payload) { sql << payload[:sql] if payload[:sql].include?('FROM "users"') }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
-        described_class.transaction { rental.valid? }
-      end
+      sql = capture_queries(ignore: [], cached: true) { described_class.transaction { rental.valid? } }
+        .grep(/FROM "users"/)
       expect(sql.grep(/FOR SHARE/)).not_to be_empty
       expect(sql.grep(/FOR SHARE/).first).to match(/"deleted" = \$1/).and match(/"deactivated_at" IS NULL/)
     end
@@ -1194,6 +1249,64 @@ RSpec.describe LockerRental, type: :model do
       rental.rented_by.update_columns(deleted: true)
       expect(described_class.find(rental.id).rented_by).to be_deleted
       expect(described_class.includes(:rented_by).find(rental.id).rented_by).to be_deleted
+    end
+  end
+
+  describe "#owned_until= (a picked day)",
+           mutant_expression: ["LockerRental#owned_until=", "LockerRental#picked_day?"] do
+    let(:rental) { build(:locker_rental) }
+
+    def stored(value)
+      rental.owned_until = value
+      rental.owned_until&.utc&.iso8601(6)
+    end
+
+    it "reads a bare date string as the end of that day in Toronto" do
+      expect(stored("2026-12-20")).to eq("2026-12-21T04:59:59.999999Z")
+    end
+
+    it "reads a Date as the end of that day in Toronto, in summer time too" do
+      expect(stored(Date.new(2026, 7, 31))).to eq("2026-08-01T03:59:59.999999Z")
+    end
+
+    it "keeps the time of a value that has one" do
+      expect(stored("2026-12-20 10:15:00")).to eq("2026-12-20T15:15:00.000000Z")
+      expect(stored("2026-12-20T00:00:00-05:00")).to eq("2026-12-20T05:00:00.000000Z")
+      expect(stored(Time.zone.local(2026, 12, 20, 0, 0))).to eq("2026-12-20T05:00:00.000000Z")
+      expect(stored(DateTime.new(2026, 12, 20, 9, 30, 0, "-05:00"))).to eq("2026-12-20T14:30:00.000000Z")
+    end
+
+    it "keeps the stored time when the picked day is the day the rental already ends on" do
+      rental = create(:locker_rental, :active)
+      rental.update_column(:owned_until, Time.zone.local(2026, 12, 20, 0, 0))
+      rental.owned_until = "2026-12-20"
+      expect(rental).not_to be_owned_until_changed
+      rental.owned_until = Date.new(2026, 12, 21)
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-22T04:59:59.999999Z")
+    end
+
+    it "keeps a blank or missing date empty" do
+      expect([stored(nil), stored("")]).to eq([nil, nil])
+    end
+
+    it "leaves no end date for a picked day the datetime cast cannot read" do
+      expect(stored("2026-13-01")).to be_nil
+    end
+
+    it "rolls an impossible day over as the datetime cast does, to the end of that later day" do
+      expect(stored("2026-02-31")).to eq("2026-03-04T04:59:59.999999Z")
+    end
+
+    it "keeps a rental picked to end on a day owned that evening and expired from the next midnight" do
+      rental = create(:locker_rental, :active, owned_until: "2026-12-20")
+      travel_to(Time.zone.local(2026, 12, 20, 21, 0)) { expect(rental).not_to be_expired }
+      travel_to(Time.zone.local(2026, 12, 21, 0, 0)) { expect(rental).to be_expired }
+    end
+
+    it "announces the expiry of a rental picked to end on a day at the first notice run after that day" do
+      rental = create(:locker_rental, :active, owned_until: "2026-12-20")
+      expect(described_class.expiry_notice_due(Time.zone.local(2026, 12, 20, 8, 30))).not_to include(rental)
+      expect(described_class.expiry_notice_due(Time.zone.local(2026, 12, 21, 8, 30))).to include(rental)
     end
   end
 end

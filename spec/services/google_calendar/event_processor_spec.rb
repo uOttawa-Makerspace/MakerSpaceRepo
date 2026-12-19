@@ -20,6 +20,7 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
 
   describe "location filter" do
     it "ignores events whose location is not exactly 'STM 124' or 'STM 126'" do
+      expect(Rails.error).not_to receive(:report)
       ["STM 125", "stm 124", "", nil, "Room STM 124"].each_with_index do |location, i|
         expect { described_class.process(c18_gcal_event(id: "x#{i}", location: location)) }
           .not_to change(SubSpaceBooking, :count)
@@ -68,6 +69,8 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
     it "defaults a blank summary/description to 'Google Calendar Event' / 'No description'" do
       described_class.process(c18_gcal_event(summary: "", description: nil))
       expect(booking_for("evt-1")).to have_attributes(name: "Google Calendar Event", description: "No description")
+      described_class.process(c18_gcal_event(id: "evt-2", summary: nil, description: ""))
+      expect(booking_for("evt-2")).to have_attributes(name: "Google Calendar Event", description: "No description")
     end
 
     describe "owner of an event whose creator has no account" do
@@ -130,6 +133,21 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
         expect(booking_for("evt-1").user).to eq(other)
       end
 
+      it "is nobody when no fallback is configured, even if an account has no email address" do
+        stub_const("ENV", ENV.to_hash.except("GOOGLE_CALENDAR_FALLBACK_EMAIL"))
+        no_email = create(:user, :regular_user)
+        User.connection.execute("UPDATE users SET email = NULL WHERE id = #{no_email.id}")
+        expect(import_from_stranger.user).to be_nil
+      end
+
+      it "is nobody when the setting and the variable are both blank, even if an account has a blank email" do
+        Setting.set("google_calendar_fallback_email", "")
+        stub_const("ENV", ENV.to_hash.merge("GOOGLE_CALENDAR_FALLBACK_EMAIL" => ""))
+        blank_email = create(:user, :regular_user)
+        User.connection.execute("UPDATE users SET email = '' WHERE id = #{blank_email.id}")
+        expect(import_from_stranger.user).to be_nil
+      end
+
       it "is nobody when the configured email names no user" do
         Setting.set("google_calendar_fallback_email", "nobody-here@example.com")
         expect(import_from_stranger.user).to be_nil
@@ -174,6 +192,13 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
       )
     end
 
+    it "books an all-day event in Toronto time whatever the time zone of the running process" do
+      Time.use_zone("UTC") { described_class.process(all_day_event("zone", "2027-04-05", "2027-04-06")) }
+      expect(booking_for("zone")).to have_attributes(
+        start_time: Time.utc(2027, 4, 5, 4), end_time: Time.utc(2027, 4, 6, 4)
+      )
+    end
+
     it "keeps midnight Toronto time for an all-day event across the clocks going back (2026-11-01)" do
       described_class.process(all_day_event("fall", "2026-11-01", "2026-11-02"))
       # 2026-11-01 00:00 is still EDT (UTC-4); 2026-11-02 00:00 is EST (UTC-5): a 25 hour day
@@ -192,6 +217,39 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
     it "stores a timed event's instant unchanged across the clocks going back" do
       described_class.process(c18_gcal_event(id: "timed", start_at: Time.utc(2026, 11, 1, 5), end_at: Time.utc(2026, 11, 1, 7)))
       expect(booking_for("timed")).to have_attributes(start_time: Time.utc(2026, 11, 1, 5), end_time: Time.utc(2026, 11, 1, 7))
+    end
+
+    # Two syncs of the same new event: the other one commits its insert after this one looked for the booking.
+    it "updates the booking the other sync inserted when the database refuses the duplicate insert" do
+      first_lookup = true
+      allow(SubSpaceBooking).to receive(:find_or_initialize_by).and_wrap_original do |original, *args|
+        if first_lookup
+          first_lookup = false
+          described_class.process(c18_gcal_event(summary: "Winner"))
+          SubSpaceBooking.new(google_booking_id: "evt-1")
+        else
+          original.call(*args)
+        end
+      end
+
+      described_class.process(c18_gcal_event(summary: "Loser", location: "STM 126"))
+
+      expect(SubSpaceBooking.where(google_booking_id: "evt-1").count).to eq(1)
+      expect(booking_for("evt-1")).to have_attributes(name: "Loser", sub_space: stm126)
+    end
+
+    it "reports the second attempt's validation failure instead of raising" do
+      attempts = 0
+      allow_any_instance_of(SubSpaceBooking).to receive(:save_with_status!).and_wrap_original do |original, *args|
+        attempts += 1
+        attempts == 1 ? raise(ActiveRecord::RecordNotUnique, "duplicate google_booking_id") : original.call(*args)
+      end
+      expect(Rails.error).to receive(:report).with(instance_of(ActiveRecord::RecordInvalid), hash_including(handled: true))
+
+      expect do
+        described_class.process(c18_gcal_event(start_at: Time.utc(2027, 4, 5, 16), end_at: Time.utc(2027, 4, 5, 15)))
+      end.not_to raise_error
+      expect(booking_for("evt-1")).to be_nil
     end
 
     it "skips and reports an event with neither a date_time nor a date" do
@@ -222,7 +280,10 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
 
     it "reports and skips an event whose SubSpace row does not exist, without raising" do
       stm126.destroy
-      expect(Rails.error).to receive(:report).with(instance_of(ActiveRecord::RecordNotFound), hash_including(handled: true))
+      expect(Rails.error).to receive(:report).with(
+        having_attributes(class: ActiveRecord::RecordNotFound, message: "No SubSpace named STM 126"),
+        handled: true, context: { google_event_id: "evt-1" }
+      )
       expect { described_class.process(c18_gcal_event(location: "STM 126")) }.not_to raise_error
       expect(booking_for("evt-1")).to be_nil
     end
@@ -241,8 +302,27 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
       expect(SubSpaceBookingStatus.find_by(id: status_id)).to be_nil
     end
 
+    it "keeps the booking and its status row when the delete fails" do
+      booking = booking_for("evt-1")
+      old_row = SubSpaceBookingStatus.create!(sub_space_booking: booking, booking_status: approved)
+      booking.update!(sub_space_booking_status_id: old_row.id)
+      # The delete cannot be made to fail with real data (no table blocks it), so the instance we hold raises.
+      # Nothing is written before the delete, so the booking, its pointer and its status row all stay.
+      allow(SubSpaceBooking).to receive(:find_by).with(google_booking_id: "evt-1").and_return(booking)
+      allow(booking).to receive(:delete).and_raise(ActiveRecord::StatementInvalid, "delete failed")
+      expect { described_class.process(c18_gcal_event(status: "cancelled")) }.to raise_error(ActiveRecord::StatementInvalid)
+      stored = SubSpaceBooking.where(google_booking_id: "evt-1").pick(:sub_space_booking_status_id)
+      expect(stored).to eq(old_row.id)
+      expect(SubSpaceBookingStatus.find_by(id: old_row.id)).to be_present
+    end
+
     it "treats an event with no start or no end as a deletion too" do
       described_class.process(c18_gcal_event(start_nil: true))
+      expect(booking_for("evt-1")).to be_nil
+    end
+
+    it "treats an event with a start but no end as a deletion too" do
+      described_class.process(c18_gcal_event(end_nil: true))
       expect(booking_for("evt-1")).to be_nil
     end
 
@@ -251,9 +331,34 @@ RSpec.describe GoogleCalendar::EventProcessor, :booking_clock do
         .not_to change(SubSpaceBooking, :count)
     end
 
-    it "does not delete when the cancelled event's location is not an STM room (the location filter runs first)" do
+    it "deletes the booking of a cancelled event whatever its location (checked only for live events)" do
       described_class.process(c18_gcal_event(status: "cancelled", location: "Elsewhere"))
+      expect(booking_for("evt-1")).to be_nil
+    end
+
+    # Google guarantees only the id (and status) on a deleted event.
+    it "deletes the booking of a cancelled event that carries only its id" do
+      described_class.process(Google::Apis::CalendarV3::Event.new(id: "evt-1", status: "cancelled"))
+      expect(booking_for("evt-1")).to be_nil
+    end
+
+    it "does nothing for a cancelled event carrying only an id that was never stored" do
+      stub = Google::Apis::CalendarV3::Event.new(id: "never", status: "cancelled")
+      expect { described_class.process(stub) }.not_to change(SubSpaceBooking, :count)
       expect(booking_for("evt-1")).to be_present
+    end
+
+    [nil, ""].each do |blank_id|
+      it "leaves a booking made in the app alone when the cancelled event has the id #{blank_id.inspect}" do
+        own = create(:sub_space_booking, google_booking_id: nil)
+        described_class.process(Google::Apis::CalendarV3::Event.new(id: blank_id, status: "cancelled"))
+        expect(SubSpaceBooking.find_by(id: own.id)).to be_present
+      end
+    end
+
+    it "does not touch the booking of a live event outside the STM rooms" do
+      described_class.process(c18_gcal_event(location: "Elsewhere", summary: "Moved"))
+      expect(booking_for("evt-1").name).to eq("Team meeting")
     end
   end
   describe "logging" do

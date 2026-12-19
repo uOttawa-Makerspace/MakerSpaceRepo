@@ -34,7 +34,7 @@ RSpec.describe VolunteerTaskJoin, "uniqueness under concurrency", type: :model d
       VolunteerTaskJoin.transaction do
         VolunteerTaskJoin.create!(user: volunteer, volunteer_task: task, user_type: "Volunteer")
         parked << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
     end
     ThreadPause.await(parked)

@@ -36,7 +36,7 @@ class ApiIdempotencyKey < ApplicationRecord
       body = yield
       row = { user_id: user.id, key: key, request_digest: digest, response_status: status, response_body: body }
       # ON CONFLICT DO NOTHING: no row comes back when the key is already recorded
-      inserted = insert(row, unique_by: %i[user_id key], returning: :id) # rubocop:disable Rails/SkipsModelValidations
+      inserted = insert(row, unique_by: %i[user_id key], returning: :id) # rubocop:disable Rails/SkipsModelValidations -- insert returning the id is the only way to learn whether ON CONFLICT skipped the row
       raise ActiveRecord::Rollback if inserted.none?
 
       true

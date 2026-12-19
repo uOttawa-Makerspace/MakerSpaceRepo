@@ -74,7 +74,7 @@ RSpec.describe StaffSpace, type: :model do
 
     it "leaves a stored value that no longer matches alone while other fields change" do
       staff_space = create(:staff_space, space: space)
-      staff_space.update_column(:color, "red") # rubocop:disable Rails/SkipsModelValidations
+      staff_space.update_column(:color, "red") # rubocop:disable Rails/SkipsModelValidations -- a row the validations would refuse
       expect(staff_space.reload.update(user: create(:user))).to be(true)
       expect(staff_space.reload.color).to eq("red")
       expect(staff_space.update(color: "blue")).to be(false)

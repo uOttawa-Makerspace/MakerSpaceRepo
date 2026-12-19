@@ -55,7 +55,7 @@ RSpec.describe MarkLongExpiredLockerRentalsNotified do
   end
 
   it "leaves the boundary to the task: a rental that ended just inside 14 days is not marked, and the task still has it a day later" do
-    now = Time.current.change(usec: 0)
+    now = whole_second_now
     edge = rental(owned_until: now - 14.days + 1.minute)
     run(:up)
     expect(edge.reload.notified_of_cancellation_at).to be_nil

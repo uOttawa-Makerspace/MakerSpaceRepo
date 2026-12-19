@@ -36,16 +36,29 @@ module TurnstileHelper
     # Cloudflare does returns a body with explanation if a check fails, but all
     # we care about is the response. Not sure if we can rely on the HTTP status
     # code, so do parse for success json value
-    begin
-      # Parse and return success value
-      JSON.parse(response.body)['success']
-    rescue StandardError => e
-      Rails.logger.warn e.message
-      false
-    end
+    parse_success(response.body)
   end
 
   private
+
+  # The "success" value of Cloudflare's answer. A body that is not JSON (a gateway's error page) or not a JSON object
+  # is a failed check, reported without its text. Anything else raised here is a bug and is not rescued.
+  def parse_success(body)
+    parsed = JSON.parse(body)
+    return parsed['success'] if parsed.is_a?(Hash)
+
+    report_unreadable_answer
+  rescue JSON::ParserError
+    report_unreadable_answer
+  end
+
+  def report_unreadable_answer
+    Rails.logger.warn('Turnstile siteverify answer is not a JSON object')
+    Rails.error.report(JSON::ParserError.new('the siteverify answer is not a JSON object'), handled: true,
+                                                                                         severity: :warning,
+                                                                                         context: { source: 'turnstile_siteverify' })
+    false
+  end
 
   # A network error or timeout reaching Cloudflare is reported and counts as a
   # failed check (nil), so the user sees the captcha error and can try again.

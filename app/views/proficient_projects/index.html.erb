@@ -29,7 +29,7 @@
                       <% training.proficient_projects_by_level.each do |pp| %>
                         <% opacity = @bought_project_ids.include?(pp.id) ? '' : 'w3-opacity-max' %>
                         <% project_items = @order_items_by_project.fetch(pp.id, []) %>
-                        <div class="col-md-4 mb-5 mt-3 w3-hover-opacity <%= return_hover_and_text_colors(pp.level) %>" style="border-width:2px !important;">
+                        <div class="col-md-4 mb-5 mt-3 w3-hover-opacity" style="border-width:2px !important;">
                           <div class="<%= opacity %>">
                             <div class="py-3">
                               <div class="row">
@@ -47,23 +47,23 @@
                             <% if pp.photos.present? %>
                               <% if project_items.any? { |item| ['In progress', 'Waiting for approval'].include?(item.status) } %>
                                 <a href="<%= proficient_project_path(pp.id) %>">
-                                  <div class="projects-image" style="background-image: url(<%= url_for(pp.photos.first.image) %>);">
+                                  <div class="projects-image" style="background-image: url(<%= url_for(image_at_size(pp.photos.first.image, :project_card)) %>);">
                                   </div>
                                 </a>
                               <% elsif project_items.any? { |item| item.status == 'Awarded' } %>
                                 <div class="watermark">
                                   <a href="<%= proficient_project_path(pp.id) %>">
-                                    <div class="projects-image" style="background-image: url(<%= url_for(pp.photos.first.image) %>);">
+                                    <div class="projects-image" style="background-image: url(<%= url_for(image_at_size(pp.photos.first.image, :project_card)) %>);">
                                     </div>
                                   </a>
                                 </div>
                               <% else %>
                                   <div 
                                     class="projects-image" 
-                                    style="background-image: url(<%= url_for(pp.photos.first.image) %>);"
+                                    style="background-image: url(<%= url_for(image_at_size(pp.photos.first.image, :project_card)) %>);"
                                     data-action="click->launch-modal#openModal" 
                                     data-id="<%= pp.id %>" 
-                                    data-title="<%= pp.title %>"
+                                    data-title="<%= pp.localized_title %>"
                                     data-name="proficient-project"
                                     data-url="/proficient_projects/<%= pp.id %>/proficient_project_modal/">
                                   </div>
@@ -73,7 +73,7 @@
                               <b class="float-end pt-2  text-info"><%= pp.cc.nil? || pp.cc.eql?(0) ? sanitize("<b class='text-success'>FREE</b>") : "#{pp.cc} Ccs" %></b>
                               <br />
                               <br />
-                              <h6 class="fw-bold text-center"><strong><%= pp.title %></strong></h6>
+                              <h6 class="fw-bold text-center"><strong><%= pp.localized_title %></strong></h6>
                               <p><%= pp.level %></p>
                             </div>
                           </div>
@@ -93,7 +93,7 @@
   </div>
 
   <!-- Proficient Project Modal -->
-  <div class="modal" tabindex="-1" data-controller="launch-modal_controller" id="proficient-project-modal">
+  <div class="modal" tabindex="-1" id="proficient-project-modal">
     <div class="modal-dialog modal-lg">
       <div class="modal-content">
         <div class="modal-header">

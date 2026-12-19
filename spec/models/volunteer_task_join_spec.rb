@@ -135,3 +135,34 @@ RSpec.describe VolunteerTaskJoin, "#finish!", type: :model do
     expect(task.volunteer_task_joins.worked_on).to contain_exactly(rows[0], rows[1])
   end
 end
+
+RSpec.describe VolunteerTaskJoin, "user_type values", type: :model do
+  # The values the database check on volunteer_task_joins.user_type allows.
+  it "accepts every value the database allows, and none" do
+    ["Volunteer", "Staff", "Admin", "Regular_user", nil].each do |value|
+      join = build(:volunteer_task_join, user_type: value)
+      join.valid?
+      expect(join.errors[:user_type]).to be_empty, "expected #{value.inspect} to be accepted"
+    end
+  end
+
+  it "refuses a blank type with a message in English and French" do
+    join = build(:volunteer_task_join, user_type: "")
+    expect(join).not_to be_valid
+    expect(join.errors.full_messages_for(:user_type)).to eq(["User type cannot be set: the user has no role"])
+    I18n.with_locale(:fr) do
+      join.valid?
+      expect(join.errors.full_messages_for(:user_type))
+        .to eq(["Type d'utilisateur ne peut pas être défini : l'utilisateur n'a pas de rôle"])
+    end
+  end
+end
+
+RSpec.describe VolunteerTaskJoin, ".user_type_for", type: :model do
+  it "is the user's role, capitalised, and blank for a user with no role" do
+    expect(described_class.user_type_for(User.new(role: "regular_user"))).to eq("Regular_user")
+    expect(described_class.user_type_for(User.new(role: "staff"))).to eq("Staff")
+    expect(described_class.user_type_for(User.new(role: ""))).to eq("")
+    expect(described_class.user_type_for(User.new(role: nil))).to eq("")
+  end
+end

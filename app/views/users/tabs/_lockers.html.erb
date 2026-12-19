@@ -1,5 +1,5 @@
 <div class="row">
-    <% @locker_rentals.active.find_each do |locker_rental| %>
+    <% @locker_rentals.each do |locker_rental| %>
         <div class="col-lg-4">
             <div class="card">
                 <div class="card-body">
@@ -10,7 +10,7 @@
             </div>
         </div>
     <% end %>
-    <% if @locker_rentals.active.blank? %>
+    <% if @locker_rentals.blank? %>
         <p class="fs-4"><%= t('lockers.profile_tab.no_active') %></p>
         <%= link_to t('lockers.profile_tab.submit_request'), locker_rentals_path %>
     <% end %>

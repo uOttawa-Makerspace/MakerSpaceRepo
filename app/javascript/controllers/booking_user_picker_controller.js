@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
 
+import { remoteUserSearch } from "../src/remote_user_search.js";
 import { newTomSelect } from "../src/tom_select.js";
 
 // The admin user picker. The server does the matching (name or username, at least `minLength`
@@ -14,6 +15,19 @@ function userPicker(select) {
   const hint = select.dataset.hint;
   let answeredQuery = null;
 
+  const search = remoteUserSearch({
+    minLength,
+    current: (picker) => picker.inputValue(),
+    request: (query) =>
+      fetch(`/sub_space_booking/users?query=${encodeURIComponent(query)}`).then(
+        (r) => (r.ok ? r.json() : null),
+      ),
+    offer(people, query) {
+      answeredQuery = query;
+      return people;
+    },
+  });
+
   const picker = newTomSelect(select, {
     plugins: ["remove_button"],
     valueField: "id",
@@ -21,7 +35,6 @@ function userPicker(select) {
     searchField: ["name"],
     options: [],
     score: () => () => 1,
-    shouldLoad: (query) => query.length >= minLength,
     render: {
       not_loading: () => {
         const el = document.createElement("div");
@@ -30,23 +43,7 @@ function userPicker(select) {
         return el;
       },
     },
-    /** @this {import("tom-select").default} */
-    load(query, callback) {
-      // an unanswered lookup is forgotten, so typing the same text again asks the server again
-      const skip = () => {
-        delete this.loadedSearches[query];
-        callback();
-      };
-      const answer = (people) => {
-        if (!people || this.inputValue() !== query) return skip();
-        answeredQuery = query;
-        callback(people);
-      };
-      if (this.inputValue() !== query) return skip();
-      fetch(`/sub_space_booking/users?query=${encodeURIComponent(query)}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then(answer, skip);
-    },
+    ...search,
   });
 
   const dropStaleOptions = () => {

@@ -6,7 +6,7 @@ require "rails_helper"
 # bounced to root with "You cannot access this area.". Once in, the kiosk lets
 # the session holder sign ANY user (looked up by username or email, no password)
 # in or out of any space.
-RSpec.describe "Kiosks", type: :request do
+RSpec.describe "Kiosks", type: :request, mutant_expression: "KioskController*" do
   let!(:space) { create(:space) }
   let(:visitor) { create(:user, :regular_user) }
 
@@ -17,7 +17,7 @@ RSpec.describe "Kiosks", type: :request do
 
   def expect_bounced
     expect(response).to redirect_to(root_path)
-    expect(flash[:alert]).to eq("You cannot access this area.")
+    expect(flash[:alert]).to eq("You don't have access to that page.")
   end
 
   describe "auth matrix" do
@@ -99,7 +99,32 @@ RSpec.describe "Kiosks", type: :request do
     end
   end
 
-  describe "GET /kiosk/:id" do
+  # Every staff member and admin may work in every space today (User#can_work_in?), so a refusal is reached
+  # only when that rule narrows. These pin what the kiosk does then: send the user back to the space list with
+  # the message, and change nothing.
+  describe "a space the user may not work in", mutant_expression: "KioskController#refuse_space" do
+    let(:refusal) { I18n.t("errors.staff.space_not_assigned") }
+
+    before do
+      sign_in_assigned(:staff)
+      allow_any_instance_of(User).to receive(:can_work_in?).and_return(false)
+    end
+
+    it "sends the user from the kiosk page back to the space list with the message" do
+      get kiosk_path(space.id)
+      expect(response).to redirect_to(kiosk_index_path)
+      expect(flash[:alert]).to eq(refusal)
+    end
+
+    it "signs nobody in or out and sends the user back to the space list with the message" do
+      expect { post kiosk_sign_email_path(space.id), params: { visitor: visitor.username, entering: "true" } }
+        .not_to change(LabSession, :count)
+      expect(response).to redirect_to(kiosk_index_path)
+      expect(flash[:alert]).to eq(refusal)
+    end
+  end
+
+  describe "GET /kiosk/:id", mutant_expression: "KioskController#show" do
     it "redirects to the kiosk index for an unknown space" do
       sign_in_assigned(:staff)
       get kiosk_path(0)
@@ -114,16 +139,16 @@ RSpec.describe "Kiosks", type: :request do
     end
   end
 
-  describe "POST /kiosk/:id/sign_email" do
+  describe "POST /kiosk/:id/sign_email", mutant_expression: "KioskController#sign_email" do
     before { sign_in_assigned(:staff) }
 
     it "signs a visitor in by username with a 6 hour session and redirects to the kiosk" do
+      freeze_time
       expect { post kiosk_sign_email_path(space.id), params: { visitor: visitor.username, entering: "true" } }.to change(LabSession, :count).by(1)
       expect(response).to redirect_to(kiosk_path(space.id))
       expect(flash[:notice]).to eq("Signing in to #{space.name}, hello #{visitor.name}")
       ls = LabSession.last
-      expect(ls).to have_attributes(user_id: visitor.id, space_id: space.id)
-      expect(ls.sign_out_time - ls.sign_in_time).to be_within(5.seconds).of(6.hours)
+      expect(ls).to have_attributes(user_id: visitor.id, space_id: space.id, sign_in_time: Time.current, sign_out_time: 6.hours.from_now)
     end
 
     it "signs a visitor in by email" do
@@ -187,7 +212,7 @@ RSpec.describe "Kiosks", type: :request do
       expect(LabSession.where(user: admin).active.count).to eq(1)
     end
 
-    describe "sign-in log" do
+    describe "sign-in log", mutant_expression: "KioskController#sign_email" do
       let!(:staff) { sign_in_assigned(:staff) }
 
       def post_sign(visitor_param, action, space_id: space.id)
@@ -231,6 +256,18 @@ RSpec.describe "Kiosks", type: :request do
         expect { event.update!(action: "sign_out") }.to raise_error(ActiveRecord::ReadOnlyRecord)
         expect { event.destroy }.to raise_error(ActiveRecord::ReadOnlyRecord)
       end
+    end
+  end
+
+  describe "GET /kiosk space list order" do
+    it "lists the spaces by name, not creation order, with each space's id as the link target" do
+      zulu = create(:space, name: "Zulu Lab")
+      alpha = create(:space, name: "Alpha Lab")
+      sign_in_as(:admin)
+      get kiosk_index_path
+      names = Nokogiri::HTML(response.body).text
+      expect(names.index("Alpha Lab")).to be < names.index("Zulu Lab")
+      expect(response.body).to include(kiosk_path(alpha.id), kiosk_path(zulu.id))
     end
   end
 end

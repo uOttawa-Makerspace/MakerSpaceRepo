@@ -22,38 +22,26 @@ export default class extends Controller {
       this.clearButtonTarget.classList.toggle("d-none", query.length === 0);
     }
 
-    this.filterActive(query);
-    this.filterInactive(query);
+    this.filterList("active", query);
+    this.filterList("inactive", query);
   }
 
-  filterActive(query) {
-    const visible = showMatchingRows(this.activeRowTargets, query);
+  // Filters the rows of one list ("active" or "inactive") and updates its
+  // count and no-match message, when the page has them.
+  filterList(list, query) {
+    const rows = this.targets.findAll(`${list}Row`);
+    const visible = showMatchingRows(rows, query);
 
-    if (this.hasActiveCountTarget) {
-      this.activeCountTarget.textContent = String(visible);
-    }
+    const count = this.targets.find(`${list}Count`);
+    if (count) count.textContent = String(visible);
 
-    if (this.hasActiveEmptyTarget && this.hasActiveTableContainerTarget) {
+    const empty = this.targets.find(`${list}Empty`);
+    const tableContainer = this.targets.find(`${list}TableContainer`);
+    if (empty && tableContainer) {
       toggleEmptyMessage(
-        this.activeEmptyTarget,
-        this.activeTableContainerTarget,
-        visible === 0 && this.activeRowTargets.length > 0,
-      );
-    }
-  }
-
-  filterInactive(query) {
-    const visible = showMatchingRows(this.inactiveRowTargets, query);
-
-    if (this.hasInactiveCountTarget) {
-      this.inactiveCountTarget.textContent = String(visible);
-    }
-
-    if (this.hasInactiveEmptyTarget && this.hasInactiveTableContainerTarget) {
-      toggleEmptyMessage(
-        this.inactiveEmptyTarget,
-        this.inactiveTableContainerTarget,
-        visible === 0 && this.inactiveRowTargets.length > 0,
+        empty,
+        tableContainer,
+        visible === 0 && rows.length > 0,
       );
     }
   }

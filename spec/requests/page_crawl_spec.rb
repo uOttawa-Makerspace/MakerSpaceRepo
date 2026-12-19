@@ -12,7 +12,9 @@ require "rails_helper"
 # The crawl runs on one fixed clock (the same instant the browser crawl uses),
 # so the world's records and the request params (calendar week, staff
 # conflicts slot) are the same whatever the real date.
-RSpec.describe "Page crawl (request level)", type: :request do
+# Tagged for no mutant subject: one example crawls every GET route, which takes longer than
+# mutant's 20 s mutation timeout, so it could only turn survivors into timeouts.
+RSpec.describe "Page crawl (request level)", type: :request, mutant_expression: [] do
   include ActiveSupport::Testing::TimeHelpers
 
   # Same fixed time as the browser crawl (noon in Toronto), so both crawls see the same dates.

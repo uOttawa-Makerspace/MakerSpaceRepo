@@ -6,13 +6,13 @@
       <div class="form-group col-lg-6 mx-auto">
         <% @options.each do |o| %>
           <% is_job_wide = o.is_job_wide %>
-          <% other_task_id = @other_task_by_option[o.id] if is_job_wide %>
+          <% other_task_id = is_job_wide ? @other_task_by_option[o.id] : nil %>
           <% option_used_in_other_task = other_task_id.present? %>
           
           <div class="my-3 card p-2">
             <div class="form-check-inline">
-              <% if o.description.present? %>
-                <p><%= sanitize(o.description) %></p>
+              <% if o.localized_description.present? %>
+                <p><%= sanitize(o.localized_description) %></p>
               <% end %>
               
               <% if is_job_wide %>
@@ -26,7 +26,7 @@
                   class: 'form-check-input option-checkbox',
                   data: { 'file-required': o.need_files, 'option-id': o.id },
                   disabled: option_used_in_other_task %>
-              <%= label_tag "job_task_option_#{o.id}", "#{o.name} (#{number_to_currency(o.fee)})", class: 'form-check-label' %>
+              <%= label_tag "job_task_option_#{o.id}", "#{o.localized_name} (#{number_to_currency(o.fee)})", class: 'form-check-label' %>
             </div>
 
             <% if option_used_in_other_task %>

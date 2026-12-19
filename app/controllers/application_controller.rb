@@ -46,10 +46,10 @@ class ApplicationController < ActionController::Base
   helper_method :current_order
 
   def current_order
-    session_order = Order.find_by(id: session[:order_id]) unless session[:order_id].nil?
+    session_order = session[:order_id] && Order.find_by(id: session[:order_id])
     if session_order.present? && current_user.id.present? &&
          session_order.user_id == current_user.id &&
-         session_order.order_status&.name.eql?("In progress")
+         session_order.in_progress?
       return session_order
     end
     session[:order_id] = nil
@@ -210,11 +210,19 @@ class ApplicationController < ActionController::Base
     end
   end
 
-  # A request refused by authorize!: a page goes home with a message, anything else gets 403.
+  # Formats a page's own script reads; a refusal answers them with 403 instead of a redirect.
+  SCRIPT_FORMATS = %i[json js turbo_stream].freeze
+
+  # A refused request (an admin or staff gate, or authorize!): a page or a file download goes to the app's
+  # home (also from a mounted engine such as the queue dashboard) with the no-access message; JSON, scripts,
+  # Turbo Streams and a page's own background requests (XMLHttpRequest) get 403.
   def authorization_denied
-    respond_to do |format|
-      format.html { redirect_to root_path, alert: "You cannot access this area." }
-      format.any { head :forbidden }
-    end
+    return head(:forbidden) unless page_request?
+
+    redirect_to main_app.root_path, alert: t("errors.generic.no_access")
+  end
+
+  def page_request?
+    !request.xhr? && SCRIPT_FORMATS.exclude?(request.format.symbol)
   end
 end

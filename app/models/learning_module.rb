@@ -1,12 +1,26 @@
 class LearningModule < ApplicationRecord
-  include Filterable
+  include SniffedUploadValidation
+  include Translatable
+  include KeepsStoredAttachments
   belongs_to :training, optional: true
 
   # these are conflicting with models with the same name, remove those first
   # before renaming to something more sensible.
-  has_many_attached :photos # was: has_many :photos
+  # The first photo is the module's card and header picture; the others are shown as 80 pixel squares.
+  has_many_attached :photos do |attachable| # was: has_many :photos
+    attachable.variant :card, ImageVariants.webp(480 * 2, 320 * 2)
+    attachable.variant :gallery_thumbnail, ImageVariants.webp(160 * 2, 160 * 2)
+  end
+  # A new photo must be, by its bytes, a type that is resized (ImageVariants) and at most the photo size limit;
+  # photos already attached are not checked again.
+  validates_sniffed_upload :photos,
+                           allow: ImageVariants::RESIZABLE_TYPES,
+                           max_size: -> { Photo::MAX_IMAGE_SIZE },
+                           name_fallback: false
   has_many_attached :project_files # was: has_many :repo_files
   has_many_attached :videos # was: has_many :videos
+  validates_sniffed_upload :project_files, max_size: DOCUMENT_MAX_SIZE
+  validates_sniffed_upload :videos, max_size: VIDEO_MAX_SIZE
 
   # Normalization runs before validation, but we still want to catch if something breaks.
   # A blank shortcut is stored as nil, so any number of modules can go without one.
@@ -21,15 +35,8 @@ class LearningModule < ApplicationRecord
             uniqueness: { case_sensitive: false },
             allow_blank: true
 
-  enum :level,
-       {
-         # AKA 'no level'
-         general: 'General',
-         beginner: 'Beginner',
-         intermediate: 'Intermediate',
-         advanced: 'Advanced'
-       },
-       validate: true
+  # General is no level.
+  enum :level, { general: TrainingLevel::GENERAL, **TrainingLevel.enum_values }, validate: true
 
   # The stored level text ("Beginner"), as the training levels are written; `level` itself reads the key.
   def level_name
@@ -80,12 +87,15 @@ class LearningModule < ApplicationRecord
 
   has_many :learning_module_tracks, dependent: :destroy
 
+  # The English title and description stay in title / description; title_fr / description_fr are
+  # optional, and localized_title / localized_description fall back to English when the French is blank.
+  translates :title, :description, prefix: 'localized_', bare_en: true
+
   validates :title, presence: true
   validate :uniqueness
   before_save :capitalize_title
   before_create :set_order
 
-  scope :filter_by_level, ->(level) { where(level: level) }
   scope :ordered_by_level,
         -> do
           rank =
@@ -96,18 +106,6 @@ class LearningModule < ApplicationRecord
         end
 
   default_scope { order(:order) }
-
-  def scorm_asset_url(relative_path)
-    if relative_path.include?('..')
-      raise ArgumentError, 'Path traversal detected'
-    end
-
-    Rails.application.routes.url_helpers.scorm_asset_learning_area_url(
-      self,
-      path: relative_path,
-      host: Rails.application.credentials.host
-    )
-  end
 
   # The status column defaults to pending, so it only means something for a
   # module that has a package.
@@ -189,26 +187,6 @@ class LearningModule < ApplicationRecord
     where.not(shortcut_name: nil).find_by!(shortcut_name: shortcut)
   end
 
-  def self.filter_by_attribute(attribute, value)
-    if attribute == 'level'
-      filter_by_level(value)
-    elsif attribute == 'category'
-      joins(:training).where(trainings: { name: value })
-    elsif attribute == 'search'
-      sanitized = sanitize_sql_like(value)
-      where(
-        'LOWER(title) LIKE LOWER(?) OR
-        LOWER(level) LIKE LOWER(?) OR
-        LOWER(description) LIKE LOWER(?)',
-        "%#{sanitized}%",
-        "%#{sanitized}%",
-        "%#{sanitized}%"
-      )
-    else
-      self
-    end
-  end
-
   def extract_urls
     URI.extract(self.description)
   end
@@ -221,6 +199,14 @@ class LearningModule < ApplicationRecord
     rescue URI::InvalidURIError
       false
     end
+  end
+
+  # The photos in upload order (by attachment id). Sorts the attachments already loaded when they
+  # were preloaded, so a page that preloads them adds no query. Photos not saved yet (a refused
+  # form shown again) follow in the order they were sent.
+  def photos_in_upload_order
+    stored, added = photos.attachments.partition(&:persisted?)
+    stored.sort_by(&:id) + added
   end
 
   private

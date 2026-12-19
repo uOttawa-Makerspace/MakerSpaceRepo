@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.ts",
+    "pool": "forks"
+  },
+  "mutate": [
+    "app/javascript/**/*.js",
+    "!app/javascript/**/*.min.js",
+    "!app/javascript/controllers/index.js",
+    "!app/javascript/entrypoints/application.js"
+  ],
+  "coverageAnalysis": "perTest",
+  "concurrency": 2,
+  "timeoutMS": 10000,
+  "dryRunTimeoutMinutes": 30,
+  "reporters": ["clear-text", "json", "progress"],
+  "jsonReporter": {
+    "fileName": "tmp/stryker/mutation.json"
+  },
+  "tempDirName": "tmp/stryker-tmp",
+  "cleanTempDir": true,
+  "incremental": false,
+  "tsconfigFile": "none.tsconfig.json",
+  "ignorePatterns": [
+    "/.git",
+    "/.worktrees",
+    "/coverage",
+    "/log",
+    "/public",
+    "/tmp",
+    "/db",
+    "/doc",
+    "/storage",
+    "/certs",
+    "/vendor"
+  ],
+  "clearTextReporter": {
+    "allowColor": false,
+    "logTests": false
+  }
+}

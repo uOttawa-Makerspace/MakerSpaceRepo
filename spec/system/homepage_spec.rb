@@ -25,8 +25,8 @@ RSpec.describe "Homepage", type: :system do
       status: 200,
       body: { data: { collections: { nodes: [
         { "id" => "1", "handle" => "filament", "title" => "Filament", "description" => "",
-          # inline 1x1 PNG: the hermetic test browser resolves only localhost
-          "image" => { "url" => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" } }
+          # an image the test server serves: the hermetic test browser resolves only localhost
+          "image" => { "url" => "#{page.server.base_url}/apple-touch-icon.png" } }
       ] } } }.to_json
     )
     create(:repository, title: "Featured Gizmo")
@@ -83,12 +83,27 @@ RSpec.describe "Homepage", type: :system do
     expect(page).to have_no_text("Staff Resources")
   end
 
+  it "takes a guest from the account card to the sign-up form" do
+    visit root_path
+    within("#home-create-account") { click_link "Create an account" }
+    expect(page).to have_current_path(new_user_path)
+    expect(page).to have_field("user_username")
+    expect(page).to have_field("user_password")
+  end
+
+  it "opens the sign-in form from the account card" do
+    visit root_path
+    within("#home-create-account") { click_link "Sign in" }
+    expect(page).to have_css("#loginModal.show #login_modal_username_email")
+  end
+
   it "shows the same tiles plus the user chip to a signed-in regular user" do
     user = create(:user, :regular_user)
     log_in_as(user, to: root_path)
     expect_public_chrome
     expect(page).to have_css("nav.navbar", text: user.username)
     expect(page).to have_css("#home-hours", text: user.name)
+    expect(page).to have_no_css("#home-create-account")
     expect(page).to have_no_css("a.nav-link", text: /sign in/i, visible: :all)
     expect(page).to have_no_link(href: admin_settings_path)
   end

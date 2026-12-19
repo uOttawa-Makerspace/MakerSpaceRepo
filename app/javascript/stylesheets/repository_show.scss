@@ -1,9 +1,9 @@
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 div#show-photo {
   width: 100%;
   aspect-ratio: 16 / 10;
-  border: 1px solid var(--bs-border-color, #eee);
+  border: 1px solid var(--bs-border-color);
   border-radius: 8px;
   overflow: hidden;
   background-color: var(--bs-tertiary-bg);
@@ -35,53 +35,6 @@ div#photo-slide {
   }
 }
 
-a.edit-repo-link {
-  transition: 100ms linear;
-  background-color: #789;
-  color: #fff;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid #789;
-  border-radius: 4px;
-
-  &:hover {
-    background-color: transparent;
-    color: var(--bs-body-color);
-  }
-}
-
-div#repo-title {
-  color: var(--bs-heading-color, $secondary);
-  font:
-    700 1.6rem "Roboto",
-    sans-serif;
-  margin-bottom: 0.5rem;
-}
-
-div#misc {
-  border-bottom: 2px solid var(--bs-border-color, $secondary);
-  display: flex;
-  justify-content: space-around;
-  flex-wrap: wrap;
-  padding: 0.5rem 0;
-
-  span.misc-item {
-    transition: 100ms linear;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font:
-      500 1rem "Roboto",
-      sans-serif;
-    color: var(--primary-text);
-    cursor: pointer;
-    padding: 0.5rem;
-
-    &:hover {
-      color: var(--bs-body-color);
-    }
-  }
-}
-
 div.repo-info-item {
   padding-top: 0.75rem;
   color: var(--bs-secondary-color, $secondary);
@@ -101,72 +54,8 @@ div.repo-info-item {
     text-align: right;
   }
 
-  #download-zip {
-    font-size: 0.85rem;
-    padding: 6px 12px;
-    i {
-      font-size: 1rem;
-    }
-    a {
-      color: inherit;
-    }
-  }
-
-  .bg-download {
-    transition: 100ms linear;
-    background-color: $primary;
-    color: #fff;
-    cursor: pointer;
-    border-radius: 6px;
-    display: inline-block;
-    font-weight: 700;
-    font-size: $large-text-size;
-
-    a {
-      color: inherit;
-    }
-    &:hover {
-      background-color: darken($primary, 10%);
-      color: #fff;
-    }
-  }
-
-  div.name {
-    transition: 100ms linear;
-    color: #19c1a5;
-    font-weight: 600;
-    i {
-      padding-right: 5px;
-      color: #777;
-    }
-    &:hover {
-      color: #5f9ea0;
-    }
-  }
-
-  div.reputation,
   div.date {
-    color: var(--bs-secondary-color, #777);
-  }
-
-  span.platform,
-  span.license {
-    color: #5f9ea0;
-    font-size: 0.85rem;
-  }
-
-  span.tags {
-    display: inline-block;
-    background-color: #4682b4;
-    color: #fff;
-    margin-top: 0.2rem;
-    border-radius: 4px;
-
-    a {
-      display: block;
-      padding: 0.25rem 0.7rem;
-      color: inherit;
-    }
+    color: var(--bs-secondary-color);
   }
 
   span.like,
@@ -201,41 +90,13 @@ div.repo-info-item {
 
   div.report {
     transition: 100ms linear;
-    color: #888;
+    color: var(--mr-color-text-muted);
     cursor: pointer;
     i {
       padding-right: 6px;
     }
     &:hover {
-      color: #cd5c5c;
-    }
-  }
-}
-
-div.repo-desc {
-  width: 100%;
-  margin-top: 2rem;
-
-  div.title {
-    font-size: 1.25rem;
-    font-weight: 600;
-    color: var(--bs-heading-color);
-    margin-bottom: 0.75rem;
-  }
-
-  div.description {
-    color: var(--bs-body-color);
-    line-height: 1.6;
-
-    a {
-      color: var(--bs-link-color);
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-
-    ul {
-      padding-left: 1.5rem;
+      color: var(--mr-color-danger-text);
     }
   }
 }
@@ -296,6 +157,14 @@ section#repo-comments {
         display: flex;
         flex-direction: column;
         align-items: center;
+
+        // Vote arrows: the one the reader chose in the link orange, the other muted.
+        button.vote {
+          color: var(--mr-color-text-muted);
+        }
+        button.vote.voted {
+          color: var(--mr-color-action-text);
+        }
       }
 
       div.comment-header {
@@ -311,7 +180,8 @@ section#repo-comments {
       div.comment-content {
         grid-area: content;
         color: var(--bs-body-color);
-        word-break: break-word;
+        word-break: normal;
+        overflow-wrap: anywhere;
         line-height: 1.6;
       }
     }

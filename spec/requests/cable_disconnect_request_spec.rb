@@ -2,7 +2,13 @@ require "rails_helper"
 
 # A10: a user's open websocket connections are closed when the credentials or
 # rights behind them change (the handshake re-checks everything on reconnect).
-RSpec.describe "Cable disconnects", type: :request do
+RSpec.describe "Cable disconnects",
+  type: :request,
+  mutant_expression: [
+    "SessionsController*",
+    "UsersController*",
+    "Admin::UsersController*",
+  ] do
   let(:password) { "asa32A353#" }
   let(:new_pw) { "Brand-new-pw-7731!" }
   let(:disconnected) { [] }
@@ -41,7 +47,7 @@ RSpec.describe "Cable disconnects", type: :request do
     expect(disconnected).to include(user)
   end
 
-  describe "role changes (PATCH /admin/users/set_role)" do
+  describe "role changes (PATCH /admin/users/set_role)", mutant_expression: "Admin::UsersController#set_role" do
     before { login!(create(:user, :admin)) }
 
     def set_role(user, role) = patch(set_role_admin_users_path, params: { role: role, user_ids: [user.id] })
@@ -72,7 +78,12 @@ RSpec.describe "Cable disconnects", type: :request do
 end
 
 # A failing cable broadcast (solid_cable INSERT) must not undo or mask a committed change.
-RSpec.describe "Cable disconnect failures", type: :request do
+RSpec.describe "Cable disconnect failures",
+  type: :request,
+  mutant_expression: [
+    "UsersController*",
+    "Admin::UsersController*",
+  ] do
   let(:password) { "asa32A353#" }
   let(:new_pw) { "Brand-new-pw-7731!" }
   let(:error) { ActiveRecord::StatementInvalid.new("cable db down") }
@@ -91,8 +102,10 @@ RSpec.describe "Cable disconnect failures", type: :request do
   it "still completes a password change (notice, own session kept, mail sent) and reports the error" do
     user = login!(create(:user, :regular_user))
     expect do
-      patch change_password_user_path(user.username),
-            params: { user: { old_password: password, password: new_pw, password_confirmation: new_pw } }
+      perform_enqueued_jobs do
+        patch change_password_user_path(user.username),
+              params: { user: { old_password: password, password: new_pw, password_confirmation: new_pw } }
+      end
     end.to change { ActionMailer::Base.deliveries.size }.by(1)
     expect(flash[:notice]).to match(/Password changed successfully/)
     expect(Rails.error).to have_received(:report).with(error, handled: true)
@@ -104,8 +117,11 @@ RSpec.describe "Cable disconnect failures", type: :request do
   it "still completes a password reset and reports the error" do
     user = create(:user, :regular_user)
     expect do
-      patch reset_password_confirmation_users_path,
-            params: { token: user.generate_token_for(:password_reset), password: new_pw, password_confirmation: new_pw }
+      perform_enqueued_jobs do
+        patch reset_password_confirmation_users_path,
+              params: { token: user.generate_token_for(:password_reset),
+                        password: new_pw, password_confirmation: new_pw }
+      end
     end.to change { ActionMailer::Base.deliveries.size }.by(1)
     expect(flash[:alert]).to be_blank
     expect(user.reload.pword).to eq(new_pw)
@@ -138,7 +154,9 @@ RSpec.describe "Cable disconnect failures", type: :request do
   end
 end
 
-RSpec.describe "Cable disconnects on soft delete / deactivation", type: :request do
+RSpec.describe "Cable disconnects on soft delete / deactivation",
+  type: :request,
+  mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:disconnected) { [] }
 

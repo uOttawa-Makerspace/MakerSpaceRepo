@@ -1,5 +1,6 @@
 class RepositoriesController < SessionsController
   include BCrypt
+  include AnswersUserPicker
   include ZipKit::RailsStreaming
   before_action :current_user
   before_action :signed_in,
@@ -33,7 +34,7 @@ class RepositoriesController < SessionsController
              by: -> { request.remote_ip }, with: -> { download_throttled }
   before_action -> { ensure_repository_unlocked(@repository) }, only: :add_like
   before_action :set_member_repository,
-                only: %i[link_to_pp add_member remove_member]
+                only: %i[link_to_pp add_member remove_member transfer_owner]
   before_action :check_editable, only: %i[edit update]
   before_action :check_ownership, only: %i[destroy add_member remove_member]
   # After the permission checks, so who owns a locked repository is never told to someone turned away
@@ -90,19 +91,19 @@ class RepositoriesController < SessionsController
   def download_files
     # Verify authorization for private repositories
     if @repository.private? && !@check_passed
-      redirect_to password_entry_repository_path(denial_username(@repository), @repository.id), alert: "Password required" and return
+      return redirect_to password_entry_repository_path(denial_username(@repository), @repository.id), alert: "Password required"
     end
 
     if @repository.repo_files.empty?
       flash[:alert] = "This repository has no files to download."
-      redirect_to repository_path(@repository.user_username, @repository.slug) and return
+      return redirect_to repository_path(@repository.user_username, @repository.slug)
     end
 
     zip = Repository::ZipCache.new(@repository).fetch
-    # If no files actually existed in S3, there is no zip to send
+    # If none of the files exist in storage, there is no zip to send
     if zip.empty?
       flash[:alert] = "None of the files for this repository could be found in storage."
-      redirect_to repository_path(@repository.user_username, @repository.slug) and return
+      return redirect_to repository_path(@repository.user_username, @repository.slug)
     end
 
     send_zip(zip)
@@ -138,8 +139,7 @@ class RepositoriesController < SessionsController
   def create
     @repository = Repository.new(user_id: @user.id, users: [@user, *extra_owners])
 
-    if save_with_categories_and_equipments
-      @user.increment!(:reputation, 25)
+    if save_new_repository
       redirect_to repository_path(@user.username, @repository.slug).to_s
     else
       @project_proposals =
@@ -150,6 +150,7 @@ class RepositoriesController < SessionsController
   end
 
   def update
+    preload_attachments
     if save_with_categories_and_equipments
       @repository.clear_zip_cache
       flash[:notice] = "Project updated successfully!"
@@ -189,10 +190,10 @@ class RepositoriesController < SessionsController
 
     if current_like.nil?
       # A repeated click or a simultaneous request finds the like already given and counts nothing again.
-      @repository.users.each { |u| u.increment!(:reputation, 5) } if Like.give(@repository, @user)
+      Like.give(@repository, @user)
       flash[:notice] = "You have liked this project!"
     else
-      take_back_like
+      Like.take_back(@repository, @user)
       flash[:notice] = "You have unliked this project"
     end
     redirect_to repository_path(@repository.user_username, @repository.slug)
@@ -264,9 +265,9 @@ class RepositoriesController < SessionsController
       return
     end
 
-    repository.users << member
-
-    write_flash(repository, "errors.repositories.member_not_added", "This user was added to your repository.") { repository.save }
+    write_flash(repository, "errors.repositories.member_not_added", "This user was added to your repository.") do
+      repository.add_member(member)
+    end
     redirect_to repository_path(repository.user_username, repository.slug)
   end
 
@@ -291,7 +292,7 @@ class RepositoriesController < SessionsController
   end
 
   def transfer_owner
-    repository = Repository.find(params[:repo_owner][:repository_id])
+    repository = @repository
     member_id = params[:repo_owner][:owner_id]
     member = User.find_by(id: member_id)
 
@@ -314,17 +315,10 @@ class RepositoriesController < SessionsController
   end
 
   def populate_users
-    render json: { users: User.picker_entries(params[:search], current_user) }
+    render_user_picker(params[:search], *viewer_picker_columns(:id))
   end
 
   private
-
-  # Only the request that actually removed the like takes the reputation back.
-  def take_back_like
-    return unless Like.take_back(@repository, @user)
-
-    @repository.users.each { |u| u.decrement!(:reputation, 5) }
-  end
 
   # Edit and update: the owner, a member or an admin.
   def check_editable
@@ -347,7 +341,7 @@ class RepositoriesController < SessionsController
   end
 
   def check_link_permission
-    unless @user.staff? || @user.admin? || @repository.editable_by?(@user)
+    unless @user.staff? || @repository.editable_by?(@user)
       flash[:alert] = "You are not allowed to perform this action!"
       redirect_to repository_path(denial_username(@repository), @repository.slug)
     end
@@ -392,6 +386,31 @@ class RepositoriesController < SessionsController
 
     redirect_to url_for(action: action_name, user_username: username, id: params[:id], only_path: true, **request.query_parameters.symbolize_keys),
                 status: :found
+  end
+
+  # Validating the project files and photos reads each kept one's attachment; load them together. Records the
+  # request is removing are not validated, so their attachments are left alone.
+  def preload_attachments
+    preload_kept(:repo_files, :file_attachment)
+    preload_kept(:photos, :image_attachment)
+  end
+
+  def preload_kept(association, attachment)
+    removed = removed_ids(repository_params["#{association}_attributes"])
+    kept = @repository.public_send(association).reject { |record| removed.include?(record.id) }
+    ActiveRecord::Associations::Preloader.new(records: kept, associations: attachment).call
+  end
+
+  def removed_ids(attributes)
+    nested_entries(attributes).select { |attrs| ActiveModel::Type::Boolean.new.cast(attrs[:_destroy]) }.map { |attrs| attrs[:id].to_i }
+  end
+
+  # Nested attributes arrive keyed by index, as a list, or as a single record with an id.
+  def nested_entries(attributes)
+    return [] if attributes.blank?
+    return Array(attributes) unless attributes.respond_to?(:keys)
+
+    attributes.key?(:id) ? [attributes] : attributes.values
   end
 
   def set_repository
@@ -444,11 +463,9 @@ class RepositoriesController < SessionsController
     return if names.nil?
 
     @repository.equipments.destroy_all
-    names.compact_blank.first(5).each do |e|
-      # Create EquipmentOption if not there already.
-      EquipmentOption.find_or_create_by(name: e)
-      Equipment.create(name: e, repository_id: @repository.id)
-    end
+    names = names.compact_blank.first(5)
+    EquipmentOption.add_missing(names)
+    names.each { |name| Equipment.create(name: name, repository_id: @repository.id) }
   end
 
   # The new or edited repository is validated and saved first; categories and equipment are replaced only once it
@@ -461,6 +478,13 @@ class RepositoriesController < SessionsController
       @repository.store_id_slug!
       replace_equipments(repository_params[:equipments])
       true
+    end
+  end
+
+  # The repository and the creator's +25 reputation are stored together or not at all.
+  def save_new_repository
+    Repository.transaction do
+      save_with_categories_and_equipments && @user.increment!(:reputation, 25)
     end
   end
 
