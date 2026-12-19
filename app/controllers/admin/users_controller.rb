@@ -58,6 +58,8 @@ class Admin::UsersController < AdminAreaController
   def show
     @all_sessions = @edit_admin_user.lab_sessions.order(sign_in_time: :desc)
     calculate_average_session_time
+    @recent_sessions = @all_sessions.limit(10).to_a
+    @session_readers = PiReader.readers_by_mac(@recent_sessions.map(&:mac_address))
     @certifications = @edit_admin_user.certifications
   end
 
