@@ -50,8 +50,9 @@ class DesignDay
 
     # A copy whose time cannot be read is stale.
     def fresh?(cached)
-      fetched_at = Time.iso8601(cached["fetched_at"].to_s) if cached.is_a?(Hash)
-      fetched_at.present? && fetched_at > FRESH_FOR.ago
+      return false unless cached.is_a?(Hash)
+
+      Time.iso8601(cached["fetched_at"].to_s) > FRESH_FOR.ago
     rescue ArgumentError
       false
     end

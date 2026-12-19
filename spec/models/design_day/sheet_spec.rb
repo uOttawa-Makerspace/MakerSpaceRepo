@@ -33,6 +33,25 @@ RSpec.describe DesignDay::Sheet, type: :model do
     expect(sheet.copy).to eq("fetched_at" => Time.current.iso8601, "tabs" => tabs)
   end
 
+  [["a string", "garbage"], ["an array", []], ["a hash with no time", { "tabs" => {} }],
+   ["a hash with an empty time", { "fetched_at" => "", "tabs" => {} }],
+   ["a hash with a nil time", { "fetched_at" => nil, "tabs" => {} }]].each do |name, stored|
+    it "treats a cached #{name} as stale" do
+      allow(source).to receive(:tabs).and_return(tabs)
+      cache.write(%w[design_day_sheet SHEET1], stored)
+      expect(sheet.copy).to eq("fetched_at" => Time.current.iso8601, "tabs" => tabs)
+      expect(source).to have_received(:tabs).once
+    end
+  end
+
+  it "serves a copy fetched less than a minute ago without asking Google" do
+    allow(source).to receive(:tabs)
+    kept = { "fetched_at" => 30.seconds.ago.iso8601, "tabs" => tabs }
+    cache.write(%w[design_day_sheet SHEET1], kept)
+    expect(sheet.copy).to eq(kept)
+    expect(source).not_to have_received(:tabs)
+  end
+
   context "when Google refuses the key or does not have the sheet" do
     let(:source) { DesignDay::SheetSource.new }
     let(:batch) { %r{\Ahttps://sheets\.googleapis\.com/v4/spreadsheets/SHEET1/values:batchGet} }
