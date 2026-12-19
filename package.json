@@ -60,13 +60,13 @@
     "stylelint": "17.16.0",
     "stylelint-scss": "7.5.0",
     "typescript": "7.0.2",
-    "vite": "8.1.6",
+    "vite": "8.1.7",
     "vite-plugin-ruby": "^5.2.5",
     "vitest": "5.0.5"
   },
   "resolutions": {
     "@napi-rs/wasm-runtime": "1.2.3",
-    "rolldown": "1.1.5"
+    "rolldown": "1.1.7"
   },
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"
 }
