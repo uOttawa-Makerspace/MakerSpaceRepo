@@ -1,7 +1,7 @@
 <section class="page-contents">
   <br>
   <h2 class="text-center"><%= t('staff_dashboard.welcome_to') %>
-    <strong><%= render 'shared/space_picker', options: options_from_collection_for_select(@all_spaces, :id, :name, @space.id), css_class: 'form-select' %></strong>
+    <strong><%= render SpacePickerComponent.new(spaces: space_options, selected: @space.id, css_class: 'form-select') %></strong>
   </h2>
   <%= render "staff_dashboard/no_assigned_spaces" %>
   <%= render 'search' %>

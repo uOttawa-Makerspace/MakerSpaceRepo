@@ -50,7 +50,7 @@ class StaffDashboardController < StaffAreaController
                 )
               end
               .as_json,
-          space_list: @all_spaces.pluck(:name, :id)
+          space_list: space_options
         }
       end
     end
