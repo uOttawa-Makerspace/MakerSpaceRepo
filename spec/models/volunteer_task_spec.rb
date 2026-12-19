@@ -199,3 +199,88 @@ RSpec.describe VolunteerTask, "#update_from_form with a staff member who has no 
   end
 end
 
+
+RSpec.describe VolunteerTask, "#update_from_form adding users", type: :model do
+  let(:task) { create(:volunteer_task) }
+  let(:editor) { create(:user, :staff) }
+  let(:first_user) { create(:user, :regular_user) }
+  let(:second_user) { create(:user, :regular_user) }
+
+  def add(kind, ids)
+    task.update_from_form({}, by: editor, joins: { kind => ids })
+  end
+
+  def roleless_user
+    build(:user, :regular_user, role: "").tap { |user| user.save!(validate: false) }
+  end
+
+  def refusal(label)
+    I18n.t("activerecord.errors.models.volunteer_task.edit_refused.add_not_found.#{label}")
+  end
+
+  it "joins the users in the order given, as volunteers" do
+    expect(add(:add_volunteers, [second_user.id.to_s, first_user.id])).to be(true)
+
+    joins = task.volunteer_task_joins.reload.order(:id)
+    expect(joins.map(&:user_id)).to eq([second_user.id, first_user.id])
+    expect(joins.map(&:user_type).uniq).to eq(["Volunteer"])
+    expect(joins).to all(be_active)
+  end
+
+  it "loads the users to add in one query" do
+    users = create_list(:user, 3, :regular_user)
+    task
+    editor
+
+    queries = capture_queries { add(:add_volunteers, users.map(&:id)) }
+
+    expect(queries.grep(/FROM "users"/).size).to eq(1)
+  end
+
+  it "joins staff with the user's role as the user type" do
+    staff_member = create(:user, :staff)
+
+    expect(add(:add_staff, [staff_member.id])).to be(true)
+    expect(task.volunteer_task_joins.reload.map(&:user_type)).to eq([VolunteerTaskJoin.user_type_for(staff_member)])
+  end
+
+  it "refuses an unknown id among known ones and adds no join" do
+    expect(add(:add_volunteers, [first_user.id, 0, second_user.id])).to be(false)
+
+    expect(task.errors[:base]).to eq([refusal("volunteer")])
+    expect(task.volunteer_task_joins.reload).to be_empty
+  end
+
+  it "names staff when the unknown id was submitted as staff" do
+    expect(add(:add_staff, [0])).to be(false)
+    expect(task.errors[:base]).to eq([refusal("staff")])
+  end
+
+  it "refuses a removed user's id as not found" do
+    gone = create(:user, :regular_user, deleted: true)
+
+    expect(add(:add_volunteers, [gone.id])).to be(false)
+    expect(task.errors[:base]).to eq([refusal("volunteer")])
+  end
+
+  it "stops at the first problem in the order given: a user without a role before an unknown id" do
+    roleless = roleless_user
+
+    expect(add(:add_staff, [roleless.id, 0])).to be(false)
+    expect(task.errors[:base]).to eq(["User type cannot be set: the user has no role"])
+  end
+
+  it "stops at an unknown id before a user without a role that follows it" do
+    roleless = roleless_user
+
+    expect(add(:add_staff, [0, roleless.id])).to be(false)
+    expect(task.errors[:base]).to eq([refusal("staff")])
+  end
+
+  it "refuses an id submitted twice, because the user is already on the task, and adds no join" do
+    expect(add(:add_volunteers, [first_user.id, first_user.id])).to be(false)
+
+    expect(task.errors[:base]).to eq(["User is already on this task"])
+    expect(task.volunteer_task_joins.reload).to be_empty
+  end
+end

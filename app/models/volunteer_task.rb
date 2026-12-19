@@ -108,8 +108,11 @@ class VolunteerTask < ApplicationRecord
   end
 
   def add_joins(user_ids, label, staff:)
-    Array(user_ids).each do |user_id|
-      user = User.find_by(id: user_id)
+    user_ids = Array(user_ids)
+    users = User.where(id: user_ids).index_by(&:id)
+    id_type = User.type_for_attribute("id")
+    user_ids.each do |user_id|
+      user = users[id_type.cast(user_id)]
       refuse!(:"add_not_found.#{label}") unless user
       join = volunteer_task_joins.build(user: user, user_type: staff ? VolunteerTaskJoin.user_type_for(user) : "Volunteer", active: true)
       join.save || raise(ActiveRecord::RecordInvalid, join)
