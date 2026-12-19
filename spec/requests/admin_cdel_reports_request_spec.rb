@@ -8,7 +8,7 @@ require "rails_helper"
 # Gate: AdminAreaController (before_action :current_user, :ensure_admin). Guests
 # get current_user = User.new and are bounced like regular users and staff. The
 # dumps contain PII (name, email, student id) and are admin-only.
-RSpec.describe "Admin CDEL reports", type: :request do
+RSpec.describe "Admin CDEL reports", type: :request, mutant_expression: "Admin::CdelReportsController*" do
   include Chunk18Helpers
 
   let(:march_10) { Time.utc(2026, 3, 10, 15, 0, 0) }
@@ -50,9 +50,17 @@ RSpec.describe "Admin CDEL reports", type: :request do
       expect(response).to have_http_status(:ok)
       %w[visitors certifications new_users].each { |b| expect(response.body).to include(%(name="#{b}")) }
     end
+
+    it "offers semester years up to next year in Eastern time on New Year's Eve evening, when the servers' UTC clock is already in January" do
+      travel_to(Time.utc(2027, 1, 1, 1, 0)) # 20:00 on 31 December in Eastern time
+      c18_sign_in(:admin)
+      get admin_cdel_reports_index_path
+      years = Nokogiri::HTML(response.body).css("#cdel_semester_year option, select[name*='semester_year'] option").map(&:text)
+      expect(years.first(2)).to eq(%w[2027 2026])
+    end
   end
 
-  describe "GET generate (admin)" do
+  describe "GET generate (admin)", mutant_expression: "Admin::CdelReportsController#generate" do
     before { c18_sign_in(:admin) }
 
     it "visitors: CSV attachment CEED_visitors_dump-<start>-<end>.csv with user, space and sign in/out columns" do

@@ -1,4 +1,4 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 section#contact-us {
   max-width: 60rem;
@@ -9,7 +9,7 @@ section#contact-us {
 
   div.title {
     //color: #366;
-    color: var(--primary-text);
+    color: var(--mr-color-action-text);
     max-width: 40vmax;
     border-bottom: 2px solid $secondary;
     font-size: 2rem;
@@ -36,18 +36,8 @@ section#contact-us {
   }
 
   li {
-    color: var(--secondary-text);
+    color: var(--mr-color-text-muted);
     font-size: 0.9rem;
-  }
-
-  div.column {
-    grid-column: span 4; /* 4 out of 12 = 33.33% width */
-    margin-bottom: 2rem;
-
-    /* Responsive: stack on mobile */
-    @media (max-width: 768px) {
-      grid-column: span 12; /* Full width on mobile */
-    }
   }
 
   // a:hover {
@@ -57,11 +47,16 @@ section#contact-us {
 
   #links {
     font-size: 20px;
-    color: #366;
+    color: var(--mr-color-action-text);
     line-height: 10mm;
-    white-space: nowrap;
     padding-bottom: 10px;
-    text-align: center;
-    display: inline-block;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1.8rem;
+
+    a {
+      white-space: nowrap;
+    }
   }
 }

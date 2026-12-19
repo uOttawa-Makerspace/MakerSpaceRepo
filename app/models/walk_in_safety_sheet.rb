@@ -50,8 +50,12 @@ class WalkInSafetySheet < ApplicationRecord
     return if persisted? # only new records
     # Hardcode brunsfield
     self.space ||= Space.find_by(name: "Brunsfield Centre")
-    return unless space # space has to be set
-    infos = space.space_managers.pluck(:name, :email) # Hardcoded brunsfield centre
+    copy_space_supervisors if space # space has to be set
+  end
+
+  # The space managers' names and emails, unless the sheet already has them.
+  def copy_space_supervisors
+    infos = space.space_managers.pluck(:name, :email)
     self.supervisor_names ||= infos.map(&:first).join(',')
     self.supervisor_contacts ||= infos.map(&:last).join(',')
   end

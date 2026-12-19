@@ -20,8 +20,14 @@ RSpec.describe "Checkout", type: :system do
 
   # System specs share the app server in-process, so a Net::HTTP#connect guard
   # would also break Capybara's own driver traffic; guard Shopify's client instead.
+  # The homepage's store collections query (shown after login) gets the fake's
+  # empty answer; any other Shopify query raises.
   def block_external_http_for_system!
-    allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new) { raise "Shopify must be stubbed in this example" }
+    guard = ShopSpecHelpers::FakeShopifyAdmin.new
+    guard.on_query = lambda do |query, _variables|
+      raise "Shopify must be stubbed in this example" unless query.include?("collections(first:")
+    end
+    allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new).and_return(guard)
   end
 
   def open_training_accordion
@@ -56,7 +62,7 @@ RSpec.describe "Checkout", type: :system do
         expect(row).to have_css("td:nth-child(2)", text: "1")
         expect(row).to have_css("td:nth-child(3)", text: "40")
         expect(row).to have_css("td:nth-child(4)", text: "40")
-        expect(row).to have_css("form button.btn-danger i.fa-trash")
+        expect(row).to have_css("form button.btn-danger i.fa-trash-can")
       end
       expect(page).to have_text("Order Subtotal")
       expect(page).to have_css("button[aria-label^='Confirm order, the total is 40']")
@@ -69,7 +75,7 @@ RSpec.describe "Checkout", type: :system do
       expect(page).to have_current_path(carts_path)
 
       # the button is disabled until its confirmation controller connects, then asks before ordering
-      accept_confirm { click_button "Confirm order" }
+      accept_confirm_click "Confirm order"
 
       expect(page).to have_current_path(orders_path)
       expect_flash("Your Order was successfully processed.")
@@ -80,7 +86,7 @@ RSpec.describe "Checkout", type: :system do
         expect(page).to have_text("Completed")
         expect(page).to have_css("tbody tr td:last-child", text: "40")
       end
-      expect(user.reload.wallet).to eq(60)
+      expect(user.reload.get_total_cc).to eq(60)
       expect(user.cc_moneys.order(:id).last.cc).to eq(-40)
       visit carts_path
       expect(page).to have_text("There are no items in your shopping cart.")
@@ -90,7 +96,7 @@ RSpec.describe "Checkout", type: :system do
       CcMoney.create!(user: user, cc: -80) # wallet now 20 < 40
       open_training_accordion
       find("#cart-button").click
-      accept_confirm { click_button "Confirm order" }
+      accept_confirm_click "Confirm order"
 
       expect_flash("Not enough CCs.")
       expect(user.orders.last.order_status.name).to eq("In progress")
@@ -112,10 +118,11 @@ RSpec.describe "Checkout", type: :system do
                                internal_price: 25, external_price: 40)
     end
 
-    it "lists the tiers with prices, and submitting one lands on the (stubbed) Shopify invoice URL" do
+    before { user.update_column(:identity, "definitely_not_internal") }
+
+    it "lists the tiers with prices, and submitting one is sent to the (stubbed) https Shopify invoice URL" do
       fake = stub_shopify_admin!
-      fake.invoice_url = "/cc_moneys?from=shopify_invoice"
-      user.update_column(:identity, "definitely_not_internal")
+      fake.invoice_url = "https://shop.example.test/invoices/1"
       log_in_as(user)
 
       visit your_memberships_memberships_path
@@ -125,12 +132,24 @@ RSpec.describe "Checkout", type: :system do
 
       find("input[type=submit].btn-primary").click
 
-      expect(page).to have_current_path(cc_moneys_path(from: "shopify_invoice"))
+      # The browser resolves no external host, so only the address it was sent to is asserted, not the page.
+      expect(page).to have_current_path("https://shop.example.test/invoices/1", url: true)
       membership = user.memberships.last
       expect(membership.status).to eq("pending")
       expect(membership.shopify_draft_order_id).to eq("gid://shopify/DraftOrder/9001")
       create_call = fake.calls.find { |c| c[:query].include?("draftOrderCreate") }
-      expect(create_call[:variables][:input][:tags]).to eq(["makerepo_test_membership"])
+      expect(create_call[:variables][:input][:tags]).to eq(["makerepo_test_membership", "membership:#{membership.id}"])
+    end
+
+    it "keeps the member on the page with the checkout failure message when the invoice address is not https" do
+      fake = stub_shopify_admin!
+      fake.invoice_url = "/cc_moneys?from=shopify_invoice"
+      log_in_as(user, to: your_memberships_memberships_path)
+
+      find("input[type=submit].btn-primary").click
+
+      expect(page).to have_current_path(your_memberships_memberships_path)
+      expect(page).to have_css(".alert", text: "payment page could not be created")
     end
 
     it "disables the purchase buttons and warns when the user is cut off" do

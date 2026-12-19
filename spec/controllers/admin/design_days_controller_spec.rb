@@ -29,7 +29,7 @@ RSpec.describe Admin::DesignDaysController, type: :controller do
       it "should prevent access" do
         patch :update, params: { design_day: @design_day_params }, as: :json
         expect(response).not_to redirect_to DesignDay.instance
-        expect(response).to redirect_to root_path
+        expect(response).to have_http_status(:forbidden)
       end
     end
 

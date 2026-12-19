@@ -1,27 +1,20 @@
+// A row matches when the markup of one of its cells contains the filter.
+function rowMatches(row, filter) {
+  return [...row.getElementsByTagName("td")].some((cell) =>
+    cell.innerHTML.toUpperCase().includes(filter),
+  );
+}
+
+// Hides the rows below the first whose cells do not contain the text typed in
+// the input, ignoring case.
 window.findSession = function (table_class, id = "query") {
-  var input, filter, table, tr, i, td, bingo, j, tdj;
-  input = document.getElementById(id);
-  filter = input.value.toUpperCase();
-  table = document.getElementsByClassName(table_class)[0];
-  tr = table.getElementsByTagName("tr");
-  for (i = 1; i < tr.length; i++) {
-    td = tr[i].getElementsByTagName("td");
-    bingo = false;
-    for (j = 0; j < td.length; j++) {
-      tdj = td[j];
-      if (tdj) {
-        if (tdj.innerHTML.toUpperCase().indexOf(filter) > -1) {
-          bingo = true;
-          break;
-        }
-      }
-    }
-    if (bingo) {
-      tr[i].style.display = "";
-    } else {
-      tr[i].style.display = "none";
-    }
-  }
+  const input = /** @type {HTMLInputElement} */ (document.getElementById(id));
+  const filter = input.value.toUpperCase();
+  const table = document.getElementsByClassName(table_class)[0];
+  const rows = [...table.getElementsByTagName("tr")].slice(1);
+  rows.forEach((row) => {
+    row.style.display = rowMatches(row, filter) ? "" : "none";
+  });
 };
 
 // The direction each column of each table sorts in next: 1 going up, -1
@@ -96,20 +89,11 @@ window.sortTable = function (table_name, col, isDateColumn = false) {
   sortRows(rows, col, isDateColumn, takeDirection(table, col));
 };
 
-var select_direction = 1;
+// Every table on the page shares one direction: the first call ticks.
+let selectNext = true;
 window.selectAll = function (table_id) {
-  if (select_direction == 1) {
-    let boxes = document.getElementById(table_id).getElementsByTagName("input");
-    for (let i = 0; i < boxes.length; i++) {
-      boxes[i].checked = true;
-    }
-    select_direction = 0;
-  } else {
-    let boxes = document.getElementById(table_id).getElementsByTagName("input");
-    for (let i = 0; i < boxes.length; i++) {
-      boxes[i].checked = false;
-    }
-    select_direction = 1;
-  }
+  const boxes = document.getElementById(table_id).getElementsByTagName("input");
+  for (const box of boxes) box.checked = selectNext;
+  selectNext = !selectNext;
   return false;
 };

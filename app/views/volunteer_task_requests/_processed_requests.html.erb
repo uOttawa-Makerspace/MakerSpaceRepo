@@ -48,7 +48,7 @@
                     <%= task_category_name(task.category, task.category.to_s.capitalize) %>
                   </span>
                 </div>
-                <%= link_to task.title.to_s.capitalize, volunteer_task_path(task.id), class: "fw-semibold text-body-emphasis text-decoration-none d-block lh-sm hover-primary" %>
+                <%= link_to task.localized_title.to_s.capitalize, volunteer_task_path(task.id), class: "fw-semibold text-body-emphasis text-decoration-none d-block lh-sm hover-primary" %>
               </div>
             </td>
 
@@ -120,9 +120,5 @@
   </div>
 
   <!-- Pagination -->
-  <% if @pagy_processed && @pagy_processed.pages > 1 %>
-    <div class="d-flex justify-content-center pt-4 border-top border-secondary-subtle overflow-x-auto mt-3">
-      <%== @pagy_processed.series_nav(:bootstrap) %>
-    </div>
-  <% end %>
+  <%= render PaginationComponent.new(pagy: @pagy_processed) %>
 <% end %>

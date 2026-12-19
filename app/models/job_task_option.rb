@@ -1,9 +1,12 @@
 class JobTaskOption < ApplicationRecord
   include PrefixedFileNames
+  include SniffedUploadValidation
+
   belongs_to :job_task
   belongs_to :job_option
 
   has_one_attached :option_file
+  validates_sniffed_upload :option_file, max_size: DOCUMENT_MAX_SIZE
   validates :option_file,
             file_content_type: {
               allow: %w[

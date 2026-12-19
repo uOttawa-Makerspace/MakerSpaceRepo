@@ -2,7 +2,12 @@
 
 require "rails_helper"
 
-RSpec.describe "Admin deleted repositories", type: :request do
+RSpec.describe "Admin deleted repositories",
+  type: :request,
+  mutant_expression: [
+    "Admin::DeletedRepositoriesController*",
+    "Admin::DeletedRepositories::RestorationsController*",
+  ] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }

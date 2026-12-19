@@ -9,11 +9,12 @@ require "rails_helper"
 # guest has `current_user = User.new`, never nil.
 #
 # The homepage calls two external services (Simpli.events workshops, Shopify
-# collections). Each has a rescue-to-fallback contract: any failure (non-2xx,
-# timeout, garbage JSON, wrong shape) logs and yields [] so the page still
-# renders. spec/support/webmock.rb installs happy-path empty stubs; the
-# examples below re-stub them to exercise each failure mode.
-RSpec.describe "Static pages", type: :request do
+# collections). A failure of the feed (non-2xx, timeout, garbage JSON, wrong
+# shape) is logged and reported and yields [] so the page still renders
+# (spec/requests/home_feed_fetch_request_spec.rb covers the caching).
+# spec/support/webmock.rb installs happy-path empty stubs; the examples below
+# re-stub them to exercise each failure mode.
+RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesController*" do
   let(:simpli_url) { %r{\Ahttps://simpli\.events/api/organizer/} }
   let(:shopify_url) { %r{\Ahttps://[^/]+\.myshopify\.com/admin/api/} }
 
@@ -33,7 +34,7 @@ RSpec.describe "Static pages", type: :request do
     { "name" => name, "startTime" => start_ms }
   end
 
-  describe "GET / (homepage) integration failure modes" do
+  describe "GET / (homepage) integration failure modes", mutant_expression: "StaticPagesController#home" do
     context "Simpli.events" do
       it "lists upcoming events from the API (sorted, max 5, past ones dropped)" do
         events = [
@@ -44,7 +45,7 @@ RSpec.describe "Static pages", type: :request do
         get root_path
         expect(response).to have_http_status(:ok)
         workshops = controller_workshops
-        expect(workshops.map { |w| w["name"] }).to eq((1..5).map { |i| "Workshop #{i}" })
+        expect(workshops.map(&:name)).to eq((1..5).map { |i| "Workshop #{i}" })
       end
 
       it "renders http(s) workshop links as links" do
@@ -150,17 +151,26 @@ RSpec.describe "Static pages", type: :request do
         get root_path
         expect(response).to have_http_status(:ok)
         expect(controller_links).to eq(
-          [{ "title" => "3D Printing", "url" => "https://makerstore.ca/collections/3d-printing",
-             "image" => "https://cdn.example.test/a.png" }]
+          [StoreCollection.new(title: "3D Printing", url: "https://makerstore.ca/collections/3d-printing",
+                               image_url: "https://cdn.example.test/a.png")]
         )
         expect(response.body).to include("https://makerstore.ca/collections/3d-printing")
       end
 
-      it "keeps a link whose collection has no image (image nil)" do
+      it "shows each collection's title once to screen readers: the card image beside it is decorative" do
+        stub_shopify(status: 200, body: shopify_body([node]))
+        get root_path
+        card = Nokogiri::HTML(response.body).css("#storeCarousel a.card").find { |a| a["href"] == "https://makerstore.ca/collections/3d-printing" }
+        expect(card.at_css(".card-title").text).to eq("3D Printing")
+        expect(card.at_css("img")["src"]).to eq("https://cdn.example.test/a.png")
+        expect(card.at_css("img")["alt"]).to eq("")
+      end
+
+      it "leaves out a collection that has no image (image nil)" do
         stub_shopify(status: 200, body: shopify_body([node.merge("image" => nil)]))
         get root_path
         expect(response).to have_http_status(:ok)
-        expect(controller_links.first["image"]).to be_nil
+        expect(controller_links).to eq([])
       end
 
       it "falls back to no links when Shopify answers 500" do
@@ -198,27 +208,35 @@ RSpec.describe "Static pages", type: :request do
         expect(controller_links).to eq([])
       end
 
-      # REGRESSION guard: the homepage always queried the hard-coded store, needing only the access token.
-      describe "store host and credentials (as before the ShopifyContext refactor)" do
-        let(:makerspace_url) { %r{\Ahttps://uottawa-makerspace\.myshopify\.com/admin/api/} }
+      # The homepage queries the configured store with only its shop_name and access token.
+      describe "store host and credentials" do
+        let(:makerspace_url) { %r{\Ahttps://fake-shop\.myshopify\.com/admin/api/} }
 
         def stub_makerspace
           stub_request(:post, makerspace_url).with(body: /collections\(first: 8\)/)
                                              .to_return(status: 200, body: shopify_body([node]), headers: { "Content-Type" => "application/json" })
         end
 
-        def stub_only_access_token!(token)
+        def stub_only_access_token!(token, shop_name: "fake-shop")
           creds = Rails.application.credentials
-          allow(creds).to receive(:dig).with(:test, :shopify).and_return({ password: token })
-          allow(creds).to receive(:[]).with(:test).and_return({ shopify: { password: token } })
+          allow(creds).to receive(:dig).with(:test, :shopify).and_return({ shop_name: shop_name, password: token }.compact)
+          allow(creds).to receive(:[]).with(:test).and_return({ shopify: { shop_name: shop_name, password: token }.compact })
         end
 
-        it "queries uottawa-makerspace.myshopify.com whatever credentials shop_name says" do
+        it "queries the store credentials shop_name names, never the production store" do
           stub = stub_makerspace
           get root_path
           expect(stub).to have_been_requested
           expect(controller_links.size).to eq(1)
-          expect(a_request(:post, /fake-shop/)).not_to have_been_made
+          expect(a_request(:post, /uottawa-makerspace/)).not_to have_been_made
+        end
+
+        it "returns no links without calling Shopify when there is no shop_name" do
+          stub_only_access_token!("shpat_only_token", shop_name: nil)
+          get root_path
+          expect(response).to have_http_status(:ok)
+          expect(controller_links).to eq([])
+          expect(a_request(:post, /myshopify/)).not_to have_been_made
         end
 
         it "coerces an all-digit (Integer) access token to a String instead of letting sorbet raise" do
@@ -231,21 +249,25 @@ RSpec.describe "Static pages", type: :request do
           expect(controller_links.size).to eq(1)
         end
 
-        it "logs only the error class when the query fails; an all-digit token never reaches the log" do
+        it "logs and reports only the error class when the query fails; an all-digit token never reaches either" do
           digits = 1_234_567_890_123_456
           stub_only_access_token!(digits)
           logged = []
+          reports = []
           allow(Rails.logger).to receive(:error) { |m = nil, &blk| logged << (m || blk&.call).to_s }
           allow(Rails.logger).to receive(:warn) { |m = nil, &blk| logged << (m || blk&.call).to_s }
-          stub_request(:post, makerspace_url).to_raise(StandardError.new("failed with token #{digits}"))
+          allow(Rails.error).to receive(:report) { |error, **opts| reports << [error.message, opts] }
+          stub_request(:post, makerspace_url).to_raise(SocketError.new("failed with token #{digits}"))
           get root_path
           expect(response).to have_http_status(:ok)
           expect(controller_links).to eq([])
-          expect(logged.join("\n")).to include("Failed to fetch Shopify collections: StandardError")
+          expect(logged.join("\n")).to include("Failed to fetch Shopify collections: SocketError")
           expect(logged.join("\n")).not_to include(digits.to_s)
+          expect(reports.size).to eq(1)
+          expect(reports.inspect).not_to include(digits.to_s)
         end
 
-        it "works with only the access token present (no shop_name, api_key or api_version)" do
+        it "works with only the shop_name and access token present (no api_key or api_version)" do
           stub_only_access_token!("shpat_only_token")
           allow(Rails.logger).to receive(:warn)
           stub = stub_makerspace
@@ -288,7 +310,7 @@ RSpec.describe "Static pages", type: :request do
     controller.instance_variable_get(:@makerstore_links)
   end
 
-  describe "GET / (homepage) content" do
+  describe "GET / (homepage) content", mutant_expression: "StaticPagesController#home" do
     it "renders for a guest with the public sections and no user widgets" do
       get root_path
       expect(response).to have_http_status(:ok)
@@ -319,6 +341,61 @@ RSpec.describe "Static pages", type: :request do
         expect(card.text).to include(repo.owner.username)
         expect(card.at_css("img")["src"]).to include("active_storage")
       end
+    end
+
+    it "shows the explore cards' images as decorative beside their titles" do
+      with_photo = create(:repository, title: "Photo Gizmo")
+      without_photo = create(:repository, title: "Plain Gizmo")
+      without_photo.photos.destroy_all
+      get root_path
+      cards = Nokogiri::HTML(response.body).css("#exploreCarousel a.card")
+      [with_photo, without_photo].each do |repo|
+        card = cards.find { |node| node.at_css(".card-title").text == repo.title }
+        expect(card.at_css("img")["alt"]).to eq("")
+      end
+    end
+
+    it "gives the explore placeholder image its pixel size and shows the whole square logo" do
+      create(:repository, title: "Plain Gizmo").photos.destroy_all
+      get root_path
+      cards = Nokogiri::HTML(response.body).css("#exploreCarousel a.card")
+      placeholder = cards.find { |node| node.at_css(".card-title").text == "Plain Gizmo" }.at_css("img")
+      expect(placeholder["src"]).to include("C_square")
+      expect([placeholder["width"], placeholder["height"]]).to eq(%w[273 273])
+      expect(placeholder["class"].split).to include("object-fit-contain")
+    end
+
+    it "gives the Makerstore placeholder card its pixel size and shows the whole square logo" do
+      get root_path
+      card = Nokogiri::HTML(response.body).css("#storeCarousel a.card").find { |a| a["href"] == "https://makerstore.ca" }
+      image = card.at_css("img")
+      expect(image["src"]).to include("C_square")
+      expect([image["width"], image["height"]]).to eq(%w[273 273])
+      expect(image["class"].split).to include("object-fit-contain")
+    end
+
+    it "gives the welcome photo its pixel size and a smaller copy for small screens" do
+      get root_path
+      image = Nokogiri::HTML(response.body).at_css("#home-hours img")
+      expect(image["alt"]).to eq("SITE")
+      expect(image["src"]).to match(%r{/site-(?!800w)[^/]+\.jpg\z})
+      expect([image["width"], image["height"]]).to eq(%w[2000 1333])
+      expect(image["srcset"]).to match(/site-800w[^ ]*\.jpg 800w, .+site[^ ]*\.jpg 2000w\z/)
+      expect(image["sizes"]).to be_present
+    end
+
+    it "describes the site for search results in the page head" do
+      get root_path
+      descriptions = Nokogiri::HTML(response.body).css('head meta[name="description"]').map { |m| m["content"] }
+      expect(descriptions).to eq(["MakerRepo is the uOttawa Makerspace's platform. " \
+                                  "Share and download projects for 3D printers, CNCs, Arduino and much more!"])
+    end
+
+    it "describes the site in French when the page is in French" do
+      get root_path, params: { locale: "fr" }
+      descriptions = Nokogiri::HTML(response.body).css('head meta[name="description"]').map { |m| m["content"] }
+      expect(descriptions).to eq([I18n.t("common.meta_description", locale: :fr)])
+      expect(descriptions.first).to start_with("MakerRepo est la plateforme")
     end
 
     it "lists contact infos flagged show_hours (name order)" do
@@ -480,7 +557,8 @@ RSpec.describe "Static pages", type: :request do
       get root_path
       headings = Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }
       expect(headings).to eq(["Shortcuts", "General Resources", "Welcome to MakerRepo", "Explore", "Makerstore",
-                              "Want to know when our next big event is happening?", "Workshops this week"])
+                              "Create a MakerRepo account", "Want to know when our next big event is happening?",
+                              "Workshops this week"])
       expect(response.body).not_to include('id="home-userinfo"', 'id="home-skills"', I18n.t("home.badges.header"))
     end
 
@@ -602,7 +680,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "GET /hours (saved opening hours)" do
+  describe "GET /hours (saved opening hours)", mutant_expression: "StaticPagesController#hours" do
     let!(:contact) { create(:contact_info, name: "Main Lab", show_hours: true) }
 
     before do
@@ -669,7 +747,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "GET /hours.json" do
+  describe "GET /hours.json", mutant_expression: "StaticPagesController#hours" do
     it "is an empty list while no contact info is flagged show_hours" do
       create(:contact_info, name: "Unlisted", show_hours: false)
       get hours_path(format: :json)
@@ -688,7 +766,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "GET /open_hours (JSON from ICS feeds)" do
+  describe "GET /open_hours (JSON from ICS feeds)", mutant_expression: "StaticPagesController#open_hours" do
     it "returns [] when no open_hours calendars exist" do
       get open_hours_path
       expect(response).to have_http_status(:ok)
@@ -898,7 +976,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "POST /join_team_program" do
+  describe "POST /join_team_program", mutant_expression: "StaticPagesController#join_team_program" do
     it "asks a guest to sign in and creates nothing" do
       expect { post join_team_program_path }.not_to change(Program, :count)
       expect(response).to redirect_to(root_path)
@@ -921,7 +999,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "POST /reset_password (forgot password form)" do
+  describe "POST /reset_password (forgot password form)", mutant_expression: "StaticPagesController#reset_password" do
     it "emails a reset link to an existing account (delivered outcome)" do
       user = create(:user, :regular_user)
       deliveries.clear
@@ -953,9 +1031,26 @@ RSpec.describe "Static pages", type: :request do
       patch reset_password_path, params: { email: "nobody@example.test" }
       expect(response).to have_http_status(:ok)
     end
+
+    it "looks up no account for an address longer than 254 characters and gives the same answer" do
+      deliveries.clear
+      perform_enqueued_jobs { patch reset_password_path, params: { email: "#{'a' * 250}@example.test" } }
+      expect(response).to have_http_status(:ok)
+      expect(flash[:notice]).to eq("A reset link email has been sent to the email if the account exists.")
+      expect(deliveries).to be_empty
+    end
+
+    it "sends at most three reset mails an hour to one address, with the same answer every time" do
+      user = create(:user, :regular_user)
+      deliveries.clear
+      4.times { perform_enqueued_jobs { patch reset_password_path, params: { email: user.email } } }
+      expect(response).to have_http_status(:ok)
+      expect(flash[:notice]).to eq("A reset link email has been sent to the email if the account exists.")
+      expect(deliveries.size).to eq(3)
+    end
   end
 
-  describe "POST /report_repository/:repository_id" do
+  describe "POST /report_repository/:repository_id", mutant_expression: "StaticPagesController#report_repository" do
     let(:repo) { create(:repository) }
 
     it "asks a guest to log in and sends nothing" do
@@ -1010,7 +1105,7 @@ RSpec.describe "Static pages", type: :request do
     end
   end
 
-  describe "recently opened list on the homepage" do
+  describe "recently opened list on the homepage", mutant_expression: "StaticPagesController#home" do
     it "shows only links that are paths on this site and renders the page for a tampered cookie" do
       sign_in_as(:regular)
       cookie = {
@@ -1037,6 +1132,50 @@ RSpec.describe "Static pages", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("javascript:alert")
       expect(response.body).to include(I18n.t("home.shortcuts.no_recently_opened"))
+    end
+  end
+
+  describe "account and newsletter cards on the homepage", mutant_expression: "StaticPagesController#home" do
+    def home_card_headings
+      Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }
+    end
+
+    it "shows a guest the newsletter card with its sign-up link" do
+      get root_path
+      card = Nokogiri::HTML(response.body).at_css("#home-big-newsletter")
+      expect(card.at_css("h2").text.squish).to eq(I18n.t("home.newsletter.header"))
+      expect(card.at_css("a.btn")["href"]).to eq(I18n.t("home.newsletter.url"))
+    end
+
+    it "shows a signed-in member their usual cards and the newsletter card" do
+      sign_in_as(:regular)
+      get root_path
+      expect(home_card_headings).to match(["Shortcuts", "General Resources", "My Repositories", "Recently Opened",
+                                           a_string_starting_with("Welcome to MakerRepo"), "Explore", "Makerstore",
+                                           "Badges", "Skills",
+                                           "Want to know when our next big event is happening?",
+                                           "Workshops this week"])
+      expect(response.body).to include('id="home-big-newsletter"', 'id="home-userinfo"')
+      expect(response.body).not_to include('id="home-create-account"', I18n.t("home.account.header"))
+    end
+
+    it "shows a guest the account card above the newsletter card, linking to sign-up and sign-in" do
+      get root_path
+      doc = Nokogiri::HTML(response.body)
+      card = doc.at_css("#home-create-account")
+      expect(card.at_css("h2").text.squish).to eq("Create a MakerRepo account")
+      expect(card.at_css("a.btn")["href"]).to eq(new_user_path)
+      expect(card.css("a").map { |link| [link.text.squish, link["href"]] })
+        .to eq([["Create an account", new_user_path], ["Sign in", login_path]])
+      cards = doc.css("#home-create-account, #home-big-newsletter").map { |c| c["id"] }
+      expect(cards).to eq(%w[home-create-account home-big-newsletter])
+    end
+
+    it "shows the account card in French when the page is in French" do
+      get root_path, params: { locale: "fr" }
+      card = Nokogiri::HTML(response.body).at_css("#home-create-account")
+      expect(card.at_css("h2").text.squish).to eq("Créer un compte MakerRepo")
+      expect(card.css("a").map(&:text).map(&:squish)).to eq(["Créer un compte", "Se connecter"])
     end
   end
 end

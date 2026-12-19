@@ -31,24 +31,22 @@ en:
     flash:
       no_access: "You cannot access this area."
       no_exam_questions: "This exam has no questions. Ask staff to resend it."
+      not_graded: "Your exam could not be graded, so it is still open. Staff have been told. Ask them before trying again."
       score:
         passed: "Score: %{score}. You passed the exam."
         failed: "Score: %{score}. You failed the exam."
+        failed_no_attempts_left: "Score: %{score}. You failed the exam. You have used all your attempts, so no more attempts are available. Contact the Makerspace staff if you want to try again."
+        failed_no_questions: "Score: %{score}. You failed the exam. No retake could be sent because this training has no questions at this level yet. Staff have been told."
       expired: "This exam has expired."
       cannot_finish_finished: "You cannot finish an exam that is already finished."
       cannot_open_finished: "You cannot access an exam after being finished."
       deleted: "Exam Deleted"
       not_your_exam: "Do not try this"
   questions:
-    levels:
-      Beginner: "Beginner"
-      Intermediate: "Intermediate"
-      Advanced: "Advanced"
     index:
       title: "Questions for"
       new: "New Question"
       search_placeholder: "Find by: category, description, ..."
-      displaying_html: "Displaying <b>%{from}</b> - <b>%{to}</b> of <b>%{count}</b> questions"
       date_submitted: "Date Submitted"
       category: "Category"
       level: "Level"
@@ -124,24 +122,22 @@ fr:
     flash:
       no_access: "Vous ne pouvez pas accéder à cette section."
       no_exam_questions: "Cet examen ne contient aucune question. Demandez au personnel de vous le renvoyer."
+      not_graded: "Votre examen n'a pas pu être corrigé : il reste donc ouvert. Le personnel a été averti. Renseignez-vous auprès de lui avant de réessayer."
       score:
         passed: "Note : %{score}. Vous avez réussi l'examen."
         failed: "Note : %{score}. Vous avez échoué à l'examen."
+        failed_no_attempts_left: "Note : %{score}. Vous avez échoué à l'examen. Vous avez utilisé toutes vos tentatives. Aucune autre tentative n'est donc possible. Communiquez avec le personnel du Makerspace si vous souhaitez réessayer."
+        failed_no_questions: "Note : %{score}. Vous avez échoué à l'examen. Aucune reprise n'a pu vous être envoyée, car cette formation n'a pas encore de questions à ce niveau. Le personnel a été averti."
       expired: "Cet examen est expiré."
       cannot_finish_finished: "Vous ne pouvez pas terminer un examen déjà terminé."
       cannot_open_finished: "Vous ne pouvez pas accéder à un examen une fois qu'il est terminé."
       deleted: "Examen supprimé"
       not_your_exam: "Action non permise"
   questions:
-    levels:
-      Beginner: "Débutant"
-      Intermediate: "Intermédiaire"
-      Advanced: "Avancé"
     index:
       title: "Questions pour"
       new: "Nouvelle question"
       search_placeholder: "Rechercher par : catégorie, description, ..."
-      displaying_html: "Affichage de <b>%{from}</b> à <b>%{to}</b> sur <b>%{count}</b> questions"
       date_submitted: "Date de soumission"
       category: "Catégorie"
       level: "Niveau"

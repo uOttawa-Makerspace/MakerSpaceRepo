@@ -1,7 +1,46 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 section#getInvolved,
 section#resources {
+  .section-image {
+    align-content: center;
+    h2 {
+      font-weight: 700;
+      max-height: 100%;
+      align-content: center;
+      font-size: 3.5rem;
+      color: white;
+      text-align: center;
+    }
+
+    p {
+      color: white;
+      align-content: center;
+      text-align: center;
+      font-size: 2rem;
+    }
+
+    background-size: cover;
+    background-color: $primary;
+    padding: 2%;
+    &.section-workshops {
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
+        url("../images/get_involved/workshops.png");
+    }
+    &.whats-next-banner {
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
+        url("../images/get_involved/next.png");
+    }
+    &.team-space {
+      padding: 4%;
+      background-image:
+        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
+        url("../images/get_involved/teams.png");
+    }
+  }
+
   #jumbotron {
     text-align: center;
     width: 100%;
@@ -30,50 +69,6 @@ section#resources {
       //font-size: 2rem;
     }
   }
-  .section-image {
-    align-content: center;
-    h2 {
-      font-weight: 700;
-      max-height: 100%;
-      align-content: center;
-      font-size: 3.5rem;
-      color: white;
-      text-align: center;
-    }
-
-    p {
-      color: white;
-      align-content: center;
-      text-align: center;
-      font-size: 2rem;
-    }
-
-    background-size: cover;
-    background-color: $primary;
-    padding: 2%;
-    &.section-workshops {
-      background-image:
-        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-        url("../images/get_involved/workshops.png");
-    }
-    &.section-programs {
-      background-image:
-        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-        url("../images/get_involved/programs.png");
-    }
-    &.whats-next-banner {
-      background-image:
-        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-        url("../images/get_involved/next.png");
-    }
-    &.team-space {
-      padding: 4%;
-      background-image:
-        linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-        url("../images/get_involved/teams.png");
-    }
-  }
-
   .link-card {
     @include media-breakpoint-up(lg) {
       box-shadow: 4px 4px 8px 2px var(--bs-secondary-bg);

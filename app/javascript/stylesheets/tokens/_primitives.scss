@@ -1,0 +1,116 @@
+// Colour primitives: the palette, defined once. Nothing outside tokens/ reads a
+// primitive; stylesheets use the purpose tokens (tokens/_semantic.scss), which
+// point at these.
+//
+// The number in a name is the colour's darkness: 1000 minus ten times its CIE
+// lightness (L*), rounded. A larger number is a darker colour, so a new colour
+// slots into its family without renaming the others, and two colours in one
+// family never share a name. The number is an identifier, not a promise: a primitive may
+// be re-pointed to a new value (the name then no longer matches the darkness, and renaming
+// it is optional). Equal colours written differently (#fff, #FFF,
+// #ffffff) are one entry.
+//
+// Read from Sass with mr-palette("orange-471"); tokens/_palette.scss writes every
+// entry out as a --mr-<name> custom property.
+$mr-palette: (
+  "white": #fff,
+  "black": #000,
+  // Greys
+  "grey-12": #fafcfa,
+  "grey-21": #f8f9fa,
+  "grey-28": #f7f7f7,
+  "grey-59": #eeeeee,
+  "grey-67": #e9ecef,
+  "grey-84": #e5e7eb,
+  "grey-85": #e7e7e7,
+  "grey-103": #dee2e6,
+  "grey-267": #adb5bd,
+  "grey-304": #aaaaaa,
+  "grey-341": #a0a0a0,
+  "grey-387": #949494,
+  "grey-433": #888888,
+  "grey-500": #777777,
+  "grey-513": #6c757d,
+  "grey-521": #6b7280,
+  "grey-528": #707070,
+  "grey-568": #666666,
+  "grey-639": #555555,
+  "grey-663": #495057,
+  "grey-729": #404040,
+  "grey-759": #343a40,
+  "grey-788": #333333,
+  "grey-804": #2b3035,
+  "grey-856": #212529,
+  "grey-868": #222222,
+  "grey-907": #1a1a1a,
+  // Orange
+  "orange-290": #f2994a,
+  "orange-364": #ff6b4a,
+  "orange-368": #e67e22,
+  "orange-471": #e24829,
+  "orange-503": #d93d1d,
+  "orange-543": #c43c1f,
+  // Red
+  "red-113": #f8d7da,
+  "red-331": #ea868f,
+  "red-466": #cd5c5c,
+  "red-468": #ff0000,
+  "red-503": #dc3545,
+  "red-609": #b22222,
+  "red-638": #af0000,
+  "red-639": #a61e10,
+  "red-649": #aa0000,
+  "red-708": #8f001a,
+  "red-763": #730e15,
+  "red-927": #2c0b0e,
+  // Green
+  "green-102": #d1e7dd,
+  "green-306": #75b798,
+  "green-307": #53be6a,
+  "green-325": #5cb85c,
+  "green-503": #198754,
+  "green-600": #146c43,
+  "green-645": #006200,
+  "green-923": #051b11,
+  // Blue
+  "blue-316": #6ea8fe,
+  "blue-441": #778899,
+  "blue-475": #4682b4,
+  "blue-501": #0d6efd,
+  "blue-571": #0062cc,
+  "blue-599": #0a58ca,
+  // Cyan
+  "cyan-61": #cff4fc,
+  "cyan-167": #6edff6,
+  "cyan-248": #0dcaf0,
+  "cyan-687": #055160,
+  "cyan-859": #032830,
+  // Yellow
+  "yellow-41": #fff3cd,
+  "yellow-118": #ffda6a,
+  "yellow-185": #ffc107,
+  "yellow-657": #664d03,
+  "yellow-837": #332701,
+  // Teal and blue-grey
+  "teal-298": #19c1a5,
+  "teal-388": #5f9ea0,
+  "teal-524": #497979,
+  "teal-601": #336666,
+);
+
+@function mr-palette($name) {
+  @if not map-has-key($mr-palette, $name) {
+    @error "No colour named `#{$name}` in the palette.";
+  }
+  @return map-get($mr-palette, $name);
+}
+
+// The brand colours, each named once, by palette key. The Sass variables Bootstrap
+// reads (tokens/_bootstrap.scss) and the purpose tokens (tokens/_semantic.scss,
+// _themes.scss) are both derived from these keys, so they cannot drift apart.
+$mr-action-key: "orange-471"; // brand fill, light theme
+$mr-action-dark-key: "orange-503"; // brand fill, dark theme (white text on it 4.53:1)
+$mr-action-text-key: "orange-543"; // orange used as text on light backgrounds
+$mr-action-text-dark-key: "orange-364"; // orange used as text on dark backgrounds
+$mr-text-secondary-key: "grey-528"; // muted grey text and white-on-grey controls
+$mr-text-secondary-dark-key: "grey-341"; // muted grey text on the dark theme

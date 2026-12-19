@@ -10,7 +10,6 @@ RSpec.describe "Repository comments in the browser", type: :system, skip_bullet:
   let!(:repository) { create(:repository, owner: owner, title: "Talky", users: [owner]) }
   # The page is opened by the stored "<id>.<title>" address, as the create action leaves it.
   let(:repository_page) { repository.store_id_slug! && repository_path(owner.username, repository.slug) }
-  let(:highlighted) { "rgb(25, 193, 165)" }
 
   def vote_button(comment, direction)
     index = direction == :up ? 1 : 2
@@ -41,9 +40,7 @@ RSpec.describe "Repository comments in the browser", type: :system, skip_bullet:
     wait_for_app_js
     expect(page).to have_css(".comment-content", text: "Delete me")
 
-    button = find(".comment .comment-header form button.text-danger")
-    page.execute_script("arguments[0].scrollIntoView({ behavior: 'instant', block: 'center' })", button)
-    accept_confirm { button.click }
+    accept_confirm { find(".comment .comment-header form button.text-danger").click }
 
     expect_flash("Comment deleted succesfully")
     expect(page).to have_no_css(".comment-content", text: "Delete me")
@@ -58,7 +55,9 @@ RSpec.describe "Repository comments in the browser", type: :system, skip_bullet:
   end
 
   describe "the vote arrows" do
-    let!(:comment) { create(:comment, repository: repository, user: reader, username: reader.username, content: "Vote on me") }
+    let!(:comment) do
+      create(:comment, repository: repository, user: reader, username: reader.username, content: "Vote on me")
+    end
     let(:voter) { create(:user, :regular_user) }
 
     before do
@@ -69,18 +68,18 @@ RSpec.describe "Repository comments in the browser", type: :system, skip_bullet:
     it "casts an up vote, switches it to a down vote and takes the down vote back" do
       vote_button(comment, :up).click
       expect(page).to have_css(".upvote-#{comment.id}", text: "1")
-      expect(vote_button(comment, :up)[:style]).to include(highlighted)
+      expect(vote_button(comment, :up)[:class]).to include("voted")
       expect(stored_vote(voter, comment)).to be(false)
 
       vote_button(comment, :down).click
       expect(page).to have_css(".upvote-#{comment.id}", text: "-1")
-      expect(vote_button(comment, :down)[:style]).to include(highlighted)
-      expect(vote_button(comment, :up)[:style]).not_to include(highlighted)
+      expect(vote_button(comment, :down)[:class]).to include("voted")
+      expect(vote_button(comment, :up)[:class]).not_to include("voted")
       expect(stored_vote(voter, comment)).to be(true)
 
       vote_button(comment, :down).click
       expect(page).to have_css(".upvote-#{comment.id}", text: "0")
-      expect(vote_button(comment, :down)[:style]).not_to include(highlighted)
+      expect(vote_button(comment, :down)[:class]).not_to include("voted")
       expect(stored_vote(voter, comment)).to be_nil
       expect(comment.reload.upvote).to eq(0)
     end

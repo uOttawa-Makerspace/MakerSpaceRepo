@@ -4,7 +4,7 @@ require "rails_helper"
 
 # a PAID / PICKED_UP order can never be re-quoted or declined, whether
 # or not it has a Shopify draft and whether or not the prices change.
-RSpec.describe "Quoting a paid job order", type: :request do
+RSpec.describe "Quoting a paid job order", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/old-invoice" } }
@@ -35,7 +35,7 @@ RSpec.describe "Quoting a paid job order", type: :request do
 
   # ------------------------------------------------------------------ order rules
 
-  describe "re-quoting or declining a paid order" do
+  describe "re-quoting or declining a paid order", mutant_expression: "JobOrdersController#quote" do
     {
       "PAID, no draft, new price" => [:paid, false, 55, "true"],
       "PAID, draft, same price" => [:paid, true, 29.99, "true"],
@@ -54,12 +54,13 @@ RSpec.describe "Quoting a paid job order", type: :request do
         expect(status_names(order)).to eq(before)
         expect(order.reload.total_price).to eq(BigDecimal("29.99"))
         expect(shopify.calls).to be_empty
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
   end
 
-  describe "a normal quote" do
+  describe "a normal quote", mutant_expression: "JobOrdersController#quote" do
     it "writes no 'Unpermitted parameters' log line for its other keys" do
       order, task = quoted_order!(:user_approval)
       io = StringIO.new
@@ -77,7 +78,7 @@ RSpec.describe "Quoting a paid job order", type: :request do
     end
   end
 
-  describe "staff_comments is one scalar" do
+  describe "staff_comments is one scalar", mutant_expression: "JobOrdersController#quote" do
     it "ignores an array: nothing is stringified into the comments" do
       order, task = quoted_order!(:user_approval)
       order.update!(staff_comments: "kept")

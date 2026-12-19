@@ -8,7 +8,7 @@ require "rails_helper"
 # delete flows under admin auth. Non-admin POST/PATCH/DELETE
 # activities are redirects to / by AdminAreaController#ensure_admin.
 
-RSpec.describe "Admin events contract", type: :request do
+RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admin::EventsController*" do
   let(:space) { create(:space) }
   let(:admin) { create(:user, :admin, booking_approval: true) }
 
@@ -69,7 +69,7 @@ RSpec.describe "Admin events contract", type: :request do
     expect(entry["allDay"]).to be(false)
   end
 
-  describe "json for the range the calendar shows (?start&end)" do
+  describe "json for the range the calendar shows (?start&end)", mutant_expression: "Admin::EventsController#json" do
     let(:zone) { RecurrenceRule::ZONE }
 
     def event!(title, starts, ends, rule = nil)
@@ -155,9 +155,9 @@ RSpec.describe "Admin events contract", type: :request do
       patch publish_admin_events_path, params: {
         space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02"
       }
-      expect(flash[:notice]).to eq("1 event(s) published.")
-      expect(flash[:alert]).to include("Failed to publish 1 event(s)", "Legacy minutely", "repeating more often than daily")
-      expect(good.reload.draft).to be(false)
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to include("1 event(s) could not be published", "Legacy minutely", "repeating more often than daily")
+      expect(good.reload.draft).to be(true)
       expect(bad.reload.draft).to be(true)
     end
   end
@@ -310,6 +310,30 @@ RSpec.describe "Admin events contract", type: :request do
     log_in!(admin)
     patch publish_admin_event_path(event)
     expect(event.reload).to have_attributes(created_by_id: creator.id, updated_by_id: admin.id)
+  end
+
+  it "create POST refuses an event type the calendar does not offer with a message and creates nothing" do
+    log_in!(admin)
+    expect do
+      post admin_events_path, params: {
+        event: { event_type: "party", title: "Party", space_id: space.id,
+                 utc_start_time: "2027-04-01 10:00", utc_end_time: "2027-04-01 11:00" }
+      }
+    end.not_to change(Event, :count)
+    expect(response).to redirect_to(admin_calendar_index_path)
+    expect(flash[:alert]).to eq("Failed to create event: Event type must be one of the types the calendar offers")
+  end
+
+  it "update PATCH refuses an event type the calendar does not offer with a message and keeps the stored one" do
+    event = create(:event, space: space, title: "Keep-me", event_type: "meeting", created_by: admin)
+    log_in!(admin)
+    patch admin_event_path(event), params: {
+      event: { event_type: "party", title: "Party", space_id: space.id,
+               utc_start_time: "2027-04-01 10:00", utc_end_time: "2027-04-01 11:00" }
+    }
+    expect(response).to redirect_to(admin_calendar_index_path)
+    expect(flash[:alert]).to eq("Failed to update event: Event type must be one of the types the calendar offers")
+    expect(event.reload).to have_attributes(event_type: "meeting", title: "Keep-me")
   end
 
   it "create POST leaves the last editor empty" do

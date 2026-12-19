@@ -11,13 +11,13 @@ class Admin::PiReadersController < AdminAreaController
       # but only into a space that exists (a space-less reader cannot tap).
       space = Space.find_by(id: attrs[:space_id].to_s) if attrs[:space_id].present?
       if space.nil?
-        flash[:alert] = "Space must exist"
+        flash[:alert] = t("errors.admin.pi_readers.space_missing")
       elsif legacy.update(
         pi_mac_address: PiReader.normalize_mac(attrs[:pi_mac_address]),
         space_id: space.id,
         pi_location: attrs[:pi_location].presence || legacy.pi_location
       )
-        flash[:notice] = "Reader registered"
+        flash[:notice] = t("admin_area.pi_readers.flash.registered")
       else
         flash[:alert] = legacy.errors.full_messages.to_sentence
       end
@@ -25,13 +25,15 @@ class Admin::PiReadersController < AdminAreaController
     end
 
     reader = PiReader.new(attrs)
-    flash_write(reader, "pi_readers.not_registered", "Reader registered") { reader.save }
+    write_flash(reader, "errors.admin.pi_readers.not_registered",
+                t("admin_area.pi_readers.flash.registered")) { reader.save }
     redirect_back(fallback_location: root_path)
   end
 
   def update
     reader = PiReader.find(params[:id])
-    flash_write(reader, "pi_readers.not_updated", "Updated successfully") { reader.update(pi_reader_params) }
+    write_flash(reader, "errors.admin.pi_readers.not_updated",
+                t("admin_area.pi_readers.flash.updated")) { reader.update(pi_reader_params) }
     redirect_back(fallback_location: root_path)
   end
 

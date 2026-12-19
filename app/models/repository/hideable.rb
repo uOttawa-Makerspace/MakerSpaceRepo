@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Deleting a repository hides it (repositories.deleted) instead of removing it, and an admin can
-# bring it back.
+# bring it back. Uses Repository::Reputable#move_members_reputation, so Repository includes Reputable too.
 #
 # The default scope leaves hidden repositories out of every query, so they are a 404 and missing
 # from lists, search and profiles. The rows that belong to a repository (comments, likes, photos,
@@ -45,7 +45,7 @@ module Repository::Hideable
       lock!
       next false if deleted?
 
-      users.each { |u| u.decrement!(:reputation, creation_reputation) }
+      move_members_reputation(-creation_reputation)
       update_columns(deleted: true, hidden_reason: deletion_reason_for(by).to_s, updated_at: Time.current)
       ActiveRecord.after_all_transactions_commit { clear_zip_cache }
       true
@@ -66,7 +66,7 @@ module Repository::Hideable
       errors.add(:base, reason) if reason
       next false if reason
 
-      users.each { |u| u.increment!(:reputation, creation_reputation) } if reputation_taken_by_hiding?
+      move_members_reputation(creation_reputation) if reputation_taken_by_hiding?
       update_columns(deleted: false, hidden_reason: nil, updated_at: Time.current)
       true
     end
@@ -83,7 +83,7 @@ module Repository::Hideable
   end
 
   def creation_reputation
-    make_id.present? ? 15 : 25
+    make_id.present? ? Repository::Makeable::MAKE_REPUTATION : 25
   end
 
   def restore_refusal

@@ -8,7 +8,17 @@ require "rails_helper"
 # tmp/repository_zips/makerepo_<id>.zip and re-used while newer than
 # repository.updated_at; the controller actions that update or destroy a repository call
 # Repository#clear_zip_cache.
-RSpec.describe "Repository zip download", type: :request do
+RSpec.describe "Repository zip download",
+               type: :request,
+               mutant_expression: [
+                 "RepositoriesController*",
+                 "RepositoriesController#download_files",
+                 "RepositoriesController#require_sign_in_to_download",
+                 "RepositoriesController#throttled_downloader?",
+                 "RepositoriesController#download_throttled",
+                 "RepositoriesController#zip_download_name",
+                 "RepositoriesController#send_zip",
+               ] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -35,6 +45,10 @@ RSpec.describe "Repository zip download", type: :request do
   before { allow(Repository::ZipCache).to receive(:directory).and_return(cache_dir) }
   after { FileUtils.rm_rf(cache_dir.to_s) }
 
+  # Plenty of free disk, so whether a zip is cached never depends on the machine running the spec; the examples
+  # for a full disk stub less.
+  before { allow(Repository::ZipCache).to receive(:free_bytes).and_return(100 * Repository::ZipCache::GIGABYTE) }
+
   # Downloads need a signed-in user; most examples are the owner.
   before { content_login!(owner) }
 
@@ -45,7 +59,7 @@ RSpec.describe "Repository zip download", type: :request do
   end
 
   # N+1 pinned
-  it "serves a zip of every file to a signed-in user for a public repository", skip_bullet: true do
+  it "serves a zip of every file to a signed-in user for a public repository" do
     add_file("a.txt", content: "AAA")
     add_file("b.txt", content: "BBB")
     delete perform_logout_path
@@ -67,7 +81,7 @@ RSpec.describe "Repository zip download", type: :request do
   end
 
   # N+1 pinned
-  it "prefixes the index to a duplicate file name", skip_bullet: true do
+  it "prefixes the index to a duplicate file name" do
     add_file("same.txt", content: "one")
     add_file("same.txt", content: "two")
     download
@@ -129,11 +143,12 @@ RSpec.describe "Repository zip download", type: :request do
     download
     expect(response).to redirect_to(repository_path(owner.username, repo.slug))
     expect(flash[:alert]).to eq("None of the files for this repository could be found in storage.")
+    expect(response.headers["Content-Disposition"]).to be_nil
     expect(File.exist?(repo.zip_path)).to be(false)
   end
 
   # N+1 pinned
-  it "skips missing blobs but zips the rest", skip_bullet: true do
+  it "skips missing blobs but zips the rest" do
     gone = add_file("gone.txt")
     add_file("kept.txt", content: "K")
     gone.file.blob.service.delete(gone.file.blob.key)
@@ -217,7 +232,6 @@ RSpec.describe "Repository zip download", type: :request do
   describe "rate limit" do
     before do
       add_file("a.txt")
-      allow(Repository::ZipCache).to receive(:free_bytes).and_return(100 * Repository::ZipCache::GIGABYTE)
     end
 
     it "answers 429 after 20 downloads an hour for a user" do

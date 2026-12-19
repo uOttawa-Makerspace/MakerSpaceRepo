@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# The staff app's user JSON (login, check_signed_in, the profile, the dashboard) carries no
+# `wallet` key: the staff app never reads it.
+RSpec.describe "User JSON wallet",
+  type: :request,
+  mutant_expression: ["SessionsController*", "UsersController*", "StaffDashboardController*"] do
+  let(:password) { "asa32A353#" }
+  let!(:space) { create(:space) }
+  let(:user) { create(:user, :regular_user) }
+
+  before do
+    create(:cc_money, user: user, cc: 40)
+    create(:cc_money, user: user, cc: -15)
+    user.update_columns(wallet: 999) # a stored value that no longer matches the ledger
+  end
+
+  def login_json!(who)
+    post login_authentication_path, params: { username_email: who.username, password: password }, as: :json
+  end
+
+  it "login, the signed-in check and the profile do not send a wallet" do
+    login_json!(user)
+    expect(response.parsed_body["user"]).not_to have_key("wallet")
+    get check_signed_in_path
+    expect(response.parsed_body["user"]).not_to have_key("wallet")
+    get user_path(user.username), as: :json
+    expect(response.parsed_body["user"]).not_to have_key("wallet")
+  end
+
+  it "the staff dashboard does not send a wallet for its signed-in users" do
+    other = create(:user, :regular_user)
+    create(:cc_money, user: other, cc: 7)
+    [user, other].each do |u|
+      create(:lab_session, space: space, user: u, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
+    end
+    staff = create(:user, :staff, space: space)
+    login_json!(staff)
+
+    get staff_dashboard_index_path, as: :json
+
+    entries = response.parsed_body["space_users"]
+    expect(entries.map { |u| u["id"] }).to match_array([user.id, other.id])
+    expect(entries.none? { |u| u.key?("wallet") }).to be(true)
+  end
+
+  it "reading the JSON writes nothing to users.wallet" do
+    login_json!(user)
+    get check_signed_in_path
+    expect(user.reload.wallet).to eq(999)
+  end
+end

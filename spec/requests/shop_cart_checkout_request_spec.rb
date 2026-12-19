@@ -8,7 +8,9 @@ require "rails_helper"
 # this flow (pinned below). Authentication is the custom session, driven with a
 # real login POST. No external HTTP: nothing here reaches Shopify; a safety net
 # makes any socket attempt raise.
-RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
+RSpec.describe "Shop cart and checkout (HTTP contract)",
+  type: :request,
+  mutant_expression: ["CartsController*", "OrderItemsController*", "OrdersController*"] do
   let(:user) { create(:user, :regular_user) }
   let(:other) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
@@ -30,7 +32,17 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------ auth gates
 
-  describe "auth gates" do
+  describe "auth gates",
+    mutant_expression: [
+      "CartsController#index",
+      "OrderItemsController#create",
+      "OrderItemsController#update",
+      "OrderItemsController#revoke",
+      "OrderItemsController#destroy",
+      "OrdersController#index",
+      "OrdersController#create",
+      "Orders::CancellationsController#create",
+    ] do
     it "redirects guests to login?back_to=... without flash on every cart/order action" do
       pp = pp_with_cc(10)
       item = cart_for(user, 10).order_items.first
@@ -57,9 +69,9 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       post orders_path
       expect(response).to redirect_to(login_path)
 
-      delete order_path(item.order)
+      post order_cancellation_path(item.order)
       expect(response).to redirect_to(login_path)
-      expect(Order.exists?(item.order_id)).to be(true)
+      expect(item.order.reload.cancelled_at).to be_nil
 
       %i[order_item_modal approve_order_item_modal revoke_order_item_modal].each do |modal|
         get public_send("order_item_#{modal}_path", item)
@@ -71,7 +83,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------ cart view
 
-  describe "GET /carts" do
+  describe "GET /carts", mutant_expression: "CartsController#index" do
     it "renders an empty cart for a user with no order" do
       shop_log_in!(user)
       get carts_path
@@ -81,7 +93,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
 
     # N+1 pinned
-    it "shows the items of the user's trailing in-progress order (no session order id)", skip_bullet: true do
+    it "shows the items of the user's trailing in-progress order (no session order id)" do
       order = cart_for(user, 10, 20)
       shop_log_in!(user)
       get carts_path
@@ -93,7 +105,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
     it "ignores a trailing COMPLETED order and starts a fresh empty cart" do
       done = cart_for(user, 10)
-      done.update!(order_status: order_status!("Completed"))
+      done.update!(status: :completed)
       shop_log_in!(user)
       get carts_path
       expect(response).to have_http_status(:ok)
@@ -112,7 +124,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # -------------------------------------------------------- add to cart
 
-  describe "POST /order_items" do
+  describe "POST /order_items", mutant_expression: "OrderItemsController#create" do
     before { shop_log_in!(user) }
 
     it "creates the order and item, snapshots the unit price, redirects to the cart" do
@@ -261,10 +273,22 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       credit_cc!(user, 100)
       add_to_cart(pp_with_cc(10))
       order = user.orders.last
-      order.update!(order_status: order_status!("Completed"))
+      order.update!(status: :completed)
       expect { post orders_path }.not_to change { order.cc_moneys.count }
       expect(order.reload.order_items.count).to eq(1)
-      expect(user.reload.wallet).to eq(100)
+      expect(user.reload.get_total_cc).to eq(100)
+    end
+
+    it "does not serve or charge a session order that old code completed (order_status_id only)" do
+      credit_cc!(user, 100)
+      add_to_cart(pp_with_cc(10))
+      order = user.orders.last
+      order.update_column(:order_status_id, OrderStatus.find_by!(name: "Completed").id)
+      expect { post orders_path }.not_to change(CcMoney, :count)
+      expect(order.reload.status).to eq("in_progress")
+      expect(user.reload.get_total_cc).to eq(100)
+      get carts_path
+      expect(response.body).not_to include(order.order_items.first.proficient_project.title)
     end
 
     it "does not adopt a NULL-user (orphan) session order" do
@@ -299,7 +323,8 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # Order#change_items! (the cart-change lock). The threaded races of a cart change against a
   # real concurrent checkout are in spec/requests/cc_wallet_race_spec.rb.
-  describe "cart changes refused by Order#change_items!" do
+  describe "cart changes refused by Order#change_items!",
+    mutant_expression: ["OrderItemsController#update", "OrderItemsController#destroy"] do
     before { shop_log_in!(user) }
 
     let(:closed_message) { "This cart was just checked out; it can no longer be changed." }
@@ -309,7 +334,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     def close_cart_before_the_lock
       completed = OrderStatus.find_by!(name: "Completed")
       allow_any_instance_of(Order).to receive(:change_items!).and_wrap_original do |m, *args, &block|
-        m.receiver.update_column(:order_status_id, completed.id)
+        m.receiver.update_columns(status: "completed", order_status_id: completed.id)
         m.call(*args, &block)
       end
     end
@@ -498,7 +523,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
         Order.transaction do
           Order.lock(Order::CART_LOCK_MODE).find(cart.id) # as checkout! holds it
           locked << true
-          release.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(release)
         end
       end
       ThreadPause.await(locked)
@@ -514,7 +539,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /carts with an item that can no longer be bought" do
+  describe "GET /carts with an item that can no longer be bought", mutant_expression: "CartsController#index" do
     before { shop_log_in!(user) }
 
     it "shows the item as needing removal (not 0) and no total or Confirm button" do
@@ -534,7 +559,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /order_items/:id" do
+  describe "PATCH /order_items/:id", mutant_expression: "OrderItemsController#update" do
     before { shop_log_in!(user) }
 
     it "re-totals the item when the quantity changes (xhr/js response)" do
@@ -589,7 +614,8 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /order_items/:id and POST /order_items/:order_item_id/revoke" do
+  describe "DELETE /order_items/:id and POST /order_items/:order_item_id/revoke",
+    mutant_expression: ["OrderItemsController#destroy", "OrderItemsController#revoke"] do
     before { shop_log_in!(user) }
 
     # #destroy reads params[:id], which is what the cart's remove button DELETEs
@@ -623,12 +649,12 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
         .to include({ controller: "order_items", action: "revoke" })
     end
 
-    it "forbids a regular user and staff from revoking, changing nothing" do
+    it "sends a regular user and staff home from revoking, changing nothing" do
       item = cart_for(other, 10).order_items.first
       [user, staff].each do |u|
         shop_log_in!(u)
         expect { post order_item_revoke_path(item) }.not_to(change { item.reload.status })
-        expect(response).to have_http_status(:forbidden)
+        expect(response).to redirect_to(root_path)
       end
     end
 
@@ -644,7 +670,12 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # -------------------------------------------------------------- modals
 
-  describe "order item modals" do
+  describe "order item modals",
+    mutant_expression: [
+      "OrderItemsController#order_item_modal",
+      "OrderItemsController#approve_order_item_modal",
+      "OrderItemsController#revoke_order_item_modal",
+    ] do
     let(:item) { cart_for(other, 10).order_items.first }
 
     # the three modals are staff/admin only (403 fragment for signed-in non-staff, including the item's owner); guests still go to login
@@ -671,22 +702,29 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       end
     end
 
-    it "403s all three modals for a regular user who is not the owner, leaking nothing" do
+    it "403s all three modals fetched by the page for a regular user who is not the owner, leaking nothing" do
       shop_log_in!(user)
       [order_item_order_item_modal_path(item),
        order_item_approve_order_item_modal_path(item),
        order_item_revoke_order_item_modal_path(item)].each do |path|
-        get path
+        get path, xhr: true
         expect(response).to have_http_status(:forbidden)
         expect(response.body).not_to include(other.username)
       end
     end
 
+    it "sends a regular user who opens a modal as a page home with the no-access message" do
+      shop_log_in!(user)
+      get order_item_order_item_modal_path(item)
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
+    end
+
     it "403s the modals for the item's own owner too (staff tooling)" do
       shop_log_in!(other)
-      get order_item_order_item_modal_path(item)
+      get order_item_order_item_modal_path(item), xhr: true
       expect(response).to have_http_status(:forbidden)
-      get order_item_approve_order_item_modal_path(item)
+      get order_item_approve_order_item_modal_path(item), xhr: true
       expect(response).to have_http_status(:forbidden)
     end
 
@@ -705,11 +743,11 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- checkout
 
-  describe "POST /orders (checkout math)" do
+  describe "POST /orders (checkout math)", mutant_expression: "OrdersController#create" do
     before { shop_log_in!(user) }
 
     # N+1 pinned
-    it "debits the wallet: one negative cc_money per item, order Completed, total = subtotal", skip_bullet: true do
+    it "debits the wallet: one negative cc_money per item, order Completed, total = subtotal" do
       credit_cc!(user, 100)
       add_to_cart(pp_with_cc(10), quantity: 2)
       add_to_cart(pp_with_cc(15))
@@ -727,7 +765,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(order.cc_moneys.pluck(:user_id).uniq).to eq([user.id])
       expect(order.cc_moneys.map(&:proficient_project_id).sort)
         .to eq(order.order_items.map(&:proficient_project_id).sort)
-      expect(user.reload.wallet).to eq(65)
+      expect(user.reload.get_total_cc).to eq(65)
       expect(user.cc_moneys.sum(:cc)).to eq(65)
     end
 
@@ -747,7 +785,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       add_to_cart(pp_with_cc(10))
       post orders_path
       expect(flash[:notice]).to eq("Your Order was successfully processed.")
-      expect(user.reload.wallet).to eq(0)
+      expect(user.reload.get_total_cc).to eq(0)
     end
 
     it "rejects when the wallet is short: alert, nothing debited, order stays in progress" do
@@ -759,13 +797,14 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(user.orders.last.order_status.name).to eq("In progress")
     end
 
-    it "refreshes the stored wallet from cc_moneys before comparing (stale column is ignored)" do
+    it "decides on the cc_moneys balance; the stale users.wallet column is neither used nor written" do
       CcMoney.create!(user: user, cc: 30)
       user.update_column(:wallet, 0)
       add_to_cart(pp_with_cc(10))
       post orders_path
       expect(flash[:notice]).to eq("Your Order was successfully processed.")
-      expect(user.reload.wallet).to eq(20)
+      expect(user.reload.get_total_cc).to eq(20)
+      expect(user.wallet).to eq(0)
     end
 
     it "uses the price captured when the item was added, not the project's current price" do
@@ -775,7 +814,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       pp.update!(cc: 90)
       post orders_path
       expect(user.orders.last.total).to eq(10)
-      expect(user.reload.wallet).to eq(90)
+      expect(user.reload.get_total_cc).to eq(90)
     end
 
     it "is NOT affected by owned coupon codes (they do not enter checkout math)" do
@@ -784,7 +823,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       add_to_cart(pp_with_cc(40))
       post orders_path
       expect(user.orders.last.total).to eq(40)
-      expect(user.reload.wallet).to eq(60)
+      expect(user.reload.get_total_cc).to eq(60)
     end
 
     it "refuses to check out an empty cart: alert, no order, no debit" do
@@ -846,7 +885,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(response).to redirect_to(orders_path)
       expect(flash[:notice]).to eq("Your Order was successfully processed.")
       expect(user.orders.last.order_status.name).to eq("Completed")
-      expect(user.reload.wallet).to eq(40)
+      expect(user.reload.get_total_cc).to eq(40)
       expect(ProjectKit.where(user_id: user.id, proficient_project_id: pp.id).count).to eq(1)
       expect(Rails.error).to have_received(:report)
         .with(an_instance_of(Net::SMTPFatalError), hash_including(context: { user_id: user.id, proficient_project_id: pp.id }))
@@ -867,23 +906,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       post orders_path
       expect { post orders_path }.to change(CcMoney, :count).by(0).and change(Order, :count).by(0)
       expect(flash[:alert]).to eq("Your cart is empty.")
-      expect(user.reload.wallet).to eq(40)
-    end
-
-    it "an order neither in progress nor completed is an error: no success flash, nothing debited, cart session kept" do
-      credit_cc!(user, 50)
-      add_to_cart(pp_with_cc(10))
-      order = user.orders.last
-      allow(Order).to receive(:checkout!).and_wrap_original do |original, _order, payer|
-        order.update_column(:order_status_id, OrderStatus.find_or_create_by!(name: "Cancelled").id)
-        original.call(order.reload, payer)
-      end
-      post orders_path
-      expect(flash[:alert]).to eq("This cart was already checked out or can no longer be changed. Nothing was charged. Check your orders, or start a new cart.")
-      expect(flash[:notice]).not_to eq("Your Order was successfully processed.")
-      expect(session[:order_id]).to eq(order.id)
-      expect(CcMoney.where(order_id: order.id)).to be_empty
-      expect(user.reload.wallet).to eq(50)
+      expect(user.reload.get_total_cc).to eq(40)
     end
 
     {
@@ -936,7 +959,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       end
       post orders_path
       expect(flash[:alert]).to eq("Your order could not be saved, so nothing was charged. Something is off")
-      expect(user.reload.wallet).to eq(50)
+      expect(user.reload.get_total_cc).to eq(50)
     end
 
     it "a legacy negative price snapshot in the cart rolls the checkout back with the reference code, nothing debited" do
@@ -950,7 +973,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       expect(flash[:alert]).to start_with("Something unexpected went wrong on our side.")
       expect(order.reload.order_status.name).to eq("In progress")
       expect(CcMoney.where(order_id: order.id)).to be_empty
-      expect(user.reload.wallet).to eq(50)
+      expect(user.reload.get_total_cc).to eq(50)
     end
 
     it "an item that can no longer be bought (fails validation) refuses the checkout with a message; nothing charged" do
@@ -997,10 +1020,9 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
         validations += 1
         m.call(*args)
       end
-      sqls = []
-      sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-      expect(Order.checkout!(order, user).first).to eq(:completed)
-      ActiveSupport::Notifications.unsubscribe(sub)
+      result = nil
+      sqls = capture_queries(ignore: [], cached: true) { result = Order.checkout!(order, user) }
+      expect(result.first).to eq(:completed)
       expect(validations).to eq(2)
       expect(sqls.count { |q| q.start_with?('SELECT "order_items".*') }).to eq(1)
       expect(order.reload[:subtotal]).to eq(25)
@@ -1015,17 +1037,17 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
         add_to_cart(pp_with_cc(5))
         post orders_path
         expect(flash[:notice]).to eq("Your Order was successfully processed.")
-        expect(u.reload.wallet).to eq(15)
+        expect(u.reload.get_total_cc).to eq(15)
       end
     end
   end
 
   # ------------------------------------------------------------- order list
 
-  describe "GET /orders" do
+  describe "GET /orders", mutant_expression: "OrdersController#index" do
     def completed_for(owner, cc = 10)
       o = cart_for(owner, cc)
-      o.update!(order_status: order_status!("Completed"))
+      o.update!(status: :completed)
       o
     end
 
@@ -1052,12 +1074,9 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
       shop_log_in!(user)
       count_for = lambda do |orders_shown|
         Order.where(id: (paid - orders_shown).map(&:id)).update_all(user_id: other.id)
-        sqls = []
-        sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-        get orders_path
-        ActiveSupport::Notifications.unsubscribe(sub)
+        queries = count_queries(ignore: [], cached: true) { get orders_path }
         Order.where(id: paid.map(&:id)).update_all(user_id: user.id)
-        sqls.size
+        queries
       end
       count_for.call(paid) # warm-up (first-request caches)
       one = count_for.call([paid.first])
@@ -1079,11 +1098,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     it "the admin all-orders table shows 'Open' for open carts without pricing them (no per-row queries)" do
       shop_log_in!(admin)
       queries_for = lambda do
-        sqls = []
-        sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| sqls << p[:sql] }
-        get orders_path
-        ActiveSupport::Notifications.unsubscribe(sub)
-        sqls.size
+        count_queries(ignore: [], cached: true) { get orders_path }
       end
       cart_for(create(:user, :regular_user), 10)
       queries_for.call # warm-up (first-request caches)
@@ -1103,41 +1118,100 @@ RSpec.describe "Shop cart and checkout (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /orders/:id" do
+  describe "POST /orders/:order_id/cancellation", mutant_expression: "Orders::CancellationsController#create" do
+    let(:volunteer) { create(:user, :volunteer_with_dev_program) }
     let!(:order) do
       o = cart_for(other, 10)
-      o.update!(order_status: order_status!("Completed"))
+      o.update!(status: :completed)
       CcMoney.create!(user: other, cc: -10, order: o)
-      other.update_wallet
       o
     end
 
-    it "is admin-only: regular users and staff get a flash alert and nothing is deleted" do
-      [user, staff].each do |u|
+    def unchanged?
+      order.reload.cancelled_at.nil? && order.cc_moneys.count == 1 && order.order_items.count == 1
+    end
+
+    it "is admin-only: guests, the buyer, regular users, volunteers and staff get nothing changed" do
+      post order_cancellation_path(order)
+      expect(response).to redirect_to(login_path)
+      expect(unchanged?).to be(true)
+
+      [other, user, volunteer, staff].each do |u|
         get logout_path
         shop_log_in!(u)
-        expect { delete order_path(order) }.not_to change(Order, :count)
+        post order_cancellation_path(order)
         expect(response).to redirect_to(root_path)
         expect(flash[:alert]).to eq("You can't perform this action")
+        expect(unchanged?).to be(true)
+        expect(other.cc_moneys.sum(:cc)).to eq(-10)
       end
     end
 
-    it "lets an admin destroy anyone's order with its items and cc_moneys (points returned)" do
+    it "lets an admin cancel anyone's order: rows are kept, who and when are recorded, the CCs come back" do
       shop_log_in!(admin)
-      expect { delete order_path(order) }
-        .to change(Order, :count).by(-1)
-        .and change(OrderItem, :count).by(-1)
-        .and change(CcMoney, :count).by(-1)
+      freeze_time do
+        expect { post order_cancellation_path(order) }
+          .to not_change(Order, :count).and not_change(OrderItem, :count).and change(CcMoney, :count).by(1)
+        expect(order.reload.cancelled_at).to eq(Time.current)
+      end
+      expect(order.cancelled_by).to eq(admin)
       expect(response).to redirect_to(orders_path)
-      expect(flash[:notice]).to eq("The order was deleted and its CCs were given back to the user.")
+      expect(flash[:notice]).to eq("The order was cancelled and its CCs were given back to the user.")
       expect(other.cc_moneys.sum(:cc)).to eq(0)
-      expect(other.reload.wallet).to eq(0)
+      expect(order.cc_moneys.pluck(:cc)).to contain_exactly(-10, 10)
+    end
+
+    it "cancelling twice changes and refunds nothing the second time" do
+      shop_log_in!(admin)
+      post order_cancellation_path(order)
+      first_stamp = order.reload.cancelled_at
+      expect { post order_cancellation_path(order) }.not_to change(CcMoney, :count)
+      expect(order.reload.cancelled_at).to eq(first_stamp)
+      expect(flash[:notice]).to eq("The order was already cancelled.")
+      expect(other.cc_moneys.sum(:cc)).to eq(0)
+    end
+
+    it "refuses an open cart and writes nothing" do
+      cart = cart_for(other, 5)
+      shop_log_in!(admin)
+      expect { post order_cancellation_path(cart) }.not_to change(CcMoney, :count)
+      expect(cart.reload.cancelled_at).to be_nil
+      expect(flash[:alert]).to eq("Only an order that was placed can be cancelled.")
     end
 
     it "404s for an unknown order id" do
       shop_log_in!(admin)
-      delete order_path(999_999_999)
+      post order_cancellation_path(order_id: 999_999_999)
       expect(response).to have_http_status(:not_found)
+    end
+
+    it "there is no route that deletes an order" do
+      shop_log_in!(admin)
+      delete "/orders/#{order.id}"
+      expect(response).to have_http_status(:not_found)
+      expect(Order.exists?(order.id)).to be(true)
+    end
+
+    it "the list shows the order as Cancelled to its owner and to the admin, with no cancel button" do
+      owner = other
+      shop_log_in!(admin)
+      post order_cancellation_path(order)
+      get orders_path
+      expect(response.body).to include("Cancelled")
+      expect(response.body).not_to include(order_cancellation_path(order))
+      get logout_path
+      shop_log_in!(owner)
+      get orders_path
+      expect(response.body).to include("Cancelled")
+    end
+
+    it "the cancelled order's items no longer count as the user's" do
+      order.order_items.first.update!(status: "Awarded")
+      expect(other.order_items.awarded.count).to eq(1)
+      shop_log_in!(admin)
+      post order_cancellation_path(order)
+      expect(other.reload.order_items.awarded.count).to eq(0)
+      expect(OrderItem.completed_order.where(order_id: order.id)).to be_empty
     end
   end
 end

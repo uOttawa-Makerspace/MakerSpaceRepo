@@ -5,14 +5,7 @@
 <% elsif params[:show] == 'projects_assigned' && @joined_projects.empty? %>
     <%= tag.div(t('.none_joined_projects', username: @repo_user.username), class: 'empty-repo') %>
 <% else %>
-    <div class="apple_pagination text-center mb-3">
-        <% if @pagy && @pagy.count > 0 %>
-            <small class="text-muted d-block mb-2">
-                <%= t('.displaying_html', from: @pagy.from, to: @pagy.to, total: @pagy.count) %>
-            </small>
-        <% end %>
-        <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-    </div>
+    <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.repositories')) %>
 <% end %>
 <%# The joined projects tab lists the joined proposals. The other tabs show their cards in a row, left out when neither their list nor the joined projects have anything. %>
 <% repos = params[:show] == 'makes' ? @makes : @repositories %>
@@ -20,7 +13,7 @@
     <% @joined_projects.each do |joined_project| %>
         <% project_proposal = joined_project.project_proposal %>
         <div class="repository-container">
-            <div class="repo-display-wrapper" <%= "style=background-image:url('#{url_for(project_proposal.photos.first) if project_proposal.photos.attached?}')" %> >
+            <div class="repo-display-wrapper" <%= "style=background-image:url('#{url_for(image_at_size(project_proposal.photos_in_upload_order.first, :repo_display_wrapper)) if project_proposal.photos.attached?}')" %> >
                 <%= link_to '', project_proposal_path(project_proposal), class: 'link' %>
             </div>
             <div class="repo-info">

@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "/api/v1 foundation", type: :request do
+RSpec.describe "/api/v1 foundation", type: :request, mutant_expression: "Api::V1::BaseController*" do
   it "answers unknown paths with the JSON 404 and no cookie" do
     get "/api/v1/nope/at/all"
     expect(response).to have_http_status(:not_found)
@@ -24,7 +24,7 @@ RSpec.describe "/api/v1 foundation", type: :request do
   end
 end
 
-RSpec.describe "/api/v1 JSON 500", type: :request do
+RSpec.describe "/api/v1 JSON 500", type: :request, mutant_expression: "Api::V1::BaseController*" do
   let(:user) { create(:user) }
 
   around do |example|

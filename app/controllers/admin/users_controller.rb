@@ -2,7 +2,7 @@
 
 class Admin::UsersController < AdminAreaController
   before_action :load_user, only: %i[show edit update change_email]
-  before_action :require_admin, only: %i[update change_email rename_user delete_repository delete_user restore_user toggle_lock_user set_role manage_roles]
+  before_action :refuse_deleted_user, only: %i[edit update change_email]
   # delete_user re-checks the admin's own password: counted in the same budget as change_password and
   # change_email (ReauthThrottle), so re-entered passwords share one attempt limit.
   include ReauthThrottle
@@ -21,8 +21,6 @@ class Admin::UsersController < AdminAreaController
   SORT_DIRECTIONS = %w[asc desc].freeze
 
   SEARCHABLE_FILTERS = %w[Name Email Username].freeze
-
-  LAST_SIGN_IN_SQL = "(SELECT MAX(lab_sessions.sign_in_time) FROM lab_sessions WHERE lab_sessions.user_id = users.id)"
 
   def index
     unless valid_sort_params?
@@ -60,6 +58,8 @@ class Admin::UsersController < AdminAreaController
   def show
     @all_sessions = @edit_admin_user.lab_sessions.order(sign_in_time: :desc)
     calculate_average_session_time
+    @recent_sessions = @all_sessions.limit(10).to_a
+    @session_readers = PiReader.readers_by_mac(@recent_sessions.map(&:mac_address))
     @certifications = @edit_admin_user.certifications
   end
 
@@ -82,6 +82,7 @@ class Admin::UsersController < AdminAreaController
     end
 
     if saved
+      mail_username_change(@edit_admin_user)
       redirect_to edit_admin_user_path(@edit_admin_user), notice: t("admin_area.users.flash.updated")
     else
       # the rollback restored the card rows, not the loaded association
@@ -170,32 +171,30 @@ class Admin::UsersController < AdminAreaController
   end
 
   def set_role
-    if valid_role_update_params?
-      begin
-        update_user_roles
-      rescue User::LastAdminError
-        respond_to do |format|
-          format.json { render json: { error: User::LAST_ADMIN_MESSAGE }, status: :unprocessable_content }
-          format.any { redirect_back(fallback_location: root_path, alert: User::LAST_ADMIN_MESSAGE) }
-        end
-        return
-      end
-    end
-    update_user_staff_spaces if params[:spaces].present?
+    # User::ASSIGNABLE_ROLES and the integer ids were validated by valid_role_update_params?; the last-admin guard,
+    # transaction and audit log live in User.change_roles!. The roles and the spaces are saved together.
+    role = params[:role] if valid_role_update_params?
+    spaces = params[:spaces].each_pair.to_h if params[:spaces].present?
+    User.change_roles_and_spaces!(params[:user_ids], role, spaces, actor: @user)
+    flash[:notice] = t("admin_area.users.flash.spaces_changed") if spaces
 
     respond_to do |format|
       format.html { redirect_back(fallback_location: root_path) }
       format.json { head :ok }
       format.all { redirect_back(fallback_location: root_path) }
     end
+  rescue User::LastAdminError
+    refuse_role_change(User::LAST_ADMIN_MESSAGE)
+  rescue User::SpacesNotAssignedError => e
+    refuse_role_change(t("admin_area.users.flash.spaces_not_changed", name: e.user.name))
   end
 
   def manage_roles
-    @admins = User.where(role: "admin").order(Arel.sql("lower(name) ASC"))
-    @staff = User.where(role: "staff").order(Arel.sql("lower(name) ASC"))
+    @admins = User.where(role: "admin").by_name
+    @staff = User.where(role: "staff").by_name
     @volunteers = User.joins(:programs)
                       .where(programs: { program_type: Program::VOLUNTEER })
-                      .order(Arel.sql("lower(name) ASC"))
+                      .by_name
     @roles = User::ASSIGNABLE_ROLES
     @space_list = Space.all
 
@@ -212,7 +211,9 @@ class Admin::UsersController < AdminAreaController
     end
 
     if user.update(username: params[:rename])
-      flash[:notice] = t("admin_area.users.flash.renamed")
+      renamed = user.saved_change_to_username?
+      flash[:notice] = renamed ? t("admin_area.users.flash.renamed") : t("admin_area.users.flash.username_unchanged")
+      mail_username_change(user)
     else
       flash[:alert] = validation_message(user, "failed_saves.username")
     end
@@ -222,21 +223,19 @@ class Admin::UsersController < AdminAreaController
 
   private
 
+  # Tells the member that their username changed, after the save has committed (rename_user and the edit form);
+  # nothing when the save kept the same username.
+  def mail_username_change(user)
+    return unless user.saved_change_to_username?
+
+    MsrMailer.username_changed_email(user, user.username_before_last_save).deliver_later
+  end
+
   # The password the admin re-typed to delete an account (counted by ReauthThrottle).
   def submitted_current_password
     params[:password].to_s
   end
 
-
-  # ============================================
-  # Authorization
-  # ============================================
-
-  def require_admin
-    return if @user&.admin?
-    
-    redirect_to root_path, alert: t("admin_area.users.flash.no_permission")
-  end
 
   # ============================================
   # Parameter Validation
@@ -283,8 +282,16 @@ class Admin::UsersController < AdminAreaController
   # User Loading
   # ============================================
 
+  # Deleted accounts are listed on the admin pages, so their admin page opens too.
   def load_user
-    @edit_admin_user = User.find(params[:id])
+    @edit_admin_user = User.including_deleted.find(params[:id])
+  end
+
+  # A deleted account is only read here: it is restored from its profile page before anything is changed.
+  def refuse_deleted_user
+    return unless @edit_admin_user.deleted?
+
+    redirect_to admin_user_path(@edit_admin_user), alert: t("admin_area.users.flash.deleted_account")
   end
 
   def load_signed_in_users
@@ -293,7 +300,7 @@ class Admin::UsersController < AdminAreaController
       params[:direction] = "desc"
     end
 
-    @users_temp = LabSession.joins(:user).where("sign_out_time > ?", Time.zone.now)
+    @users_temp = LabSession.joins(:user).active
     
     if params[:location].present?
       @users_temp = @users_temp.where(
@@ -309,8 +316,9 @@ class Admin::UsersController < AdminAreaController
       @users_temp = @users_temp.order(lab_sessions: { sign_in_time: :desc, id: :desc })
     end
 
-    @pagy, @users_temp = pagy(@users_temp.includes(:user), limit: 20)
-    @users = @users_temp.map(&:user)
+    @pagy, @users_temp = pagy(@users_temp, limit: 20)
+    users = User.including_deleted.with_last_sign_in.where(id: @users_temp.map(&:user_id)).index_by(&:id)
+    @users = @users_temp.map { |lab_session| users[lab_session.user_id] }
   end
 
   def load_new_users
@@ -319,7 +327,7 @@ class Admin::UsersController < AdminAreaController
       params[:direction] = "desc"
     end
 
-    @pagy, @users = pagy(order_users(User.all), limit: 20)
+    @pagy, @users = pagy(order_users(User.including_deleted.with_last_sign_in), limit: 20)
   end
 
   # Orders a user list by the whitelisted sort column. "Signed in" sorts by each user's newest
@@ -332,7 +340,7 @@ class Admin::UsersController < AdminAreaController
     return scope.order(created_at: :desc, id: :desc) unless column
     return scope.order(Arel.sql(column) => direction, id: direction) unless column == SORTABLE_COLUMNS["sign_in_time"]
 
-    ordering = Arel.sql(LAST_SIGN_IN_SQL).public_send(direction)
+    ordering = Arel.sql(User::LAST_SIGN_IN_SQL).public_send(direction)
     scope.order(direction == :asc ? ordering.nulls_first : ordering.nulls_last, id: direction)
   end
 
@@ -340,24 +348,16 @@ class Admin::UsersController < AdminAreaController
   # Search
   # ============================================
 
+  SEARCH_COLUMNS = {
+    "Name" => %w[users.name],
+    "Email" => %w[users.email],
+    "Username" => %w[users.username]
+  }.freeze
+
+  # The filter picks one column; without a known filter all three are searched.
   def search_users(query, filter)
-    sanitized_query = "%#{ActiveRecord::Base.sanitize_sql_like(query)}%"
-
-    base_scope = User.includes(:lab_sessions)
-
-    scope = case filter
-            when "Name"
-              base_scope.where("LOWER(name) LIKE LOWER(?)", sanitized_query)
-            when "Email"
-              base_scope.where("LOWER(email) LIKE LOWER(?)", sanitized_query)
-            when "Username"
-              base_scope.where("LOWER(username) LIKE LOWER(?)", sanitized_query)
-            else
-              base_scope.where(
-                "LOWER(name) LIKE LOWER(:q) OR LOWER(email) LIKE LOWER(:q) OR LOWER(username) LIKE LOWER(:q)",
-                q: sanitized_query
-              )
-            end
+    columns = SEARCH_COLUMNS.fetch(filter) { SEARCH_COLUMNS.values.flatten }
+    scope = User.including_deleted.with_last_sign_in.matching_text(query, *columns)
 
     pagy(order_users(scope), limit: 20)
   end
@@ -373,7 +373,7 @@ class Admin::UsersController < AdminAreaController
     @all_sessions.each do |session|
       next if session.blank?
 
-      end_time = session.sign_out_time < Time.zone.now ? session.sign_out_time : Time.zone.now
+      end_time = session.ended? ? session.sign_out_time : Time.zone.now
       total_minutes += (end_time - session.sign_in_time) / 60
       session_count += 1
     end
@@ -422,21 +422,12 @@ class Admin::UsersController < AdminAreaController
   # Role Management
   # ============================================
 
-  def update_user_roles
-    # User::ASSIGNABLE_ROLES and the integer ids were validated by valid_role_update_params?;
-    # the last-admin guard, transaction and audit log live in User.change_roles!.
-    User.change_roles!(params[:user_ids], params[:role], actor: @user)
-  end
-
-  def update_user_staff_spaces
-    params[:spaces].each do |user_id, space_ids|
-      user = User.find_by(id: user_id)
-      next unless user&.staff?
-
-      user.assign_spaces!(Array(space_ids).map(&:to_i).reject(&:zero?))
+  # Nothing was saved: the admin is told why, as a redirect or, for a script request, a 422 with the message.
+  def refuse_role_change(message)
+    respond_to do |format|
+      format.json { render json: { error: message }, status: :unprocessable_content }
+      format.any { redirect_back(fallback_location: root_path, alert: message) }
     end
-    
-    flash[:notice] = t("admin_area.users.flash.spaces_changed")
   end
 
   # The ids of the spaces each user is assigned to, keyed by user id; one query however many users.

@@ -7,11 +7,7 @@
                                                        [t('admin_area.training_sessions.ranges.30_days'), '30_days'],
                                                        [t('admin_area.training_sessions.ranges.90_days'), '90_days'],
                                                        [t('admin_area.training_sessions.ranges.1_year'), '1_year'],
-                                                       ['2024', '2024'],
-                                                       ['2023', '2023'],
-                                                       ['2022', '2022'],
-                                                       ['2021', '2021'],
-                                                       ['2020', '2020'],
+                                                       *@listed_years.map { |year| [year, year] },
                                                        [t('admin_area.training_sessions.all'), 'all']
                                                      ], selected: params[:date_range] || '30_days'), class: 'form-select' %>
     </div>
@@ -34,7 +30,7 @@
     <!-- Trainer Search -->
     <div class="col-md-2">
       <%= label_tag :trainers, t('admin_area.training_sessions.trainers_label'), class: 'form-label' %>
-      <%= select_tag :trainers, options_from_collection_for_select(@trainers, :id, :name, params[:trainers]), { id: 'trainers', class: 'form-select', prompt: t('admin_area.training_sessions.all') } %>
+      <%= select_tag :trainers, options_for_select(trainer_filter_options(@trainers), params[:trainers]), { id: 'trainers', class: 'form-select', prompt: t('admin_area.training_sessions.all') } %>
     </div>
 
 
@@ -120,10 +116,5 @@
     </tbody>
   </table>
 
-  <div class="mt-4 text-center">
-    <% if @pagy.count > 0 %>
-      <small class="text-muted"><%= t('admin_area.training_sessions.displaying_html', from: @pagy.from, to: @pagy.to, total: @pagy.count) %></small>
-    <% end %>
-    <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-  </div>
+  <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.training_sessions')) %>
 </div>

@@ -70,6 +70,21 @@ describe("file inputs", () => {
   });
 });
 
+describe("file inputs without a delete button", () => {
+  it("leaves a row without a delete button as it is", () => {
+    ready(
+      filesPage(false).replace(
+        '<div id="file-input-container">',
+        '<div id="file-input-container"><div class="upload-file-input" id="bare"><input type="file"></div>',
+      ),
+    );
+    expect(rows()).toHaveLength(2);
+    expect(deleteButtons()).toHaveLength(1);
+    expect(deleteButtons()[0].style.display).toBe("inline-block");
+    expect($("bare").getAttribute("style")).toBeNull();
+  });
+});
+
 describe("service selection", () => {
   const page = `
     <button class="accordion-button" data-service-group="print"><p class="text-muted">3D</p></button>
@@ -77,8 +92,8 @@ describe("service selection", () => {
     <input type="radio" class="service-radio" name="s" value="print-a" data-service-group="print" id="print">
     <input type="radio" class="service-radio" name="s" value="laser-a" data-service-group="laser" id="laser">
     <input type="radio" class="service-radio" name="s" value="custom" data-service-group="custom" id="custom">
-    <input class="service-name-field" data-service-group-id="print" value="ABS">
-    <input class="service-name-field" data-service-group-id="laser" value="Wood">
+    <input class="service-name-field" data-service-group="print" value="ABS">
+    <input class="service-name-field" data-service-group="laser" value="Wood">
     ${filesPage(false)}`;
 
   const header = (group) =>

@@ -1,15 +1,18 @@
 # frozen_string_literal: true
 
 class OrderItemsController < DevelopmentProgramsController
+  include AdminOnly
+  include StaffOnly
+
   # Modals are fragments fetched by the staff-only requests page
-  before_action :ensure_staff_modal,
+  before_action :ensure_staff,
                 only: %i[
                   order_item_modal
                   approve_order_item_modal
                   revoke_order_item_modal
                 ]
 
-  before_action :ensure_admin_revoke, only: :revoke
+  before_action :ensure_admin, only: :revoke
 
   # Every cart change goes through Order#change_items!: it locks the order row (the lock checkout
   # takes) and refuses a cart that is no longer in progress, so an item added, re-quantified or
@@ -134,14 +137,6 @@ class OrderItemsController < DevelopmentProgramsController
 
   def cart_change_refused_message(error)
     I18n.t(error.is_a?(Order::CartClosed) ? "errors.shop.cart_closed" : "errors.shop.cart_busy")
-  end
-
-  def ensure_staff_modal
-    head :forbidden unless current_user.staff?
-  end
-
-  def ensure_admin_revoke
-    head :forbidden unless current_user.admin?
   end
 
   def order_item_params

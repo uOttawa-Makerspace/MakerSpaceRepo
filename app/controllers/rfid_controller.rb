@@ -101,7 +101,7 @@ class RfidController < SessionsController
     result = RfidTap.call(card: card, space: space, mac_address: mac_address, tap_start: tap_start)
     case result.outcome
     when :sign_in, :sign_out
-      render json: user_response_payload(result.success_message), status: :ok
+      render json: signed_response(result), status: :ok
     when :unlinked_card
       render json: { error: "Temporary RFID already exists" }, status: :unprocessable_content
     when :new_card
@@ -186,10 +186,19 @@ class RfidController < SessionsController
     end
   end
 
-  # Pi firmware and the React app read only `success`; nothing about the card
-  # owner is returned.
-  def user_response_payload(success_message)
-    { success: success_message }
+  # The React app (staff taps) reads only `success`. A registered reader's tap box (ESP32
+  # firmware) also reads the card owner's has_membership, has_shop_fundamentals and
+  # signed_consent_form to signal them at sign in; a missing key reads as false there.
+  def signed_response(result)
+    payload = { success: result.success_message }
+    return payload if tap_staff?
+
+    user = result.user
+    payload.merge(
+      has_membership: user.has_active_membership?,
+      has_shop_fundamentals: user.shop_fundamentals_certified?,
+      signed_consent_form: user.signed_walk_in_safety_sheet?
+    )
   end
 
   def grant_access

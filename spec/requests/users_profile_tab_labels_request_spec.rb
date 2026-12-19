@@ -3,7 +3,9 @@
 require "rails_helper"
 
 # Every aria-labelledby on the profile page must name an element that exists.
-RSpec.describe "Profile page tab labels", type: :request do
+RSpec.describe "Profile page tab labels",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   def dangling_labels
     doc = Nokogiri::HTML(response.body)
     ids = doc.css("[id]").map { |n| n["id"] }

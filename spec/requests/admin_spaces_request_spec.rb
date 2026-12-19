@@ -7,7 +7,7 @@ require "rails_helper"
 # other non-admin to "/" with no flash. Redirects use redirect_back, so without
 # a Referer they land on root_path.
 
-RSpec.describe "Admin spaces", type: :request do
+RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::SpacesController*" do
   include SpacesSpecHelpers
 
   before { seed_booking_statuses! }
@@ -50,7 +50,6 @@ RSpec.describe "Admin spaces", type: :request do
           before_state = snapshot
           instance_exec(&call)
           expect_admin_area_bounce(guest: role == :guest)
-          expect(flash.to_h).to eq({}), name.to_s
           expect(snapshot).to eq(before_state), name.to_s
         end
       end
@@ -139,7 +138,62 @@ RSpec.describe "Admin spaces", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    describe "create" do
+    describe "edit page contents", mutant_expression: "Admin::SpacesController#edit" do
+      let!(:other_space) { create(:space, name: "Bravo") }
+
+      it "shows only this space's calendars and sub spaces" do
+        StaffNeededCalendar.create!(space: space, name: "Mine", calendar_url: "https://x.test/mine.ics",
+                                    color: "#112233")
+        StaffNeededCalendar.create!(space: other_space, name: "Theirs", calendar_url: "https://x.test/theirs.ics",
+                                    color: "#445566")
+        create(:sub_space, space: other_space, name: "Room Elsewhere")
+
+        get edit_admin_space_path(space)
+
+        page = Nokogiri::HTML(response.body)
+        calendar_values = lambda do |field|
+          page.css("#link-container input[name='#{field}']").map { |input| input["value"] }
+        end
+        expect(calendar_values.call("staff_needed_calendar[]")).to eq(["https://x.test/mine.ics"])
+        expect(calendar_values.call("staff_needed_calendar_name[]")).to eq(["Mine"])
+        expect(page.css("input[id^=sub_space_name_]").map { |input| input["value"] }).to eq(["Room A"])
+        expect(response.body).not_to include("Room Elsewhere")
+      end
+
+      it "lists this space's sub spaces ordered by name" do
+        create(:sub_space, space: space, name: "Room C")
+        create(:sub_space, space: space, name: "Room B")
+
+        get edit_admin_space_path(space)
+
+        names = Nokogiri::HTML(response.body).css("input[id^=sub_space_name_]").map { |input| input["value"] }
+        expect(names).to eq(["Room A", "Room B", "Room C"])
+      end
+
+      it "offers an empty new training form for this space" do
+        get edit_admin_space_path(space)
+
+        form = Nokogiri::HTML(response.body).at_css("form[action='/admin/trainings']")
+        expect(form.at_css("input[name='training[name]']")["value"]).to be_nil
+        expect(form.at_css("input[name='training[space_id]']")["value"]).to eq(space.id.to_s)
+      end
+
+      it "offers a select-an-admin prompt first, then only the admins by name ignoring case" do
+        admin.update!(name: "Zed Admin")
+        lower = create(:user, :admin, name: "bravo admin")
+        upper = create(:user, :admin, name: "Alpha Admin")
+        create(:user, :staff, name: "Aaron Staff")
+
+        get edit_admin_space_path(space)
+
+        options = Nokogiri::HTML(response.body).css("#space-manager-select option")
+                          .map { |option| [option.text, option["value"].to_i] }
+        expect(options).to eq([["Select an Admin", -1], ["Alpha Admin", upper.id], ["bravo admin", lower.id],
+                               ["Zed Admin", admin.id]])
+      end
+    end
+
+    describe "create", mutant_expression: "Admin::SpacesController#create" do
       it "creates a space and redirects back with a notice" do
         expect {
           post admin_spaces_path, params: { space_params: { name: "Beta", max_capacity: 7, keycode: "k1" } }
@@ -193,6 +247,16 @@ RSpec.describe "Admin spaces", type: :request do
         expect(SubSpace.find_by!(name: "Room C").approval_required).to be(false)
       end
 
+      it "says why and creates nothing when the sub space cannot be saved" do
+        # Blank names are refused earlier, so the model's refusal is forced with an invalid record.
+        allow(SubSpace).to receive(:new).and_return(SubSpace.new(space: space, name: nil))
+        count = SubSpace.count
+        put admin_space_create_sub_space_path(space_id: space.id), params: { name: "Room D", approval_required: "1" }
+        expect(SubSpace.count).to eq(count)
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq("The sub space was not created. Name A name is required for the space")
+      end
+
       it "alerts when the name is blank and 404s for an unknown space" do
         expect {
           put admin_space_create_sub_space_path(space_id: space.id), params: { name: "" }
@@ -213,7 +277,7 @@ RSpec.describe "Admin spaces", type: :request do
         expect(room.reload.name).to eq("Room Z")
       end
 
-      describe "approval toggle" do
+      describe "approval toggle", mutant_expression: "Admin::SpacesController#change_sub_space_approval" do
         it "refuses to switch to automatic without space contact info" do
           put admin_space_change_sub_space_approval_path(space_id: space.id, id: room.id)
           expect(response).to redirect_to(root_path)
@@ -313,7 +377,12 @@ RSpec.describe "Admin spaces", type: :request do
       end
     end
 
-    describe "space attributes" do
+    describe "space attributes",
+      mutant_expression: [
+        "Admin::SpacesController#update_name",
+        "Admin::SpacesController#update_max_capacity",
+        "Admin::SpacesController#update_keycode",
+      ] do
       it "update_name renames and redirects back" do
         post admin_space_update_name_path(space_id: space.id), params: { name: "Gamma" }
         expect(response).to redirect_to(root_path)
@@ -357,7 +426,11 @@ RSpec.describe "Admin spaces", type: :request do
       end
     end
 
-    describe "space managers" do
+    describe "space managers",
+      mutant_expression: [
+        "Admin::SpacesController#add_space_manager",
+        "Admin::SpacesController#remove_space_manager",
+      ] do
       let(:manager) { create(:user, :admin) }
 
       it "adds an admin as manager and redirects to the index" do
@@ -391,7 +464,7 @@ RSpec.describe "Admin spaces", type: :request do
       end
     end
 
-    describe "destroy (two-admin approval)" do
+    describe "destroy (two-admin approval)", mutant_expression: "Admin::SpacesController#destroy" do
       # The route is DELETE /admin/spaces/:space_id/edit but the action reads params[:id].
       def destroy_space(input, id: space.id)
         delete admin_space_destroy_path(space_id: space.id), params: { id: id, admin_input: input }
@@ -453,7 +526,8 @@ RSpec.describe "Admin spaces", type: :request do
       end
     end
 
-    describe "update_staff_needed_calendars" do
+    describe "update_staff_needed_calendars",
+      mutant_expression: "Admin::SpacesController#update_staff_needed_calendars" do
       let(:url) { "https://cal.test/a.ics" }
 
       def save_calendars(space_id: space.id, **extra)

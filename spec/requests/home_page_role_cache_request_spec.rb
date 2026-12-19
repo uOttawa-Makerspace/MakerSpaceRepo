@@ -6,7 +6,7 @@ require "rails_helper"
 # branch on the viewer's role and programs (staff?, admin?, volunteer?,
 # dev_program?), so those flags are part of the key: a role or program change shows
 # on the next page view, not after the fragment expires.
-RSpec.describe "Home page fragment cache and roles", type: :request do
+RSpec.describe "Home page fragment cache and roles", type: :request, mutant_expression: "StaticPagesController*" do
   let(:password) { "asa32A353#" }
   let!(:user) { create(:user, :regular_user) }
 

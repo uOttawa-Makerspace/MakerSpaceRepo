@@ -10,7 +10,7 @@ RSpec.describe Staff::ProficientProjectSessionsController, type: :controller do
         proficient_project_session = create(:proficient_project_session, level: "Beginner")
         get :show, params: { id: proficient_project_session.id }
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
 
       it "should allow admin to access proficient project session they approved" do

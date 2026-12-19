@@ -65,6 +65,22 @@ describe("theme", () => {
     expect(document.documentElement.dataset.bsTheme).toBe("dark");
   });
 
+  it("starts from a dark system preference when the page has no theme yet", () => {
+    window.matchMedia = () => ({ matches: true });
+    toggleTheme();
+    expect(document.documentElement.dataset.bsTheme).toBe("light");
+  });
+
+  it("gives the page about to be shown the dark theme when none is saved", () => {
+    const html = document.createElement("html");
+    const body = document.createElement("body");
+    html.append(body);
+    const event = new Event("turbo:before-render");
+    event.detail = { newBody: body };
+    document.dispatchEvent(event);
+    expect(html.dataset.bsTheme).toBe("dark");
+  });
+
   it("sets the theme on the page about to be shown by Turbo", () => {
     cookies.theme = "light";
     const html = document.createElement("html");
@@ -201,6 +217,20 @@ describe("header", () => {
     expect(nav.classList.contains("header-small")).toBe(true);
     scrollTo(10);
     expect(nav.classList.contains("header-small")).toBe(false);
+  });
+
+  it("ignores scrolling on a page without the header", () => {
+    document.body.innerHTML = "<p>no header</p>";
+    expect(() => scrollTo(150)).not.toThrow();
+  });
+
+  it("listens to scrolling once however many pages Turbo loads", () => {
+    load();
+    load();
+    const nav = document.querySelector(".navbar");
+    const add = vi.spyOn(nav.classList, "add");
+    scrollTo(150);
+    expect(add).toHaveBeenCalledTimes(1);
   });
 });
 

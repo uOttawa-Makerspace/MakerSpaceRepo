@@ -3,8 +3,14 @@
 class Repository < ApplicationRecord
   include BCrypt
   include Categorizable
+  include Reputable
   include Hideable
+  include Makeable
   require 'bcrypt'
+
+  # The words search matches (a column PostgreSQL computes from title and description), read in SQL only by
+  # Repository::Search: records do not load it.
+  self.ignored_columns += ["search_vector"]
 
   # There's two ways to reach a user, one is the user that created the repo
   # NOTE: I have a suspicion this might be unused.
@@ -24,7 +30,7 @@ class Repository < ApplicationRecord
   accepts_nested_attributes_for :photos, allow_destroy: true
   validates_associated :photos
 
-  has_many :repo_files, dependent: :destroy
+  has_many :repo_files, dependent: :destroy, inverse_of: :repository
   accepts_nested_attributes_for :repo_files, allow_destroy: true
   validates_associated :repo_files
 
@@ -53,18 +59,9 @@ class Repository < ApplicationRecord
   # What a repository card shows: the owner's username and the first photo.
   scope :with_card_data, -> { includes(:owner, photos: { image_attachment: :blob }) }
 
-  scope :fuzzy_search,
-        ->(query) do
-          where(
-            'SIMILARITY(LOWER(UNACCENT(title)), LOWER(UNACCENT(:query))) > 0.15 OR
-          SIMILARITY(LOWER(UNACCENT(description)), LOWER(UNACCENT(:query))) > 0.15',
-            query:
-          ).order(
-            sanitize_sql_for_order(
-              [Arel.sql('similarity(title, ?) DESC'), [query]]
-            )
-          )
-        end
+  # The repositories matching a search text in English or French, most relevant first after any order already
+  # chosen (Repository::Search).
+  def self.search(text) = Search.new(text).within(all)
 
   def self.license_options
     [
@@ -102,11 +99,6 @@ class Repository < ApplicationRecord
   #           inclusion: { within: CategoryOption.show_options },
   #           presence: { message: "A category is required."},
   #           length: {maximum: 5, message:"You may only select 5 categories."}
-  scope :between_dates_picked,
-        ->(start_date, end_date) do
-          where('created_at BETWEEN ? AND ? ', start_date, end_date)
-        end
-
   before_save do
     self.youtube_link = nil if youtube_link && !YoutubeID.from(youtube_link)
   end
@@ -135,14 +127,11 @@ class Repository < ApplicationRecord
     photos.includes(image_attachment: :blob)
   end
 
+  # The first photo at the named variant size (see ImageVariants), or nil without photos.
   def thumbnail_variant(variant)
     return unless photos.any?
-    
-    if photos.first.image&.variable?
-      photos.first.image.variant(variant)
-    else
-      photos.first.image
-    end
+
+    ImageVariants.at_size(photos.first.image, variant)
   end
 
   def private?
@@ -159,6 +148,15 @@ class Repository < ApplicationRecord
   # The owner or a member of the habtm `users`.
   def editable_by?(user)
     owned_by?(user) || (user&.id.present? && users.include?(user))
+  end
+
+  # Adds the user as a member. The repository is saved first, so when it cannot be saved (errors say why) no
+  # membership is stored; answers whether the user was added.
+  def add_member(user)
+    return false unless save
+
+    users << user
+    true
   end
 
   # What deleting an account does to the repositories it owns (repositories.user_id), inside the
@@ -211,10 +209,6 @@ class Repository < ApplicationRecord
   def pword=(new_password)
     pass = BCrypt::Password.create(new_password)
     self.password = pass
-  end
-
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
   end
 
   def zip_path

@@ -32,7 +32,7 @@ RSpec.describe Question, "removing answers under concurrency", type: :model do
       Question.transaction do
         result = Question.find(question.id).remove_answer(answers[1].id)
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         result
       end
     end

@@ -14,7 +14,7 @@ module User::UottawaAffiliation
   UOTTAWA_EMAIL_DOMAIN = "uottawa.ca"
 
   included do
-    validate :internal_identity_has_proof, if: -> { identity_changed? && internal? }
+    validate :internal_identity_has_proof, if: :identity_changed?
 
     # Accounts with an internal identity and no confirmed uOttawa email, for the owner's review.
     scope :internal_without_proof, lambda {
@@ -27,6 +27,12 @@ module User::UottawaAffiliation
     uottawa_email? && (confirmed? || new_record?)
   end
 
+  # An internal identity without that proof: an account that had it before the rule keeps it and its
+  # prices, but cannot change it to another internal identity until it confirms a uOttawa email.
+  def uottawa_identity_unproven?
+    internal? && !uottawa_affiliation_proven?
+  end
+
   private
 
   def uottawa_email?
@@ -35,6 +41,6 @@ module User::UottawaAffiliation
   end
 
   def internal_identity_has_proof
-    errors.add(:identity, :needs_uottawa_proof) unless uottawa_affiliation_proven?
+    errors.add(:identity, :needs_uottawa_proof) if uottawa_identity_unproven?
   end
 end

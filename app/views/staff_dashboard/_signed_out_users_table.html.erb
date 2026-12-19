@@ -1,0 +1,17 @@
+<%# The recently signed-out table. The live updates replace it whole (table_broadcast). %>
+<div class="table-responsive" id="signed-out-users" data-controller="datatable">
+  <table class="table table-striped table-sort" data-datatable-target="table" data-order="[]">
+    <caption class="text-center fs-3" align="top"><%= t('staff_dashboard.recently_signed_out', space: space.name) %></caption>
+    <thead class="table-primary">
+      <tr>
+        <th class="name-header"><%= t('staff_dashboard.columns.name') %></th>
+        <th class="email-header"><%= t('staff_dashboard.columns.email') %></th>
+        <th class="last-seen-header"><%= t('staff_dashboard.columns.last_seen') %></th>
+        <th class="action-header disable-sort"><i class="fa-solid fa-check"></i>&nbsp; <%= t('staff_dashboard.columns.to_sign_in') %> <br> <i class="fa-solid fa-xmark"></i>&nbsp; <%= t('staff_dashboard.columns.to_sign_out') %></th>
+      </tr>
+    </thead>
+    <tbody id="staffDashboardSignedOutTable">
+        <%= render partial: 'staff_dashboard/space_activity_row', collection: signed_out_users, locals: {space: space, signed_out: true} %>
+    </tbody>
+  </table>
+</div>

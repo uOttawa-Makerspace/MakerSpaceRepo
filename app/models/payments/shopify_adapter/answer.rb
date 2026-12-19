@@ -20,6 +20,13 @@ module Payments
       # The GraphQL errors as a list (a single error object is a list of one).
       def error_list = body.is_a?(Hash) ? Array.wrap(body["errors"]) : []
 
+      # The GraphQL error codes (extensions.code), without the messages: a message can quote the query or a customer's
+      # data. "no code" when none carries one.
+      def error_codes
+        codes = error_list.filter_map { |e| e.is_a?(Hash) ? e.dig("extensions", "code").presence : nil }.uniq
+        codes.join(", ").presence || "no code"
+      end
+
       # The value at `path` under "data" (all of "data" without a path).
       def data(*path) = body.is_a?(Hash) ? body.dig("data", *path) : nil
 

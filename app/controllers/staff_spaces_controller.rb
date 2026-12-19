@@ -1,30 +1,19 @@
 class StaffSpacesController < StaffAreaController
+  include AdminOnly
+
+  before_action :ensure_admin, only: :bulk_add_users
+
   def bulk_add_users
-    unless current_user.admin?
-      flash[:alert] = "Only admins can add staff to spaces."
-      redirect_back(fallback_location: root_path) and return
-    end
-
-    if params[:space_ids].present? && params[:user_ids].present?
-      space_list = params[:space_ids]
-      user_list = params[:user_ids]
-
-      user_list.each do |user_name|
-        user = User.find_by(username: user_name)
-        next unless user
-        # Make staff if not
-        User.promote_to_staff!([user.id], actor: current_user)
-        # Add spaces
-        space_list.each do |space|
-          StaffSpace.find_or_create_by(space_id: space, user_id: user.id)
-        end
-      end
-
-      flash[:notice] = "Successfully added users to spaces."
-      redirect_back(fallback_location: root_path)
-    else
+    unless params[:space_ids].present? && params[:user_ids].present?
       flash[:alert] = "Make sure you selected spaces and users."
-      redirect_back(fallback_location: root_path)
+      return redirect_back(fallback_location: root_path)
     end
+
+    User.promote_and_add_spaces!(params[:user_ids], params[:space_ids], actor: current_user)
+    flash[:notice] = "Successfully added users to spaces."
+    redirect_back(fallback_location: root_path)
+  rescue User::SpacesNotAssignedError => e
+    flash[:alert] = t("admin_area.users.flash.spaces_not_changed", name: e.user.name)
+    redirect_back(fallback_location: root_path)
   end
 end

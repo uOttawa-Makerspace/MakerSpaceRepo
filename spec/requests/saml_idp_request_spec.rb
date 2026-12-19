@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# Chunk 18: SamlIdpController (the SAML identity provider used by the wiki,
-# Wiki.js, rooms and print). Config shape (service providers, name ids,
+# Chunk 18: SamlIdpController (the SAML identity provider used by the wikis
+# and Wiki.js). Config shape (service providers, name ids,
 # attributes) is pinned in spec/config/saml_config_spec.rb; this spec pins the
 # HTTP behavior: metadata, the login page (GET), the auth POST (sign in with
 # credentials / use the current session / log out) and the signed response.
@@ -15,11 +15,11 @@ require "rails_helper"
 #    for a missing/garbage request, 403 for an unknown issuer / foreign ACS.
 #  * `protect_from_forgery with: :exception` is re-declared here, so CSRF is
 #    enforced for POST /saml/auth without the app-wide legacy JSON exemption.
-RSpec.describe "SAML IdP", type: :request do
+RSpec.describe "SAML IdP", type: :request, mutant_expression: "SamlIdpController*" do
   include Chunk18Helpers
   include SamlAuthnRequestHelper
 
-  def c18_logout_request(issuer: "rooms.makerepo.com", id: "_logout1")
+  def c18_logout_request(issuer: "https://en.wiki.makerepo.com/simplesamlphp", id: "_logout1")
     xml = %(<samlp:LogoutRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ) +
           %(xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="#{id}" Version="2.0" ) +
           %(IssueInstant="2026-03-10T15:00:00Z"><saml:Issuer>#{issuer}</saml:Issuer>) +
@@ -33,7 +33,7 @@ RSpec.describe "SAML IdP", type: :request do
     original = SamlIdp.config.service_provider.finder
     SamlIdp.config.service_provider.finder = lambda do |id|
       original.call(id)&.merge(sign_authn_request: true, cert: cert_pem, fingerprint: "aa:bb",
-                               assertion_consumer_logout_service_url: "https://rooms.makerepo.com/logout")
+                               assertion_consumer_logout_service_url: "https://en.wiki.makerepo.com/logout")
     end
     yield
   ensure
@@ -60,7 +60,7 @@ RSpec.describe "SAML IdP", type: :request do
 
   let(:password) { "asa32A353#" }
 
-  describe "GET /saml/metadata" do
+  describe "GET /saml/metadata", mutant_expression: "SamlIdpController#metadata" do
     it "is public and serves the signed IdP EntityDescriptor as application/xml" do
       get "/saml/metadata"
       expect(response).to have_http_status(:ok)
@@ -140,49 +140,7 @@ RSpec.describe "SAML IdP", type: :request do
     end
   end
 
-  describe "GET /saml/wiki_metadata" do
-    let(:tracked) { Rails.root.join("config/saml/wiki_metadata.xml") }
-    let(:legacy) { Rails.root.join("public/assets/metadata.xml") }
-
-    def with_files(tracked_content: nil, legacy_content: nil)
-      paths = { tracked => tracked_content, legacy => legacy_content }
-      backups = paths.keys.to_h { |f| [f, f.exist? ? f.read : nil] }
-      paths.each do |f, content|
-        FileUtils.mkdir_p(f.dirname) if content
-        content ? f.write(content) : FileUtils.rm_f(f)
-      end
-      yield
-    ensure
-      backups.each { |f, old| old ? f.write(old) : FileUtils.rm_f(f) }
-    end
-
-    it "serves the tracked config/saml/wiki_metadata.xml as application/xml" do
-      with_files(tracked_content: "<EntityDescriptor entityID=\"tracked\"/>", legacy_content: "<legacy/>") do
-        get "/saml/wiki_metadata"
-        expect(response).to have_http_status(:ok)
-        expect(response.media_type).to eq("application/xml")
-        expect(response.body).to eq("<EntityDescriptor entityID=\"tracked\"/>")
-      end
-    end
-
-    it "falls back to the hand-placed public/assets/metadata.xml" do
-      with_files(legacy_content: "<EntityDescriptor entityID=\"wiki-server\"/>") do
-        get "/saml/wiki_metadata"
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to eq("<EntityDescriptor entityID=\"wiki-server\"/>")
-      end
-    end
-
-    it "is a 404 (logged), not a 500, when no metadata file exists" do
-      with_files do
-        expect(Rails.logger).to receive(:error).with(/SAML wiki metadata not found/)
-        get "/saml/wiki_metadata"
-        expect(response).to have_http_status(:not_found)
-      end
-    end
-  end
-
-  describe "GET /saml/auth (login page)" do
+  describe "GET /saml/auth (login page)", mutant_expression: "SamlIdpController#login" do
     it "shows the sign-in form to a guest and keeps the SAMLRequest in the form action" do
       request_param = authn_request
       get "/saml/auth", params: { SAMLRequest: request_param, RelayState: "rs1" }
@@ -279,12 +237,29 @@ RSpec.describe "SAML IdP", type: :request do
     it "answers 403 for an unknown issuer and for an ACS host the SP is not registered for" do
       get "/saml/auth", params: { SAMLRequest: authn_request(issuer: "evil.example.com", acs: "https://evil.example.com/acs") }
       expect(response).to have_http_status(:forbidden)
-      get "/saml/auth", params: { SAMLRequest: authn_request(issuer: "rooms.makerepo.com", acs: "https://evil.example.com/steal") }
+      get "/saml/auth", params: { SAMLRequest: authn_request(issuer: "https://en.wiki.makerepo.com/simplesamlphp", acs: "https://evil.example.com/steal") }
       expect(response).to have_http_status(:forbidden)
+    end
+
+    # The rooms, print and wiki-server sites are retired: their requests are refused
+    # like those of any unknown service provider.
+    {
+      "rooms.makerepo.com" => "https://rooms.makerepo.com/users/auth/saml/callback",
+      "print.makerepo.com" => "https://print.makerepo.com/saml/acs",
+      "wiki-server.makerepo.com" => "https://wiki-server.makerepo.com/saml/acs"
+    }.each do |issuer, acs|
+      it "refuses #{issuer} like an unknown service provider" do
+        get "/saml/auth", params: { SAMLRequest: authn_request(issuer: issuer, acs: acs) }
+        expect(response).to have_http_status(:forbidden)
+        c18_sign_in(:staff)
+        post "/saml/auth", params: { SAMLRequest: authn_request(issuer: issuer, acs: acs), submit: "current_user" }
+        expect(response).to have_http_status(:forbidden)
+        expect(c18_saml_response_xml).to be_nil
+      end
     end
   end
 
-  describe "POST /saml/auth" do
+  describe "POST /saml/auth", mutant_expression: "SamlIdpController#auth" do
     let!(:user) { create(:user, :regular_user, password: BCrypt::Password.create(password)) }
 
     def post_auth(extra = {})
@@ -442,76 +417,22 @@ RSpec.describe "SAML IdP", type: :request do
       end
     end
 
-    context "a service provider marked staff_only (the wiki server)" do
-      let(:wiki_server_acs) { "https://wiki-server.makerepo.com/saml/acs" }
-
-      def post_wiki_server(user_record)
-        post "/saml/auth", params: { SAMLRequest: authn_request(issuer: "wiki-server.makerepo.com", acs: wiki_server_acs),
-                                     RelayState: "rs1", submit: "sign_in", username: user_record.username, password: password }
-      end
-
-      it "is the only staff_only entry in the registry" do
-        issuers = ["wiki.makerepo.com", "https://en.wiki.makerepo.com/simplesamlphp", "https://fr.wiki.makerepo.com/simplesamlphp",
-                   "rooms.makerepo.com", "print.makerepo.com", "wiki-server.makerepo.com", "wikijs.makerepo.com",
-                   "sedt-wikijs.makerepo.com", "staff-wikijs.makerepo.com"]
-        staff_only = issuers.select { |issuer| SamlIdp.config.service_provider.finder.call(issuer)[:staff_only] }
-        expect(staff_only).to eq(["wiki-server.makerepo.com"])
-      end
-
-      it "refuses a non-staff user with the notice page, building no assertion and embedding no SAMLResponse" do
-        expect_any_instance_of(SamlIdpController).not_to receive(:encode_response)
-        post_wiki_server(user)
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to include("you are not habilitated to login to the wiki",
-                                         "Please note that you can still use the wiki without logging in.")
-        expect(response.body).not_to include("SAMLResponse")
-        expect(c18_form_action).to be_nil
-      end
-
-      it "refuses a volunteer the same way" do
-        volunteer = create(:user, :volunteer, password: BCrypt::Password.create(password))
-        post_wiki_server(volunteer)
-        expect(response.body).to include("you are not habilitated to login to the wiki")
-        expect(response.body).not_to include("SAMLResponse")
-      end
-
-      it "still signs a staff user in with a signed assertion for the wiki server" do
-        staff = create(:user, :staff, password: BCrypt::Password.create(password))
-        post_wiki_server(staff)
-        expect(c18_form_action).to eq(wiki_server_acs)
-        doc = Nokogiri::XML(c18_saml_response_xml)
-        doc.remove_namespaces!
-        expect(doc.at_xpath("//Assertion/Signature")).to be_present
-        expect(doc.at_xpath("//Assertion/Conditions/AudienceRestriction/Audience").text).to eq("wiki-server.makerepo.com")
-        expect(doc.at_xpath("//Assertion/Subject/NameID").text).to eq(staff.id.to_s)
-        expect(response.body).not_to include("habilitated")
-      end
-
-      it "still signs an admin in" do
-        admin = create(:user, :admin, password: BCrypt::Password.create(password))
-        post_wiki_server(admin)
-        expect(c18_saml_response_xml).to be_present
-        expect(response.body).not_to include("habilitated")
-      end
-
+    context "every registered service provider" do
       {
         "wiki.makerepo.com" => "https://en.wiki.makerepo.com/saml/acs",
         "https://en.wiki.makerepo.com/simplesamlphp" => "https://en.wiki.makerepo.com/saml/acs",
         "https://fr.wiki.makerepo.com/simplesamlphp" => "https://fr.wiki.makerepo.com/saml/acs",
-        "rooms.makerepo.com" => "https://rooms.makerepo.com/users/auth/saml/callback",
-        "print.makerepo.com" => "https://print.makerepo.com/saml/acs",
         "wikijs.makerepo.com" => "https://wikijs.makerepo.com/login/258365f7-0b23-403c-817a-5d1ca2be771f/callback",
         "sedt-wikijs.makerepo.com" => "https://sedt-wikijs.makerepo.com/login/f0ee7ebd-2077-4a5d-aff0-553705102005/callback",
         "staff-wikijs.makerepo.com" => "https://staff-wikijs.makerepo.com/login/c62ffc7e-7a59-4e3a-8f78-9d07bedafa30/callback"
       }.each do |issuer, acs|
-        it "still gives a non-staff user an assertion for #{issuer}" do
+        it "gives a regular user an assertion for #{issuer}" do
           post "/saml/auth", params: { SAMLRequest: authn_request(issuer: issuer, acs: acs), RelayState: "rs1",
                                        submit: "sign_in", username: user.username, password: password }
           expect(c18_form_action).to eq(acs)
           doc = Nokogiri::XML(c18_saml_response_xml)
           doc.remove_namespaces!
           expect(doc.at_xpath("//Assertion/Conditions/AudienceRestriction/Audience").text).to eq(issuer)
-          expect(response.body).not_to include("habilitated")
         end
       end
     end
@@ -578,6 +499,14 @@ RSpec.describe "SAML IdP", type: :request do
       expect(response).to have_http_status(:bad_request)
     end
 
+    it "answers 400 for a Signature or SigAlg sent as a list or a hash" do
+      c18_sign_in(:regular)
+      [{ Signature: ["c2ln"], SigAlg: "alg" }, { Signature: "c2ln", SigAlg: ["alg"] }, { Signature: { a: "b" }, SigAlg: "alg" }].each do |binding_params|
+        post "/saml/auth", params: { submit: "current_user", SAMLRequest: authn_request }.merge(binding_params)
+        expect(response).to have_http_status(:bad_request)
+      end
+    end
+
     it "does not swallow a server failure as a 400" do
       c18_sign_in(:regular)
       allow_any_instance_of(SamlIdp::Request).to receive(:valid?).and_raise(ActiveRecord::ConnectionNotEstablished)
@@ -604,7 +533,7 @@ RSpec.describe "SAML IdP", type: :request do
 
     it "answers 400 when the payload is malformed in a way the gem raises (bad ACS URL)" do
       c18_sign_in(:regular)
-      bad = authn_request(issuer: "rooms.makerepo.com", acs: "https://rooms.makerepo.com/a b")
+      bad = authn_request(issuer: "https://en.wiki.makerepo.com/simplesamlphp", acs: "https://en.wiki.makerepo.com/a b")
       post "/saml/auth", params: { submit: "current_user", SAMLRequest: bad }
       expect(response).to have_http_status(:bad_request)
     end
@@ -615,7 +544,7 @@ RSpec.describe "SAML IdP", type: :request do
       def signed_logout(signature_xml, extra: "", id: "_lo1")
         saml_deflate(%(<samlp:LogoutRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" ) +
                     %(xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="#{id}" Version="2.0" ) +
-                    %(IssueInstant="2026-03-10T15:00:00Z"><saml:Issuer>rooms.makerepo.com</saml:Issuer>) +
+                    %(IssueInstant="2026-03-10T15:00:00Z"><saml:Issuer>https://en.wiki.makerepo.com/simplesamlphp</saml:Issuer>) +
                     %(<saml:NameID>x</saml:NameID>#{extra}#{signature_xml}</samlp:LogoutRequest>))
       end
 
@@ -665,7 +594,7 @@ RSpec.describe "SAML IdP", type: :request do
       it "a signed root whose canonicalization fails (relative namespace URI) is a 403, not a 500" do
         c18_with_signing_sps do
           xml = %(<samlp:LogoutRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ) +
-                %(xmlns:rel="relative" ID="_lo1" Version="2.0" IssueInstant="2026-03-10T15:00:00Z"><saml:Issuer>rooms.makerepo.com</saml:Issuer>) +
+                %(xmlns:rel="relative" ID="_lo1" Version="2.0" IssueInstant="2026-03-10T15:00:00Z"><saml:Issuer>https://en.wiki.makerepo.com/simplesamlphp</saml:Issuer>) +
                 %(<saml:NameID>x</saml:NameID>#{full_signature}</samlp:LogoutRequest>)
           post_logout(saml_deflate(xml))
           expect(response).to have_http_status(:forbidden)
@@ -731,37 +660,34 @@ RSpec.describe "SAML IdP", type: :request do
           %(<ds:Signature xmlns:ds="#{ds}">#{signed_info}<ds:SignatureValue>#{sig}</ds:SignatureValue></ds:Signature>)
         end
 
-        def logout_xml(inner, id: "_lo1", lead: "", issuer: "rooms.makerepo.com", name_id: "x")
+        def logout_xml(inner, id: "_lo1", lead: "", issuer: "https://en.wiki.makerepo.com/simplesamlphp", name_id: "x")
           %(<samlp:LogoutRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ) +
             %(ID="#{id}" Version="2.0" IssueInstant="2026-03-10T15:00:00Z">#{lead}<saml:Issuer>#{issuer}</saml:Issuer>) +
             %(<saml:NameID>#{name_id}</saml:NameID>#{inner}</samlp:LogoutRequest>)
         end
 
-        # A staff_only SP's LogoutRequest is answered for every signed-in user: "use this
+        # A signed LogoutRequest is answered for every signed-in user: "use this
         # account" posts the LogoutResponse and ends the session; "logout" signs them out
         # to the login page.
-        context "a signed LogoutRequest from the staff_only wiki server" do
-          def post_wiki_server_logout(role, submit: "current_user")
+        context "a signed LogoutRequest from a registered service provider" do
+          def post_sp_logout(role, submit: "current_user")
             c18_sign_in(role)
-            unsigned = logout_xml("", issuer: "wiki-server.makerepo.com")
-            request = saml_deflate(logout_xml(signature_for(unsigned, "_lo1"), issuer: "wiki-server.makerepo.com"))
+            unsigned = logout_xml("", issuer: "https://en.wiki.makerepo.com/simplesamlphp")
+            request = saml_deflate(logout_xml(signature_for(unsigned, "_lo1"), issuer: "https://en.wiki.makerepo.com/simplesamlphp"))
             original = SamlIdp.config.service_provider.finder
             SamlIdp.config.service_provider.finder = lambda do |id|
               original.call(id)&.merge(cert: cert_b64, fingerprint: "aa:bb",
-                                       assertion_consumer_logout_service_url: "https://wiki-server.makerepo.com/saml/logout")
+                                       assertion_consumer_logout_service_url: "https://en.wiki.makerepo.com/saml/logout")
             end
             post "/saml/auth", params: { SAMLRequest: request, submit: submit }
           ensure
             SamlIdp.config.service_provider.finder = original
           end
 
-          # Only sign-in requests are refused for a non-staff user; a logout request is
-          # answered and ends the MakerRepo session, as for staff.
           it "answers a non-staff user's 'use this account' with a LogoutResponse and signs them out" do
-            post_wiki_server_logout(:regular)
+            post_sp_logout(:regular)
             expect(response).to have_http_status(:ok)
-            expect(response.body).not_to include("habilitated")
-            expect(c18_form_action).to eq("https://wiki-server.makerepo.com/saml/logout")
+            expect(c18_form_action).to eq("https://en.wiki.makerepo.com/saml/logout")
             logout_response = Nokogiri::XML(c18_saml_response_xml).remove_namespaces!.root
             expect(logout_response.name).to eq("LogoutResponse")
             expect(logout_response["InResponseTo"]).to eq("_lo1")
@@ -769,26 +695,26 @@ RSpec.describe "SAML IdP", type: :request do
           end
 
           it "signs a non-staff user out to the login page on submit=logout" do
-            post_wiki_server_logout(:regular, submit: "logout")
+            post_sp_logout(:regular, submit: "logout")
             expect(response).to have_http_status(:ok)
             expect(session[:user_id]).to be_nil
             expect(response.body).to include('value="sign_in"')
-            expect(response.body).not_to include("habilitated", "SAMLResponse")
+            expect(response.body).not_to include("SAMLResponse")
           end
 
           it "answers a staff user's 'use this account' with a LogoutResponse posted to the SP's logout URL" do
-            post_wiki_server_logout(:staff)
+            post_sp_logout(:staff)
             expect(response).to have_http_status(:ok)
-            expect(c18_form_action).to eq("https://wiki-server.makerepo.com/saml/logout")
+            expect(c18_form_action).to eq("https://en.wiki.makerepo.com/saml/logout")
             logout_response = Nokogiri::XML(c18_saml_response_xml).remove_namespaces!.root
             expect(logout_response.name).to eq("LogoutResponse")
             expect(logout_response["InResponseTo"]).to eq("_lo1")
-            expect(logout_response["Destination"]).to eq("https://wiki-server.makerepo.com/saml/logout")
+            expect(logout_response["Destination"]).to eq("https://en.wiki.makerepo.com/saml/logout")
             expect(logout_response.at_xpath("Status/StatusCode")["Value"]).to eq("urn:oasis:names:tc:SAML:2.0:status:Success")
           end
 
           it "signs the user out of MakerRepo once the LogoutResponse is built" do
-            post_wiki_server_logout(:staff)
+            post_sp_logout(:staff)
             expect(c18_saml_response_xml).to include("LogoutResponse")
             expect(session[:user_id]).to be_nil
             get "/saml/auth", params: { SAMLRequest: authn_request }
@@ -851,10 +777,10 @@ RSpec.describe "SAML IdP", type: :request do
         it "refuses an Issuer smuggled into ds:Object ahead of the real one (403)" do
           c18_with_signing_sps(cert_pem: cert_b64) do
             sig = signature_for(logout_xml("", issuer: "wikijs.makerepo.com"), "_lo1")
-            evil = sig.sub("</ds:Signature>", %(<ds:Object><saml:Issuer>rooms.makerepo.com</saml:Issuer></ds:Object></ds:Signature>))
+            evil = sig.sub("</ds:Signature>", %(<ds:Object><saml:Issuer>https://en.wiki.makerepo.com/simplesamlphp</saml:Issuer></ds:Object></ds:Signature>))
             wrapped = logout_xml("", lead: evil, issuer: "wikijs.makerepo.com")
             expect(Saml::XML::Document.parse(wrapped).valid_signature?(cert_b64, "")).to be(true)
-            expect(Saml::XML::Document.parse(wrapped).at_xpath("//saml:Issuer", saml: "urn:oasis:names:tc:SAML:2.0:assertion").text).to eq("rooms.makerepo.com")
+            expect(Saml::XML::Document.parse(wrapped).at_xpath("//saml:Issuer", saml: "urn:oasis:names:tc:SAML:2.0:assertion").text).to eq("https://en.wiki.makerepo.com/simplesamlphp")
             post_logout(saml_deflate(wrapped))
             expect(response).to have_http_status(:forbidden)
           end
@@ -933,7 +859,7 @@ RSpec.describe "SAML IdP", type: :request do
 
       it "reports a broken SP certificate once across replayed signed LogoutRequests (embedded path)" do
         c18_with_signing_sps(cert_pem: "not a certificate") do
-          expect(Rails.error).to receive(:report).once.with(anything, hash_including(context: hash_including(saml_service_provider: "rooms.makerepo.com")))
+          expect(Rails.error).to receive(:report).once.with(anything, hash_including(context: hash_including(saml_service_provider: "https://en.wiki.makerepo.com/simplesamlphp")))
           3.times do
             post_logout(signed_logout(full_signature))
             expect(response).to have_http_status(:forbidden)
@@ -1002,9 +928,9 @@ RSpec.describe "SAML IdP", type: :request do
         expect(response.body).not_to include("evil.example.com")
       end
 
-      it "refuses a registered SP (rooms) paired with a foreign ACS host" do
+      it "refuses a registered SP (the English wiki) paired with a foreign ACS host" do
         c18_sign_in(:regular)
-        spoofed = authn_request(issuer: "rooms.makerepo.com", acs: "https://evil.example.com/steal")
+        spoofed = authn_request(issuer: "https://en.wiki.makerepo.com/simplesamlphp", acs: "https://evil.example.com/steal")
         post "/saml/auth", params: { SAMLRequest: spoofed, submit: "current_user" }
         expect(response).to have_http_status(:forbidden)
         expect(c18_saml_response_xml).to be_nil
@@ -1012,13 +938,13 @@ RSpec.describe "SAML IdP", type: :request do
 
       it "still issues to a registered SP whose ACS host is allowed" do
         c18_sign_in(:regular)
-        ok = authn_request(issuer: "rooms.makerepo.com", acs: "https://rooms.makerepo.com/users/auth/saml/callback")
+        ok = authn_request(issuer: "https://en.wiki.makerepo.com/simplesamlphp", acs: "https://en.wiki.makerepo.com/users/auth/saml/callback")
         post "/saml/auth", params: { SAMLRequest: ok, submit: "current_user" }
         expect(response).to have_http_status(:ok)
-        expect(c18_form_action).to eq("https://rooms.makerepo.com/users/auth/saml/callback")
+        expect(c18_form_action).to eq("https://en.wiki.makerepo.com/users/auth/saml/callback")
         doc = Nokogiri::XML(c18_saml_response_xml)
         doc.remove_namespaces!
-        expect(doc.at_xpath("//Assertion/Conditions/AudienceRestriction/Audience").text).to eq("rooms.makerepo.com")
+        expect(doc.at_xpath("//Assertion/Conditions/AudienceRestriction/Audience").text).to eq("https://en.wiki.makerepo.com/simplesamlphp")
       end
 
       it "a registered SP WITH a pinned acs_url (wikijs) always gets its configured ACS, whatever the request says" do
@@ -1059,24 +985,6 @@ RSpec.describe "SAML IdP", type: :request do
       it "a guest cannot obtain an assertion without credentials" do
         post "/saml/auth", params: { SAMLRequest: authn_request, submit: "current_user" }
         expect(c18_saml_response_xml).to be_nil
-      end
-    end
-
-    context "wiki-server staff gate (view only)" do
-      let(:wiki_request) { authn_request(issuer: "wiki-server.makerepo.com", acs: "https://wiki-server.makerepo.com/acs") }
-
-      it "tells a non-staff user they cannot log in to the wiki and renders no SAMLResponse form" do
-        c18_sign_in(:regular)
-        post "/saml/auth", params: { SAMLRequest: wiki_request, submit: "current_user" }
-        expect(response.body).to include("not habilitated to login to the wiki")
-        expect(c18_saml_response_xml).to be_nil
-      end
-
-      it "lets staff through to the ACS" do
-        c18_sign_in(:staff)
-        post "/saml/auth", params: { SAMLRequest: wiki_request, submit: "current_user" }
-        expect(c18_form_action).to eq("https://wiki-server.makerepo.com/acs")
-        expect(c18_saml_response_xml).to be_present
       end
     end
 

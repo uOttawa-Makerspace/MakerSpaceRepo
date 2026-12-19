@@ -297,8 +297,24 @@ RSpec.describe LockerRental, type: :model do
       expect(reports.size).to eq(1)
       error, opts = reports.first
       expect(error).to be_a(LockerRental::DraftOrderNotDeleted)
-      expect(error.message).to eq("Shopify did not delete the open draft order #{gid}: locked, busy")
+      expect(error.message).to eq("Shopify did not delete the open draft order #{gid}: 2 user error(s) on id")
       expect(opts).to eq(handled: true, severity: :error, context: { locker_rental_id: rental.id, step: "delete_shopify_draft_order" })
+    end
+
+    it "answers whether last term's draft is still queued for this sync only, never an earlier one's" do
+      rental = with_draft(create(:locker_rental, :active))
+      PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :open, term: rental.owned_until.to_date)
+      fake.delete_user_errors = [{ "field" => "id", "message" => "locked" }]
+      fake.draft_pages = [[{ "id" => gid, "status" => "OPEN", "tags" => [described_class.draft_order_operating_tag] }]]
+      rental.update!(state: :await_payment)
+      rental.void_unpayable_checkouts
+
+      expect(rental.sync_shopify_draft_order_after_commit).to be(true)
+      expect(rental.old_draft_queued?).to be(true)
+
+      rental.update!(state: :cancelled)
+      rental.sync_shopify_draft_order_after_commit
+      expect(rental.old_draft_queued?).to be(false)
     end
 
     it "forgets the id of a gone draft on a new term" do

@@ -4,7 +4,9 @@ require "rails_helper"
 # (guests -> login, non-staff -> root "You cannot access this area.") and adds
 # its own `signed_in` + staff-only grant_access. TapBoxConsoleChannel rejects
 # non-staff subscriptions.
-RSpec.describe "Tap box console", type: :request do
+RSpec.describe "Tap box console",
+  type: :request,
+  mutant_expression: ["Staff::TapBoxConsoleController*", "Staff::TapBoxConsoleController#show"] do
   it "sends a guest to the login page" do
     get staff_tap_box_console_path
     expect(response).to redirect_to(login_path(back_to: staff_tap_box_console_path))
@@ -15,7 +17,7 @@ RSpec.describe "Tap box console", type: :request do
       sign_in_as(role)
       get staff_tap_box_console_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
   end
 

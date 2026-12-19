@@ -8,7 +8,13 @@ require "rails_helper"
 # BadgesController < DevelopmentProgramsController: sign-in required (any role,
 # no dev-program membership needed) except #show, which is public.
 
-RSpec.describe "Badges, licenses and the development-program pages", type: :request do
+RSpec.describe "Badges, licenses and the development-program pages",
+  type: :request,
+  mutant_expression: [
+    "BadgesController*",
+    "DevelopmentProgramsController*",
+    "LicensesController*",
+  ] do
   let(:skill) { create(:skill) }
   let(:training) { create(:training, name_en: "Laser EN", name_fr: "Laser FR", skill: skill, has_badge: true) }
   let(:session_record) { create(:training_session, training: training, level: "Intermediate") }
@@ -19,7 +25,11 @@ RSpec.describe "Badges, licenses and the development-program pages", type: :requ
     OrderStatus.find_by!(name: "In progress")
   end
 
-  describe "GET /badges (index) and /badges/search" do
+  describe "GET /badges (index) and /badges/search",
+    mutant_expression: [
+      "BadgesController#index",
+      "BadgesController#search",
+    ] do
     it "redirects a guest to login" do
       get badges_path
       expect(response).to redirect_to(login_path(back_to: "/badges"))
@@ -107,6 +117,30 @@ RSpec.describe "Badges, licenses and the development-program pages", type: :requ
       expect(response.body).not_to include("<html")
     end
 
+    it "search matches the username and the French training name regardless of case, listing badges by user id" do
+      later = create(:user, :regular_user, name: "Quinn Second", username: "quinnsecond")
+      create(:certification, user: later, training_session: session_record, training: training, level: "Intermediate")
+      sign_in_as(:staff)
+      get search_badges_path(search: "QUINNSECOND")
+      expect(response.body).to include("Quinn Second")
+      expect(response.body).not_to include("Ada Earner")
+      get search_badges_path(search: "laser fr")
+      expect(response.body.index("Ada Earner")).to be < response.body.index("Quinn Second")
+    end
+
+    it "search ignores accents and matches wildcard characters literally" do
+      accented = create(:user, :regular_user, name: "Zoé 100% Sure", username: "zoesure")
+      create(:certification, user: accented, training_session: session_record, training: training,
+                             level: "Intermediate")
+      sign_in_as(:staff)
+      get search_badges_path(search: "zoe 100")
+      expect(response.body).to include("Zoé 100% Sure")
+      expect(response.body).not_to include("Ada Earner")
+      get search_badges_path(search: "%")
+      expect(response.body).to include("Zoé 100% Sure")
+      expect(response.body).not_to include("Ada Earner")
+    end
+
     it "answers js for format js" do
       log_in!(earner)
       get badges_path(format: :js), xhr: true
@@ -114,7 +148,7 @@ RSpec.describe "Badges, licenses and the development-program pages", type: :requ
     end
   end
 
-  describe "GET /badges/:id (show)" do
+  describe "GET /badges/:id (show)", mutant_expression: "BadgesController#show" do
     # the badge page is public and keyed by the sequential certification id
     it "renders for a guest with the earner's name and the training" do
       get badge_path(cert)
@@ -299,7 +333,11 @@ RSpec.describe "Badges, licenses and the development-program pages", type: :requ
     end
   end
 
-  describe "GET /development_programs/skills and /all_badges" do
+  describe "GET /development_programs/skills and /all_badges",
+    mutant_expression: [
+      "DevelopmentProgramsController#skills",
+      "DevelopmentProgramsController#all_badges",
+    ] do
     it "redirects a guest to login" do
       get skills_development_programs_path
       expect(response.location).to start_with("http://www.example.com/login")
@@ -329,7 +367,8 @@ RSpec.describe "Badges, licenses and the development-program pages", type: :requ
     end
   end
 
-  describe "POST /development_programs/join_development_program" do
+  describe "POST /development_programs/join_development_program",
+    mutant_expression: "DevelopmentProgramsController#join_development_program" do
     it "a GET (e.g. a cross-site link) does not join: there is no GET route" do
       user = log_in!(create(:user, :regular_user))
       get "/development_programs/join_development_program"

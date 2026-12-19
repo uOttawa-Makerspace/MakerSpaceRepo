@@ -3,7 +3,6 @@
 require 'rails_helper'
 
 RSpec.describe LockerRentalsController, type: :controller do
-  include ApplicationHelper # end_of_this_semester; scoped here so it does not leak into Object
 
   before(:each) do
     LockerOption.lockers_enabled = true
@@ -120,7 +119,7 @@ RSpec.describe LockerRentalsController, type: :controller do
                        locker_id: @locker.id,
                        locker_specifier: '1',
                        state: :active,
-                       owned_until: end_of_this_semester
+                       owned_until: Semester.current.end_of_term
                      ).except(:rented_by_id).merge(who)
                  }
           end.not_to change(LockerRental, :count)
@@ -139,7 +138,7 @@ RSpec.describe LockerRentalsController, type: :controller do
                      locker_id: @locker.id,
                      locker_specifier: '1',
                      state: :active,
-                     owned_until: end_of_this_semester
+                     owned_until: Semester.current.end_of_term
                    ).except(:rented_by_id).merge(rented_by_username: 'nobody-here')
                }
         end.not_to change(LockerRental, :count)
@@ -159,7 +158,7 @@ RSpec.describe LockerRentalsController, type: :controller do
                      rented_by_id: target_user.id,
                      locker_specifier: '1',
                      state: :active,
-                     owned_until: end_of_this_semester
+                     owned_until: Semester.current.end_of_term
                    )
                }
         end.to change(LockerRental, :count).by(1).and(
@@ -195,7 +194,7 @@ RSpec.describe LockerRentalsController, type: :controller do
               rented_by_id: target_user.id,
               locker_specifier: '1',
               state: :active,
-              owned_until: end_of_this_semester
+              owned_until: Semester.current.end_of_term
             )
         }
         expect { post :create, params: post_body }.to change(
@@ -352,7 +351,7 @@ RSpec.describe LockerRentalsController, type: :controller do
           patch :renew, params: { id: rental.id }
         end.to change { rental.reload.state }.from('active').to('await_payment')
 
-        expect(rental.owned_until.to_date).to eq end_of_this_semester.to_date
+        expect(rental.owned_until.to_date).to eq Semester.current.end_of_term.to_date
         expect(response).to redirect_to(rental)
       end
 

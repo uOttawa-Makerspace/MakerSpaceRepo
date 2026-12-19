@@ -31,7 +31,7 @@ RSpec.describe VolunteerHour, "#save_hand_logged under concurrency", type: :mode
       if Thread.current == leader
         leader = nil
         parked << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       outcome
     end
@@ -39,10 +39,10 @@ RSpec.describe VolunteerHour, "#save_hand_logged under concurrency", type: :mode
     hours = [VolunteerHour.new(user: volunteer), VolunteerHour.new(user: volunteer)]
     one = in_thread do
       leader = Thread.current
-      hours[0].save_hand_logged(attrs)
+      hours[0].save_hand_logged(attrs, by: volunteer)
     end
     ThreadPause.await(parked)
-    two = in_thread { hours[1].save_hand_logged(attrs) }
+    two = in_thread { hours[1].save_hand_logged(attrs, by: volunteer) }
     expect(two.value).to be(true)
     resume << true
 

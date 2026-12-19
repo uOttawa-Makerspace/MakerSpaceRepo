@@ -1,0 +1,286 @@
+# Allowlist for spec/config/atomic_writes_spec.rb. Every entry names a file and a method (or "task <name>" for a
+# rake task) with a one-line reason. The list only shrinks: an entry that no longer matches the code fails the spec.
+#
+# deliver_now: methods that send mail synchronously. Prefer deliver_later, called after the write commits.
+# multiple_writes: methods with two or more persisting writes on one path outside a transaction or lock, where the
+# caller supplies the atomicity or the gap is deliberate. A write inside a loop body counts as two (one per item)
+# unless the loop opens a transaction per item.
+
+deliver_now:
+  - {
+      file: app/controllers/admin/users_controller.rb,
+      method: "Admin::UsersController#change_email",
+      reason: "the confirmation link goes to the new address; nothing is written first",
+    }
+  - {
+      file: app/controllers/job_orders_controller.rb,
+      method: "JobOrdersController#deliver_after_commit",
+      reason: "sent after the change committed; a failure is reported and the staff told it was saved without the mail",
+    }
+  - {
+      file: app/controllers/job_orders_controller.rb,
+      method: "JobOrdersController#send_completion_mail",
+      reason: "sent after the order was completed and committed",
+    }
+  - {
+      file: app/controllers/job_tasks_controller.rb,
+      method: "JobTasksController#submit_for_approval",
+      reason: "sent after the submission committed",
+    }
+  - {
+      file: app/controllers/orders_controller.rb,
+      method: "OrdersController#send_kit_emails",
+      reason: "sent after the paid order committed; each failure is reported and does not stop the next kit",
+    }
+  - {
+      file: app/controllers/printers_controller.rb,
+      method: "PrintersController#send_print_failed_message_to_user",
+      reason: "staff action that only sends a mail; no write",
+    }
+  - {
+      file: app/controllers/proficient_projects_controller.rb,
+      method: "ProficientProjectsController#award",
+      reason: "sent after the award committed",
+    }
+  - {
+      file: app/controllers/proficient_projects_controller.rb,
+      method: "ProficientProjectsController#revoke",
+      reason: "sent after the revoke committed",
+    }
+  - {
+      file: app/controllers/static_pages_controller.rb,
+      method: "StaticPagesController#report_repository",
+      reason: "report mail only; no write",
+    }
+  - {
+      file: app/jobs/cdel_report_job.rb,
+      method: "CdelReportJob#deliver_or_release",
+      reason: "the monthly claim is released again when the send raises, so the job can retry",
+    }
+  - {
+      file: app/models/locker_rental.rb,
+      method: "LockerRental#send_expiry_notice!",
+      reason: "sent inside the claim transaction on purpose: a lost notice is worse than a rare duplicate",
+    }
+  - {
+      file: lib/tasks/confirmed_users.rake,
+      method: "task confirmed_users:remind",
+      reason: "bulk run recorded by BulkMailRun, resumes where it stopped",
+    }
+  - {
+      file: lib/tasks/update_profile.rake,
+      method: "task update_profile:send_emails",
+      reason: "bulk run recorded by BulkMailRun, resumes after the last group",
+    }
+
+multiple_writes:
+  - {
+      file: app/controllers/admin/events_controller.rb,
+      method: "Admin::EventsController#copy_event_as_draft",
+      reason: "only called inside the transaction of copy_published_events",
+    }
+  - {
+      file: app/controllers/job_orders_controller.rb,
+      method: "JobOrdersController#apply_option_prices!",
+      reason: "runs inside the order transition's row lock",
+    }
+  - {
+      file: app/controllers/job_orders_controller.rb,
+      method: "JobOrdersController#replace_quote_line_items!",
+      reason: "only called by apply_quote_params!, which runs under the transition's row lock",
+    }
+  - {
+      file: app/controllers/job_tasks_controller.rb,
+      method: "JobTasksController#remove_unsubmitted_options!",
+      reason: "only called inside the wizard step's transaction (apply_task_update!)",
+    }
+  - {
+      file: app/controllers/job_tasks_controller.rb,
+      method: "JobTasksController#save_task_options!",
+      reason: "runs inside the wizard step's transaction (apply_task_update!)",
+    }
+  - {
+      file: app/controllers/lockers_controller.rb,
+      method: "LockersController#bulk_delete_lockers",
+      reason: "per locker by design: refused lockers are named in the alert, the rest are done",
+    }
+  - {
+      file: app/controllers/lockers_controller.rb,
+      method: "LockersController#bulk_update_lockers",
+      reason: "per locker by design: refused lockers are named in the alert, the rest are done",
+    }
+  - {
+      file: app/controllers/proficient_projects_controller.rb,
+      method: "ProficientProjectsController#create_files",
+      reason: "per file by design: a refused file is reported and the other files are kept",
+    }
+  - {
+      file: app/controllers/proficient_projects_controller.rb,
+      method: "ProficientProjectsController#update_files",
+      reason: "per file by design: a refused file is reported and the other files are kept",
+    }
+  - {
+      file: app/controllers/repositories_controller.rb,
+      method: "RepositoriesController#replace_equipments",
+      reason: "only called inside the transaction of save_with_categories_and_equipments",
+    }
+  - {
+      file: app/jobs/google_calendar_sync_job.rb,
+      method: "GoogleCalendarSyncJob#perform",
+      reason: "each Google event is its own transaction; the sync token advances last, so a failed run repeats events (idempotent upsert)",
+    }
+  - {
+      file: app/models/cc_money.rb,
+      method: "CcMoney.debit_all!",
+      reason: "refuses to run outside a caller's transaction (require_caller_transaction!)",
+    }
+  - {
+      file: app/models/comment.rb,
+      method: "Comment#count_vote",
+      reason: "counter and author reputation; only called inside the transactions of Upvote.cast, switch and retract",
+    }
+  - {
+      file: app/models/concerns/categorizable.rb,
+      method: "Categorizable#replace_categories",
+      reason: "only called inside the transaction of update_with_categories",
+    }
+  - {
+      file: app/models/concerns/prefixed_file_names.rb,
+      method: "PrefixedFileNames#prefix_blob_names",
+      reason: "known gap (low, rerun safe): blob renames after the order commit, a failure midway leaves part unprefixed",
+    }
+  - {
+      file: app/models/concerns/removable_attachments.rb,
+      method: "RemovableAttachments#remove_ticked",
+      reason: "callers (volunteer task, proficient project, proposal) run it inside their save transaction",
+    }
+  - {
+      file: app/models/equipment_option.rb,
+      method: "EquipmentOption.add_missing",
+      reason: "only called inside the repository save transaction (replace_equipments)",
+    }
+  - {
+      file: app/models/event.rb,
+      method: "Event#assign_staff!",
+      reason: "only called inside the transactions of create_with_staff! and update_with_staff!",
+    }
+  - {
+      file: app/models/exam_question.rb,
+      method: "ExamQuestion.create_exam_questions",
+      reason: "called from Exam.issue!, which the exams controller runs inside a transaction",
+    }
+  - {
+      file: app/models/job_order.rb,
+      method: "JobOrder#delete_draft_unless_paid",
+      reason: "only called inside the order's locked_operation (the Shopify delete is fail-closed there)",
+    }
+  - {
+      file: app/models/key_certification.rb,
+      method: "KeyCertification#replace_pdf_files",
+      reason: "only called inside the transaction(requires_new) of attach_pdf_uploads",
+    }
+  - {
+      file: app/models/locker_option.rb,
+      method: "LockerOption.locker_product_link=",
+      reason: "setting row created then valued; idempotent, rerun safe",
+    }
+  - {
+      file: app/models/locker_option.rb,
+      method: "LockerOption.lockers_enabled=",
+      reason: "setting row created then valued; idempotent, rerun safe",
+    }
+  - {
+      file: app/models/order.rb,
+      method: "Order#refund_debits!",
+      reason: "only called inside the cancel transaction under the wallet lock",
+    }
+  - {
+      file: app/models/order.rb,
+      method: "Order.create_project_kits!",
+      reason: "only called inside the checkout transaction",
+    }
+  - {
+      file: app/models/order_item.rb,
+      method: "OrderItem#deactivate_badge",
+      reason: "only called inside the revoke transaction",
+    }
+  - {
+      file: app/models/processed_order.rb,
+      method: "ProcessedOrder.dispatch_due",
+      reason: "per order by design: the lease is claimed by one statement, a failed enqueue gives it back",
+    }
+  - {
+      file: app/models/processed_order.rb,
+      method: "ProcessedOrder.purge_payloads!",
+      reason: "batches of one UPDATE each by design; a rerun continues",
+    }
+  - {
+      file: app/models/rate_limit_counter.rb,
+      method: "RateLimitCounter.prune!",
+      reason: "batches of one DELETE each by design; a rerun continues",
+    }
+  - {
+      file: app/models/repository.rb,
+      method: "Repository.release_owned_by!",
+      reason: "only called inside the transaction of User.delete_account!",
+    }
+  - {
+      file: app/models/repository.rb,
+      method: "Repository.restore_hidden_for!",
+      reason: "only called inside the transaction of User.restore_account!",
+    }
+  - {
+      file: app/models/repository/reputable.rb,
+      method: "Repository::Reputable#move_members_reputation",
+      reason: "atomic increments; every caller (repository create, likes, makes, hide and restore) runs it inside its own transaction",
+    }
+  - {
+      file: app/models/repository/makeable.rb,
+      method: "Repository::Makeable#copy_categories_and_equipment_from!",
+      reason: "only called inside the transaction of save_as_make_of!",
+    }
+  - {
+      file: app/models/shop_order_applier/cc_money_handler.rb,
+      method: "ShopOrderApplier::CcMoneyHandler#call",
+      reason: "runs inside the shop order applier's transaction",
+    }
+  - {
+      file: app/models/sub_space_booking/status_check.rb,
+      method: "SubSpaceBooking::StatusCheck.settle_one",
+      reason: "only called inside the transaction of settle!",
+    }
+  - {
+      file: app/models/uni_program/import.rb,
+      method: "UniProgram::Import#retire",
+      reason: "only called inside the transaction of Import#run",
+    }
+  - {
+      file: app/models/user.rb,
+      method: "User#add_missing_staff_spaces",
+      reason: "only called inside the transaction of add_spaces!",
+    }
+  - {
+      file: app/models/user.rb,
+      method: "User#rehash_password!",
+      reason: "one write (a compare-and-set update_all); Password.create builds a bcrypt hash in memory",
+    }
+  - {
+      file: app/models/volunteer_task.rb,
+      method: "VolunteerTask#add_joins",
+      reason: "only called inside the transaction of update_from_form",
+    }
+  - {
+      file: app/models/volunteer_task.rb,
+      method: "VolunteerTask#create_certifications",
+      reason: "only called inside the transaction of update_from_form",
+    }
+  - {
+      file: app/services/scorm_extractor.rb,
+      method: "ScormExtractor#discard_uploaded",
+      reason: "per blob by design: a failed purge is reported and the rest go on",
+    }
+  - {
+      file: app/services/scorm_extractor.rb,
+      method: "ScormExtractor#purge_previous",
+      reason: "per blob by design: a failed purge is reported and the rest go on",
+    }

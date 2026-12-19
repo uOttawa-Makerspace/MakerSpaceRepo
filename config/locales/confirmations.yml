@@ -76,7 +76,7 @@ en:
     time_periods:
       delete: "Delete this time period?"
     orders:
-      delete: "Delete this order? The CCs used to purchase it are given back."
+      cancel: "Cancel this order? The CCs used to purchase it are given back."
       confirm: "Place this order?"
     proficient_projects:
       delete: "Delete this project? All purchases are deleted and the CCs spent on it are given back to the users."
@@ -205,7 +205,7 @@ fr:
     time_periods:
       delete: "Supprimer cette période?"
     orders:
-      delete: "Supprimer cette commande? Les CC utilisés pour l'achat seront remboursés."
+      cancel: "Annuler cette commande? Les CC utilisés pour l'achat seront remboursés."
       confirm: "Passer cette commande?"
     proficient_projects:
       delete: "Supprimer ce projet? Tous les achats seront supprimés et les CC dépensés seront remboursés aux utilisateurs."

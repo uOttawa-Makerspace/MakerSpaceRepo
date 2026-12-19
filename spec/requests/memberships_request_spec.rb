@@ -5,7 +5,8 @@ require "rails_helper"
 # Characterization of memberships: public marketing page, purchase via a Shopify
 # draft order (GraphQL stubbed with ShopSpecHelpers::FakeShopifyAdmin), the
 # admin extend/revoke actions and the admin tier editor.
-RSpec.describe "Memberships (HTTP contract)", type: :request do
+RSpec.describe "Memberships (HTTP contract)", type: :request,
+  mutant_expression: ["MembershipsController*", "Admin::MembershipsController*"] do
   let(:user) { create(:user, :regular_user) }
   let(:other) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
@@ -22,7 +23,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------------ index
 
-  describe "GET /memberships" do
+  describe "GET /memberships", mutant_expression: "MembershipsController#index" do
     it "is public (guests included) when the default tiers exist" do
       get memberships_path
       expect(response).to have_http_status(:ok)
@@ -47,6 +48,24 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
       expect(response.body).to include("<table")
     end
 
+    it "shows whole-dollar prices with two decimals" do
+      create(:membership_tier, title_en: "1 Day Membership", duration: 1, internal_price: 5, external_price: 10)
+      get memberships_path
+      expect(response.body).to include("<td>$5.00</td>", "<td>$10.00</td>", "<td>$25.00</td>", "<td>$40.00</td>")
+    end
+
+    it "shows prices with cents as the amount, without an extra digit" do
+      create(:membership_tier, title_en: "1 Day Membership", duration: 1, internal_price: 12.25, external_price: 10.5)
+      get memberships_path
+      expect(response.body).to include("<td>$12.25</td>", "<td>$10.50</td>")
+    end
+
+    it "shows prices in the French currency format in French" do
+      create(:membership_tier, title_en: "1 Day Membership", duration: 1, internal_price: 12.25, external_price: 10)
+      get memberships_path(locale: "fr")
+      expect(response.body).to include("<td>12,25 $</td>", "<td>10,00 $</td>", "<td>25,00 $</td>")
+    end
+
     it "renders for a signed-in user" do
       shop_log_in!(user)
       get memberships_path
@@ -56,7 +75,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # ------------------------------------------------------ your_memberships
 
-  describe "GET /memberships/your_memberships" do
+  describe "GET /memberships/your_memberships", mutant_expression: "MembershipsController#your_memberships" do
     it "redirects guests to login" do
       get your_memberships_memberships_path
       expect(response).to redirect_to(login_path(back_to: "/memberships/your_memberships"))
@@ -91,7 +110,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------------ purchase
 
-  describe "POST /memberships" do
+  describe "POST /memberships", mutant_expression: "MembershipsController#create" do
     it "redirects guests to login without creating anything" do
       expect { post memberships_path, params: { membership: { membership_tier_id: tier.id } } }
         .not_to change(Membership, :count)
@@ -119,7 +138,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
         create_call = admin_client.calls.find { |c| c[:query].include?("draftOrderCreate") }
         input = create_call[:variables][:input]
-        expect(input[:tags]).to eq(["makerepo_test_membership"])
+        expect(input[:tags]).to eq(["makerepo_test_membership", "membership:#{m.id}"])
         expect(input[:lineItems]).to eq([{ originalUnitPriceWithCurrency: { amount: "40.0", currencyCode: "CAD" },
                                            quantity: 1, title: "1 Semester Membership" }])
         expect(input[:metafields]).to eq([{ namespace: "makerepo", key: "membership_db_reference",
@@ -151,6 +170,14 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
         expect(user.memberships.pending.last.shopify_draft_order_id).to be_nil
         expect(response).to redirect_to(your_memberships_memberships_path)
         expect(flash[:alert]).to include("could not be set up because the payment page could not be created", "quote reference")
+      end
+
+      it "refuses a payment page address that is not https, keeps the pending row and shows the failure" do
+        admin_client.invoice_url = "http://shop.example.test/invoices/abc"
+        expect { post memberships_path, params: { membership: { membership_tier_id: tier.id } } }
+          .to change { user.memberships.pending.count }.by(1)
+        expect(response).to redirect_to(your_memberships_memberships_path)
+        expect(flash[:alert]).to include("could not be set up because the payment page could not be created")
       end
 
       it "a second purchase of the same tier reuses the pending membership and its draft order" do
@@ -245,7 +272,8 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # ------------------------------------------------------ admin extend / revoke
 
-  describe "POST /memberships/admin_create_membership" do
+  describe "POST /memberships/admin_create_membership",
+    mutant_expression: "MembershipsController#admin_create_membership" do
     let!(:custom) { create(:membership_tier, title_en: "Custom Membership", duration: 1) }
     let(:params) { { user_id: other.id, extend_days: 5 } }
 
@@ -254,13 +282,13 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
       expect(response).to redirect_to(login_path)
     end
 
-    it "answers a bare 401 to regular users and staff and creates nothing" do
+    it "sends regular users and staff home with the no-access message and creates nothing" do
       [user, staff].each do |u|
         get logout_path
         shop_log_in!(u)
         expect { post admin_create_membership_memberships_path, params: params }.not_to change(Membership, :count)
-        expect(response).to have_http_status(:unauthorized)
-        expect(response.body).to be_blank
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 
@@ -343,7 +371,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /memberships/:id/revoke" do
+  describe "PATCH /memberships/:id/revoke", mutant_expression: "MembershipsController#revoke" do
     let!(:membership) { create(:membership, user: other, membership_tier: tier, status: "paid") }
 
     it "sends guests to login and leaves the membership alone" do
@@ -352,26 +380,26 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
       expect(membership.reload.status).to eq("paid")
     end
 
-    # revoke is admin-only, with the same head :unauthorized denial as admin_create_membership
-    it "401s a regular user (even a non-owner) and leaves the membership alone" do
+    # revoke is admin-only, refused like admin_create_membership
+    it "sends a regular user (even a non-owner) home and leaves the membership alone" do
       shop_log_in!(user)
       patch revoke_membership_path(membership)
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to redirect_to(root_path)
       expect(membership.reload.status).to eq("paid")
       expect(other.memberships.active).not_to be_empty
     end
 
-    it "401s the membership's own owner" do
+    it "sends the membership's own owner home" do
       shop_log_in!(other)
       patch revoke_membership_path(membership)
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to redirect_to(root_path)
       expect(membership.reload.status).to eq("paid")
     end
 
-    it "401s staff" do
+    it "sends staff home" do
       shop_log_in!(staff)
       patch revoke_membership_path(membership)
-      expect(response).to have_http_status(:unauthorized)
+      expect(response).to redirect_to(root_path)
       expect(membership.reload.status).to eq("paid")
     end
 
@@ -409,7 +437,8 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
 
   # -------------------------------------------------------- admin tier editor
 
-  describe "Admin::MembershipsController" do
+  describe "Admin::MembershipsController",
+    mutant_expression: ["Admin::MembershipsController#index", "Admin::MembershipsController#update"] do
     it "redirects guests to login and non-admins (user, staff) to root" do
       get admin_memberships_path
       expect(response).to have_http_status(:found)
@@ -436,12 +465,12 @@ RSpec.describe "Memberships (HTTP contract)", type: :request do
         expect(second).to be_persisted
       end
 
-      it "updates a tier and flashes success (flash[:success], not notice)" do
+      it "updates a tier and flashes a notice" do
         patch admin_membership_path(tier), params: { membership_tier: {
           title_en: "Renamed", title_fr: "Renomme", internal_price: 10, external_price: 20, duration: 90, hidden: true
         } }
         expect(response).to redirect_to(admin_memberships_path)
-        expect(flash[:success]).to eq("Membership tier updated successfully.")
+        expect(flash[:notice]).to eq("Membership tier updated successfully.")
         tier.reload
         expect([tier.title_en, tier.title_fr, tier.internal_price, tier.external_price, tier.duration, tier.hidden])
           .to eq(["Renamed", "Renomme", 10, 20, 90, true])

@@ -1,6 +1,6 @@
 import { Popover } from "bootstrap";
 
-document.addEventListener("DOMContentLoaded", function (event) {
+document.addEventListener("DOMContentLoaded", function () {
   let popovers = document.querySelectorAll('[data-bs-toggle="popover"]');
   popovers.forEach((popover) => {
     return new Popover(popover);

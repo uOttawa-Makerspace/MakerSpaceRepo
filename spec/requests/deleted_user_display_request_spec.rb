@@ -4,7 +4,19 @@ require "rails_helper"
 
 # A deleted account is hidden from public pages only: staff and admin pages keep showing the person,
 # marked "(deleted account)", and pages that non-staff users open show a neutral label or nothing.
-RSpec.describe "Pages that show a deleted user", type: :request do
+RSpec.describe "Pages that show a deleted user", type: :request,
+  mutant_expression: [
+    "Admin::KeysController*",
+    "CommentsController*",
+    "DisplayUser*",
+    "JobOrdersController*",
+    "KeyRequestsController*",
+    "OrdersController*",
+    "ProjectProposalsController*",
+    "RepositoriesController*",
+    "Staff::TapBoxConsoleController*",
+    "VolunteersController*",
+  ] do
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
   let(:gone) { create(:user, name: "Gone Person", username: "goneperson", email: "gone.person@uottawa.ca") }
@@ -24,7 +36,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     expect(response).to redirect_to(root_path)
   end
 
-  describe "job order timeline (staff and admin)" do
+  describe "job order timeline (staff and admin)", mutant_expression: "JobOrdersController#timeline_modal" do
     before { seed_job_statuses! }
 
     let(:order) do
@@ -61,7 +73,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "volunteer shadowing shifts" do
+  describe "volunteer shadowing shifts", mutant_expression: "VolunteersController#shadowing_shifts" do
     before do
       ShadowingHour.create!(user: gone, space: space, event_id: "evt-1", start_time: 1.day.from_now, end_time: 1.day.from_now + 1.hour)
       delete_account!(gone)
@@ -88,7 +100,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "tap box console (staff)" do
+  describe "tap box console (staff)", mutant_expression: "Staff::TapBoxConsoleController#show" do
     it "names the user of a log row and keeps the name in the search string" do
       TapBoxLog.log!(event_type: TapBoxLog::INFO, message: "Door opened", user: gone)
       delete_account!(gone)
@@ -101,7 +113,12 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "admin keys" do
+  describe "admin keys",
+    mutant_expression: [
+      "Admin::KeysController#requests",
+      "Admin::KeysController*",
+      "KeyRequestsController#show",
+    ] do
     let!(:key) do
       create(:key, :regular_key_type, :held_status, space: space, user: gone, supervisor: gone_supervisor)
     end
@@ -145,7 +162,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "key request page for a non-admin" do
+  describe "key request page for a non-admin", mutant_expression: "KeyRequestsController#show" do
     it "does not show another user's request to staff" do
       key_request = create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: gone, supervisor: admin, space: space)
       delete_account!(gone)
@@ -157,7 +174,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "orders (admin)" do
+  describe "orders (admin)", mutant_expression: "OrdersController#index" do
     it "names a deleted customer on the all-orders list and does not link the profile" do
       create(:order, :completed, user: gone)
       delete_account!(gone)
@@ -180,7 +197,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "project proposal listings" do
+  describe "project proposal listings", mutant_expression: "ProjectProposalsController#projects_assigned" do
     let!(:proposal) { create(:project_proposal, :joined, :approved, user: gone, admin: gone_supervisor) }
 
     before { delete_account!(gone, gone_supervisor) }
@@ -203,7 +220,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "certification counts in the key list" do
+  describe "certification counts in the key list", mutant_expression: "Admin::KeysController*" do
     let(:staff_files) { KeyCertification::NUMBER_OF_STAFF_FILES }
 
     before do
@@ -232,7 +249,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "repository comments" do
+  describe "repository comments", mutant_expression: ["RepositoriesController#show", "CommentsController#vote"] do
     let(:repository) { create(:repository, owner: create(:user), share_type: "public") }
     let!(:comment) { create(:comment, repository: repository, user: gone, username: gone.username, content: "Still here") }
 
@@ -266,7 +283,7 @@ RSpec.describe "Pages that show a deleted user", type: :request do
     end
   end
 
-  describe "the real associations" do
+  describe "the real associations", mutant_expression: "DisplayUser*" do
     before { delete_account!(gone, gone_supervisor) }
 
     it "hide a deleted account while the display associations return it" do

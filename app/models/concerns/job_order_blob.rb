@@ -2,8 +2,9 @@
 
 # Added to ActiveStorage::Blob (config/initializers/stock_file_guard.rb).
 module JobOrderBlob
-  # What can make a stored file a job order's: the order itself, its tasks and its task options (the legacy option
-  # rows share their blob with a task option).
+  # What can make a stored file a job order's: the order itself, its tasks and its task options. JobOrderOption is
+  # the legacy option rows: the rows are archived, but their file attachment rows are kept and share their blob with
+  # a task option.
   JOB_ORDER_OWNERS = %w[JobOrder JobTask JobTaskOption JobOrderOption].freeze
 
   # True when the stored file, or the original a variant was made from, is attached to a job order. Such a file is

@@ -54,7 +54,7 @@ describe("photo rows", () => {
     const added = rows[1].querySelector("button");
     expect(added.id).toBe("");
     expect(added.className).toBe("btn btn-danger");
-    expect(added.querySelector("i").className).toBe("fa fa-trash");
+    expect(added.querySelector("i").className).toBe("fa-solid fa-trash-can");
     await settle();
     added.click();
     expect(document.querySelectorAll(".input-group")).toHaveLength(1);

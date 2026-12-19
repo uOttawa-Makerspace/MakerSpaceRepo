@@ -14,21 +14,13 @@ class Admin::SkillsController < AdminAreaController
 
   def create
     @new_skill = Skill.new(skills_params)
-    if @new_skill.save
-      flash[:notice] = t("admin_area.skills.flash.created")
-    else
-      flash[:alert] = t("admin_area.input_invalid")
-    end
+    write_flash(@new_skill, "errors.admin.skills.not_created", t("admin_area.skills.flash.created")) { @new_skill.save }
     redirect_to admin_skills_path
   end
 
   def update
-    @skill.update(name: params[:skill][:name])
-    if @skill.save
-      flash[:notice] = t("admin_area.skills.flash.renamed")
-    else
-      flash[:alert] = t("admin_area.input_invalid")
-    end
+    write_flash(@skill, "errors.admin.skills.not_updated",
+                t("admin_area.skills.flash.renamed")) { @skill.update(skills_params) }
     redirect_to admin_skills_path
   end
 
@@ -36,7 +28,7 @@ class Admin::SkillsController < AdminAreaController
     if @skill.destroy
       flash[:notice] = t("admin_area.skills.flash.deleted")
     else
-      flash[:alert] = t("admin_area.skills.flash.not_deleted")
+      flash[:alert] = validation_message(@skill, "admin_area.skills.flash.not_deleted")
     end
     redirect_to admin_skills_path
   end
@@ -44,7 +36,7 @@ class Admin::SkillsController < AdminAreaController
   private
 
   def skills_params
-    params.permit(:name, :skill)
+    params.require(:skill).permit(:name)
   end
 
   def set_skill

@@ -22,7 +22,7 @@ class CommentsController < SessionsController
 
   def destroy
     comment = Comment.find(params[:id])
-    if @user.admin? || comment.user == @user
+    if comment.deletable_by?(@user)
       write_flash(comment, "errors.comments.not_deleted", "Comment deleted succesfully") { comment.destroy }
     else
       flash[:alert] = I18n.t("errors.comments.not_yours")
@@ -71,24 +71,15 @@ class CommentsController < SessionsController
 
   # A repeated click or a simultaneous request finds the vote already cast and counts nothing again.
   def cast_new_vote(comment, downvote)
-    return unless Upvote.cast(@user, comment, downvote)
-
-    adjust_reputation(comment.user, downvote ? -2 : 2)
+    Upvote.cast(@user, comment, downvote)
   end
 
   def switch_vote(comment, downvote)
-    adjust_reputation(comment.user, downvote ? -4 : 4) if Upvote.switch(@user, comment, downvote)
+    Upvote.switch(@user, comment, downvote)
   end
 
   def retract_vote(comment, downvote)
-    adjust_reputation(comment.user, downvote ? 2 : -2) if Upvote.retract(@user, comment, downvote)
-  end
-
-  # A deleted author has no reputation to change; the vote itself still counts.
-  def adjust_reputation(user, amount)
-    return if user.nil?
-
-    user.increment!(:reputation, amount)
+    Upvote.retract(@user, comment, downvote)
   end
 
   def set_repository

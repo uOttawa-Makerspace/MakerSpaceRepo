@@ -3,8 +3,6 @@ class LockersController < AdminAreaController
   prepend_before_action :signed_in
   before_action :locker_queries, only: %i[show update]
 
-  helper_method :rental_state_icon
-
   def index
     load_index_page
   end
@@ -51,7 +49,7 @@ class LockersController < AdminAreaController
     if unsaved.empty?
       flash[:notice] = t('lockers.flash.range_created')
     else
-      flash[:alert] = I18n.t('errors.lockers.range_not_created', lockers: specifiers_of(unsaved))
+      flash[:alert] = I18n.t('errors.lockers.range_not_created', refusals: refusals_of(unsaved))
     end
     redirect_to lockers_path(anchor: 'lockerInventory')
   end
@@ -86,8 +84,7 @@ class LockersController < AdminAreaController
       redirect_to lockers_path
     else
       redirect_to @locker,
-                  alert: "#{I18n.t('errors.lockers.locker_not_deleted', specifier: @locker.specifier)} " \
-                         "#{@locker.errors.full_messages.to_sentence}"
+                  alert: validation_message(@locker, "errors.lockers.locker_not_deleted", specifier: @locker.specifier)
     end
   end
 
@@ -133,19 +130,16 @@ class LockersController < AdminAreaController
     # Locker sizes stored in DB
     @locker_sizes = LockerSize.all
     # Locker sizes received from makerstore
-    @locker_product_info = LockerOption.locker_product_info
+    @locker_product = LockerOption.locker_product
 
     @local_lookup = @locker_sizes.index_by(&:shopify_gid)
-
-    variants = (@locker_product_info.is_a?(Hash) && @locker_product_info[:variants]) || {}
-    @makerstore_lookup = variants.transform_keys { |gid| gid }
   end
 
   # Delete button: a locker with any rental history is refused, one by one, and reported; the others
   # are deleted.
   def bulk_delete_lockers
     refused = []
-    Locker.where(id: params[:id]).find_each { |locker| refused << (locker.specifier.presence || "##{locker.id}") unless locker.destroy }
+    Locker.where(id: params[:id]).includes(:locker_rentals).find_each { |locker| refused << (locker.specifier.presence || "##{locker.id}") unless locker.destroy }
     if refused.empty?
       flash[:notice] = t('lockers.flash.bulk_deleted')
     else
@@ -164,8 +158,16 @@ class LockersController < AdminAreaController
     if failed.empty?
       flash[:notice] = t('lockers.flash.bulk_updated')
     else
-      flash[:alert] = I18n.t('errors.lockers.bulk_not_updated', lockers: specifiers_of(failed))
+      flash[:alert] = I18n.t('errors.lockers.bulk_not_updated', refusals: refusals_of(failed))
     end
+  end
+
+  # "12 and 15: Specifier has already been taken": the refused lockers grouped by the reasons they were refused for,
+  # one group per distinct set of validation messages, joined by semicolons.
+  def refusals_of(lockers)
+    lockers.group_by { |locker| locker.errors.full_messages.to_sentence }
+           .map { |reasons, refused| "#{specifiers_of(refused)}: #{reasons}" }
+           .join("; ")
   end
 
   # "12, 15 and #7": each locker's stored specifier (a refused edit has already assigned the new one
@@ -184,8 +186,7 @@ class LockersController < AdminAreaController
 
   def locker_queries
     @locker_sizes = LockerSize.all
-    @locker_product_link = LockerOption.locker_product_link
-    @locker_product_info = LockerOption.locker_product_info || {}
+    @locker_product = LockerOption.locker_product
   end
 
   def locker_range_create_params
@@ -195,16 +196,5 @@ class LockersController < AdminAreaController
   def locker_params
     # Permit the new notes and audience fields for unassigned lockers
     params.require(:locker).permit(:locker_size_id, :specifier, :available, :notes, :audience)
-  end
-
-  def rental_state_icon(state)
-    case state
-    when 'active'
-      'fa-lock'
-    when 'cancelled'
-      'fa-clock-o text-danger'
-    else
-      ''
-    end
   end
 end

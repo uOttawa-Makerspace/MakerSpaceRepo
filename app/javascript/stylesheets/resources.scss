@@ -1,4 +1,4 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 section#resources {
   div.separator {
@@ -13,18 +13,11 @@ section#resources {
     height: 4px;
     background-color: $primary;
   }
+  // The pills are primary buttons (.btn-primary): the brand orange with bold large
+  // white text, and Bootstrap's darker shade on hover.
   .room-pill {
-    background-color: #f2994a; /* Default button color */
-    border-color: #f2994a; /* Match border color */
-    color: #fff; /* White text color */
-
     border-radius: 40px;
     width: 100%;
     padding: 1rem;
-
-    &:hover {
-      background-color: #e67e22; /* Darker orange on hover */
-      border-color: #e67e22;
-    }
   }
 }

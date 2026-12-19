@@ -48,7 +48,7 @@ RSpec.describe KeyTransaction, type: :model do
       end
 
       it "should be invalid since user is not present" do
-        kt = build(:key_transaction, key_id: @key.id, deposit_amount: 20)
+        kt = build(:key_transaction, key_id: @key.id, deposit_amount: 20, user: nil)
         expect(kt.valid?).to be_falsey
       end
     end
@@ -66,7 +66,7 @@ RSpec.describe KeyTransaction, type: :model do
       end
 
       it "should be invalid since key is not present" do
-        kt = build(:key_transaction, deposit_amount: 20, user_id: @user.id)
+        kt = build(:key_transaction, deposit_amount: 20, user_id: @user.id, key: nil)
         expect(kt.valid?).to be_falsey
       end
     end

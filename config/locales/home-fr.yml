@@ -71,7 +71,14 @@ fr:
       header: "Compétences"
       no_skills: "Aucune compétence acquise"
       show_all: "Voir tout"
+    account:
+      header: "Créer un compte MakerRepo"
+      subtext: "Un compte MakerRepo vous permet de réserver une salle Makeroom, de soumettre des commandes et de suivre vos formations. L'infolettre sert seulement aux nouvelles des événements."
+      create: "Créer un compte"
+      have_account: "Vous avez déjà un compte?"
+      sign_in: "Se connecter"
     newsletter:
+      url: "https://app.cyberimpact.com/clients/62473/subscribe-forms/9C8921D9-5B47-428A-8FB3-11315FFD0087"
       header: "Voulez-vous savoir quand notre prochain événement aura lieu?"
       subtext: "Entrez votre email pour vous inscrire à notre infolettre"
       sign_up: "S'inscrire"

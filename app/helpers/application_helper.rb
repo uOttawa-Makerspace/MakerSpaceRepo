@@ -3,6 +3,11 @@
 require Rails.root.join("lib/jwt_authenticator")
 
 module ApplicationHelper
+  # An uploaded image at one of its named variant sizes, or the upload itself when its type is not resized.
+  def image_at_size(image, variant)
+    ImageVariants.at_size(image, variant)
+  end
+
   # The translated texts the page's JavaScript shows when a request fails and the server gave no reason
   # (see app/javascript/src/request_error.js), and the texts of the page widgets (tables, pickers, date
   # pickers; see app/javascript/src/page_locale.js). Rendered as data attributes of the layout's <html> element.
@@ -160,12 +165,7 @@ module ApplicationHelper
   end
 
   # The URL when it is an absolute http(s) link, else nil (for links that come from outside the app).
-  def http_url(value)
-    uri = URI.parse(value.to_s.strip)
-    value.to_s.strip if uri.is_a?(URI::HTTP) && uri.host.present?
-  rescue URI::InvalidURIError
-    nil
-  end
+  def http_url(value) = FeedItems.web_url(value)
 
   # An http(s) URL made safe to put inside a quoted CSS url(), or nil.
   def css_url(value)
@@ -236,25 +236,6 @@ module ApplicationHelper
 
   def youtube_video(url, title)
     render partial: "partials/streaming", locals: { url: url, title: title }
-  end
-
-  def load_rakes
-    require "rake"
-    MakerSpaceRepo::Application.load_tasks if Rake::Task.tasks.empty?
-  end
-
-  def end_of_this_semester
-    today = Date.current
-    if today.month in 9..12
-      # End of Fall
-      DateTime.new(today.year, 12).end_of_month
-    elsif today.month in 1..4
-      # End of Winter
-      DateTime.new(today.year, 4).end_of_month
-    elsif today.month in 5..8
-      # End of Summer
-      DateTime.new(today.year, 8).end_of_month
-    end
   end
 
   def no_container

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class TrainingSession < ApplicationRecord
+  include DateRangeFilterable
+
   belongs_to :training, optional: true
   # The instructor, including one whose account was soft-deleted: past sessions keep their instructor.
   belongs_to :user, -> { including_deleted }, optional: true
@@ -21,27 +23,27 @@ class TrainingSession < ApplicationRecord
   validates :space, presence: true
   validate :is_staff
   validate :locked_fields_unchanged, on: :session_edit
+  # The level is one of the training levels on every write (the staff edit form sends one too).
+  validate :level_allowed
   # Rules for a session a trainer opens (web form and /api/v1); see `open_by`.
-  validate :level_allowed, on: :session_opening
   validate :training_offered_in_space, on: :session_opening
   validates :course, length: { maximum: 255 }, on: :session_opening
   before_save :check_course
 
   default_scope -> { order(updated_at: :desc) }
 
-  scope :between_dates_picked,
-        ->(start_date, end_date) {
+  # The years the date range filter offers, newest first, as the strings it sends: every year from the first
+  # year with a session to the current one, or only the current year when there are no sessions. One query;
+  # read from all sessions whatever relation it is called on.
+  def self.listed_years
+    first = default_scoped.unscope(:order).minimum(:created_at)&.in_time_zone&.year
+    current = Date.current.year
+    current.downto([first || current, current].min).map(&:to_s)
+  end
 
-          where(
-            "training_sessions.created_at BETWEEN ? AND ?",
-            start_date,
-            end_date
-          )
-
-        }
-
+  # +years+ is the list the page offers (listed_years); pass it to read it once per request.
   scope :filter_by_date_range,
-        ->(range) {
+        ->(range, years = listed_years) {
           case range
           when "30_days"
             where("training_sessions.created_at >= ?", 30.days.ago)
@@ -49,28 +51,20 @@ class TrainingSession < ApplicationRecord
             where("training_sessions.created_at >= ?", 90.days.ago)
           when "1_year"
             where("training_sessions.created_at >= ?", 1.year.ago)
-          when "2024"
-            where(training_sessions: { created_at: Date.new(2024).all_year })
-          when "2023"
-            where(training_sessions: { created_at: Date.new(2023).all_year })
-          when "2022"
-            where(training_sessions: { created_at: Date.new(2022).all_year })
-          when "2021"
-            where(training_sessions: { created_at: Date.new(2021).all_year })
-          when "2020"
-            where(training_sessions: { created_at: Date.new(2020).all_year })
+          when *years
+            new_years_day = Date.new(range.to_i)
+            created_on_days(new_years_day, new_years_day.end_of_year)
           else
             all
-          end.tap do |scope|
-            Rails.logger.debug "Generated Scope SQL: #{scope.to_sql}"
           end
         }
 
-  scope :by_training, ->(training_id) { where(training_id: training_id) }
+  # The by_* filters leave the list alone when given nothing.
+  scope :by_training, ->(training_id) { where(training_id: training_id) if training_id.present? }
 
-  scope :by_trainers, ->(trainer_id) { where(user_id: trainer_id) }
+  scope :by_trainers, ->(trainer_id) { where(user_id: trainer_id) if trainer_id.present? }
 
-  scope :by_course, ->(course) { where(course_name_id: course) }
+  scope :by_course, ->(course) { where(course_name_id: course) if course.present? }
 
   scope :by_status,
         ->(status) {
@@ -81,12 +75,21 @@ class TrainingSession < ApplicationRecord
             left_outer_joins(:certifications).where(certifications: { id: nil })
           end
         }
+
+  # The sessions matching the training, trainers, course_names and status entries of the admin list's filters.
+  def self.filtered_by(filters)
+    by_training(filters[:training])
+      .by_trainers(filters[:trainers])
+      .by_course(filters[:course_names])
+      .by_status(filters[:status])
+  end
+
   def is_staff
     errors.add(:user, :must_be_staff) unless user&.staff?
   end
 
-  # Saves a new session with the rules for opening one: the level is one of `levels` and the training is
-  # offered in the space (they are not checked on other writes, which also handle older sessions).
+  # Saves a new session with the rules for opening one: the training is offered in the space and the course
+  # is at most 255 characters (they are not checked on other writes, which also handle older sessions).
   # Returns false, saving nothing, when `actor` may not name the session's instructor.
   def open_by(actor)
     return false unless instructor_assignable_by?(actor)
@@ -139,21 +142,24 @@ class TrainingSession < ApplicationRecord
   # Saves the edited fields, enrols the added users and removes the dropped ones (by username), and
   # deactivates the dropped trainees' certifications of this session, all in one transaction with the
   # session row locked. When the session cannot be saved (the reason is left in `errors`) nothing else
-  # is written. A certification that cannot be deactivated does not undo the rest: its user is listed in
-  # `failed_certifications`.
+  # is written. All or nothing: when a dropped trainee's certification cannot be deactivated, the
+  # whole change is rolled back (the fields, the roster and every deactivation), `saved?` is false and
+  # the users concerned are listed in `failed_certifications`.
   def update_roster(attributes, added:, dropped:, by:)
     failed = []
     saved = false
-    with_lock do
-      assign_attributes(attributes)
-      self.course_name = CourseName.find_by(name: course) || course_name
-      saved = save(context: :session_edit)
+    # requires_new: the rollback below must hold even when a caller has its own transaction open.
+    with_lock(requires_new: true) do
+      saved = save_edits(attributes)
       failed = replace_roster(User.where(username: added), User.where(username: dropped), by) if saved
+      raise ActiveRecord::Rollback if failed.any?
     end
-    RosterResult.new(saved: saved, failed_certifications: failed)
+    RosterResult.new(saved: saved && failed.empty?, failed_certifications: failed)
   end
 
-  CertifyResult = Struct.new(:duplicates, :failed, :self_skipped, keyword_init: true) do
+  # `failed` lists the trainees whose certification could not be saved and `reasons` maps each of them
+  # to why.
+  CertifyResult = Struct.new(:duplicates, :failed, :reasons, :self_skipped, keyword_init: true) do
     def certified? = failed.empty?
   end
 
@@ -165,45 +171,47 @@ class TrainingSession < ApplicationRecord
   # duplicates). Users who already hold this training at this level (A5 guard,
   # Certification.held_by) are skipped and counted as duplicates.
   #
-  # NOT all-or-nothing, as legacy: a trainee whose certification fails validation is
-  # collected in `failed` and the loop carries on; everyone else stays certified. (Only an
-  # exception, e.g. a database error, rolls the whole call back, because of the lock's
-  # transaction.) Who may be a trainee is otherwise unrestricted (no attendance or space check).
+  # All or nothing: when any trainee's certification cannot be saved, none of this call's
+  # certifications is kept; `failed` lists those trainees and `reasons` says why. Skipping a user who
+  # already holds the certification is not a failure. Who may be a trainee is otherwise unrestricted
+  # (no attendance or space check).
   #
   # The instructor (user_id, admins included) is never certified by their own session: if they
   # are among the trainees they are skipped and `self_skipped` is true. That is neither a
   # failure nor a duplicate, so `certified?` is unaffected.
   def certify_trainees!
     duplicates = 0
-    failed = []
+    failed = {}
     self_skipped = false
-    with_lock do
+    # requires_new: the rollback below must hold even when a caller has its own transaction open.
+    with_lock(requires_new: true) do
       users.each do |graduate|
         if graduate.id == user_id
           self_skipped = true
-          next
-        end
-
-        if Certification.held_by(graduate.id, training_id, level).exists?
+        elsif Certification.held_by(graduate.id, training_id, level).exists?
           duplicates += 1
-          next
+        else
+          cert = Certification.new(user_id: graduate.id, training_session_id: id, level: level)
+          failed[graduate] = cert.errors.full_messages.to_sentence unless cert.save
         end
-
-        failed << graduate unless Certification.new(user_id: graduate.id, training_session_id: id, level: level).save
       end
+      raise ActiveRecord::Rollback if failed.any?
     end
-    CertifyResult.new(duplicates: duplicates, failed: failed, self_skipped: self_skipped)
+    CertifyResult.new(duplicates: duplicates, failed: failed.keys, reasons: failed, self_skipped: self_skipped)
   end
 
-  def levels
-    %w[Beginner Intermediate Advanced]
-  end
-
-  def self.return_levels
-    %w[General Beginner Intermediate Advanced]
+  # Whether the session's training has questions at the session's level, so an exam can be drawn from them.
+  def questions_at_level?
+    training.questions.exists?(level:)
   end
 
   private
+
+  def save_edits(attributes)
+    assign_attributes(attributes)
+    self.course_name = CourseName.find_by(name: course) || course_name
+    save(context: :session_edit)
+  end
 
   def replace_roster(added, dropped, by)
     self.users = (users.to_a - dropped.to_a + added.to_a).uniq
@@ -214,9 +222,9 @@ class TrainingSession < ApplicationRecord
   end
 
   def level_allowed
-    return if level.blank? || levels.include?(level)
+    return if level.blank? || TrainingLevel::ALL.include?(level)
 
-    errors.add(:level, :not_allowed, levels: levels.join(", "))
+    errors.add(:level, :not_allowed, levels: TrainingLevel::ALL.join(", "))
   end
 
   def training_offered_in_space

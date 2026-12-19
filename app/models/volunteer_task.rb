@@ -1,7 +1,15 @@
 # frozen_string_literal: true
 
 class VolunteerTask < ApplicationRecord
+  include Ownable
+  include Translatable
+  include RemovableAttachments
+
   class EditRefused < StandardError; end
+
+  # The title and description as volunteers read them: French on French pages and in French mail
+  # when set, English otherwise.
+  translates :title, :description, prefix: "localized_", bare_en: true
 
   belongs_to :user, optional: true
   belongs_to :space, optional: true
@@ -31,6 +39,11 @@ class VolunteerTask < ApplicationRecord
   validates :cc, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :joins, numericality: { only_integer: true, greater_than_or_equal_to: 1 }
   validates :status, inclusion: { in: STATUSES }
+
+  # Whether the user may mark the task complete: staff, or the user who created it.
+  def completable_by?(user)
+    owned_or_staffed_by?(user)
+  end
 
   # Awarded means: an approved volunteer hour row, or any CC money row, belongs to the task.
   def awarded?
@@ -95,10 +108,13 @@ class VolunteerTask < ApplicationRecord
   end
 
   def add_joins(user_ids, label, staff:)
-    Array(user_ids).each do |user_id|
-      user = User.find_by(id: user_id)
+    user_ids = Array(user_ids)
+    users = User.where(id: user_ids).index_by(&:id)
+    id_type = User.type_for_attribute("id")
+    user_ids.each do |user_id|
+      user = users[id_type.cast(user_id)]
       refuse!(:"add_not_found.#{label}") unless user
-      join = volunteer_task_joins.build(user: user, user_type: staff ? user.role.capitalize : "Volunteer", active: true)
+      join = volunteer_task_joins.build(user: user, user_type: staff ? VolunteerTaskJoin.user_type_for(user) : "Volunteer", active: true)
       join.save || raise(ActiveRecord::RecordInvalid, join)
     end
   end

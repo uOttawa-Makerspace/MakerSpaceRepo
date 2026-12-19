@@ -5,14 +5,20 @@ require "rails_helper"
 # Logged-out explore, category, equipment, repository and profile-listing pages read from the
 # locale files: the English page keeps its wording and the same page under ?locale=fr is in
 # French. Text is compared with whitespace collapsed, as a browser shows it.
-RSpec.describe "Public repository pages in English and French", type: :request do
+RSpec.describe "Public repository pages in English and French",
+  type: :request,
+  mutant_expression: "RepositoriesController*" do
   let(:owner) { create(:user, :regular_user) }
-  let!(:repo) { create(:repository, :create_equipement_and_categories, owner: owner, users: [owner], title: "Laser Lamp", license: "Creative Commons - Attribution") }
+  # fixed text: a random description or comment could itself contain an English word the French page must not show
+  let!(:repo) do
+    create(:repository, :create_equipement_and_categories, owner: owner, users: [owner], title: "Laser Lamp",
+                                                           license: "Creative Commons - Attribution", description: "A desk lamp cut from plywood")
+  end
   let!(:repo_file) do
     RepoFile.create!(repository_id: repo.id, file: Rack::Test::UploadedFile.new(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf"))
   end
   let!(:wearable) { Category.create!(name: "Wearable", repository_id: repo.id) }
-  let!(:comment) { create(:comment, repository: repo, created_at: 3.hours.ago) }
+  let!(:comment) { create(:comment, repository: repo, content: "Nice lamp", created_at: 3.hours.ago) }
 
   def page_text
     Nokogiri::HTML(response.body).at_css("body").text.gsub(/[[:space:]]+/, " ")
@@ -142,7 +148,7 @@ RSpec.describe "Public repository pages in English and French", type: :request d
   describe "profile repositories" do
     it "keeps the English wording" do
       text = visit(user_path(repo.user_username), "en")
-      expect(text).to include("Displaying repositories 1 - 1 of 1 in total", "by #{repo.user_username}")
+      expect(text).to include("Displaying 1 - 1 of 1 repositories", "by #{repo.user_username}")
       expect(text).to include("Reputation")
       expect(visit(user_path(repo.user_username), "en", show: "makes")).to include("#{repo.user_username} doesn't have any makes yet.")
       expect(visit(user_path(repo.user_username), "en", show: "projects_assigned")).to include("#{repo.user_username} doesn't have any joined projects yet.")
@@ -156,8 +162,8 @@ RSpec.describe "Public repository pages in English and French", type: :request d
     it "is in French" do
       other = create(:user, :regular_user)
       text = visit(user_path(repo.user_username), "fr")
-      expect(text).to include("Affichage des dépôts 1 - 1 sur 1 au total", "par #{repo.user_username}")
-      expect(text).not_to include("Displaying repositories")
+      expect(text).to include("Affichage de 1 à 1 sur 1 dépôts", "par #{repo.user_username}")
+      expect(text).not_to include("Displaying")
       expect(visit(user_path(other.username), "fr", show: "repositories")).to include("#{other.username} n'a pas encore de dépôts.")
       expect(visit(user_path(other.username), "fr", show: "makes")).to include("#{other.username} n'a pas encore de créations.")
       expect(visit(user_path(other.username), "fr", show: "projects_assigned")).to include("#{other.username} n'a pas encore de projets participés.")

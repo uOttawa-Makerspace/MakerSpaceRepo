@@ -5,7 +5,9 @@ require "rails_helper"
 # A private repository protected by a password that the caller has not entered: every redirect that turns the
 # caller away addresses the repository with the username the request used (or the caller's own), so the Location
 # header never carries the owner's username. People who may open the repository are sent to the owner's address.
-RSpec.describe "Redirects for a locked private repository", type: :request do
+RSpec.describe "Redirects for a locked private repository",
+  type: :request,
+  mutant_expression: "RepositoriesController*" do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user, username: "quillowner") }

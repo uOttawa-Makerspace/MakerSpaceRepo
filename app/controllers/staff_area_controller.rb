@@ -1,23 +1,13 @@
 # frozen_string_literal: true
 
 class StaffAreaController < SessionsController
+  include StaffOnly
   require_authorization
-  before_action :current_user, :default_space, :define_spaces
+  before_action :current_user, :default_space
   before_action :ensure_staff, except: %i[dismiss]
+  helper_method :space_options
 
   private
-
-  def ensure_staff
-    return redirect_to(login_path(back_to: login_back_to)) unless signed_in?
-
-    @user = current_user
-    if @user.staff? || @user.admin?
-      record_authorization!(:staff)
-    else
-      redirect_to root_path
-      flash[:alert] = 'You cannot access this area.'
-    end
-  end
 
   # The space the page works in: the saved space when the user may work in it, else the first space they may work
   # in (User#current_space). Nil when they may work in none.
@@ -25,8 +15,9 @@ class StaffAreaController < SessionsController
     @space = current_user.current_space
   end
 
-  def define_spaces
-    @all_spaces ||= current_user.workable_spaces.order(:name)
+  # The spaces the user may work in as [name, id] pairs, read once and only by the pages and actions that show them.
+  def space_options
+    @space_options ||= current_user.workable_spaces.options
   end
 
   # For the actions that need @space: with no space to work in, the page says so (JSON and scripts get a 403).

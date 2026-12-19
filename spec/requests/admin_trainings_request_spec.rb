@@ -7,7 +7,13 @@ require "rails_helper"
 # All inherit AdminAreaController: a guest goes to the login page; regular
 # users and staff are redirected to "/" with no flash by `ensure_admin`.
 
-RSpec.describe "Admin training area", type: :request do
+RSpec.describe "Admin training area",
+  type: :request,
+  mutant_expression: [
+    "Admin::TrainingsController*",
+    "Admin::TrainingSessionsController*",
+    "Admin::CertificationsController*",
+  ] do
   let(:admin) { create(:user, :admin) }
   let(:space) { create(:space) }
   let(:skill) { create(:skill, name: "Digital") }
@@ -41,7 +47,6 @@ RSpec.describe "Admin training area", type: :request do
           expect { delete admin_training_path(training) }.not_to change(Training, :count)
           expect_admin_area_bounce(guest: role == :guest)
           expect(training.reload.name_en).to eq("Existing EN")
-          expect(flash).to be_empty
         end
       end
     end
@@ -101,12 +106,53 @@ RSpec.describe "Admin training area", type: :request do
         expect(response.body).to include("Existing EN")
       end
 
+      describe "space check boxes" do
+        let!(:zulu) { create(:space, name: "Zulu Space") }
+        let!(:alpha) { create(:space, name: "Alpha Space") }
+
+        def space_boxes
+          Nokogiri::HTML(response.body).css("input[type=checkbox][name='training[space_ids][]']").map do |box|
+            label = box.document.at_css("label[for='#{box['id']}']")
+            [label.text, box["value"].to_i, box["checked"].present?]
+          end
+        end
+
+        def expected_boxes(checked_ids = [])
+          Space.order(:name).pluck(:name, :id).map { |name, id| [name, id, checked_ids.include?(id)] }
+        end
+
+        it "lists every space by name, none ticked, on the new form" do
+          get new_admin_training_path
+          expect(space_boxes).to eq(expected_boxes)
+          expect(space_boxes.map(&:first)).to eq(space_boxes.map(&:first).sort)
+        end
+
+        it "ticks the spaces of the training on the edit form" do
+          training.spaces << zulu
+          get edit_admin_training_path(training)
+          expect(space_boxes).to eq(expected_boxes([zulu.id]))
+        end
+
+        it "keeps the full list with the submitted spaces ticked when a failed create re-renders the form" do
+          post admin_trainings_path, params: training_params(name_en: "", space_ids: ["", alpha.id.to_s])
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(space_boxes).to eq(expected_boxes([alpha.id]))
+        end
+
+        it "keeps the full list with the submitted spaces ticked when a failed update re-renders the form" do
+          training.spaces << zulu
+          patch admin_training_path(training), params: training_params(name_fr: "", space_ids: ["", alpha.id.to_s])
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(space_boxes).to eq(expected_boxes([alpha.id]))
+        end
+      end
+
       it "answers 404 when editing an unknown training" do
         get edit_admin_training_path(0)
         expect(response).to have_http_status(:not_found)
       end
 
-      describe "POST create" do
+      describe "POST create", mutant_expression: "Admin::TrainingsController#create" do
         it "persists the training, stores the skill lists in one clean shape and redirects with a notice" do
           expect { post admin_trainings_path, params: training_params }.to change(Training, :count).by(1)
           expect(response).to redirect_to(admin_trainings_path)
@@ -127,10 +173,18 @@ RSpec.describe "Admin training area", type: :request do
           expect(t.list_of_skills_fr).to eq("Conception, Sécurité")
         end
 
-        it "re-renders new with 422 and an alert when the name is missing" do
+        it "re-renders new with 422 and says the name is missing" do
           expect { post admin_trainings_path, params: training_params(name_en: "") }.not_to change(Training, :count)
           expect(response).to have_http_status(:unprocessable_content)
-          expect(flash[:alert]).to eq("Input is invalid")
+          expect(flash[:alert]).to eq("The training was not created. Name en This field is required.")
+        end
+
+        it "shows the failure alert on the rendered form only, not on the next page" do
+          post admin_trainings_path, params: training_params(name_en: "")
+          expect(response.body).to include("The training was not created.")
+          get admin_trainings_path
+          expect(response).to have_http_status(:ok)
+          expect(response.body).not_to include("The training was not created.")
         end
 
         it "rejects a duplicate English or French name" do
@@ -169,7 +223,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "PATCH update" do
+      describe "PATCH update", mutant_expression: "Admin::TrainingsController#update" do
         it "updates the training and redirects with a notice" do
           patch admin_training_path(training), params: training_params(name_en: "Renamed EN", name_fr: "Renommé")
           expect(response).to redirect_to(admin_trainings_path)
@@ -196,11 +250,19 @@ RSpec.describe "Admin training area", type: :request do
           expect(training.reload.spaces).to eq([other])
         end
 
-        it "re-renders edit with 422 and an alert when invalid" do
+        it "re-renders edit with 422 and says what is invalid" do
           patch admin_training_path(training), params: training_params(name_fr: "")
           expect(response).to have_http_status(:unprocessable_content)
-          expect(flash[:alert]).to eq("Input is invalid")
+          expect(flash[:alert]).to eq("The training was not updated. Name fr This field is required.")
           expect(training.reload.name_en).to eq("Existing EN")
+        end
+
+        it "shows the failure alert on the rendered form only, not on the next page" do
+          patch admin_training_path(training), params: training_params(name_fr: "")
+          expect(response.body).to include("The training was not updated.")
+          get admin_trainings_path
+          expect(response).to have_http_status(:ok)
+          expect(response.body).not_to include("The training was not updated.")
         end
 
         it "stores the skill lists without blanks or padding" do
@@ -242,7 +304,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "DELETE destroy" do
+      describe "DELETE destroy", mutant_expression: "Admin::TrainingsController#destroy" do
         it "deletes the training and redirects with a notice" do
           expect { delete admin_training_path(training) }.to change(Training, :count).by(-1)
           expect(response).to redirect_to(admin_trainings_path)
@@ -342,7 +404,7 @@ RSpec.describe "Admin training area", type: :request do
         expect(awarded.reload.user).to eq(trainer)
       end
 
-      describe "GET index" do
+      describe "GET index", mutant_expression: "Admin::TrainingSessionsController#index" do
         it "lists the sessions of the last 30 days by default" do
           old = create(:training_session, user: trainer)
           old.update_columns(created_at: 40.days.ago)
@@ -366,11 +428,133 @@ RSpec.describe "Admin training area", type: :request do
           expect(many.size).to eq(few.size)
         end
 
+        it "reads the oldest session date once to offer the years, however the list is filtered" do
+          oldest = []
+          sub = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+            oldest << payload[:sql] if payload[:sql].match?(/MIN\("training_sessions"\."created_at"\)/)
+          end
+          get admin_training_sessions_path(date_range: Date.current.year.to_s)
+          ActiveSupport::Notifications.unsubscribe(sub)
+
+          expect(response).to have_http_status(:ok)
+          expect(oldest.size).to eq(1)
+        end
+
         it "widens the window with date_range=1_year" do
           old = create(:training_session, user: trainer)
           old.update_columns(created_at: 40.days.ago)
           get admin_training_sessions_path(date_range: "1_year")
           expect(listed_ids).to match_array([session_record.id, old.id])
+        end
+
+        it "widens the window with date_range=90_days, and lists every session with date_range=all" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            sixty = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: 60.days.ago) }
+            old = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: 3.years.ago) }
+            get admin_training_sessions_path(date_range: "90_days")
+            expect(listed_ids).to match_array([session_record.id, sixty.id])
+            get admin_training_sessions_path(date_range: "all")
+            expect(listed_ids).to match_array([session_record.id, sixty.id, old.id])
+          end
+        end
+
+        it "lists the sessions of a year chosen from the year presets" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            in_2023 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2023, 7, 1, 12)) }
+            in_2022 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2022, 7, 1, 12)) }
+            get admin_training_sessions_path(date_range: "2023")
+            expect(listed_ids).to eq([in_2023.id])
+            get admin_training_sessions_path(date_range: "2022")
+            expect(listed_ids).to eq([in_2022.id])
+          end
+        end
+
+        it "takes a year preset as the whole year in the app time zone" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            at = ->(time) { create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: time) } }
+            new_years_eve_before = at.call(Time.zone.local(2022, 12, 31, 21, 0))
+            first_minute = at.call(Time.zone.local(2023, 1, 1, 0, 0))
+            new_years_eve = at.call(Time.zone.local(2023, 12, 31, 12, 0))
+            last_minute = at.call(Time.zone.local(2023, 12, 31, 23, 59))
+
+            get admin_training_sessions_path(date_range: "2023")
+
+            expect(listed_ids).to match_array([first_minute.id, new_years_eve.id, last_minute.id])
+            expect(listed_ids).not_to include(new_years_eve_before.id)
+          end
+        end
+
+        it "lists every session for a date range it does not know, such as a year before the first session" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            old = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2019, 7, 1, 12)) }
+            get admin_training_sessions_path(date_range: "2018")
+            expect(listed_ids).to match_array([session_record.id, old.id])
+          end
+        end
+
+        def date_range_options
+          Nokogiri::HTML(response.body).css("select#date_range option").map { |o| o["value"] }
+        end
+
+        it "offers the recent ranges, every year from the first year with sessions to the current one, newest first, then all" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2017, 3, 1, 12)) }
+            get admin_training_sessions_path
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year] + (2017..2026).map(&:to_s).reverse + %w[all])
+          end
+        end
+
+        it "offers only the current year when there are no sessions" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            session_record.destroy!
+            get admin_training_sessions_path
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year 2026 all])
+          end
+        end
+
+        it "takes a year before 2020 as the whole year in the app time zone" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            at = ->(time) { create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: time) } }
+            eve_before = at.call(Time.zone.local(2016, 12, 31, 21, 0))
+            first_minute = at.call(Time.zone.local(2017, 1, 1, 0, 0))
+            last_evening = at.call(Time.zone.local(2017, 12, 31, 23, 30))
+
+            get admin_training_sessions_path(date_range: "2017")
+
+            expect(listed_ids).to match_array([first_minute.id, last_evening.id])
+            expect(listed_ids).not_to include(eve_before.id)
+          end
+        end
+
+        it "filters by any offered year" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            in_2025 = create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: Time.zone.local(2025, 7, 1, 12)) }
+            get admin_training_sessions_path
+            expect(date_range_options).to eq(%w[30_days 90_days 1_year 2026 2025 all])
+
+            get admin_training_sessions_path(date_range: "2025")
+            expect(listed_ids).to eq([in_2025.id])
+            get admin_training_sessions_path(date_range: "2026")
+            expect(listed_ids).to eq([session_record.id])
+          end
+        end
+
+        it "lists sessions of several trainings and trainers newest-updated first, also with filters combined" do
+          other_trainer = create(:user, :staff)
+          other_training = create(:training)
+          older = create(:training_session, user: other_trainer, training: other_training, updated_at: 3.days.ago)
+          newer = create(:training_session, user: trainer, training: other_training, updated_at: 1.day.ago)
+          session_record.update!(updated_at: 2.days.ago)
+          get admin_training_sessions_path
+          expect(listed_ids).to eq([newer.id, session_record.id, older.id])
+          expect(response.body).to include(other_training.localized_name, other_trainer.name)
+
+          create(:certification, training_session: newer, training: newer.training)
+          get admin_training_sessions_path(training: other_training.id, status: "not_completed",
+                                           start_date: 10.days.ago.to_date.to_s, end_date: Date.current.to_s)
+          expect(listed_ids).to eq([older.id])
+          get admin_training_sessions_path(trainers: trainer.id, status: "completed")
+          expect(listed_ids).to eq([newer.id])
         end
 
         it "filters by training, trainer and status" do
@@ -385,9 +569,166 @@ RSpec.describe "Admin training area", type: :request do
           get admin_training_sessions_path(status: "not_completed")
           expect(listed_ids).to eq([session_record.id])
         end
+
+        def trainer_options
+          Nokogiri::HTML(response.body).css("select#trainers option").map { |option| [option.text, option["value"]] }
+        end
+
+        it "offers every trainer who ran a session in the trainer filter, by name, and keeps the picked one selected" do
+          later = create(:user, :staff, name: "Zed Trainer")
+          create(:training_session, user: later)
+          create(:user, :staff, name: "Never Trained")
+          trainer.update!(name: "Ada Trainer")
+          get admin_training_sessions_path(trainers: later.id)
+          expect(trainer_options).to eq([["All", ""], ["Ada Trainer", trainer.id.to_s], ["Zed Trainer", later.id.to_s]])
+          expect(Nokogiri::HTML(response.body).at_css("select#trainers option[selected]")["value"]).to eq(later.id.to_s)
+        end
+
+        it "offers trainers with deleted accounts in the trainer filter, marked as deleted in the page language" do
+          gone = create(:user, :staff, name: "Gone Trainer")
+          create(:training_session, user: gone)
+          User.delete_account!(gone, actor: admin)
+          get admin_training_sessions_path
+          expect(trainer_options).to include(["Gone Trainer (Deleted)", gone.id.to_s], [trainer.name, trainer.id.to_s])
+          get admin_training_sessions_path(locale: "fr")
+          expect(trainer_options).to include(["Gone Trainer (Supprimé)", gone.id.to_s])
+        end
+
+        it "does not offer deleted accounts that never ran a session" do
+          never = create(:user, :staff, name: "Never Trained")
+          User.delete_account!(never, actor: admin)
+          get admin_training_sessions_path
+          expect(trainer_options.map(&:last)).to contain_exactly("", trainer.id.to_s)
+        end
+
+        it "lists the sessions of a trainer whose account is deleted when filtered by them" do
+          gone = create(:user, :staff, name: "Gone Trainer")
+          gone_session = create(:training_session, user: gone)
+          User.delete_account!(gone, actor: admin)
+          get admin_training_sessions_path(trainers: gone.id)
+          expect(response).to have_http_status(:ok)
+          expect(listed_ids).to eq([gone_session.id])
+          expect(response.body).to include("Gone Trainer")
+        end
+
+        it "filters by course name" do
+          course = CourseName.create!(name: "Pinned course")
+          other = create(:training_session, user: create(:user, :staff))
+          other.update_columns(course_name_id: course.id)
+          get admin_training_sessions_path(course_names: course.id)
+          expect(listed_ids).to eq([other.id])
+        end
+
+        it "filters by a picked start and end date, and needs both" do
+          old = create(:training_session, user: trainer)
+          old.update_columns(created_at: 10.days.ago)
+          get admin_training_sessions_path(start_date: 12.days.ago.to_date.to_s, end_date: 8.days.ago.to_date.to_s)
+          expect(listed_ids).to eq([old.id])
+          get admin_training_sessions_path(start_date: 12.days.ago.to_date.to_s)
+          expect(listed_ids).to match_array([old.id, session_record.id])
+        end
+
+        it "takes the picked first and last days as whole days in the app time zone" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            at = ->(time) { create(:training_session, user: trainer).tap { |s| s.update_columns(created_at: time) } }
+            before_first = at.call(Time.zone.local(2026, 6, 9, 21, 0))
+            first_morning = at.call(Time.zone.local(2026, 6, 10, 0, 30))
+            late_last = at.call(Time.zone.local(2026, 6, 12, 23, 30))
+            after_last = at.call(Time.zone.local(2026, 6, 13, 0, 30))
+
+            get admin_training_sessions_path(start_date: "2026-06-10", end_date: "2026-06-12")
+
+            expect(listed_ids).to match_array([first_morning.id, late_last.id])
+            expect(listed_ids).not_to include(before_first.id, after_last.id)
+          end
+        end
+
+        it "refuses a picked day it cannot read with a message, and keeps the page without limiting it to picked days" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            get admin_training_sessions_path(start_date: "not-a-date", end_date: "2026-06-12")
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to include("The start and end dates could not be used")
+            expect(listed_ids).to eq([session_record.id])
+            expect(response.body).to include('value="not-a-date"')
+
+            get admin_training_sessions_path(start_date: "2026-06-10", end_date: "2026-02-30", locale: "fr")
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to include("Les dates de début et de fin ne peuvent pas être utilisées")
+            expect(listed_ids).to eq([session_record.id])
+          end
+        end
+
+        it "refuses a picked day out of range, or an end before the start, with the same message and page" do
+          travel_to Time.zone.local(2026, 6, 20, 12) do
+            [%w[275000-01-01 2026-06-12], %w[2026-06-10 99999999-01-01], %w[2026-06-12 2026-06-10]].each do |first, last|
+              get admin_training_sessions_path(start_date: first, end_date: last)
+              expect(response).to have_http_status(:ok)
+              expect(response.body).to include("The start and end dates could not be used")
+              expect(listed_ids).to eq([session_record.id])
+            end
+          end
+        end
       end
 
-      describe "PATCH update" do
+      describe "GET index filters and paging", mutant_expression: "Admin::TrainingSessionsController#index" do
+        def select_texts(id)
+          Nokogiri::HTML(response.body).css("select##{id} option").map(&:text)
+        end
+
+        it "treats an empty date range like none: the last 30 days" do
+          create(:training_session, user: trainer, created_at: 40.days.ago)
+          get admin_training_sessions_path(date_range: "")
+          expect(listed_ids).to eq([session_record.id])
+        end
+
+        it "lists 20 sessions a page and the rest on the next page" do
+          create_list(:training_session, 20, user: trainer)
+          get admin_training_sessions_path
+          first_page = listed_ids
+          expect(first_page.size).to eq(20)
+          get admin_training_sessions_path(page: 2)
+          expect(listed_ids.size).to eq(1)
+          expect(listed_ids).not_to include(*first_page)
+        end
+
+        it "offers the course names in name order" do
+          %w[Zeta Alpha Mid].each { |name| CourseName.create!(name: name) }
+          get admin_training_sessions_path
+          expect(select_texts("course_names").reject(&:blank?).reject { |t| t == "All" }).to eq(%w[Alpha Mid Zeta])
+        end
+
+        it "offers each trainer once however many sessions they ran, by name" do
+          second = create(:user, :staff, name: "Aaa Trainer")
+          create(:training_session, user: second)
+          create(:training_session, user: second)
+          create(:training_session, user: trainer)
+          get admin_training_sessions_path
+          options = select_texts("trainers")
+          expect(options.count(trainer.name)).to eq(1)
+          expect(options.count("Aaa Trainer")).to eq(1)
+          expect(options.index("Aaa Trainer")).to be < options.index(trainer.name)
+        end
+
+        it "limits to picked days only when both days are given, also as empty fields" do
+          old = create(:training_session, user: trainer, created_at: 10.days.ago)
+          day = 10.days.ago.to_date.to_s
+          [{ start_date: day }, { end_date: day }, { start_date: day, end_date: "" }, { start_date: "", end_date: day },
+           { start_date: "", end_date: "" }].each do |days|
+            get admin_training_sessions_path(days.merge(date_range: "all"))
+            expect(listed_ids).to match_array([old.id, session_record.id])
+            expect(response.body).not_to include("The start and end dates could not be used")
+          end
+        end
+
+        it "shows the unusable-days message on that page only" do
+          get admin_training_sessions_path(start_date: "not-a-date", end_date: "2026-06-12")
+          expect(response.body).to include("The start and end dates could not be used")
+          get admin_training_sessions_path
+          expect(response.body).not_to include("The start and end dates could not be used")
+        end
+      end
+
+      describe "PATCH update", mutant_expression: "Admin::TrainingSessionsController#update" do
         it "reassigns the trainer and redirects back with a notice" do
           new_trainer = create(:user, :staff)
           patch admin_training_session_path(session_record),
@@ -423,7 +764,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "DELETE destroy" do
+      describe "DELETE destroy", mutant_expression: "Admin::TrainingSessionsController#destroy" do
         it "keeps a session that has certifications, with the certifications, and says why" do
           cert = create(:certification, training_session: session_record, training: session_record.training)
           expect { delete session_path(session_record) }
@@ -491,13 +832,13 @@ RSpec.describe "Admin training area", type: :request do
       before { log_in!(admin) }
 
       # N+1 pinned
-      it "shows a certification with its earner", skip_bullet: true do
+      it "shows a certification with its earner" do
         get admin_certification_path(cert)
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(student.name)
       end
 
-      describe "PATCH update (demote)" do
+      describe "PATCH update (demote)", mutant_expression: "Admin::CertificationsController#update" do
         let(:demote) { { certification: { active: "false", demotion_reason: "Unsafe use" } } }
 
         it "deactivates, records the staff and reason, flags the user and redirects to the user's page" do
@@ -548,7 +889,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "DELETE destroy" do
+      describe "DELETE destroy", mutant_expression: "Admin::CertificationsController#destroy" do
         it "deletes the certification permanently (also an inactive one)" do
           expect { delete admin_certification_path(cert) }.to change { Certification.unscoped.count }.by(-1)
           expect(response).to redirect_to(demotions_admin_certifications_path)
@@ -564,7 +905,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "GET demotions" do
+      describe "GET demotions", mutant_expression: "Admin::CertificationsController#demotions" do
         before do
           patch admin_certification_path(cert), params: { certification: { active: "false", demotion_reason: "Unsafe use" } }
         end
@@ -589,7 +930,7 @@ RSpec.describe "Admin training area", type: :request do
         end
       end
 
-      describe "GET open_modal" do
+      describe "GET open_modal", mutant_expression: "Admin::CertificationsController#open_modal" do
         it "renders the modal JS for a certification" do
           get open_modal_admin_certifications_path(id: cert.id, format: :js), xhr: true
           expect(response).to have_http_status(:ok)

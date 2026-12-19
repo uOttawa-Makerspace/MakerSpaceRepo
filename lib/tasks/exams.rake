@@ -11,50 +11,22 @@ namespace :exams do
         "incomplete"
       )
       .find_each do |exam|
-        user = exam.user
-        training_session = exam.training_session
-        # calculate_score divides by the question count: leave such an exam for staff to resend
-        if exam.exam_questions.none?
+        case (result = exam.grade!(after_expiry: true))
+        when :empty
+          # calculate_score divides by the question count: leave such an exam for staff to resend
           message = "exams:check_expired_exams skipped exam #{exam.id}: it has no questions"
-          $stderr.puts message
+          $stderr.puts message # rubocop:disable Style/StderrPuts -- warn prints nothing when Ruby warnings are off
           Rails.logger.warn message
-          next
+        when :not_graded
+          # grade! rolled the grade back and reported the error; the exam stays ungraded for the next run
+          message = "exams:check_expired_exams could not grade exam #{exam.id}: the error was reported"
+          $stderr.puts message # rubocop:disable Style/StderrPuts -- warn prints nothing when Ruby warnings are off
+          Rails.logger.error message
+        when :passed, :failed, :failed_no_attempts_left, :failed_no_questions
+          # each mail is its own job, so an address that cannot be reached does not stop the run
+          MsrMailer.finishing_exam(exam.user, exam, result:).deliver_later
+          MsrMailer.exam_results_staff(exam.user, exam, result:).deliver_later
         end
-        graded = false
-        status = nil
-        # Same guard as ExamsController#finish_exam: lock the row and re-check inside it
-        exam.with_lock do
-          next unless exam.ungraded?
-          graded = true
-          score = exam.calculate_score
-          if score < Exam::SCORE_TO_PASS
-            status = Exam::STATUS[:failed]
-            if user.exams.where(training_session_id: training_session.id).count <
-                 2
-              new_exam =
-                user.exams.new(
-                  training_session_id: training_session.id,
-                  category: training_session.training.name_en,
-                  expired_at: DateTime.now + 3.days
-                )
-              new_exam.save!
-              ExamQuestion.create_exam_questions(
-                new_exam.id,
-                new_exam.training.id,
-                $n_exams_question,
-                training_session.level
-              )
-            end
-          else
-            status = Exam::STATUS[:passed]
-            Certification.certify_user(training_session.id, user.id, training_session.level)
-          end
-          exam.update!(status: status, score: score)
-        end
-        next unless graded
-
-        MsrMailer.finishing_exam(user, exam).deliver_now
-        MsrMailer.exam_results_staff(user, exam).deliver_now
       end
   end
 end

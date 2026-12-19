@@ -21,7 +21,7 @@ require "rails_helper"
 # #generate_spreadsheet (xlsx) supports only 8 of them (no popular_hours, no
 # frequent_visitors).
 
-RSpec.describe "Admin report generator", type: :request do
+RSpec.describe "Admin report generator", type: :request, mutant_expression: "Admin::ReportGeneratorController*" do
   include Chunk18Helpers
 
   REPORT_TYPES = %w[
@@ -76,7 +76,14 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "GET index" do
+  it "fills in the current year in Eastern time on New Year's Eve evening, when the servers' UTC clock is already in January" do
+    travel_to(Time.utc(2027, 1, 1, 1, 0)) # 20:00 on 31 December in Eastern time
+    c18_sign_in(:admin)
+    get admin_report_generator_index_path
+    expect(response.body).to include('name="year" id="year" value="2026"')
+  end
+
+  describe "GET index", mutant_expression: "Admin::ReportGeneratorController#index" do
     before { c18_sign_in(:admin) }
 
     it "renders the form with all ten report types and no report when no type is chosen" do
@@ -284,7 +291,7 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "faculty charts on the report page" do
+  describe "faculty charts on the report page", mutant_expression: "Admin::ReportGeneratorController#index" do
     before do
       c18_sign_in(:admin)
       vera = create(:user, :student, faculty: "Arts", created_at: march_10)
@@ -310,7 +317,162 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "POST generate" do
+  describe "identity charts on the report page", mutant_expression: "Admin::ReportGeneratorController#index" do
+    before do
+      c18_sign_in(:admin)
+      missing = create(:user, :student, created_at: march_10)
+      missing.update_columns(identity: nil)
+      stored = create(:user, created_at: march_10, identity: "unknown")
+      [missing, missing, stored].each { |user| create(:lab_session, space: world[:space], user: user, created_at: march_10) }
+    end
+
+    # The data of each pie chart on the page, in page order, as { label => count }.
+    def pie_charts
+      response.body.scan(/Chartkick\["PieChart"\]\("chart-\d+", (.*?), \{\}\)/).flatten.map { |data| JSON.parse(data).to_h }
+    end
+
+    it "new users: counts a user with no identity as Unknown, together with the stored unknown ones" do
+      get admin_report_generator_index_path, params: range.merge(report_type: "new_users")
+      expect(response).to have_http_status(:ok)
+      expect(pie_charts[1]["Unknown"]).to eq(2)
+      expect(pie_charts[1].keys.count("Unknown")).to eq(1)
+    end
+
+    it "visitors: counts a visitor with no identity, and their visits, as Unknown" do
+      get admin_report_generator_index_path, params: range.merge(report_type: "visitors")
+      expect(response).to have_http_status(:ok)
+      unique, total = pie_charts.first(2)
+      expect(unique["Unknown"]).to eq(2)
+      expect(total["Unknown"]).to eq(3)
+    end
+  end
+
+  describe "frequent visitors list", mutant_expression: "Admin::ReportGeneratorController#frequent_visitors" do
+    before { c18_sign_in(:admin) }
+
+    let(:zone) { Time.find_zone("America/Toronto") }
+    let(:busy) { create(:space, name: "Busy Space") }
+    let(:saturday) { zone.local(2026, 3, 14, 12) }
+
+    def page
+      Nokogiri::HTML(response.body)
+    end
+
+    def visit(user, count, at, space: busy)
+      create_list(:lab_session, count, space: space, user: user, created_at: at)
+    end
+
+    def tab_names
+      page.css("#frequent_visitors_tabs button.nav-link").map { |button| button.text.squish }
+    end
+
+    # The two lists (all week, weekend only) of the space's tab, each as "username: N Visits" rows in page order.
+    def lists_of(space_name)
+      button = page.css("#frequent_visitors_tabs button.nav-link").find { |b| b.text.squish == space_name }
+      page.at_css(button["data-bs-target"]).css("ol").map { |list| list.css("li").map { |row| row.text.squish } }
+    end
+
+    def usernames(rows)
+      rows.map { |row| row.split(":").first }
+    end
+
+    it "lists the 20 most frequent visitors of the space on the picked days, most visits first" do
+      rare = create(:user, :regular_user) # the oldest account, so only the visit count keeps it off the lists
+      visit(rare, 1, saturday)
+      visit(rare, 5, zone.local(2026, 2, 14, 12)) # a Saturday before the picked days
+      create_list(:user, 19, :regular_user).each { |user| visit(user, 2, saturday) }
+      top = create(:user, :regular_user)
+      visit(top, 3, saturday)
+
+      get admin_report_generator_index_path, params: range.merge(report_type: "frequent_visitors")
+
+      all_week, weekend = lists_of("Busy Space")
+      [all_week, weekend].each do |rows|
+        expect(rows.size).to eq(20)
+        expect(rows.first).to eq("#{top.username}: 3 Visits")
+        expect(usernames(rows)).not_to include(rare.username)
+      end
+    end
+
+    it "counts only weekday visits in the full list and only visits to that space in both lists" do
+      weekday = create(:user, :regular_user)
+      visit(weekday, 4, march_10) # a Tuesday
+      weekender = create(:user, :regular_user)
+      visit(weekender, 1, saturday)
+      elsewhere = create(:user, :regular_user)
+      visit(elsewhere, 5, saturday, space: world[:space])
+
+      get admin_report_generator_index_path, params: range.merge(report_type: "frequent_visitors")
+
+      all_week, weekend = lists_of("Busy Space")
+      expect(all_week).to eq(["#{weekday.username}: 4 Visits", "#{weekender.username}: 1 Visits"])
+      expect(weekend).to eq(["#{weekender.username}: 1 Visits"])
+    end
+
+    it "names each space on its tab, in name order, and lists the weekend days of the picked days" do
+      busy
+
+      get admin_report_generator_index_path, params: range.merge(report_type: "frequent_visitors")
+
+      # "Report Space" (the shared records) is created first, so only the name order puts "Busy Space" ahead
+      expect(tab_names).to eq(["Busy Space", "Report Space"])
+      expect(page.text.squish).to include("From 2026-03-01 to 2026-03-31")
+      expect(page.text.squish).to include("2026-03-01, 2026-03-07, 2026-03-08, 2026-03-14")
+      expect(page.text).not_to include("All time")
+    end
+  end
+
+  describe "visits by hour tabs", mutant_expression: "Admin::ReportGeneratorController#visits_by_hour" do
+    before { c18_sign_in(:admin) }
+
+    let(:space) { create(:space, name: "Big Wood Shop") }
+
+    def page
+      Nokogiri::HTML(response.body)
+    end
+
+    # The visits per hour of day (Eastern time) the chart of a tab draws.
+    def hour_counts(tab_id)
+      data = page.at_css("##{tab_id}").inner_html[/Chartkick\["LineChart"\]\("chart-\d+", (.*?), \{/, 1]
+      JSON.parse(data).to_h
+    end
+
+    before do
+      create(:lab_session, space: space, created_at: march_10) # 11:00 in Eastern daylight time
+      create(:lab_session, space: space, created_at: Time.utc(2026, 2, 10, 16)) # 11:00 in Eastern standard time
+    end
+
+    it "charts the visits of the picked days only, in all spaces and on each space's tab" do
+      get admin_report_generator_index_path, params: range.merge(report_type: "visits_by_hour")
+
+      expect(response).to have_http_status(:ok)
+      expect(page.text.squish).to include("2026-03-01 to 2026-03-31")
+      expect(page.text.squish).to include("Displaying 2 lab sessions")
+      expect(hour_counts("all")[11]).to eq(2)
+      expect(hour_counts("Big-Wood-Shop")[11]).to eq(1)
+    end
+
+    it "charts the visits of all time without picked days" do
+      get admin_report_generator_index_path, params: { report_type: "visits_by_hour" }
+
+      expect(response).to have_http_status(:ok)
+      expect(page.text.squish).to include("2015-06-01 to present")
+      expect(page.text.squish).to include("Displaying 3 lab sessions")
+      expect(hour_counts("Big-Wood-Shop")[11]).to eq(2)
+    end
+
+    it "gives each space a tab named after it, a name with several spaces included, in name order" do
+      get admin_report_generator_index_path, params: range.merge(report_type: "visits_by_hour")
+
+      tabs = page.css(".nav-tabs a.nav-link").map { |link| [link.text.squish, link["href"]] }
+      expect(tabs).to include(["Big Wood Shop", "#Big-Wood-Shop"], ["Report Space", "#Report-Space"])
+      # "Report Space" (the shared records) is created first, so only the name order puts "Big Wood Shop" ahead
+      expect(tabs.drop(1).map(&:first)).to eq(["Big Wood Shop", "Report Space"])
+      expect(page.at_css("#Big-Wood-Shop").text).to include("Visits in Big Wood Shop")
+    end
+  end
+
+  describe "POST generate", mutant_expression: "Admin::ReportGeneratorController#generate" do
     before { c18_sign_in(:admin) }
 
     def redirect_query
@@ -429,7 +591,7 @@ RSpec.describe "Admin report generator", type: :request do
     end
 
     # N+1 pinned
-    it "the redirected index chain renders the chosen report end to end", skip_bullet: true do
+    it "the redirected index chain renders the chosen report end to end" do
       post admin_report_generator_generate_path,
            params: { range_type: "date_range", from_date: "2026-03-01", to_date: "2026-03-31", type: "trainings" }
       follow_redirect!
@@ -438,7 +600,7 @@ RSpec.describe "Admin report generator", type: :request do
     end
   end
 
-  describe "GET generate_spreadsheet" do
+  describe "GET generate_spreadsheet", mutant_expression: "Admin::ReportGeneratorController#generate_spreadsheet" do
     before { c18_sign_in(:admin) }
 
     def fetch_xlsx(type, params = {})
@@ -447,9 +609,9 @@ RSpec.describe "Admin report generator", type: :request do
     end
 
     XLSX_TYPES.each do |type|
-      it "#{type}: sends an application/xlsx attachment named <type>_<start>_<end>.xlsx that opens as a workbook" do
+      it "#{type}: sends an xlsx attachment named <type>_<start>_<end>.xlsx that opens as a workbook" do
         fetch_xlsx(type, range)
-        expect(response.headers["Content-Type"]).to eq("application/xlsx")
+        expect(response.media_type).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.headers["Content-Disposition"]).to include(
           %(attachment; filename="#{type}_2026-03-01_2026-03-31.xlsx")
         )
@@ -557,14 +719,14 @@ RSpec.describe "Admin report generator", type: :request do
       end
 
       # N+1 pinned (the kit report loads proficient_project and user per kit)
-      it "the spreadsheet covers the whole From and To days in Toronto", skip_bullet: true do
+      it "the spreadsheet covers the whole From and To days in Toronto" do
         fetch_xlsx("kit_purchased", range)
         titles = c18_xlsx_sheets(response.body).fetch("Report")[5..].map(&:first)
         expect(titles).to contain_exactly(world[:project].title, "First morning kit", "Last night kit")
       end
 
       # N+1 pinned, as above
-      it "the html report and its download cover the same days", skip_bullet: true do
+      it "the html report and its download cover the same days" do
         post admin_report_generator_generate_path,
              params: { range_type: "date_range", from_date: "2026-03-01", to_date: "2026-03-31", type: "kit_purchased" }
         follow_redirect!

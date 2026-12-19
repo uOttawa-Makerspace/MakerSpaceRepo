@@ -1,7 +1,9 @@
 # frozen_string_literal: true
 
 class ProficientProjectsController < DevelopmentProgramsController
-  before_action :only_admin_access,
+  include AdminOnly
+  include StaffOnly
+  before_action :ensure_admin,
                 only: %i[
                   new
                   create
@@ -9,7 +11,7 @@ class ProficientProjectsController < DevelopmentProgramsController
                   update
                   destroy
                 ]
-  before_action :only_staff_access,
+  before_action :ensure_staff,
                 only: %i[
                   requests
                   approve_project
@@ -38,6 +40,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def requests
     @order_item_waiting_for_approval =
       OrderItem
+        .standing
         .waiting_for_approval
         .includes(:proficient_project, order: :user, files_attachments: :blob)
         .order(updated_at: :asc)
@@ -45,7 +48,7 @@ class ProficientProjectsController < DevelopmentProgramsController
 
   def new
     @proficient_project = ProficientProject.new
-    @training_levels ||= TrainingSession.return_levels
+    @training_levels ||= TrainingLevel::WITH_GENERAL
     @trainings = Training.all
   end
 
@@ -76,15 +79,15 @@ class ProficientProjectsController < DevelopmentProgramsController
     when :created
       create_files
       redirect_to proficient_project_path(@proficient_project.id),
-                  notice: "Proficient Project successfully created."
+                  notice: t("proficient_projects.flash.created")
     when :refused
       redirect_to request.path, alert: @photo_refusal
     else
-      @training_levels ||= TrainingSession.return_levels
+      @training_levels ||= TrainingLevel::WITH_GENERAL
       @training_categories = Training.all.order(:name_en).pluck(:name_en, :id)
       @drop_off_location = DropOffLocation.all.order(name: :asc)
       @trainings = Training.all
-      flash[:alert] = validation_message(@proficient_project, "errors.shop.projects.create_invalid")
+      flash.now[:alert] = validation_message(@proficient_project, "errors.shop.projects.create_invalid")
       render "new", status: :unprocessable_content
     end
   end
@@ -94,23 +97,17 @@ class ProficientProjectsController < DevelopmentProgramsController
       respond_to do |format|
         format.html do
           redirect_to proficient_projects_path,
-                      notice: "Proficient Project has been successfully deleted."
+                      notice: t("proficient_projects.flash.deleted")
         end
         format.json { head :no_content }
       end
     else
-      respond_to do |format|
-        format.html do
-          redirect_to proficient_project_path(@proficient_project),
-                      alert: validation_message(@proficient_project, "errors.shop.projects.not_deleted")
-        end
-        format.json { render json: { errors: @proficient_project.errors.full_messages }, status: :unprocessable_content }
-      end
+      refuse_destroy
     end
   end
 
   def edit
-    @training_levels = TrainingSession.return_levels
+    @training_levels = TrainingLevel::WITH_GENERAL
     @trainings = Training.all
     @training_requirements = TrainingRequirement.all.where(proficient_project_id: @proficient_project.id)
   end
@@ -118,19 +115,17 @@ class ProficientProjectsController < DevelopmentProgramsController
   def update
     case save_project_changes
     when :updated
-      flash[:notice] = "Proficient Project successfully updated."
+      flash[:notice] = t("proficient_projects.flash.updated")
       redirect_to proficient_project_path(@proficient_project.id)
     when :refused
       redirect_to edit_proficient_project_path(@proficient_project), alert: @photo_refusal
     else
-      flash[:alert] = validation_message(@proficient_project, "errors.shop.projects.update_invalid")
+      flash.now[:alert] = validation_message(@proficient_project, "errors.shop.projects.update_invalid")
       @training_categories = Training.all.order(:name_en).pluck(:name_en, :id)
-      @training_levels = TrainingSession.return_levels
+      @training_levels = TrainingLevel::WITH_GENERAL
       @trainings = Training.all
       @drop_off_location = DropOffLocation.all.order(name: :asc)
-      @photos = @proficient_project.photos || []
-      @files = @proficient_project.repo_files.order(created_at: :asc)
-      @videos = @proficient_project.videos.processed.order(created_at: :asc)
+      set_files_photos_videos
       render "edit", status: :unprocessable_content
     end
   end
@@ -150,13 +145,10 @@ class ProficientProjectsController < DevelopmentProgramsController
     elsif !order_items.in_progress.exists?
       flash[:alert] = I18n.t("errors.shop.projects.not_in_progress")
     elsif (submission = order_items.in_progress.first).update(
-          order_item_params.merge(status: "Waiting for approval")
+          submission_params.merge(status: "Waiting for approval")
         )
-      MsrMailer.send_admin_pp_evaluation(@proficient_project).deliver_now
-      MsrMailer.send_user_pp_evaluation(
-        @proficient_project,
-        current_user
-      ).deliver_now
+      MsrMailer.send_admin_pp_evaluation(@proficient_project).deliver_later
+      MsrMailer.send_user_pp_evaluation(@proficient_project, current_user).deliver_later
       flash[
         :notice
       ] = "Congratulations on submitting this proficient project! The proficient project will now be reviewed by an admin in around 5 business days."
@@ -169,7 +161,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def approve_project
     order_item = OrderItem.find_by(id: params[:oi_id])
     if order_item.nil?
-      flash[:error] = I18n.t("errors.shop.projects.submission_not_found")
+      flash[:alert] = I18n.t("errors.shop.projects.submission_not_found")
     else
       award(order_item)
     end
@@ -179,7 +171,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def revoke_project
     order_item = OrderItem.find_by(id: params[:oi_id])
     if order_item.nil?
-      flash[:error] = I18n.t("errors.shop.projects.submission_not_found")
+      flash[:alert] = I18n.t("errors.shop.projects.submission_not_found")
     else
       revoke(order_item)
     end
@@ -200,6 +192,17 @@ class ProficientProjectsController < DevelopmentProgramsController
 
   private
 
+  # A project that could not be deleted stays, and says why.
+  def refuse_destroy
+    respond_to do |format|
+      format.html do
+        redirect_to proficient_project_path(@proficient_project),
+                    alert: validation_message(@proficient_project, "errors.shop.projects.not_deleted")
+      end
+      format.json { render json: { errors: @proficient_project.errors.full_messages }, status: :unprocessable_content }
+    end
+  end
+
   def grant_access_to_project
     if current_user
          .order_items
@@ -208,28 +211,18 @@ class ProficientProjectsController < DevelopmentProgramsController
            proficient_project: @proficient_project,
            status: ["Awarded", "In progress", "Waiting for approval"]
          )
-         .blank? && !(current_user.admin? || current_user.staff?)
+         .blank? && !current_user.staff?
         redirect_to development_programs_path
-        flash[:alert] = "You cannot access this area."
+        flash[:alert] = t("errors.shop.projects.no_access")
       end
-  end
-
-  def only_admin_access
-    return if current_user.admin?
-      redirect_to proficient_projects_path
-      # flash[:alert] = "Only admin members can access this area."
-  end
-
-  def only_staff_access
-    return if current_user.staff?
-      redirect_to development_programs_path
-      flash[:alert] = "Only staff members can access this area."
   end
 
   def proficient_project_params
     params.require(:proficient_project).permit(
       :title,
+      :title_fr,
       :description,
+      :description_fr,
       :training_id,
       :level,
       :cc,
@@ -239,19 +232,14 @@ class ProficientProjectsController < DevelopmentProgramsController
     )
   end
 
-  def training_requirement_params
-    params.require(:training_requirements).permit(
-      :training_requirements_id,
-      :training_requirements_level
-    )
+  # What the submit form posts: the member's comment and the files.
+  def submission_params
+    params.require(:order_item).permit(:user_comments, files: [])
   end
 
-  def order_item_params
-    params.require(:order_item).permit(
-      :user_comments,
-      :admin_comments,
-      files: []
-    )
+  # What the approve and revoke forms post: the staff comment only. The submitted files stay as the member sent them.
+  def review_params
+    params.require(:order_item).permit(:admin_comments)
   end
 
   # Awards the badge for a submission waiting for approval, then mails the result. A submission in
@@ -260,35 +248,48 @@ class ProficientProjectsController < DevelopmentProgramsController
     case (result = award_result(order_item))
     when :awarded
       MsrMailer.send_results_pp(order_item, order_item.order.user, "Passed").deliver_now
-      flash[:notice] = "The project has been approved!"
+      flash[:notice] = t("proficient_projects.flash.approved")
     when :not_waiting
-      flash[:error] = I18n.t("errors.shop.projects.not_waiting")
+      flash[:alert] = I18n.t("errors.shop.projects.not_waiting")
+    when :cancelled
+      flash[:alert] = I18n.t("errors.shop.projects.order_cancelled")
     else
-      flash[:error] = validation_message(result.record, "errors.shop.projects.approve_invalid")
+      flash[:alert] = validation_message(result.record, "errors.shop.projects.approve_invalid")
     end
   end
 
   # :awarded, :not_waiting, or the RecordInvalid / RecordNotSaved that rolled the award back.
   def award_result(order_item)
-    order_item.award!(@user, order_item_params) ? :awarded : :not_waiting
+    return :awarded if order_item.award!(@user, review_params)
+
+    order_item.errors.added?(:order, :cancelled) ? :cancelled : :not_waiting
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
     e
   end
 
-  # Revokes a submission waiting for approval, then mails the result.
+  # Revokes a submission waiting for approval, then mails the result. A submission in any other state, one
+  # of a cancelled order, or one that fails validation, revokes nothing and says which.
   def revoke(order_item)
-    revoked = nil
-    order_item.with_lock do
-      revoked = order_item.update(order_item_params.merge(status: "Revoked")) if order_item.status == "Waiting for approval"
-    end
-    if revoked
+    case (result = revoke_result(order_item))
+    when :revoked
       MsrMailer.send_results_pp(order_item, order_item.order.user, "Failed").deliver_now
-      flash[:alert_yellow] = "The project has been revoked."
-    elsif revoked.nil?
-      flash[:error] = I18n.t("errors.shop.projects.not_waiting")
+      flash[:alert_yellow] = t("proficient_projects.flash.revoked")
+    when :not_waiting
+      flash[:alert] = I18n.t("errors.shop.projects.not_waiting")
+    when :cancelled
+      flash[:alert] = I18n.t("errors.shop.projects.order_cancelled")
     else
-      flash[:error] = validation_message(order_item, "errors.shop.projects.revoke_invalid")
+      flash[:alert] = validation_message(result.record, "errors.shop.projects.revoke_invalid")
     end
+  end
+
+  # :revoked, :not_waiting, :cancelled, or the RecordInvalid / RecordNotSaved that rolled the revoke back.
+  def revoke_result(order_item)
+    return :revoked if order_item.reject!(review_params)
+
+    order_item.errors.added?(:order, :cancelled) ? :cancelled : :not_waiting
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
+    e
   end
 
   # Saves the new project with its requirements and photos in one transaction: :created,
@@ -307,12 +308,13 @@ class ProficientProjectsController < DevelopmentProgramsController
   rescue Photo::Refused => e
     @photo_refusal = "#{I18n.t('errors.shop.projects.photos_refused_on_create')} #{e.message}"
     :refused
+  rescue ActiveRecord::RecordInvalid => e
+    refuse_training_requirement(e.record)
   end
 
   def create_training_requirements
-    Array(params[:training_requirements_id]).each_with_index do |t, i|
-      @proficient_project.create_training_requirements(t, params[:training_requirements_level][i])
-    end
+    pairs = @proficient_project.training_requirement_pairs(params[:training_requirements_id], params[:training_requirements_level])
+    pairs.each { |training_id, level| @proficient_project.create_training_requirements(training_id, level) }
   end
 
   def create_photos
@@ -334,6 +336,15 @@ class ProficientProjectsController < DevelopmentProgramsController
   rescue Photo::Refused => e
     @photo_refusal = "#{I18n.t('errors.shop.projects.photos_refused_on_update')} #{e.message}"
     :refused
+  rescue ActiveRecord::RecordInvalid => e
+    refuse_training_requirement(e.record)
+  end
+
+  # Training requirements the form could not have sent (a level it does not offer, or no level) roll the whole
+  # save back; the refused record's errors are shown with the project's.
+  def refuse_training_requirement(refused)
+    @proficient_project.errors.merge!(refused.errors) unless refused.equal?(@proficient_project)
+    :invalid
   end
 
   def create_files
@@ -355,9 +366,9 @@ class ProficientProjectsController < DevelopmentProgramsController
   end
 
   def set_files_photos_videos
-    @photos = @proficient_project.photos || []
-    @files = @proficient_project.repo_files.order(created_at: :asc)
-    @videos = @proficient_project.videos.processed.order(created_at: :asc)
+    @photos = @proficient_project.photos.includes(image_attachment: :blob)
+    @files = @proficient_project.repo_files.includes(file_attachment: :blob).order(created_at: :asc)
+    @videos = @proficient_project.videos.processed.includes(video_attachments: :blob).order(created_at: :asc)
   end
 
   # The edit form always lists the project's whole requirement set; a request that
@@ -373,7 +384,7 @@ class ProficientProjectsController < DevelopmentProgramsController
   def update_media
     update_photos
     update_files
-    update_videos
+    @proficient_project.remove_ticked_videos(params["deletevideos"])
   end
 
   # New photos are added before any ticked one is removed, so a refused photo leaves the existing
@@ -381,12 +392,11 @@ class ProficientProjectsController < DevelopmentProgramsController
   # stored file after the surrounding transaction has committed, so a failed save keeps the files.
   def update_photos
     create_photos
-    @proficient_project.photos.where(id: ticked_ids("deleteimages")).find_each(&:destroy)
+    @proficient_project.remove_ticked(:photos, params["deleteimages"])
   end
 
   def update_files
-    ticked = ticked_ids("deletefiles")
-    @proficient_project.repo_files.where(id: ticked).find_each(&:destroy)
+    @proficient_project.remove_ticked(:repo_files, params["deletefiles"])
 
     Array(params["files"]).each do |f|
       repo = RepoFile.new(file: f, proficient_project_id: @proficient_project.id)
@@ -395,25 +405,6 @@ class ProficientProjectsController < DevelopmentProgramsController
         :alert
       ] = "Make sure you only upload PDFs for the project files, the PDFs were uploaded"
     end
-  end
-
-  def update_videos
-    ticked = ticked_ids("deletevideos")
-    return if ticked.empty?
-
-    @proficient_project.videos.each do |f|
-      removed = f.video.attachments.where(id: ticked).each(&:destroy)
-      f.destroy if removed.any? && !f.reload.video.attached?
-    end
-  end
-
-  # Record ids ticked for removal on the edit form: a comma-joined string (or a list).
-  def ticked_ids(name)
-    Array(params[name]).flat_map { |v| v.to_s.split(",") }.map(&:strip).reject(&:blank?).map(&:to_i)
-  end
-
-  def get_filter_params
-    params.permit(:search, :level, :category, :my_projects, :price)
   end
 
   def set_drop_off_location

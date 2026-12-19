@@ -37,7 +37,7 @@ class FaqsController < SessionsController
       flash[:notice] = "Done"
       redirect_to faqs_path
     else
-      flash[:alert] = "Failed to update entry"
+      flash.now[:alert] = validation_message(@faq, "errors.faqs.not_updated")
       render :edit, status: :unprocessable_content
     end
   end
@@ -49,19 +49,10 @@ class FaqsController < SessionsController
     end
   end
 
+  # The client sends the ids of the FAQs in their new order; Faq.reorder! ignores anything that is not a FAQ id and
+  # appends the FAQs that were not listed.
   def reorder
-    # Ensure we only receive cold hard integers
-    # Because we're essentially trusting the client
-    # Anything that's missing, we ignore
-    # spooky scary internet
-    # Create full order list
-    # New entries don't have an order yet
-    if params[:data].present?
-      ordered_faq = (params[:data].map(&:to_i) + Faq.all.pluck(:id)).uniq
-      ordered_faq.each_with_index do |id, index|
-        Faq.find(id).update(order: index)
-      end
-    end
+    Faq.reorder!(params[:data]) if params[:data].present?
     respond_to { |format| format.json { render json: "ping" } }
   end
 

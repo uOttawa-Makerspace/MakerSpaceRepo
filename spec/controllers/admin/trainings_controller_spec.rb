@@ -35,7 +35,7 @@ RSpec.describe Admin::TrainingsController, type: :controller do
       it "should return a 200" do
         get :new
         expect(response).to have_http_status(:success)
-        expect(@controller.instance_variable_get(:@spaces).count).to eq(
+        expect(@controller.instance_variable_get(:@space_options).count).to eq(
           Space.count
         )
       end
@@ -47,7 +47,7 @@ RSpec.describe Admin::TrainingsController, type: :controller do
       it "should return 200 response" do
         get :edit, params: { id: @training.id }
         expect(response).to have_http_status(:success)
-        expect(@controller.instance_variable_get(:@spaces).count).to eq(
+        expect(@controller.instance_variable_get(:@space_options).count).to eq(
           Space.count
         )
       end
@@ -71,7 +71,7 @@ RSpec.describe Admin::TrainingsController, type: :controller do
         expect do
           post :create, params: { training: training_params }
         end.to change(Training, :count).by(0)
-        expect(flash[:alert]).to eq("Input is invalid")
+        expect(flash[:alert]).to eq("The training was not created. Name en has already been taken")
         expect(response).to have_http_status(422)
       end
     end
@@ -90,7 +90,7 @@ RSpec.describe Admin::TrainingsController, type: :controller do
               }
         expect(response).to have_http_status(422)
         expect(Training.find(@training.id).name_en).to eq(@training.name_en)
-        expect(flash[:alert]).to eq("Input is invalid")
+        expect(flash[:alert]).to eq("The training was not updated. Name en has already been taken")
       end
 
       it "should update the training" do

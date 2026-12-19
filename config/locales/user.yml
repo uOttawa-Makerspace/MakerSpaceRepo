@@ -1,5 +1,11 @@
 en:
   users:
+    unlinked_card_menu:
+      not_set: RFID card not set
+      recent_cards: Recent non-registered cards
+      tapped_at: "Tapped at %{space} %{time} ago"
+      unknown_space: unknown
+      none: No recent unlinked cards
     show:
       more_info: More information
       joined_on: Joined on
@@ -12,9 +18,7 @@ en:
       edit_profile: Edit profile
       add_flag: Add flag
       rfid_card_set: RFID card set
-      rfid_card_not_set: RFID card not set
       unregister_rfid_card: Unregister RFID card
-      unregistered_cards: Recent non-registered cards
 
       repositories: REPOSITORIES
       makes: MAKES
@@ -43,7 +47,15 @@ en:
         full_time: Full time
         current_semester: Enrolled this semester
         checked_at: "checked %{date}"
-        edit_profile: Edit your profile
+      # The admin Account tab on a member's profile: password reset link, rename form and delete button
+      rename:
+        reset_intro: "Send a password reset email to the user associated with this account. This will auto-fill and auto-submit the password reset email."
+        reset_link: "Go to reset form"
+        rename_label: "Rename user to:"
+        rename_submit: "Update username"
+        deleted: "User is deleted."
+        delete_warning: "Deleting a user will erase all associated data including certifications, repositories, etc."
+        delete_button: "Delete User"
 
     # User#identity_readable. The student phrases take the identity name and the year of study,
     # and are pluralized on the year so French can say "1re année" (feminine) but "2e année".
@@ -63,6 +75,12 @@ en:
 
 fr:
   users:
+    unlinked_card_menu:
+      not_set: Carte RFID non configurée
+      recent_cards: Cartes récentes non enregistrées
+      tapped_at: "Passée à %{space} il y a %{time}"
+      unknown_space: lieu inconnu
+      none: Aucune carte récente non associée
     show:
       more_info: Plus d'information
       joined_on: Inscrit le
@@ -75,9 +93,7 @@ fr:
       edit_profile: Modifier le profil
       add_flag: Ajouter un drapeau
       rfid_card_set: Carte RFID configurée
-      rfid_card_not_set: Carte RFID non configurée
       unregister_rfid_card: Désenregistrer une carte
-      unregistered_cards: Cartes récentes non enregistrées
 
       repositories: PROJETS
       makes: CRÉATIONS
@@ -106,7 +122,14 @@ fr:
         full_time: Temps plein
         current_semester: Inscrit ce trimestre
         checked_at: "vérifié le %{date}"
-        edit_profile: Modifier votre profil
+      rename:
+        reset_intro: "Envoyer un courriel de réinitialisation du mot de passe à l'utilisateur de ce compte. Le formulaire de réinitialisation sera rempli et envoyé automatiquement."
+        reset_link: "Aller au formulaire de réinitialisation"
+        rename_label: "Nouveau nom d'utilisateur :"
+        rename_submit: "Renommer"
+        deleted: "L'utilisateur est supprimé."
+        delete_warning: "Supprimer un utilisateur effacera toutes les données associées, y compris les certifications, les dépôts, etc."
+        delete_button: "Supprimer l'utilisateur"
 
     identity_readable:
       identities:

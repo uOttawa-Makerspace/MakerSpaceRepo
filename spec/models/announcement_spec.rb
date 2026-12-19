@@ -87,8 +87,8 @@ RSpec.describe Announcement, type: :model do
       goals = %w[all admin staff volunteer regular_user]
       goals.each { |g| create(:announcement, user: admin, public_goal: g) }
       stray = create(:announcement, :all, user: admin)
-      stray.update_columns(public_goal: "nonsense")
-      expect(Announcement.active.pluck(:public_goal)).to match_array(goals + ["nonsense"])
+      stray.update_columns(public_goal: nil)
+      expect(Announcement.active.pluck(:public_goal)).to match_array(goals + [nil])
     end
 
     it "has a regular_user scope" do

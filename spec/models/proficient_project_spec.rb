@@ -56,7 +56,6 @@ RSpec.describe ProficientProject, type: :model do
     end
 
     context "has_and_belongs_to_many" do
-      it { should have_and_belong_to_many(:users) }
     end
   end
 
@@ -70,25 +69,6 @@ RSpec.describe ProficientProject, type: :model do
         should validate_uniqueness_of(:title).case_insensitive.with_message(
                  "Title already exists"
                )
-      end
-    end
-  end
-
-  describe "Scopes" do
-    context "#filter_by_level" do
-      it "should only get private repos" do
-        # Create exactly what we need for THIS test
-        beginner_count = 2
-        create_list(:proficient_project, beginner_count)
-        create_list(:proficient_project, 2, :intermediate)
-        create(:proficient_project, :advanced)
-        
-        total_count = ProficientProject.count
-        intermediate_and_advanced_count = 3
-        
-        expect(ProficientProject.filter_by_level("Beginner").count).to eq(
-          total_count - intermediate_and_advanced_count
-        )
       end
     end
   end
@@ -130,35 +110,34 @@ RSpec.describe ProficientProject, type: :model do
       end
     end
 
-    context "#filter_by_attribute" do
-      # Add cleanup to ensure clean slate
-      before(:each) do
-        ProficientProject.destroy_all
-        
-        create_list(:proficient_project, 3) # 3 Beginners (default)
-        create(:proficient_project, :intermediate)
-        create_list(:proficient_project, 2, :advanced)
+    context "localized title and description" do
+      it "reads the title and description in the requested language, English when the French is blank" do
+        pp = create(:proficient_project, title: "Coaster", title_fr: "Sous-verre", description: "<p>Cut</p>",
+                                         description_fr: "")
+
+        expect([pp.localized_title(:fr), pp.localized_title(:en)]).to eq(%w[Sous-verre Coaster])
+        expect(pp.localized_description(:fr)).to eq("<p>Cut</p>")
+      end
+    end
+
+    describe "#remove_ticked_videos" do
+      let(:project) { create(:proficient_project) }
+      let!(:first_video) { create(:video, :with_video, proficient_project: project) }
+      let!(:second_video) { create(:video, :with_video, proficient_project: project) }
+      let(:ticked) { [first_video, second_video].map { |video| video.video.first.id }.join(",") }
+
+      it "removes the ticked files and the videos left without a file" do
+        project.remove_ticked_videos(ticked)
+        expect(Video.where(id: [first_video.id, second_video.id])).to be_empty
       end
 
-      it "should get the right level" do
-        expect(
-          ProficientProject.filter_by_attribute("level", "Beginner").count
-        ).to eq(3)
-      end
-
-      it "should get the right category" do
-        expect(
-          ProficientProject.filter_by_attribute(
-            "category",
-            Training.last.name
-          ).count
-        ).to eq(1)
-      end
-
-      it "should get the right search result" do
-        expect(
-          ProficientProject.filter_by_attribute("search", "Intermediate").count
-        ).to eq(1)
+      it "removes none of them when the surrounding write is rolled back" do
+        ProficientProject.transaction(requires_new: true) do
+          project.remove_ticked_videos(ticked)
+          raise ActiveRecord::Rollback
+        end
+        expect(Video.where(id: [first_video.id, second_video.id]).count).to eq(2)
+        expect(first_video.reload.video).to be_attached
       end
     end
 
@@ -235,6 +214,43 @@ RSpec.describe ProficientProject, type: :model do
           expect(pp_without_link.extract_valid_urls).to eq([])
         end
       end
+    end
+  end
+
+  describe "level values" do
+    # The values the database check on proficient_projects.level allows.
+    it "accepts every value the database allows, and none" do
+      ["General", "Beginner", "Intermediate", "Advanced", nil].each do |value|
+        record = build(:proficient_project, level: value)
+        record.valid?
+        expect(record.errors[:level]).to be_empty, "expected #{value.inspect} to be accepted"
+      end
+    end
+
+    it "refuses any other value with a message in English and French" do
+      record = build(:proficient_project, level: "Expert")
+      expect(record).not_to be_valid
+      expect(record.errors.full_messages_for(:level)).to eq(["Level must be one of the levels the form offers"])
+      I18n.with_locale(:fr) do
+        record.valid?
+        expect(record.errors.full_messages_for(:level)).to eq(["Niveau doit être l'un des niveaux proposés par le formulaire"])
+      end
+    end
+  end
+end
+
+RSpec.describe ProficientProject, "#training_requirement_pairs", type: :model do
+  it "pairs each training id with the level sent beside it" do
+    expect(build(:proficient_project).training_requirement_pairs(%w[3 4], %w[Beginner Advanced]))
+      .to eq([%w[3 Beginner], %w[4 Advanced]])
+  end
+
+  it "refuses trainings sent without their levels with a message in English and French" do
+    project = build(:proficient_project)
+    expect { project.training_requirement_pairs(%w[3], nil) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(project.errors[:base]).to eq(["Each required training needs a level."])
+    I18n.with_locale(:fr) do
+      expect(project.errors.full_messages).to eq(["Chaque formation requise doit avoir un niveau."])
     end
   end
 end

@@ -5,7 +5,7 @@ require "rails_helper"
 # Every rate_limit counts in RateLimitCounter (atomic across workers), never in
 # the controller's cache_store (Solid Cache cannot count a fresh key atomically).
 # The store is set once, by RateLimitStore, in each controller base.
-RSpec.describe RateLimitStore do
+RSpec.describe RateLimitStore, mutant_expression: "RateLimitStore*" do
   it "is the rate_limit every controller uses" do
     Rails.application.eager_load!
     controllers = (ActionController::Base.descendants + ActionController::API.descendants).select do |c|

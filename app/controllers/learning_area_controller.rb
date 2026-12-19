@@ -1,8 +1,9 @@
 class LearningAreaController < DevelopmentProgramsController
+  include AdminOnly
   # Package scripts are static files loaded by <script> tags, not dynamic
   # responses; the cross-origin JavaScript check would answer them 422.
   skip_after_action :verify_same_origin_request, only: :serve_scorm_asset, raise: false
-  before_action :only_admin_access, only: %i[new create edit update destroy reorder retry_scorm]
+  before_action :ensure_admin, only: %i[new create edit update destroy reorder retry_scorm]
   before_action :set_learning_module,
                 only: %i[
                   show
@@ -80,16 +81,13 @@ class LearningAreaController < DevelopmentProgramsController
   end
 
   def update
-    if @learning_module.update(learning_module_params)
+    if @learning_module.update(@learning_module.keeping_stored(learning_module_params, :project_files))
       @learning_module.process_scorm_package
       redirect_to learning_area_path(@learning_module.id),
                   notice: t('learning_area.flash.updated')
     else
-      flash[:alert] = validation_message(@learning_module, "errors.learning_area.not_updated")
+      flash.now[:alert] = validation_message(@learning_module, "errors.learning_area.not_updated")
       @training_categories = Training.all.order(:name).pluck(:name, :id)
-      @files = @learning_module.project_files_attachments.order(created_at: :asc)
-      @photos = @learning_module.photos || []
-      @videos = @learning_module.videos_attachments.order(created_at: :asc)
       render "edit", status: :unprocessable_content
     end
   end
@@ -217,22 +215,36 @@ class LearningAreaController < DevelopmentProgramsController
 
     # A whole file is read in 1 MB ranged slices too: media players ask for
     # ranges anyway, so one code path serves both.
-    sent = range || (size.positive? ? 0..(size - 1) : nil)
+    sent = range || scorm_whole_file_range(size)
     body = []
     # HEAD reads nothing from storage, so a missing file still answers 200 there
     if sent && !request.head?
-      begin
-        body = ScormAssetBody.open(blob, sent)
-      rescue ActiveStorage::FileNotFoundError
-        return scorm_refusal(:not_found)
-      rescue StandardError => e
-        Rails.error.report(e, handled: true, context: { blob_id: blob.id })
-        return scorm_refusal(:internal_server_error)
-      end
+      body = open_scorm_body(blob, sent)
+      return unless body
     end
 
     set_scorm_headers(blob, content_type, sent, range)
     self.response_body = body
+  end
+
+  # The body for the range, or nil after answering a refusal: 404 when the stored file is gone, 500 when the storage
+  # service failed (reported). Any other error is a bug and is not rescued.
+  def open_scorm_body(blob, sent)
+    ScormAssetBody.open(blob, sent)
+  rescue ActiveStorage::FileNotFoundError
+    scorm_refusal(:not_found)
+    nil
+  rescue StandardError => e
+    raise unless StorageErrors.failure?(e) || e.is_a?(ScormAssetBody::ShortRead)
+
+    Rails.error.report(e, handled: true, context: { blob_id: blob.id })
+    scorm_refusal(:internal_server_error)
+    nil
+  end
+
+  # nil for an empty file: there is nothing to read
+  def scorm_whole_file_range(size)
+    0..(size - 1) if size.positive?
   end
 
   def set_scorm_headers(blob, content_type, sent, range)
@@ -266,27 +278,28 @@ class LearningAreaController < DevelopmentProgramsController
     match = /\Abytes=(\d*)-(\d*)\z/i.match(header.to_s.strip)
     return if match.nil? || size.zero?
 
-    first, last = match[1], match[2]
-    if first.empty?
-      return if last.empty?
-      return :unsatisfiable if last.to_i.zero?
+    first, last = match.captures
+    range = first.empty? ? scorm_suffix_range(last, size) : scorm_explicit_range(first.to_i, last, size)
+    return range unless range.is_a?(Range)
 
-      start = [size - last.to_i, 0].max
-      stop = size - 1
-    else
-      start = first.to_i
-      stop = last.empty? ? size - 1 : last.to_i
-      return if stop < start
-      return :unsatisfiable if start >= size
-
-      stop = [stop, size - 1].min
-    end
-    start..[stop, start + SCORM_RANGE_WINDOW - 1].min
+    range.begin..[range.end, range.begin + SCORM_RANGE_WINDOW - 1].min
   end
 
-  def only_admin_access
-    return if current_user.admin?
-    redirect_to learning_area_index_path
+  # "bytes=-N": the last N bytes
+  def scorm_suffix_range(last, size)
+    return if last.empty?
+    return :unsatisfiable if last.to_i.zero?
+
+    [size - last.to_i, 0].max..(size - 1)
+  end
+
+  # "bytes=A-" or "bytes=A-B", the end clamped to the last byte
+  def scorm_explicit_range(start, last, size)
+    stop = last.empty? ? size - 1 : last.to_i
+    return if stop < start
+    return :unsatisfiable if start >= size
+
+    start..[stop, size - 1].min
   end
 
   # Can get module by numeric ID or by a custom shortcut
@@ -308,7 +321,9 @@ class LearningAreaController < DevelopmentProgramsController
   def learning_module_params
     params.require(:learning_module).permit(
       :title,
+      :title_fr,
       :description,
+      :description_fr,
       :shortcut_name,
       :training_id,
       :level,

@@ -9,23 +9,27 @@ import { csrfHeaders } from "./csrf";
  * Autofocus on the login modal
  */
 
+// One scroll listener for the whole visit: it reads the header of the page
+// shown, so Turbo page loads need not add another.
+document.addEventListener("scroll", function () {
+  // Add a small buffer between triggers
+  // So header doesn't jump around when exactly on the edge
+  // And actually get height of banner
+  let header = document.querySelector("#sticky-header");
+  if (!header) return;
+  let threshold = header.clientHeight;
+  if (document.documentElement.scrollTop > threshold) {
+    header
+      .querySelectorAll(".navbar")
+      .forEach((header) => header.classList.add("header-small"));
+  } else if (document.documentElement.scrollTop < threshold / 2) {
+    header
+      .querySelectorAll(".navbar")
+      .forEach((header) => header.classList.remove("header-small"));
+  }
+});
+
 document.addEventListener("turbo:load", function () {
-  document.addEventListener("scroll", function () {
-    // Add a small buffer between triggers
-    // So header doesn't jump around when exactly on the edge
-    // And actually get height of banner
-    let header = document.querySelector("#sticky-header");
-    let threshold = header.clientHeight;
-    if (document.documentElement.scrollTop > threshold) {
-      header
-        .querySelectorAll(".navbar")
-        .forEach((header) => header.classList.add("header-small"));
-    } else if (document.documentElement.scrollTop < threshold / 2) {
-      header
-        .querySelectorAll(".navbar")
-        .forEach((header) => header.classList.remove("header-small"));
-    }
-  });
   const loginModal = document.getElementById("loginModal");
   if (loginModal) {
     loginModal.addEventListener("shown.bs.modal", () => {
@@ -51,7 +55,7 @@ document.addEventListener("turbo:load", function () {
             name: title,
             path: path,
           }),
-        }).then((response) => {
+        }).then(() => {
           Turbo.visit(window.location.href);
         });
       });

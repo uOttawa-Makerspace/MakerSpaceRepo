@@ -13,7 +13,20 @@ require "rails_helper"
 #   QuickAccessLinksController: check_user (admin only)
 #   SettingsController: signed_in only (any role)
 # Guests get current_user = User.new (never nil).
-RSpec.describe "Content pages (part 2)", type: :request do
+RSpec.describe "Content pages (part 2)",
+  type: :request,
+  mutant_expression: [
+    "AnnouncementsController*",
+    "Admin::AnnouncementsController*",
+    "StaticPagesController*",
+    "FaqsController*",
+    "HelpController*",
+    "GettingStartedController*",
+    "QuickAccessLinksController*",
+    "SettingsController*",
+    "ChangelogController*",
+    "TemplateController*",
+  ] do
   def login_redirect?(path)
     expect(response).to have_http_status(:found)
     expect(CGI.unescape(response.location)).to include("/login?back_to=#{path}")
@@ -45,7 +58,7 @@ RSpec.describe "Content pages (part 2)", type: :request do
       sign_in_as(:regular)
       get announcements_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect { delete announcement_path(volunteer_ann) }.not_to change(Announcement, :count)
     end
 
@@ -373,7 +386,7 @@ RSpec.describe "Content pages (part 2)", type: :request do
       expect(response.body).to include("&lt;script&gt;alert(1)&lt;/script&gt;")
     end
 
-    describe "PUT /announcements/dismiss" do
+    describe "PUT /announcements/dismiss", mutant_expression: "AnnouncementsController#dismiss" do
       let!(:news) { ann!("all", "Everyone news") }
 
       it "persists a dismissal for a signed-in user and hides it for them only" do
@@ -467,7 +480,7 @@ RSpec.describe "Content pages (part 2)", type: :request do
           expect_admin_area_bounce(guest: role == :guest)
         end
         put reorder_faqs_path, params: { data: [faq2.id, faq1.id] }, as: :json
-        expect(response).to role == :guest ? have_http_status(:unauthorized) : redirect_to("/")
+        expect(response).to role == :guest ? have_http_status(:unauthorized) : have_http_status(:forbidden)
         expect(Faq.count).to eq(2)
         expect(faq1.reload.title_en).to eq("First?")
         expect(faq1.order).to eq(1)
@@ -507,12 +520,63 @@ RSpec.describe "Content pages (part 2)", type: :request do
       expect(flash[:alert]).not_to include("successfully")
     end
 
-    it "rejects an invalid update with 422" do
+    describe "PATCH /faqs/:id" do
+      before { sign_in_as(:admin) }
+
+      it "redirects to the list with the Done notice, shown once" do
+        patch faq_path(faq1), params: { faq: { title_en: "Edited" } }
+        expect(response).to redirect_to(faqs_path)
+        expect(flash[:notice]).to eq("Done")
+        follow_redirect!
+        expect(response.body).to include("Done")
+        get faqs_path
+        expect(response.body).not_to include("Done")
+      end
+
+      it "saves each permitted field" do
+        patch faq_path(faq1),
+              params: { faq: { title_en: "T en", title_fr: "T fr", body_en: "B en", body_fr: "B fr", order: 7 } }
+        expect(faq1.reload).to have_attributes(
+          title_en: "T en", title_fr: "T fr", body_en: "B en", body_fr: "B fr", order: 7
+        )
+      end
+
+      it "ignores a parameter that is not permitted" do
+        patch faq_path(faq1), params: { faq: { title_en: "Edited", id: faq2.id, created_at: 1.year.ago.iso8601 } }
+        expect(faq1.reload.title_en).to eq("Edited")
+        expect(faq1.created_at).to be > 1.day.ago
+        expect(Faq.unscoped.pluck(:id)).to contain_exactly(faq1.id, faq2.id)
+      end
+
+      it "re-renders the edit form with the failure alert and changes nothing" do
+        patch faq_path(faq1), params: { faq: { title_en: "" } }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include("Edit FAQ")
+        expect(flash.to_h).to eq("alert" => "The FAQ entry was not updated. Title en This field is required.")
+        expect(faq1.reload.title_en).to eq("First?")
+      end
+
+      it "answers 404 for an unknown FAQ" do
+        patch faq_path(id: 0), params: { faq: { title_en: "Edited" } }
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    it "rejects an invalid update with 422 and says what failed" do
       sign_in_as(:admin)
       patch faq_path(faq1), params: { faq: { title_en: "" } }
       expect(response).to have_http_status(:unprocessable_content)
-      expect(flash[:alert]).to eq("Failed to update entry")
+      expect(flash[:alert]).to eq("The FAQ entry was not updated. Title en This field is required.")
       expect(faq1.reload.title_en).to eq("First?")
+    end
+
+    it "shows the update failure alert on the rendered form only, not on the next page" do
+      sign_in_as(:admin)
+      patch faq_path(faq1), params: { faq: { title_en: "" } }
+      expect(response.body).to include("The FAQ entry was not updated.")
+      get faqs_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("The FAQ entry was not updated.")
     end
 
     it "reorders by the submitted id list, appending unmentioned FAQs" do
@@ -524,13 +588,14 @@ RSpec.describe "Content pages (part 2)", type: :request do
       expect(Faq.unscoped.order(:order).pluck(:id)).to eq([faq3.id, faq1.id, faq2.id])
     end
 
-    it "is a no-op with empty data and 500s/404s for an unknown id" do
+    it "is a no-op with empty data and ignores an unknown id while ordering the listed FAQs" do
       sign_in_as(:admin)
       put reorder_faqs_path, params: {}, as: :json
       expect(response).to have_http_status(:ok)
-      put reorder_faqs_path, params: { data: [0, faq1.id] }, as: :json
-      expect(response).to have_http_status(:not_found)
-      expect(faq1.reload.order).to eq(1)
+      expect(Faq.unscoped.order(:order).pluck(:id, :order)).to eq([[faq1.id, 1], [faq2.id, 2]])
+      put reorder_faqs_path, params: { data: [faq2.id, 0] }, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(Faq.unscoped.order(:order).pluck(:id, :order)).to eq([[faq2.id, 0], [faq1.id, 1]])
     end
 
     it "404s for an unknown id on edit" do
@@ -562,10 +627,11 @@ RSpec.describe "Content pages (part 2)", type: :request do
       deliveries.clear
       expect {
         perform_enqueued_jobs { post help_path, params: params }
-      }.to change(Help, :count).by(1)
+      }.to change(Help, :count).by(1).and not_change(User, :count)
       expect(response).to redirect_to(help_path)
       expect(flash[:notice]).to eq("Your issue has been submitted.")
       expect(Help.last.gh_issue_number.to_s).to eq("111")
+      expect(Help.last.user).to be_nil
       expect(deliveries.size).to eq(1)
       mail = deliveries.last
       expect(mail.to).to eq(["uottawa.makerepo@gmail.com"])
@@ -788,6 +854,78 @@ RSpec.describe "Content pages (part 2)", type: :request do
       expect(HelpFilingJob).to have_been_enqueued.with(Help.last.id)
     end
 
+    describe "what a refused submission shows" do
+      def expect_form_shown_with_typed_subject
+        expect(response).to have_http_status(422)
+        subject_field = Nokogiri::HTML(response.body).at_css("form[action='#{help_path}'] input[name='help[subject]']")
+        expect(subject_field["value"]).to eq(params[:help][:subject])
+      end
+
+      def expect_alert_not_kept_for_next_page
+        get help_path
+        expect(flash[:alert]).to be_nil
+      end
+
+      it "shows the form with what was typed after a failed captcha, once" do
+        allow(TurnstileHelper).to receive(:verification_enabled?).and_return(true)
+        stub_request(:post, TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT)
+          .to_return(status: 200, body: { success: false }.to_json)
+        expect { post help_path, params: params }.not_to change(Help, :count)
+        expect(flash[:alert]).to eq("Captcha check failed, please try again.")
+        expect_form_shown_with_typed_subject
+        expect_alert_not_kept_for_next_page
+      end
+
+      it "shows the form with what was typed and the reason after invalid input, once" do
+        invalid = { help: params[:help].merge(email: "not-an-email") }
+        expect { post help_path, params: invalid }.not_to change(Help, :count)
+        expect(flash[:alert]).to start_with("Your issue was not submitted. ")
+        expect_form_shown_with_typed_subject
+        expect_alert_not_kept_for_next_page
+      end
+
+      it "reports a database failure and shows the form with what was typed and a reference, once" do
+        allow_any_instance_of(Help).to receive(:submit).and_raise(ActiveRecord::StatementInvalid, "insert failed")
+        expect(Rails.error).to receive(:report).with(
+          an_instance_of(ActiveRecord::StatementInvalid),
+          hash_including(handled: true, context: hash_including(source: "help#create"))
+        )
+        expect { post help_path, params: params }.not_to change(Help, :count)
+        expect(flash[:alert]).to match(/\b[0-9a-f]{8}\b/)
+        expect_form_shown_with_typed_subject
+        expect_alert_not_kept_for_next_page
+      end
+    end
+
+    describe "with captcha verification off", mutant_expression: "TurnstileHelper*" do
+      it "accepts a submission without a captcha answer and does not ask Cloudflare" do
+        expect(TurnstileHelper.verification_enabled?).to be(false)
+        expect { post help_path, params: params }.to change(Help, :count).by(1)
+        expect(response).to redirect_to(help_path)
+        expect(a_request(:post, TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT)).not_to have_been_made
+      end
+    end
+
+    describe "the share-my-email box" do
+      def share_email_saved(extra)
+        expect { post help_path, params: params.merge(extra) }.to change(Help, :count).by(1)
+        Help.last.share_email
+      end
+
+      it "counts a ticked box as yes" do
+        expect(share_email_saved(share_email: "1")).to be(true)
+      end
+
+      it "counts a box that is posted as 0 or false as no" do
+        expect(share_email_saved(share_email: "0")).to be(false)
+        expect(share_email_saved(share_email: "false")).to be(false)
+      end
+
+      it "counts a box that is not posted as no" do
+        expect(share_email_saved({})).to be_falsey
+      end
+    end
+
     it "re-renders a refused form that posts again, and the retry succeeds" do
       post help_path, params: { help: params[:help].merge(subject: "short") }
       expect(response).to have_http_status(422)
@@ -800,7 +938,11 @@ RSpec.describe "Content pages (part 2)", type: :request do
   end
 
   # ------------------------------------------------------------------
-  describe "GettingStartedController" do
+  describe "GettingStartedController",
+    mutant_expression: [
+      "GettingStartedController#setting_up_account",
+      "GettingStartedController#creating_repository",
+    ] do
     it "serves both guides publicly" do
       get getting_started_sua_path
       expect(response).to have_http_status(:ok)
@@ -868,6 +1010,16 @@ RSpec.describe "Content pages (part 2)", type: :request do
       expect(QuickAccessLink.exists?(link.id)).to be(false)
     end
 
+    it "refuses an update to a path that is not a page, says why, and keeps the link" do
+      me = sign_in_as(:admin)
+      link = QuickAccessLink.create!(user: me, name: "Home", path: "/")
+      post quick_access_links_update_path(link), params: { name: "Bad", path: "/no/such/route/at/all/xyz" },
+                                                 headers: { "HTTP_REFERER" => "http://www.example.com/faq" }
+      expect(response).to redirect_to("http://www.example.com/faq")
+      expect(flash[:alert]).to eq("The quick access link was not updated. Path must be a valid path")
+      expect(link.reload).to have_attributes(name: "Home", path: "/")
+    end
+
     it "rejects invalid and duplicate paths with an alert redirect" do
       me = sign_in_as(:admin)
       post quick_access_links_create_path, params: { name: "Bad", path: "/no/such/route/at/all/xyz" }
@@ -919,7 +1071,7 @@ RSpec.describe "Content pages (part 2)", type: :request do
   end
 
   # ------------------------------------------------------------------
-  describe "ChangelogController" do
+  describe "ChangelogController", mutant_expression: "ChangelogController#index" do
     # CHANGELOG.md is produced by the release pipeline and is not in the repository, so each
     # example stands in a file for it; the missing-file example overrides this.
     before do

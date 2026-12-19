@@ -6,7 +6,14 @@ require "rails_helper"
 # admin edit forms, the volunteer list, the JSON of the legacy profile and of
 # /api/v1/users/:username, and the new users report (on screen and in the
 # spreadsheet).
-RSpec.describe "Year of study shown and reported", type: :request do
+RSpec.describe "Year of study shown and reported",
+  type: :request,
+  mutant_expression: [
+    "User::YearOfStudy*",
+    "UsersController*",
+    "Admin::UsersController*",
+    "Admin::ReportGeneratorController*",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:password) { "asa32A353#" }
@@ -126,7 +133,8 @@ RSpec.describe "Year of study shown and reported", type: :request do
     end
   end
 
-  describe "setting the year records it as the new reference point" do
+  describe "setting the year records it as the new reference point",
+    mutant_expression: ["UsersController#create", "UsersController#update", "Admin::UsersController#update"] do
     def reference(user)
       user.reload.attributes.values_at("year_of_study", "year_of_study_entered", "year_of_study_set_on",
                                        "year_of_study_set_by")

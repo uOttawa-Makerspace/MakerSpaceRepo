@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Every way a person is signed in to or out of a space from the staff dashboard
 # (add_users, remove_users, sign_out_all_users, import_excel) and the card tap.
-RSpec.describe "Signing in and out of a space", type: :request do
+RSpec.describe "Signing in and out of a space", type: :request, mutant_expression: "StaffDashboardController*" do
   include StaffDashboardSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -13,7 +13,7 @@ RSpec.describe "Signing in and out of a space", type: :request do
   let!(:staff) { sign_in_as(:staff, space: space) }
   let(:visitor) { create(:user, :regular_user) }
 
-  describe "add_users" do
+  describe "add_users", mutant_expression: "StaffDashboardController#sign_in_users" do
     it "signing the same user in twice leaves one active session in the space" do
       2.times { put "/staff_dashboard/add_users", params: { added_users: visitor.username }, as: :json }
       expect(LabSession.where(user: visitor, space: space).active.count).to eq(1)
@@ -26,7 +26,7 @@ RSpec.describe "Signing in and out of a space", type: :request do
     end
   end
 
-  describe "remove_users" do
+  describe "remove_users", mutant_expression: "StaffDashboardController#sign_out_users" do
     it "ends only the sessions in the staff member's space" do
       here = sign_in_session(visitor, space)
       elsewhere = sign_in_session(visitor, other_space)
@@ -44,7 +44,7 @@ RSpec.describe "Signing in and out of a space", type: :request do
     end
   end
 
-  describe "sign_out_all_users" do
+  describe "sign_out_all_users", mutant_expression: "StaffDashboardController#sign_out_all_users" do
     it "ends every active session in the space and none in another space" do
       first = sign_in_session(visitor, space)
       second = sign_in_session(visitor, space)
@@ -56,7 +56,7 @@ RSpec.describe "Signing in and out of a space", type: :request do
     end
   end
 
-  describe "import_excel" do
+  describe "import_excel", mutant_expression: "StaffDashboardController#import_excel" do
     let(:sheet) do
       fixture_file_upload(
         Rails.root.join("spec/support/assets", "excel-login.xlsx"),

@@ -16,6 +16,17 @@ module PaymentRecordsCleanup
     end
   end
 
+  # Every locker rental, locker, locker size and user created since `mark_ids(LockerRental, Locker, LockerSize, User)`
+  # (spec/support/created_rows_mark.rb), with the rentals' payment records.
+  def delete_locker_records_since_mark
+    rental_ids = created_since_mark(LockerRental).pluck(:id)
+    delete_locker_payment_records(rental_ids)
+    LockerRental.unscoped.where(id: rental_ids).delete_all
+    created_since_mark(Locker).delete_all
+    created_since_mark(LockerSize).delete_all
+    created_since_mark(User).delete_all
+  end
+
   private
 
   def delete_ledger_entries(entry_ids)

@@ -19,7 +19,7 @@ RSpec.describe ProjectRequirementsController, type: :controller do
         expect {
           post :create, params: { id: pp, required_project_id: required_pp }
         }.to change(ProjectRequirement, :count).by(0)
-        expect(response).to redirect_to proficient_projects_path
+        expect(response).to redirect_to root_path
       end
     end
 

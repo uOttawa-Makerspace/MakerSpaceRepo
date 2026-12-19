@@ -14,8 +14,16 @@ RSpec.describe "Translation keys used by the app" do
   known_missing = %w[]
 
   before(:context) do
-    leaves = I18n::Tasks::BaseTask.new.missing_keys.leaves
+    tasks = I18n::Tasks::BaseTask.new
+    @used = tasks.used_tree.key_names
+    leaves = tasks.missing_keys.leaves
     @missing = leaves.map { |leaf| "#{leaf.data[:locale] || 'all'}:#{leaf.full_key(root: false)}" }.uniq
+  end
+
+  # A scanner that reads no source finds no keys and so no missing ones. The app uses about 3300
+  # keys today; lower this only when keys are removed on purpose.
+  it "finds the keys the app uses" do
+    expect(@used.size).to be > 3000
   end
 
   it "defines every key the app uses in English and French" do

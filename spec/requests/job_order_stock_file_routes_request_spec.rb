@@ -5,7 +5,8 @@ require "rails_helper"
 # Job order files are served only through the order's file route, which checks who is signed in. The stock Active
 # Storage routes answer 404 for them, so a stock URL handed out before that route existed no longer serves the file.
 # Every other stored file is served by the stock routes as before.
-RSpec.describe "Job order files on the Active Storage routes", type: :request do
+RSpec.describe "Job order files on the Active Storage routes", type: :request,
+  mutant_expression: ["StockFileGuard*", "JobOrderBlob*", "JobOrders::FilesController*"] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }

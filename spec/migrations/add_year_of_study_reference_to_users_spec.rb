@@ -12,10 +12,7 @@ RSpec.describe AddYearOfStudyReferenceToUsers do
   let(:connection) { ActiveRecord::Base.connection }
   let(:new_columns) { %w[year_of_study_entered year_of_study_set_on year_of_study_set_by] }
 
-  after do
-    travel_back
-    User.reset_column_information
-  end
+  after { travel_back }
 
   def migrate(direction)
     ActiveRecord::Migration.suppress_messages { described_class.new.migrate(direction) }

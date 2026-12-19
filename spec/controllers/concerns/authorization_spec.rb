@@ -80,13 +80,26 @@ RSpec.describe Authorization, type: :controller do
       allow(controller).to receive(:current_user).and_return(build_stubbed(:user, :regular_user))
       get :guarded
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
     it "answers 403 to a script request when the predicate fails" do
       allow(controller).to receive(:current_user).and_return(build_stubbed(:user, :regular_user))
       get :guarded, format: :json
       expect(response).to have_http_status(:forbidden)
+    end
+
+    it "answers 403 to a page's own background request (XMLHttpRequest) when the predicate fails" do
+      allow(controller).to receive(:current_user).and_return(build_stubbed(:user, :regular_user))
+      get :guarded, xhr: true
+      expect(response).to have_http_status(:forbidden)
+    end
+
+    it "sends a file download back home when the predicate fails" do
+      allow(controller).to receive(:current_user).and_return(build_stubbed(:user, :regular_user))
+      get :guarded, format: :xlsx
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
   end
 

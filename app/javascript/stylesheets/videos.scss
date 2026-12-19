@@ -1,17 +1,16 @@
 label.custom-instructable-upload-video {
-  font-size: 10px;
   background-color: rgba(238, 238, 238, 0.3);
   font:
     300 0.8em "Roboto",
     sans-serif !important;
-  color: #4682b4 !important;
+  color: var(--mr-color-action-text) !important;
   padding: 5px 10px;
   border-radius: 3px;
   cursor: pointer;
-  border: 1px solid #aaa;
+  border: 1px solid var(--mr-color-border-control);
 
   &:hover {
-    background-color: rgba(119, 136, 153, 0.2);
+    background-color: var(--bs-tertiary-bg);
   }
 }
 

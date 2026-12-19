@@ -7,7 +7,8 @@ require "rails_helper"
 # Every POST is signed with the test secret (see spec/support/shopify_webhook_helpers.rb);
 # unsigned or wrongly signed ones are rejected, see the HMAC examples below. No network: payloads carry the metafield inline; the Shopify
 # fallback lookup (`draft_order_metafields`) is stubbed.
-RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request do
+RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request,
+  mutant_expression: ["CustomWebhooksController*", "ShopOrderApplier::LockerHandler"] do
   include ActiveJob::TestHelper
 
   # The webhook stores the order and queues ApplyProcessedOrderJob; the job runs inline here, as the queue would.
@@ -55,7 +56,7 @@ RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request do
     expect(response.body).to be_blank
     rental.reload
     expect(rental.state).to eq("active")
-    expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+    expect(rental.owned_until.utc.iso8601(6)).to eq("2027-01-01T04:59:59.999999Z")
     expect(rental.paid_at).to eq(freeze)
     # the webhook activation does not set decided_by
     expect(rental.decided_by).to be_present # factory's, untouched
@@ -117,7 +118,7 @@ RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request do
     expect(ActionMailer::Base.deliveries).to be_empty # no second "assigned" mail
   end
 
-  describe "amounts" do
+  describe "amounts", mutant_expression: ["CustomWebhooksController#orders_paid", "ShopOrderApplier::LockerHandler"] do
     let(:title) { "TEST locker on #{Rails.env} environment." }
 
     it "stores nil locker amount (and the order total apart) when the locker line cannot be identified" do
@@ -276,10 +277,11 @@ RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request do
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
-  # Real Shopify payloads carry a numeric draft_order_id and no inline metafields;
-  # the controller queries Shopify for them. Only the HTTP endpoint is stubbed:
+  # Real Shopify payloads carry no draft_order_id and no inline metafields;
+  # the controller queries Shopify for them (the draft, when a payload names one). Only the HTTP endpoint is stubbed:
   # draft_order_metafields and the GraphQL client run for real.
-  describe "draft order metafield lookup over HTTP (draft_order_metafields not stubbed)" do
+  describe "draft order metafield lookup over HTTP (draft_order_metafields not stubbed)",
+    mutant_expression: ["CustomWebhooksController#orders_paid", "ShopOrderApplier::LockerHandler"] do
     let!(:rental) { create(:locker_rental, :await_payment) }
     let!(:bystander) { create(:locker_rental, :await_payment) }
 
@@ -325,14 +327,14 @@ RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request do
         { "namespace" => "makerepo", "key" => "membership_db_reference", "value" => bystander.id.to_s },
         { "namespace" => "makerepo", "key" => "locker_db_reference", "value" => rental.id.to_s }
       ))
-      deliver_paid({ id: 7, tags: [tag], draft_order_id: 5 })
+      deliver_paid({ id: 7, tags: "x, #{tag}", admin_graphql_api_id: "gid://shopify/Order/7" })
       expect(rental.reload.state).to eq("active")
       expect(bystander.reload.state).to eq("await_payment")
     end
 
     it "does nothing when Shopify returns no locker_db_reference" do
       stub_shopify_graphql("query NodeMetafields", metafields_response)
-      deliver_paid({ tags: [tag], draft_order_id: 1 })
+      deliver_paid({ tags: "x, #{tag}", admin_graphql_api_id: "gid://shopify/Order/1" })
       expect(response).to have_http_status(:ok)
       expect(LockerRental.where(state: "active")).to be_empty
     end
@@ -342,7 +344,8 @@ RSpec.describe "Shopify orders_paid webhook (locker path)", type: :request do
   # A payment for a renter who is not eligible (deactivated, soft-deleted, or both) is recorded as HELD: the
   # rental is never activated, one report is made, staff decide (refund / dismiss / assign). The webhook
   # answers 200 and still applies the order's other effects.
-  describe "a paid locker whose renter is not eligible" do
+  describe "a paid locker whose renter is not eligible",
+    mutant_expression: ["CustomWebhooksController#orders_paid", "ShopOrderApplier::LockerHandler"] do
     let(:cc_product_id) { 4_359_597_129_784 }
     let(:member) { create(:user, :regular_user) }
     let!(:tier) { create(:membership_tier, title_en: "1 Day Membership", title_fr: "Adhesion 1 jour", duration: 1) }

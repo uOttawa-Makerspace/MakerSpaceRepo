@@ -1,4 +1,5 @@
 class PrinterIssuesController < StaffAreaController
+  include AdminOnly
   layout "staff_area"
 
   before_action :ensure_admin, only: :update_notification_email
@@ -120,12 +121,6 @@ class PrinterIssuesController < StaffAreaController
   # The page names each issue's printer; the JSON list does not, so only the page loads them.
   def preload_printers(issues)
     ActiveRecord::Associations::Preloader.new(records: issues.to_a, associations: { printer: :printer_type }).call
-  end
-
-  def ensure_admin
-    return if current_user.admin?
-
-    redirect_to printer_issues_path, alert: "Only admins can change the notification email."
   end
 
   def printer_issue_params

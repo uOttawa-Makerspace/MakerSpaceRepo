@@ -11,18 +11,12 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
   self.use_transactional_tests = false
   include ActiveJob::TestHelper
 
+  # Declared above the let!s, so it runs first: see delete_locker_records_since_mark.
+  before { mark_ids(LockerRental, Locker, LockerSize, User) }
   let!(:renter) { create(:user) }
   let!(:rental) { create(:locker_rental, :await_payment, rented_by: renter) }
 
-  after do
-    delete_locker_payment_records([rental.id])
-    LockerRental.where(id: rental.id).delete_all
-    locker = Locker.find_by(id: rental.locker_id)
-    decider = User.unscoped.where(id: rental.decided_by_id)
-    locker&.destroy
-    locker&.locker_size&.destroy
-    User.unscoped.where(id: [renter.id, *decider.pluck(:id)]).delete_all
-  end
+  after { delete_locker_records_since_mark }
 
   # release: the queue the paused thread waits on, so a failure here cannot leave it hanging.
   def wait_until_blocked_on_lock(release, timeout: 5)
@@ -45,7 +39,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
       LockerRental.transaction do
         LockerRental.find(rental.id).update!(state: :active)
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       :committed
     end
@@ -67,7 +61,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
       User.transaction do
         User.find(renter.id).deactivate!
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       :committed
     end
@@ -93,7 +87,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
       User.transaction do
         User.find(renter.id).deactivate!
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       :committed
     end
@@ -114,7 +108,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
     allow_any_instance_of(described_class).to receive(:renter_eligible?).and_wrap_original do |original, *args|
       if paused_once.make_true
         first_in << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -329,7 +323,7 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model do
       expect(reports.size).to eq(1)
       error, opts = reports.first
       expect(error).to be_a(LockerRental::DraftOrderNotDeleted)
-      expect(error.message).to eq("Shopify did not delete the unused draft order #{fake.draft_id}: not deletable")
+      expect(error.message).to eq("Shopify did not delete the unused draft order #{fake.draft_id}: 1 user error(s) on id")
       expect(opts).to include(handled: true, severity: :error)
       expect(opts[:context]).to eq(locker_rental_id: rental.id, step: "delete_unused_shopify_draft_order")
     end

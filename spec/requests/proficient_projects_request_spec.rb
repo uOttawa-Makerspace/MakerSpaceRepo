@@ -11,8 +11,10 @@ require "rails_helper"
 #   staff or admin  requests approve_project revoke_project (others -> development_programs_path + alert)
 #   show            ordered/in-progress/awarded buyer, staff or admin
 #   complete_project, modals, badge text: signed in only
-RSpec.describe "Proficient projects (HTTP contract)", type: :request do
+RSpec.describe "Proficient projects (HTTP contract)", type: :request,
+  mutant_expression: "ProficientProjectsController*" do
   include ContentSpecHelpers
+  include FailingMailServer
 
   let(:training) { create(:training, skill: create(:skill, name: "Technical")) }
   let!(:project) { create(:proficient_project, training: training, title: "Cool widget") }
@@ -26,6 +28,10 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
   def project_params(**over)
     { proficient_project: { title: "Brand new project", description: "d", training_id: training.id,
                             level: "Beginner", cc: 5 }.merge(over) }
+  end
+
+  def submit_project(comments)
+    put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: comments } }
   end
 
   def run_jobs(&blk)
@@ -46,7 +52,8 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET index / show" do
+  describe "GET index / show",
+    mutant_expression: ["ProficientProjectsController#index", "ProficientProjectsController#show"] do
     it "renders the index for any signed-in user, no program needed" do
       content_sign_in_as(:regular)
       get proficient_projects_path
@@ -60,6 +67,12 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       expect(flash[:alert]).to eq("You cannot access this area.")
     end
 
+    it "show says so in French for a French request" do
+      content_sign_in_as(:regular)
+      get proficient_project_path(project), params: { locale: "fr" }
+      expect(flash[:alert]).to eq("Vous ne pouvez pas accéder à cette zone.")
+    end
+
     ["In progress", "Awarded", "Waiting for approval"].each do |status|
       it "show renders for a buyer whose item is '#{status}'" do
         order_item_for(buyer, status: status)
@@ -67,6 +80,17 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         get proficient_project_path(project)
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Cool widget")
+      end
+    end
+
+    it "show and edit render a gallery of several photos, each with its image" do
+      photos = create_list(:photo, 3, proficient_project: project)
+      content_sign_in_as(:admin)
+
+      [proficient_project_path(project), edit_proficient_project_path(project)].each do |path|
+        get path
+        expect(response).to have_http_status(:ok)
+        photos.each { |photo| expect(response.body).to include(photo.image.blob.signed_id) }
       end
     end
 
@@ -102,18 +126,18 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
 
   describe "admin-only: new / edit / create / update / destroy" do
     %i[regular staff].each do |role|
-      it "#{role} is silently redirected to the index (no flash) and changes nothing" do
+      it "#{role} is sent home with the no-access message and changes nothing" do
         content_sign_in_as(role)
         get new_proficient_project_path
-        expect(response).to redirect_to(proficient_projects_path)
-        expect(flash[:alert]).to be_nil
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         get edit_proficient_project_path(project)
-        expect(response).to redirect_to(proficient_projects_path)
+        expect(response).to redirect_to(root_path)
         expect { post proficient_projects_path, params: project_params }.not_to change(ProficientProject, :count)
         patch proficient_project_path(project), params: project_params(title: "Hacked")
         expect(project.reload.title).to eq("Cool widget")
         expect { delete proficient_project_path(project) }.not_to change(ProficientProject, :count)
-        expect(response).to redirect_to(proficient_projects_path)
+        expect(response).to redirect_to(root_path)
       end
     end
 
@@ -129,7 +153,50 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       expect(response.body).not_to include("Cc Points")
     end
 
-    describe "create" do
+    it "lists several stored files and processed videos, oldest first, on the edit form" do
+      newer = create(:repo_file, proficient_project: project, created_at: 1.day.ago)
+      older = create(:repo_file, proficient_project: project, created_at: 2.days.ago)
+      newer.file.blob.update!(filename: "newer-file.pdf")
+      older.file.blob.update!(filename: "older-file.pdf")
+      later_video = create(:video, :with_video, proficient_project: project, processed: true, created_at: 1.day.ago)
+      earlier_video = create(:video, :with_video, proficient_project: project, processed: true, created_at: 2.days.ago)
+      later_video.video.first.blob.update!(filename: "later-video.mp4")
+      earlier_video.video.first.blob.update!(filename: "earlier-video.mp4")
+      content_sign_in_as(:admin)
+
+      get edit_proficient_project_path(project)
+
+      doc = Nokogiri::HTML5(response.body)
+      listed = ->(container) { doc.css("#{container} td:first-child").map { |td| td.text.strip } }
+      expect(listed.call("#file-container")).to eq(["older-file.pdf", "newer-file.pdf"])
+      expect(listed.call("#video-container")).to eq(["earlier-video.mp4", "later-video.mp4"])
+    end
+
+    # The photo refusal examples inside cover the update action as well as create.
+    # Categories and drop-off locations are created out of alphabetical order, so a page that
+    # lists them unsorted shows them in the wrong order.
+    def seed_form_choices
+      create(:training, name_en: "Zulu welding")
+      create(:training, name_en: "Alpha sewing")
+      create(:drop_off_location, name: "Workshop Zed")
+      create(:drop_off_location, name: "Annex Alpha")
+    end
+
+    def form_choices(html)
+      doc = Nokogiri::HTML5(html)
+      categories = doc.css("select#training_id_field option")
+      locations = doc.css("select#proficient_project_drop_off_location_id option")
+      { categories: categories.map { |o| [o.text, o["value"].to_i] },
+        locations: locations.map(&:text) }
+    end
+
+    def expected_form_choices
+      { categories: Training.order(:name_en).pluck(:name_en, :id),
+        locations: ["No Location"] + DropOffLocation.order(:name).pluck(:name) }
+    end
+
+    describe "create",
+             mutant_expression: ["ProficientProjectsController#create", "ProficientProjectsController#update"] do
       before { content_sign_in_as(:admin) }
 
       it "persists, capitalizes the title (before_save) and redirects to the project" do
@@ -141,6 +208,11 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         expect(flash[:notice]).to eq("Proficient Project successfully created.")
       end
 
+      it "says the project was created in French for a French request" do
+        post proficient_projects_path, params: project_params.merge(locale: "fr")
+        expect(flash[:notice]).to eq("Le projet de compétence a été créé.")
+      end
+
       it "renders new with 422 for a blank or duplicate title" do
         expect { post proficient_projects_path, params: project_params(title: "") }.not_to change(ProficientProject, :count)
         expect(response).to have_http_status(:unprocessable_content)
@@ -149,10 +221,57 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         expect(response).to have_http_status(:unprocessable_content)
       end
 
+      it "lists the categories and drop-off locations in name order on the form shown for a failed create" do
+        seed_form_choices
+        post proficient_projects_path, params: project_params(title: "")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(form_choices(response.body)).to eq(expected_form_choices)
+        expect(form_choices(response.body)[:categories].size).to be >= 3
+      end
+
+      it "shows the create and update failure alerts on the rendered form only, not on the next page" do
+        post proficient_projects_path, params: project_params(title: "")
+        expect(response.body).to include("The project could not be created:")
+        get proficient_projects_path
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("The project could not be created:")
+
+        patch proficient_project_path(project), params: project_params(title: "")
+        expect(response.body).to include("The changes could not be saved:")
+        get proficient_projects_path
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include("The changes could not be saved:")
+      end
+
       it "refuses a title that differs from an existing one only by letter case" do
         expect { post proficient_projects_path, params: project_params(title: "cool widget") }.not_to change(ProficientProject, :count)
         expect(response).to have_http_status(:unprocessable_content)
         expect(ProficientProject.where(title: "Cool widget").count).to eq(1)
+      end
+
+      it "refuses a level the form does not offer with a message and creates nothing" do
+        expect { post proficient_projects_path, params: project_params(level: "Expert") }.not_to change(ProficientProject, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq("The project could not be created: Level must be one of the levels the form offers")
+      end
+
+      it "refuses a training requirement level the form does not offer and creates neither the project nor the requirement" do
+        t2 = create(:training)
+        expect do
+          post proficient_projects_path,
+               params: project_params.merge(training_requirements_id: [t2.id], training_requirements_level: ["Expert"])
+        end.not_to change { [ProficientProject.count, TrainingRequirement.count] }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq("The project could not be created: Level must be one of the levels the form offers")
+      end
+
+      it "refuses required trainings sent without their levels with a message and creates nothing" do
+        t2 = create(:training)
+        expect do
+          post proficient_projects_path, params: project_params.merge(training_requirements_id: [t2.id])
+        end.not_to change { [ProficientProject.count, TrainingRequirement.count] }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq("The project could not be created: Each required training needs a level.")
       end
 
       it "creates training requirements from parallel arrays" do
@@ -238,7 +357,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       end
     end
 
-    describe "update" do
+    describe "update", mutant_expression: "ProficientProjectsController#update" do
       before { content_sign_in_as(:admin) }
 
       it "updates attributes, capitalizes, redirects with a notice" do
@@ -249,10 +368,80 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         expect(flash[:notice]).to eq("Proficient Project successfully updated.")
       end
 
+      it "says the project was updated in French for a French request" do
+        patch proficient_project_path(project), params: project_params(title: "renamed thing").merge(locale: "fr")
+        expect(flash[:notice]).to eq("Le projet de compétence a été mis à jour.")
+      end
+
+      it "refuses a level the form does not offer with a message and keeps the stored one" do
+        patch proficient_project_path(project), params: project_params(level: "Expert")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq("The changes could not be saved: Level must be one of the levels the form offers")
+        expect(project.reload.level).to eq("Beginner")
+      end
+
       it "re-renders edit with 422 on a blank title" do
         patch proficient_project_path(project), params: project_params(title: "")
         expect(response).to have_http_status(:unprocessable_content)
         expect(flash[:alert]).to eq("The changes could not be saved: Title A title is required.")
+      end
+
+      it "shows the failure alert on the rendered edit form only, not on the next page" do
+        patch proficient_project_path(project), params: project_params(title: "")
+        expect(response.body).to include("The changes could not be saved:")
+        get proficient_projects_path
+        expect(response.body).not_to include("The changes could not be saved:")
+      end
+
+      it "lists the categories and drop-off locations in name order on the form shown for a failed update" do
+        seed_form_choices
+        patch proficient_project_path(project), params: project_params(title: "")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(form_choices(response.body)).to eq(expected_form_choices)
+        expect(form_choices(response.body)[:categories].size).to be >= 3
+      end
+
+      it "keeps a ticked video when the edit is refused" do
+        video = create(:video, :with_video, proficient_project: project)
+        params = project_params(title: "").merge(deletevideos: "#{video.video.first.id},")
+        patch proficient_project_path(project), params: params
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Video.exists?(video.id)).to be(true)
+        expect(video.reload.video).to be_attached
+      end
+
+      it "lists the stored photos on a failed update's form, reading their images in a constant number of queries" do
+        create(:photo, proficient_project: project)
+        failed_update = -> { patch proficient_project_path(project), params: project_params(title: "") }
+        few = selects_on("active_storage_blobs", &failed_update)
+        2.times { create(:photo, proficient_project: project) }
+        many = selects_on("active_storage_blobs", &failed_update)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Nokogiri::HTML5(response.body).css("#image-container .image-item").size).to eq(3)
+        expect(many.size).to eq(few.size)
+      end
+
+      it "lists the stored files and processed videos, oldest first, on the form shown for a failed update" do
+        # created newest first, so listing by id would give the wrong order
+        newer = create(:repo_file, proficient_project: project, created_at: 1.day.ago)
+        older = create(:repo_file, proficient_project: project, created_at: 2.days.ago)
+        newer.file.blob.update!(filename: "newer-file.pdf")
+        older.file.blob.update!(filename: "older-file.pdf")
+        later_video = create(:video, :with_video, proficient_project: project, processed: true, created_at: 1.day.ago)
+        earlier_video = create(:video, :with_video, proficient_project: project, processed: true,
+                                                    created_at: 2.days.ago)
+        pending_video = create(:video, :with_video, proficient_project: project, processed: false)
+        later_video.video.first.blob.update!(filename: "later-video.mp4")
+        earlier_video.video.first.blob.update!(filename: "earlier-video.mp4")
+        pending_video.video.first.blob.update!(filename: "pending-video.mp4")
+
+        patch proficient_project_path(project), params: project_params(title: "")
+
+        doc = Nokogiri::HTML5(response.body)
+        listed = ->(container) { doc.css("#{container} td:first-child").map { |td| td.text.strip } }
+        expect(listed.call("#file-container")).to eq(["older-file.pdf", "newer-file.pdf"])
+        expect(listed.call("#video-container")).to eq(["earlier-video.mp4", "later-video.mp4"])
       end
 
       it "adds new images and deletes the ticked image" do
@@ -341,7 +530,21 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         expect(ActiveStorage::Attachment.exists?(video_id)).to be(false)
       end
 
-      describe "training requirements" do
+      it "removes no photo, file or video of another project ticked by id" do
+        elsewhere = create(:proficient_project)
+        photo = create(:photo, proficient_project: elsewhere)
+        file = create(:repo_file, proficient_project: elsewhere)
+        video = create(:video, :with_video, proficient_project: elsewhere)
+        patch proficient_project_path(project),
+              params: project_params.merge(deleteimages: "#{photo.id},", deletefiles: "#{file.id},",
+                                           deletevideos: "#{video.video.first.id},")
+        expect(response).to redirect_to(proficient_project_path(project.id))
+        expect(photo.reload.image).to be_attached
+        expect(file.reload.file).to be_attached
+        expect(video.reload.video).to be_attached
+      end
+
+      describe "training requirements", mutant_expression: "ProficientProjectsController#update" do
         let(:t2) { create(:training) }
         let!(:existing) { create(:training_requirement, :"3d_printing", proficient_project: project) }
 
@@ -365,6 +568,25 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
           expect(requirement_pairs).to contain_exactly([existing.training_id, existing.level], [t2.id, "Advanced"])
         end
 
+        it "refuses a requirement level the form does not offer with a message and keeps the stored set" do
+          patch proficient_project_path(project),
+                params: project_params(title: "Renamed").merge(training_requirements_id: [t2.id],
+                                                               training_requirements_level: ["Expert"])
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(flash[:alert]).to eq("The changes could not be saved: Level must be one of the levels the form offers")
+          expect(requirement_pairs).to eq([[existing.training_id, existing.level]])
+          expect(project.title).to eq("Cool widget")
+        end
+
+        it "refuses required trainings sent without their levels with a message and keeps the stored set" do
+          patch proficient_project_path(project),
+                params: project_params(title: "Renamed").merge(training_requirements_id: [t2.id])
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(flash[:alert]).to eq("The changes could not be saved: Each required training needs a level.")
+          expect(requirement_pairs).to eq([[existing.training_id, existing.level]])
+          expect(project.title).to eq("Cool widget")
+        end
+
         it "saves nothing, requirements included, when the edit fails validation" do
           patch proficient_project_path(project),
                 params: project_params(title: "").merge(training_requirements_id: [t2.id], training_requirements_level: ["Advanced"])
@@ -384,7 +606,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       end
     end
 
-    describe "destroy" do
+    describe "destroy", mutant_expression: "ProficientProjectsController#destroy" do
       before { content_sign_in_as(:admin) }
 
       it "hard-deletes with dependents (photos, requirements, kits, order items) and redirects" do
@@ -398,6 +620,11 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
           .and change(OrderItem, :count).by(-1)
         expect(response).to redirect_to(proficient_projects_path)
         expect(flash[:notice]).to eq("Proficient Project has been successfully deleted.")
+      end
+
+      it "says the project was deleted in French for a French request" do
+        delete proficient_project_path(project), params: { locale: "fr" }
+        expect(flash[:notice]).to eq("Le projet de compétence a été supprimé.")
       end
 
       it "refuses to delete a project whose sessions hold certifications, keeping all of it" do
@@ -425,12 +652,12 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET requests (staff queue)" do
-    it "redirects a regular user to the development programs page with an alert" do
+  describe "GET requests (staff queue)", mutant_expression: "ProficientProjectsController#requests" do
+    it "sends a regular user home with the no-access message" do
       content_sign_in_as(:regular)
       get requests_proficient_projects_path
-      expect(response).to redirect_to(development_programs_path)
-      expect(flash[:alert]).to eq("Only staff members can access this area.")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
     %i[staff admin].each do |role|
@@ -477,13 +704,15 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT complete_project" do
+  describe "PUT complete_project", mutant_expression: "ProficientProjectsController#complete_project" do
     it "moves the buyer's item to Waiting for approval and emails admin + user" do
       oi = order_item_for(buyer)
       content_login!(buyer)
       ActionMailer::Base.deliveries.clear
-      put complete_project_proficient_projects_path,
-          params: { id: project.id, order_item: { user_comments: "done!" } }
+      run_jobs do
+        put complete_project_proficient_projects_path,
+            params: { id: project.id, order_item: { user_comments: "done!" } }
+      end
       expect(oi.reload.status).to eq("Waiting for approval")
       expect(oi.user_comments).to eq("done!")
       expect(response).to redirect_to(project_path_for(project))
@@ -495,20 +724,53 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       )
     end
 
+    it "shows the success page for a saved submission when the mail server refuses the mails" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      ActionMailer::Base.deliveries.clear
+      with_failing_mail_server do
+        submit_project("done!")
+      end
+      expect(response).to redirect_to(project_path_for(project))
+      expect(flash[:notice]).to start_with("Congratulations on submitting")
+      expect(oi.reload.status).to eq("Waiting for approval")
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries.map(&:to)).to contain_exactly(["makerspace@uottawa.ca"], [buyer.email])
+    end
+
+    it "stores the uploaded files with the submission" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      put complete_project_proficient_projects_path,
+          params: { id: project.id, order_item: { user_comments: "done!", files: [content_pdf_upload] } }
+      expect(oi.reload.status).to eq("Waiting for approval")
+      expect(oi.files.map { |f| f.filename.to_s }).to eq(["RepoFile1.pdf"])
+    end
+
+    it "keeps the submitted files when an admin approves or revokes without sending files" do
+      oi = order_item_for(buyer, status: "Waiting for approval")
+      oi.files.attach(io: StringIO.new("pdf bytes"), filename: "submitted.pdf", content_type: "application/pdf")
+      content_login!(create(:user, :admin))
+      post approve_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "ok" } }
+      expect(oi.reload.status).to eq("Awarded")
+      expect(oi.files.map { |f| f.filename.to_s }).to eq(["submitted.pdf"])
+    end
+
     it "the admin email goes to mtc@uottawa.ca for non-technical skills" do
       training.skill.update!(name: "Professional")
       order_item_for(buyer)
       content_login!(buyer)
       ActionMailer::Base.deliveries.clear
-      put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "x" } }
+      run_jobs { submit_project("x") }
       expect(ActionMailer::Base.deliveries.flat_map(&:to)).to include("mtc@uottawa.ca")
     end
 
     it "alerts and sends nothing when the user never ordered it" do
       content_sign_in_as(:regular)
       ActionMailer::Base.deliveries.clear
-      put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "x" } }
+      run_jobs { submit_project("x") }
       expect(flash[:alert]).to eq("This project hasn't been found")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -517,12 +779,13 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         oi = order_item_for(buyer, status: status)
         content_login!(buyer)
         ActionMailer::Base.deliveries.clear
-        put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "again" } }
+        run_jobs { submit_project("again") }
         # only an In progress item can be submitted
         expect(oi.reload.status).to eq(status)
         expect(oi.user_comments).not_to eq("again")
         expect(flash[:alert]).to eq("This project can only be submitted while it is in progress.")
         expect(response).to redirect_to(project_path_for(project))
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -533,9 +796,10 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       oi = create(:order_item, order: cart, proficient_project: project, status: "In progress")
       content_login!(buyer)
       ActionMailer::Base.deliveries.clear
-      put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "free" } }
+      run_jobs { submit_project("free") }
       expect(oi.reload.status).to eq("In progress")
       expect(flash[:alert]).to eq("This project hasn't been found")
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -546,7 +810,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         item.errors.add(:files, "must be a PDF")
         false
       end
-      put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "x" } }
+      submit_project("x")
       expect(flash[:alert]).to eq("The submission could not be saved. Check the allowed file types: Files must be a PDF")
       expect(oi.reload.status).to eq("In progress")
     end
@@ -567,6 +831,17 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       put complete_project_proficient_projects_path, params: { id: project.id, order_item: { user_comments: "second" } }
       expect(current.reload.status).to eq("Waiting for approval")
       expect(awarded.reload.status).to eq("Awarded")
+    end
+
+    it "leaves the staff comment unset when one is posted with the submission" do
+      oi = order_item_for(buyer)
+      content_login!(buyer)
+      put complete_project_proficient_projects_path,
+          params: { id: project.id, order_item: { user_comments: "done", admin_comments: "approved already" } }
+      oi.reload
+      expect(oi.status).to eq("Waiting for approval")
+      expect(oi.user_comments.to_s).to eq("done")
+      expect(oi.admin_comments).to be_blank
     end
 
     it "stores attached submission files on the order item" do
@@ -599,15 +874,33 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST approve_project" do
+  describe "POST approve_project", mutant_expression: "ProficientProjectsController#approve_project" do
     let!(:oi) { order_item_for(buyer, status: "Waiting for approval") }
 
     it "refuses a regular user and the buyer themself" do
       content_login!(buyer)
       post approve_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
-      expect(response).to redirect_to(development_programs_path)
-      expect(flash[:alert]).to eq("Only staff members can access this area.")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(oi.reload.status).to eq("Waiting for approval")
+    end
+
+    it "refuses a regular user in French for a French request" do
+      content_login!(buyer)
+      post approve_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "x" }, locale: "fr" }
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq("Vous n'avez pas accès à cette page.")
+      expect(oi.reload.status).to eq("Waiting for approval")
+    end
+
+    it "shows the approval on the staff queue in French for a French request" do
+      content_sign_in_as(:admin)
+      post approve_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "ok" }, locale: "fr" }
+      follow_redirect!
+      banners = Nokogiri::HTML(response.body).css("#flash .alert[role=alert]")
+      expect(banners.map { |banner| banner.text.strip }).to eq(["Le projet a été approuvé !"])
     end
 
     %i[staff admin].each do |role|
@@ -630,16 +923,47 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       end
     end
 
+    it "leaves the member's own comment as it was when one is posted with the approval" do
+      oi.update!(user_comments: "member note")
+      content_sign_in_as(:admin)
+      post approve_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "fine", user_comments: "rewritten" } }
+      oi.reload
+      expect(oi.status).to eq("Awarded")
+      expect(oi.admin_comments).to eq("fine")
+      expect(oi.user_comments.to_s).to eq("member note")
+    end
+
+    it "does not attach files posted with the approval" do
+      content_sign_in_as(:admin)
+      post approve_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "fine", files: [content_pdf_upload] } }
+      oi.reload
+      expect(oi.status).to eq("Awarded")
+      expect(oi.admin_comments).to eq("fine")
+      expect(oi.files).not_to be_attached
+    end
+
+    it "keeps the submission files already stored when files are posted with the approval" do
+      oi.files.attach(content_pdf_upload)
+      content_sign_in_as(:admin)
+      expect do
+        post approve_project_proficient_projects_path,
+             params: { oi_id: oi.id, order_item: { admin_comments: "fine", files: [content_pdf_upload] } }
+      end.not_to(change { oi.reload.files.blobs.map(&:id) })
+      expect(oi.status).to eq("Awarded")
+    end
+
     it "an unknown order item flashes an error and redirects to the staff queue (admin)" do
       content_sign_in_as(:admin)
       post approve_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" } }
-      expect(flash[:error]).to eq("That project submission was not found. It may have been removed.")
+      expect(flash[:alert]).to eq("That project submission was not found. It may have been removed.")
     end
 
     it "says the submission was not found in French" do
       content_sign_in_as(:admin)
       post approve_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" }, locale: "fr" }
-      expect(flash[:error]).to eq("Cette soumission de projet est introuvable. Elle a peut-être été supprimée.")
+      expect(flash[:alert]).to eq("Cette soumission de projet est introuvable. Elle a peut-être été supprimée.")
     end
 
     it "a missing or stale oi_id redirects staff to the queue with the error flash instead of 500ing" do
@@ -648,7 +972,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       expect(response).to redirect_to(requests_proficient_projects_path)
       post approve_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" } }
       expect(response).to redirect_to(requests_proficient_projects_path)
-      expect(flash[:error]).to eq("That project submission was not found. It may have been removed.")
+      expect(flash[:alert]).to eq("That project submission was not found. It may have been removed.")
     end
 
     it "approving the same item twice creates one session and one certification" do
@@ -658,7 +982,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       # approval is guarded on 'Waiting for approval', so a replay is refused
       expect(ProficientProjectSession.where(proficient_project_id: project.id).count).to eq(1)
       expect(Certification.where(user_id: buyer.id).count).to eq(1)
-      expect(flash[:error]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+      expect(flash[:alert]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
       expect(ActionMailer::Base.deliveries.size).to eq(1)
     end
 
@@ -680,7 +1004,8 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
           post approve_project_proficient_projects_path, params: { oi_id: item.id, order_item: { admin_comments: "x" } }
         end.to change(ProficientProjectSession, :count).by(0).and change(Certification, :count).by(0)
         expect(item.reload.status).to eq(status)
-        expect(flash[:error]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+        expect(flash[:alert]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -693,8 +1018,9 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         post approve_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
       end.to change(Certification, :count).by(0)
       expect(oi.reload.status).to eq("Waiting for approval")
-      expect(flash[:error]).to eq("The approval could not be saved, so no badge was awarded:")
+      expect(flash[:alert]).to eq("The approval could not be saved, so no badge was awarded:")
       expect(flash[:notice]).to be_nil
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -724,19 +1050,42 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST revoke_project" do
+  describe "POST revoke_project", mutant_expression: "ProficientProjectsController#revoke_project" do
     let!(:oi) { order_item_for(buyer, status: "Waiting for approval") }
+
+    it "leaves the member's own comment as it was when one is posted with the revocation" do
+      oi.update!(user_comments: "member note")
+      content_sign_in_as(:admin)
+      post revoke_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "no", user_comments: "rewritten" } }
+      oi.reload
+      expect(oi.status).to eq("Revoked")
+      expect(oi.admin_comments).to eq("no")
+      expect(oi.user_comments.to_s).to eq("member note")
+    end
+
+    it "keeps the submission files already stored when files are posted with the revocation" do
+      oi.files.attach(content_pdf_upload)
+      content_sign_in_as(:admin)
+      expect do
+        post revoke_project_proficient_projects_path,
+             params: { oi_id: oi.id, order_item: { admin_comments: "no", files: [content_pdf_upload] } }
+      end.not_to(change { oi.reload.files.blobs.map(&:id) })
+      expect(oi.status).to eq("Revoked")
+      expect(oi.admin_comments).to eq("no")
+    end
 
     it "refuses a regular user and the item's own buyer, changing and emailing nothing" do
       [create(:user, :regular_user), buyer].each do |user|
         content_login!(user)
         ActionMailer::Base.deliveries.clear
         post revoke_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "gotcha" } }
-        # revoke_project is in only_staff_access
-        expect(response).to redirect_to(development_programs_path)
-        expect(flash[:alert]).to eq("Only staff members can access this area.")
+        # revoke_project is behind the staff gate
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(oi.reload.status).to eq("Waiting for approval")
         expect(oi.admin_comments).to be_blank
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -760,6 +1109,16 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
       end
     end
 
+    it "shows the revocation as a warning on the staff queue in French for a French request" do
+      content_sign_in_as(:admin)
+      post revoke_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "no" }, locale: "fr" }
+      follow_redirect!
+      banners = Nokogiri::HTML(response.body).css("#flash .alert[role=alert]")
+      expect(banners.map { |banner| banner.text.strip }).to eq(["Le projet a été révoqué."])
+      expect(banners.first[:class]).to include("alert-warning")
+    end
+
     ["In progress", "Awarded", "Revoked"].each do |status|
       it "does not revoke a #{status} item or re-send the email" do
         item = order_item_for(buyer, status: status)
@@ -768,20 +1127,28 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
         post revoke_project_proficient_projects_path, params: { oi_id: item.id, order_item: { admin_comments: "again" } }
         expect(item.reload.status).to eq(status)
         expect(item.admin_comments).to be_blank
-        expect(flash[:error]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+        expect(flash[:alert]).to eq("That submission is no longer waiting for approval; it may already have been approved or revoked.")
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
 
-    it "says why a revoke could not be saved" do
+    it "says why a revoke could not be saved: nothing is written and no mail is sent" do
+      oi.files.attach(content_pdf_upload)
+      oi.quantity = 0
+      oi.save!(validate: false)
+      stored_files = oi.files.blobs.map(&:id)
       content_sign_in_as(:admin)
-      allow_any_instance_of(OrderItem).to receive(:update) do |item|
-        item.errors.add(:base, "Comments are locked")
-        false
-      end
-      post revoke_project_proficient_projects_path, params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
-      expect(flash[:error]).to eq("The submission could not be revoked: Comments are locked")
-      expect(oi.reload.status).to eq("Waiting for approval")
+      ActionMailer::Base.deliveries.clear
+      post revoke_project_proficient_projects_path,
+           params: { oi_id: oi.id, order_item: { admin_comments: "x" } }
+      expect(flash[:alert]).to start_with("The submission could not be revoked: Quantity")
+      oi.reload
+      expect(oi.status).to eq("Waiting for approval")
+      expect(oi.admin_comments).to be_blank
+      expect(oi.files.blobs.map(&:id)).to eq(stored_files)
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
 
     it "revoking twice sends one email" do
@@ -795,7 +1162,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request do
     it "flashes an error for an unknown item" do
       content_sign_in_as(:admin)
       post revoke_project_proficient_projects_path, params: { oi_id: 0, order_item: { admin_comments: "x" } }
-      expect(flash[:error]).to eq("That project submission was not found. It may have been removed.")
+      expect(flash[:alert]).to eq("That project submission was not found. It may have been removed.")
     end
   end
 

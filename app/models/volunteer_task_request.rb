@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class VolunteerTaskRequest < ApplicationRecord
+  include ApprovableByOthers
+  include SearchableByText
+
   belongs_to :volunteer_task, optional: true
   belongs_to :user, optional: true
 
@@ -35,30 +38,35 @@ class VolunteerTaskRequest < ApplicationRecord
   # Pays the task's CC money and hours to the requester, at most once per user and task whatever the approval
   # history or the number of requests (CC money rows are only created here). The check and the payment run under
   # the volunteer's row lock, so two requests of one user for one task approved at the same moment pay once; the
-  # unique index on cc_moneys is the backstop, and an award it refuses counts as already paid.
+  # unique index on cc_moneys is the backstop, and an award it refuses counts as already paid. The CC money and the
+  # hours are paid together: a row the database or a validation refuses raises RecordInvalid, which rolls back the
+  # other row, so a rerun pays both.
   def pay_award
-    user.with_lock do
-      next if award_paid?
-
-      user.update_wallet
-      next unless CcMoney.create_cc_money_from_approval(volunteer_task_id, user_id, volunteer_task.cc)
-
-      user.update_wallet
-      VolunteerHour.create_volunteer_hour_from_approval(volunteer_task_id, user_id, volunteer_task.hours, created_at)
-    end
+    user.with_lock { pay_hours if !award_paid? && pay_cc_money }
   end
 
+  # The requests whose user name, username, task title or space name contain the text typed
+  # (see SearchableByText); a blank text keeps every request.
   def self.filter_by_attribute(value)
-    return all if value.blank?
+    left_outer_joins(:user, volunteer_task: :space)
+      .matching_text(value, "users.name", "users.username", "volunteer_tasks.title", "spaces.name")
+  end
 
-    # Strip out any search param prefixes if passed as raw query string
-    cleaned = value.to_s.sub(/^search_(pending|processed)=/, "").gsub("+", " ").strip
-    return all if cleaned.blank?
+  private
 
-    term = "%#{cleaned.downcase}%"
-    left_outer_joins(:user, volunteer_task: :space).where(
-      "LOWER(users.name) LIKE :term OR LOWER(users.username) LIKE :term OR LOWER(volunteer_tasks.title) LIKE :term OR LOWER(spaces.name) LIKE :term",
-      term: term
-    )
+  # Pays the CC money; false when the unique index refused it (already paid), raises when the row is invalid.
+  def pay_cc_money
+    cc_money = CcMoney.create_cc_money_from_approval(volunteer_task_id, user_id, volunteer_task.cc)
+    return false if cc_money.nil?
+
+    raise ActiveRecord::RecordInvalid, cc_money unless cc_money.persisted?
+
+    true
+  end
+
+  def pay_hours
+    hour = VolunteerHour.create_volunteer_hour_from_approval(volunteer_task_id, user_id, volunteer_task.hours,
+                                                             created_at)
+    raise ActiveRecord::RecordInvalid, hour unless hour.persisted?
   end
 end

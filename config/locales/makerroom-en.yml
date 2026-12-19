@@ -1,0 +1,134 @@
+# The wording of the MakerRoom (room booking) pages and their header. The flash messages and booking rules
+# of the same pages are under sub_space_booking in en.yml.
+en:
+  time:
+    formats:
+      booking_day: "%b %e, %Y" # Mar 16, 2027
+      booking_moment: "%b %e, %Y %l:%M %p" # Mar 16, 2027 10:00 AM
+      booking_series_day: "%b %e" # Mar 16
+      booking_series_clock: "%l:%M%P" # 10:00am
+  sub_space_booking:
+    navbar:
+      brand_html: "Maker<strong>Room</strong>"
+    index:
+      toast_title: "Error"
+      book_room: "Book Room"
+      my_bookings: "My Bookings"
+      admin_panel: "Admin Panel"
+      # %{room} = the room's name
+      calendar_title: "%{room} Calendar"
+      legend_title: "Event Legend"
+      select_room: "Please select a room to view the availability calendar."
+      no_bookings: "No bookings found."
+      access_pending_title: "Access Pending"
+      access_pending: "Your request to access MakerRoom is currently pending approval."
+      request_title: "Request Booking Access"
+      request_intro: "You do not have permission to book rooms yet. Please request access below."
+      identity_label: "Please select which best describes you:"
+      identity_jmts: "JMTS team member"
+      identity_staff: "Staff member"
+      identity_gng: "Student involved with GNG courses"
+      identity_other: "Other"
+      supervisor: "Supervisor"
+      supervisor_prompt: "Choose a supervisor"
+      comments_label: "Reason for Booking Access *"
+      comments_placeholder: "Please explain why you need access to book rooms"
+      submit_request: "Submit Request"
+    # The status badge of a booking on the My Bookings tab
+    statuses:
+      approved: "Approved"
+      declined: "Declined"
+      pending: "Pending"
+    # The colours of the room calendar, by SubSpaceBooking::COLOR_LEGEND id
+    legend:
+      your_pending_bookings: "Your Pending Bookings"
+      your_confirmed_bookings: "Your Confirmed Bookings"
+      other_pending_bookings: "Other Pending Bookings"
+      other_confirmed_bookings: "Other Confirmed Bookings"
+      blocking_booking: "Blocking Bookings"
+    # Table headers of the My Bookings tab and the admin panel
+    columns:
+      space: "Space"
+      room: "Room"
+      name: "Name"
+      description: "Description"
+      start_time: "Start Time"
+      end_time: "End Time"
+      status: "Status"
+      actions: "Actions"
+      event_details: "Event Details"
+      user: "User"
+      schedule: "Schedule"
+      reason: "Reason"
+      date: "Date"
+      approved_by: "Approved By"
+    admin:
+      title: "Booking Admin Panel"
+      pending_bookings: "Pending Bookings"
+      accepted_bookings: "Accepted Bookings"
+      declined_bookings: "Declined Bookings"
+      manage_permissions: "Manage User Permissions"
+      expired_pending: "Expired Pending Bookings"
+      expired_accepted: "Expired Accepted Bookings"
+      expired_declined: "Expired Declined Bookings"
+      # The page of a list shown: %{from} to %{to} of %{count}
+      displaying_html: "Displaying <b>%{from}</b> - <b>%{to}</b> of <b>%{count}</b> bookings"
+      none_found: "0 bookings found"
+      # %{count} = the pending bookings of the series
+      recurring: "Recurring (%{count})"
+      # %{date} = the first booking of the series
+      from: "From: %{date}"
+      approve: "Approve"
+      reject: "Reject"
+      bulk_approve: "Bulk Approve Selected"
+      bulk_reject: "Bulk Reject Selected"
+      public: "Public"
+      private: "Private"
+      make_public: "Make Public"
+      make_private: "Make Private"
+      permit_access: "Permit Access"
+      pending_requests: "Pending Requests"
+      approved_users: "Approved Users"
+      revoke: "Revoke"
+    recurring_modal:
+      title: "Select Recurring Dates to Approve"
+      select_all: "Select all"
+      select_none: "Select none"
+      cancel: "Cancel"
+      approve_selected: "Approve Selected"
+      # One booking of the series: its day, and its start and end times
+      date_label: "%{day} (%{from}-%{to})"
+    book_modal:
+      new_title: "New Booking"
+      update_title: "Update Booking"
+      name: "Name or Organization"
+      name_placeholder: "e.g., John Doe, uoRover"
+      description: "Description of Event / Meeting"
+      description_placeholder: "e.g., Client Meeting 1, Electrical Team Meeting"
+      start: "Start Date"
+      end: "End Date"
+      end_before_start: "The End Date needs to be greater than the Start Date."
+      subspace: "Subspace"
+      recurring: "Is this a recurring booking?"
+      recurring_end: "Recurring End Date"
+      frequency: "Recurring Frequency"
+      weekly: "Weekly"
+      monthly: "Monthly"
+      blocking: "Block from booking in this timeframe?"
+      delete: "Delete"
+      delete_menu: "Delete..."
+      delete_one: "This only"
+      delete_rest: "This and rest"
+      close: "Close"
+      book: "Book"
+      update: "Update"
+    edit:
+      title: "Edit Booking"
+      event_name: "Event Name"
+      description_placeholder: "Description"
+      description: "Task Description"
+      time_slot: "Time Slot"
+      start_time: "Start Time"
+      end_time: "End Time"
+      submit: "Update Booking"
+      delete: "Delete Booking Permanently"

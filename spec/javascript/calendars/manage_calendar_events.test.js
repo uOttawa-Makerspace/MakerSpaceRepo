@@ -121,6 +121,13 @@ describe("loading", () => {
     fire($("eventModal"), "show.bs.modal");
     expect(optionNames()).toEqual(["Ada", "Bob"]);
   });
+
+  it("filters the staff picker as the text is typed, so a late filter cannot take the focus back", async () => {
+    await load();
+    fire($("eventModal"), "show.bs.modal");
+    expect(tomInstances[0].config.refreshThrottle).toBe(0);
+    expect(tomInstances[0].config.plugins).toContain("remove_button");
+  });
 });
 
 describe("a page restored from the Turbo cache", () => {
@@ -353,7 +360,10 @@ describe("staff options", () => {
     expect($("staff_select").dataset.ranked).toBeUndefined();
     answerLater(answer(ranking));
     await settle();
-    expect($("staff_select").dataset.ranked).toBe("true");
+    const asked = new URLSearchParams($("staff_select").dataset.ranked);
+    // Toronto is four hours behind UTC on that date
+    expect(asked.get("start")).toBe("2027-03-17T14:00:00.000Z");
+    expect(asked.get("end")).toBe("2027-03-17T15:00:00.000Z");
   });
 });
 
@@ -499,6 +509,14 @@ describe("submit", () => {
     modal.dispatchEvent(hide);
     expect(confirm).not.toHaveBeenCalled();
     expect(hide.defaultPrevented).toBe(false);
+  });
+
+  it("clears the ready mark when the window is closed without a request", async () => {
+    await load();
+    const modal = $("eventModal");
+    fire(modal, "shown.bs.modal");
+    fire(modal, "hidden.bs.modal");
+    expect(modal.dataset.shown).toBeUndefined();
   });
 
   it("marks the event window ready once shown and clears it on a confirmed close", async () => {

@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe Certification, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
+
   describe "Association" do
     context "belongs_to" do
       it { should belong_to(:user).without_validating_presence }
@@ -79,44 +81,6 @@ RSpec.describe Certification, type: :model do
   end
 
   describe "Scopes" do
-    context "#between_dates_picked" do
-      it "should return certifications between dates" do
-        create(
-          :certification,
-          created_at: DateTime.yesterday.end_of_day,
-          updated_at: DateTime.yesterday.end_of_day
-        )
-        create(
-          :certification,
-          created_at: DateTime.now.end_of_day,
-          updated_at: DateTime.now.end_of_day
-        )
-        create(
-          :certification,
-          created_at: DateTime.tomorrow.end_of_day,
-          updated_at: DateTime.tomorrow.end_of_day
-        )
-        expect(
-          Certification.between_dates_picked(
-            DateTime.yesterday.beginning_of_day,
-            DateTime.now.end_of_day
-          ).count
-        ).to eq(2)
-        expect(
-          Certification.between_dates_picked(
-            3.days.ago.beginning_of_day,
-            2.days.ago.beginning_of_day
-          ).count
-        ).to eq(0)
-        expect(
-          Certification.between_dates_picked(
-            3.days.ago.beginning_of_day,
-            3.days.from_now
-          ).count
-        ).to eq(3)
-      end
-    end
-
     context "#default_scope" do
       it "should return only active certifications" do
         3.times { create(:certification) }
@@ -145,6 +109,33 @@ RSpec.describe Certification, type: :model do
         expect(cert_filtered.pluck(:demotion_reason).uniq).to eq(
           ["This is a reason"]
         )
+      end
+
+      it "matches the user name, training names and reason regardless of case, among inactive certifications only" do
+        user = create(:user, name: "Pat Searchable")
+        training = create(:training, name_en: "Lathe Basics", name_fr: "Tournage Initial")
+        session = create(:training_session, training: training)
+        hit = create(:certification, :inactive, user: user, training_session: session, training: training,
+                                           demotion_reason: "Misuse")
+        create(:certification, :inactive, user: create(:user, name: "Other Person"))
+        create(:certification, user: user, training_session: session, training: training)
+
+        ["PAT SEARCH", "lathe", "TOURNAGE", "misuse"].each do |term|
+          expect(Certification.filter_by_attribute(term).to_a).to eq([hit])
+        end
+        expect(Certification.filter_by_attribute("zzzz")).to be_empty
+        expect(Certification.filter_by_attribute("  ").to_a.size).to eq(2)
+      end
+
+      it "ignores accents and matches wildcard characters literally" do
+        accented = create(:certification, :inactive, user: create(:user, name: "Zoé Lathe"),
+                                                    demotion_reason: "100% rude_ness")
+        create(:certification, :inactive, user: create(:user, name: "Plain Name"), demotion_reason: "Other")
+        expect(Certification.filter_by_attribute("zoe lathe").to_a).to eq([accented])
+        expect(Certification.filter_by_attribute("%").to_a).to eq([accented])
+        expect(Certification.filter_by_attribute("_").to_a).to eq([accented])
+        expect(Certification.filter_by_attribute("rude_n").to_a).to eq([accented])
+        expect(Certification.filter_by_attribute("rudexn")).to be_empty
       end
     end
   end
@@ -176,6 +167,21 @@ RSpec.describe Certification, type: :model do
       end
     end
 
+    context ".certify_user with certifications of other trainings" do
+      it "returns the certification held for each session's own training, not a new one" do
+        user = create(:user, :regular_user)
+        first_session = create(:training_session, level: "Beginner")
+        second_session = create(:training_session, level: "Beginner")
+        sessions = [first_session, second_session]
+        certify_both = -> { sessions.map { |session| Certification.certify_user(session.id, user.id, "Beginner") } }
+        held = certify_both.call
+
+        expect(first_session.training_id).not_to eq(second_session.training_id)
+        expect(held.uniq.size).to eq(2)
+        expect { expect(certify_both.call).to eq(held) }.not_to change(Certification, :count)
+      end
+    end
+
     context "#get_badge_path" do
       it "should return bronze path for beginners" do
         training_session = create(:training_session, level: "Beginner")
@@ -196,6 +202,12 @@ RSpec.describe Certification, type: :model do
         certification =
           create(:certification, training_session: training_session)
         expect(certification.get_badge_path).to eq("images/badges/golden.png")
+      end
+
+      it "returns the no-medal path for a certification without a training session" do
+        certification = create(:certification)
+        certification.update_column(:training_session_id, nil)
+        expect(certification.reload.get_badge_path).to eq("images/badges/none.png")
       end
     end
 
@@ -301,9 +313,9 @@ RSpec.describe Certification, type: :model do
       expect { Certification.certify_user(ts.id, user.id, "Beginner") }.to change(Certification, :count).by(1)
     end
 
-    it "certify_user returns an unsaved record for an invalid level" do
-      cert = Certification.certify_user(ts.id, user.id, "Nope")
-      expect(cert).not_to be_persisted
+    it "certify_user raises and saves nothing for an invalid level" do
+      expect { Certification.certify_user(ts.id, user.id, "Nope") }
+        .to raise_error(ActiveRecord::RecordInvalid).and change(Certification.unscoped, :count).by(0)
     end
 
     it "resolves training and trainer through the training session" do
@@ -321,12 +333,6 @@ RSpec.describe Certification, type: :model do
       I18n.with_locale(:fr) { expect(cert.name).to eq("Laseur") }
       cert.training.name_fr = ""
       I18n.with_locale(:fr) { expect(cert.name).to eq("Laser") }
-    end
-
-    it "existent_certification finds a certification of the same training at the same session level, else false" do
-      create(:certification, user: user, training_session: ts, training: training, level: "Beginner")
-      expect(Certification.existent_certification(user, training, "Beginner")).to be_a(Certification)
-      expect(Certification.existent_certification(user, training, "Advanced")).to be(false)
     end
 
     it "highest_level keeps only the top-level certifications per training" do
@@ -367,7 +373,7 @@ RSpec.describe Certification, type: :model do
 
     it "highest_level drops a training whose levels are all unknown" do
       odd = create(:training_session, training: training, level: "Beginner")
-      odd.update_column(:level, "Expert")
+      odd.update_column(:level, nil)
       create(:certification, user: user, training_session: odd, training: training, level: "Beginner")
       expect(user.certifications.highest_level).to eq([])
     end
@@ -411,6 +417,21 @@ RSpec.describe Certification, type: :model do
     it "is false when the training cannot be found" do
       cert.update_columns(active: false, training_session_id: nil)
       expect(Certification.unscoped.find(cert.id).duplicate_held?).to be(false)
+    end
+  end
+
+  describe "#update_standing!" do
+    let(:staff) { create(:user, :admin) }
+    let(:certification) { create(:certification) }
+
+    it "keeps the certification unchanged when the user flag cannot be written" do
+      # No real input makes this write fail, so the user's write is made to raise at its boundary.
+      allow(certification.user).to receive(:save!).and_raise(ActiveRecord::StatementInvalid)
+      expect do
+        certification.update_standing!({ active: false, demotion_reason: "Unsafe" }, by: staff)
+      end.to raise_error(ActiveRecord::StatementInvalid)
+      expect(Certification.unscoped.find(certification.id))
+        .to have_attributes(active: true, demotion_staff_id: nil, demotion_reason: nil)
     end
   end
 end

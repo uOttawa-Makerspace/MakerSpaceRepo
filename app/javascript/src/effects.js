@@ -1,4 +1,4 @@
-function fadeOut(element, duration) {
+export function fadeOut(element, duration) {
   let periods = duration / 100;
   let opacity = 1;
   let interval = setInterval(() => {
@@ -20,7 +20,7 @@ function fadeIn(element, duration) {
     }
   }, periods);
 }
-document.addEventListener("turbo:load", function (event) {
+document.addEventListener("turbo:load", function () {
   // Can't find any references to this class other than this file and CSS. I can't tell where/if it gets assigned.
   // document.getElementsByClassName("select-styled").forEach(function(element){
   //   if (element.value == "Other"){
@@ -32,14 +32,14 @@ document.addEventListener("turbo:load", function (event) {
 
   [...document.getElementsByClassName("repository-container")].forEach(
     function (element) {
-      element.addEventListener("mouseenter", function (event) {
+      element.addEventListener("mouseenter", function () {
         let wrapper = element.firstElementChild;
         if (wrapper.children.length >= 2) {
           fadeIn(wrapper.children[0], 100);
           fadeIn(wrapper.children[1], 100);
         }
       });
-      element.addEventListener("mouseleave", function (event) {
+      element.addEventListener("mouseleave", function () {
         let wrapper = element.firstElementChild;
         if (wrapper.children.length >= 2) {
           fadeIn(wrapper.children[0], 100);
@@ -53,7 +53,7 @@ document.addEventListener("turbo:load", function (event) {
     function (element) {
       // Show the spinner only once the (confirmed) form is really submitted.
       const form = element.closest("form") || element;
-      form.addEventListener("turbo:submit-start", function (event) {
+      form.addEventListener("turbo:submit-start", function () {
         [...document.getElementsByClassName("spinner")].forEach(
           function (element) {
             element.style.display = "inline-block";
@@ -65,7 +65,7 @@ document.addEventListener("turbo:load", function (event) {
 
   let filterHeader = document.getElementById("filter-header");
   if (filterHeader) {
-    filterHeader.addEventListener("click", function (event) {
+    filterHeader.addEventListener("click", function () {
       let element = document.getElementById("sort-filter");
       if (element.style.display == "none" || element.style.display == "") {
         element.style.display = "block";

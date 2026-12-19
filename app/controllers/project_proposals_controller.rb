@@ -3,16 +3,15 @@
 class ProjectProposalsController < SessionsController
   include TurnstileHelper
   include RepositorySorting
+  include AdminOnly
 
   before_action :set_project_proposal, only: %i[show edit update destroy]
   before_action :current_user
   before_action :signed_in, only: %i[edit update approve decline create_revision join_project_proposal unjoin_project_proposal user_projects]
-  before_action :require_admin, only: %i[approve decline]
-  before_action :require_admin_to_delete, only: :destroy
+  before_action :ensure_admin, only: %i[approve decline destroy]
   before_action :require_owner_or_admin, only: %i[edit update]
   before_action :require_visible_proposal, only: :show
   before_action :redirect_to_canonical_url, only: %i[show edit]
-  helper_method :owner_or_admin?
 
   # Guests may propose a project (behind the captcha), so creation is limited per visitor
   rate_limit to: 10, within: 1.hour, only: :create,
@@ -42,7 +41,6 @@ class ProjectProposalsController < SessionsController
   def user_projects
     joined_scope =
       ProjectProposal
-        .all
         .joins(:project_joins)
         .where(project_joins: { user: current_user })
         .order(created_at: :desc)
@@ -50,14 +48,14 @@ class ProjectProposalsController < SessionsController
     pending_scope =
       current_user
         .project_proposals
-        .where(approved: nil)
+        .pending
         .order(created_at: :desc)
 
     approved_scope =
       current_user
         .project_proposals
         .order(created_at: :desc)
-        .where(approved: 1)
+        .approved
 
     @pagy_joined, @project_proposals_joined = pagy(for_listing(joined_scope), page_key: 'page_joined', limit: 15)
     @pagy_pending, @user_pending_project_proposals = pagy(for_listing(pending_scope), page_key: 'page_pending', limit: 15)
@@ -153,7 +151,7 @@ class ProjectProposalsController < SessionsController
     end
 
     @old_project_proposal = ProjectProposal.find(params[:old_project_proposal_id])
-    unless owner_or_admin?(@old_project_proposal)
+    unless @old_project_proposal.editable_by?(current_user)
       redirect_to project_proposals_path,
                   alert: 'You are not allowed to create a revision of this project proposal.'
       return
@@ -161,12 +159,7 @@ class ProjectProposalsController < SessionsController
 
     @project_proposal = ProjectProposal.new(revision_values(@old_project_proposal))
     @project_proposal.user_id = current_user&.id
-    unless @project_proposal.save
-      return redirect_to project_proposal_path(@old_project_proposal),
-                         alert: validation_message(@project_proposal, 'errors.proposals.revision_not_created')
-    end
-
-    copy_revision_content(@old_project_proposal, @project_proposal)
+    @project_proposal.save_as_revision_of!(@old_project_proposal)
     respond_to do |format|
       format.html do
         redirect_to project_proposal_path(@project_proposal),
@@ -180,6 +173,9 @@ class ProjectProposalsController < SessionsController
                }
       end
     end
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to project_proposal_path(@old_project_proposal),
+                alert: validation_message(e.record, 'errors.proposals.revision_not_created')
   end
 
   # PATCH/PUT /project_proposals/1
@@ -260,7 +256,7 @@ class ProjectProposalsController < SessionsController
   def unjoin_project_proposal
     @project_proposal = ProjectProposal.find(params[:project_proposal_id])
     @project_join = @project_proposal.project_joins.find(params[:project_join_id])
-    unless current_user.admin? || @project_join.user_id == current_user.id
+    unless @project_join.removable_by?(current_user)
       redirect_to project_proposal_path(@project_proposal),
                   alert: 'You can only leave a project you joined yourself.'
       return
@@ -291,26 +287,6 @@ class ProjectProposalsController < SessionsController
     values['title'] = "Revision of #{old_proposal.title}"
     values['linked_project_proposal_id'] = params[:old_project_proposal_id]
     values
-  end
-
-  # The revision shares the old proposal's photo and file blobs and gets a copy of each of its categories.
-  def copy_revision_content(old_proposal, revision)
-    attach_revision_blobs(old_proposal.photos, revision.photos)
-    attach_revision_blobs(old_proposal.project_files, revision.project_files)
-    old_proposal.categories.each do |category|
-      Category.create(
-        name: category.name,
-        project_proposal_id: revision.id
-      )
-    end
-  end
-
-  def attach_revision_blobs(old_attachments, revision_attachments)
-    return unless old_attachments.attached?
-
-    old_attachments.each do |attachment|
-      revision_attachments.attach(attachment.blob)
-    end
   end
 
   # Admins see everything; everyone else sees approved proposals plus their own.
@@ -348,32 +324,8 @@ class ProjectProposalsController < SessionsController
     scope.merge(visible)
   end
 
-  def owner_or_admin?(proposal)
-    current_user.admin? ||
-      (proposal.user_id.present? && proposal.user_id == current_user.id)
-  end
-
-  def require_admin
-    return if current_user.admin?
-
-    redirect_to project_proposals_path,
-                alert: 'Only admins can review project proposals.'
-  end
-
-  def require_admin_to_delete
-    return if current_user.admin?
-
-    respond_to do |format|
-      format.html do
-        redirect_to project_proposals_path,
-                    alert: 'Only admins can delete project proposals.'
-      end
-      format.json { head :forbidden }
-    end
-  end
-
   def require_owner_or_admin
-    return if owner_or_admin?(@project_proposal)
+    return if @project_proposal.editable_by?(current_user)
 
     respond_to do |format|
       format.html do
@@ -388,18 +340,10 @@ class ProjectProposalsController < SessionsController
     params[key] || params.dig(:project_proposal, key)
   end
 
-  # Attachments the user asked to remove, by filename or attachment id. Collected before
-  # anything new is attached, so a new upload sharing a name is never removed.
-  def attachments_marked_for_removal(attachments, names)
-    names = Array.wrap(names).map(&:to_s)
-    return [] if names.empty?
-
-    attachments.select { |a| names.include?(a.filename.to_s) || names.include?(a.id.to_s) }
-  end
-
-  def marked_attachments
-    attachments_marked_for_removal(@project_proposal.photos.attachments, uploads_param(:deleteimages)) +
-      attachments_marked_for_removal(@project_proposal.project_files.attachments, uploads_param(:deletefiles))
+  # The photos and files the user ticked for removal, by attachment id (see RemovableAttachments).
+  def remove_ticked_attachments
+    @project_proposal.remove_ticked(:photos_attachments, uploads_param(:deleteimages))
+    @project_proposal.remove_ticked(:project_files_attachments, uploads_param(:deletefiles))
   end
 
   # New photos are checked before anything is saved or removed: those in the legacy images field and those in the
@@ -446,8 +390,9 @@ class ProjectProposalsController < SessionsController
     Array(uploads_param(:images)).first(MAX_NEW_IMAGES)
   end
 
+  # Returns false when the model refuses a photo; the caller rolls back.
   def attach_new_photos
-    new_images.each { |img| @project_proposal.photos.attach(img) }
+    new_images.all? { |img| @project_proposal.photos.attach(img) }
   end
 
   def uploaded_files
@@ -516,7 +461,7 @@ class ProjectProposalsController < SessionsController
   end
 
   def require_visible_proposal
-    return if @project_proposal.approved? || owner_or_admin?(@project_proposal)
+    return if @project_proposal.approved? || @project_proposal.editable_by?(current_user)
 
     redirect_to project_proposals_path,
                 alert: 'You are not allowed to access this pending project proposal.'
@@ -560,28 +505,23 @@ class ProjectProposalsController < SessionsController
     params.require(:project_proposal).permit(permitted)
   end
 
-  # A create or an edit is applied in this order, so a failure can only happen before anything is removed:
-  # new photos and files are checked; then, in one transaction, the proposal is validated and saved,
-  # categories are replaced and new uploads attached; only after that commits are the attachments
-  # the user asked to remove purged. A purge deletes the stored file and cannot be rolled back, so
-  # it runs last (synchronously, so the page shows the result).
+  # A create or an edit is applied in this order: new photos and files are checked; then, in one transaction,
+  # the proposal is validated and saved, categories are replaced, new uploads attached and the ticked
+  # attachments removed. A refused one rolls all of it back; the stored files of removed attachments
+  # are deleted only after the transaction commits.
   def apply_edit(attributes)
     return false unless new_uploads_acceptable?
 
-    removals = marked_attachments
     saved = ProjectProposal.transaction do
       next false unless @project_proposal.update_with_categories(attributes, project_proposal_params[:categories])
 
       @project_proposal.store_id_slug!
-      attach_new_photos
-      raise ActiveRecord::Rollback unless attach_new_files
+      raise ActiveRecord::Rollback unless attach_new_photos && attach_new_files
 
+      remove_ticked_attachments
       true
     end
-    return false unless saved
-
-    removals.each(&:purge)
-    true
+    saved == true
   end
 
   # A refused edit shows the submitted values in the form, as a failed validation does; nothing is saved

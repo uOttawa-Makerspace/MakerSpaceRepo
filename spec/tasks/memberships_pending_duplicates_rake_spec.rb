@@ -7,6 +7,7 @@ require "rake"
 # it inside its own transaction (rolled back with the example) and inserts the rows directly.
 RSpec.describe "memberships:pending_duplicates" do
   include ShopSpecHelpers
+  include ActiveSupport::Testing::TimeHelpers
 
   let!(:fake) { stub_shopify_admin! }
   let(:tier) { create(:membership_tier) }
@@ -100,21 +101,25 @@ RSpec.describe "memberships:pending_duplicates" do
 
   describe "apply" do
     it "closes the extra rows' drafts, marks them failed and records each change, keeping the row checkout serves" do
-      kept = pending(age: 3.days)
-      undrafted = pending(age: 2.days, draft: nil)
-      newest = pending(age: 1.day)
-      other_pair = [pending(tier_for: other_tier, age: 2.days), pending(tier_for: other_tier)]
+      freeze_time do
+        kept = pending(age: 3.days)
+        undrafted = pending(age: 2.days, draft: nil)
+        newest = pending(age: 1.day)
+        other_pair = [pending(tier_for: other_tier, age: 2.days), pending(tier_for: other_tier)]
 
-      expect { run("apply", cap: "3") }.to output(/membership #{newest.id} closed.*outcomes: closed 3/m).to_stdout
+        expect { run("apply", cap: "3") }.to output(/membership #{newest.id} closed.*outcomes: closed 3/m).to_stdout
 
-      expect(fake.deleted_ids).to contain_exactly(newest.shopify_draft_order_id, other_pair.last.shopify_draft_order_id)
-      expect(Membership.pending.order(:id).ids).to eq([kept.id, other_pair.first.id])
-      expect([newest, undrafted, other_pair.last].map { |m| m.reload.status }).to eq(%w[failed failed failed])
-      expect(Membership.count).to eq(5)
-      expect(Membership::DuplicateClosure.find_by!(membership_id: newest.id)).to have_attributes(
-        kept_membership_id: kept.id, shopify_draft_order_id: newest.shopify_draft_order_id, previous_status: "pending",
-        previous_updated_at: be_within(1.second).of(1.day.ago), marked_updated_at: newest.reload.updated_at, restored_at: nil
-      )
+        closed_drafts = [newest, other_pair.last].map(&:shopify_draft_order_id)
+        expect(fake.deleted_ids).to contain_exactly(*closed_drafts)
+        expect(Membership.pending.order(:id).ids).to eq([kept.id, other_pair.first.id])
+        expect([newest, undrafted, other_pair.last].map { |m| m.reload.status }).to eq(%w[failed failed failed])
+        expect(Membership.count).to eq(5)
+        expect(Membership::DuplicateClosure.find_by!(membership_id: newest.id)).to have_attributes(
+          kept_membership_id: kept.id, shopify_draft_order_id: newest.shopify_draft_order_id,
+          previous_status: "pending", previous_updated_at: 1.day.ago,
+          marked_updated_at: newest.reload.updated_at, restored_at: nil
+        )
+      end
     end
 
     it "changes nothing when more rows would close than CONFIRM_MAX_DELETES allows" do
@@ -218,16 +223,13 @@ RSpec.describe "memberships:pending_duplicates" do
       expect(extra.reload).to be_pending
     end
 
-    it "refuses to close a row in favour of another member's row unless both accounts are allowed" do
+    it "refuses to close a row in favour of another member's row" do
       extra = pending
       other = pending(user: create(:user, :regular_user))
 
       expect(extra.close_as_duplicate_of(other)).to eq(:changed)
-      expect(extra.close_as_duplicate_of(other, allowed_user_ids: [extra.user_id])).to eq(:changed)
       expect(fake.calls).to be_empty
       expect(extra.reload).to be_pending
-
-      expect(extra.close_as_duplicate_of(other, allowed_user_ids: [extra.user_id, other.user_id])).to eq(:closed)
     end
 
     it "leaves a row alone once no row of its pair is pending" do

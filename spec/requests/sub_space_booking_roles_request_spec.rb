@@ -8,16 +8,19 @@ require "rails_helper"
 #
 # The controller's gates (sub_space_booking_controller.rb:3-17):
 #   user_account          every action (guests are redirected to the login page)
-#   user_admin_or_staff   approve, decline, approve_access, bulk_approve_access,
+#   ensure_staff          approve, decline, approve_access, bulk_approve_access,
 #                         deny_access, users, get_sub_space_booking
 #   user_admin            publish
 #   user_booking_belongs  delete, edit, update   (owner OR admin; staff is NOT enough)
 #   inline owner/admin    delete_remaining_recurring
-#   user_admin_or_staff   bulk_approve_decline
+#   ensure_staff          bulk_approve_decline
 # `current_user` never returns nil (it falls back to User.new), so a guest
 # always reaches the role gates, never `user_account`.
 
-RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request do
+RSpec.describe "Sub space booking role matrix",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -64,11 +67,12 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
                                 comments: "please", date: Date.new(2027, 1, 1))
   end
 
-  let(:staff_only_alert) { "You must be an admin or staff to view this page." }
+  let(:staff_only_alert) { "You don't have access to that page." }
   let(:owner_alert) { "You must be the owner of this booking or an admin to delete it." }
 
   # Guests are redirected to the login page by the user_account gate;
-  # signed-in users without the role are bounced to root with the gate's alert.
+  # signed-in users without the role are bounced to root with the gate's alert
+  # (the staff gate's is the shared no-access message).
   def expect_bounced(role, alert)
     if role == :guest
       expect_bounced_to_login
@@ -89,7 +93,18 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
 
   # ---------------------------------------------------------------- staff gate
 
-  describe "actions behind user_admin_or_staff" do
+  describe "actions behind the staff gate",
+    mutant_expression: [
+      "SubSpaceBookingController#approve",
+      "SubSpaceBookingController#decline",
+      "SubSpaceBookingController#approve_access",
+      "SubSpaceBookingController#deny_access",
+      "SubSpaceBookingController#bulk_approve_access",
+      "SubSpaceBookingController#get_sub_space_booking",
+      "SubSpaceBookingController#users",
+      "SubSpaceBookingController#bulk_approve_decline",
+      "SubSpaceBookingController#publish",
+    ] do
     %i[guest regular].each do |role|
       context "as a #{role}" do
         it "approve is bounced and the booking stays Pending" do
@@ -179,8 +194,8 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
           expect(ActionMailer::Base.deliveries.size).to eq(1)
           mail = ActionMailer::Base.deliveries.last
           expect(mail.to).to eq([owner.email])
-          expect(mail.subject).to eq("MakerRepo - Réservation refusée // Booking declined")
-          expect(mail.body.encoded).to include("du 03 avril 2027 à 06:00 au 03 avril 2027 à 07:00 a été refusée par un administrateur").and include("on April 03, 2027 06:00 to April 03, 2027 07:00 has been declined by an admin")
+          expect(mail.subject).to eq("Booking declined")
+          expect(mail.body.encoded).to include("on April 03, 2027 06:00 to April 03, 2027 07:00 has been declined by an admin")
         end
 
         it "declining the same booking twice mails the booker only once" do
@@ -258,6 +273,8 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
           get get_sub_space_booking_sub_space_booking_index_path, params: { id: booking.id }
           expect(response).to have_http_status(:ok)
           expect(response.parsed_body.keys).to match_array(SubSpaceBooking.column_names)
+          expect(response.parsed_body["booking_status_id"]).to eq(booking.booking_status_id)
+          expect(response.parsed_body["status"]).to eq("pending")
         end
 
         it "users returns the matching people as a JSON list" do
@@ -274,12 +291,12 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
       booking = pending_booking
       sign_in_as(:staff)
       put sub_space_booking_publish_path(sub_space_booking_id: booking.id)
-      expect_bounced_to_root("You must be an admin to view this page.")
+      expect_bounced_to_root("You don't have access to that page.")
       expect(booking.reload.public).to be(false)
     end
   end
 
-  describe "publish" do
+  describe "publish", mutant_expression: "SubSpaceBookingController#publish" do
     it "bounces guests (login gate) and leaves the booking private" do
       booking = pending_booking(public: false)
       put sub_space_booking_publish_path(sub_space_booking_id: booking.id)
@@ -294,7 +311,7 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
     end
   end
 
-  describe "request_access (user_account gate)" do
+  describe "request_access (user_account gate)", mutant_expression: "SubSpaceBookingController#request_access" do
     it "redirects guests to the login page with the sign-in alert and records nothing" do
       put request_access_sub_space_booking_index_path, params: { comments: "x", identity: "Other" }
       expect(response).to redirect_to(login_path)
@@ -305,7 +322,12 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
 
   # ------------------------------------------------- owner-or-admin (belongs)
 
-  describe "edit / update / delete (user_booking_belongs: owner or admin only)" do
+  describe "edit / update / delete (user_booking_belongs: owner or admin only)",
+    mutant_expression: [
+      "SubSpaceBookingController#edit",
+      "SubSpaceBookingController#update",
+      "SubSpaceBookingController#delete",
+    ] do
     let(:booking) { pending_booking }
     let(:patch_params) do
       { sub_space_booking: { start_time: "2027-04-03 12:00", end_time: "2027-04-03 13:00",
@@ -382,7 +404,12 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
     end
   end
 
-  describe "bookings without an owner" do
+  describe "bookings without an owner",
+    mutant_expression: [
+      "SubSpaceBookingController#edit",
+      "SubSpaceBookingController#update",
+      "SubSpaceBookingController#delete",
+    ] do
     # the user_account
     # gate now redirects guests to login before `nil == nil` in the owner gate
     # can pass them.
@@ -405,7 +432,8 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
     end
   end
 
-  describe "delete_remaining_recurring (inline owner/admin check)" do
+  describe "delete_remaining_recurring (inline owner/admin check)",
+    mutant_expression: "SubSpaceBookingController#delete_remaining_recurring" do
     let(:recurring) { RecurringBooking.create! }
     let!(:first_booking) { pending_booking(recurring_booking: recurring) }
     let!(:second_booking) do
@@ -448,8 +476,8 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
 
   # ------------------------------------------------- bulk_approve_decline
 
-  describe "bulk_approve_decline gate" do
-    # bulk_approve_decline is behind user_admin_or_staff and the
+  describe "bulk_approve_decline gate", mutant_expression: "SubSpaceBookingController#bulk_approve_decline" do
+    # bulk_approve_decline is behind ensure_staff and the
     # user_account gate now really redirects guests to login.
     it "bounces a guest to login and changes nothing (no status change, no mail)" do
       b1 = pending_booking
@@ -539,7 +567,7 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
     end
   end
 
-  describe "users JSON" do
+  describe "users JSON", mutant_expression: "SubSpaceBookingController#users" do
     it "exposes only id and name, not email, tokens or other columns, to staff" do
       subject_user = create(:user, :regular_user, name: "Needle Person", access_token: "ghp_secret_token_value")
       sign_in_as(:staff)
@@ -558,7 +586,7 @@ RSpec.describe "Sub space booking role matrix", :booking_clock, type: :request d
     end
   end
 
-  describe "CSRF" do
+  describe "CSRF", mutant_expression: "SubSpaceBookingController#create" do
     # Forgery protection runs on every non-GET request (and is on in the test env).
     it "refuses a token-less cross-site POST on an HTML form action, creating nothing" do
       user = create(:user, :regular_user, booking_approval: true)

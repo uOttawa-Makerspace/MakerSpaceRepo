@@ -14,7 +14,7 @@ document.addEventListener("turbo:load", function () {
   });
 
   // Grab data from each image
-  lightbox.addFilter("itemData", (itemData, index) => {
+  lightbox.addFilter("itemData", (itemData) => {
     return {
       // Sometimes src is a compressed thumbnail
       src: itemData.element.dataset.src || itemData.element.src,

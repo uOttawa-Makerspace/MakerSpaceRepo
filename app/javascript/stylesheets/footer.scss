@@ -1,18 +1,18 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 footer {
   overflow: clip;
   //margin-top: 3rem;
   //font-size: 1rem;
-  color: #fff;
-  background-color: #000;
+  color: var(--mr-color-text-on-action);
+  background-color: var(--mr-color-surface-inverse);
   padding: 5% 8% 3% 8%;
   // Icons
-  .fa {
+  .fa-brands {
     font-size: 1.5rem;
     padding: 1rem;
     &:hover {
-      color: #fff;
+      color: var(--mr-color-text-on-action);
     }
   }
 
@@ -22,10 +22,10 @@ footer {
 
   // The footer is black in both themes, so links in it use the light orange.
   p a {
-    color: $primary-text-dark;
+    color: var(--mr-color-action-text-inverse);
   }
   a:hover {
-    color: #fff;
+    color: var(--mr-color-text-on-action);
   }
 
   .brand-tagline {
@@ -52,7 +52,7 @@ footer {
       color: white;
       font-weight: 700;
       &:hover {
-        color: $primary-text-dark;
+        color: var(--mr-color-action-text-inverse);
       }
     }
   }

@@ -132,13 +132,23 @@ RSpec.describe VolunteerTaskRequest, "status, join lookup and search", type: :mo
       end
     end
 
-    it "strips a raw 'search_pending=' prefix and turns '+' into spaces" do
-      expect(described_class.filter_by_attribute("search_pending=ada+lovelace")).to eq([hit])
-      expect(described_class.filter_by_attribute("search_processed=laser night")).to eq([hit])
+    it "searches the text exactly as typed: no search_ prefix is stripped and + stays a plus" do
+      task.update!(title: "C++ Night")
+      expect(described_class.filter_by_attribute("c++")).to eq([hit])
+      expect(described_class.filter_by_attribute("search_pending=ada")).to be_empty
+      expect(described_class.filter_by_attribute("ada+lovelace")).to be_empty
+      expect(described_class.filter_by_attribute("ada lovelace")).to eq([hit])
     end
 
-    it "treats an input that is only a prefix as blank" do
-      expect(described_class.filter_by_attribute("search_pending=")).to include(hit, miss)
+    it "ignores accents and matches wildcard characters literally" do
+      user.update!(name: "Adà Lovelace")
+      task.update!(title: "100% Laser_Night")
+      expect(described_class.filter_by_attribute("ada love")).to eq([hit])
+      expect(described_class.filter_by_attribute("%")).to eq([hit])
+      expect(described_class.filter_by_attribute("laser_n")).to eq([hit])
+      expect(described_class.filter_by_attribute("laser_x")).to be_empty
+      expect(described_class.filter_by_attribute("_")).to eq([hit])
+      expect(described_class.filter_by_attribute("w_o")).to be_empty
     end
   end
 
@@ -151,6 +161,55 @@ RSpec.describe VolunteerTaskRequest, "status, join lookup and search", type: :mo
       expect(request).to be_award_paid
       expect { request.pay_award }.not_to change { [CcMoney.count, VolunteerHour.count] }
       expect(CcMoney.where(user_id: request.user_id).pluck(:cc)).to eq([7])
+    end
+
+    # The hours row cannot fail on real data today, so the second write is stubbed at the class method that makes it.
+    it "pays neither the CC money nor the hours when the hours row is refused, so a rerun can pay both" do
+      allow(VolunteerHour).to receive(:create_volunteer_hour_from_approval).and_return(VolunteerHour.new)
+      expect { request.pay_award }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(CcMoney.where(user_id: request.user_id)).to be_empty
+      expect(request).not_to be_award_paid
+
+      allow(VolunteerHour).to receive(:create_volunteer_hour_from_approval).and_call_original
+      expect { request.pay_award }.to change { [CcMoney.count, VolunteerHour.count] }.by([1, 1])
+    end
+
+    it "pays nothing and writes no hours when the CC money row is refused as invalid" do
+      allow(CcMoney).to receive(:create_cc_money_from_approval).and_return(CcMoney.new)
+      expect { request.pay_award }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(VolunteerHour.where(user_id: request.user_id)).to be_empty
+    end
+
+    it "counts an award the unique index refuses as already paid and writes no hours" do
+      CcMoney.create_cc_money_from_approval(request.volunteer_task_id, request.user_id, 7)
+      allow(request).to receive(:award_paid?).and_return(false)
+      expect { request.pay_award }.not_to(change { [CcMoney.count, VolunteerHour.count] })
+    end
+  end
+
+  describe "#approvable_by?" do
+    let(:subject_user) { create(:user, :regular_user) }
+    let(:record) { create(:volunteer_task_request, :not_processed, user: subject_user) }
+
+    it "is refused for the person it belongs to" do
+      expect(record.approvable_by?(subject_user)).to be(false)
+    end
+
+    it "is refused for an admin it belongs to" do
+      admin = create(:user, :admin)
+      expect(create(:volunteer_task_request, :not_processed, user: admin).approvable_by?(admin)).to be(false)
+    end
+
+    it "is allowed for other staff" do
+      expect(record.approvable_by?(create(:user, :staff))).to be(true)
+    end
+
+    it "is allowed for another admin" do
+      expect(record.approvable_by?(create(:user, :admin))).to be(true)
+    end
+
+    it "is refused for a guest" do
+      expect(record.approvable_by?(User.new)).to be(false)
     end
   end
 end

@@ -49,7 +49,7 @@ class QuestionsController < AdminAreaController
   end
 
   def show
-    @question.preload_answer_texts
+    @question.preload_answer_texts(:rich_text_description)
   end
 
   def edit
@@ -59,10 +59,10 @@ class QuestionsController < AdminAreaController
       (params[:n_answers].to_i - @question.answers.count).times do
         @question.answers.new(correct: false)
       end
-      flash[:notice] = I18n.t("questions.flash.answer_added")
+      flash.now[:notice] = I18n.t("questions.flash.answer_added")
     end
 
-    @answers = @question.answers.sort_by { |a| a.correct ? 0 : 1 }
+    @answers = @question.answers_in_form_order
   end
 
   def remove_answer
@@ -96,10 +96,11 @@ class QuestionsController < AdminAreaController
   def question_params
     params.require(:question).permit(
       :description,
+      :description_fr,
       :level,
       images: [],
       training_ids: [],
-      answers_attributes: %i[id description correct]
+      answers_attributes: %i[id description description_fr correct]
     )
   end
 
@@ -116,7 +117,7 @@ class QuestionsController < AdminAreaController
   end
 
   def set_levels
-    @levels = Question::LEVELS
+    @levels = TrainingLevel::ALL
   end
 
   def set_categories

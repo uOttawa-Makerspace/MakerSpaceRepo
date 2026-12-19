@@ -100,12 +100,13 @@
   </div>
 
   <!-- 2. Segmented Workspace Switcher Tabs -->
-  <div class="card border rounded-3 shadow-sm bg-body mb-4">
+  <div class="card border rounded-3 shadow-sm bg-body mb-4" data-controller="certification-jump">
     <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4">
       <ul class="nav nav-pills gap-2" id="statsTab" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link active fw-semibold d-inline-flex align-items-center gap-2"
+          <button class="nav-link active d-inline-flex align-items-center gap-2"
                   id="skills-tab"
+                  data-certification-jump-target="tab"
                   data-bs-toggle="pill"
                   data-bs-target="#skills-pane"
                   type="button"
@@ -117,7 +118,7 @@
           </button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2"
+          <button class="nav-link d-inline-flex align-items-center gap-2"
                   id="history-tab"
                   data-bs-toggle="pill"
                   data-bs-target="#history-pane"
@@ -149,7 +150,7 @@
             <i class="fa-solid fa-magnifying-glass text-primary"></i>
             <span><%= t('volunteer_area.stats.quick_jump') %></span>
           </label>
-          <select id="training-search-select" class="form-select" aria-labelledby="training-search-label" placeholder="<%= t('volunteer_area.stats.search_placeholder') %>">
+          <select id="training-search-select" class="form-select" data-controller="tom-select" data-tom-select-options-value='{"create":false,"maxItems":1,"allowEmptyOption":true}' data-action="change->certification-jump#jump" aria-labelledby="training-search-label" placeholder="<%= t('volunteer_area.stats.search_placeholder') %>">
             <option value=""><%= t('volunteer_area.stats.search_option') %></option>
             <% @skills.each do |skill| %>
               <optgroup label="<%= skill.name %>">
@@ -190,14 +191,7 @@
                       clean_status     = raw_status.to_s.gsub(/color:\s*black/i, 'color: currentColor')
                       skills_list      = training.skill_list
 
-                      # Next level calculation
-                      next_level = case current_level
-                                   when nil then "Beginner"
-                                   when "Beginner" then "Intermediate"
-                                   when "Intermediate" then "Advanced"
-                                   when "Advanced" then nil
-                                   else "Beginner"
-                                   end
+                      next_level       = TrainingLevel.after(current_level)
 
                       # Next level requirements
                       next_projects_total = next_projects_done = next_projects_pct = 0
@@ -243,11 +237,7 @@
                               <div class="p-2 mb-3 bg-success-subtle text-success-emphasis border border-success-subtle rounded-3">
                                 <div class="d-flex align-items-center gap-2">
                                   <div class="flex-shrink-0">
-                                    <%= begin
-                                          render "badges/badge_icon", width: 44, height: 44, margin: "0", display: "block", level: badge.level, name: badge.training.localized_name, skill: badge.get_skill_id
-                                        rescue StandardError
-                                          nil
-                                        end %>
+                                    <%= render "badges/badge_icon", width: 44, height: 44, level: badge.level, name: training.localized_name, skill: training.skill_id %>
                                   </div>
                                   <div class="small w-100 min-w-0">
                                     <div class="d-flex align-items-center justify-content-between">
@@ -368,7 +358,7 @@
                           <i class="fa-solid fa-list-check small"></i>
                         </div>
                         <div>
-                          <%= link_to vtr.volunteer_task.title.capitalize, volunteer_task_path(vtr.volunteer_task.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
+                          <%= link_to vtr.volunteer_task.localized_title.capitalize, volunteer_task_path(vtr.volunteer_task.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                           <span class="text-body-secondary small"><%= task_category_name(vtr.volunteer_task.category) %></span>
                         </div>
                       </div>
@@ -407,11 +397,7 @@
           </div>
 
           <!-- Pagination -->
-          <% if @pagy && @pagy.pages > 1 %>
-            <div class="d-flex justify-content-center pt-4 border-top border-secondary-subtle overflow-x-auto">
-              <%== @pagy.series_nav(:bootstrap) %>
-            </div>
-          <% end %>
+          <%= render PaginationComponent.new(pagy: @pagy) %>
 
         <% else %>
           <div class="text-center py-5 px-3">

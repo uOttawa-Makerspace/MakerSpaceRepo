@@ -105,14 +105,14 @@ RSpec.describe "Journey: job order", type: :system do
       expect(page).to have_content("Thank You for ordering a Job Order!")
       expect(page).to have_content("Total Quote")
       expect(page).to have_content("$15.00") # 12.50 quote + 2.50 option
-      accept_confirm { click_button "Approve the Quote" }
+      accept_confirm_click "Approve the Quote"
       expect(page).to have_content("Thank You for Approving/Denying the Job Order!")
     end
     expect(order.reload.job_order_statuses.last.job_status.name).to eq("Waiting to be Processed")
 
     as_actor(:staff) do
       visit job_order_path(order)
-      accept_confirm { click_button "Start Processing" }
+      accept_confirm_click "Start Processing"
       expect(page).to have_content("Currently being Processed")
       click_button "Completed"
       wait_for_modal_ready("#completed-email-modal")
@@ -123,9 +123,9 @@ RSpec.describe "Journey: job order", type: :system do
       expect(page).to have_content("Price: $15.00") # 12.50 base fee + 2.50 option
       expect(page).to have_link("Invoice")
       expect(page).to have_css("a[href='#{job_order_invoice_path(job_order_id: order.id)}'] i.fa-download")
-      accept_confirm { click_button "Mark as Paid" }
+      accept_confirm_click "Mark as Paid"
       expect(page).to have_content("Paid (Waiting for Pick-Up)")
-      accept_confirm { click_button "Mark as Picked Up" }
+      accept_confirm_click "Mark as Picked Up"
       expect(page).to have_content("Picked-Up")
     end
     expect(order.reload.job_order_statuses.order(:created_at, :id).map { |s| s.job_status.name }).to eq(
@@ -172,7 +172,7 @@ RSpec.describe "Journey: job order", type: :system do
     as_actor(:phone) do
       visit path
       expect(page).to have_content("Thank You for ordering a Job Order!")
-      accept_confirm { click_button "Approve the Quote" }
+      accept_confirm_click "Approve the Quote"
       # the status row is attributed to the order owner and persists
       expect(page).to have_content("Thank You for Approving/Denying the Job Order!")
     end

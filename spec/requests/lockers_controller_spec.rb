@@ -4,7 +4,8 @@ require "rails_helper"
 
 # Characterization of LockersController and LockerSizesController over real
 # HTTP (chunk 7). The Shopify product lookup is stubbed (no network).
-RSpec.describe "Lockers and locker sizes admin", type: :request do
+RSpec.describe "Lockers and locker sizes admin", type: :request,
+  mutant_expression: ["LockersController*", "LockerSizesController*"] do
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
   let(:regular) { create(:user, :regular_user) }
@@ -30,16 +31,16 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
       expect(response).to redirect_to(login_path)
     end
 
-    it "redirects non-admins (regular and staff) to / on lockers#index, with no flash" do
+    it "redirects non-admins (regular and staff) to / on lockers#index, with the no-access message" do
       [regular, staff].each do |user|
         log_in!(user)
         get lockers_path
         expect(response).to redirect_to("/")
-        expect(flash[:alert]).to be_nil
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 
-    it "redirects non-admins on every lockers action, with no flash, and changes nothing" do
+    it "redirects non-admins on every lockers action, with the no-access message, and changes nothing" do
       locker = create(:locker)
       size = create(:locker_size)
       [regular, staff].each do |user|
@@ -47,10 +48,10 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
         expect { post lockers_path, params: { locker: { specifier: "Z-1", locker_size_id: size.id } } }
           .not_to change(Locker, :count)
         expect(response).to redirect_to("/")
-        expect(flash[:alert]).to be_nil
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect { delete locker_path(locker) }.not_to change(Locker, :count)
         expect(response).to redirect_to("/")
-        expect(flash[:alert]).to be_nil
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 
@@ -116,6 +117,15 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
     it "GET show 404s for an unknown id" do
       get locker_path(id: 999_999_999)
       expect(response).to have_http_status(:not_found)
+    end
+
+    it "POST create refuses an audience outside the list with a message and creates nothing" do
+      size = create(:locker_size)
+      expect do
+        post lockers_path, params: { locker: { specifier: "C-9", locker_size_id: size.id, audience: "bogus" } }
+      end.not_to change(Locker, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Audience Selection is not valid.")
     end
 
     it "POST create makes a locker, flashes and redirects to it" do
@@ -195,6 +205,18 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
       expect(flash[:alert]).to start_with("Locker #{rental.locker.specifier} was not deleted: ")
     end
 
+    it "DELETE destroy of a locker with history names the locker and the refusal, in French too" do
+      rental = create(:locker_rental, :active)
+      locker = rental.locker
+      delete locker_path(locker)
+      expect(flash[:alert])
+        .to eq("Locker #{locker.specifier} was not deleted: This locker has rental history " \
+               "and cannot be deleted. Mark it as not available instead.")
+      delete locker_path(locker), params: { locale: "fr" }
+      expect(flash[:alert]).to start_with("Le casier #{locker.specifier} n'a pas été supprimé")
+      expect(Locker.exists?(locker.id)).to be(true)
+    end
+
     it "DELETE destroy removes a locker that never had a rental" do
       locker = create(:locker)
       expect { delete locker_path(locker) }.to change(Locker, :count).by(-1)
@@ -269,11 +291,11 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
       expect(Payments::ShopifyCatalog).to have_received(:product).with("gid://shopify/Product/123")
     end
 
-    it "POST create_multiple lists the skipped numbers in numeric order" do
+    it "POST create_multiple lists the skipped numbers in numeric order with the reason" do
       size = create(:locker_size)
       %w[2 10].each { |n| create(:locker, specifier: n) }
       post create_multiple_lockers_path, params: { range_start: "1", range_end: "11", locker_size_id: size.id }
-      expect(flash[:alert]).to eq("Some lockers were not created (the number may already exist): 2 and 10")
+      expect(flash[:alert]).to eq("Some lockers were not created. 2 and 10: Specifier has already been taken.")
     end
 
     it "PATCH bulk_edit updates or deletes the selected ids" do
@@ -305,7 +327,8 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
       patch bulk_edit_lockers_path, params: { id: lockers.map(&:id), locker: { locker_size_id: "" } }
       expect(lockers.map { |l| l.reload.locker_size_id }).to all(eq(size.id))
       expect(Locker.count).to eq(2)
-      expect(flash[:alert]).to start_with("Some lockers were not updated")
+      expect(flash[:alert]).to start_with("Some lockers were not updated. ")
+      expect(flash[:alert]).to include("Locker size")
     end
 
     it "PATCH bulk_edit with no locker selected refuses and changes nothing" do
@@ -339,15 +362,22 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
         post create_multiple_lockers_path, params: { range_start: "400", range_end: "402", locker_size_id: size.id }
       end.to change(Locker, :count).by(2)
       expect(flash[:notice]).to be_nil
-      expect(flash[:alert]).to eq("Some lockers were not created (the number may already exist): 401")
+      expect(flash[:alert]).to eq("Some lockers were not created. 401: Specifier has already been taken.")
     end
 
-    it "PATCH bulk_edit names the lockers it could not update" do
+    it "PATCH bulk_edit names the lockers it could not update and why" do
       a = create(:locker, specifier: "501")
       b = create(:locker, specifier: "502")
       patch bulk_edit_lockers_path, params: { id: [a.id, b.id], locker: { specifier: "501" } }
       expect(flash[:notice]).to be_nil
-      expect(flash[:alert]).to eq("Some lockers were not updated: 502")
+      expect(flash[:alert]).to eq("Some lockers were not updated. 502: Specifier has already been taken.")
+    end
+
+    it "names the lockers it could not create and why in French" do
+      create(:locker, specifier: "401")
+      post create_multiple_lockers_path,
+           params: { range_start: "401", range_end: "402", locker_size_id: create(:locker_size).id, locale: "fr" }
+      expect(flash[:alert]).to eq("Certains casiers n'ont pas été créés. 401: Numéro du casier n'est pas disponible.")
     end
 
     it "says the range is wrong in French" do
@@ -364,7 +394,7 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
       expect(request.reload.preferred_locker_id).to eq(locker.id)
     end
 
-    it "PATCH bulk_edit bulk_delete does not raise on a locker with no specifier when reporting the refused ones", skip_bullet: true do
+    it "PATCH bulk_edit bulk_delete does not raise on a locker with no specifier when reporting the refused ones" do
       used = create(:locker_rental, :active).locker
       nameless = create(:locker_rental, :active).locker
       nameless.update_columns(specifier: nil)
@@ -373,7 +403,7 @@ RSpec.describe "Lockers and locker sizes admin", type: :request do
       expect(flash[:alert]).to include(used.specifier).and include("##{nameless.id}")
     end
 
-    it "PATCH bulk_edit bulk_delete refuses, and reports, the lockers with rental history and deletes the others", skip_bullet: true do
+    it "PATCH bulk_edit bulk_delete refuses, and reports, the lockers with rental history and deletes the others" do
       free = create(:locker)
       used = create(:locker_rental, :active).locker
       patch bulk_edit_lockers_path, params: { id: [free.id, used.id], bulk_delete: "1" }

@@ -5,7 +5,7 @@ require "rails_helper"
 # Chunk 18: gaps left by spec/requests/google_calendar_request_spec.rb
 # (sync-state / unknown channel / registered / expired / mismatched resource are
 # pinned there). Adds: verbs, CSRF, other resource states, no de-duplication.
-RSpec.describe "Google calendar webhook (gaps)", type: :request do
+RSpec.describe "Google calendar webhook (gaps)", type: :request, mutant_expression: "GoogleCalendarController*" do
   let(:headers) do
     { "X-Goog-Channel-Id" => "chan-g", "X-Goog-Resource-Id" => "res-g", "X-Goog-Resource-State" => "exists",
       "X-Goog-Channel-Token" => GoogleCalendarChannel.token_for("chan-g") }
@@ -42,5 +42,14 @@ RSpec.describe "Google calendar webhook (gaps)", type: :request do
     post "/google/calendar/webhook", headers: { "X-Goog-Resource-State" => "sync" }
     expect(response).to have_http_status(:ok)
     expect(response.body).to be_empty
+  end
+
+  it "logs an unknown channel id with control characters escaped, on one line" do
+    logged = []
+    allow(Rails.logger).to receive(:warn) { |message| logged << message }
+    post "/google/calendar/webhook",
+         headers: headers.merge("X-Goog-Channel-Id" => "chan-x\nfake", "X-Goog-Channel-Token" => "bad")
+    expect(response).to have_http_status(:unauthorized)
+    expect(logged).to eq(['[GCAL] Unknown channel "chan-x\nfake"'])
   end
 end

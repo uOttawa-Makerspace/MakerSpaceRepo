@@ -1,87 +1,3 @@
-section#report {
-  .edit-column {
-    p {
-      max-width: 420px;
-      text-align: left;
-      color: #366;
-      display: inline;
-      width: 100%;
-      margin: 0 auto;
-      line-height: 10mm;
-      font-size: 18px;
-    }
-  }
-
-  #report {
-    border-bottom: 1px solid #5f9ea0;
-    padding-top: 30px;
-  }
-
-  //button {
-  //  color: #fff;
-  //  background: #5f9ea0;
-  //  width: 100px;
-  //  height: 30px;
-  //  font: 300 1rem 'Roboto', helvetica, sans-serif;
-  //  padding: 0.2rem;
-  //  border-radius: 2px;
-  //  border: 1px solid #aaa;
-  //  display: inline;
-  //  float: right;
-  //
-  //  &:hover {
-  //    cursor: pointer;
-  //    opacity: 0.8;
-  //  }
-  //}
-
-  h1 {
-    color: #333;
-  }
-
-  .update_button {
-    width: 120px;
-    height: 35px;
-    letter-spacing: 1px;
-    background-color: #4bbc9c;
-    color: #fff;
-    padding: 0.2rem;
-    font:
-      400 1.2rem "Roboto",
-      helvetica,
-      sans-serif;
-    display: block;
-    margin-left: 10px;
-
-    &:hover {
-      cursor: pointer;
-    }
-  }
-
-  div.date_selection {
-    border-top: 2px solid #5f9ea0;
-    border-bottom: 2px solid #5f9ea0;
-    padding: 1rem;
-  }
-
-  form {
-    select#start_year,
-    #start_month,
-    #start_day,
-    #end_year,
-    #end_month,
-    #end_day {
-      width: 20%;
-    }
-  }
-}
-
-.nav-tabs .nav-link.active,
-.nav-tabs .nav-item.show .nav-link {
-  background-color: #e7e7e7;
-  color: #212529;
-}
-
 @media print {
   .report_generator {
     display: none !important;
@@ -100,16 +16,21 @@ section#report {
       margin: 0 auto !important;
     }
   }
+}
 
-  body {
+// Every stylesheet is in one bundle, so the printed report generator page is
+// picked by its navbar, which carries the controller name.
+@media print {
+  body:where(:has(nav.report_generator)) {
     margin: 0 !important;
     padding: 0 !important;
-  }
-  .popular-hour-graph {
-    width: 50% !important;
-  }
 
-  footer {
-    display: none;
+    .popular-hour-graph {
+      width: 50% !important;
+    }
+
+    footer {
+      display: none;
+    }
   }
 }

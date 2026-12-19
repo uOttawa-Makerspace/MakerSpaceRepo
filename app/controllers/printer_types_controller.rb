@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class PrinterTypesController < StaffAreaController
+  include AdminOnly
   layout "staff_area"
 
   before_action :get_printer_type, only: %i[edit update destroy]
@@ -33,7 +34,7 @@ class PrinterTypesController < StaffAreaController
     if @printer_type.update(printer_type_params)
       flash[:notice] = "Successfully updated printer model"
     else
-      flash[:alert] = "Failed to update printer model"
+      flash[:alert] = validation_message(@printer_type, "errors.printers.model_not_updated")
     end
     redirect_to printer_types_path
   end
@@ -57,15 +58,6 @@ class PrinterTypesController < StaffAreaController
 
     if @printer_type.nil?
       redirect_to printer_types_path, alert: "Couldn't find Printer Model"
-    end
-  end
-
-  def ensure_admin
-    @user = current_user
-
-    unless @user.admin?
-      flash[:alert] = "You cannot access this area"
-      redirect_back(fallback_location: root_path)
     end
   end
 end

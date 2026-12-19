@@ -88,9 +88,10 @@ RSpec.describe JobOrder, type: :model do
 
     it "is the same for every reader, whatever order a preload came in" do
       loaded = preloaded_in_reverse(order)
-      highest = order.job_order_statuses.reorder(id: :desc).first
+      newest_first = order.job_order_statuses.reorder(id: :desc).to_a
+      highest = newest_first.first
 
-      expect(loaded.job_order_statuses.map(&:id)).to eq([highest.id, highest.id - 1]) # not in id order
+      expect(loaded.job_order_statuses.map(&:id)).to eq(newest_first.map(&:id)) # not in id order
       expect(loaded.latest_status).to eq(highest)
       expect(loaded.latest_status.job_status_id).to eq(JobStatus.draft.id)
       expect(loaded.latest_status.job_status_id).to eq(JobOrder.where(id: order.id).pick(Arel.sql(JobOrder::LATEST_STATUS_ID_SQL)))
@@ -135,7 +136,7 @@ RSpec.describe JobOrder, type: :model do
       expect(JobOrder.without_drafts).not_to include(order) # created_at says COMPLETED is latest, the id says DRAFT
 
       tied = create(:job_order, user: owner)
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       tied.job_order_statuses.create!(job_status: JobStatus.completed, user: owner, created_at: now)
       tied.job_order_statuses.create!(job_status: JobStatus.draft, user: owner, created_at: now)
       expect(JobOrder.without_drafts).not_to include(tied)
@@ -148,7 +149,7 @@ RSpec.describe JobOrder, type: :model do
       expect(JobOrder.without_drafts).not_to include(create(:job_order, user: owner)) # no status at all
     end
 
-    # The preload is deliberately never read by checkout_link (it reads #current_status), which Bullet reports as unused.
+    # The status preload is built only to hold the rows in reverse order (checkout_link never reads it), which Bullet reports as unused.
     it "keeps checkout_link's fast path from serving a draft when the highest-id status is not COMPLETED", skip_bullet: true do
       shopify = stub_shopify_admin!
       loaded = preloaded_in_reverse(order) # COMPLETED is the LAST element of the array, DRAFT the highest id
@@ -193,11 +194,9 @@ RSpec.describe JobOrder, type: :model do
     it "is one query however many orders there are (no query per order)" do
       3.times { order_in(:staff_approval) }
       JobStatus.draft # memoized: not part of the scope's own cost
-      statements = []
-      counter = ->(*, payload) { statements << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { JobOrder.without_drafts.to_a }
+      statements = count_queries(cached: true) { JobOrder.without_drafts.to_a }
 
-      expect(statements.size).to eq(1)
+      expect(statements).to eq(1)
     end
 
     it "raises JobStatus::Missing, instead of excluding nothing, when Draft is not seeded" do
@@ -256,26 +255,47 @@ RSpec.describe JobOrder, type: :model do
     end
   end
 
-  describe "#max_step" do
-    it "is 1 until the order has a job type and an owner" do
-      order = create(:job_order, user: nil)
-      expect(order.max_step).to eq(1)
+  describe "#save_with_prefixed_file_names",
+           mutant_expression: ["JobOrder#save_with_prefixed_file_names", "JobOrder#prefix_file_names",
+                               "PrefixedFileNames#prefix_blob_names"] do
+    let(:user) { create(:user, :regular_user) }
+
+    def new_order_with_file
+      build(:job_order, user: user).tap { |order| order.user_files.attach(FilesTestHelper.stl) }
     end
 
-    it "requires files to reach step 5" do
-      owner = create(:user, :regular_user)
-      seed_job_types!
-      order = create(:job_order, user: owner)
-      order.update!(job_type: JobType.find_by!(name: "3D Print"))
-      expect(order.max_step).to eq(2)
+    it "saves a new order and stores its files under the order id, answering true" do
+      order = new_order_with_file
 
-      order.update!(user_files: [FilesTestHelper.stl])
-      # No JobServiceGroups exist for the seeded job type => type alone qualifies.
-      expect(order.reload.max_step).to eq(5)
+      expect(order.save_with_prefixed_file_names).to be(true)
+
+      expect(order).to be_persisted
+      expect(order.reload.user_files.map { |file| file.filename.to_s }).to eq(["#{order.id}_test.stl"])
+    end
+
+    it "answers false with the errors on the order and stores nothing when the order is invalid" do
+      order = new_order_with_file
+      order.user_files.attach(FilesTestHelper.mp4)
+
+      expect(order.save_with_prefixed_file_names).to be(false)
+
+      expect([JobOrder.count, ActiveStorage::Attachment.count]).to eq([0, 0])
+      expect(order.errors).to be_present
+    end
+
+    # A rename cannot be made to fail with real data once the order is saved, so the failure is raised at the
+    # rename: the order and its files must not be kept.
+    it "keeps no order and no file when a file cannot be renamed" do
+      order = new_order_with_file
+      allow(order).to receive(:prefix_file_names).and_raise(ActiveRecord::RecordNotSaved, "rename refused")
+
+      expect { order.save_with_prefixed_file_names }.to raise_error(ActiveRecord::RecordNotSaved)
+
+      expect([JobOrder.count, ActiveStorage::Attachment.count]).to eq([0, 0])
     end
   end
 
-  describe "#prefix_file_names" do
+  describe "#prefix_file_names", mutant_expression: "PrefixedFileNames#prefix_blob_names" do
     it "prefixes stored user file blobs with the order id, twice-save safe" do
       order = create(:job_order, user: create(:user, :regular_user))
       order.update!(user_files: [FilesTestHelper.stl])
@@ -295,6 +315,31 @@ RSpec.describe JobOrder, type: :model do
       order.user_files.first.blob.update!(filename: "#{order.id}abc.stl")
       order.prefix_file_names
       expect(order.reload.user_files.first.filename.to_s).to eq("#{order.id}_#{order.id}abc.stl")
+    end
+
+    it "renames the files that still need it after one that already carries the prefix" do
+      order = create(:job_order, user: create(:user, :regular_user))
+      order.update!(user_files: [FilesTestHelper.stl, FilesTestHelper.stl])
+      order.user_files.first.blob.update!(filename: "#{order.id}_first.stl")
+      order.user_files.second.blob.update!(filename: "second.stl")
+
+      order.prefix_file_names
+
+      expect(order.reload.user_files.map { |file| file.filename.to_s }.sort)
+        .to eq(["#{order.id}_first.stl", "#{order.id}_second.stl"])
+    end
+
+    # Names already prefixed, so only the reads are counted: they must not grow with the number of files.
+    it "reads the files of an order in as many queries for three files as for one" do
+      counts = [1, 3].map do |files|
+        order = create(:job_order, user: create(:user, :regular_user))
+        order.update!(user_files: Array.new(files) { FilesTestHelper.stl })
+        order.prefix_file_names
+        fresh = JobOrder.find(order.id)
+        count_queries(ignore: %w[SCHEMA]) { fresh.prefix_file_names }
+      end
+
+      expect(counts.last).to eq(counts.first)
     end
 
     it "prefixes staff files the same way" do
@@ -319,11 +364,8 @@ RSpec.describe JobOrder, type: :model do
         end
       end
       queries = lambda do |job_order|
-        count = 0
-        counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
         fresh = JobOrder.find(job_order.id)
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { fresh.prefix_file_names }
-        count
+        count_queries(ignore: %w[SCHEMA]) { fresh.prefix_file_names }
       end
 
       expect(queries.call(orders[1])).to eq(queries.call(orders[0]))
@@ -344,12 +386,6 @@ RSpec.describe JobOrder, type: :model do
       order.user_files = [FilesTestHelper.mp4]
       expect(order).not_to be_valid
       expect(order.errors[:user_files].first).to start_with("file should be one of")
-    end
-  end
-
-  describe "job_order_options association" do
-    it "is backed by the JobOrderOption model" do
-      expect(create(:job_order).job_order_options.to_a).to eq([])
     end
   end
 
@@ -419,58 +455,6 @@ RSpec.describe JobOrder, type: :model do
       expect { user.destroy }.not_to raise_error
       expect(User.exists?(user.id)).to be(false)
     end
-
-    context "with a legacy option row that has an attached file" do
-      let(:user) { create(:user, :regular_user) }
-      let(:order) { create(:job_order, user: user) }
-      let(:option) { JobOption.create!(name: "Legacy option", fee: 1) }
-      let!(:legacy) do
-        JobOrderOption.create!(job_order: order, job_option: option).tap do |row|
-          row.option_file.attach(io: StringIO.new("%PDF-1.4 legacy"), filename: "opt.pdf", content_type: "application/pdf")
-        end
-      end
-      let(:blob) { legacy.option_file.blob }
-
-      before do
-        other_order = create(:job_order, user: create(:user, :regular_user))
-        task = other_order.job_tasks.create!(title: "Task #1")
-        task_option = JobTaskOption.new(job_task: task, job_option: option)
-        task_option.option_file.attach(blob)
-        task_option.save!
-      end
-
-      it "deleting the row keeps the blob and its task option attachment" do
-        expect { perform_enqueued_jobs { legacy.destroy } }.to change(JobOrderOption, :count).by(-1)
-        expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
-        expect(ActiveStorage::Attachment.where(record_type: "JobTaskOption", blob_id: blob.id).count).to eq(1)
-      end
-
-      it "destroying the order deletes the row and keeps the blob" do
-        expect { perform_enqueued_jobs { order.destroy } }.to change(JobOrderOption, :count).by(-1)
-        expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
-        expect(ActiveStorage::Attachment.where(record_type: "JobTaskOption", blob_id: blob.id).count).to eq(1)
-      end
-
-      it "keeps the blob when the row is its only attachment" do
-        lone = JobOrderOption.create!(job_order: order, job_option: JobOption.create!(name: "Lone option", fee: 1))
-        lone.option_file.attach(io: StringIO.new("%PDF-1.4 lone"), filename: "lone.pdf", content_type: "application/pdf")
-        lone_blob = lone.option_file.blob
-        perform_enqueued_jobs { lone.destroy }
-        expect(ActiveStorage::Blob.exists?(lone_blob.id)).to be(true)
-      end
-
-      it "lets User#destroy remove the owner and keeps the blob" do
-        expect { user.destroy }.not_to raise_error
-        expect(JobOrderOption.count).to eq(0)
-        expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
-      end
-
-      it "lets a job option referenced by a legacy row be soft deleted, leaving the row unchanged" do
-        expect(option.destroy).to be_truthy
-        expect(option.reload.is_deleted).to be(true)
-        expect(legacy.reload.job_option_id).to eq(option.id)
-      end
-    end
   end
 
   describe "destroy of a user without orders" do
@@ -509,6 +493,15 @@ RSpec.describe JobOrder, type: :model do
         ])
         expect(lines.map { |l| l[:quantity] }.uniq).to eq([1])
         expect(lines.map { |l| l[:originalUnitPriceWithCurrency][:currencyCode] }.uniq).to eq(["CAD"])
+      end
+
+      it "titles option lines with the English option name whatever the page language" do
+        task = quoted_task!("Task #1", price: 20, service_price: 0, service_quantity: 0)
+        polish = JobOption.create!(name: "Polish", name_fr: "Polissage", fee: 1)
+        task.job_task_quote.job_task_quote_options.create!(job_option: polish, price: 4)
+
+        titles = I18n.with_locale(:fr) { order.reload.send(:shopify_draft_order_line_items).map { |l| l[:title] } }
+        expect(titles).to eq(["Task #1 Service Fee", "Task #1 Polish", "Line Items Total"])
       end
 
       it "skips tasks without a quote" do
@@ -599,18 +592,14 @@ RSpec.describe JobOrder, type: :model do
         quote.job_task_quote_options.create!(job_option: option, price: 3)
         order.reload
 
-        task_loads = 0
-        counter = lambda do |*, payload|
-          task_loads += 1 if payload[:sql].match?(/\ASELECT\b.*FROM "job_tasks"/m)
-        end
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        task_loads = capture_queries(ignore: [], cached: true) do
           order.total_price
           order.quote_fingerprint
           order.shopify_draft_order_line_items
           order.total_price
-        end
+        end.grep(/\ASELECT\b.*FROM "job_tasks"/m)
 
-        expect(task_loads).to eq(1)
+        expect(task_loads.size).to eq(1)
       end
 
       it "does not fingerprint display titles: renaming a task or an option leaves it unchanged" do
@@ -682,7 +671,7 @@ RSpec.describe JobOrder, type: :model do
 
       it "raises from the concern when Shopify returns user errors" do
         shopify.user_errors = [{ "field" => "x", "message" => "Bad line item" }]
-        expect { order.send(:shopify_draft_order) }.to raise_error(RuntimeError, /Shopify Draft Order Creation Failed: Bad line item/)
+        expect { order.send(:shopify_draft_order) }.to raise_error(RuntimeError, /Shopify Draft Order Creation Failed: 1 user error\(s\) on x/)
       end
 
       it "checkout_link reports and returns nil instead of raising when creation fails" do
@@ -750,10 +739,8 @@ RSpec.describe JobOrder, type: :model do
     it "loads job types and service groups once, whatever the number of tasks" do
       order = create(:job_order)
       3.times { order.job_tasks.create!(title: "T", job_type: create(:job_type)) }
-      queries = []
-      callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
-      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { order.tasks_missing_information }
-      expect(queries.size).to eq(3)
+      queries = count_queries(ignore: %w[SCHEMA], cached: true) { order.tasks_missing_information }
+      expect(queries).to eq(3)
     end
 
     it "uses the tasks it is given" do

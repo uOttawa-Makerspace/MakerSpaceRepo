@@ -1,0 +1,134 @@
+# The wording of the MakerRoom (room booking) pages and their header. The flash messages and booking rules
+# of the same pages are under sub_space_booking in fr.yml.
+fr:
+  time:
+    formats:
+      booking_day: "%-d %b %Y" # 16 mars 2027
+      booking_moment: "%-d %b %Y %H:%M" # 16 mars 2027 10:00
+      booking_series_day: "%-d %b" # 16 mars
+      booking_series_clock: "%H:%M" # 10:00
+  sub_space_booking:
+    navbar:
+      brand_html: "Maker<strong>Room</strong>"
+    index:
+      toast_title: "Erreur"
+      book_room: "Réserver une salle"
+      my_bookings: "Mes réservations"
+      admin_panel: "Administration"
+      # %{room} = the room's name
+      calendar_title: "Calendrier de %{room}"
+      legend_title: "Légende"
+      select_room: "Veuillez choisir une salle pour voir le calendrier des disponibilités."
+      no_bookings: "Aucune réservation trouvée."
+      access_pending_title: "Accès en attente"
+      access_pending: "Votre demande d'accès à MakerRoom est en attente d'approbation."
+      request_title: "Demander l'accès aux réservations"
+      request_intro: "Vous n'avez pas encore la permission de réserver des salles. Veuillez demander l'accès ci-dessous."
+      identity_label: "Veuillez choisir ce qui vous décrit le mieux :"
+      identity_jmts: "Membre d'une équipe du JMTS"
+      identity_staff: "Membre du personnel"
+      identity_gng: "Étudiant(e) inscrit(e) à un cours GNG"
+      identity_other: "Autre"
+      supervisor: "Superviseur"
+      supervisor_prompt: "Choisissez un superviseur"
+      comments_label: "Raison de la demande d'accès *"
+      comments_placeholder: "Veuillez expliquer pourquoi vous avez besoin de réserver des salles"
+      submit_request: "Envoyer la demande"
+    # The status badge of a booking on the My Bookings tab
+    statuses:
+      approved: "Approuvée"
+      declined: "Refusée"
+      pending: "En attente"
+    # The colours of the room calendar, by SubSpaceBooking::COLOR_LEGEND id
+    legend:
+      your_pending_bookings: "Vos réservations en attente"
+      your_confirmed_bookings: "Vos réservations confirmées"
+      other_pending_bookings: "Autres réservations en attente"
+      other_confirmed_bookings: "Autres réservations confirmées"
+      blocking_booking: "Plages bloquées"
+    # Table headers of the My Bookings tab and the admin panel
+    columns:
+      space: "Espace"
+      room: "Salle"
+      name: "Nom"
+      description: "Description"
+      start_time: "Heure de début"
+      end_time: "Heure de fin"
+      status: "Statut"
+      actions: "Actions"
+      event_details: "Détails de l'événement"
+      user: "Utilisateur"
+      schedule: "Horaire"
+      reason: "Raison"
+      date: "Date"
+      approved_by: "Approuvé par"
+    admin:
+      title: "Administration des réservations"
+      pending_bookings: "Réservations en attente"
+      accepted_bookings: "Réservations acceptées"
+      declined_bookings: "Réservations refusées"
+      manage_permissions: "Gérer l'accès des utilisateurs"
+      expired_pending: "Réservations en attente expirées"
+      expired_accepted: "Réservations acceptées expirées"
+      expired_declined: "Réservations refusées expirées"
+      # The page of a list shown: %{from} to %{to} of %{count}
+      displaying_html: "Affichage de <b>%{from}</b> à <b>%{to}</b> sur <b>%{count}</b> réservations"
+      none_found: "0 réservation trouvée"
+      # %{count} = the pending bookings of the series
+      recurring: "Récurrente (%{count})"
+      # %{date} = the first booking of the series
+      from: "À partir du %{date}"
+      approve: "Approuver"
+      reject: "Refuser"
+      bulk_approve: "Approuver la sélection"
+      bulk_reject: "Refuser la sélection"
+      public: "Publique"
+      private: "Privée"
+      make_public: "Rendre publique"
+      make_private: "Rendre privée"
+      permit_access: "Accorder l'accès"
+      pending_requests: "Demandes en attente"
+      approved_users: "Utilisateurs approuvés"
+      revoke: "Retirer"
+    recurring_modal:
+      title: "Choisir les dates récurrentes à approuver"
+      select_all: "Tout cocher"
+      select_none: "Tout décocher"
+      cancel: "Annuler"
+      approve_selected: "Approuver les dates cochées"
+      # One booking of the series: its day, and its start and end times
+      date_label: "%{day} (%{from}-%{to})"
+    book_modal:
+      new_title: "Nouvelle réservation"
+      update_title: "Modifier la réservation"
+      name: "Nom ou organisation"
+      name_placeholder: "p. ex. Jean Untel, uoRover"
+      description: "Description de l'événement ou de la réunion"
+      description_placeholder: "p. ex. Rencontre client 1, réunion de l'équipe électrique"
+      start: "Date de début"
+      end: "Date de fin"
+      end_before_start: "La date de fin doit être après la date de début."
+      subspace: "Sous-espace"
+      recurring: "S'agit-il d'une réservation récurrente?"
+      recurring_end: "Date de fin de la récurrence"
+      frequency: "Fréquence de la récurrence"
+      weekly: "Hebdomadaire"
+      monthly: "Mensuelle"
+      blocking: "Bloquer les réservations pendant cette période?"
+      delete: "Supprimer"
+      delete_menu: "Supprimer..."
+      delete_one: "Celle-ci seulement"
+      delete_rest: "Celle-ci et les suivantes"
+      close: "Fermer"
+      book: "Réserver"
+      update: "Mettre à jour"
+    edit:
+      title: "Modifier la réservation"
+      event_name: "Nom de l'événement"
+      description_placeholder: "Description"
+      description: "Description de la tâche"
+      time_slot: "Plage horaire"
+      start_time: "Heure de début"
+      end_time: "Heure de fin"
+      submit: "Mettre à jour la réservation"
+      delete: "Supprimer définitivement la réservation"

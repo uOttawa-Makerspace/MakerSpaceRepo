@@ -3,7 +3,8 @@
 require "rails_helper"
 require "rake"
 
-RSpec.describe "lockers:notify_expired_rentals" do
+RSpec.describe "lockers:notify_expired_rentals",
+  mutant_expression: ["LockerRental.notify_expired_rentals!", "LockerRental#send_expiry_notice!"] do
   before do
     Rails.application.load_tasks unless Rake::Task.task_defined?("lockers:notify_expired_rentals")
     Rake::Task["lockers:notify_expired_rentals"].reenable
@@ -48,7 +49,7 @@ RSpec.describe "lockers:notify_expired_rentals" do
     end
 
     it "notifies rentals that expired inside window plus grace, not one just outside, and none that is still running" do
-      now = Time.current.change(usec: 0)
+      now = whole_second_now
       travel_to(now) do
         inside = create(:locker_rental, :active, owned_until: now - 14.days + 1.minute)
         edge = create(:locker_rental, :active, owned_until: now - 15.days)
@@ -84,27 +85,54 @@ RSpec.describe "lockers:notify_expired_rentals" do
       expect(lines.join).not_to include(rental.rented_by.email)
     end
 
-    it "releases its claim and leaves the contacted flag unset when the mail cannot be enqueued, so the next run mails it" do
+    # A process that dies cannot be simulated in-process, so the death is a lost enqueue: the queue adapter raises an
+    # error that is not a StandardError (NoMemoryError, so no rescue in the task can handle it), exactly as if the
+    # process stopped at the enqueue. The next run has to find the rental still due and mail it once.
+    it "leaves the rental due, and mails it once on the next run, when the process dies while queueing the mail" do
       rental = expired_rental
-      allow(LockerMailer).to receive(:with).and_raise(RuntimeError, "queue down")
-      expect { LockerRental.notify_expired_rentals! }.to raise_error("queue down")
+      process_death = NoMemoryError
+      allow(ActiveJob::Base.queue_adapter).to receive(:enqueue).and_raise(process_death)
+      expect { LockerRental.notify_expired_rentals! }.to raise_error(process_death)
+      expect(rental.reload).to have_attributes(notified_of_cancellation_at: nil, contacted_for_clearance: false)
+
+      allow(ActiveJob::Base.queue_adapter).to receive(:enqueue).and_call_original
+      Rake::Task["lockers:notify_expired_rentals"].reenable
+      run_task
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[rental.rented_by.email]])
+      expect(rental.reload).to have_attributes(contacted_for_clearance: true)
+      expect(rental.notified_of_cancellation_at).to be_present
+    end
+
+    it "records nothing when the mail cannot be sent, so the next run mails it" do
+      rental = expired_rental
+      mail = instance_double(ActionMailer::MessageDelivery)
+      allow(mail).to receive(:deliver_now).and_raise(RuntimeError, "smtp down")
+      parameterized = double("parameterized mailer", rental_expired: mail)
+      allow(LockerMailer).to receive(:with).and_return(parameterized)
+      expect { rental.send_expiry_notice! }.to raise_error("smtp down")
+      expect(rental.reload).to have_attributes(notified_of_cancellation_at: nil, contacted_for_clearance: false)
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "sends one mail when the rental is queued twice before either job runs" do
+      rental = expired_rental
+      2.times { LockerRental.notify_expired_rentals! }
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[rental.rented_by.email]])
+    end
+
+    it "skips a renter deactivated after the notice was queued: no mail, and the rental stays unrecorded" do
+      rental = expired_rental
+      LockerRental.notify_expired_rentals!
+      rental.rented_by.deactivate!
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries).to be_empty
       expect(rental.reload).to have_attributes(notified_of_cancellation_at: nil, contacted_for_clearance: false)
     end
 
-    it "releases only a claim that is still ours" do
+    it "sets the contacted flag together with the claim, when the mail is sent" do
       rental = expired_rental
-      other = 1.hour.from_now.change(usec: 0)
-      allow(LockerMailer).to receive(:with) do
-        rental.update_columns(notified_of_cancellation_at: other) # another run re-claimed it
-        raise "queue down"
-      end
-      expect { LockerRental.notify_expired_rentals! }.to raise_error("queue down")
-      expect(rental.reload.notified_of_cancellation_at).to eq(other)
-    end
-
-    it "sets the contacted flag after the mail is enqueued, on the claim it made" do
-      rental = expired_rental
-      LockerRental.notify_expired_rentals!
+      perform_enqueued_jobs { LockerRental.notify_expired_rentals! }
       expect(rental.reload).to have_attributes(contacted_for_clearance: true)
       expect(rental.notified_of_cancellation_at).to be_present
     end
@@ -120,7 +148,7 @@ RSpec.describe "lockers:notify_expired_rentals" do
       real = LockerRental.method(:expiry_notice_due)
       allow(LockerRental).to receive(:expiry_notice_due) { |*args| args.empty? ? relation : real.call(*args) }
 
-      expect(LockerRental.notify_expired_rentals!).to eq(0)
+      perform_enqueued_jobs { LockerRental.notify_expired_rentals! }
       expect(ActionMailer::Base.deliveries).to be_empty
       expect([renewed, cancelled].map { |r| r.reload.notified_of_cancellation_at }).to all(be_nil)
     end

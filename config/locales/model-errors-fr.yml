@@ -8,6 +8,10 @@ fr:
           attributes:
             base:
               semester_incomplete: "Choisissez à la fois une saison et une année, ou aucune des deux."
+            project_type:
+              inclusion: "doit être l'un des types de projet proposés par le formulaire"
+            client_type:
+              inclusion: "doit être l'un des types de client proposés par le formulaire"
         proficient_project_session:
           holds_certification: "Cette séance détient une certification et ne peut donc pas être supprimée."
         key_request:
@@ -24,6 +28,11 @@ fr:
           student_number_and_emergency_contact_required: "le numéro d'étudiant et le contact d'urgence sont requis"
           rules_not_accepted: "Vous devez accepter toutes les règles et politiques"
           question_required: "La question %{question_number} est requise"
+        key_transaction:
+          attributes:
+            deposit_amount:
+              greater_than_or_equal_to: "ne peut pas être négatif"
+              less_than_or_equal_to: "ne peut pas dépasser 999,99 $"
         key:
           attributes:
             user:
@@ -79,8 +88,8 @@ fr:
               blank: "Un nom est requis pour l'espace"
         require_training:
           attributes:
-            training_id:
-              blank: "Une formation doit être sélectionnée"
+            training:
+              required: "Une formation doit être sélectionnée"
         training_session:
           locked_once_awarded: "La formation, le niveau et le formateur ne peuvent plus être modifiés une fois que la séance a délivré des certifications."
           attributes:
@@ -108,6 +117,11 @@ fr:
             base:
               restrict_dependent_destroy:
                 has_many: "Cette formation a des séances ou des projets et ne peut pas être supprimée."
+        skill:
+          attributes:
+            base:
+              restrict_dependent_destroy:
+                has_many: "Ce type de compétence ne peut pas être supprimé tant que des formations l'utilisent. Déplacez-les d'abord vers un autre type de compétence."
         printer_type:
           attributes:
             base:
@@ -163,6 +177,8 @@ fr:
           attributes:
             start_time:
               before_end_time: "doit être antérieure à l'heure de fin"
+            event_type:
+              inclusion: "doit être l'un des types proposés par le calendrier"
             recurrence_rule:
               weekly_needs_days: "doit inclure des jours de la semaine lorsque la fréquence est hebdomadaire"
         staff_external_unavailability:
@@ -185,12 +201,18 @@ fr:
               request_under_review: "a déjà une demande en attente de révision"
             state:
               cancelled_cannot_change: "ne peut pas passer de « Terminée » à un autre état, sauf pour revenir à « En attente de paiement » ou pour passer à « Actif » par le personnel"
+              held_payment_undecided: "ne peut pas passer à « En attente de paiement » tant qu'un paiement de cette location requiert une décision. Remboursez ou écartez d'abord ce paiement (voir « Payé, décision requise »)"
         order_item:
           attributes:
             proficient_project:
               not_valid: "n'est pas valide"
             order:
+              cancelled: "est annulée."
               not_a_valid_order: "n'est pas une commande valide."
+        job_service_group:
+          attributes:
+            job_type_id:
+              used_by_tasks: "ne peut pas changer tant que des tâches utilisent les services de ce groupe. Créez plutôt un nouveau groupe pour l'autre type de commande."
         job_task:
           attributes:
             job_service:
@@ -232,6 +254,8 @@ fr:
           already_requested: "Vous avez déjà demandé l'accès."
         volunteer_task_join:
           attributes:
+            user_type:
+              inclusion: "ne peut pas être défini : l'utilisateur n'a pas de rôle"
             user_id:
               taken: "est déjà sur cette tâche"
         learning_module:
@@ -242,11 +266,18 @@ fr:
         proficient_project:
           attributes:
             base:
+              training_requirement_levels_missing: "Chaque formation requise doit avoir un niveau."
               restrict_dependent_destroy:
                 has_many: "Ce projet a des séances et ne peut pas être supprimé."
             title:
               blank: "Un titre est requis."
               taken: "Ce titre existe déjà"
+            level:
+              inclusion: "doit être l'un des niveaux proposés par le formulaire"
+        training_requirement:
+          attributes:
+            level:
+              inclusion: "doit être l'un des niveaux proposés par le formulaire"
         photo:
           attributes:
             image:
@@ -283,8 +314,21 @@ fr:
             username:
               reserved: "est réservé"
         key_certification:
-          not_a_pdf: "doit être un fichier PDF"
+          not_a_pdf: "Le fichier « %{slot} » doit être un fichier PDF. Supprimez-le, puis téléversez plutôt un fichier PDF."
       upload_type_unreadable: "illisible"
       messages:
         upload_too_large: "%{filename} est trop volumineux (maximum : %{max_size})"
         upload_type_not_allowed: "%{filename} a un type de fichier non autorisé (%{detected_type})"
+  # Password strength messages (see model-errors-en.yml). They read after the attribute name
+  # ("Mot de passe est trop court").
+  password_validator:
+    name_included_in_password: "ressemble trop à votre nom"
+    username_included_in_password: "ressemble trop à votre nom d'utilisateur"
+    email_included_in_password: "ressemble trop à votre adresse courriel"
+    domain_included_in_password: "ressemble trop à ce nom de domaine"
+    password_too_short: "est trop court"
+    password_too_long: "est trop long"
+    not_enough_unique_characters: "ne contient pas assez de caractères différents"
+    password_not_allowed: "n'est pas autorisé"
+    password_too_common: "est trop courant"
+    fallback: "n'est pas valide"

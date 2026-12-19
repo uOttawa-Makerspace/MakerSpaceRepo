@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Screen readers and browsers pick pronunciation, hyphenation and translation prompts from
 # <html lang>. Every layout names the locale the page was rendered in.
-RSpec.describe "The lang attribute on every layout", type: :request do
+RSpec.describe "The lang attribute on every layout", type: :request, mutant_expression: "RequestLocale*" do
   let(:password) { "asa32A353#" }
 
   before { block_external_http! }

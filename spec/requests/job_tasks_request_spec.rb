@@ -12,7 +12,7 @@ require "rails_helper"
 #   GET/PATCH/PUT/DELETE /job_orders/:job_order_id/task/:id.
 # * Rails 8.1 test env maps app errors to a 500 (debug page) and
 #   ActiveRecord::RecordNotFound to a 404 — both are pinned as-is.
-RSpec.describe "JobTasks (HTTP contract)", type: :request do
+RSpec.describe "JobTasks (HTTP contract)", type: :request, mutant_expression: "JobTasksController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -40,7 +40,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- POST create
 
-  describe "POST /job_orders/:job_order_id/task (create)" do
+  describe "POST /job_orders/:job_order_id/task (create)", mutant_expression: "JobTasksController#create" do
     it "appends the next numbered task for the signed-in owner and redirects to wizard step 1" do
       order = order_with_task!
       session_login!(owner)
@@ -129,7 +129,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- GET edit
 
-  describe "GET /job_orders/:job_order_id/task/:id/edit" do
+  describe "GET /job_orders/:job_order_id/task/:id/edit", mutant_expression: "JobTasksController#edit" do
     it "renders wizard step 1 (order type) for the owner" do
       order = order_with_task!
       task = order.job_tasks.first
@@ -260,7 +260,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- PATCH update
 
-  describe "PATCH /job_orders/:job_order_id/task/:id (update)" do
+  describe "PATCH /job_orders/:job_order_id/task/:id (update)", mutant_expression: "JobTasksController#update" do
     # The owner gate is the FIRST thing in the action: only the order owner or
     # an admin may update; everyone else is told the order "hasn't been found"
     # and redirected to the client index.
@@ -406,6 +406,28 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
         end
       end
 
+      # The database refuses a stored file name that starts with an order id (a check constraint, undone with the test
+      # transaction), so renaming the files fails after the step's writes: none of them may be kept.
+      it "stores no file or option of the step when a file cannot be renamed" do
+        option = JobOption.create!(name: "Expedited Processing", fee: 7.5)
+        option.job_types << JobType.find_by!(name: "3D Print")
+        order = order_with_task!
+        task = order.job_tasks.first
+        task.update!(job_type: JobType.find_by!(name: "3D Print"))
+        ActiveRecord::Base.connection.execute(
+          "ALTER TABLE active_storage_blobs ADD CONSTRAINT refuse_prefixed_names_in_spec " \
+          "CHECK (filename !~ '^[0-9]+_') NOT VALID"
+        )
+
+        patch job_order_job_task_path(order, task),
+              params: { step: "3", job_task: { user_files: [FilesTestHelper.stl],
+                                               job_task_options_attributes: [{ job_option_id: option.id }] } }
+
+        expect(response).to have_http_status(:internal_server_error)
+        expect(task.reload.user_files).not_to be_attached
+        expect(task.job_task_options).to be_empty
+      end
+
       it "attaches an allowed user file (STL) and jumps to step 3" do
         order = order_with_task!
         task = order.job_tasks.first
@@ -462,6 +484,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
         expect(flash[:alert]).to be_nil
         expect(flash[:notice]).to be_nil
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
         expect(status_names(order)).to eq(["Waiting for Staff Approval"])
       end
@@ -500,6 +523,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
         expect(refusals).to eq([:wrong_state])
         expect(status_names(order)).to eq(["Draft", "Waiting for Staff Approval"]) # only the other connection's row
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
         expect(flash[:notice]).to be_nil
         expect(flash[:alert]).to be_nil # :wrong_state: already submitted, a no-op
@@ -511,12 +535,9 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
         (2..5).each { |n| order.job_tasks.create!(title: "Task ##{n}", job_type: print_type) }
         task = order.job_tasks.first
         task.update!(job_type: print_type)
-        job_type_selects = []
-        callback = ->(*, payload) { job_type_selects << payload[:sql] if payload[:sql].match?(/\ASELECT .*FROM "job_types"/m) }
-
-        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
+        job_type_selects = capture_queries(ignore: [], cached: true) do
           patch job_order_job_task_path(order, task), params: { step: "4" }
-        end
+        end.grep(/\ASELECT .*FROM "job_types"/m)
 
         expect(status_names(order)).to eq(["Draft", "Waiting for Staff Approval"])
         expect(job_type_selects.size).to be <= 2 # the step's own task update, and one preload for the order's tasks
@@ -538,12 +559,13 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
 
         expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.busy"))
         expect(flash[:notice]).to be_nil
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
         expect(status_names(order)).to eq(["Draft"])
       end
 
       # N+1 pinned
-      it "stays a Draft when ANOTHER task is still incomplete (submit silently skipped)", skip_bullet: true do
+      it "stays a Draft when ANOTHER task is still incomplete (submit silently skipped)" do
         order = order_with_task!
         order.job_tasks.create!(title: "Task #2")
         task = order.job_tasks.find_by(title: "Task #1")
@@ -567,6 +589,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
           patch job_order_job_task_path(order, task), params: { step: "4" }
         end.not_to(change { ActionMailer::Base.deliveries.size })
         expect(status_names(order)).to eq(["Waiting for Staff Approval"])
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
 
@@ -611,7 +634,7 @@ RSpec.describe "JobTasks (HTTP contract)", type: :request do
   # destroy requires sign-in and owner/admin. (No Draft-only
   # state guard: owner edits/deletes after submit are intended; after the quote they send
   # the order back to staff and after payment they are refused.)
-  describe "DELETE /job_orders/:job_order_id/task/:id (destroy)" do
+  describe "DELETE /job_orders/:job_order_id/task/:id (destroy)", mutant_expression: "JobTasksController#destroy" do
     it "lets the owner delete and redirects back to the order page with the flash" do
       order = order_with_task!
       task = order.job_tasks.first

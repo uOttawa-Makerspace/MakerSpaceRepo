@@ -1,0 +1,139 @@
+// Purpose tokens: what a colour is for. Stylesheets and components use these and
+// nothing else (no hex literal, no --mr-<family>-<number> primitive). Each token
+// points at a primitive, and the dark theme overrides tokens in _themes.scss, never
+// a rule.
+//
+// This file is the light theme, which is also the base: a token with the same value
+// in both themes is set here only. The text and surface pairs the tokens allow, with
+// their contrast ratios, are listed beside the colours in _bootstrap.scss (orange and
+// grey) and below.
+//
+//   --mr-color-action-text on white       5.23:1
+//   --mr-color-action-text-inverse on black   7.45:1
+//   --mr-color-text-muted on white    4.95:1
+//   --mr-color-focus on white             6.4:1 (3:1 needed for a focus ring)
+//
+// Naming: text-* is text, surface-* a background, border-* a line, and a -text or
+// -surface suffix is the text and the tint of a status colour (danger-text,
+// danger-surface).
+//
+// Tokens named for one page or one control (accent, status, border and text grey
+// steps) hold the colour that page used before tokens existed, unchanged in both
+// themes. They are candidates to merge into the shared tokens once a colour
+// decision allows changing how those pages look.
+//
+// Bootstrap's .text-success reads this variable (tokens/_utilities.scss). It is
+// not inherited, so it colours the matching element only, as a colour declaration
+// would: success text nested inside a tinted element keeps its own colour. The
+// rules that set it are in accessibility.scss.
+@property --mr-color-utility-success-text {
+  syntax: "*";
+  inherits: false;
+}
+
+:root {
+  // Brand orange. The fill is the brand colour on the light theme (_themes.scss sets
+  // the darker fill white text needs on the dark theme); action-text is the orange
+  // used as text.
+  --mr-color-action: var(--mr-#{$mr-action-key});
+  --mr-color-action-text: var(--mr-#{$mr-action-text-key});
+  // Orange text on an always-black surface (the footer).
+  --mr-color-action-text-inverse: var(--mr-#{$mr-action-text-dark-key});
+  // Body text and muted text: the two grey text steps. The old grey steps below
+  // (text-strong to text-placeholder) are kept until every use reads one of these two.
+  --mr-color-text: var(--mr-grey-856);
+  --mr-color-text-muted: var(--mr-#{$mr-text-secondary-key});
+  // Divider and card edge (decorative); a control boundary uses border-control.
+  --mr-color-border: var(--mr-grey-103);
+  // Page and card background: white on the light theme, the dark page colour on the
+  // dark theme (text 15.43:1 / 11.85:1, text-muted 4.95:1 / 5.90:1, action-text
+  // 5.23:1 / 5.48:1).
+  --mr-color-surface: var(--mr-white);
+
+  // Keyboard focus ring (3:1 against the page, WCAG 2.2 SC 1.4.11); the inverse one
+  // is drawn on the orange navbar and the black footer.
+  --mr-color-focus: var(--mr-blue-599);
+  // White on an always-dark surface; also the focus ring drawn on the orange navbar and
+  // the black footer.
+  --mr-color-text-inverse: var(--mr-white);
+
+  // Status colours. danger and success are fills (white text on them, 4.53:1) and
+  // marks; danger-text and success-text are darker shades for red and green text
+  // (7.44:1 and 6.45:1 on white, 5.57:1 and 4.97:1 on their -surface tint), and also
+  // feed .text-danger and .text-success. info and warning are Bootstrap's own alert
+  // colours; nothing reads them until a component does.
+  --mr-color-danger: var(--mr-red-503);
+  --mr-color-danger-text: var(--mr-red-638);
+  --mr-color-danger-surface: var(--mr-red-113);
+  --mr-color-success: var(--mr-green-503);
+  --mr-color-success-text: var(--mr-green-600);
+  --mr-color-success-surface: var(--mr-green-102);
+  --mr-color-info: var(--mr-cyan-248);
+  --mr-color-info-text: var(--mr-cyan-687);
+  --mr-color-info-surface: var(--mr-cyan-61);
+  --mr-color-warning: var(--mr-yellow-185);
+  --mr-color-warning-text: var(--mr-yellow-657);
+  --mr-color-warning-surface: var(--mr-yellow-41);
+  --mr-color-selection: var(--mr-blue-501);
+
+  // Surfaces and text that keep one colour in both themes (a white card on the dark
+  // page stays white).
+  --mr-color-paper: var(--mr-white);
+  --mr-color-ink: var(--mr-black);
+  // A background that stays dark in both themes (footer, volunteer banner pill).
+  --mr-color-surface-inverse: var(--mr-black);
+  --mr-color-text-on-action: var(--mr-white);
+  --mr-color-text-on-dark: var(--mr-grey-12);
+  --mr-color-text-on-light: var(--mr-grey-856);
+  --mr-color-text-on-accent-soft: var(--mr-grey-59);
+  --mr-color-fill-dark: var(--mr-grey-907);
+  --mr-color-fill-dark-alt: var(--mr-grey-868);
+  --mr-color-surface-pale: var(--mr-grey-21);
+  --mr-color-surface-tab: var(--mr-grey-85);
+  // The grey active tab and other sunken fills.
+  --mr-color-surface-sunken: var(--mr-grey-67);
+  // Boundary of a control or drop zone (3:1 on white, WCAG 1.4.11).
+  --mr-color-border-control: var(--mr-grey-387);
+
+  // Grey text steps, darkest first
+  --mr-color-text-strong: var(--mr-grey-788);
+  --mr-color-text-strong-alt: var(--mr-grey-729);
+  --mr-color-text-soft: var(--mr-grey-639);
+  --mr-color-text-quiet: var(--mr-grey-568);
+  --mr-color-text-subtle: var(--mr-grey-521);
+  --mr-color-text-hint: var(--mr-grey-513);
+  --mr-color-text-faint: var(--mr-grey-500);
+  --mr-color-text-faintest: var(--mr-grey-433);
+  --mr-color-text-placeholder: var(--mr-grey-267);
+
+  // Grey borders, darkest first
+  --mr-color-border-strong: var(--mr-grey-304);
+  --mr-color-border-pale: var(--mr-grey-103);
+  --mr-color-border-soft: var(--mr-grey-84);
+  --mr-color-border-faint: var(--mr-grey-67);
+
+  // Status colours the staff, admin and repository pages use for buttons and marks
+  --mr-color-status-ok: var(--mr-green-325);
+  --mr-color-status-ok-strong: var(--mr-green-307);
+  --mr-color-status-ok-text: var(--mr-green-645);
+  --mr-color-status-bad: var(--mr-red-466);
+  --mr-color-status-bad-strong: var(--mr-red-639);
+  --mr-color-status-bad-text: var(--mr-red-638);
+  --mr-color-required-mark: var(--mr-red-649);
+  --mr-color-remove-text: var(--mr-red-609);
+  --mr-color-declined: var(--mr-red-468);
+  --mr-color-text-danger-deep: var(--mr-red-763);
+
+  // The teal and blue accents of the older pages (links, headings, icons, tabs)
+  --mr-color-accent: var(--mr-teal-388);
+  --mr-color-accent-dark: var(--mr-teal-601);
+  --mr-color-accent-deep: var(--mr-teal-524);
+  --mr-color-accent-bright: var(--mr-teal-298);
+  --mr-color-accent-steel: var(--mr-blue-475);
+  --mr-color-accent-slate: var(--mr-blue-441);
+  --mr-color-accent-blue-deep: var(--mr-blue-571);
+
+  // The resources page buttons
+  --mr-color-resource-action: var(--mr-orange-290);
+  --mr-color-resource-action-hover: var(--mr-orange-368);
+}

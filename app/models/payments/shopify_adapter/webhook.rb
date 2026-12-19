@@ -53,7 +53,7 @@ module Payments
 
         hook
       rescue JSON::ParserError
-        raise WebhookRejected, :malformed
+        raise WebhookRejected, :malformed, cause: nil
       end
     end
   end

@@ -4,7 +4,8 @@ require "rails_helper"
 
 # JobOrder::DraftSweep: Shopify cannot roll a draft create back, so the open drafts that carry a job-order marker
 # are reconciled against the database. Shopify is stubbed (FakeShopifyAdmin).
-RSpec.describe JobOrder::DraftSweep, type: :model do
+# Also selected for ShopifyDraftSweep, whose behaviour (listing, kill switch, reporting, lock) these examples pin.
+RSpec.describe JobOrder::DraftSweep, type: :model, mutant_expression: ["JobOrder::DraftSweep*", "ShopifyDraftSweep*"] do
   include JobOrderSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -36,6 +37,16 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
     expect(report).to be_ok
   end
 
+  it "deletes the draft of an order that was destroyed" do
+    order = order_with_draft!
+    gone = draft_node("gid://shopify/DraftOrder/1", order)
+    order.destroy
+    report = sweep(gone)
+
+    expect(shopify.deleted_ids).to eq(["gid://shopify/DraftOrder/1"])
+    expect(report).to be_ok
+  end
+
   it "deletes the draft of an order that has none stored (a create whose transaction rolled back)" do
     order = order_with_draft!
     report = sweep(draft_node("gid://shopify/DraftOrder/1", order))
@@ -52,17 +63,6 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
     expect(shopify.deleted_ids).to eq(["gid://shopify/DraftOrder/1"])
     expect(order.reload.shopify_draft_order_id).to be_nil
     expect(report.counts[:deleted]).to eq(1)
-  end
-
-  it "deletes the draft of an order destroyed together with its legacy option rows" do
-    order = order_with_draft!
-    gone = draft_node("gid://shopify/DraftOrder/1", order)
-    JobOrderOption.create!(job_order: order, job_option: JobOption.create!(name: "Legacy option", fee: 1))
-    expect { order.destroy }.to change(JobOrderOption, :count).by(-1)
-    report = sweep(gone)
-
-    expect(shopify.deleted_ids).to eq(["gid://shopify/DraftOrder/1"])
-    expect(report).to be_ok
   end
 
   it "deletes the draft of an order whose row is gone" do
@@ -375,12 +375,7 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
     end
 
     describe "the up-front count" do
-      def queries_during
-        sqls = []
-        callback = ->(*, payload) { sqls << payload[:sql] }
-        ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-        sqls
-      end
+      def queries_during(&) = capture_queries(ignore: [], cached: true, &)
 
       let(:latest_status_reads) { ->(sqls) { sqls.count { |q| q.include?("job_order_statuses") && q.include?("is_deleted") } } }
 
@@ -398,6 +393,14 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
 
         expect(latest_status_reads.call(sqls)).to eq(0)
         expect(shopify.deleted_ids.size).to eq(2)
+      end
+
+      it "reads nothing when there are fewer drafts than the cap" do
+        shopify.draft_pages = [[draft_node("gid://shopify/DraftOrder/1", order_with_draft!)]]
+        sqls = queries_during { described_class.run(max_deletes: 2) }
+
+        expect(latest_status_reads.call(sqls)).to eq(0)
+        expect(shopify.deleted_ids.size).to eq(1)
       end
 
       it "decides by the same rule as JobOrder#backs_draft?" do
@@ -506,8 +509,8 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
         begin
           report = sweep(*nodes_for(order))
         ensure
-          RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
           ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})") # the failed unlock left it held
+          RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
         end
 
         expect_aborted(report, ActiveRecord::ConnectionFailed, "gone", unexamined: [])
@@ -559,8 +562,8 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
       end
 
       def release_lock!
-        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
         ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
+        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
       end
 
       [Interrupt, SignalException.new("TERM")].each do |signal|
@@ -717,8 +720,8 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
       begin
         expect { report = described_class.run }.not_to raise_error
       ensure
-        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset rescue nil # rubocop:disable Style/RescueModifier
         ActiveRecord::Base.connection.exec_query("SELECT pg_advisory_unlock(#{described_class::LOCK_KEY})")
+        RSpec::Mocks.space.proxy_for(ActiveRecord::Base.connection).reset
       end
 
       expect(reports.map { |r| r.first.class }).to eq([ArgumentError, ActiveRecord::ConnectionFailed, described_class::Unresolved])
@@ -826,7 +829,7 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
       report = sweep(draft_node("gid://shopify/DraftOrder/1", first), draft_node("gid://shopify/DraftOrder/2", second))
 
       expect(report.unresolved.size).to eq(2)
-      expect(report.unresolved.first).to include("gid://shopify/DraftOrder/1", "draft_not_voidable", "cannot delete")
+      expect(report.unresolved.first).to include("gid://shopify/DraftOrder/1", "draft_not_voidable", "1 user error(s) on id")
       expect(shopify.deleted_ids.size).to eq(2) # both were attempted
     end
 
@@ -883,12 +886,12 @@ RSpec.describe JobOrder::DraftSweep, type: :model do
       end
     end
 
-    # LockerRental's own reconcile_orphan_draft! is public for LockerRental::DraftSweep; like the job order's it fetches
-    # the draft and refuses one whose tags do not name the rental before it deletes.
+    # LockerRental's and Membership's own reconcile_orphan_draft! are public for their sweeps; like the job order's they
+    # fetch the draft and refuse one whose tags do not name the record before they delete.
     it "gives LockerRental and Membership no delete-by-gid method at all, but the marker-checked reconcile" do
       [LockerRental, Membership].each do |model|
         names = model.public_methods + model.new.public_methods
-        allowed = %i[destroy_shopify_draft_order] + (model == LockerRental ? %i[reconcile_orphan_draft!] : [])
+        allowed = %i[destroy_shopify_draft_order] + %i[reconcile_orphan_draft!]
         expect(names.grep(/delete.*draft|draft.*delete|reconcile_orphan/) - allowed).to be_empty
       end
     end

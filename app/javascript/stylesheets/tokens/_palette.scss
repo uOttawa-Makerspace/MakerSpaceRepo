@@ -1,0 +1,7 @@
+// The palette written out as custom properties, one --mr-<name> per entry of
+// $mr-palette (_primitives.scss). Emits CSS: imported once, from _index.scss.
+:root {
+  @each $name, $value in $mr-palette {
+    --mr-#{$name}: #{$value};
+  }
+}

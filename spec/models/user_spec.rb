@@ -3,6 +3,7 @@ include BCrypt
 include ActiveModel::Serialization
 
 RSpec.describe User, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
 
   describe "Association" do
     context "belongs_to" do
@@ -20,7 +21,6 @@ RSpec.describe User, type: :model do
     context "has_and_belongs_to_many" do
       it { should have_and_belong_to_many(:repositories) }
       it { should have_and_belong_to_many(:training_sessions) }
-      it { should have_and_belong_to_many(:proficient_projects) }
     end
 
     context "has_many" do
@@ -37,7 +37,6 @@ RSpec.describe User, type: :model do
       it { should have_many(:announcements) }
       it { should have_many(:questions) }
       it { should have_many(:exams) }
-      it { should have_many(:print_orders) }
       it { should have_many(:volunteer_task_requests) }
       it { should have_many(:cc_moneys) }
       it { should have_many(:programs) }
@@ -80,12 +79,40 @@ RSpec.describe User, type: :model do
       it { should allow_value("johndoe").for(:username) }
       it { should validate_length_of(:username).is_at_most(20) }
       it { should validate_presence_of(:username) }
-      it { should validate_uniqueness_of(:username).ignoring_case_sensitivity }
+      context "uniqueness" do
+        # The matcher saves its subject as the existing row: it needs a valid name and username.
+        subject { build(:user, :regular_user) }
+
+        it { should validate_uniqueness_of(:username).ignoring_case_sensitivity }
+      end
+    end
+
+    context "a missing or blank name or username" do
+      let(:user) { create(:user, :regular_user) }
+
+      [[:name, nil], [:name, " \t"], [:username, nil], [:username, "  "]].each do |column, value|
+        it "is refused by validation and by the database (#{column}: #{value.inspect})" do
+          stored = user.attributes.slice("name", "username")
+
+          expect(user.update(column => value)).to be(false)
+          expect(user.errors[column]).to be_present
+          error = value.nil? ? ActiveRecord::NotNullViolation : ActiveRecord::CheckViolation
+          expect do
+            User.transaction(requires_new: true) { user.update_column(column, value) } # rubocop:disable Rails/SkipsModelValidations -- a stored value the model would refuse, to reach the database constraint
+          end.to raise_error(error)
+          expect(user.reload.attributes.slice("name", "username")).to eq(stored)
+        end
+      end
     end
 
     context "email" do
       it { should validate_presence_of(:email) }
-      it { should validate_uniqueness_of(:email).ignoring_case_sensitivity }
+      context "uniqueness" do
+        # The matcher saves its subject as the existing row: it needs a valid name and username.
+        subject { build(:user, :regular_user) }
+
+        it { should validate_uniqueness_of(:email).ignoring_case_sensitivity }
+      end
     end
 
     context "how_heard_about_us" do
@@ -99,7 +126,9 @@ RSpec.describe User, type: :model do
 
     context "password" do
       it { should_not allow_value("abc").for(:password) }
-      it { should allow_value("aJ2^6amjseHvD#FtV").for(:password) }
+      # The column holds only a bcrypt hash: even a strong plaintext is refused.
+      it { should_not allow_value("aJ2^6amjseHvD#FtV").for(:password).with_message("is not stored as a hash") }
+      it { should allow_value(TEST_USER_PASSWORD_HASH).for(:password) }
       it { should validate_presence_of(:password) }
     end
 
@@ -194,24 +223,6 @@ RSpec.describe User, type: :model do
       end
     end
 
-    context "#between_dates_picked" do
-      it "should return users between dates" do
-        start_date = Date.new(2020, 1, 1)
-        end_date = Date.new(2020, 12, 31)
-        
-        expect {
-          4.times { create(:user, :regular_user, created_at: Date.new(2020, 6, 15)) }
-        }.to change { User.between_dates_picked(start_date, end_date).count }.by(4)
-      end
-
-      it "should return none for different date range" do
-        start_date = Date.new(2018, 1, 1)
-        end_date = Date.new(2018, 12, 31)
-        
-        expect(User.between_dates_picked(start_date, end_date).count).to eq(0)
-      end
-    end
-
     context "#active" do
       it "should return all active users" do
         initial_count = User.active.count
@@ -240,10 +251,27 @@ RSpec.describe User, type: :model do
   end
 
   describe "model methods" do
+    context "#web_address" do
+      it "is the address when the user has an http or https one, including an accented path or host" do
+        ["https://example.org/me", "http://example.org", "HTTPS://Example.org", "https://a.org/\u00e9",
+         "https://m\u00fcnchen.de/x"].each do |value|
+          expect(build(:user, url: value).web_address).to eq(value)
+        end
+      end
+
+      it "is nil for no address, a non-web scheme, or a host-less value" do
+        bad = ["", nil, "javascript:alert(1)", "data:text/html,x", "ftp://example.org", "https://", "https:///x"]
+        bad.each do |value|
+          expect(build(:user, url: value).web_address).to be_nil, "expected #{value.inspect} to give no address"
+        end
+      end
+    end
+
     context "#display_avatar" do
-      it "should get the avatar" do
+      it "gets the avatar as a WebP variant of the upload" do
         user = create(:user, :regular_user_with_avatar)
-        expect(user.display_avatar.filename).to eq("avatar.png")
+        expect(user.display_avatar.blob).to eq(user.avatar.blob)
+        expect(user.display_avatar.filename.to_s).to eq("avatar.webp")
       end
 
       it "should get the default avatar" do
@@ -329,18 +357,6 @@ RSpec.describe User, type: :model do
       end
     end
 
-    context "#volunteer_program?" do
-      it "should return false" do
-        user = create(:user, :regular_user)
-        expect(user.volunteer_program?).to be_falsey
-      end
-
-      it "should return true" do
-        user = create(:user, :volunteer_with_volunteer_program)
-        expect(user.volunteer_program?).to be_truthy
-      end
-    end
-
     context "#dev_program?" do
       it "should return false" do
         user = create(:user, :regular_user)
@@ -402,32 +418,36 @@ RSpec.describe User, type: :model do
         create(:volunteer_hour, :approved1)
         expect(User.last.get_total_hours).to eq(10)
       end
+
+      it "reads as a zero decimal for a user without any hours" do
+        total = create(:user, :regular_user).get_total_hours
+        expect(total).to be_a(BigDecimal)
+        expect(total.to_s).to eq("0.0")
+      end
+
+      it "totals in one query" do
+        user = create(:user, :regular_user)
+        create(:volunteer_hour, :approved1, user: user)
+        expect(count_queries(ignore: %w[SCHEMA], cached: true) { user.get_total_hours }).to eq(1)
+      end
+
+      it "adds up only the approved hours of that user" do
+        user = create(:user, :regular_user)
+        create(:volunteer_hour, :approved1, user: user)
+        create(:volunteer_hour, :approved1, user: user)
+        create(:volunteer_hour, :not_approved1, user: user)
+        create(:volunteer_hour, :not_processed, user: user)
+        create(:volunteer_hour, :approved1)
+        expect(user.get_total_hours).to eq(20)
+        expect(user.get_total_hours).to be_a(BigDecimal)
+      end
     end
 
-    context "#update_wallet" do
-      it "should update wallet to a 100" do
+    context "#get_total_cc" do
+      it "should return 100" do
         user = create(:user, :regular_user)
         create(:cc_money, :hundred, user_id: user.id)
-        user.update_wallet
-        expect(user.wallet).to eq(100)
-      end
-    end
-
-    context "#get_certifications_names" do
-      it "should get all certifications" do
-        user = create(:user, :admin)
-        certification = create(:certification, user_id: user.id)
-        training = certification.training
-        expect(user.get_certifications_names).to eq([training.name_en])
-      end
-    end
-
-    context "#get_volunteer_tasks_from_volunteer_joins" do
-      it "should get all volunteer tasks" do
-        create(:volunteer_task_join, :first)
-        expect(
-          User.last.get_volunteer_tasks_from_volunteer_joins.first.id
-        ).to eq(VolunteerTask.last.id)
+        expect(user.get_total_cc).to eq(100)
       end
     end
 
@@ -448,56 +468,42 @@ RSpec.describe User, type: :model do
       end
     end
 
-    context "#return_program_status" do
-      it "should return false for all programs for a regular user" do
+    context "#shop_fundamentals_certified?" do
+      let(:user) { create(:user, :regular_user) }
+      let(:fundamentals) { create(:training, name_en: "Makerspace Shop Fundamentals") }
+
+      it "is false with no certification, or only one in another training" do
+        expect(user.shop_fundamentals_certified?).to be(false)
+        create(:certification, user: user)
+        expect(user.shop_fundamentals_certified?).to be(false)
+      end
+
+      it "is true for an active certification from a session of a training named Shop Fundamentals, in any case" do
+        fundamentals.update!(name_en: "SHOP FUNDAMENTALS")
+        create(:certification, user: user, training: fundamentals)
+        expect(user.shop_fundamentals_certified?).to be(true)
+      end
+
+      it "is true for a certification earned through a Shop Fundamentals proficient project" do
+        cert = create(:certification, user: user, training_session: nil)
+        create(:proficient_project_session, certification: cert, user: user,
+                                            proficient_project: create(:proficient_project, training: fundamentals))
+        expect(user.shop_fundamentals_certified?).to be(true)
+      end
+
+      it "is false once that certification is deactivated" do
+        cert = create(:certification, user: user, training: fundamentals)
+        cert.deactivate(create(:user, :staff))
+        expect(user.shop_fundamentals_certified?).to be(false)
+      end
+    end
+
+    context "#signed_walk_in_safety_sheet?" do
+      it "is true once the user signed a walk-in safety sheet in any space" do
         user = create(:user, :regular_user)
-        create(:space)
-        expect(user.return_program_status).to eq(
-          { volunteer: false, dev: false, teams: false }
-        )
-      end
-
-      it "should return false for all programs for a regular user with certifications" do
-        user = create(:user, :regular_user_with_certifications)
-        expect(user.return_program_status).to eq(
-          { volunteer: false, dev: false, teams: false }
-        )
-      end
-
-      it "should return true for volunteer only" do
-        user = create(:user, :regular_user_with_certifications)
-        Program.create(user_id: user.id, program_type: Program::VOLUNTEER)
-        expect(user.return_program_status).to eq(
-          { volunteer: true, dev: false, teams: false }
-        )
-      end
-
-      it "should return true for volunteer only" do
-        volunteer = create(:user, :volunteer_with_volunteer_program)
-        create(:certification, :"3d_printing", user_id: volunteer.id)
-        create(:certification, :basic_training, user_id: volunteer.id)
-        expect(volunteer.return_program_status).to eq(
-          { volunteer: true, dev: false, teams: false }
-        )
-        
-      end
-
-      it "should return true for development program only" do
-        user = create(:user, :regular_user_with_certifications)
-        Program.create(user_id: user.id, program_type: Program::DEV_PROGRAM)
-        expect(user.return_program_status).to eq(
-          { volunteer: false, dev: true, teams: false }
-        )
-      end
-
-      it "should return true for both volunteer and development programs" do
-        user = create(:user, :regular_user_with_certifications)
-        Program.create(user_id: user.id, program_type: Program::VOLUNTEER)
-        Program.create(user_id: user.id, program_type: Program::DEV_PROGRAM)
-       
-        expect(user.return_program_status).to eq(
-          { volunteer: true, dev: true, teams: false }
-        )
+        expect(user.signed_walk_in_safety_sheet?).to be(false)
+        create(:walk_in_safety_sheet, :is_adult, user: user)
+        expect(user.signed_walk_in_safety_sheet?).to be(true)
       end
     end
 
@@ -664,6 +670,49 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe ".assign_spaces_to!" do
+    let(:space) { create(:space) }
+    let(:other) { create(:space) }
+    let(:first) { create(:user, :staff) }
+    let(:second) { create(:user, :staff) }
+
+    it "sets the spaces of every staff member and skips users who are not staff" do
+      regular = create(:user, :regular_user)
+      described_class.assign_spaces_to!(first.id.to_s => [space.id.to_s], second.id.to_s => [space.id, other.id, 0],
+                                        regular.id.to_s => [space.id], "0" => [space.id])
+      expect(first.staff_spaces.pluck(:space_id)).to eq([space.id])
+      expect(second.staff_spaces.pluck(:space_id)).to contain_exactly(space.id, other.id)
+      expect(regular.staff_spaces).to be_empty
+    end
+
+    it "changes nobody and names the user when a later user's space does not exist" do
+      StaffSpace.create!(user: first, space: other)
+      missing = Space.maximum(:id) + 1000
+      expect { described_class.assign_spaces_to!(first.id => [space.id], second.id => [missing]) }
+        .to raise_error(User::SpacesNotAssignedError) { |error| expect(error.user).to eq(second) }
+      expect(first.staff_spaces.pluck(:space_id)).to eq([other.id])
+      expect(second.staff_spaces).to be_empty
+    end
+  end
+
+  describe "#add_spaces!" do
+    it "adds the missing spaces and keeps the ones already assigned" do
+      kept = create(:space)
+      added = create(:space)
+      staff = create(:user, :staff)
+      StaffSpace.create!(user: staff, space: kept)
+      staff.add_spaces!([kept.id, added.id])
+      expect(staff.staff_spaces.pluck(:space_id)).to contain_exactly(kept.id, added.id)
+    end
+
+    it "adds nothing and names the user when a chosen space does not exist" do
+      space = create(:space)
+      staff = create(:user, :staff)
+      expect { staff.add_spaces!([space.id, 0]) }.to raise_error(User::SpacesNotAssignedError) { |e| expect(e.user).to eq(staff) }
+      expect(staff.staff_spaces).to be_empty
+    end
+  end
+
   describe "#assign_spaces!" do
     let(:kept) { create(:space) }
     let(:dropped) { create(:space) }
@@ -694,6 +743,45 @@ RSpec.describe User, type: :model do
       admin.assign_spaces!([])
       expect(admin.reload.space_id).to eq(dropped.id)
     end
+
+    it "keeps the existing rows, creates one row per missing space and ignores repeated ids" do
+      existing = staff.staff_spaces.order(:id).pluck(:id, :space_id, :color)
+      added = create(:space)
+      staff.assign_spaces!([kept.id, added.id, added.id, kept.id])
+      expect(staff.staff_spaces.where(space_id: kept.id).pluck(:id, :space_id, :color)).to eq([existing.first])
+      expect(staff.staff_spaces.where(space_id: added.id).count).to eq(1)
+    end
+
+    it "gives a newly assigned space a calendar colour" do
+      added = create(:space)
+      staff.assign_spaces!([added.id])
+      expect(staff.staff_spaces.find_by(space_id: added.id).color).to match(StaffSpace::COLOR_FORMAT)
+    end
+
+    it "runs the same number of queries whether one or five assigned spaces are kept" do
+      spaces = create_list(:space, 5)
+      one = create(:user, :staff).tap { |u| StaffSpace.create!(user: u, space: spaces.first) }
+      five = create(:user, :staff).tap { |u| spaces.each { |s| StaffSpace.create!(user: u, space: s) } }
+      expect(count_queries { five.assign_spaces!(spaces.map(&:id)) })
+        .to eq(count_queries { one.assign_spaces!([spaces.first.id]) })
+    end
+
+    it "does not fail when the same space is assigned by someone else at the same time" do
+      added = create(:space)
+      staff
+      inserted = false
+      racer = lambda do |*, payload|
+        next if inserted || payload[:name] == "SCHEMA" || payload[:sql] !~ /\ASELECT .*"staff_spaces"/
+
+        inserted = true
+        StaffSpace.connection.execute(
+          "INSERT INTO staff_spaces (user_id, space_id, color, created_at, updated_at) " \
+          "VALUES (#{staff.id}, #{added.id}, '#123456', now(), now())"
+        )
+      end
+      ActiveSupport::Notifications.subscribed(racer, "sql.active_record") { staff.assign_spaces!([added.id]) }
+      expect(staff.staff_spaces.where(space_id: added.id).pluck(:color)).to eq(["#123456"])
+    end
   end
 
   describe "role predicates" do
@@ -710,17 +798,23 @@ RSpec.describe User, type: :model do
       expect(v.volunteer?).to be(false)
       v.programs.create!(program_type: Program::VOLUNTEER)
       expect(v.volunteer?).to be(true)
-      expect(v.volunteer_program?).to be(true)
     end
 
-    it "teams_program? and staff_in_space?" do
+    it "teams_program?" do
       u = create(:user, :regular_user)
       expect(u.teams_program?).to be(false)
       u.programs.create!(program_type: Program::TEAMS)
       expect(u.teams_program?).to be(true)
-      expect(u.staff_in_space?).to be(false)
-      StaffSpace.create!(user: u, space: create(:space))
-      expect(u.staff_in_space?).to be(true)
+    end
+
+    it "can_request_keys? admits staff, admins and Teams program members only" do
+      expect(build(:user, :staff).can_request_keys?).to be(true)
+      expect(build(:user, :admin).can_request_keys?).to be(true)
+      expect(create(:user, :volunteer_with_volunteer_program).can_request_keys?).to be(false)
+      member = create(:user, :regular_user)
+      expect(member.can_request_keys?).to be(false)
+      member.programs.create!(program_type: Program::TEAMS)
+      expect(member.can_request_keys?).to be(true)
     end
 
     it "validates role inclusion, allowing blank" do
@@ -924,14 +1018,61 @@ RSpec.describe User, type: :model do
       expect(u.authenticate_password("BrandNewPw1!")).to be(true)
     end
 
+    it "never saves a password that is not a bcrypt hash, on create or on update" do
+      plain = "Xk3#vbN9!qLw"
+      newcomer = build(:user, :regular_user, password: plain, password_confirmation: plain)
+      expect(newcomer.save).to be(false)
+      expect(newcomer.errors[:password]).to include("is not stored as a hash")
+
+      u.password = plain
+      u.password_confirmation = plain
+      expect(u.save).to be(false)
+      expect(u.reload.password).to eq(TEST_USER_PASSWORD_HASH)
+    end
+
+    it "saves other changes to an account whose stored password predates this check" do
+      u.update_columns(password: "not-a-hash")
+      expect(u.reload.update(name: "Renamed Person")).to be(true)
+    end
+
+    describe "#choose_password" do
+      let(:newcomer) { build(:user, :regular_user, password: nil) }
+
+      it "keeps only the hash of the password and accepts a matching confirmation" do
+        newcomer.password_confirmation = "Xk3#vbN9!qLw"
+        newcomer.choose_password("Xk3#vbN9!qLw")
+
+        expect(BCrypt::Password.valid_hash?(newcomer.password)).to be(true)
+        expect(newcomer.save).to be(true)
+        expect(newcomer.reload.authenticate_password("Xk3#vbN9!qLw")).to be(true)
+      end
+
+      it "reports a confirmation that does not match" do
+        newcomer.password_confirmation = "Xk3#vbN9!qLwx"
+        newcomer.choose_password("Xk3#vbN9!qLw")
+
+        expect(newcomer).not_to be_valid
+        expect(newcomer.errors[:password_confirmation]).to eq(["Passwords do not match."])
+      end
+
+      it "leaves a blank password blank, so it is reported as missing" do
+        newcomer.choose_password("")
+
+        expect(newcomer.password).to be_nil
+        expect(newcomer).not_to be_valid
+        expect(newcomer.errors[:password]).to include("This field is required.")
+      end
+    end
+
     it "record_failed_attempt! increments and locks at the 5th failure, emailing the unlock link" do
+      freeze_time
       4.times { u.record_failed_attempt! }
       expect(u.reload.locked).to be(false)
       expect { perform_enqueued_jobs { u.record_failed_attempt! } }.to change { ActionMailer::Base.deliveries.size }.by(1)
       u.reload
       expect(u.locked).to be(true)
       expect(u.auth_attempts).to eq(5)
-      expect(u.locked_until).to be_within(5.seconds).of(5.minutes.from_now)
+      expect(u.locked_until).to eq(5.minutes.from_now)
       expect(ActionMailer::Base.deliveries.last.subject).to eq("Unlock your MakerRepo Account")
     end
 
@@ -954,9 +1095,10 @@ RSpec.describe User, type: :model do
     end
 
     it "token is an HS256 JWT with user_id and a 14 day expiry" do
+      freeze_time
       payload = JWT.decode(u.token, Rails.application.credentials.secret_key_base, true, algorithm: "HS256").first
       expect(payload["user_id"]).to eq(u.id)
-      expect(payload["exp"]).to be_within(10).of(14.days.from_now.to_i)
+      expect(payload["exp"]).to eq(14.days.from_now.to_i)
     end
 
     it "send_password_reset emails the reset link with a single purpose-scoped token" do
@@ -970,32 +1112,116 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe "search scopes" do
+  describe "dropdown options" do
+    let!(:upper_admin) { create(:user, :admin, name: "Bea Admin") }
+    let!(:lower_admin) { create(:user, :admin, name: "adam admin") }
+    let!(:upper_staff) { create(:user, :staff, name: "Cy Staff") }
+    let!(:lower_staff) { create(:user, :staff, name: "abe staff") }
+    let!(:regular) { create(:user, :regular_user, name: "Aaron Regular") }
+
+    it "offers only the admins as [name, id] pairs sorted by name ignoring case" do
+      expect(User.admin_options).to eq([["adam admin", lower_admin.id], ["Bea Admin", upper_admin.id]])
+    end
+
+    it "offers admins and staff, not other roles, as [name, id] pairs sorted by name ignoring case" do
+      expect(User.staff_options).to eq(
+        [["abe staff", lower_staff.id], ["adam admin", lower_admin.id],
+         ["Bea Admin", upper_admin.id], ["Cy Staff", upper_staff.id]]
+      )
+    end
+  end
+
+  describe ".by_name" do
+    let!(:upper_mia) { create(:user, name: "Mia Quill") }
+    let!(:zed) { create(:user, name: "Zed Quill") }
+    let!(:lower_mia) { create(:user, name: "mia quill") }
+    let!(:adam) { create(:user, name: "adam Quill") }
+
+    it "sorts by name ignoring case, then by id for the same name" do
+      expect(User.where(id: [upper_mia, zed, lower_mia, adam]).by_name).to eq([adam, upper_mia, lower_mia, zed])
+    end
+
+    it "sorts the rows of a join the same way" do
+      [zed, lower_mia, adam, upper_mia].each { |user| create(:volunteer_hour, user_id: user.id) }
+      create(:volunteer_hour, user_id: adam.id)
+      expect(User.joins(:volunteer_hours).by_name.to_a.uniq).to eq([adam, upper_mia, lower_mia, zed])
+    end
+
+    it "sorts a once-each list picked with a subquery, which SELECT DISTINCT would not allow" do
+      [zed, lower_mia, adam, upper_mia].each { |user| 2.times { create(:volunteer_hour, user_id: user.id) } }
+      expect(User.where(id: VolunteerHour.select(:user_id)).by_name).to eq([adam, upper_mia, lower_mia, zed])
+      distinct_sorted = User.joins(:volunteer_hours).distinct.by_name
+      expect { distinct_sorted.to_a }.to raise_error(ActiveRecord::StatementInvalid, /DISTINCT/)
+    end
+
+    it "keeps the order after a limit and a plucked column" do
+      first_two = User.where(id: [upper_mia, zed, lower_mia, adam]).by_name.limit(2)
+      expect(first_two.pluck(:name)).to eq(["adam Quill", "Mia Quill"])
+    end
+  end
+
+  describe ".picker_search" do
     let!(:target) { create(:user, name: "Émile Zola", username: "emilez") }
     let!(:other) { create(:user, name: "Someone Else", username: "someoneelse") }
+    let(:staff_viewer) { build(:user, :staff) }
+    let(:regular_viewer) { build(:user, :regular_user) }
 
-    it ".search is accent- and case-insensitive on name or username, capped at 30" do
-      expect(User.search("emile")).to contain_exactly(target)
-      expect(User.search("EMILEZ")).to contain_exactly(target)
-      expect(User.search("zzz")).to be_empty
+    it "gives staff a part-of-text match on name or username, ignoring accents and case" do
+      expect(User.picker_search("emile", staff_viewer)).to contain_exactly(target)
+      expect(User.picker_search("MILEZ", staff_viewer)).to contain_exactly(target)
+      expect(User.picker_search("zola", staff_viewer)).to contain_exactly(target)
+      expect(User.picker_search("zzz", staff_viewer)).to be_empty
     end
 
-    it ".search escapes LIKE wildcards" do
-      expect(User.search("%")).to be_empty
+    it "gives everyone else a match on username only" do
+      expect(User.picker_search("milez", regular_viewer)).to contain_exactly(target)
+      expect(User.picker_search("zola", regular_viewer)).to be_empty
     end
 
-    it ".fuzzy_search matches trigram-similar names and usernames" do
-      expect(User.fuzzy_search("Emile Zolla")).to include(target)
+    it "lists the matches by name ignoring case, then by id" do
+      first = create(:user, name: "zora match", username: "zoramatch1")
+      second = create(:user, name: "Zora Match", username: "zoramatch2")
+      early = create(:user, name: "Aaron Zora", username: "aaronzora")
+      found = User.picker_search("zora", staff_viewer).where(id: [first, second, early])
+      expect(found.to_a).to eq([early, first, second])
     end
 
-    it ".reduced_fuzzy_search matches on username only" do
-      expect(User.reduced_fuzzy_search("emilez")).to include(target)
-      expect(User.reduced_fuzzy_search("someoneelse")).not_to include(target)
+    it "never searches email" do
+      create(:user, name: "Mailbox Holder", username: "mailboxholder", email: "needle.address@example.com")
+      expect(User.picker_search("needle", staff_viewer)).to be_empty
     end
 
-    it "search scopes exclude soft-deleted users" do
+    it "matches nothing for a blank term or one shorter than two characters, and strips the term" do
+      expect(User.picker_search(nil, staff_viewer)).to be_empty
+      expect(User.picker_search("   ", staff_viewer)).to be_empty
+      expect(User.picker_search(" e ", staff_viewer)).to be_empty
+      expect(User.picker_search(" em ", staff_viewer)).to contain_exactly(target)
+    end
+
+    it "matches % and _ as themselves" do
+      expect(User.picker_search("%%", staff_viewer)).to be_empty
+      expect(User.picker_search("emil_z", staff_viewer)).to be_empty
+    end
+
+    it "lists at most 10 users, by name then id" do
+      create_list(:user, 12, name: "Capped Person")
+      found = User.picker_search("capped person", staff_viewer).to_a
+      expect(found.size).to eq(10)
+      expect(found).to eq(found.sort_by { |user| [user.name, user.id] })
+    end
+
+    it "leaves out soft-deleted users" do
       gone = create(:user, name: "Émile Gone", username: "emilegone", deleted: true)
-      expect(User.search("emilegone")).not_to include(gone)
+      expect(User.picker_search("emilegone", staff_viewer)).not_to include(gone)
+    end
+
+    # Pickers narrow who can be offered with a scope that may join tables with their own name column.
+    it "searches the user's own name and username when the scope joins a table that also has a name" do
+      create(:space, name: "Zola Room")
+      target.update!(space_id: Space.find_by!(name: "Zola Room").id)
+      expect(User.joins(:space).picker_search("emile", staff_viewer)).to contain_exactly(target)
+      expect(User.joins(:space).picker_search("zola", staff_viewer)).to contain_exactly(target)
+      expect(User.joins(:space).picker_search("milez", regular_viewer)).to contain_exactly(target)
     end
   end
 
@@ -1106,10 +1332,11 @@ RSpec.describe User, type: :model do
     let(:u) { create(:user, :regular_user) }
 
     it "locks for LOCK_DURATION and mails the unlock link" do
+      freeze_time
       expect { u.lock_account! }.to have_enqueued_mail(MsrMailer, :unlock_account)
       expect { perform_enqueued_jobs }.to change { ActionMailer::Base.deliveries.size }.by(1)
       expect(u.reload.locked).to be(true)
-      expect(u.locked_until).to be_within(5.seconds).of(User::LOCK_DURATION.from_now)
+      expect(u.locked_until).to eq(User::LOCK_DURATION.from_now)
     end
 
     it "is a no-op, with no second mail, for an account already locked for longer (admin lock)" do
@@ -1128,6 +1355,93 @@ RSpec.describe User, type: :model do
     it "failed attempts past the threshold leave an admin lock alone" do
       u.update_columns(locked: true, locked_until: 99.years.from_now, auth_attempts: 5)
       expect { u.record_failed_attempt! }.not_to(change { u.reload.locked_until })
+    end
+
+    it "locks an unlocked account and mails a working unlock link to its address" do
+      freeze_time
+      u.lock_account!
+      perform_enqueued_jobs
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.to).to eq([u.email])
+      expect(User.unlock_link_valid?(u.generate_token_for(:account_unlock))).to be(true)
+      expect(mail.body.encoded).to include(CGI.escape(u.generate_token_for(:account_unlock)))
+    end
+
+    it "is a no-op when the lock already ends at the moment a new lock would" do
+      freeze_time
+      u.update!(locked: true, locked_until: User::LOCK_DURATION.from_now)
+      expect { u.lock_account! }.not_to have_enqueued_mail(MsrMailer, :unlock_account)
+      expect(u.reload.locked_until).to eq(User::LOCK_DURATION.from_now)
+    end
+
+    it "extends a shorter lock still in effect and mails again" do
+      freeze_time
+      u.update!(locked: true, locked_until: 1.minute.from_now)
+      expect { u.lock_account! }.to have_enqueued_mail(MsrMailer, :unlock_account)
+      expect(u.reload.locked_until).to eq(User::LOCK_DURATION.from_now)
+    end
+
+    it "locks again when the earlier lock has lapsed" do
+      freeze_time
+      u.update!(locked: true, locked_until: 1.minute.ago)
+      expect { u.lock_account! }.to have_enqueued_mail(MsrMailer, :unlock_account)
+      expect(u.reload.locked_until).to eq(User::LOCK_DURATION.from_now)
+    end
+
+    it "locks an account that is not flagged locked even when a later locked_until is stored" do
+      freeze_time
+      u.update!(locked: false, locked_until: 99.years.from_now)
+      expect { u.lock_account! }.to have_enqueued_mail(MsrMailer, :unlock_account)
+      expect(u.reload).to have_attributes(locked: true, locked_until: User::LOCK_DURATION.from_now)
+    end
+  end
+
+  describe "#generate_email_change_token" do
+    let(:u) { create(:user, :regular_user) }
+    let(:new_email) { "fresh.address@example.com" }
+
+    it "resolves to the user and the new address" do
+      expect(User.email_change_from_token(u.generate_email_change_token(new_email))).to eq([u, new_email])
+    end
+
+    it "resolves to the user it was issued for, not another one" do
+      other = create(:user, :regular_user)
+      expect(User.email_change_from_token(other.generate_email_change_token(new_email))).to eq([other, new_email])
+    end
+
+    it "carries the address it was issued for" do
+      expect(User.email_change_from_token(u.generate_email_change_token("a@example.com")).last).to eq("a@example.com")
+      expect(User.email_change_from_token(u.generate_email_change_token("b@example.com")).last).to eq("b@example.com")
+    end
+
+    it "is valid just before 24 hours and dead from 24 hours on" do
+      freeze_time
+      token = u.generate_email_change_token(new_email)
+      travel_to(24.hours.from_now - 1.second) { expect(User.email_change_from_token(token)).to eq([u, new_email]) }
+      travel_to(24.hours.from_now + 1.second) { expect(User.email_change_from_token(token)).to be_nil }
+    end
+
+    it "stops resolving once the account's address changes" do
+      token = u.generate_email_change_token(new_email)
+      u.update!(email: "moved.elsewhere@example.com")
+      expect(User.email_change_from_token(token)).to be_nil
+    end
+
+    it "stops resolving once the account's sessions are ended" do
+      token = u.generate_email_change_token(new_email)
+      u.update!(token_version: u.token_version + 1)
+      expect(User.email_change_from_token(token)).to be_nil
+    end
+
+    it "still resolves after an unrelated change to another user's session version" do
+      token = u.generate_email_change_token(new_email)
+      create(:user, :regular_user).update!(token_version: 7)
+      expect(User.email_change_from_token(token)).to eq([u, new_email])
+    end
+
+    it "is not accepted by another purpose's verifier" do
+      token = u.generate_email_change_token(new_email)
+      expect(Rails.application.message_verifier(:email_change).verified(token, purpose: :other)).to be_nil
     end
   end
 
@@ -1261,6 +1575,20 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe ".find_by_username" do
+    let!(:user) { create(:user, :regular_user, username: "LaserFan") }
+
+    it "finds the user whatever the case of the name" do
+      expect(User.find_by_username("laserfan")).to eq(user)
+      expect(User.find_by_username("LASERFAN")).to eq(user)
+    end
+
+    it "finds nobody for a missing or empty name" do
+      expect(User.find_by_username(nil)).to be_nil
+      expect(User.find_by_username("")).to be_nil
+    end
+  end
+
   describe ".email_shape_error" do
     it "names the problem for a malformed address, in the current locale" do
       expect(User.email_shape_error("not-an-address")).to be_present
@@ -1326,6 +1654,31 @@ RSpec.describe User, type: :model do
       owner.programs.create!(program_type: Program::TEAMS)
       expect(owner.key_certification_visible_to?(owner)).to be(true)
       expect(owner.key_certification_visible_to?(other)).to be(false)
+    end
+
+    it "shows the profile JSON to the owner, staff and admins" do
+      expect([guest, other].map { |v| owner.profile_json_visible_to?(v) }).to all(be(false))
+      expect([owner, staff, admin].map { |v| owner.profile_json_visible_to?(v) }).to all(be(true))
+    end
+  end
+
+  describe "#ensure_key_certification" do
+    it "makes one empty key certification for staff and Teams members, and none for others" do
+      staff = create(:user, :staff)
+      teams = create(:user, :regular_user).tap { |u| u.programs.create!(program_type: Program::TEAMS) }
+      regular = create(:user, :regular_user)
+      [staff, teams, regular].each(&:ensure_key_certification)
+      staff.reload.ensure_key_certification
+      expect(KeyCertification.where(user_id: [staff.id, teams.id, regular.id]).group(:user_id).count)
+        .to eq(staff.id => 1, teams.id => 1)
+    end
+
+    it "keeps the key certification a staff member already has, with its stored values" do
+      staff = create(:user, :staff)
+      existing = KeyCertification.create!(user: staff)
+
+      expect { staff.reload.ensure_key_certification }.not_to(change { KeyCertification.pluck(:id, :user_id) })
+      expect(staff.reload.key_certification).to eq(existing)
     end
   end
 
@@ -1405,5 +1758,176 @@ RSpec.describe User, type: :model do
       expect(user.training_standing(training.id)).to be_nil
       expect(user.highest_badge(training)).to be_nil
     end
+  end
+
+  describe "#staff_app_session_json" do
+    it "holds the id, username and role, and nothing else" do
+      user = create(:user, :regular_user)
+
+      expect(user.staff_app_session_json).to eq("id" => user.id, "username" => user.username, "role" => user.role)
+    end
+
+    it "leaves out the password, access token, wallet, student number and the year bookkeeping" do
+      user = create(:user, :student, access_token: "secret-token", student_id: "300123456")
+
+      expect(user.staff_app_session_json.keys).to eq(%w[id username role])
+    end
+  end
+
+  describe "#staff_app_profile_json" do
+    let(:keys) { %w[id username name email faculty program year_of_study identity role] }
+
+    it "holds the profile fields with the year of study as it stands today, and no rfid without a card" do
+      travel_to(Time.zone.local(2024, 9, 5)) do
+        @user = create(:user, :student, identity: "undergrad", year_of_study: "2",
+                                        created_at: Time.zone.local(2024, 3, 10, 12))
+      end
+
+      travel_to(Time.zone.local(2026, 3, 1, 12)) do
+        expect(@user.staff_app_profile_json).to eq(
+          "id" => @user.id, "username" => @user.username, "name" => @user.name, "email" => @user.email,
+          "faculty" => @user.faculty, "program" => @user.program, "year_of_study" => "4",
+          "identity" => "undergrad", "role" => @user.role
+        )
+      end
+    end
+
+    it "adds only the card number of a linked card" do
+      user = create(:user, :regular_user)
+      Rfid.create!(card_number: "abc123", user: user)
+
+      json = user.reload.staff_app_profile_json
+
+      expect(json.keys).to match_array(keys + ["rfid"])
+      expect(json["rfid"]).to eq("card_number" => "abc123")
+    end
+
+    it "leaves out the password, access token, wallet and student number" do
+      user = create(:user, :student, access_token: "secret-token", student_id: "300123456")
+
+      expect(user.staff_app_profile_json.keys).to match_array(keys)
+    end
+  end
+
+  describe "#calendar_spaces and #calendar_space" do
+    let(:user) { create(:user, :staff) }
+    let!(:first_space) { create(:space) }
+    let!(:second_space) { create(:space) }
+    let!(:unstaffed_space) { create(:space) }
+
+    it "are empty and nil for a user staffed in no space, whatever their saved space" do
+      user.update!(space_id: first_space.id)
+      expect(user.calendar_spaces).to be_empty
+      expect(user.calendar_space).to be_nil
+    end
+
+    context "with the user staffed in two spaces" do
+      before do
+        create(:staff_space, user: user, space: second_space)
+        create(:staff_space, user: user, space: first_space)
+      end
+
+      it "lists only the spaces they are staffed in" do
+        expect(user.calendar_spaces).to match_array([first_space, second_space])
+      end
+
+      it "is the saved space when they are staffed in it" do
+        user.update!(space_id: second_space.id)
+        expect(user.calendar_space).to eq(second_space)
+      end
+
+      it "is the lowest-id staffed space when they have no saved space" do
+        user.update!(space_id: nil)
+        expect(user.calendar_space).to eq(first_space)
+      end
+
+      it "is the lowest-id staffed space when the saved space is one they are not staffed in" do
+        user.update!(space_id: unstaffed_space.id)
+        expect(user.calendar_space).to eq(first_space)
+      end
+    end
+  end
+end
+
+RSpec.describe User, "#rehash_password!" do
+  let(:user) { create(:user) }
+
+  around do |example|
+    original = BCrypt::Engine.cost
+    BCrypt::Engine.cost = 5
+    example.run
+  ensure
+    BCrypt::Engine.cost = original
+  end
+
+  it "stores the password again at the current cost and returns true" do
+    expect(user.rehash_password!("asa32A353#")).to be(true)
+    expect(BCrypt::Password.new(user.reload.password).cost).to eq(5)
+    expect(user.authenticate_password("asa32A353#")).to be(true)
+  end
+
+  it "writes nothing and returns false when the stored password changed after this instance was loaded" do
+    stale = User.find(user.id)
+    stale.password
+    User.find(user.id).store_new_password!("Newer-pass-77!")
+    newer_hash = user.reload.password
+
+    expect(stale.rehash_password!("asa32A353#")).to be(false)
+    expect(user.reload.password).to eq(newer_hash)
+    expect(BCrypt::Password.new(newer_hash)).to eq("Newer-pass-77!")
+    expect(BCrypt::Password.new(newer_hash)).not_to eq("asa32A353#")
+  end
+
+  it "returns false for a hash already at the current cost" do
+    BCrypt::Engine.cost = 4
+    expect(user.rehash_password!("asa32A353#")).to be(false)
+  end
+
+  it "leaves the instance holding the stored hash, with no unsaved change and the new cost" do
+    expect(user.password_hash_outdated?).to be(true)
+    stored_before = user.password
+
+    expect(user.rehash_password!("asa32A353#")).to be(true)
+
+    stored_now = User.where(id: user.id).pick(:password)
+    expect(stored_now).not_to eq(stored_before)
+    expect(user.password).to eq(stored_now)
+    expect(user.password.class).to eq(String)
+    expect(user.changed?).to be(false)
+    expect(user.password_changed?).to be(false)
+    expect(user.pword.cost).to eq(5)
+    expect(user.pword.to_s).to eq(stored_now)
+    expect(user.password_hash_outdated?).to be(false)
+    expect(user.authenticate_password("asa32A353#")).to be(true)
+  end
+
+  it "keeps the other unsaved changes of the instance and does not save them" do
+    user.name = "Unsaved Name"
+
+    expect(user.rehash_password!("asa32A353#")).to be(true)
+
+    expect(user.changed).to eq(["name"])
+    expect(User.where(id: user.id).pick(:name)).not_to eq("Unsaved Name")
+  end
+
+  it "keeps the token version and updates only the password column of the row" do
+    version = user.token_version
+    other_columns = User.where(id: user.id).pick(:name, :email, :updated_at)
+
+    user.rehash_password!("asa32A353#")
+
+    expect(User.where(id: user.id).pick(:token_version)).to eq(version)
+    expect(User.where(id: user.id).pick(:name, :email, :updated_at)).to eq(other_columns)
+  end
+
+  it "updates only its own row, even when another row holds the same hash" do
+    other = create(:user)
+    other.password = user.password
+    other.save!(validate: false)
+
+    user.rehash_password!("asa32A353#")
+
+    expect(User.where(id: other.id).pick(:password)).not_to eq(User.where(id: user.id).pick(:password))
+    expect(BCrypt::Password.new(User.where(id: other.id).pick(:password)).cost).to eq(4)
   end
 end

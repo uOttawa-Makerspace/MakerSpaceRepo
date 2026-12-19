@@ -5,15 +5,18 @@ $pagination-border-radius: 0;
 $body-top-padding: 4rem; // Navbar height
 $input-border-radius: 0.25rem !default;
 $enable-negative-margins: true;
+// These two live here, not in tokens/_bootstrap.scss, so the standalone
+// volunteer transcript stylesheet keeps Bootstrap's defaults.
+$headings-font-weight: 600; // heavier than Bootstrap's 500
+// Links are not underlined by default (this covers .btn-link too); links in
+// running text are underlined in accessibility.scss.
+$link-decoration: none;
+// Accordion headers have a faint grey tint, open or closed (the dark theme sets
+// its own in section 5).
+$accordion-button-bg: rgba(0, 0, 0, 0.03);
+$accordion-button-active-bg: rgba(0, 0, 0, 0.03);
 
-$utilities: (
-  "overflow": (
-    property: overflow,
-    values: visible hidden clip scroll auto,
-  ),
-);
-
-@import "../stylesheets/shared/variables";
+@import "../stylesheets/tokens/index";
 
 // One breakpoint above Bootstrap's xxl. The main navbar expands from xl (1200px);
 // below xxxl it uses tighter padding and shows its theme, language, username and CC items as
@@ -27,89 +30,87 @@ $grid-breakpoints: (
   xxl: 1400px,
   xxxl: 1600px,
 );
+
+// Bootstrap's configuration, loaded early for utility-variables() below;
+// bootstrap.scss loads it again, which emits nothing and keeps the changes.
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/utilities";
+
+@import "../stylesheets/tokens/utilities";
+
 @import "bootstrap/scss/bootstrap";
 
-// Orange used as text: a darker shade on light pages, a lighter one on the dark theme.
-:root {
-  --primary-text: #{$primary-text};
-  --secondary-text: #{$secondary};
+// The orange buttons keep white text in every state: Bootstrap picks black text
+// on the orange (white on the light fill is 4.04:1, large text only), and would
+// lighten the light-theme fill on hover. Hovered, keyboard-focused and pressed
+// buttons darken the theme's fill by Bootstrap's own shade amounts, so the white
+// text on them is 4.5:1 or more in both themes (light 5.34:1 and 5.85:1, dark
+// 5.93:1 and 6.46:1). An outline button fills with the same shades.
+// This sits before the dark theme block below, whose rules are more specific; the
+// dropdown item rules sit after it.
+@mixin action-button-states($fill) {
+  --bs-btn-hover-color: var(--mr-color-text-on-action);
+  --bs-btn-hover-bg: #{shade-color($fill, $btn-hover-bg-shade-amount)};
+  --bs-btn-hover-border-color: #{shade-color(
+      $fill,
+      $btn-hover-border-shade-amount
+    )};
+  --bs-btn-active-color: var(--mr-color-text-on-action);
+  --bs-btn-active-bg: #{shade-color($fill, $btn-active-bg-shade-amount)};
+  --bs-btn-active-border-color: #{shade-color(
+      $fill,
+      $btn-active-border-shade-amount
+    )};
 }
-[data-bs-theme="dark"] {
-  --primary-text: #{$primary-text-dark};
-  --secondary-text: #{$secondary-text-dark};
-  --bs-primary-text-emphasis: #{$primary-text-dark};
+.btn-primary {
+  --bs-btn-color: var(--mr-color-text-on-action);
+  --bs-btn-disabled-color: var(--mr-color-text-on-action);
+  @include action-button-states($primary);
+}
+.btn-outline-primary {
+  @include action-button-states($primary);
+}
 
-  // The orange fill on the dark theme is darker than on the light theme, so white
-  // text on it reaches 4.5:1. Bootstrap bakes these colours in at compile time,
-  // so each component that fills with the primary colour is set here.
-  --bs-primary: #{$primary-dark};
-  --bs-primary-rgb:
-    #{red($primary-dark)}, #{green($primary-dark)}, #{blue($primary-dark)};
-  --bs-nav-pills-link-active-bg: #{$primary-dark};
-  --bs-dropdown-link-active-bg: #{$primary-dark};
-  --bs-pagination-active-bg: #{$primary-dark};
-  --bs-pagination-active-border-color: #{$primary-dark};
-  --bs-list-group-active-bg: #{$primary-dark};
-  --bs-list-group-active-border-color: #{$primary-dark};
-  .btn-primary {
-    --bs-btn-bg: #{$primary-dark};
-    --bs-btn-border-color: #{$primary-dark};
-    --bs-btn-focus-shadow-rgb: #{to-rgb(
-        mix(color-contrast($primary-dark), $primary-dark, 15%)
-      )};
-    --bs-btn-hover-bg: #{shade-color($primary-dark, 15%)};
-    --bs-btn-hover-border-color: #{shade-color($primary-dark, 20%)};
-    --bs-btn-active-bg: #{shade-color($primary-dark, 20%)};
-    --bs-btn-active-border-color: #{shade-color($primary-dark, 25%)};
-    --bs-btn-disabled-bg: #{$primary-dark};
-    --bs-btn-disabled-border-color: #{$primary-dark};
+// Dropdown items are bold and grey, and muted on the dark theme. The dark theme
+// rule comes before the state rules below, so their hover, active and danger
+// colours still win at equal specificity; disabled items get Bootstrap's
+// disabled colour back.
+.dropdown-item {
+  font-weight: 700;
+  color: $secondary;
+}
+[data-bs-theme="dark"] .dropdown-item {
+  color: var(--mr-color-text-muted);
+  &.disabled,
+  &:disabled {
+    color: var(--bs-dropdown-link-disabled-color);
   }
-  .form-check-input:checked {
-    background-color: #{$primary-dark};
-    border-color: #{$primary-dark};
-  }
-  .progress-bar {
-    background-color: #{$primary-dark};
-  }
-
-  // Bootstrap draws these with the background shades; on the dark page they
-  // need the lighter text shades to stay readable.
-  .btn-outline-primary {
-    --bs-btn-color: #{$primary-text-dark};
-    --bs-btn-border-color: #{$primary-text-dark};
-    --bs-btn-hover-bg: #{$primary-dark};
-    --bs-btn-hover-border-color: #{$primary-dark};
-    --bs-btn-active-bg: #{$primary-dark};
-    --bs-btn-active-border-color: #{$primary-dark};
-  }
-  .btn-outline-secondary {
-    --bs-btn-color: #{$secondary-text-dark};
-    --bs-btn-border-color: #{$secondary-text-dark};
-  }
-  // Bootstrap bakes in a dark hover shade for .link-primary, so both states are
-  // set here: the text shade, and a lighter tint on hover and focus.
-  .link-primary {
-    color: var(--primary-text) !important;
-    &:hover,
-    &:focus {
-      color: #{tint-color($primary-text-dark, 20%)} !important;
-    }
-  }
-  .border-primary {
-    border-color: var(--primary-text) !important;
-  }
-  .text-secondary {
-    color: var(--secondary-text) !important;
-  }
-  // Muted colour for items. It is declared before the .dropdown-item rules
-  // below, so their hover, active and danger colours still win at equal
-  // specificity; disabled items get Bootstrap's disabled colour back.
-  .dropdown-item {
-    color: var(--secondary-text);
-    &.disabled,
-    &:disabled {
-      color: var(--bs-dropdown-link-disabled-color);
-    }
+}
+// The pressed colours equal Bootstrap's rule on the light theme only. On the
+// dark theme they keep white text on $primary; Bootstrap's rule would show the
+// muted item colour on $primary-dark, so using Bootstrap's colours instead
+// would visibly change pressed items on the dark theme.
+.dropdown-item:active {
+  color: var(--mr-color-text-on-action);
+  background-color: $primary;
+}
+.dropdown-item:hover {
+  color: var(--mr-color-text-on-action);
+  background-color: $secondary;
+}
+.dropdown-item.active {
+  color: var(--mr-color-text-on-action);
+  background-color: var(--bs-secondary);
+}
+.dropdown-item.dropdown-item-danger {
+  color: var(--bs-danger);
+  &:hover {
+    color: var(--mr-color-text-on-action);
+    background-color: var(--bs-danger);
   }
 }
 
@@ -117,7 +118,6 @@ $grid-breakpoints: (
 // 2. Vendor Libraries
 // =============================================================================
 @import "@fortawesome/fontawesome-free/css/all.min.css";
-@import "@fortawesome/fontawesome-free/css/v4-shims.min.css";
 @import "trix/dist/trix.css";
 @import "flatpickr/dist/flatpickr.min.css";
 @import "tom-select/dist/css/tom-select.bootstrap5.min.css";
@@ -125,12 +125,16 @@ $grid-breakpoints: (
 // =============================================================================
 // 3. Custom Fonts
 // =============================================================================
+// WOFF2 first: about half the size of the TTF. The regular face is preloaded
+// in layouts/_head_assets so text is drawn in Roboto from the first paint.
 @font-face {
   font-family: "Roboto";
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/Roboto-VariableFont_wdth,wght.ttf") format("truetype");
+  src:
+    url("../fonts/Roboto-VariableFont_wdth,wght.woff2") format("woff2"),
+    url("../fonts/Roboto-VariableFont_wdth,wght.ttf") format("truetype");
 }
 
 @font-face {
@@ -138,8 +142,9 @@ $grid-breakpoints: (
   font-style: italic;
   font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/Roboto-Italic-VariableFont_wdth,wght.ttf")
-    format("truetype");
+  src:
+    url("../fonts/Roboto-Italic-VariableFont_wdth,wght.woff2") format("woff2"),
+    url("../fonts/Roboto-Italic-VariableFont_wdth,wght.ttf") format("truetype");
 }
 
 // =============================================================================
@@ -165,50 +170,16 @@ body {
 
 *[id] {
   scroll-margin-top: 15rem;
-  scroll-snap-margin-top: 15rem;
 }
 
 h1 {
   font-size: 2.25rem;
 }
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-weight: 600;
-}
 p {
   margin: 0.5rem 0;
 }
 a {
-  text-decoration: none;
   transition: color 100ms;
-}
-
-.dropdown-item {
-  font-weight: 700;
-  color: $secondary;
-  &:active {
-    color: #fff;
-    background-color: $primary;
-  }
-  &:hover {
-    color: #fff;
-    background-color: $secondary;
-    &.dropdown-item-danger {
-      color: #fff;
-      background-color: var(--bs-danger);
-    }
-  }
-  &.active {
-    color: #fff;
-    background-color: var(--bs-secondary);
-  }
-  &.dropdown-item-danger {
-    color: var(--bs-danger);
-  }
 }
 
 details {
@@ -244,8 +215,11 @@ div.ts-control span.item {
   display: unset;
 }
 
+// The pointer that joins a header navbar dropdown to the expanded bar (from 1200px). Only the
+// header navbars: a dropdown on the page opens just under its button, and a pointer drawn 1rem
+// above its menu would cover the button's label.
 $dropdown-connection-size: 1rem;
-.dropdown-menu:before {
+.navbar .dropdown-menu:before {
   @extend .d-none;
   @extend .d-xl-block;
   content: "";
@@ -340,17 +314,8 @@ $dropdown-connection-size: 1rem;
   }
 }
 
-.btn-primary,
-.btn-secondary,
-.btn-success,
-.btn-danger {
-  --bs-btn-color: white;
-}
-.btn-link {
-  text-decoration: none;
-}
 .tags > a {
-  color: #fff !important;
+  color: var(--mr-color-text-on-action) !important;
 }
 u {
   display: inline-block;
@@ -373,27 +338,15 @@ u {
 }
 
 .x-button {
-  color: #af0000;
+  color: var(--mr-color-danger-text);
   font-size: 1.4em;
 }
 .check-button {
-  color: #006200;
+  color: var(--mr-color-success-text);
   font-size: 1.4em;
 }
 .youtube-embed {
   width: 100%;
-}
-
-div.seperator {
-  width: 100%;
-  padding-top: 20px;
-  border-bottom: 1px solid var(--bs-border-color, #ddd);
-}
-
-span.form-error,
-div.form-error {
-  color: #cd5c5c;
-  font-size: 0.8rem;
 }
 
 .main {
@@ -415,10 +368,6 @@ div.form-error {
 .word-break {
   word-break: break-all;
 }
-.divider {
-  border-top: 1px solid var(--bs-border-color, #000);
-  width: 100%;
-}
 
 trix-toolbar .trix-button-group--file-tools {
   display: none;
@@ -427,18 +376,13 @@ trix-toolbar .trix-button-group--file-tools {
   height: auto;
 }
 
-.button-color {
-  .btn-primary {
-    color: #fff;
-  }
-  .btn-success {
-    color: #fff;
-  }
+// In the padded page wrappers below, info buttons keep white text. Bootstrap
+// gives them black text. White on .btn-info is about 1.8:1, below WCAG AA; it is
+// kept to preserve the current look until a colour decision.
+.padding,
+.padding-10 {
   .btn-info {
-    color: #fff;
-  }
-  .btn-danger {
-    color: #fff;
+    color: var(--mr-color-text-on-action);
   }
 }
 
@@ -454,7 +398,6 @@ trix-toolbar .trix-button-group--file-tools {
     padding-left: 20%;
     padding-right: 20%;
   }
-  @extend .button-color;
 }
 
 .padding-10 {
@@ -468,7 +411,6 @@ trix-toolbar .trix-button-group--file-tools {
     padding-left: 10%;
     padding-right: 10%;
   }
-  @extend .button-color;
 }
 
 .fc th {
@@ -481,9 +423,16 @@ trix-toolbar .trix-button-group--file-tools {
   }
 }
 
-.accordion-button {
-  background-color: rgba(0, 0, 0, 0.03) !important;
+// An accordion header that is also a .btn (the learning module track) keeps the
+// accordion background when hovered, focused or pressed.
+.accordion-button.btn {
+  --bs-btn-hover-bg: var(--bs-accordion-btn-bg);
+  --bs-btn-active-bg: var(--bs-accordion-btn-bg);
+  &:not(.collapsed) {
+    --bs-btn-active-bg: var(--bs-accordion-active-bg);
+  }
 }
+
 .form-control,
 .form-select {
   @extend .shadow-sm;
@@ -500,27 +449,6 @@ trix-toolbar .trix-button-group--file-tools {
   }
 }
 
-.padding-responsive {
-  padding-left: 15px;
-  padding-right: 15px;
-  @media (min-width: 768px) {
-    padding-left: 20%;
-    padding-right: 20%;
-  }
-}
-
-.checkbox-lg {
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-right: 1rem;
-  margin-top: 0;
-}
-
-.selected-shift {
-  background-color: rgba(128, 128, 128, 0.3) !important;
-  border-color: #ccc !important;
-}
-
 // =============================================================================
 // 5. Advanced Dark Mode Theming
 // =============================================================================
@@ -529,6 +457,59 @@ trix-toolbar .trix-button-group--file-tools {
 }
 
 [data-bs-theme="dark"] {
+  --bs-primary-text-emphasis: var(--mr-color-action-text);
+
+  // The orange fill on the dark theme is darker than on the light theme, so white
+  // text on it reaches 4.5:1. Bootstrap bakes these colours in at compile time,
+  // so each component that fills with the primary colour is set here.
+  --bs-primary: var(--mr-color-action);
+  --bs-primary-rgb:
+    #{red($primary-dark)}, #{green($primary-dark)}, #{blue($primary-dark)};
+  --bs-nav-pills-link-active-bg: var(--mr-color-action);
+  --bs-dropdown-link-active-bg: var(--mr-color-action);
+  --bs-pagination-active-bg: var(--mr-color-action);
+  --bs-pagination-active-border-color: var(--mr-color-action);
+  --bs-list-group-active-bg: var(--mr-color-action);
+  --bs-list-group-active-border-color: var(--mr-color-action);
+  .btn-primary {
+    --bs-btn-bg: var(--mr-color-action);
+    --bs-btn-border-color: var(--mr-color-action);
+    --bs-btn-focus-shadow-rgb: #{to-rgb(
+        mix(color-contrast($primary-dark), $primary-dark, 15%)
+      )};
+    @include action-button-states($primary-dark);
+    --bs-btn-disabled-bg: var(--mr-color-action);
+    --bs-btn-disabled-border-color: var(--mr-color-action);
+  }
+  .form-check-input:checked {
+    background-color: var(--mr-color-action);
+    border-color: var(--mr-color-action);
+  }
+  .progress-bar {
+    background-color: var(--mr-color-action);
+  }
+
+  // Bootstrap draws these with the background shades; on the dark page they
+  // need the lighter text shades to stay readable.
+  .btn-outline-primary {
+    --bs-btn-color: var(--mr-color-action-text);
+    --bs-btn-border-color: var(--mr-color-action-text);
+    @include action-button-states($primary-dark);
+  }
+  .btn-outline-secondary {
+    --bs-btn-color: var(--mr-color-text-muted);
+    --bs-btn-border-color: var(--mr-color-text-muted);
+  }
+  // Bootstrap bakes in a dark hover shade for .link-primary, so both states are
+  // set here: the text shade, and a lighter tint on hover and focus.
+  .link-primary {
+    color: var(--mr-color-action-text) !important;
+    &:hover,
+    &:focus {
+      color: #{tint-color($primary-text-dark, 20%)} !important;
+    }
+  }
+
   #darkModeIcon {
     display: none;
   }
@@ -536,39 +517,34 @@ trix-toolbar .trix-button-group--file-tools {
     display: unset;
   }
 
-  .text-dark {
-    color: var(--bs-gray-300) !important;
-  }
-  .text-muted {
-    color: var(--bs-gray-500) !important;
-  }
-  .bg-light,
-  .bg-white {
-    background-color: var(--bs-tertiary-bg) !important;
-  }
-
   .card,
   .modal-content {
-    --bs-card-title-color: #fff;
+    --bs-card-title-color: var(--mr-color-text-on-action);
     --bs-card-color: var(--bs-body-color);
     background-color: var(--bs-body-bg);
     border-color: var(--bs-border-color);
   }
 
-  .accordion-button {
-    background-color: var(--bs-tertiary-bg) !important;
-    color: var(--bs-body-color) !important;
+  // Accordion headers: the raised surface when closed, the page colour and the
+  // text orange when open.
+  .accordion {
+    --bs-accordion-btn-bg: var(--bs-tertiary-bg);
+    --bs-accordion-active-bg: var(--bs-body-bg);
+    --bs-accordion-active-color: var(--mr-color-action-text);
+  }
+  // On the dark theme such a header also keeps the accordion text colour.
+  .accordion-button.btn {
+    --bs-btn-color: var(--bs-accordion-btn-color);
+    --bs-btn-hover-color: var(--bs-accordion-btn-color);
+    --bs-btn-active-color: var(--bs-accordion-btn-color);
     &:not(.collapsed) {
-      background-color: var(--bs-body-bg) !important;
-      color: var(--primary-text) !important;
+      --bs-btn-active-color: var(--bs-accordion-active-color);
     }
   }
 
-  div.setting-top-panel,
-  div#staff-buttons .staff-button {
-    color: var(--bs-body-color) !important;
+  .ts-dropdown .option {
+    color: var(--bs-body-color);
   }
-
   .ts-wrapper .option:nth-child(even) {
     background-color: var(--bs-tertiary-bg);
   }
@@ -579,13 +555,10 @@ trix-toolbar .trix-button-group--file-tools {
     color: var(--bs-body-color);
     border-color: var(--bs-border-color);
   }
-  .ts-dropdown .option {
+  .ts-dropdown .option.active,
+  .ts-dropdown .option:hover {
+    background-color: var(--bs-secondary-bg);
     color: var(--bs-body-color);
-    &.active,
-    &:hover {
-      background-color: var(--bs-secondary-bg);
-      color: var(--bs-body-color);
-    }
   }
   .ts-dropdown .optgroup-header {
     background-color: var(--bs-tertiary-bg);
@@ -636,30 +609,22 @@ trix-toolbar .trix-button-group--file-tools {
       &.fc-button-active {
         background-color: var(--bs-primary);
         border-color: var(--bs-primary);
-        color: #fff;
+        color: var(--mr-color-text-on-action);
       }
     }
   }
 
-  .dataTables_wrapper {
-    color: var(--bs-body-color);
-    .dataTables_length,
-    .dataTables_filter,
-    .dataTables_info,
-    .dataTables_paginate {
+  // DataTables 2 class names. Its search box and page length list are Bootstrap
+  // form controls, and its tables are Bootstrap tables, which the dark theme
+  // already colours, so only the muted labels and the header border are set.
+  .dt-container {
+    .dt-length,
+    .dt-search,
+    .dt-info {
       color: var(--bs-secondary-color);
     }
-    .dataTables_filter input,
-    .dataTables_length select {
-      background-color: var(--bs-body-bg);
-      color: var(--bs-body-color);
-      border-color: var(--bs-border-color);
-    }
-    table.dataTable {
-      border-color: var(--bs-border-color);
-      thead th {
-        border-bottom-color: var(--bs-border-color);
-      }
+    table.dataTable thead th {
+      border-bottom-color: var(--bs-border-color);
     }
   }
 
@@ -684,7 +649,7 @@ trix-toolbar .trix-button-group--file-tools {
       }
       &.selected {
         background: var(--bs-primary);
-        color: #fff;
+        color: var(--mr-color-text-on-action);
       }
     }
   }
@@ -699,7 +664,6 @@ trix-toolbar .trix-button-group--file-tools {
 @import "../stylesheets/actiontext";
 @import "../stylesheets/direct_uploads";
 @import "../stylesheets/loader";
-@import "../stylesheets/pagination";
 
 @import "../stylesheets/home";
 @import "../stylesheets/hours";
@@ -709,7 +673,6 @@ trix-toolbar .trix-button-group--file-tools {
 @import "../stylesheets/faq";
 @import "../stylesheets/get_involved";
 @import "../stylesheets/getting_started";
-@import "../stylesheets/help";
 @import "../stylesheets/job_orders";
 @import "../stylesheets/learning_area";
 @import "../stylesheets/licenses";
@@ -738,6 +701,7 @@ trix-toolbar .trix-button-group--file-tools {
 @import "../stylesheets/changelog";
 
 @import "../stylesheets/admin";
+@import "../stylesheets/tabs";
 @import "../stylesheets/staff";
 @import "../stylesheets/staff_availabilities";
 @import "../stylesheets/staff_dashboard";

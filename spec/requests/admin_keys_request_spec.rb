@@ -5,7 +5,12 @@ require "rails_helper"
 # who is not an admin is redirected to "/" with no flash. Pins the whole chain:
 # key request (waiting) -> admin approve/deny -> key created -> assigned
 # (KeyTransaction with deposit) -> revoked (return date + deposit return).
-RSpec.describe "Admin keys", type: :request do
+RSpec.describe "Admin keys",
+  type: :request,
+  mutant_expression: [
+    "Admin::KeysController*",
+    "Admin::KeyTransactionsController*",
+  ] do
   let!(:space) { create(:space) }
   let!(:holder) { create(:user, :staff) }
   let!(:supervisor) { create(:user, :admin) }
@@ -43,7 +48,6 @@ RSpec.describe "Admin keys", type: :request do
           sign_in_as(role)
           instance_exec(&call)
           expect_admin_area_bounce(guest: role == :guest)
-          expect(flash[:alert]).to be_nil
         end
       end
     end
@@ -82,6 +86,14 @@ RSpec.describe "Admin keys", type: :request do
         instance_exec(&call)
         expect(response).to redirect_to(admin_keys_path)
         expect(flash[:alert]).to eq("The key id was not found.")
+      end
+    end
+
+    it "refuses a status or key type outside the list with a message and creates nothing" do
+      [{ status: "bogus" }, { key_type: "bogus" }].each do |bad|
+        expect { post admin_keys_path, params: { key: key_attrs(bad) } }.not_to change(Key, :count)
+        expect(response).to redirect_to(new_admin_key_path)
+        expect(flash[:alert]).to include("Selection is not valid.")
       end
     end
 
@@ -217,7 +229,12 @@ RSpec.describe "Admin keys", type: :request do
     end
   end
 
-  describe "assignment, deposit and return chain" do
+  describe "assignment, deposit and return chain",
+    mutant_expression: [
+      "Admin::KeysController#assign",
+      "Admin::KeysController#assign_key",
+      "Admin::KeysController#revoke_key",
+    ] do
     before do
       sign_in_as(:admin)
       # assignment requires the holder's key request to be approved
@@ -243,6 +260,28 @@ RSpec.describe "Admin keys", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body.scan(/<option /).size).to be >= 4
+    end
+
+    it "offers the admins as supervisors and the staff as holders, each by name ignoring case" do
+      lower = create(:user, :admin, name: "bravo supervisor")
+      upper = create(:user, :admin, name: "Alpha Supervisor")
+      supervisor.update!(name: "Zed Supervisor")
+      signed_in = User.where(role: "admin").where.not(id: [lower.id, upper.id, supervisor.id]).sole
+      signed_in.update!(name: "Yan Admin")
+      holder.update!(name: "Zoe Holder")
+      lower_holder = create(:user, :staff, name: "abe holder")
+      regular = create(:user, :regular_user, name: "Aaron Regular")
+
+      get admin_key_assign_path(key)
+
+      page = Nokogiri::HTML(response.body)
+      supervisors = page.css("#supervisor-select option").map { |option| [option.text, option["value"]] }
+      expect(supervisors.drop(1)).to eq([["Alpha Supervisor", upper.id.to_s], ["bravo supervisor", lower.id.to_s],
+                                         ["Yan Admin", signed_in.id.to_s], ["Zed Supervisor", supervisor.id.to_s]])
+      expect(supervisors.first.last).to eq("")
+      holders = page.css("#key-request-select option").map { |option| option["value"] }
+      expect(holders.index(lower_holder.id.to_s)).to be < holders.index(holder.id.to_s)
+      expect(holders).not_to include(regular.id.to_s)
     end
 
     it "assigns an inventory key: key becomes held and a KeyTransaction with the deposit is created" do
@@ -272,6 +311,28 @@ RSpec.describe "Admin keys", type: :request do
       expect { patch admin_key_assign_key_path(key), params: { key: { user_id: holder.id, supervisor_id: supervisor.id } } }.not_to change(KeyTransaction, :count)
       expect(flash[:alert]).to start_with("The key was not assigned. Deposit amount")
       expect(key.reload).to have_attributes(status: "inventory", user_id: nil, supervisor_id: nil)
+    end
+
+    it "refuses a deposit above 999.99 or below zero with a message, saving nothing" do
+      params = { key: { user_id: holder.id, supervisor_id: supervisor.id }, deposit_amount: "1000.00" }
+      expect { patch admin_key_assign_key_path(key), params: params }.not_to change(KeyTransaction, :count)
+      expect(response).to redirect_to(admin_keys_path)
+      expect(flash[:alert]).to eq("The key was not assigned. Deposit amount can be at most $999.99")
+      expect(key.reload).to have_attributes(status: "inventory", user_id: nil, supervisor_id: nil)
+
+      patch admin_key_assign_key_path(key), params: params.merge(deposit_amount: "1000.00", locale: "fr")
+      expect(flash[:alert]).to eq("La clé n'a pas été attribuée. Montant du dépôt ne peut pas dépasser 999,99 $")
+
+      expect { patch admin_key_assign_key_path(key), params: params.merge(deposit_amount: "-0.01", locale: "en") }
+        .not_to change(KeyTransaction, :count)
+      expect(flash[:alert]).to eq("The key was not assigned. Deposit amount cannot be negative")
+    end
+
+    it "records a deposit of exactly 999.99" do
+      expect {
+        patch admin_key_assign_key_path(key), params: { key: { user_id: holder.id, supervisor_id: supervisor.id }, deposit_amount: "999.99" }
+      }.to change(KeyTransaction, :count).by(1)
+      expect(key.get_latest_key_transaction.deposit_amount).to eq(BigDecimal("999.99"))
     end
 
     it "refuses with a message when a key in inventory still has an open transaction" do
@@ -354,7 +415,12 @@ RSpec.describe "Admin keys", type: :request do
     end
   end
 
-  describe "key request approval" do
+  describe "key request approval",
+    mutant_expression: [
+      "Admin::KeysController#requests",
+      "Admin::KeysController#approve_key_request",
+      "Admin::KeysController#deny_key_request",
+    ] do
     let!(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: holder, supervisor: supervisor, space: space) }
     before { sign_in_as(:admin) }
 
@@ -443,7 +509,7 @@ RSpec.describe "Admin keys", type: :request do
       expect(doc.css("table.key-requests-table-approval tbody tr, table.key-requests-table-approved tbody tr")).to be_empty
     end
 
-    # Bullet's own bookkeeping reads each attachment's blob, which the page does not, so the count runs without it.
+    # Bullet's own bookkeeping reads each attachment's blob, which the page does not, so the query count runs without it.
     it "shows each requester's certificate counts in a number of queries that does not grow with the requests", :aggregate_failures, skip_bullet: true do
       pdf = Rack::Test::UploadedFile.new(StringIO.new("%PDF-1.4"), "application/pdf", original_filename: "cert.pdf")
       add_requests = lambda do
@@ -508,7 +574,11 @@ RSpec.describe "Admin keys", type: :request do
     end
   end
 
-  describe "assigning a key to a Teams program member" do
+  describe "assigning a key to a Teams program member",
+    mutant_expression: [
+      "Admin::KeysController#assign",
+      "Admin::KeysController#assign_key",
+    ] do
     let!(:teams_member) { create(:user, name: "Tess Teamster") }
     let(:assign_params) { { key: { user_id: teams_member.id, supervisor_id: supervisor.id }, deposit_amount: 0 } }
 

@@ -170,7 +170,7 @@ RSpec.describe PrintersController, type: :controller do
                   printer_id: 1
                 }
               }
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(response).to redirect_to "/"
       end
 

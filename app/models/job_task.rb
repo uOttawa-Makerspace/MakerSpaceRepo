@@ -1,9 +1,11 @@
 class JobTask < ApplicationRecord
   include PrefixedFileNames
+  include SniffedUploadValidation
+
   belongs_to :job_order
   belongs_to :job_type, optional: true
   belongs_to :job_service, optional: true
-  has_many :job_task_options, dependent: :destroy
+  has_many :job_task_options, -> { order(:id) }, dependent: :destroy, inverse_of: :job_task
   has_many :job_options, through: :job_task_options
 
   # Tasks with an option whose name contains "Expedited".
@@ -13,6 +15,11 @@ class JobTask < ApplicationRecord
   has_one :job_task_quote, dependent: :destroy
 
   delegate :user, to: :job_order
+
+  # A "Need Design Help" task: its wizard has the service step only, and that step submits the order.
+  def design_services?
+    job_type&.name == JobType::DESIGN_SERVICES
+  end
 
   # True when the task has no job type, or its job type offers services and none is chosen.
   def missing_information?
@@ -52,6 +59,7 @@ class JobTask < ApplicationRecord
             }
 
   has_many_attached :staff_files
+  validates_sniffed_upload :user_files, :staff_files, max_size: DOCUMENT_MAX_SIZE
   validates :staff_files,
             file_content_type: {
               allow: %w[
@@ -85,7 +93,8 @@ class JobTask < ApplicationRecord
   validate :job_service_belongs_to_task, if: :job_service_id_changed?
 
   # Prefixes the stored names of this task's files, and of its options' files, as set by the actions that attach
-  # them, once the save has committed. Preloaded options and files (FILE_ASSOCIATIONS) are used as loaded.
+  # them, inside the transaction of the save, so a failed rename keeps nothing. Preloaded options and files
+  # (FILE_ASSOCIATIONS) are used as loaded.
   def prefix_file_names
     ActiveRecord::Associations::Preloader.new(records: [self], associations: FILE_ASSOCIATIONS).call
     prefix_blob_names(%i[user_files_attachments staff_files_attachments], "#{job_order_id}_")
@@ -108,6 +117,27 @@ class JobTask < ApplicationRecord
     return if job_type_id.nil? && job_service_id.nil? && parts.all?(&:empty?)
 
     [id, job_type_id, job_service_id, service_names[job_service_id], *parts]
+  end
+
+  # The task's custom (user-created) service when it is in service_group, else nil. The wizard selects and names the
+  # custom choice of that group only.
+  def custom_service_in(service_group)
+    job_service if job_service&.user_created? && job_service.job_service_group_id == service_group.id
+  end
+
+  # Whether the group with service_group_id is a group of the task's job type, the only groups the wizard offers a
+  # custom service in.
+  def custom_service_group?(service_group_id)
+    job_type_id.present? && JobServiceGroup.exists?(id: service_group_id, job_type_id: job_type_id)
+  end
+
+  # The task's custom (user-created) service when it is in the group with service_group_id and no other task uses it,
+  # else nil. The wizard renames that service in place instead of making a new one.
+  def renamable_custom_service_in(service_group_id)
+    service = job_service
+    return unless service&.user_created? && service.job_service_group_id == service_group_id
+
+    service unless JobTask.where(job_service_id: service.id).where.not(id: id).exists?
   end
 
   private

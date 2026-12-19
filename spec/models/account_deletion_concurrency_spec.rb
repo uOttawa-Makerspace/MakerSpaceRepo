@@ -8,6 +8,8 @@ require "rails_helper"
 RSpec.describe User, ".delete_account! under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(ActiveStorage::Attachment, ActiveStorage::Blob, Photo, Repository, User) }
   let!(:admin) { create(:user, :admin) }
   let!(:first) { create(:user, :regular_user) }
   let!(:second) { create(:user, :regular_user) }
@@ -15,12 +17,11 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
 
   before { repo.users << [first, second] }
 
+  # Plain deletes, never destroy: the cleanup must not run the account and repository code under test.
   after do
-    Repository.unscoped.where(id: repo.id).each do |r|
-      r.photos.each { |photo| photo.image.purge }
-      r.destroy
-    end
-    User.unscoped.where(id: [admin.id, first.id, second.id]).delete_all
+    delete_join_rows_since_mark(:repositories_users, :repository_id, Repository)
+    delete_blobs_since_mark
+    delete_created_since_mark(Photo, Repository, User)
   end
 
   def blocked_backends
@@ -42,7 +43,7 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
       if Thread.current == one_thread
         one_thread = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -67,6 +68,52 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
     expect(gone.deleted).to be(true)
     expect(gone.token_version).to eq(version + 1)
     expect(Repository.find(repo.id).user_id).to eq(second.id)
+  end
+
+  # Deleting an account locks the user, then the repositories it owns and a candidate member for
+  # each. Thread 1 deletes the first user and pauses with its locks held, before it hands anything
+  # over; thread 2 deletes the second user meanwhile. Run together they would take those locks in
+  # opposite orders and deadlock, so thread 2 waits for thread 1 to commit, then sees the first user
+  # as deleted, and neither repository goes to a deleted member.
+  context "with two co-members deleted at once" do
+    let!(:third) { create(:user, :regular_user) }
+    let!(:second_repo) { create(:repository, owner: second) }
+
+    before do
+      repo.users << third
+      second_repo.users << [first, second, third]
+    end
+
+    # Runs before the outer cleanup: the third user owns both repositories by now.
+    it "deletes both without a deadlock and hands both repositories to the remaining member" do
+      one_thread = nil
+      paused = Queue.new
+      resume = Queue.new
+      allow(Repository).to receive(:release_owned_by!).and_wrap_original do |original, *args|
+        if Thread.current == one_thread
+          one_thread = nil
+          paused << true
+          ThreadPause.park(resume)
+        end
+        original.call(*args)
+      end
+
+      one = in_thread do
+        one_thread = Thread.current
+        User.delete_account!(User.find(first.id), actor: admin)
+      end
+      ThreadPause.await(paused)
+      two = in_thread { User.delete_account!(User.find(second.id), actor: admin) }
+      deadline = Time.current + 5
+      Thread.pass until blocked_backends.positive? || !two.alive? || Time.current > deadline
+      resume << true
+
+      results = [one.value, two.value]
+      expect(results.grep(StandardError)).to be_empty
+      expect(results).to eq([true, true])
+      expect(User.unscoped.where(id: [first.id, second.id]).pluck(:deleted)).to eq([true, true])
+      expect(Repository.where(id: [repo.id, second_repo.id]).pluck(:user_id)).to eq([third.id, third.id])
+    end
   end
 
   it "two concurrent restores of one user do the work once" do

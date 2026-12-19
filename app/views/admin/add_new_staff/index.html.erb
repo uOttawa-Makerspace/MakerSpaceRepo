@@ -8,6 +8,7 @@
               include_blank: t('admin_pages.add_new_staff.choose_user'),
               class: 'new_staff_select form-control w-75',
               id: 'new_staff_select',
+              data: { controller: 'tom-select', tom_select_preset_value: 'new-staff' },
               aria: { label: t('common.names.new_staff') },
               multiple: true %>
       </div>
@@ -30,4 +31,3 @@
   </div>
 <% end %>
 
-<%= vite_javascript_tag 'add_new_staff' %>

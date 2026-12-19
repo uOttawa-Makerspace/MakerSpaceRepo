@@ -12,8 +12,8 @@
 - `/app/views`: contains directories of HTML files which act as the user interface
 
 - `/db`: contains the database schema and migration files
-
   - **Note**: `/db/schema.rb` should only be modified from migrations and should not be directly modified
+
 - `/config/routes.rb`: the HTTP routes entry point; it draws the area files in `/config/routes/` in order, then holds the user and repository catch-all routes, which must stay last
 - `/config/routes.rb`: contains all the HTTP routes within our app
 - `/config/recurring.yml`: the scheduled tasks, run by Solid Queue in the `worker` container
@@ -58,7 +58,6 @@
   - `Navbar --> Profile Dropdown --> Admin Area --> Staff Management Dropdown --> Shifts`
   - URL: `/admin/shifts/shifts`
 - Staff can view their shifts (but can't edit them) at:
-
   - `Navbar --> Profile Dropdown --> Staff Area --> Shifts`
   - URL: `/staff/shifts_schedule`
 
@@ -74,7 +73,6 @@
   - `Navbar --> Profile Dropdown --> Admin Area --> Staff Management Dropdown --> Unavailabilities`
   - URL: `/admin/shifts`
 - Staff can view and enter their unavailabilities at:
-
   - `Navbar --> Profile Dropdown --> Profile --> Staff Dropdown --> Staff Unavailabilities`
   - URL: `/staff_availabilities`
 

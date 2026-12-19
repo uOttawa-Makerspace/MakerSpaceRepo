@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Wizard step 3 lists the options of the task's job type. What it looks up for each option (the other task that
 # already selected a job-wide option, the file already uploaded for the task) must not cost a query per option.
-RSpec.describe "Job order wizard options step", type: :request do
+RSpec.describe "Job order wizard options step", type: :request, mutant_expression: "JobTasksController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:order) { make_job_order!(owner: owner) }
   let(:job_type) { JobType.find_by!(name: "3D Print") }
@@ -58,6 +58,17 @@ RSpec.describe "Job order wizard options step", type: :request do
     expect(doc.at_css("#job_task_option_#{shared.id}")["disabled"]).to be_present
     expect(doc.at_css("#job_task_option_#{free.id}")["disabled"]).to be_nil
     expect(doc.css("a").map { |a| a["href"] }).to include(edit_job_order_job_task_path(order, other_task, step: 3))
+  end
+
+  it "leaves an option that is not job-wide selectable even when another task selected it" do
+    plain = add_option(name: "Plain option")
+    other_task.job_task_options.create!(job_option: plain)
+
+    get edit_job_order_job_task_path(order, task, step: 3)
+
+    doc = Nokogiri::HTML(response.body)
+    expect(doc.at_css("#job_task_option_#{plain.id}")["disabled"]).to be_nil
+    expect(doc.css("a").map { |a| a["href"] }).not_to include(edit_job_order_job_task_path(order, other_task, step: 3))
   end
 
   it "shows the file already uploaded for an option that needs one" do

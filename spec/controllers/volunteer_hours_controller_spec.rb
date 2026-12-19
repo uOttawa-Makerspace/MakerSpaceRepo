@@ -222,8 +222,8 @@ RSpec.describe VolunteerHoursController, type: :controller do
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         get :volunteer_hour_per_user
-        expect(response).to redirect_to volunteer_hours_path
-        expect(flash[:alert]).to eq("You are not authorized access this area")
+        expect(response).to redirect_to root_path
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end

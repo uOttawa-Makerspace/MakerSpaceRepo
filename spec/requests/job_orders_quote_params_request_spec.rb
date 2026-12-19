@@ -5,7 +5,7 @@ require "rails_helper"
 # What the staff quote form stores: each task's price, service quantity and price, option prices and staff files,
 # the order's line items and the staff comment. Every stored row and amount is asserted exactly, for each
 # combination of present, blank and invalid values.
-RSpec.describe "Job order quote params", type: :request do
+RSpec.describe "Job order quote params", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
 
@@ -59,10 +59,11 @@ RSpec.describe "Job order quote params", type: :request do
 
   def expect_nothing_sent
     expect(status_names).to eq(["Waiting for Staff Approval"])
+    perform_enqueued_jobs
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
-  describe "task price, service quantity and service price" do
+  describe "task price, service quantity and service price", mutant_expression: "JobOrdersController#quote" do
     it "stores all three as given, rounded to the column scale" do
       quote("job_task_quote_price_#{task.id}" => "12.345", "task_#{task.id}_service_qty" => "1.23456",
             "task_#{task.id}_service_price" => "2.5")
@@ -183,7 +184,7 @@ RSpec.describe "Job order quote params", type: :request do
     end
   end
 
-  describe "option prices" do
+  describe "option prices", mutant_expression: "JobOrdersController#quote" do
     let(:options) { create_list(:job_option, 3).sort_by(&:id) }
 
     before { options.each { |o| task.job_task_options.create!(job_option: o) } }
@@ -233,7 +234,7 @@ RSpec.describe "Job order quote params", type: :request do
     end
   end
 
-  describe "staff files" do
+  describe "staff files", mutant_expression: "JobOrdersController#quote" do
     it "attaches each uploaded staff file to its task" do
       quote("job_task_quote_price_#{task.id}" => "10",
             "task_#{task.id}_staff_files" => [FilesTestHelper.stl, FilesTestHelper.pdf])
@@ -242,10 +243,51 @@ RSpec.describe "Job order quote params", type: :request do
                                                                                   "#{order.id}_test.stl"])
     end
 
+    it "shows no alert when every staff file is accepted" do
+      quote("job_task_quote_price_#{task.id}" => "10", "task_#{task.id}_staff_files" => [FilesTestHelper.stl])
+      expect_quoted
+      expect(flash[:alert]).to be_nil
+    end
+
+    it "keeps the accepted staff files and names the refused one in an alert, still saving the quote" do
+      quote("job_task_quote_price_#{task.id}" => "10",
+            "task_#{task.id}_staff_files" => [FilesTestHelper.mp4, FilesTestHelper.stl, FilesTestHelper.pdf])
+      expect_quoted
+      expect(task.reload.staff_files.map { |f| f.blob.filename.to_s }.sort)
+        .to eq(["#{order.id}_RepoFile1.pdf", "#{order.id}_test.stl"])
+      expect(flash[:alert]).to include(FilesTestHelper.mp4_name)
+      expect(flash[:alert]).to include("Staff files file should be one of")
+    end
+
+    it "names a staff file over the document size cap in an alert and still saves the quote" do
+      cap = SniffedUploadValidation::DOCUMENT_MAX_SIZE
+      allow_any_instance_of(ActiveStorage::Blob).to receive(:byte_size).and_return(cap + 1)
+      quote("job_task_quote_price_#{task.id}" => "10", "task_#{task.id}_staff_files" => [FilesTestHelper.pdf])
+      expect_quoted
+      expect(task.reload.staff_files).not_to be_attached
+      expect(flash[:alert]).to include("RepoFile1.pdf is too large")
+    end
+
     it "attaches nothing when no staff files are sent" do
       quote("job_task_quote_price_#{task.id}" => "10")
       expect_quoted
       expect(task.reload.staff_files).not_to be_attached
+    end
+
+    # The database refuses a stored file name that starts with an order id (a check constraint, undone with the test
+    # transaction), so renaming the staff files fails after they are attached: the quote must not be kept.
+    it "stores no quote, status or staff file when a staff file cannot be renamed" do
+      ActiveRecord::Base.connection.execute(
+        "ALTER TABLE active_storage_blobs ADD CONSTRAINT refuse_prefixed_names_in_spec " \
+        "CHECK (filename !~ '^[0-9]+_') NOT VALID"
+      )
+
+      quote("job_task_quote_price_#{task.id}" => "10", "task_#{task.id}_staff_files" => [FilesTestHelper.stl])
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(stored_quote).to be_nil
+      expect(task.reload.staff_files).not_to be_attached
+      expect(status_names).to eq(["Waiting for Staff Approval"])
     end
 
     it "attaches nothing when a refused quote sent staff files" do
@@ -255,7 +297,7 @@ RSpec.describe "Job order quote params", type: :request do
     end
   end
 
-  describe "line items" do
+  describe "line items", mutant_expression: "JobOrdersController#quote" do
     before do
       order.job_quote_line_items.create!(description: "Old", price: 9)
     end
@@ -302,7 +344,7 @@ RSpec.describe "Job order quote params", type: :request do
     end
   end
 
-  describe "staff comments" do
+  describe "staff comments", mutant_expression: "JobOrdersController#quote" do
     before { order.update!(staff_comments: "Before") }
 
     it "stores a staff comment that is a non-blank string" do

@@ -12,7 +12,7 @@ require "rails_helper"
 # and carry on. Re-authentication never touches the login lockout (auth_attempts,
 # locked): a stranger's failed logins cannot stop the owner from changing their
 # password, and changing it clears a timed lockout.
-RSpec.describe "Current-password re-authentication", type: :request do
+RSpec.describe "Current-password re-authentication", type: :request, mutant_expression: "UsersController*" do
   let(:password) { "asa32A353#" }
   let(:new_password) { "NewPassw0rd!x#9" }
   let!(:user) { create(:user, :regular_user) }
@@ -107,7 +107,7 @@ RSpec.describe "Current-password re-authentication", type: :request do
                     -> { user.reload.authenticate_password(new_password) }
   end
 
-  describe "POST /change_email" do
+  describe "POST /change_email", :perform_jobs do
     it_behaves_like "a throttled re-authentication", ->(pw, **o) { change_email!(pw, **o) },
                     -> { ActionMailer::Base.deliveries.any? { |m| m.to == ["new.addr@example.com"] } }
   end

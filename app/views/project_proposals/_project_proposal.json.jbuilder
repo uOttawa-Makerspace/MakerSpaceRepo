@@ -15,6 +15,6 @@ json.extract! project_proposal,
 json.url project_proposal_path(project_proposal, format: :json)
 # the submitter's name/email and the client are contact details; only
 # the proposal's owner and admins get them.
-if owner_or_admin?(project_proposal)
+if project_proposal.editable_by?(current_user)
   json.extract! project_proposal, :username, :email, :client
 end

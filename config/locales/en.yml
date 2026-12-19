@@ -89,6 +89,7 @@ en:
       other_projects: "Other Projects"
     sort:
       by: "Sort by"
+      relevance: "Relevance"
       newest: "Newest"
       most_likes: "Most Likes"
       most_makes: "Most Makes"
@@ -106,7 +107,24 @@ en:
     newsletter_header: "Stay Connected"
     newsletter_subtext: "Sign up to our newsletter stay up to date with the latest news from CEED."
     copyright_html: 'Copyright &copy; %s <a href="https://www.uottawa.ca/faculty-engineering/centre-entrepreneurship-engineering-design">Centre for Entrepreneurship and Engineering Design</a> and <a href="https://github.com/uOttawa-Makerspace/MakerSpaceRepo/graphs/contributors">MakerRepo Contributors</a>'
+    # The brand taglines are the same in both languages: each names its own logo, CGEC in French and CEED in English
+    cgec_tagline: "ALIMENTÉ PAR"
+    ceed_tagline: "POWERED BY"
+    cgec_logo_alt: "CGEC Logo"
+    ceed_logo_alt: "CEED Logo"
+    # The link to the building's page on the uOttawa campus map
+    stem_building: "STEM Building, uOttawa"
+  # The admin quick access bar under the header: pin or unpin the current page
+  quick_access_link:
+    pin: "Pin Page"
+    unpin: "Unpin Page"
   users:
+    uottawa_proof_notice:
+      title: "Confirm your uOttawa email address"
+      category: "Your profile says you are %{identity}. This price category is for uOttawa students, faculty and staff, and it needs a confirmed @uottawa.ca email address on your account."
+      keep: "You keep your current category, but you cannot change to another uOttawa category until your account has a confirmed @uottawa.ca email address."
+      how: "To add one, open Account Settings, enter your @uottawa.ca address as your new email, then open the confirmation link we send to that address while you are signed in."
+      link: "Go to Account Settings"
     deleted_account: "%{name} (deleted account)"
     deleted_user: "Deleted user"
     reset_password: "Reset password"
@@ -118,7 +136,7 @@ en:
         email_address: "Email Address"
         username: "Username"
         password: "Password"
-        password_hint: "Your password must be 10 characters, use 5 unique characters, and not be a commonly used password."
+        password_hint: "Use 10 to 256 characters, with at least 5 different characters. Do not use a common password, your username, a word from your email address, or “makerepo”."
         password_confirmation: "Password Confirmation"
         gender: "Gender"
         male: "Male"
@@ -185,7 +203,11 @@ en:
       email: "Email address"
       submit: "Submit"
   orders:
-    deleted: "The order was deleted and its CCs were given back to the user."
+    cancellation:
+      button: "Cancel"
+      cancelled: "The order was cancelled and its CCs were given back to the user."
+      already_cancelled: "The order was already cancelled."
+      not_completed: "Only an order that was placed can be cancelled."
   activerecord:
     attributes:
       space:
@@ -208,8 +230,6 @@ en:
               taken: "This username is already in use."
               invalid: "Your username may only contain alphanumeric characters."
               too_long: "Your name must be less than %{count} characters."
-            password:
-              invalid: "Your password must contain 10 characters, 5 unique characters, and not be a commonly used password."
             password_confirmation:
               confirmation: "Passwords do not match."
             email:
@@ -223,6 +243,7 @@ en:
           attributes:
             base:
               duplicate_pending: "You already sent these hours for this task and day; they are awaiting review."
+              own_approval: "You cannot approve your own volunteer hours; someone else must approve them."
             volunteer_task_id:
               not_joined: "is not a task this volunteer is on or has completed"
         locker_rental:
@@ -301,6 +322,11 @@ en:
       hello: "Hello %{name},"
       body: "Your booking in %{room} for %{description} on %{start} to %{end} has been approved."
       why_received: "You have received this email because your booking has been approved."
+      # The same mail sent by send_booking_updated, when the booking's times, room, title or description change
+      updated_body: "Your booking in %{room} for %{description} on %{start} to %{end} has been updated."
+      updated_why_received: "You have received this email because your booking was changed."
+    send_booking_updated:
+      subject: "Booking updated"
     send_booking_approval_request_approved:
       subject: "Booking approval request accepted"
       hello: "Hello %{name},"
@@ -315,6 +341,12 @@ en:
       access_skipped:
         one: "%{count} selected request(s) were already approved and were skipped."
         other: "%{count} selected request(s) were already approved and were skipped."
+      access_own_skipped:
+        one: "%{count} selected request(s) were your own and were skipped; someone else must approve them."
+        other: "%{count} selected request(s) were your own and were skipped; someone else must approve them."
+      bookings_own_skipped:
+        one: "%{count} selected booking(s) were your own and were skipped; someone else must approve them."
+        other: "%{count} selected booking(s) were your own and were skipped; someone else must approve them."
       bookings_approved: "Bookings approved successfully."
       bookings_declined: "Bookings declined successfully."
       bookings_skipped:
@@ -336,6 +368,8 @@ en:
       approved_edit_refused: "You do not have permission to edit this booking"
       blocking_refused: "You do not have permission to block a space."
       no_longer_pending: "Booking for %{room} is no longer pending."
+      own_booking_approval: "You cannot approve your own booking; someone else must approve it."
+      own_access_grant: "You cannot grant booking access to your own account (%{name}); someone else must approve it."
       approved: "Booking for %{room} approved successfully."
       declined: "Booking for %{room} declined successfully."
       created: "Booking for %{room} created successfully."
@@ -348,8 +382,6 @@ en:
       not_authorized: "You are not authorized to view this page."
       login_required: "You must be logged in to view this page."
       approval_required: "You must be approved to book to view this page."
-      staff_required: "You must be an admin or staff to view this page."
-      admin_required: "You must be an admin to view this page."
       owner_required: "You must be the owner of this booking or an admin to delete it."
     # Titles of the booking calendar's entries; %{title} = the entry's title
     feed:
@@ -385,8 +417,7 @@ en:
       approval_required: "bookings will require manual approval"
     series:
       too_long: "A recurring booking can span at most %{days} days."
-      partial: "Booked %{booked} of %{total} occurrences. Not booked: %{failed}."
-      first_failed: "The series was not created because the first occurrence, %{date}, could not be booked. %{reason}"
+      refused: "The series was not created, so nothing was booked. Not booked: %{failed}."
     series_actions:
       approve_all: "Approve All"
       select_specific: "Select Specific"
@@ -407,8 +438,23 @@ en:
       redirecting: "Redirecting\u2026"
       redirect: "Click here if you are not redirected within 5 seconds"
   settings:
+    layout:
+      title: "Settings | MakerRepo"
+      name: "Settings"
+      edit_settings: "Edit Settings"
+      view_public_profile: "View Public Profile"
     admin:
       title: "Account Settings"
+      change_password: "Change Password"
+      current_password: "Current Password"
+      new_password: "New Password"
+      confirm_password: "Confirm"
+      update_password: "Update Password"
+      change_email: "Change Email"
+      new_email: "New Email Address"
+      confirm_email: "Confirm Email"
+      email_placeholder: "name@example.com"
+      update_email: "Update Email"
     profile:
       title: "Edit Profile"
       public_information: "Public Information"
@@ -441,12 +487,15 @@ en:
       assign_staff_not_staff: "Only a staff member or an admin can be assigned to a job order."
       staff_assigned: "%{name} has been assigned to this job order."
       no_staff_assigned: "No staff has been assigned to this job order."
+      staff_files_refused: "These staff files were not attached: %{files}. %{reasons}"
       deleted: "Job order deleted successfully."
       job_order_submitted_for_approval: "Your job order has been submitted for staff approval!"
       job_order_updated: "Your job order has been updated!"
       approval_magic_link_expired: "The following Job Order Approval link is invalid or has expired. Please Sign In to look at the Job Order Page."
       updated_job_status_to_x: "You have updated the Job Order Status to: %{status}!"
-      quote_saved_email_failed: "Quote saved, but the email could not be sent. Use Resend quote email. Reference: %{reference}."
+      reminder_recorded_email_failed: "Reminder recorded, but the email could not be sent. Use Reminder again. Reference: %{reference}."
+      decline_recorded_email_failed: "Quote declined, but the email could not be sent. Reference: %{reference}."
+      decision_saved_email_failed: "Your decision was saved, but an email about it could not be sent. Reference: %{reference}."
       payment_link_unavailable: "The payment link is temporarily unavailable. Please try again in a few minutes."
       requote_draft_order_failed: "This order's quote could not be updated because its existing payment link could not be cancelled. Nothing was changed. Please try again later. Reference: %{reference}."
       delete_refused:
@@ -465,12 +514,6 @@ en:
         invalid_status_row: "The status could not be changed because the change could not be recorded. Nothing was changed. The problem has been reported. Reference: %{reference}."
         order_missing: "The status could not be changed because this order no longer exists. Nothing was changed."
         busy: "The status could not be changed because the order is being changed by someone else. Nothing was changed. Please try again in a moment."
-      zero_order_not_marked_paid:
-        draft_not_voidable: "The order is Completed, but this $0 order could not be marked Paid because its payment link could not be cancelled. Please mark it Paid again later. Reference: %{reference}."
-        invalid_status_row: "The order is Completed, but this $0 order could not be marked Paid because the change could not be recorded. The problem has been reported. Reference: %{reference}."
-        order_missing: "The order is Completed, but this $0 order could not be marked Paid because it no longer exists."
-        busy: "The order is Completed, but this $0 order could not be marked Paid because it is being changed by someone else. Please mark it Paid again in a moment."
-        other: "The order is Completed, but this $0 order could not be marked Paid because its status changed in the meantime. Please check the order."
       quote_refused_paid: "This order has already been paid, so its quote can no longer be changed or declined."
       paid_order_cannot_change: "This order has already been paid, so it can no longer be changed here. Please contact makerspace@uottawa.ca to change it."
       order_sent_back_for_requote: "Your change has been saved. Because this order had already been quoted, it has been sent back to staff for a new quote. The previous quote and payment link no longer work."
@@ -481,7 +524,6 @@ en:
       pay_magic_link_expired: "The following Job Order Payment link is invalid or has expired. Please Sign In to look at the Job Order Page."
       no_permission: "You do not have permission to view this job order."
       cannot_edit: "You cannot edit this Job Order. Please contact makerspace@uottawa.ca for assistance."
-      cannot_access_area: "You cannot access this area."
       updated_successfully: "Updated successfully!"
       action_required_scroll_to_timeline: "Action Required: Please scroll down to the 'Timeline' section to provide your input. Your response is needed to proceed. Thank you!"
       missing_info: "Your job order is not submitted! The following tasks are missing required information:"

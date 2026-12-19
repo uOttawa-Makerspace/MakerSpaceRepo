@@ -1,9 +1,12 @@
+<%# Also rendered by send_booking_updated, with @status :updated for the "updated" wording. %>
+<% updated = @status == :updated %>
 <% content_for :preheader do %><%= message.subject %><% end %>
 <% content_for :team_name do %><%= t("layouts.mailer.makerrepo_team") %><% end %>
-<% content_for :why_received do %><%= t(".why_received") %><% end %>
+<% content_for :why_received do %><%= updated ? t(".updated_why_received") : t(".why_received") %><% end %>
 
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t(".hello", name: @booking.user.name) %></p>
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
-  <%= t(".body", room: @sub_space.name, description: @booking.description,
-        start: l(@booking.start_time.in_time_zone, format: :long), end: l(@booking.end_time.in_time_zone, format: :long)) %>
+  <% details = { room: @sub_space.name, description: @booking.description,
+                 start: l(@booking.start_time.in_time_zone, format: :long), end: l(@booking.end_time.in_time_zone, format: :long) } %>
+  <%= updated ? t(".updated_body", **details) : t(".body", **details) %>
 </p>

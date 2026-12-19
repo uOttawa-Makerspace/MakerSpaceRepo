@@ -57,7 +57,7 @@ RSpec.describe "Login and profile", type: :system do
     click_button "Update Email"
     expect_flash("A confirmation email has been sent to the new email")
 
-    mail = ActionMailer::Base.deliveries.find { |m| m.to == ["pat.new@example.com"] }
+    mail = mails_to("pat.new@example.com").first
     token = CGI.unescape(mail.body.to_s[/confirm_edited_email\?token=([^"'&\s<]+)/, 1])
     visit confirm_edited_email_users_path(token: token)
     expect(page).to have_text("Confirm your new email address")

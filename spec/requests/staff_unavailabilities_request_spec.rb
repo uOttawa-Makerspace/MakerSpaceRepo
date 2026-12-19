@@ -8,7 +8,7 @@ require "rails_helper"
 # offsets of the same instant. Recurrence rules are stored as an iCal block
 # ("DTSTART:...\nRRULE:...\nEXDATE:...") in UTC.
 
-RSpec.describe "Staff unavailabilities", type: :request do
+RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Staff::UnavailabilitiesController*" do
   include SpacesSpecHelpers
 
   RULE = "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO"
@@ -20,7 +20,16 @@ RSpec.describe "Staff unavailabilities", type: :request do
                               utc_start_time: "2027-03-01T15:00:00Z", utc_end_time: "2027-03-01T16:00:00Z" }.merge(overrides) }
   end
 
-  describe "auth" do
+  describe "auth",
+    mutant_expression: [
+      "Staff::UnavailabilitiesController#index",
+      "Staff::UnavailabilitiesController#json",
+      "Staff::UnavailabilitiesController#create",
+      "Staff::UnavailabilitiesController#update",
+      "Staff::UnavailabilitiesController#destroy",
+      "Staff::UnavailabilitiesController#delete_with_scope",
+      "Staff::UnavailabilitiesController#update_external_unavailabilities",
+    ] do
     let(:owner) { create(:user, :staff) }
     let!(:record) { create(:staff_unavailability, user: owner) }
     let(:calls) do
@@ -52,7 +61,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
     end
 
     it "sends a regular user to root with an alert on every action" do
-      expect_bounced(:regular, calls, state: state, to: root_path, flash_alert: "You cannot access this area.")
+      expect_bounced(:regular, calls, state: state, to: root_path)
     end
   end
 
@@ -67,7 +76,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       expect(response.body).to include("https://x.test/mine.ics")
     end
 
-    describe "create" do
+    describe "create", mutant_expression: "Staff::UnavailabilitiesController#create" do
       it "stores a UTC instant, a default title and stripped description" do
         post staff_unavailabilities_path, params: payload(title: "", description: "<b>bold</b> text")
         expect(response).to redirect_to(staff_unavailabilities_path)
@@ -129,7 +138,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "update" do
+    describe "update", mutant_expression: "Staff::UnavailabilitiesController#update" do
       let!(:record) { create(:staff_unavailability, user: staff, title: "Old", start_time: Time.utc(2027, 3, 1, 15), end_time: Time.utc(2027, 3, 1, 16)) }
 
       it "edits a non-recurring record as a whole when the scope 'this' is posted" do
@@ -225,6 +234,17 @@ RSpec.describe "Staff unavailabilities", type: :request do
           expect(once.start_time.utc.iso8601).to eq("2027-03-22T18:00:00Z")
         end
 
+        it "scope 'this' with times the replacement refuses leaves the series as it was and says why" do
+          expect do
+            patch staff_unavailability_path(series),
+                  params: payload(title: "Once", utc_start_time: "2027-03-22T19:00:00Z",
+                                  utc_end_time: "2027-03-22T18:00:00Z").merge(update_scope: "this")
+          end.not_to change(StaffUnavailability, :count)
+          expect(response).to redirect_to(staff_unavailabilities_path)
+          expect(flash[:alert]).to start_with("Failed to update unavailability:")
+          expect(series.reload.recurrence_rule).to eq(RULE)
+        end
+
         it "scope 'all' keeps the series date and moves the Toronto time of day" do
           # 18:30Z on 2027-03-22 is 14:30 daylight time; 14:30 on 2027-03-01 is 19:30Z
           patch staff_unavailability_path(series), params: payload(title: "Shifted", utc_start_time: "2027-03-22T18:30:00Z", utc_end_time: "2027-03-22T19:30:00Z", recurrence_rule: "DTSTART:20270322T183000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO").merge(update_scope: "all")
@@ -287,7 +307,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "destroy" do
+    describe "destroy", mutant_expression: "Staff::UnavailabilitiesController#destroy" do
       it "deletes own record" do
         mine = create(:staff_unavailability, user: staff)
         expect { delete staff_unavailability_path(mine) }.to change(StaffUnavailability, :count).by(-1)
@@ -302,7 +322,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "delete_with_scope" do
+    describe "delete_with_scope", mutant_expression: "Staff::UnavailabilitiesController#delete_with_scope" do
       let!(:series) { create(:staff_unavailability, user: staff, recurrence_rule: RULE, start_time: Time.utc(2027, 3, 1, 15), end_time: Time.utc(2027, 3, 1, 16)) }
 
       it "destroys a non-recurring record whatever the scope" do
@@ -368,7 +388,7 @@ RSpec.describe "Staff unavailabilities", type: :request do
       end
     end
 
-    describe "json feed" do
+    describe "json feed", mutant_expression: "Staff::UnavailabilitiesController#json" do
       # The feed sends the occurrences in the range the calendar asks for (?start&end).
       def get_feed(from: Time.current, to: from + 7.days)
         get json_staff_unavailabilities_path, params: { start: from.iso8601, end: to.iso8601 }
@@ -532,9 +552,77 @@ RSpec.describe "Staff unavailabilities", type: :request do
         get_feed
         expect(response.parsed_body).to eq([])
       end
+
+      # A linked calendar that cannot be read never fails the feed: the staff member's own unavailabilities and the
+      # calendars that did load are still sent, and the one that failed is named in the header. Each case is asked for
+      # once, except a redirect loop, which is followed until the redirect limit runs out.
+      fetches = Hash.new(1).merge("redirects forever" => IcsFetcher::MAX_REDIRECTS + 1)
+      {
+        "answers 404" => ->(url) { stub_ics(url, status: 404) },
+        "answers 500" => ->(url) { stub_ics(url, status: 500) },
+        "times out" => ->(url) { stub_request(:get, url).to_timeout },
+        "refuses the connection" => ->(url) { stub_request(:get, url).to_raise(Errno::ECONNREFUSED) },
+        "fails the TLS handshake" => ->(url) { stub_request(:get, url).to_raise(OpenSSL::SSL::SSLError) },
+        "answers 200 with a body that is not a calendar" => ->(url) { stub_ics(url, body: "Internal error") },
+        "redirects forever" => ->(url) { stub_request(:get, url).to_return(status: 302, headers: { Location: url }) },
+        "answers with a body over the size limit" => ->(url) { stub_ics(url, body: "x" * (IcsFetcher::MAX_BYTES + 1)) }
+      }.each do |failure, stub|
+        it "serves the rest of the feed with 200 when a linked calendar #{failure}" do
+          freeze_time do
+            own = create(:staff_unavailability, user: staff, title: "Mine",
+                                                start_time: 1.day.from_now, end_time: 1.day.from_now + 1.hour)
+            broken = "https://broken.example.org/private/secret-broken/basic.ics"
+            working = "https://working.example.org/basic.ics"
+            [broken, working].each { |url| StaffExternalUnavailability.create!(user: staff, ics_url: url) }
+            instance_exec(broken, &stub)
+            stub_ics(working, body: ics_document(uid: "w1", summary: "Class",
+                                                 start: 2.days.from_now, end: 2.days.from_now + 1.hour))
+            get_feed
+
+            expect(response).to have_http_status(:ok)
+            expect(response.parsed_body.map { |row| row["title"] }).to contain_exactly(own.title, "External - Class")
+            expect(JSON.parse(response.headers["X-Failed-Calendars"])).to eq(["broken.example.org"])
+            expect(response.body + response.headers.to_h.to_s).not_to include("secret-broken")
+            expect(WebMock).to have_requested(:get, broken).times(fetches[failure])
+          end
+        end
+      end
+
+      it "serves the feed with 200 and names the host when a linked calendar's host is not a public address" do
+        url = "https://intranet.example.org/a.ics"
+        StaffExternalUnavailability.create!(user: staff, ics_url: url)
+        allow(IcsFetcher).to receive(:resolve).with("intranet.example.org").and_return(["10.0.0.5"])
+        get_feed
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body).to eq([])
+        expect(JSON.parse(response.headers["X-Failed-Calendars"])).to eq(["intranet.example.org"])
+        expect(WebMock).not_to have_requested(:get, url)
+      end
+
+      # Specs may not reach the network: a link no spec stubbed raises WebMock's error, which is an Exception and not a
+      # StandardError, so it is not a failed calendar but a failed request (500). Only a spec, or a page crawl run under
+      # WebMock, can see this; in production the same link either loads or is named in the header (above).
+      it "fails the request for a linked calendar no spec stubbed, rather than reaching the network" do
+        StaffExternalUnavailability.create!(user: staff, ics_url: "https://unstubbed.example.org/a.ics")
+        env_config = Rails.application.env_config
+        previous = env_config.slice("action_dispatch.show_exceptions", "action_dispatch.show_detailed_exceptions")
+        begin
+          env_config["action_dispatch.show_exceptions"] = :all
+          env_config["action_dispatch.show_detailed_exceptions"] = true
+          get_feed
+        ensure
+          env_config.merge!(previous)
+        end
+
+        expect(WebMock::NetConnectNotAllowedError.ancestors).not_to include(StandardError)
+        expect(response).to have_http_status(:internal_server_error)
+        expect(response.body).to include("WebMock::NetConnectNotAllowedError")
+      end
     end
 
-    describe "update_external_unavailabilities" do
+    describe "update_external_unavailabilities",
+      mutant_expression: "Staff::UnavailabilitiesController#update_external_unavailabilities" do
       it "replaces the user's links and leaves other users' links alone" do
         StaffExternalUnavailability.create!(user: staff, ics_url: "https://old.test/a.ics")
         theirs = StaffExternalUnavailability.create!(user: other, ics_url: "https://other.test/a.ics")
@@ -565,7 +653,13 @@ RSpec.describe "Staff unavailabilities", type: :request do
     end
   end
 
-  context "as admin" do
+  context "as admin",
+    mutant_expression: [
+      "Staff::UnavailabilitiesController#create",
+      "Staff::UnavailabilitiesController#update",
+      "Staff::UnavailabilitiesController#destroy",
+      "Staff::UnavailabilitiesController#json",
+    ] do
     let!(:admin) { sign_in_as(:admin) }
     let(:staffer) { create(:user, :staff) }
 

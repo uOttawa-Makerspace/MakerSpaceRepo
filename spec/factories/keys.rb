@@ -1,5 +1,6 @@
 FactoryBot.define do
   factory :key do
+    association :space
     sequence(:number) { |n| n }
     custom_keycode { Faker::Alphanumeric.alphanumeric(number: 10) }
 
@@ -9,8 +10,10 @@ FactoryBot.define do
     trait :sub_master_key_type do
       key_type { :sub_master }
     end
+    # A keycard opens no space's lock, so it has no space unless a spec gives it one.
     trait :keycard_key_type do
       key_type { :keycard }
+      space { nil }
     end
 
     trait :unknown_status do

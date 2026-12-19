@@ -34,7 +34,8 @@ RSpec.describe KeyRequest, type: :model do
             :key_request,
             :status_in_progress,
             space_id: @space.id,
-            supervisor_id: @user.id
+            supervisor_id: @user.id,
+            user: nil
           )
         expect(kr.valid?).to be_falsey
       end
@@ -59,7 +60,8 @@ RSpec.describe KeyRequest, type: :model do
             :key_request,
             :status_in_progress,
             user_id: @user.id,
-            supervisor_id: @user.id
+            supervisor_id: @user.id,
+            space: nil
           )
         expect(kr.valid?).to be_falsey
       end

@@ -5,8 +5,7 @@ class CcMoneysController < SessionsController
 
   def index
     if signed_in?
-      # A page view only reads: the balance is the ledger sum (uncached), no lock and no cache
-      # write (the cached users.wallet is written only by spends and credits).
+      # A page view only reads: the balance is the ledger sum (uncached), no lock and no write.
       @user_wallet = CcMoney.uncached { current_user.get_total_cc }
       @cc_activities = current_user.cc_moneys.order(created_at: :desc).limit(10)
     end

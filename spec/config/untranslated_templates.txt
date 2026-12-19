@@ -22,7 +22,6 @@ app/views/announcements/edit.html.erb
 app/views/announcements/index.html.erb
 app/views/announcements/new.html.erb
 app/views/announcements/show.html.erb
-app/views/badges/_badge_icon.html.erb
 app/views/badges/_badge_list.html.erb
 app/views/badges/index.html.erb
 app/views/carts/_cart_row.html.erb
@@ -61,14 +60,10 @@ app/views/kiosk/show.html.erb
 app/views/layouts/_accessibility_widget.html.erb
 app/views/layouts/_admin_area_header.html.erb
 app/views/layouts/_development_program_header.html.erb
-app/views/layouts/_footer.html.erb
 app/views/layouts/_header.html.erb
 app/views/layouts/_photoswipe.html.erb
-app/views/layouts/_quick_access_link.html.erb
 app/views/layouts/_staff_area_header.html.erb
-app/views/layouts/_sub_space_header.html.erb
 app/views/layouts/admin_area.html.erb
-app/views/layouts/setting.html.erb
 app/views/layouts/staff_area.html.erb
 app/views/makes/new.html.erb
 app/views/msr_mailer/issue_email_to_team.html.erb
@@ -120,9 +115,7 @@ app/views/repositories/edit.html.erb
 app/views/repositories/new.html.erb
 app/views/repositories/password_entry.html.erb
 app/views/saml/_header.html.erb
-app/views/saml/staff_only.html.erb
 app/views/sessions/resend_email_confirmation.html.erb
-app/views/settings/admin.html.erb
 app/views/settings/profile.html.erb
 app/views/staff/my_calendar/index.html.erb
 app/views/staff/proficient_project_sessions/show.html.erb
@@ -142,11 +135,6 @@ app/views/static_pages/get_involved.html.erb
 app/views/static_pages/home.html.erb
 app/views/static_pages/labs.html.erb
 app/views/static_pages/resources.html.erb
-app/views/sub_space_booking/_admin.html.erb
-app/views/sub_space_booking/_approve_recurring_modal.html.erb
-app/views/sub_space_booking/_book_modal.html.erb
-app/views/sub_space_booking/edit.html.erb
-app/views/sub_space_booking/index.html.erb
 app/views/template/file.html.erb
 app/views/users/_flag.html.erb
 app/views/users/_membership_tag.html.erb
@@ -163,12 +151,10 @@ app/views/users/tabs/_keys.html.erb
 app/views/users/tabs/_membership.html.erb
 app/views/users/tabs/_programs.html.erb
 app/views/users/tabs/_quick_access.html.erb
-app/views/users/tabs/_rename.html.erb
 app/views/users/tabs/_roles.html.erb
 app/views/users/tabs/_safety_sheets.html.erb
 app/views/users/tabs/_skills.html.erb
 app/views/videos/index.html.erb
 app/views/videos/new.html.erb
-app/views/volunteers/transcript.html.erb
 app/views/walk_in_safety_sheets/index.html.erb
 app/views/walk_in_safety_sheets/show.html.erb

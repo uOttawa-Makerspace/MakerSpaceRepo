@@ -1,12 +1,12 @@
 class JobOrder < ApplicationRecord
+  include Ownable
   include PrefixedFileNames
+  include SniffedUploadValidation
   include ShopifyConcern
 
   belongs_to :user, optional: true
   belongs_to :job_type, optional: true
   belongs_to :job_service_group, optional: true
-  belongs_to :job_order_quote, dependent: :destroy, optional: true
-  has_many :job_order_options, dependent: :destroy
   # Oldest first, by id: THE order of a job order's statuses (see #latest_status; the history views read it too).
   has_many :job_order_statuses, -> { order(:id) }, dependent: :destroy, inverse_of: :job_order
   # The newest status row, for lists: preloaded for a whole page of orders in one query that reads only that row per
@@ -85,8 +85,7 @@ class JobOrder < ApplicationRecord
   # `error` is the exception behind a refusal made from one (reported and logged once, by JobOrder#refuse_from).
   class TransitionResult < Data.define(:reason, :error, :status, :value)
     # The reasons that have their own message when the order's work could not be committed
-    # (job_orders.alerts.status_change.<reason> and, for the $0 path, job_orders.alerts.zero_order_not_marked_paid.<reason>).
-    # Every other $0-path reason falls back to its "other".
+    # (job_orders.alerts.status_change.<reason>).
     REASONS_WITH_MESSAGE = %i[draft_not_voidable invalid_status_row order_missing busy].freeze
     # A status change also says when the order is not in a state that allows it, when the emailed link was
     # retired, when the request asked for nothing, and which service prices are missing. Any other reason falls
@@ -105,13 +104,6 @@ class JobOrder < ApplicationRecord
     # The values the refusal's message names (the tasks of :service_price_missing); none for any other reason.
     def message_args
       error.is_a?(ServicePriceMissing) ? { tasks: error.task_titles.to_sentence } : {}
-    end
-
-    # The $0 path in #processed: the order was already moved to Completed, so "nothing was changed" would be
-    # false. Its own messages say the order is Completed and why it could not be marked Paid.
-    def zero_order_message_key
-      message_key("job_orders.alerts.zero_order_not_marked_paid", reasons: REASONS_WITH_MESSAGE,
-                  fallback: "job_orders.alerts.zero_order_not_marked_paid.other")
     end
 
     # `scope` holds a message per reason in `reasons`; any other reason gets `fallback`.
@@ -172,6 +164,25 @@ class JobOrder < ApplicationRecord
     end
   end
 
+  # Being processed -> Completed, and, for an order whose total is $0, straight on to Paid, as
+  # one locked operation: both status rows (and the draft settlement of the payment step) are written in the one
+  # transaction, so a refusal at either step leaves the order in Being processed with nothing written. The same
+  # rules as #transition! apply (source state, priced services, the draft rule). The total is read under the lock.
+  # The result's value is :paid or :completed, the status the order ended in. Mail is the caller's, after the commit.
+  def complete!(by:)
+    locked_operation("complete!") do |latest|
+      refusal = transition_refusal(latest, JobStatus.being_processed, nil, nil)
+      next refusal if refusal
+
+      require_priced_services!(JobStatus.completed)
+      enter_status!(JobStatus.completed, from: latest, actor: by)
+      next TransitionResult.done(:completed) unless total_price.zero?
+
+      enter_status!(JobStatus.paid, from: JobStatus.completed, actor: by)
+      TransitionResult.done(:paid)
+    end
+  end
+
   # The statuses that put the quote in front of the customer (sent, reminded, approved) or lead to its payment
   # link (Completed): an order may only enter them with every service line priced.
   def self.priced_quote_status?(status)
@@ -193,9 +204,7 @@ class JobOrder < ApplicationRecord
 
   # Who may open the order and use its chat: its owner, staff and admins.
   def accessible_by?(user)
-    return false if user.nil?
-
-    user.admin? || user.staff? || user.id == user_id
+    owned_or_staffed_by?(user)
   end
 
   # Posts +text+ to the order's chat as +sender+ and, when it was saved, emails the other participants. Call it after
@@ -286,10 +295,11 @@ class JobOrder < ApplicationRecord
     tasks.select(&:missing_information?)
   end
 
-  # The tasks as the staff quote form lists them, with the job type, service and group, options and quote each card
-  # reads loaded together.
+  # The tasks as the staff quote form lists them, in creation order (as on the rest of the order page), with the job
+  # type, service and group, quote and options (in the order they were added) each card reads loaded together.
   def tasks_for_quote
-    job_tasks.includes(:job_type, :job_task_quote, { job_service: :job_service_group }, { job_task_options: :job_option }).to_a
+    job_tasks.reorder(:created_at, :id)
+             .includes(:job_type, :job_task_quote, { job_service: :job_service_group }, { job_task_options: :job_option }).to_a
   end
 
   # The price quoted for each task option, by [task id, job option id], in one query.
@@ -335,6 +345,7 @@ class JobOrder < ApplicationRecord
             }
 
   has_many_attached :staff_files
+  validates_sniffed_upload :user_files, :staff_files, max_size: DOCUMENT_MAX_SIZE
   validates :staff_files,
             file_content_type: {
               allow: %w[
@@ -359,11 +370,22 @@ class JobOrder < ApplicationRecord
             }
 
   # Prefixes the stored names of this order's files, and of its tasks' files, with the order id. Called by the
-  # actions that attach files, once the save has committed. The tasks, their options and all their files are read
-  # in a fixed number of queries, however many tasks the order has.
+  # actions that attach files, inside the transaction of the save, so a failed rename keeps nothing. The tasks, their
+  # options and all their files are read in a fixed number of queries, however many tasks the order has.
   def prefix_file_names
     prefix_blob_names(%i[user_files_attachments staff_files_attachments], "#{id}_")
     job_tasks.includes(*JobTask::FILE_ASSOCIATIONS).each(&:prefix_file_names)
+  end
+
+  # Saves a new order and prefixes the stored names of its files in one transaction: a failed rename leaves no
+  # order behind. Returns false, with the errors on the order, when the order itself is invalid.
+  def save_with_prefixed_file_names
+    transaction do
+      raise ActiveRecord::Rollback unless save
+
+      prefix_file_names
+      true
+    end || false
   end
 
   # Every stored file of this order: its own files, its tasks' client and staff files, and its task options' files.
@@ -384,13 +406,18 @@ class JobOrder < ApplicationRecord
 
   # Whether `user` is the order's owner and `status` is still one the owner may change (before it is quoted).
   def editable_by_owner?(user, status)
-    self.class.editable_status?(status) && user.id == user_id
+    self.class.editable_status?(status) && owned_by?(user)
   end
 
   # Who may delete this order in `status` (what the order page offers, enforced by #soft_delete!): an admin in any
   # status, the order's owner only while it is editable, nobody else.
   def deletable_by?(user, status)
     user.admin? || editable_by_owner?(user, status)
+  end
+
+  # Whether `user` may create, change and delete this order's tasks: the order's owner or an admin.
+  def tasks_managed_by?(user)
+    owned_or_administered_by?(user)
   end
 
   # DISPLAY ONLY: drives the order page's buttons from #latest_status (preloaded, possibly stale). It gates no write:
@@ -402,21 +429,6 @@ class JobOrder < ApplicationRecord
     return !self.class.money_taken_status?(status) if user.admin?
 
     editable_by_owner?(user, status)
-  end
-
-  def max_step
-    if job_type_id.present? && user_id.present?
-      if (
-           (job_service_group_id.present? && job_services.present?) ||
-             JobServiceGroup.where(job_type_id: job_type_id).count == 0
-         ) && user_files.attached?
-        5
-      else
-        2
-      end
-    else
-      1
-    end
   end
 
   # Invoice URL of the Shopify draft order, creating (or re-creating) the draft when needed. Returns nil when no
@@ -450,30 +462,39 @@ class JobOrder < ApplicationRecord
   end
 
   def serve_checkout_link(status)
-    # Lock-free fast path (the status is read fresh, #current_status: the cached #latest_status could serve an
-    # invoice for a status that changed on another connection): a COMPLETED order whose stored draft is current (read without a lock) is served by one
-    # fetch. A race with a change that voids the draft is safe: the void deletes it on Shopify, the fetch then finds
-    # nothing and falls through to the locked path. The narrow window is a staff transition still in flight: it
-    # has not yet deleted the draft, so this one fetch can still serve the link. Accepted (security review): that
-    # transaction deletes the draft fail closed, so the link is dead as soon as the transition commits and a
-    # refused transition leaves the order, and so the link, as it was.
-    if status == JobStatus.completed && draft_order_current?
-      state, url = shopify_fail_closed { probe_draft_order }
-      return TransitionResult.done(url) if state == :found
-      return TransitionResult.done(nil) if state == :error
-    end
+    current_draft_link(status) || locked_checkout_link
+  rescue StaleDraftOrderError => e # the fast path's fetch (the locked path maps its own)
+    refuse_from(e, :draft_not_voidable, "checkout_link")
+  end
 
-    # mismatch, legacy draft, or no (live) draft: re-decide everything under the row lock
+  # Lock-free fast path (the status is read fresh, #current_status: the cached #latest_status could serve an
+  # invoice for a status that changed on another connection): a COMPLETED order whose stored draft is current (read without a lock) is served by one
+  # fetch. A race with a change that voids the draft is safe: the void deletes it on Shopify, the fetch then finds
+  # nothing and falls through to the locked path. The narrow window is a staff transition still in flight: it
+  # has not yet deleted the draft, so this one fetch can still serve the link. Accepted (security review): that
+  # transaction deletes the draft fail closed, so the link is dead as soon as the transition commits and a
+  # refused transition leaves the order, and so the link, as it was.
+  # nil when the locked path has to decide.
+  def current_draft_link(status)
+    return unless status == JobStatus.completed && draft_order_current?
+
+    state, url = shopify_fail_closed { probe_draft_order }
+    case state
+    when :found then TransitionResult.done(url)
+    when :error then TransitionResult.done(nil)
+    end # no draft found: nil, so the locked path decides
+  end
+
+  # mismatch, legacy draft, or no (live) draft: re-decide everything under the row lock
+  def locked_checkout_link
     result = locked_operation("checkout_link") { |status| checkout_link_under_lock(status) }
     return result unless result.ok?
 
     url, sent_back = result.value
     JobOrderMailer.send_job_requote_needed(id, "invoice_mismatch").deliver_later if sent_back
     result.with(value: url)
-  rescue StaleDraftOrderError => e # the fast path's fetch (the locked path maps its own)
-    refuse_from(e, :draft_not_voidable, "checkout_link")
   end
-  private :service_price_refusal, :serve_checkout_link
+  private :service_price_refusal, :serve_checkout_link, :current_draft_link, :locked_checkout_link
 
   # The one staleness rule: the stored draft is current only when its fingerprint equals the fingerprint
   # of the order's quote now. A draft without a fingerprint (legacy) is never current.
@@ -527,8 +548,8 @@ class JobOrder < ApplicationRecord
 
   # The one place a Shopify draft that could not be settled is raised (fail closed).
   def self.stale_draft!(message, user_errors = [])
-    detail = user_errors.map { |e| e['message'] }.join(', ')
-    raise StaleDraftOrderError, "#{message}#{": #{detail}" if detail.present?}"
+    detail = Payments::ShopifyAdapter::DraftOrders.describe_user_errors(user_errors) if user_errors.any?
+    raise StaleDraftOrderError, [message, detail].compact.join(": ")
   end
 
   def self.not_deleted_by_shopify!(user_errors)
@@ -578,6 +599,12 @@ class JobOrder < ApplicationRecord
 
     unsaved, saved = job_order_statuses.to_a.partition { |s| s.id.nil? }
     unsaved.last || saved.max_by(&:id)
+  end
+
+  # Loads the whole status history with each row's status, once, so the timeline and every #latest_status read on
+  # the order page come from it.
+  def load_status_history
+    ActiveRecord::Associations::Preloader.new(records: [self], associations: { job_order_statuses: :job_status }).call
   end
 
   # The same rule on plain values (the sweep decides it for many orders from one query): `deleted` the is_deleted
@@ -702,7 +729,7 @@ class JobOrder < ApplicationRecord
       next TransitionResult.refused(:not_deletable) unless deletable_by?(actor, status)
 
       settle_draft_order!(status, DELETED)
-      update_columns(is_deleted: true, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      update_columns(is_deleted: true, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations -- soft delete skips validations and callbacks on purpose, only the flag and timestamp change
       TransitionResult.done
     end
   end
@@ -714,8 +741,7 @@ class JobOrder < ApplicationRecord
       quote = task.job_task_quote
       next 0 if quote.nil?
 
-      quote.price + ((quote.service_price || 0) * (quote.service_quantity || 0)) +
-        quote.job_task_quote_options.sum { |opt| opt.price || 0 }
+      quote.total + quote.job_task_quote_options.sum { |opt| opt.price || 0 }
     end
     tasks_total + snapshot.line_items.sum { |li| li.price || 0 }
   end
@@ -852,7 +878,7 @@ class JobOrder < ApplicationRecord
   # An unpaid destination: delete the draft (one Shopify call; a paid one refuses the destination, see
   # DraftDeletion.delete) and drop the id, which the caller's transaction rolls back on refusal.
   def delete_draft_unless_paid
-    outcome = DraftDeletion.delete(shopify_draft_order_id, paid: :refuse)
+    outcome = DraftDeletion.delete(shopify_draft_order_id, paid: :refuse, record: "JobOrder #{id}")
     update_column(:shopify_draft_order_id, nil)
     outcome
   end

@@ -16,61 +16,45 @@ class Admin::ReportGeneratorController < AdminAreaController
     render plain: error.message, status: :bad_request
   end
 
-  def index
-    @report_types = [
-      ['Certifications', :certifications],
-      ['New Projects', :new_projects],
-      ['New Users', :new_users],
-      ['Trainings', :trainings],
-      ['Training Attendees', :training_attendees],
-      ['Visitors', :visitors],
-      ['Visits by Hour', :visits_by_hour],
-      ['Kit purchased', :kit_purchased],
-      ['Popular Hours', :popular_hours],
-      ['Frequent Visitors', :frequent_visitors]
-    ]
+  # The on-screen reports, as [label, type] in the order the page lists them.
+  REPORT_TYPES = [
+    ['Certifications', :certifications],
+    ['New Projects', :new_projects],
+    ['New Users', :new_users],
+    ['Trainings', :trainings],
+    ['Training Attendees', :training_attendees],
+    ['Visitors', :visitors],
+    ['Visits by Hour', :visits_by_hour],
+    ['Kit purchased', :kit_purchased],
+    ['Popular Hours', :popular_hours],
+    ['Frequent Visitors', :frequent_visitors]
+  ].freeze
+  # The report type parameters, in the same order.
+  REPORT_PARAMETERS = REPORT_TYPES.map { |_label, type| type.to_s }.freeze
+  # The report types that have a spreadsheet, and the ReportGenerator method
+  # that builds each.
+  SPREADSHEETS = {
+    'visitors' => :generate_visitors_report,
+    'trainings' => :generate_trainings_report,
+    'certifications' => :generate_certifications_report,
+    'new_users' => :generate_new_users_report,
+    'training_attendees' => :generate_training_attendees_report,
+    'new_projects' => :generate_new_projects_report,
+    'visits_by_hour' => :generate_peak_hours_report,
+    'kit_purchased' => :generate_kit_purchased_report
+  }.freeze
 
-    @report_parameter = %w[
-      certifications
-      new_projects
-      new_users
-      trainings
-      training_attendees
-      visitors
-      visits_by_hour
-      kit_purchased
-      popular_hours
-      frequent_visitors
-    ]
+  def index
+    @report_types = REPORT_TYPES
+    @report_parameter = REPORT_PARAMETERS
 
     return unless params[:report_type].present?
     set_date_specified
 
-    case params[:report_type]
-    when 'visitors'
-      visitors
-    when 'trainings'
-      trainings
-    when 'certifications'
-      certifications
-    when 'new_users'
-      new_users
-    when 'training_attendees'
-      training_attendees
-    when 'new_projects'
-      new_projects
-    when 'visits_by_hour'
-      visits_by_hour
-    when 'kit_purchased'
-      kit_purchased
-    when 'popular_hours'
-      popular_hours
-    when 'frequent_visitors'
-      frequent_visitors
-    else
-      render plain: 'Unknown report type', status: :bad_request
-      nil
-    end
+    report = @report_parameter.find { |type| type == params[:report_type] }
+    return render(plain: 'Unknown report type', status: :bad_request) unless report
+
+    send(report)
   end
 
   # generate report as an html graph
@@ -79,18 +63,7 @@ class Admin::ReportGeneratorController < AdminAreaController
     period = chosen_period
     type = params[:type]
 
-    unless %w[
-             visitors
-             trainings
-             certifications
-             new_users
-             training_attendees
-             new_projects
-             visits_by_hour
-             kit_purchased
-             popular_hours
-             frequent_visitors
-           ].include?(type)
+    unless REPORT_PARAMETERS.include?(type)
       render plain: 'Unknown report type', status: :bad_request
       return
     end
@@ -114,43 +87,16 @@ class Admin::ReportGeneratorController < AdminAreaController
     start_date, end_date = spreadsheet_window
     type = params[:type]
 
-    case type
-    when 'visitors'
-      spreadsheet =
-        ReportGenerator.generate_visitors_report(start_date, end_date)
-    when 'trainings'
-      spreadsheet =
-        ReportGenerator.generate_trainings_report(start_date, end_date)
-    when 'certifications'
-      spreadsheet =
-        ReportGenerator.generate_certifications_report(start_date, end_date)
-    when 'new_users'
-      spreadsheet =
-        ReportGenerator.generate_new_users_report(start_date, end_date)
-    when 'training_attendees'
-      spreadsheet =
-        ReportGenerator.generate_training_attendees_report(start_date, end_date)
-    when 'new_projects'
-      spreadsheet =
-        ReportGenerator.generate_new_projects_report(start_date, end_date)
-    when 'visits_by_hour'
-      spreadsheet =
-        ReportGenerator.generate_peak_hours_report(start_date, end_date)
-    when 'kit_purchased'
-      spreadsheet =
-        ReportGenerator.generate_kit_purchased_report(start_date, end_date)
-    else
-      render plain: 'Unknown report type', status: :bad_request
-      return
-    end
+    builder = SPREADSHEETS[type]
+    return render(plain: 'Unknown report type', status: :bad_request) unless builder
+
+    spreadsheet = ReportGenerator.public_send(builder, start_date, end_date)
 
     start_date_str = start_date.strftime('%Y-%m-%d')
     end_date_str = end_date.strftime('%Y-%m-%d')
 
-    send_data spreadsheet.to_stream.read,
-              type: 'application/xlsx',
-              filename:
-                type + '_' + start_date_str + '_' + end_date_str + '.xlsx'
+    file = SpreadsheetFile.new(spreadsheet, "#{type}_#{start_date_str}_#{end_date_str}.xlsx")
+    send_data file.bytes, **file.download_options
   end
 
   private
@@ -160,7 +106,7 @@ class Admin::ReportGeneratorController < AdminAreaController
   def spreadsheet_window
     period =
       ReportPeriod.parse(
-        params[:start_date] || '2015-06-01',
+        params[:start_date] || ReportPeriod::RECORDS_START.to_s,
         params[:end_date] || Date.current.to_s
       )
     window = period.window
@@ -205,256 +151,72 @@ class Admin::ReportGeneratorController < AdminAreaController
 
   def certifications
     @certs =
-      (
-        if @date_specified
-          Certification.where(
-            created_at: @report_window
-          )
-        else
-          Certification.all
-        end
-      )
+      in_report_window(Certification.all)
         .includes(:space)
         .includes(training_session: [:course_name, { training: :skill }])
-    @space_count = {}
-    @space_count['unknown'] = 0
-
-    @course_count = {}
-    @course_count['unknown'] = 0
-
-    @skill_count = {}
-
-    @training_count = {}
-
     preload_project_trainings(@certs)
 
-    # For each certification in our database
-    @certs.each do |cert|
-      if cert.space.present?
-        # Go through each cert, count number of distinct certifying spaces
-        # Because CEED has a bunch of spaces that aren't what we want
-        if !@space_count.has_key?(cert.space.name)
-          @space_count[cert.space.name] = 1
-        else
-          @space_count[cert.space.name] += 1
-        end
-      else
-        @space_count['unknown'] += 1
-      end
-
-      # get said cert's training session
-      if cert.training_session.present? &&
-           cert.training_session.course_name.present?
-        course_name = cert.training_session.course_name.name
-        # count certifying courses too
-        if !@course_count.has_key?(course_name)
-          @course_count[course_name] = 1
-        else
-          @course_count[course_name] += 1
-        end
-      else
-        # some don't have courses (open to public)
-        @course_count['unknown'] += 1
-      end
-
-      # Count by skill and name
-      skill_name, training_name = training_labels(cert)
-      if !@skill_count.has_key?(skill_name)
-        @skill_count[skill_name] = 1
-      else
-        @skill_count[skill_name] += 1
-      end
-
-      # get cert training topic (?)
-      if !@training_count.has_key?(training_name)
-        @training_count[training_name] = 1
-      else
-        @training_count[training_name] += 1
-      end
-    end
+    # Count by space, course, skill and training; a certificate without a
+    # space, or without a session course (open to the public), is unknown.
+    @space_count = with_unknown_first(@certs.map { |cert| certificate_space_name(cert) })
+    @course_count = with_unknown_first(@certs.map { |cert| certificate_course_name(cert) })
+    labels = @certs.map { |cert| training_labels(cert) }
+    @skill_count = labels.map(&:first).tally
+    @training_count = labels.map(&:last).tally
   end
 
   def trainings
-    @training_sessions =
-      (
-        if @date_specified
-          TrainingSession.where(
-            created_at: @report_window
-          )
-        else
-          TrainingSession.all
-        end
-      ).includes(:training, :space)
+    @training_sessions = in_report_window(TrainingSession.all).includes(:training, :space).unscope(:order)
 
-    @training_sessions = @training_sessions.unscope(:order)
-
-    @space_count = {}
-    @space_count['unknown'] = 0
-
-    @trainings_count = {}
-
-    @attendance_count = {}
-
-    @training_sessions.each do |training_session|
-      if training_session.space.present?
-        space_name = training_session.space.name
-        if !@space_count.has_key?(space_name)
-          @space_count[space_name] = 1
-        else
-          @space_count[space_name] += 1
-        end
-      else
-        @space_count['unknown'] += 1
-      end
-
-      training_name = training_session.training.name_en
-      if !@trainings_count.has_key?(training_name)
-        @trainings_count[training_name] = 1
-        @attendance_count[training_name] = training_session.users.count
-      else
-        @trainings_count[training_name] += 1
-        @attendance_count[training_name] += training_session.users.count
-      end
-    end
+    # A session without a space is unknown; attendance adds up each session's
+    # attendees under its training.
+    @space_count = with_unknown_first(@training_sessions.map { |session| session_space_name(session) })
+    by_training = @training_sessions.group_by { |session| session.training.name_en }
+    @trainings_count = by_training.transform_values(&:count)
+    @attendance_count = by_training.transform_values { |sessions| sessions.sum { |session| session.users.count } }
   end
 
   def new_projects
-    @repos =
-      (
-        if @date_specified
-          Repository.where(created_at: @report_window)
-        else
-          Repository.all
-        end
-      )
-    @category_count = {}
-    @equipment_count = {}
-
-    @repos.each do |repo|
-      repo.categories.each do |category|
-        if !@category_count.has_key?(category.name)
-          @category_count[category.name] = 1
-        else
-          @category_count[category.name] += 1
-        end
-      end
-
-      repo.equipments.each do |equipment|
-        if !@equipment_count.has_key?(equipment.name)
-          @equipment_count[equipment.name] = 1
-        else
-          @equipment_count[equipment.name] += 1
-        end
-      end
-    end
+    @repos = in_report_window(Repository.all)
+    @category_count = @repos.flat_map { |repo| repo.categories.map(&:name) }.tally
+    @equipment_count = @repos.flat_map { |repo| repo.equipments.map(&:name) }.tally
   end
 
   def visitors
-    visits =
-      if @date_specified
-        LabSession.where(created_at: @report_window)
-      else
-        LabSession.all
-      end
+    visits = in_report_window(LabSession.all)
     @lab_sessions = visits.includes(:user)
 
     @space_total_count = {}
     @space_unique_count = {}
-
-    Space.all.each do |space|
-      lab_session_count = space.lab_sessions
-      if @date_specified
-        lab_session_count =
-          lab_session_count.where(
-            created_at: @report_window
-          )
-      end
-
-      @space_total_count[space.name] = lab_session_count.count
-      @space_unique_count[space.name] = lab_session_count.distinct.count(
-        :user_id
-      )
+    Space.order(:name).each do |space|
+      space_visits = in_report_window(space.lab_sessions)
+      @space_total_count[space.name] = space_visits.count
+      @space_unique_count[space.name] = space_visits.distinct.count(:user_id)
     end
 
-    @identity_total_count = {}
-    @identity_unique_count = {}
-
-    @lab_sessions.each do |lab_session|
-      identity = lab_session.user.present? ? lab_session.user.identity : 'unknown'
-
-      if !@identity_total_count.has_key?(identity)
-        @identity_total_count[identity] = 1
-      else
-        @identity_total_count[identity] += 1
-      end
-    end
-
+    # A visit with no user, or a visitor with no identity, counts as Unknown.
+    @identity_total_count = @lab_sessions.map { |visit| User.identity_chart_label(visit.user&.identity) }.tally
     visitor_users = User.including_deleted.where(id: @lab_sessions.pluck(:user_id).uniq)
-    visitor_users.each do |user|
-      identity = user.identity
-
-      if !@identity_unique_count.has_key?(identity)
-        @identity_unique_count[identity] = 1
-      else
-        @identity_unique_count[identity] += 1
-      end
-    end
-
+    @identity_unique_count = visitor_users.map { |user| User.identity_chart_label(user.identity) }.tally
     @faculty_total_count = visits.count_by_shown_faculty
     @faculty_unique_count = visitor_users.count_by_shown_faculty
-    @identity_total_count = @identity_total_count.transform_keys(&:humanize)
-    @identity_unique_count = @identity_unique_count.transform_keys(&:humanize)
   end
 
   def visits_by_hour
     @lab_hash = {}
 
-    lab_sessions =
-      (
-        if @date_specified
-          LabSession.where(created_at: @report_window)
-        else
-          LabSession.all
-        end
-      )
-    @spaces = Space.all.order(name: :asc)
+    @spaces = Space.order(:name)
 
-    @lab_hash['all'] = lab_sessions
+    @lab_hash['all'] = in_report_window(LabSession.all)
 
-    Space.all.each do |space|
-      sessions =
-        if @date_specified
-          space.lab_sessions.where(
-            created_at: @report_window
-          )
-        else
-          space.lab_sessions
-        end
-
-      @lab_hash[space.name.gsub(' ', '-')] = sessions
+    @spaces.each do |space|
+      @lab_hash[space.name.gsub(' ', '-')] = in_report_window(space.lab_sessions)
     end
   end
 
   def kit_purchased
-    @project_kits =
-      (
-        if @date_specified
-          ProjectKit.where(created_at: @report_window)
-        else
-          ProjectKit.all
-        end
-      ).includes(:proficient_project, :user)
-
-    @pp_hash = {}
-
-    @project_kits.each do |pk|
-      pp_name = pk.proficient_project.title
-      if !@pp_hash.has_key?(pp_name)
-        @pp_hash[pp_name] = 1
-      else
-        @pp_hash[pp_name] += 1
-      end
-    end
+    @project_kits = in_report_window(ProjectKit.all).includes(:proficient_project, :user)
+    @pp_hash = @project_kits.map { |kit| kit.proficient_project.title }.tally
   end
 
   def training_attendees
@@ -491,7 +253,7 @@ class Admin::ReportGeneratorController < AdminAreaController
       return @report_window.begin.to_date..@report_window.end.to_date
     end
 
-    Date.new(2015, 6, 1)..Date.current
+    ReportPeriod::RECORDS_START..Date.current
   end
 
   # Certificates per training session for each month the days overlap that
@@ -534,13 +296,37 @@ class Admin::ReportGeneratorController < AdminAreaController
     [training&.skill&.name || "unknown", training&.name_en || "unknown"]
   end
 
+  # The records of the scope inside the picked days, or all of them.
+  def in_report_window(scope)
+    @date_specified ? scope.where(created_at: @report_window) : scope.all
+  end
+
+  # The counts of each label, in the order the labels first appear, after
+  # an "unknown" count that is always first and may be zero.
+  def with_unknown_first(labels)
+    { 'unknown' => 0 }.merge(labels.tally) { |_label, zero, count| zero + count }
+  end
+
+  def session_space_name(session)
+    session.space.present? ? session.space.name : 'unknown'
+  end
+
+  def certificate_space_name(cert)
+    cert.space.present? ? cert.space.name : 'unknown'
+  end
+
+  def certificate_course_name(cert)
+    session = cert.training_session
+    session.present? && session.course_name.present? ? session.course_name.name : 'unknown'
+  end
+
   def certifications_in_month(month)
     certs = Certification.where(created_at: month.in_time_zone.all_month)
     @date_specified ? certs.where(created_at: @report_window) : certs
   end
 
   def popular_hours
-    @space = @user.lab_sessions&.last&.space || Space.first
+    @space = @user.latest_lab_session&.space || Space.first
     @spaces = Space.all.order(name: :asc)
     @weekdays = Date::DAYNAMES
 
@@ -560,7 +346,7 @@ class Admin::ReportGeneratorController < AdminAreaController
   def frequent_visitors
     @weekends = weekend_days
     @lab_sessions =
-      Space.all.map do |space|
+      Space.order(:name).map do |space|
         [
           space.name,
           # Full weeks
