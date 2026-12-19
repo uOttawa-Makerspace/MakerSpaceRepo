@@ -106,6 +106,47 @@ RSpec.describe "Admin training area",
         expect(response.body).to include("Existing EN")
       end
 
+      describe "space check boxes" do
+        let!(:zulu) { create(:space, name: "Zulu Space") }
+        let!(:alpha) { create(:space, name: "Alpha Space") }
+
+        def space_boxes
+          Nokogiri::HTML(response.body).css("input[type=checkbox][name='training[space_ids][]']").map do |box|
+            label = box.document.at_css("label[for='#{box['id']}']")
+            [label.text, box["value"].to_i, box["checked"].present?]
+          end
+        end
+
+        def expected_boxes(checked_ids = [])
+          Space.order(:name).pluck(:name, :id).map { |name, id| [name, id, checked_ids.include?(id)] }
+        end
+
+        it "lists every space by name, none ticked, on the new form" do
+          get new_admin_training_path
+          expect(space_boxes).to eq(expected_boxes)
+          expect(space_boxes.map(&:first)).to eq(space_boxes.map(&:first).sort)
+        end
+
+        it "ticks the spaces of the training on the edit form" do
+          training.spaces << zulu
+          get edit_admin_training_path(training)
+          expect(space_boxes).to eq(expected_boxes([zulu.id]))
+        end
+
+        it "keeps the full list with the submitted spaces ticked when a failed create re-renders the form" do
+          post admin_trainings_path, params: training_params(name_en: "", space_ids: ["", alpha.id.to_s])
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(space_boxes).to eq(expected_boxes([alpha.id]))
+        end
+
+        it "keeps the full list with the submitted spaces ticked when a failed update re-renders the form" do
+          training.spaces << zulu
+          patch admin_training_path(training), params: training_params(name_fr: "", space_ids: ["", alpha.id.to_s])
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(space_boxes).to eq(expected_boxes([alpha.id]))
+        end
+      end
+
       it "answers 404 when editing an unknown training" do
         get edit_admin_training_path(0)
         expect(response).to have_http_status(:not_found)

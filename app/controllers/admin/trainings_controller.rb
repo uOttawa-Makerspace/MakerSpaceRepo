@@ -2,7 +2,7 @@ class Admin::TrainingsController < AdminAreaController
   SKILL_LIST_KEYS = %i[list_of_skills_en list_of_skills_fr].freeze
 
   layout "admin_area"
-  before_action :set_spaces, only: %i[new edit update create]
+  before_action :set_space_options, only: %i[new edit update create]
   before_action :set_skills, only: %i[new edit update create]
   before_action :require_training_params, only: %i[create update]
 
@@ -98,8 +98,8 @@ class Admin::TrainingsController < AdminAreaController
     @skills_fr = Training.split_skills(@training.list_of_skills_fr)
   end
 
-  def set_spaces
-    @spaces ||= Space.order(:name)
+  def set_space_options
+    @space_options = Space.options
   end
 
   def set_skills
