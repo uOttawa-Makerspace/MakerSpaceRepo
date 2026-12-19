@@ -35,7 +35,7 @@ RSpec.describe Admin::TrainingsController, type: :controller do
       it "should return a 200" do
         get :new
         expect(response).to have_http_status(:success)
-        expect(@controller.instance_variable_get(:@spaces).count).to eq(
+        expect(@controller.instance_variable_get(:@space_options).count).to eq(
           Space.count
         )
       end
@@ -47,7 +47,7 @@ RSpec.describe Admin::TrainingsController, type: :controller do
       it "should return 200 response" do
         get :edit, params: { id: @training.id }
         expect(response).to have_http_status(:success)
-        expect(@controller.instance_variable_get(:@spaces).count).to eq(
+        expect(@controller.instance_variable_get(:@space_options).count).to eq(
           Space.count
         )
       end
