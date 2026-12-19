@@ -21,20 +21,7 @@ RSpec.describe "lockers:untagged_drafts", mutant_expression: "LockerRental::Unta
   def node(id, tags: [tag], status: "OPEN", created: 3.days.ago) = { "id" => id, "status" => status, "tags" => tags, "createdAt" => created.iso8601 }
 
   def run_task(*args)
-    out = StringIO.new
-    err = StringIO.new
-    original = [$stdout, $stderr]
-    $stdout = out
-    $stderr = err
-    status = nil
-    begin
-      task.invoke(*args)
-    rescue SystemExit => e
-      status = e.status
-    ensure
-      $stdout, $stderr = original
-    end
-    [out.string, err.string, status]
+    run_rake_task(task, *args)
   end
 
   let!(:rental) { create(:locker_rental, :await_payment).tap { |r| r.update_column(:shopify_draft_order_id, stored) } }

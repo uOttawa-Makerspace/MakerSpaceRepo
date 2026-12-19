@@ -43,16 +43,6 @@ RSpec.describe "Homepage feed fetches", type: :request,
 
   def store_links = Nokogiri::HTML(response.body).css("#storeCarousel a.card").map { |a| a["href"] }
 
-  # The request with application errors raised to the example (Rails 8.1 otherwise renders them as a 500 page).
-  def get_raising_app_errors(path)
-    env_config = Rails.application.env_config
-    previous = env_config["action_dispatch.show_exceptions"]
-    env_config["action_dispatch.show_exceptions"] = :none
-    get(path)
-  ensure
-    env_config["action_dispatch.show_exceptions"] = previous
-  end
-
   def capture_reports
     reports = []
     allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] }
