@@ -3474,10 +3474,10 @@ tree-kill@~1.2.2:
   resolved "https://registry.yarnpkg.com/tree-kill/-/tree-kill-1.2.2.tgz#4ca09a9092c88b73a7cdc5e8a01b507b0790a0cc"
   integrity sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==
 
-trix@^2.1.19:
-  version "2.1.19"
-  resolved "https://registry.yarnpkg.com/trix/-/trix-2.1.19.tgz#1eb5dfd44a41e6179df5b0c17fdea13d10ae805d"
-  integrity sha512-E7RA3EOeUiUwNJlrF5onIOkqCA06xUU6GmHOVxXyMnGMValrDK3Ce7uaMVgiVUOvVt4mzUERAHAzD10mxoLpOg==
+trix@^2.1.21:
+  version "2.1.21"
+  resolved "https://registry.yarnpkg.com/trix/-/trix-2.1.21.tgz#d74db336700d9d4d03ebf01f882f1ce8503b0952"
+  integrity sha512-o6HlcQh1xZJ/LRg5+afPvNbIleWhLA50XB+VpnD9IaBLHLABeA4880IUezxe4YZF47Vw52eWDS/fLP0MAMZ1ZA==
   dependencies:
     dompurify "^3.2.5"
 
