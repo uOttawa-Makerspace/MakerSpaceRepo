@@ -17,18 +17,6 @@ RSpec.describe "Job order pay link fingerprint", type: :request, mutant_expressi
     ActionMailer::Base.deliveries.clear
   end
 
-  # The request with application errors raised to the example (Rails 8.1 otherwise renders them as a 500 debug page).
-  def get_raising_app_errors(*args, **kwargs)
-    env_config = Rails.application.env_config
-    previous = env_config["action_dispatch.show_exceptions"]
-    begin
-      env_config["action_dispatch.show_exceptions"] = :none
-      get(*args, **kwargs)
-    ensure
-      env_config["action_dispatch.show_exceptions"] = previous
-    end
-  end
-
   def status_names(order)
     order.reload.job_order_statuses.order(:id).map { |s| s.job_status.name }
   end
