@@ -25,6 +25,13 @@ class RetryingSeleniumDriver < Capybara::Selenium::Driver
   def invalid_element_errors
     super + [Selenium::WebDriver::Error::UnknownError]
   end
+
+  # Every browser this driver starts records presses and clicks for the
+  # failure report (spec/support/click_trace.rb).
+  def browser
+    starting = @browser.nil?
+    super.tap { |started| ClickTrace.install(started) if starting }
+  end
 end
 
 # One chromedriver log per parallel worker, so a chromedriver that vanishes
