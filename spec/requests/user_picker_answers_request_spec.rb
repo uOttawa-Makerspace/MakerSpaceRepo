@@ -104,7 +104,8 @@ RSpec.describe "User picker answers", type: :request,
             expect(rows.size).to eq(10)
             expected = ids.each_with_index.sort_by { |id, n| [n < 6 ? "Order B" : "Order A", id] }.first(10)
             # Staff match on username too, so the order is by name for everyone who may ask.
-            usernames = rows.map { |row| row["username"] || User.find(row["id"]).username }
+            stored = User.where(id: rows.pluck("id")).pluck(:id, :username).to_h
+            usernames = rows.map { |row| row["username"] || stored.fetch(row["id"]) }
             expect(usernames).to eq(expected.map { |_, n| "ordertest#{n}" })
           end
 
