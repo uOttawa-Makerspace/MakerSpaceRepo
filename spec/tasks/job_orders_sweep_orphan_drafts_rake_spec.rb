@@ -17,20 +17,7 @@ RSpec.describe "job_orders:sweep_orphan_drafts", type: :model do
   end
 
   def run_task
-    out = StringIO.new
-    err = StringIO.new
-    original = [$stdout, $stderr]
-    $stdout = out
-    $stderr = err
-    status = nil
-    begin
-      task.invoke
-    rescue SystemExit => e
-      status = e.status
-    end
-    [out.string, err.string, status]
-  ensure
-    $stdout, $stderr = original
+    run_rake_task(task)
   end
 
   it "prints the counts and exits 0 when everything is resolved" do
