@@ -9,7 +9,8 @@ require "rails_helper"
 module PillWeightScan
   NAV_LINK = /(?<![\w-])nav-link(?![\w-])/
   WEIGHT = /(?<![\w-])fw-[a-z]/
-  ERB_UNITS = /<[a-zA-Z](?:<%.*?%>|[^<>])*>|<%.*?%>/m
+  # Possessive (`*+`): a start tag that never closes fails once, with no retry of how its ERB tags could be split.
+  ERB_UNITS = /<[a-zA-Z](?:<%.*?%>|[^<>])*+>|<%.*?%>/m
   RENDERED = %r{render[\s(]+(?:partial:\s*)?["']([\w/]+)["']}
   ROOT = Rails.root
 
