@@ -6,7 +6,7 @@
       <div class="form-group col-lg-6 mx-auto">
         <% @options.each do |o| %>
           <% is_job_wide = o.is_job_wide %>
-          <% other_task_id = @other_task_by_option[o.id] if is_job_wide %>
+          <% other_task_id = is_job_wide ? @other_task_by_option[o.id] : nil %>
           <% option_used_in_other_task = other_task_id.present? %>
           
           <div class="my-3 card p-2">
