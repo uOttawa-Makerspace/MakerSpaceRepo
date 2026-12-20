@@ -106,6 +106,69 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       get your_memberships_memberships_path
       expect(controller.instance_variable_get(:@is_user_cutoff)).to be(false)
     end
+
+    context "with a membership queued behind the current one" do
+      let(:day_tier) do
+        create(:membership_tier, title_en: "1 Day Membership", title_fr: "Adhésion 1 jour", duration: 1)
+      end
+
+      around { |example| travel_to(Time.zone.local(2026, 12, 19, 12)) { example.run } }
+
+      before do
+        # A faculty-style grant ends at 23:59:59 on the term's last day; the pass bought during it starts then.
+        term_end = Time.zone.local(2026, 12, 31, 23, 59, 59)
+        create(:membership, user: user, membership_tier: tier, start_date: 1.month.ago, end_date: term_end)
+        create(:membership, user: user, membership_tier: day_tier, start_date: term_end,
+                            end_date: day_tier.end_from(term_end))
+        shop_log_in!(user)
+      end
+
+      it "says when the queued membership starts and lists it as upcoming, not active" do
+        get your_memberships_memberships_path
+        page = Nokogiri::HTML(response.body)
+        current = page.css(".alert-success p").map { |p| p.text.squish }
+        expect(current).to contain_exactly(
+          "Type: 1 Semester Expires: December 31, 2026 23:59",
+          "Type: 1 Day Starts: December 31, 2026 23:59 Expires: January 01, 2027 23:59"
+        )
+        badges = page.css("table tbody tr").to_h do |row|
+          [row.css("td").first.text.strip, row.css(".badge").text.strip]
+        end
+        expect(badges).to eq("1 Semester" => "Active", "1 Day" => "Upcoming")
+      end
+
+      it "tells a member who is already covered when each membership bought now would start and end" do
+        get your_memberships_memberships_path
+        page = Nokogiri::HTML(response.body)
+        expect(page.text.squish).to include(
+          "You already have a membership until January 01, 2027 23:59. A membership bought now starts then."
+        )
+        periods = page.css(".card").to_h do |card|
+          [card.css(".card-title").text.strip, card.css(".card-text").text.squish]
+        end
+        expect(periods).to eq("1 Semester Membership" => "From January 01, 2027 23:59 to May 01, 2027 23:59",
+                              "1 Day Membership" => "From January 01, 2027 23:59 to January 02, 2027 23:59")
+      end
+
+      it "gives the dates in French on a French page" do
+        get your_memberships_memberships_path(locale: "fr")
+        page = Nokogiri::HTML(response.body)
+        expect(page.css(".alert-success p").map { |p| p.text.squish }).to include(
+          "Type : 1 jour Commence le : 31 décembre 2026 à 23:59 " \
+          "Expire le : 01 janvier 2027 à 23:59"
+        )
+        periods = page.css(".card-text").map { |text| text.text.squish }
+        expect(periods).to include("Du 01 janvier 2027 à 23:59 au 02 janvier 2027 à 23:59")
+      end
+    end
+
+    it "gives no start dates to a member who is not covered" do
+      shop_log_in!(user)
+      get your_memberships_memberships_path
+      page = Nokogiri::HTML(response.body)
+      expect(page.text).not_to include("A membership bought now starts")
+      expect(page.css(".card-text")).to be_empty
+    end
   end
 
   # ------------------------------------------------------------------ purchase

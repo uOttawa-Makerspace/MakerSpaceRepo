@@ -43,18 +43,22 @@ fr:
       active:
         heading: "Adhésion(s) Active(s)"
         type: "Type :"
+        starts: "Commence le :"
         expires: "Expire le :"
       no_active: "Vous n'avez pas d'adhésion active. Achetez-en une ci-dessous pour commencer."
       purchase:
         heading: "Acheter ou Renouveler"
         button: "Acheter"
         cutoff_tooltip: "Vous ne pouvez pas prolonger votre adhésion au-delà de la limite autorisée."
+        queued: "Vous avez déjà une adhésion jusqu'au %{date}. Une adhésion achetée maintenant commencera à ce moment-là."
+        period: "Du %{start} au %{end}"
       history:
         heading: "Précédentes"
         type: "Type"
         purchase_date: "Date d'achat"
         expiry_date: "Échéance"
         status: "Statut"
+        upcoming: "À venir"
         active: "Active"
         expired: "Expirée"
         revoked: "Révoqué"

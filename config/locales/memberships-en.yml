@@ -46,18 +46,22 @@ en:
       active:
         heading: "Active Membership(s)"
         type: "Type:"
+        starts: "Starts:"
         expires: "Expires:"
       no_active: "You don't have an active membership. Purchase one below to get started."
       purchase:
         heading: "Purchase or Renew"
         button: "Purchase"
         cutoff_tooltip: "You cannot extend your membership beyond the allowed limit."
+        queued: "You already have a membership until %{date}. A membership bought now starts then."
+        period: "From %{start} to %{end}"
       history:
         heading: "History"
         type: "Type"
         purchase_date: "Purchase Date"
         expiry_date: "Expiry Date"
         status: "Status"
+        upcoming: "Upcoming"
         active: "Active"
         expired: "Expired"
         revoked: "Revoked"
