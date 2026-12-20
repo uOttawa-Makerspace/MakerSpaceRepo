@@ -251,6 +251,20 @@ RSpec.describe Membership, type: :model do
     end
   end
 
+  describe "#upcoming?" do
+    it "is a paid membership that has not started yet" do
+      membership = Membership.new(status: "paid", start_date: 1.day.from_now, end_date: 2.days.from_now)
+      expect(membership.upcoming?).to be(true)
+    end
+
+    it "is not a membership that has started, has no start date yet, or is not paid" do
+      expect(Membership.new(status: "paid", start_date: 1.minute.ago, end_date: 1.day.from_now).upcoming?).to be(false)
+      expect(Membership.new(status: "paid", start_date: nil, end_date: 1.day.from_now).upcoming?).to be(false)
+      expect(Membership.new(status: "pending", start_date: 1.day.from_now).upcoming?).to be(false)
+      expect(Membership.new(status: "revoked", start_date: 1.day.from_now).upcoming?).to be(false)
+    end
+  end
+
   describe ".calculate_end_date" do
     it "is the latest end of the member's own active memberships, ignoring other members' and inactive ones" do
       freeze_time do
@@ -271,6 +285,19 @@ RSpec.describe Membership, type: :model do
         e = 7.days.from_now.change(usec: 0)
         create(:membership, user: user, membership_tier: tier, status: "paid", end_date: e)
         expect(Membership.calculate_end_date(user)).to be_within(1.second).of(e)
+      end
+    end
+  end
+
+  describe ".covered_until" do
+    it "is nil without an active membership, else the latest end of the member's own active ones" do
+      freeze_time do
+        create(:membership, user: create(:user, :regular_user), membership_tier: tier, end_date: 90.days.from_now)
+        expect(Membership.covered_until(user)).to be_nil
+
+        create(:membership, user: user, membership_tier: tier, status: "paid", end_date: 20.days.from_now)
+        create(:membership, user: user, membership_tier: tier, status: "paid", end_date: 5.days.from_now)
+        expect(Membership.covered_until(user)).to eq(20.days.from_now)
       end
     end
   end

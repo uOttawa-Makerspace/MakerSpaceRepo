@@ -90,6 +90,7 @@ class MembershipsController < SessionsController
   def load_membership_data
     @memberships = current_user.memberships.where(status: 'paid').order(created_at: :desc).preload(:membership_tier)
     @active_memberships = current_user.memberships.active.preload(:membership_tier)
+    @covered_until = Membership.covered_until(current_user)
   end
   
   def membership_params
@@ -99,7 +100,7 @@ class MembershipsController < SessionsController
   def is_user_cutoff
     load_membership_data unless @active_memberships 
 
-    latest_end_date = @active_memberships.maximum(:end_date)
+    latest_end_date = @covered_until
 
     if latest_end_date
       one_year_from_today = Time.zone.today + 1.year

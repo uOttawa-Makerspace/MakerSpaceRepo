@@ -44,13 +44,7 @@
                     <%= membership.end_date&.to_date&.to_formatted_s(:long) || '—' %>
                   </td>
                   <td class="text-start">
-                    <% if membership.active? %>
-                      <span class="badge bg-success"><%= t('memberships.purchase.history.active') %></span>
-                    <% elsif membership.status == 'revoked' %>
-                      <span class="badge bg-secondary"><%= t('memberships.purchase.history.revoked') %></span>
-                    <% else %>
-                      <span class="badge bg-secondary"><%= t('memberships.purchase.history.expired') %></span>
-                    <% end %>
+                    <%= render MembershipStatusBadgeComponent.new(membership: membership) %>
                   </td>
                   <td class="text-start">
                     <% unless membership.status == 'revoked' || membership.faculty? %>
