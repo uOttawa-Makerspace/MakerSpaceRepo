@@ -168,6 +168,8 @@ module PageCrawl
       make(:target) { create(:user, :regular_user) }
       records[:user] = records[:target]
       records[:target_username] = records[:target]&.username
+      # a recorded change, so the change history pages render their table
+      make(:admin_change) { records[:target].record_change!(:account_locked, nil) }
       make(:space) { create(:space) }
       make(:sub_space) { create(:sub_space, space: records[:space]) }
       make(:training) { create(:training) }

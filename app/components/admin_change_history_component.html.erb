@@ -1,12 +1,11 @@
-<%# The changes as a table, newest first. show_subject: whether to name the member in each row. %>
-<% if changes.empty? %>
+<% if @changes.empty? %>
   <p><%= t('admin_changes.empty') %></p>
 <% else %>
   <table class="admin-table table table-striped">
     <thead class="table-primary">
       <tr>
         <th scope="col"><%= t('admin_changes.when') %></th>
-        <% if show_subject %>
+        <% if @show_subject %>
           <th scope="col"><%= t('admin_changes.member') %></th>
         <% end %>
         <th scope="col"><%= t('admin_changes.change') %></th>
@@ -14,10 +13,10 @@
       </tr>
     </thead>
     <tbody>
-      <% changes.each do |change| %>
+      <% @changes.each do |change| %>
         <tr>
           <td><%= l(change.occurred_at, format: :admin_date_seconds) %></td>
-          <% if show_subject %>
+          <% if @show_subject %>
             <td><%= link_to change.subject.name, admin_user_path(change.subject) %><%= render DeletedAccountBadgeComponent.new(user: change.subject) %></td>
           <% end %>
           <td><%= change.description %></td>

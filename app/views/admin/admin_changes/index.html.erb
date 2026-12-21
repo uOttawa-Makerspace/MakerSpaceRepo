@@ -23,6 +23,6 @@
     </div>
   <% end %>
 
-  <%= render 'admin/admin_changes/table', changes: @changes, show_subject: @subject.nil? %>
+  <%= render AdminChangeHistoryComponent.new(changes: @changes, show_subject: @subject.nil?) %>
   <%= render PaginationComponent.new(pagy: @pagy) %>
 </section>
