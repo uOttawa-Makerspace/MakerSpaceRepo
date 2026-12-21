@@ -55,21 +55,22 @@
     <%= link_to new_printer_issue_path, class: 'btn btn-success mb-3' do %>
         <i class="fa fa-plus"></i> New Issue
     <% end %>
-    <table class="table table-striped">
+    <div class="table-responsive" data-controller="datatable">
+    <table class="table table-striped" data-datatable-target="table" data-order='[[0, "asc"]]' data-page-length="-1">
         <thead class="table-primary">
             <tr>
-                <td>Issue ID</td>
-                <td>Printer</td>
-                <td>Summary</td>
-                <td>Description</td>
-                <td>Reporter</td>
-                <td>Reported on</td>
-                <td>Last updated</td>
-                <td>Action</td>
+                <th>Issue ID</th>
+                <th>Printer</th>
+                <th>Summary</th>
+                <th>Description</th>
+                <th>Reporter</th>
+                <th>Reported on</th>
+                <th>Last updated</th>
+                <th data-orderable="false">Action</th>
             </tr>
         </thead>
         <tbody>
-            <% @issues.filter(&:active).each do |issue| %>
+            <% @issues.filter(&:active).sort_by(&:id).each do |issue| %>
                 <tr>
                     <td><%= issue.id %></td>
                     <td><%= issue.printer.name %></td>
@@ -89,23 +90,25 @@
             <% end %>
         </tbody>
     </table>
+    </div>
     <!-- <hr /> -->
     <h1 class="title">Issue History</h1>
-    <table class="table table-striped">
+    <div class="table-responsive" data-controller="datatable">
+    <table class="table table-striped" data-datatable-target="table" data-order='[[0, "asc"]]' data-page-length="-1">
         <thead class="table-primary">
             <tr>
-                <td>Issue ID</td>
-                <td>Printer</td>
-                <td>Summary</td>
-                <td>Description</td>
-                <td>Reporter</td>
-                <td>Reported on</td>
-                <td>Last updated</td>
-                <td>Action</td>
+                <th>Issue ID</th>
+                <th>Printer</th>
+                <th>Summary</th>
+                <th>Description</th>
+                <th>Reporter</th>
+                <th>Reported on</th>
+                <th>Last updated</th>
+                <th data-orderable="false">Action</th>
             </tr>
         </thead>
         <tbody>
-            <% @issues.reject(&:active).each do |issue| %>
+            <% @issues.reject(&:active).sort_by(&:id).each do |issue| %>
                 <tr>
                     <td><%= issue.id %></td>
                     <td><%= issue.printer.name %></td>
@@ -124,4 +127,5 @@
             <% end %>
         </tbody>
     </table>
+    </div>
 </div>
