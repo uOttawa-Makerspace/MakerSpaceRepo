@@ -78,6 +78,16 @@ RSpec.describe GoogleCalendar::WebhookRegistrar do
         expect(GoogleCalendarChannel.pluck(:channel_id)).to eq(["week-2"])
       end
 
+      it "replaces a live channel even when it has most of its week left (the manual re-registration)" do
+        old_channel("fresh-yesterday", expires_at: 6.days.from_now, sync_token: "KEEP")
+        stub_watch(id: "forced")
+        stub_stop
+        described_class.register!
+        expect(a_request(:post, WATCH_URL)).to have_been_made.once
+        expect(a_request(:post, STOP_URL).with { |r| JSON.parse(r.body)["id"] == "fresh-yesterday" }).to have_been_made.once
+        expect(GoogleCalendarChannel.pluck(:channel_id, :sync_token)).to eq([%w[forced KEEP]])
+      end
+
       it "drops an expired channel without calling Google" do
         old_channel("gone", expires_at: 1.day.ago)
         stub_watch(id: "fresh")
