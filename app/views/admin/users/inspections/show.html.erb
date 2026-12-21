@@ -1,4 +1,5 @@
 <% provide(:title, t('.title', name: @target.name)) %>
+<% rows = Admin::UsersHelper::INSPECTION_ROWS %>
 
 <section class="container py-3" id="user-inspection">
   <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1">
@@ -9,247 +10,35 @@
 
   <div class="row row-cols-1 row-cols-lg-2 g-3">
     <div class="col">
-      <section class="card h-100" id="inspection-account" aria-labelledby="inspection-account-heading">
-        <h2 class="card-header h5" id="inspection-account-heading"><%= t('.account.heading') %></h2>
-        <dl class="card-body row mb-0">
-          <dt class="col-sm-5"><%= t('.account.sign_in') %></dt>
-          <dd class="col-sm-7">
-            <% if @target.sign_in_refusal.nil? %>
-              <span class="badge text-bg-success"><%= t('.account.can_sign_in') %></span>
-            <% else %>
-              <span class="badge text-bg-danger"><%= t('.account.cannot_sign_in') %></span>
-              <%= t(".account.refusals.#{@target.sign_in_refusal}") %>
-            <% end %>
-          </dd>
-          <dt class="col-sm-5"><%= t('.account.role') %></dt>
-          <dd class="col-sm-7"><%= t(".account.roles.#{@target.role.presence || 'none'}") %></dd>
-          <% if @target.deactivated? %>
-            <dt class="col-sm-5"><%= t('.account.deactivated') %></dt>
-            <dd class="col-sm-7"><%= l(@target.deactivated_at, format: :admin_date) %></dd>
-          <% end %>
-          <% if @target.flagged? %>
-            <dt class="col-sm-5"><%= t('.account.flagged') %></dt>
-            <dd class="col-sm-7"><%= @target.flag_message.presence || t('.yes') %></dd>
-          <% end %>
-          <dt class="col-sm-5"><%= t('.account.card') %></dt>
-          <dd class="col-sm-7"><%= @target.rfid ? t('.account.card_linked') : t('.account.card_none') %></dd>
-          <dt class="col-sm-5"><%= t('.account.booking') %></dt>
-          <dd class="col-sm-7">
-            <% if @target.booking_approval? %>
-              <%= t('.account.booking_granted') %>
-            <% elsif @target.booking_access_pending? %>
-              <%= t('.account.booking_pending') %>
-            <% else %>
-              <%= t('.account.booking_none') %>
-            <% end %>
-          </dd>
-          <dt class="col-sm-5"><%= t('.account.locale') %></dt>
-          <dd class="col-sm-7"><%= @target.locale.presence || t('.account.locale_unset') %></dd>
-          <dt class="col-sm-5"><%= t('.account.created') %></dt>
-          <dd class="col-sm-7"><%= l(@target.created_at, format: :admin_date) %></dd>
-          <dt class="col-sm-5"><%= t('.account.last_seen') %></dt>
-          <dd class="col-sm-7"><%= @target.last_seen_at ? l(@target.last_seen_at, format: :admin_date_seconds) : t('.never') %></dd>
-        </dl>
-      </section>
+      <%= render 'account', user: @target %>
     </div>
-
     <div class="col">
-      <section class="card h-100" id="inspection-memberships" aria-labelledby="inspection-memberships-heading">
-        <h2 class="card-header h5" id="inspection-memberships-heading"><%= t('.memberships.heading') %></h2>
-        <div class="card-body">
-          <p>
-            <% if @covered_until %>
-              <span class="badge text-bg-success"><%= t('.memberships.covered') %></span>
-              <%= t('.memberships.covered_until', date: l(@covered_until, format: :admin_date)) %>
-            <% else %>
-              <span class="badge text-bg-secondary"><%= t('.memberships.not_covered') %></span>
-            <% end %>
-          </p>
-          <% if @memberships.any? %>
-            <table class="table table-sm mb-0">
-              <thead>
-                <tr>
-                  <th scope="col"><%= t('.memberships.tier') %></th>
-                  <th scope="col"><%= t('.memberships.status') %></th>
-                  <th scope="col"><%= t('.memberships.starts') %></th>
-                  <th scope="col"><%= t('.memberships.ends') %></th>
-                </tr>
-              </thead>
-              <tbody>
-                <% @memberships.each do |membership| %>
-                  <tr>
-                    <td><%= membership.membership_title %></td>
-                    <td><%= render MembershipStatusBadgeComponent.new(membership: membership) %></td>
-                    <td><%= membership.start_date ? l(membership.start_date, format: :admin_date) : '—' %></td>
-                    <td><%= membership.end_date ? l(membership.end_date, format: :admin_date) : '—' %></td>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          <% else %>
-            <p class="mb-0"><%= t('.memberships.none') %></p>
-          <% end %>
-        </div>
-      </section>
+      <%= render 'memberships',
+                 memberships: @target.memberships.newest_first.includes(:membership_tier).limit(rows).to_a,
+                 total: @target.memberships.count,
+                 covered_until: Membership.covered_until(@target) %>
     </div>
-
     <div class="col">
-      <section class="card h-100" id="inspection-training" aria-labelledby="inspection-training-heading">
-        <h2 class="card-header h5" id="inspection-training-heading"><%= t('.training.heading') %></h2>
-        <div class="card-body">
-          <% if @certifications.any? %>
-            <ul class="list-unstyled">
-              <% @certifications.each do |certification| %>
-                <li>
-                  <%= certification.training.localized_name %>:
-                  <%= TrainingLevel.label(certification.level) %>
-                  <span class="text-body-secondary"><%= t('.training.certified', date: l(certification.created_at, format: :admin_date), trainer: staff_user_name(certification.trainer)) %></span>
-                </li>
-              <% end %>
-            </ul>
-          <% else %>
-            <p><%= t('.training.none') %></p>
-          <% end %>
-          <% if @demoted_count.positive? %>
-            <p><%= t('.training.demoted', count: @demoted_count) %></p>
-          <% end %>
-          <dl class="row mb-0">
-            <dt class="col-sm-5"><%= t('.training.programs') %></dt>
-            <dd class="col-sm-7"><%= @programs.any? ? @programs.to_sentence : t('.none') %></dd>
-            <dt class="col-sm-5"><%= t('.training.teams') %></dt>
-            <dd class="col-sm-7">
-              <% if @team_memberships.any? %>
-                <%= safe_join(@team_memberships.map { |membership| t('.training.team', team: membership.team&.name, role: membership.role.to_s.humanize) }, ', ') %>
-              <% else %>
-                <%= t('.none') %>
-              <% end %>
-            </dd>
-            <dt class="col-sm-5"><%= t('.training.staff_spaces') %></dt>
-            <dd class="col-sm-7"><%= @staff_space_names.any? ? @staff_space_names.to_sentence : t('.none') %></dd>
-            <dt class="col-sm-5"><%= t('.training.managed_spaces') %></dt>
-            <dd class="col-sm-7"><%= @managed_space_names.any? ? @managed_space_names.to_sentence : t('.none') %></dd>
-          </dl>
-        </div>
-      </section>
+      <%= render 'training',
+                 certifications: @target.highest_certifications_by_training,
+                 demoted_count: @target.demoted_certifications.count,
+                 programs: @target.programs.order(:program_type).pluck(:program_type),
+                 team_memberships: @target.team_memberships.includes(:team).order(:id),
+                 staff_space_names: @target.spaces.order(:name).pluck(:name),
+                 managed_space_names: @target.supervised_spaces.order(:name).pluck(:name) %>
     </div>
-
     <div class="col">
-      <section class="card h-100" id="inspection-open" aria-labelledby="inspection-open-heading">
-        <h2 class="card-header h5" id="inspection-open-heading"><%= t('.open.heading') %></h2>
-        <dl class="card-body row mb-0">
-          <dt class="col-sm-5"><%= t('.open.cart') %></dt>
-          <dd class="col-sm-7"><%= @open_cart ? t('.open.cart_since', date: l(@open_cart.created_at, format: :admin_date)) : t('.none') %></dd>
-          <dt class="col-sm-5"><%= t('.open.job_orders') %></dt>
-          <dd class="col-sm-7">
-            <% if @job_orders.any? %>
-              <ul class="list-unstyled mb-0">
-                <% @job_orders.each do |job_order| %>
-                  <li><%= t('.open.job_order', id: job_order.id, status: job_order.latest_status&.job_status&.t_name) %></li>
-                <% end %>
-              </ul>
-            <% else %>
-              <%= t('.none') %>
-            <% end %>
-          </dd>
-          <dt class="col-sm-5"><%= t('.open.bookings') %></dt>
-          <dd class="col-sm-7">
-            <% if @bookings.any? %>
-              <ul class="list-unstyled mb-0">
-                <% @bookings.each do |booking| %>
-                  <li><%= t('.open.booking', room: booking.sub_space&.name, time: l(booking.start_time, format: :admin_date_seconds)) %></li>
-                <% end %>
-              </ul>
-            <% else %>
-              <%= t('.none') %>
-            <% end %>
-          </dd>
-          <dt class="col-sm-5"><%= t('.open.lockers') %></dt>
-          <dd class="col-sm-7">
-            <% if @locker_rentals.any? %>
-              <ul class="list-unstyled mb-0">
-                <% @locker_rentals.each do |rental| %>
-                  <li>
-                    <%= link_to t('.open.locker', locker: rental.locker&.specifier || '—', state: t("lockers.state.#{rental.state}")), locker_rental_path(rental) %>
-                    <% if rental.owned_until %>
-                      <span class="text-body-secondary"><%= t('.open.locker_until', date: l(rental.owned_until, format: :admin_date)) %></span>
-                    <% end %>
-                  </li>
-                <% end %>
-              </ul>
-            <% else %>
-              <%= t('.none') %>
-            <% end %>
-          </dd>
-          <dt class="col-sm-5"><%= t('.open.help') %></dt>
-          <dd class="col-sm-7"><%= @undelivered_help_count.positive? ? t('.open.help_undelivered', count: @undelivered_help_count) : t('.none') %></dd>
-        </dl>
-      </section>
+      <%= render 'open',
+                 open_cart: @target.open_cart,
+                 job_orders: @target.job_orders.unfinished.newest_first.preload(latest_job_order_status: :job_status).limit(rows),
+                 bookings: @target.sub_space_bookings.pending.not_ended.includes(:sub_space).order(:start_time).limit(rows),
+                 locker_rentals: @target.locker_rentals.not_cancelled.includes(:locker).order(:id),
+                 undelivered_help_count: @target.help_requests.unfinished.count %>
     </div>
   </div>
 
-  <section class="card mt-3" id="inspection-activity" aria-labelledby="inspection-activity-heading">
-    <h2 class="card-header h5" id="inspection-activity-heading"><%= t('.activity.heading') %></h2>
-    <div class="card-body">
-      <h3 class="h6"><%= t('.activity.last_visit_by_space') %></h3>
-      <% if @last_visit_by_space.any? %>
-        <ul class="list-unstyled">
-          <% @last_visit_by_space.each do |space_name, signed_in_at| %>
-            <li><%= space_name %>: <%= l(signed_in_at, format: :admin_date_seconds) %></li>
-          <% end %>
-        </ul>
-      <% else %>
-        <p><%= t('.never') %></p>
-      <% end %>
-
-      <h3 class="h6"><%= t('.activity.visits') %></h3>
-      <% if @lab_sessions.any? %>
-        <table class="table table-sm" id="inspection-visits">
-          <thead>
-            <tr>
-              <th scope="col"><%= t('.activity.space') %></th>
-              <th scope="col"><%= t('.activity.signed_in') %></th>
-              <th scope="col"><%= t('.activity.signed_out') %></th>
-            </tr>
-          </thead>
-          <tbody>
-            <% @lab_sessions.each do |session| %>
-              <tr>
-                <td><%= session.space&.name || '—' %></td>
-                <td><%= l(session.sign_in_time, format: :admin_date_seconds) %></td>
-                <td><%= session.active? ? t('.activity.still_in') : l(session.sign_out_time, format: :admin_date_seconds) %></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      <% else %>
-        <p><%= t('.activity.no_visits') %></p>
-      <% end %>
-
-      <h3 class="h6"><%= t('.activity.taps') %></h3>
-      <% if @taps.any? %>
-        <table class="table table-sm mb-0" id="inspection-taps">
-          <thead>
-            <tr>
-              <th scope="col"><%= t('.activity.time') %></th>
-              <th scope="col"><%= t('.activity.event') %></th>
-              <th scope="col"><%= t('.activity.space') %></th>
-              <th scope="col"><%= t('.activity.message') %></th>
-            </tr>
-          </thead>
-          <tbody>
-            <% @taps.each do |tap| %>
-              <tr>
-                <td><%= l(tap.created_at, format: :admin_date_seconds) %></td>
-                <td><%= tap.event_type.tr('_', ' ') %></td>
-                <td><%= tap.space&.name || '—' %></td>
-                <td><%= tap.message %></td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      <% else %>
-        <p class="mb-0"><%= t('.activity.no_taps') %></p>
-      <% end %>
-    </div>
-  </section>
+  <%= render 'activity',
+             last_sign_in_per_space: @target.lab_sessions.last_sign_in_per_space,
+             lab_sessions: @target.lab_sessions.includes(:space).newest_first.limit(rows),
+             taps: @target.tap_box_logs.includes(:space).newest_first.limit(rows) %>
 </section>

@@ -75,6 +75,15 @@ RSpec.describe "Admin::Users::Inspections",
       expect(account).not_to include("Deactivated on")
     end
 
+    it "sees a pending booking access request and an admin's stored role" do
+      member.request_booking_access(comments: "I need the room", identity: "GNG")
+      get admin_user_inspection_path(member)
+      expect(section("inspection-account")).to include("Request waiting for an answer")
+
+      get admin_user_inspection_path(admin)
+      expect(section("inspection-account")).to include("Admin")
+    end
+
     it "sees why a deactivated account cannot sign in" do
       member.deactivate!
       get admin_user_inspection_path(member)
@@ -100,7 +109,19 @@ RSpec.describe "Admin::Users::Inspections",
       get admin_user_inspection_path(member)
 
       memberships = section("inspection-memberships")
-      expect(memberships).to include("Covered until April 29, 2026", "Active", "Upcoming", "Checkout open")
+      expect(memberships).to include("Covered until April 29, 2026", "Active", "Upcoming", "Checkout open",
+                                     "The latest 3 of 3 memberships and checkouts")
+    end
+
+    it "shows the latest ten memberships and says how many there are" do
+      tier = create(:membership_tier)
+      12.times do |i|
+        create(:membership, user: member, membership_tier: tier, start_date: (i + 40).days.ago, end_date: (i + 10).days.ago)
+      end
+      get admin_user_inspection_path(member)
+
+      expect(section("inspection-memberships")).to include("The latest 10 of 12 memberships and checkouts")
+      expect(Nokogiri::HTML(response.body).css("#inspection-memberships tbody tr").size).to eq(10)
     end
 
     it "says when no membership covers the member" do
@@ -132,7 +153,7 @@ RSpec.describe "Admin::Users::Inspections",
       get admin_user_inspection_path(member)
 
       activity = section("inspection-activity")
-      expect(activity).to include("Makerspace Room: March 10, 2026 11:30:00", "Still signed in",
+      expect(activity).to include("Makerspace Room: March 10, 2026 11:30:00", "Still signed in", "Sign in",
                                   "March 10, 2026 10:00:00", "Inspected Member signed into Makerspace Room")
       expect(response.body).not_to include("CARD12345678")
       expect(Nokogiri::HTML(response.body).css("#inspection-visits tbody tr").size).to eq(2)
@@ -174,7 +195,10 @@ RSpec.describe "Admin::Users::Inspections",
 
     it "runs the same number of queries however many rows each section has" do
       tier = create(:membership_tier)
+      program_types = [Program::VOLUNTEER, Program::DEV_PROGRAM, Program::TEAMS]
       add_rows = lambda do
+        create(:program, user: member, program_type: program_types.shift)
+        create(:locker_rental, :active, rented_by: member)
         create(:membership, user: member, membership_tier: create(:membership_tier))
         create(:certification, user: member)
         create(:lab_session, user: member, space: create(:space), sign_in_time: 2.hours.ago, sign_out_time: 1.hour.ago)
@@ -193,7 +217,10 @@ RSpec.describe "Admin::Users::Inspections",
       get admin_user_inspection_path(member)
       three = count_queries { get admin_user_inspection_path(member) }
 
-      expect(Nokogiri::HTML(response.body).css("#inspection-visits tbody tr").size).to eq(3)
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("#inspection-visits tbody tr").size).to eq(3)
+      expect(page.css("#inspection-open a[href^='/locker_rentals/']").size).to eq(3)
+      expect(page.at_css("#inspection-training").text).to include(Program::TEAMS)
       expect(three).to eq(one)
     end
   end

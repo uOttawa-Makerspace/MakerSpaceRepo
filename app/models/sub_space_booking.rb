@@ -92,6 +92,8 @@ class SubSpaceBooking < ApplicationRecord
   scope :pending, -> { where(status: "pending").and(row_undecided) }
   scope :approved, -> { row_in("approved").or(where(status: "approved").and(row_undecided)) }
   scope :declined, -> { row_in("declined").or(where(status: "declined").and(row_undecided)) }
+  # Bookings that have not ended yet (running or still to come).
+  scope :not_ended, -> { where(arel_table[:end_time].gt(Time.current)) }
 
   # Reads the booking_status association: lists that call it for many bookings preload it.
   def current_status = self.class.current_status(status, booking_status&.status)

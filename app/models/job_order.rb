@@ -32,6 +32,7 @@ class JobOrder < ApplicationRecord
   scope :unfinished, -> {
     without_drafts.where("#{LATEST_STATUS_ID_SQL} NOT IN (?)", [JobStatus.picked_up.id, JobStatus.declined.id])
   }
+  scope :newest_first, -> { order(id: :desc) }
 
   # emailed approve / pay links. Purpose-scoped (generates_token_for),
   # bound to the order and its owner, valid for 14 days. The approval link is

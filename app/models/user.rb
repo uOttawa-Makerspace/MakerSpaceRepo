@@ -144,6 +144,7 @@ class User < ApplicationRecord
            class_name: 'Certification',
            foreign_key: 'demotion_staff_id'
   has_many :lab_sessions
+  has_many :tap_box_logs # history: see the note above :certifications
   has_many :project_proposals
   has_many :project_joins, dependent: :destroy
   has_many :printer_sessions # history: see the note above :certifications
@@ -204,6 +205,9 @@ class User < ApplicationRecord
   has_many :staff_external_unavailabilities, dependent: :destroy
   has_many :walk_in_safety_sheets
   has_many :memberships, dependent: :destroy
+  # History, read by the admin user inspection: see the note above :certifications.
+  has_many :sub_space_bookings
+  has_many :help_requests, class_name: 'Help'
   
   has_and_belongs_to_many :repositories
   # Cleanup only: removes shifts_users join rows on destroy (Shift is retired).
@@ -1319,6 +1323,24 @@ class User < ApplicationRecord
 
   def deactivated?
     deactivated_at.present?
+  end
+
+  # Where the user's room booking access stands: :granted (they may book), :pending (a request waits for an
+  # answer) or :none.
+  def booking_access_state
+    return :granted if booking_approval?
+
+    booking_access_pending? ? :pending : :none
+  end
+
+  # The user's highest certification in each training (Certification.highest_certifications), by training name.
+  def highest_certifications_by_training
+    Certification.highest_certifications(id).sort_by { |certification| certification.training.localized_name }
+  end
+
+  # Certifications taken away from the user (demoted or revoked), which the default scope hides.
+  def demoted_certifications
+    Certification.inactive.where(user_id: id)
   end
 
   # Why the right password would not sign this account in now, or nil when it would: deleted, a lock still in
