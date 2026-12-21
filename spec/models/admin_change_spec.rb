@@ -247,13 +247,14 @@ RSpec.describe AdminChange, type: :model do
 
   describe "filters" do
     it "filter by action and actor, and a blank filter keeps everything" do
-      other = create(:user, :admin)
+      admin.update!(name: "Zoe Admin")
+      other = create(:user, :admin, name: "alice Admin")
       locked = described_class.record!(:account_locked, subject: member, actor: admin)
       unlocked = described_class.record!(:account_unlocked, subject: member, actor: other)
       expect(described_class.with_action("account_locked")).to eq([locked])
       expect(described_class.by_actor(other.id)).to eq([unlocked])
       expect(described_class.with_action("").by_actor(nil)).to contain_exactly(locked, unlocked)
-      expect(described_class.actors).to eq([admin, other].sort_by { |u| [u.name, u.id] })
+      expect(described_class.actors).to eq([other, admin])
     end
   end
 end

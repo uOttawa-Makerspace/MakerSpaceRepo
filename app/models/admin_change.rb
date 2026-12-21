@@ -39,7 +39,7 @@ class AdminChange < ApplicationRecord
 
   # Everyone who has made a recorded change, by name, for the actor filter.
   def self.actors
-    User.including_deleted.where(id: where.not(actor_id: nil).select(:actor_id)).order(:name, :id)
+    User.including_deleted.where(id: where.not(actor_id: nil).select(:actor_id)).by_name
   end
 
   # The change in words, e.g. "Role changed from staff to admin".

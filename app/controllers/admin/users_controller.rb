@@ -61,6 +61,7 @@ class Admin::UsersController < AdminAreaController
     @recent_sessions = @all_sessions.limit(10).to_a
     @session_readers = PiReader.readers_by_mac(@recent_sessions.map(&:mac_address))
     @certifications = @edit_admin_user.certifications
+    @admin_changes = AdminChange.about(@edit_admin_user).includes(:actor).newest_first.limit(20)
   end
 
   def edit

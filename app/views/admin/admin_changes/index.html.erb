@@ -1,0 +1,28 @@
+<% title = @subject ? t('admin_changes.user_title', name: @subject.name) : t('admin_changes.title') %>
+<% provide(:title, title) %>
+<section>
+  <h2 class="fw-bold py-3 text-center"><%= title %></h2>
+
+  <%= form_with url: admin_admin_changes_path, method: :get, local: true, class: 'row g-3 align-items-end mb-4' do %>
+    <% if @subject %>
+      <%= hidden_field_tag :subject_id, @subject.id %>
+    <% end %>
+    <div class="col-md-4">
+      <%= label_tag :kind, t('admin_changes.filter_action'), class: 'form-label' %>
+      <%= select_tag :kind,
+                     options_for_select(AdminChange::ACTIONS.map { |action| [t("admin_changes.action_names.#{action}"), action] }, params[:kind]),
+                     include_blank: t('admin_changes.any_action'), class: 'form-select' %>
+    </div>
+    <div class="col-md-4">
+      <%= label_tag :actor_id, t('admin_changes.filter_actor'), class: 'form-label' %>
+      <%= select_tag :actor_id, options_from_collection_for_select(@actors, :id, :name, params[:actor_id]),
+                     include_blank: t('admin_changes.any_actor'), class: 'form-select' %>
+    </div>
+    <div class="col-md-2">
+      <%= submit_tag t('admin_changes.filter'), name: nil, class: 'btn btn-primary' %>
+    </div>
+  <% end %>
+
+  <%= render 'admin/admin_changes/table', changes: @changes, show_subject: @subject.nil? %>
+  <%= render PaginationComponent.new(pagy: @pagy) %>
+</section>

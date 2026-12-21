@@ -585,6 +585,22 @@ The release that removes the rooms (`rooms.makerepo.com`), print (`print.makerep
 
 The rake task `update_wiki_users:run`, which synced wiki groups through the wiki server, is gone too; nothing scheduled it. The `wiki` `api_key` entry in the Rails credentials is no longer read and can be removed later.
 
+### Deploy step: change history of member accounts
+
+The release that creates `admin_changes` (migration `20261220100000`) needs no manual step; `web` runs it on boot. The migration only creates the table; nothing is backfilled, so the history starts at the deploy. The older `[ROLE_CHANGE]` log lines are still written beside it.
+
+What is recorded, one row per change, in the same transaction as the change (a refused or rolled-back change leaves no row, and a change that alters nothing, such as setting the same role or spaces again or a repeated deactivation, leaves none either): role changes (the admin roles page, the staff spaces form, `/api/v1/users/:id/role`), staff space assignments (space ids added and removed), deactivation and reactivation, admin lock and unlock, account deletion and restore, booking access approvals, declines and revokes (request id), custom membership grants and revokes (membership id, days), and certification demotions and restores from the admin demotions page (certification id). Each row names the member, who made the change (empty for a change made from the console or by the system) and when. The details hold ids and changed values only, never names or other personal data. Rows are never edited by the app.
+
+Not recorded: renames and email changes (they would put personal data in the history), RFID card changes, program memberships, a trainer removing a trainee's certification from a training session (the certification itself keeps who and why), deleting a demoted certification, and memberships granted by a payment.
+
+Where to see it: the admin user page lists the member's latest 20 changes with a link to all of them; "Change history" on the admin home page (`/admin/change_history`) lists every change, newest first, 25 a page, filtered by kind of change and by who made it. Admins only.
+
+Retention: kept indefinitely until the maintainers decide otherwise. A member's rows stay when the account is deleted (accounts are only hidden), and the foreign keys refuse a hard delete of a user who has history.
+
+Verify afterwards (read only): `SELECT action, count(*) FROM admin_changes GROUP BY action;` grows as admins work.
+
+Rolling back refuses while the table holds any row, so no history is lost; export it first if a rollback is ever needed.
+
 ### Audit of paid Shopify orders the app did not record
 
 `bin/rails "shop_orders:audit_unapplied[2025-09-01]"` is a read-only check, run by hand. The date is optional (default `2025-09-01`, from the start of that day in the app's time zone). It lists the Shopify orders whose payment is paid or partially refunded, processed since that date, and, for each tracked kind an order is for (read with the same tag and line-item rules as the webhook inbox), looks for the app's record. References come from the order's own `makerepo` metafields, the same lookup the inbox makes for a delivery that names no draft order; each printed line says where its reference came from.

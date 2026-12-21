@@ -149,7 +149,8 @@ section#user-show-admin {
     }
   }
 
-  div.sessions {
+  div.sessions,
+  div.change-history {
     grid-column: 1 / -1;
     width: 100%;
     overflow-x: auto;
