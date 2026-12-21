@@ -710,10 +710,11 @@ class User < ApplicationRecord
   # Sets the spaces of several staff members in ONE transaction: every one of them changes or none does.
   # `space_ids_by_user_id` maps a user id to the space ids chosen for them; users who are not staff are skipped.
   # Raises SpacesNotAssignedError, naming the user, when a chosen space does not exist. `by` is the admin, recorded
-  # in the change history.
+  # in the change history. Each staff row is locked while its spaces change; the users are taken in id order, as
+  # change_roles! does, so two admins saving the same staff members in different orders wait instead of deadlocking.
   def self.assign_spaces_to!(space_ids_by_user_id, by: nil)
     transaction do
-      space_ids_by_user_id.each do |user_id, space_ids|
+      space_ids_by_user_id.sort_by { |user_id, _| user_id.to_i }.each do |user_id, space_ids|
         user = find_by(id: user_id)
         user.assign_spaces!(clean_space_ids(space_ids), by: by) if user&.staff?
       end
