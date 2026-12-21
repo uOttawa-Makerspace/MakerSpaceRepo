@@ -133,10 +133,26 @@ RSpec.describe AdminChange, type: :model do
   end
 
   describe "admin lock" do
-    it "records a lock and an unlock" do
-      member.admin_lock!(by: admin)
-      member.admin_unlock!(by: admin)
+    it "records a lock and an unlock, and nothing for a repeated one" do
+      2.times { member.admin_lock!(by: admin) }
+      2.times { member.admin_unlock!(by: admin) }
       expect(rows).to eq([row(member, "account_locked"), row(member, "account_unlocked")])
+    end
+
+    it "reads whether the account was locked from the database, not from a stale copy" do
+      stale = User.find(member.id)
+      member.admin_lock!(by: admin)
+      stale.admin_lock!(by: admin)
+      expect(rows).to eq([row(member, "account_locked")])
+    end
+
+    it "records an admin lock over a failed-login lockout, and the unlock of a failed-login lockout" do
+      member.update!(locked: true, locked_until: 5.minutes.from_now)
+      member.admin_lock!(by: admin)
+      other = create(:user, :regular_user)
+      other.update!(locked: true, locked_until: 5.minutes.from_now)
+      other.admin_unlock!(by: admin)
+      expect(rows).to eq([row(member, "account_locked"), row(other, "account_unlocked")])
     end
 
     it "records nothing when the lock fails" do

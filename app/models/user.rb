@@ -1235,19 +1235,25 @@ class User < ApplicationRecord
   # reset racing with the lock cannot overwrite it with an equal or lower version.
   # Column writes only (no validations): a row that is invalid for an unrelated
   # legacy reason must still be lockable.
-  # `by` is the admin, recorded in the change history.
+  # A lock is recorded in the change history with `by`, the admin, unless the stored row was already admin-locked;
+  # a repeated lock still bumps token_version.
   def admin_lock!(by: nil)
     transaction do
+      already_locked = admin_locked_in_database?
       assign_attributes(locked: true, locked_until: 99.years.from_now, auth_attempts: MAX_AUTH_ATTEMPTS)
-      bump_token_version!(:locked, :locked_until, :auth_attempts).tap { record_change!(:account_locked, by) }
+      bump_token_version!(:locked, :locked_until, :auth_attempts).tap do
+        record_change!(:account_locked, by) unless already_locked
+      end
     end
   end
 
-  # Does not restore token_version: sessions and JWTs revoked by the lock stay dead.
+  # Does not restore token_version: sessions and JWTs revoked by the lock stay dead. Recorded in the change history
+  # with `by` when the stored row was locked (by an admin or by failed sign-ins).
   def admin_unlock!(by: nil)
     transaction do
+      was_locked = stored_lock&.first
       update_columns(locked: false, locked_until: nil, auth_attempts: 0, updated_at: Time.current)
-      record_change!(:account_unlocked, by)
+      record_change!(:account_unlocked, by) if was_locked
     end
     self
   end
@@ -1612,6 +1618,18 @@ class User < ApplicationRecord
   end
 
   # Runs the block in a transaction and records the spaces it added and removed, if any.
+  # The stored [locked, locked_until], read under the row lock the guard uses, so a lock or unlock decides whether it
+  # changes anything from the row as it is, not from a stale copy. nil when the row is gone.
+  def stored_lock
+    self.class.unscoped.where(id: id).lock(GUARD_LOCK_MODE).pick(:locked, :locked_until)
+  end
+
+  # The stored row holds an admin lock (no end, or beyond the failed-login lockout's ceiling).
+  def admin_locked_in_database?
+    locked, locked_until = stored_lock
+    locked == true && (locked_until.nil? || locked_until > TIMED_LOCKOUT_CEILING.from_now)
+  end
+
   def recording_space_changes(by)
     transaction do
       before = StaffSpace.where(user_id: id).pluck(:space_id)
