@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
-require Rails.root.join("db/migrate/20261220100000_create_admin_changes")
+require Rails.root.join("db/migrate/20261220200000_create_admin_changes")
 
 # DDL is transactional in PostgreSQL: each example runs the migration inside its transaction.
 RSpec.describe CreateAdminChanges do

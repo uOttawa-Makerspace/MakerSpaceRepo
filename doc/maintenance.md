@@ -587,7 +587,7 @@ The rake task `update_wiki_users:run`, which synced wiki groups through the wiki
 
 ### Deploy step: change history of member accounts
 
-The release that creates `admin_changes` (migration `20261220100000`) needs no manual step; `web` runs it on boot. The migration only creates the table; nothing is backfilled, so the history starts at the deploy. The older `[ROLE_CHANGE]` log lines are still written beside it.
+The release that creates `admin_changes` (migration `20261220200000`) needs no manual step; `web` runs it on boot. The migration only creates the table; nothing is backfilled, so the history starts at the deploy. The older `[ROLE_CHANGE]` log lines are still written beside it.
 
 What is recorded, one row per change, in the same transaction as the change (a refused or rolled-back change leaves no row, and a change that alters nothing, such as setting the same role or spaces again or a repeated deactivation, leaves none either): role changes (the admin roles page, the staff spaces form, `/api/v1/users/:id/role`), staff space assignments (the spaces added and removed, each with the name it had then), deactivation and reactivation, admin lock and unlock (only when the lock actually changes), account deletion and restore, booking access approvals, declines and revokes (request id), custom membership grants and revokes (membership id, days), and certification demotions and restores from the admin demotions page (certification id). Each row names the member, who made the change (empty for a change made from the console or by the system) and when. The details hold ids, changed values and space names only, never names of people or other personal data. Rows are never edited by the app.
 
