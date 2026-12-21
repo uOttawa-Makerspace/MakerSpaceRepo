@@ -793,6 +793,13 @@ RSpec.describe User, type: :model do
       expect(build(:user, role: nil)).to have_attributes(admin?: false, staff?: false)
     end
 
+    it "regular_user? holds for the regular_user role only" do
+      expect(build(:user, role: "regular_user").regular_user?).to be(true)
+      %w[admin staff volunteer].push(nil).each do |role|
+        expect(build(:user, role: role).regular_user?).to be(false)
+      end
+    end
+
     it "the volunteer role does not make volunteer? true; only the Volunteer program does" do
       v = create(:user, role: "volunteer")
       expect(v.volunteer?).to be(false)

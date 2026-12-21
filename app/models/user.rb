@@ -1289,6 +1289,10 @@ class User < ApplicationRecord
     role.in?(%w[staff admin])
   end
 
+  def regular_user?
+    role == "regular_user"
+  end
+
   def volunteer?
     programs.exists?(program_type: Program::VOLUNTEER)
   end
