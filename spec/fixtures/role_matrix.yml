@@ -92,6 +92,7 @@
 "admin/memberships#update": { guest: redirect_sign_in, regular_user: not_reached:redirect, volunteer: not_reached:redirect, staff: not_reached:redirect, admin: not_reached:not_found }
 "admin/pi_readers#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/pi_readers#update": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
+"admin/recorded_errors#index": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/report_generator#generate": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/report_generator#generate_spreadsheet": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "admin/report_generator#index": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
