@@ -76,13 +76,17 @@ RSpec.describe CredentialAuthenticator do
   end
 
   it "refuses a deactivated account that is also locked as locked" do
-    User.unscoped.where(id: user.id).update_all(deactivated_at: Time.current, locked: true, locked_until: 5.minutes.from_now)
-    expect(described_class.call(user.username, password)).to have_attributes(user: nil, refusal: :locked, candidate: user)
+    User.unscoped.where(id: user.id)
+        .update_all(deactivated_at: Time.current, locked: true, locked_until: 5.minutes.from_now)
+    expect(described_class.call(user.username, password))
+      .to have_attributes(user: nil, refusal: :locked, candidate: user)
   end
 
   it "refuses a deactivated account whose timed lockout has lapsed as inactive, clearing the lock" do
-    User.unscoped.where(id: user.id).update_all(deactivated_at: Time.current, locked: true, locked_until: 1.minute.ago)
-    expect(described_class.call(user.username, password)).to have_attributes(user: nil, refusal: :inactive, candidate: user)
+    User.unscoped.where(id: user.id)
+        .update_all(deactivated_at: Time.current, locked: true, locked_until: 1.minute.ago)
+    expect(described_class.call(user.username, password))
+      .to have_attributes(user: nil, refusal: :inactive, candidate: user)
     expect(user.reload.locked).to be(false)
   end
 

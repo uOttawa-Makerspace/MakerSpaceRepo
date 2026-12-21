@@ -14,7 +14,7 @@
         <dl class="card-body row mb-0">
           <dt class="col-sm-5"><%= t('.account.sign_in') %></dt>
           <dd class="col-sm-7">
-            <% if @target.can_sign_in? %>
+            <% if @target.sign_in_refusal.nil? %>
               <span class="badge text-bg-success"><%= t('.account.can_sign_in') %></span>
             <% else %>
               <span class="badge text-bg-danger"><%= t('.account.cannot_sign_in') %></span>

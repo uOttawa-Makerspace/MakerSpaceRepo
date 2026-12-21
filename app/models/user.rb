@@ -1322,18 +1322,15 @@ class User < ApplicationRecord
   end
 
   # Why the right password would not sign this account in now, or nil when it would: deleted, a lock still in
-  # effect, deactivated, then an unconfirmed email. The same refusals, in the same order, as
-  # CredentialAuthenticator (a lapsed timed lockout no longer counts).
+  # effect (a lapsed timed lockout no longer counts), deactivated (:inactive, the name the API error code
+  # account_inactive keeps), then an unconfirmed email. CredentialAuthenticator answers a correct password from
+  # this; the admin user inspection shows it.
   def sign_in_refusal
     return :deleted if deleted?
     return :locked if lock_in_effect?
-    return :deactivated if deactivated?
+    return :inactive if deactivated?
 
     :unconfirmed unless confirmed?
-  end
-
-  def can_sign_in?
-    sign_in_refusal.nil?
   end
 
   def staff?

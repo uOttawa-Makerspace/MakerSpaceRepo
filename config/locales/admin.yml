@@ -36,7 +36,7 @@ en:
             refusals:
               deleted: "The account is deleted. It can be restored from its profile page."
               locked: "The account is locked (by an admin, or after too many wrong passwords)."
-              deactivated: "The account is deactivated."
+              inactive: "The account is deactivated."
               unconfirmed: "The email address is not confirmed yet."
             role: "Role"
             roles:
@@ -237,7 +237,7 @@ fr:
             refusals:
               deleted: "Le compte est supprimé. Il peut être restauré depuis sa page de profil."
               locked: "Le compte est verrouillé (par un administrateur, ou après trop de mots de passe erronés)."
-              deactivated: "Le compte est désactivé."
+              inactive: "Le compte est désactivé."
               unconfirmed: "L'adresse courriel n'est pas encore confirmée."
             role: "Rôle"
             roles:
