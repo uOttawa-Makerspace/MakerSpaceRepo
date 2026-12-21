@@ -18,6 +18,7 @@ class TapBoxLog < ApplicationRecord
   validates :message, presence: true
 
   scope :recent, -> { order(created_at: :desc).limit(500) }
+  scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 
   # Generic Log
 

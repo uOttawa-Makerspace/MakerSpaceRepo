@@ -1,0 +1,44 @@
+<% provide(:title, t('.title', name: @target.name)) %>
+<% rows = Admin::UsersHelper::INSPECTION_ROWS %>
+
+<section class="container py-3" id="user-inspection">
+  <div class="d-flex flex-wrap align-items-baseline gap-3 mb-1">
+    <h1 class="h3 m-0"><%= t('.heading', name: staff_user_name(@target)) %></h1>
+    <%= link_to t('.back'), admin_user_path(@target) %>
+  </div>
+  <p class="text-body-secondary"><%= t('.intro') %></p>
+
+  <div class="row row-cols-1 row-cols-lg-2 g-3">
+    <div class="col">
+      <%= render 'account', user: @target %>
+    </div>
+    <div class="col">
+      <%= render 'memberships',
+                 memberships: @target.memberships.newest_first.includes(:membership_tier).limit(rows).to_a,
+                 total: @target.memberships.count,
+                 covered_until: Membership.covered_until(@target) %>
+    </div>
+    <div class="col">
+      <%= render 'training',
+                 certifications: @target.highest_certifications_by_training,
+                 demoted_count: @target.demoted_certifications.count,
+                 programs: @target.programs.order(:program_type).pluck(:program_type),
+                 team_memberships: @target.team_memberships.includes(:team).order(:id),
+                 staff_space_names: @target.spaces.order(:name).pluck(:name),
+                 managed_space_names: @target.supervised_spaces.order(:name).pluck(:name) %>
+    </div>
+    <div class="col">
+      <%= render 'open',
+                 open_cart: @target.open_cart,
+                 job_orders: @target.job_orders.unfinished.newest_first.preload(latest_job_order_status: :job_status).limit(rows),
+                 bookings: @target.sub_space_bookings.pending.not_ended.includes(:sub_space).order(:start_time).limit(rows),
+                 locker_rentals: @target.locker_rentals.not_cancelled.includes(:locker).order(:id),
+                 undelivered_help_count: @target.help_requests.unfinished.count %>
+    </div>
+  </div>
+
+  <%= render 'activity',
+             last_sign_in_per_space: @target.lab_sessions.last_sign_in_per_space,
+             lab_sessions: @target.lab_sessions.includes(:space).newest_first.limit(rows),
+             taps: @target.tap_box_logs.includes(:space).newest_first.limit(rows) %>
+</section>

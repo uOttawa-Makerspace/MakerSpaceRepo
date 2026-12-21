@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 module GoogleCalendar
-  # Registers the Google Calendar push channel (config/recurring.yml, every Sunday). Each call creates one new
-  # channel, hands the calendar's sync token to it, and then retires every other channel: Google is told to stop
-  # it (an expired or unknown one is simply forgotten) and its row is removed, so one channel is live at a time
-  # and the rows do not pile up.
+  # Registers the Google Calendar push channel. renew! runs every day (config/recurring.yml) and registers only when
+  # GoogleCalendarChannel.renewal_due? (no channel stays live beyond the lead time), checked under the lock, so a
+  # missed run is made up the next day and a second run does nothing. register! always registers: run it by hand to
+  # replace the live channel (after secret_key_base changes). A registration creates one new channel, hands the
+  # calendar's sync token to it, and then retires every other channel: Google is told to stop it (an expired or
+  # unknown one is simply forgotten) and its row is removed, so one channel is live at a time and the rows do not
+  # pile up.
   #
   # Runs are serialised by a session-level advisory lock (no outer transaction, so each step commits on its own),
   # and a run retires only the channels created before its own, so overlapping runs (a host cron line and Solid
@@ -19,16 +22,27 @@ module GoogleCalendar
     LOCK_WAIT = "60s"
 
     def self.register!
-      ActiveRecord::Base.connection_pool.with_connection do |connection|
-        with_lock(connection) do
-          service = Google::Apis::CalendarV3::CalendarService.new
-          service.authorization = SubSpaceBooking.authorizer
-          created = create_channel(service)
-          retire_older_channels(service, before: created)
-          created
-        end
-      end
+      locked { replace_channel }
     end
+
+    # Returns the new channel, or nil when the live one has more than the lead time left (Google is not called).
+    def self.renew!
+      locked { replace_channel if GoogleCalendarChannel.renewal_due? }
+    end
+
+    def self.locked(&)
+      ActiveRecord::Base.connection_pool.with_connection { |connection| with_lock(connection, &) }
+    end
+    private_class_method :locked
+
+    def self.replace_channel
+      service = Google::Apis::CalendarV3::CalendarService.new
+      service.authorization = SubSpaceBooking.authorizer
+      created = create_channel(service)
+      retire_older_channels(service, before: created)
+      created
+    end
+    private_class_method :replace_channel
 
     def self.with_lock(connection)
       locked = false
