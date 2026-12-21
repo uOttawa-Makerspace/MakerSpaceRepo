@@ -1617,11 +1617,15 @@ class User < ApplicationRecord
     add_missing_staff_spaces(space_ids)
   end
 
-  # Runs the block in a transaction and records the spaces it added and removed, if any.
-  # The stored [locked, locked_until], read under the row lock the guard uses, so a lock or unlock decides whether it
-  # changes anything from the row as it is, not from a stale copy. nil when the row is gone.
+  # This user's row under the row lock the guard uses (GUARD_LOCK_MODE), deleted accounts included.
+  def locked_row
+    self.class.unscoped.where(id: id).lock(GUARD_LOCK_MODE)
+  end
+
+  # The stored [locked, locked_until], read under the row lock, so a lock or unlock decides whether it changes
+  # anything from the row as it is, not from a stale copy. nil when the row is gone.
   def stored_lock
-    self.class.unscoped.where(id: id).lock(GUARD_LOCK_MODE).pick(:locked, :locked_until)
+    locked_row.pick(:locked, :locked_until)
   end
 
   # The stored row holds an admin lock (no end, or beyond the failed-login lockout's ceiling).
@@ -1630,8 +1634,12 @@ class User < ApplicationRecord
     locked == true && (locked_until.nil? || locked_until > TIMED_LOCKOUT_CEILING.from_now)
   end
 
+  # Runs the block in a transaction and records the spaces it added and removed, if any. The user row is locked
+  # first, so two admins changing the same member's spaces run one after the other and each records only its own
+  # change.
   def recording_space_changes(by)
     transaction do
+      locked_row.pick(:id)
       before = StaffSpace.where(user_id: id).pluck(:space_id)
       yield
       after = StaffSpace.where(user_id: id).pluck(:space_id)
