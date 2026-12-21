@@ -3,7 +3,8 @@
 require "rails_helper"
 
 # Setting and clearing the semester a project proposal is active for. Only admins can do either.
-RSpec.describe "Project proposal semester", type: :request do
+RSpec.describe "Project proposal semester", type: :request,
+  mutant_expression: ["ProjectProposalsController*", "ProjectProposals::SemestersController*"] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -13,7 +14,7 @@ RSpec.describe "Project proposal semester", type: :request do
     proposal.reload.attributes.values_at("season", "year")
   end
 
-  describe "setting it through the proposal update" do
+  describe "setting it through the proposal update", mutant_expression: "ProjectProposalsController#update" do
     it "lets an admin change the semester" do
       content_sign_in_as(:admin)
       patch project_proposal_path(proposal), params: { project_proposal: { season: "winter", year: 2025 } }
@@ -34,7 +35,8 @@ RSpec.describe "Project proposal semester", type: :request do
     end
   end
 
-  describe "DELETE /project_proposals/:id/semester" do
+  describe "DELETE /project_proposals/:id/semester",
+    mutant_expression: "ProjectProposals::SemestersController#destroy" do
     it "lets an admin clear the semester" do
       content_sign_in_as(:admin)
       delete project_proposal_semester_path(proposal)
@@ -103,7 +105,7 @@ RSpec.describe "Project proposal semester", type: :request do
     end
   end
 
-  describe "the proposal page" do
+  describe "the proposal page", mutant_expression: "ProjectProposalsController#show" do
     it "offers Clear semester to an admin only when a semester is set" do
       content_sign_in_as(:admin)
       get project_proposal_path(proposal)

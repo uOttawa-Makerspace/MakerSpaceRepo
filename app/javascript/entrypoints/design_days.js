@@ -146,34 +146,28 @@ function redoOrdering() {
 
 // Sorting schedules manually
 document.addEventListener("turbo:load", function () {
-  const studentList = document
-    .querySelectorAll(".design-day-schedule-sort-list")
-    .forEach((el) => {
-      const studentSortable = new Sortable(el, {
-        group: "design_day_schedule", // Same group for all
-        handle: ".sort-handle",
-        swapThreshold: 0.3,
-        onSort: function (evt) {
-          let toEventForValue = evt.to.dataset.eventFor;
-          // Update event_for of dragged schedule
-          let eventForInput = evt.item.querySelector(
-            "input.event-for-attribute",
-          );
-          eventForInput.value = toEventForValue;
+  document.querySelectorAll(".design-day-schedule-sort-list").forEach((el) => {
+    new Sortable(el, {
+      group: "design_day_schedule", // Same group for all
+      handle: ".sort-handle",
+      swapThreshold: 0.3,
+      onSort: function (evt) {
+        let toEventForValue = evt.to.dataset.eventFor;
+        // Update event_for of dragged schedule
+        let eventForInput = evt.item.querySelector("input.event-for-attribute");
+        eventForInput.value = toEventForValue;
 
-          // Update ordering of dragged schedule
-          let orderingInput = evt.item.querySelector(
-            "input.ordering-attribute",
-          );
-          // orderingInput.value = evt.newIndex;
-          redoOrdering();
+        // Update ordering of dragged schedule
+        let orderingInput = evt.item.querySelector("input.ordering-attribute");
+        // orderingInput.value = evt.newIndex;
+        redoOrdering();
 
-          console.log(
-            `Moving to ${toEventForValue}: new event_for: ${eventForInput.value}, new order: ${orderingInput.value}`,
-          );
-        },
-      });
+        console.log(
+          `Moving to ${toEventForValue}: new event_for: ${eventForInput.value}, new order: ${orderingInput.value}`,
+        );
+      },
     });
+  });
   redoOrdering();
 });
 

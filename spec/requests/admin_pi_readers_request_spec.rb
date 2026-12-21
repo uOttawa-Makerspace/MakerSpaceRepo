@@ -2,7 +2,14 @@ require "rails_helper"
 
 # Chunk 15: Admin::PiReadersController#update (AdminAreaController: guests go
 # to the login page, other non-admins to "/" silently, no flash).
-RSpec.describe "Admin pi readers", type: :request do
+RSpec.describe "Admin pi readers",
+  type: :request,
+  mutant_expression: [
+    "Admin::PiReadersController*",
+    "Admin::SpacesController*",
+    "Admin::UsersController*",
+    "UsersController*",
+  ] do
   let(:pi_reader) { create(:pi_reader) }
   let(:space) { create(:space) }
   let(:params) { { id: pi_reader.id, pi_reader_params: { space_id: space.id, pi_location: "Bench 4" } } }
@@ -22,6 +29,12 @@ RSpec.describe "Admin pi readers", type: :request do
     expect(response).to redirect_to(admin_keys_url)
     expect(flash[:notice]).to eq("Updated successfully")
     expect(pi_reader.reload).to have_attributes(space_id: space.id, pi_location: "Bench 4")
+  end
+
+  it "says the reader was updated in French for a French request" do
+    sign_in_as(:admin)
+    patch admin_pi_reader_path(pi_reader), params: params.merge(locale: "fr")
+    expect(flash[:notice]).to eq("Mis à jour")
   end
 
   it "falls back to root without a referer" do
@@ -50,7 +63,7 @@ RSpec.describe "Admin pi readers", type: :request do
   end
 
   # readers do not self-register on their first tap, so admins register them here
-  describe "POST /admin/pi_readers (register a reader)" do
+  describe "POST /admin/pi_readers (register a reader)", mutant_expression: "Admin::PiReadersController#create" do
     let(:create_params) { { pi_reader_params: { pi_mac_address: "aa:bb:cc:00:11:22", space_id: space.id, pi_location: "Door" } } }
 
     %i[guest regular staff volunteer].each do |role|
@@ -67,6 +80,20 @@ RSpec.describe "Admin pi readers", type: :request do
       expect(response).to redirect_to(admin_keys_url)
       expect(flash[:notice]).to eq("Reader registered")
       expect(PiReader.last).to have_attributes(pi_mac_address: "aa:bb:cc:00:11:22", space_id: space.id, pi_location: "Door")
+    end
+
+    it "says the reader was registered in French for a French request" do
+      sign_in_as(:admin)
+      post admin_pi_readers_path, params: create_params.merge(locale: "fr")
+      expect(flash[:notice]).to eq("Lecteur enregistré")
+    end
+
+    it "refuses to adopt a legacy row into a missing space in French for a French request" do
+      sign_in_as(:admin)
+      create(:pi_reader, space: nil, pi_location: "old", pi_mac_address: "aa:bb:cc:00:11:22")
+      post admin_pi_readers_path,
+           params: { pi_reader_params: { pi_mac_address: "aa:bb:cc:00:11:22", space_id: 0 }, locale: "fr" }
+      expect(flash[:alert]).to eq("L'espace doit exister")
     end
 
     it "adopts a legacy space-less row with the same normalized mac: assigns space/location, normalizes the mac, no duplicate" do
@@ -141,7 +168,11 @@ RSpec.describe "Admin pi readers", type: :request do
     end
   end
 
-  describe "recently seen unregistered readers on the space edit page" do
+  describe "recently seen unregistered readers on the space edit page",
+    mutant_expression: [
+      "Admin::SpacesController#edit",
+      "Admin::PiReadersController#create",
+    ] do
     it "lists distinct unregistered macs seen in the last 7 days with a one-click register button, and registering works" do
       sign_in_as(:admin)
       TapBoxLog.log_unknown_reader(mac_address: "de:ad:be:ef:00:01")
@@ -173,10 +204,7 @@ RSpec.describe "Admin pi readers", type: :request do
       TapBoxLog.insert_all(rows)
       create(:pi_reader, pi_mac_address: "de:ad:be:ef:00:00").tap { |r| r.update_column(:pi_mac_address, "DE:AD:BE:EF:00:00") } # newest, registered: filtered out
 
-      sql = []
-      sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| sql << payload[:sql] }
-      get edit_admin_space_path(space)
-      ActiveSupport::Notifications.unsubscribe(sub)
+      sql = capture_queries(ignore: [], cached: true) { get edit_admin_space_path(space) }
 
       shown = response.body.scan(/de:ad:be:ef:00:[0-9a-f]{2}/).uniq.size
       expect(shown).to eq(50)

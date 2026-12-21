@@ -18,13 +18,17 @@ search:
     - app/javascript
 
 ignore_missing:
-  # English for these comes from Rails itself and will_paginate; config/locales carries only the
+  # English for these comes from Rails itself; config/locales carries only the
   # French half (defaults-fr.yml), the same exemption as spec/config/locale_files_spec.rb.
   en:
-    - "{date,time,datetime,number,errors,helpers,support,will_paginate}.*"
+    - "{date,time,datetime,number,errors,helpers,support}.*"
     - "activerecord.errors.messages.*"
     # English humanizes an attribute name it has no translation for (attributes-fr.yml is French only).
     - "activerecord.attributes.*"
   # Defined in Ruby (config/locales/number.rb), which i18n-tasks does not read.
   all:
     - date.day_ordinal
+# Keys looked up by a gem, not by app code, so the scanner cannot see their use.
+ignore_unused:
+  - "password_validator.*" # nobspw_rails7 password strength messages
+  - "sub_space_booking.legend.*" # one per SubSpaceBooking::COLOR_LEGEND id, looked up by id

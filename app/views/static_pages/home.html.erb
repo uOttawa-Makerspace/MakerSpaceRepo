@@ -6,7 +6,10 @@
     reads and writes the same fragments. %>
 <%# The role flags are in the key: the cards branch on staff?, admin?, volunteer?
     and dev_program?, so a promotion or a program join shows at once. %>
-<% home_cache_key = ["v5_home_page", current_user&.id || "anonymous", I18n.locale, *current_role_flags,
+<%# The request's scheme and host are in the key: image_tag builds full image URLs
+    from them, so a copy cached for one host (such as the server's own address)
+    is never served on another. %>
+<% home_cache_key = ["v5_home_page", request.base_url, current_user&.id || "anonymous", I18n.locale, *current_role_flags,
                      ActiveSupport::Digest.hexdigest(@recent_projects.map(&:cache_key_with_version).join(",")),
                      ActiveSupport::Digest.hexdigest(@workshops.to_json)] %>
 <section id="home">
@@ -78,13 +81,15 @@
         <% if signed_in? %>
           <%= render partial: 'home_badges' %>
           <%= render partial: 'home_skills' %>
+        <% else %>
+          <%= render partial: 'home_account' %>
         <% end %>
 
         <div class="card home-card" id="home-big-newsletter">
           <div class="card-body">
             <h2><%= t('home.newsletter.header') %></h2>
             <p><%= t('home.newsletter.subtext') %></p>
-            <a href="https://secure.campaigner.com/CSB/Public/Form.aspx?fid=1979362&ac=gu0a" 
+            <a href="<%= t('home.newsletter.url') %>"
                target="_blank" 
                rel="noopener noreferrer" 
                class="btn btn-primary w-100">
@@ -97,21 +102,17 @@
           <div class="card-body">
             <h2><%= t('home.workshops.header') %></h2>
             <a href="https://simpli.events/u/uottawaceed" target="_blank" rel="noopener noreferrer"><%= t('home.workshops.link') %></a>
-            <% @workshops.each do |w| %>
-              <% start = begin
-                           Time.zone.at(w['startTime'].to_i / 1000)
-                         rescue StandardError
-                           Time.zone.now
-                         end %>
-              <% link = http_url(w['link']) %>
-              <% picture = css_url(w['picture']) %>
+            <% @workshops.each do |workshop| %>
+              <% start = workshop.starts_at %>
+              <% link = http_url(workshop.link) %>
+              <% picture = css_url(workshop.picture) %>
               <%= content_tag(link ? :a : :div, class: 'd-flex workshop-card',
                               **(link ? { href: link, target: '_blank', rel: 'noopener noreferrer' } : {})) do %>
                 <div class="text-center workshop-date"<% if picture %> style="background-image: url('<%= picture %>')"<% end %>>
                   <p style="font-size: 2rem;"><%= start.day %><br /> <span style="font-size: 1.5rem"><%= start.strftime '%b' %></span></p>
                 </div>
                 <div class="workshop-desc">
-                  <p class="workshop-title"><%= w['name'] %></p>
+                  <p class="workshop-title"><%= workshop.name %></p>
                   <p class="workshop-date-side"><%= start.strftime '%a, %b %d, %l:%M %p' %></p>
                 </div>
               <% end %>

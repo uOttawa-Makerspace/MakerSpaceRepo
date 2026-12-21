@@ -5,13 +5,12 @@
     <div id="booking_toast" data-controller="booking-toast" role="alert" aria-live="assertive" aria-atomic="true" class="toast text-bg-danger border-0 shadow" data-bs-autohide="true" data-bs-delay="5000"
          data-failed-title="<%= t('errors.bookings.js.failed_title') %>"
          data-updated-title="<%= t('errors.bookings.js.updated_title') %>"
-         data-partly-done-title="<%= t('errors.bookings.js.partly_done_title') %>"
          data-updated="<%= t('errors.bookings.js.updated') %>"
          data-feed="<%= t('errors.bookings.js.feed') %>"
          data-unavailable-title="<%= t('errors.bookings.js.unavailable_title') %>"
          data-unavailable="<%= t('errors.bookings.js.unavailable') %>">
       <div class="toast-header text-bg-danger border-bottom border-danger-subtle">
-        <strong id="toast_title" data-booking-toast-target="title" class="me-auto fw-bold"><i class="fa fa-exclamation-triangle"></i> Error</strong>
+        <strong id="toast_title" data-booking-toast-target="title" class="me-auto fw-bold"><i class="fa fa-exclamation-triangle"></i> <%= t("sub_space_booking.index.toast_title") %></strong>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="<%= t('common.close') %>"></button>
       </div>
       <div id="toast_text" data-booking-toast-target="text" class="toast-body fs-6"></div>
@@ -25,14 +24,14 @@
       <% end %>
       <ul class="nav nav-tabs nav-fill mb-4 border-bottom-0 shadow-sm rounded bg-body" id="booking-tab-list" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-bold text-uppercase active" id="booking-calendar-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-calendar-tab" type="button" role="tab"><i class="fa fa-calendar me-2"></i> Book Room</button>
+          <button class="nav-link fw-bold text-uppercase active" id="booking-calendar-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-calendar-tab" type="button" role="tab"><i class="fa-solid fa-calendar-days me-2"></i> <%= t("sub_space_booking.index.book_room") %></button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-bold text-uppercase" id="booking-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-tab" type="button" role="tab"><i class="fa fa-list me-2"></i> My Bookings</button>
+          <button class="nav-link fw-bold text-uppercase" id="booking-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-tab" type="button" role="tab"><i class="fa fa-list me-2"></i> <%= t("sub_space_booking.index.my_bookings") %></button>
         </li>
         <% if current_user.admin? %>
           <li class="nav-item" role="presentation">
-            <button class="nav-link fw-bold text-uppercase" id="booking-admin-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-admin-tab" type="button" role="tab"><i class="fa fa-cog me-2"></i> Admin Panel</button>
+            <button class="nav-link fw-bold text-uppercase" id="booking-admin-tab-btn" data-booking-tabs-target="tab" data-bs-toggle="tab" data-bs-target="#booking-admin-tab" type="button" role="tab"><i class="fa fa-cog me-2"></i> <%= t("sub_space_booking.index.admin_panel") %></button>
           </li>
         <% end %>
       </ul>
@@ -40,7 +39,7 @@
       <div class="tab-content bg-body p-4 shadow-sm rounded" id="tabContent">
         <div class="tab-pane fade active show" id="booking-calendar-tab" role="tabpanel">
            <% if params[:room].present? %>
-              <h3 class="text-center mb-4 fw-bold text-body-emphasis"><%= @subspace.name %> Calendar</h3>
+              <h3 class="text-center mb-4 fw-bold text-body-emphasis"><%= t("sub_space_booking.index.calendar_title", room: @subspace.name) %></h3>
               <div>
                 <% rules = booking_rules(@subspace) %>
                 <% unless rules.empty? %>
@@ -52,11 +51,11 @@
               </div>
               <div class="row">
                 <div class="col-md-2 border rounded-2 p-3 bg-body-tertiary shadow-sm mb-3 mb-md-0" style="height: fit-content">
-                  <h2 class="fw-bolder fs-5 text-body-emphasis">Event Legend</h2>
+                  <h2 class="fw-bolder fs-5 text-body-emphasis"><%= t("sub_space_booking.index.legend_title") %></h2>
                   <% SubSpaceBooking.color_legend.each do |color| %>
                     <div class="d-flex align-items-center mb-2">
                       <div class="shadow-sm border border-secondary-subtle" style="width: 1.2em; height: 1.2em; margin-right: 0.5em; border-radius: 0.25em; background-color: <%= color[:color] %>"></div>
-                      <span class="text-body"><%= color[:name] %></span>
+                      <span class="text-body"><%= t("sub_space_booking.legend.#{color[:id]}") %></span>
                     </div>
                   <% end %>
                 </div>
@@ -67,8 +66,8 @@
               <%= render partial: 'book_modal' %>
            <% else %>
              <div class="alert alert-warning text-center rounded-3 shadow-sm py-4">
-               <i class="fa fa-hand-pointer-o fa-2x mb-2"></i>
-               <h5>Please select a room to view the availability calendar.</h5>
+               <i class="fa-regular fa-hand-pointer fa-2x mb-2"></i>
+               <h5><%= t("sub_space_booking.index.select_room") %></h5>
              </div>
            <% end %>
         </div>
@@ -79,33 +78,33 @@
             <table class="table table-hover align-middle shadow-sm rounded overflow-hidden">
               <thead class="table-primary text-center">
                 <tr>
-                  <th>Space</th>
-                  <th>Name</th>
-                  <th>Description</th>
-                  <th>Start Time</th>
-                  <th>End Time</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  <th><%= t("sub_space_booking.columns.space") %></th>
+                  <th><%= t("sub_space_booking.columns.name") %></th>
+                  <th><%= t("sub_space_booking.columns.description") %></th>
+                  <th><%= t("sub_space_booking.columns.start_time") %></th>
+                  <th><%= t("sub_space_booking.columns.end_time") %></th>
+                  <th><%= t("sub_space_booking.columns.status") %></th>
+                  <th><%= t("sub_space_booking.columns.actions") %></th>
                 </tr>
               </thead>
               <tbody>
                 <% if @bookings.empty? %>
-                  <tr><td colspan="7" class="text-center text-body-secondary py-4">No bookings found.</td></tr>
+                  <tr><td colspan="7" class="text-center text-body-secondary py-4"><%= t("sub_space_booking.index.no_bookings") %></td></tr>
                 <% else %>
                   <% @bookings.each do |booking| %>
                     <tr>
                       <td class="text-center"><span class="badge text-bg-secondary"><%= booking.sub_space.name %></span></td>
                       <td><strong><%= booking.name %></strong></td>
                       <td><small class="text-body-secondary"><%= truncate(booking.description, length: 50) %></small></td>
-                      <td><%= booking.start_time.strftime("%b %e, %Y %l:%M %p") %></td>
-                      <td><%= booking.end_time.strftime("%b %e, %Y %l:%M %p") %></td>
+                      <td><%= l(booking.start_time, format: :booking_moment) %></td>
+                      <td><%= l(booking.end_time, format: :booking_moment) %></td>
                       <td class="text-center">
                         <% if booking.approved? %>
-                          <span class="badge text-bg-success">Approved</span>
+                          <span class="badge text-bg-success"><%= t("sub_space_booking.statuses.approved") %></span>
                         <% elsif booking.declined? %>
-                          <span class="badge text-bg-danger">Declined</span>
+                          <span class="badge text-bg-danger"><%= t("sub_space_booking.statuses.declined") %></span>
                         <% else %>
-                          <span class="badge text-bg-warning">Pending</span>
+                          <span class="badge text-bg-warning"><%= t("sub_space_booking.statuses.pending") %></span>
                         <% end %>
                       </td>
                       <td>
@@ -140,52 +139,18 @@
         <% if current_user.booking_access_pending? %>
           <div class="alert alert-warning text-center shadow-sm p-4 rounded-3">
             <i class="fa fa-hourglass-half fa-3x mb-3 text-warning"></i>
-            <h4 class="text-body-emphasis">Access Pending</h4>
-            <p class="mb-0 text-body">Your request to access MakerRoom is currently pending approval.</p>
+            <h4 class="text-body-emphasis"><%= t("sub_space_booking.index.access_pending_title") %></h4>
+            <p class="mb-0 text-body"><%= t("sub_space_booking.index.access_pending") %></p>
           </div>
         <% else %>
           <div class="card shadow border-0 rounded-3 text-bg-body">
             <div class="card-header text-bg-primary text-center py-3">
-              <h4 class="mb-0 fw-bold"><i class="fa fa-lock me-2"></i> Request Booking Access</h4>
+              <h4 class="mb-0 fw-bold"><i class="fa fa-lock me-2"></i> <%= t("sub_space_booking.index.request_title") %></h4>
             </div>
             <div class="card-body p-4 bg-body">
-              <p class="text-body-secondary text-center mb-4">You do not have permission to book rooms yet. Please request access below.</p>
+              <p class="text-body-secondary text-center mb-4"><%= t("sub_space_booking.index.request_intro") %></p>
               
-              <%= form_with url: request_access_sub_space_booking_index_path, method: :put, data: { controller: 'supervisor-field' } do |f| %>
-                <div class="mb-4">
-                  <%= f.label :identity, 'Please select which best describes you:', class: 'form-label fw-bold' %>
-                  <div class="form-check">
-                    <%= f.radio_button :identity, 'JMTS', class: 'form-check-input identity-button', required: true, data: { action: 'click->supervisor-field#toggle' } %>
-                    <%= f.label :identity_jmts, 'JMTS team member', class: 'form-check-label' %>
-                  </div>
-                  <div class="form-check">
-                    <%= f.radio_button :identity, 'Staff', class: 'form-check-input identity-button', required: true, data: { action: 'click->supervisor-field#toggle' } %>
-                    <%= f.label :identity_staff, 'Staff member', class: 'form-check-label' %>
-                  </div>
-                  <div class="form-check">
-                    <%= f.radio_button :identity, 'GNG', class: 'form-check-input identity-button', required: true, data: { action: 'click->supervisor-field#toggle' } %>
-                    <%= f.label :identity_gng, 'Student involved with GNG courses', class: 'form-check-label' %>
-                  </div>
-                  <div class="form-check">
-                    <%= f.radio_button :identity, 'Other', class: 'form-check-input identity-button', required: true, data: { action: 'click->supervisor-field#toggle' } %>
-                    <%= f.label :identity_other, 'Other', class: 'form-check-label' %>
-                  </div>
-                </div>
-
-                <div class="mb-4" id="supervisor-select" style="display: none;" data-supervisor-field-target="supervisor">
-                  <%= label_tag :supervisor, 'Supervisor', class: 'form-label fw-bold' %>
-                  <%= select_tag :supervisor, options_for_select(@supervisors), class: 'form-select form-control' %>
-                </div>
-
-                <div class="mb-4" id="comments-container">
-                  <%= f.label :comments, 'Reason for Booking Access *', class: 'form-label fw-bold' %>
-                  <%= f.text_area :comments, class: 'form-control', placeholder: 'Please explain why you need access to book rooms', rows: 4, required: true %>
-                </div>
-
-                <div class="d-grid mt-4">
-                  <%= f.submit 'Submit Request', class: 'btn btn-primary btn-lg fw-bold' %>
-                </div>
-              <% end %>
+              <%= render 'access_request_form', errors: @access_request_errors || {} %>
             </div>
           </div>
         <% end %>

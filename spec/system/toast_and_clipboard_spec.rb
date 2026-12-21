@@ -6,6 +6,20 @@ require "rails_helper"
 # in a real browser. navigator.clipboard.writeText is replaced by a recorder so
 # the copied text can be asserted without clipboard permissions.
 RSpec.describe "Toasts and copy buttons", type: :system do
+  # The browser asks for reduced motion, as a user who turned animations off
+  # does, so Bootstrap shows a toast or popover fully opaque as soon as it gets
+  # `.show`. Otherwise the element starts at opacity 0 and fades in over the
+  # frames Chrome draws; WebDriver counts opacity 0 as hidden, so a browser that
+  # draws no frames for the whole wait fails the match although the toast was
+  # shown. Cleared afterwards because the Chrome session is reused.
+  before do
+    page.driver.browser.execute_cdp(
+      "Emulation.setEmulatedMedia", features: [{ name: "prefers-reduced-motion", value: "reduce" }]
+    )
+  end
+
+  after { page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: []) }
+
   def record_clipboard_writes
     page.execute_script(<<~JS)
       window.clipboardWrites = [];
@@ -28,11 +42,17 @@ RSpec.describe "Toasts and copy buttons", type: :system do
       log_in_as(staff, to: staff_dashboard_index_path)
     end
 
+    def choose_space_again
+      page.execute_script(<<~JS)
+        document.getElementById("set_space_id").dispatchEvent(new Event("change", { bubbles: true }))
+      JS
+    end
+
     it "shows the server's error message in a Bootstrap toast" do
       page.execute_script(<<~JS)
         window.fetch = () => Promise.resolve(new Response(JSON.stringify({ error: "Space is closed" }), { status: 422 }));
       JS
-      page.execute_script("window.setSpace()")
+      choose_space_again
 
       expect(page).to have_css("#toast-container .toast.text-bg-danger.show", text: "Space is closed")
     end
@@ -41,7 +61,7 @@ RSpec.describe "Toasts and copy buttons", type: :system do
       page.execute_script(<<~JS)
         window.fetch = () => Promise.resolve(new Response("{}", { status: 500 }));
       JS
-      page.execute_script("window.setSpace()")
+      choose_space_again
 
       expect(page).to have_css("#toast-container .toast.show", text: I18n.t("errors.generic.request_failed"))
       find("#toast-container .toast.show .btn-close").click

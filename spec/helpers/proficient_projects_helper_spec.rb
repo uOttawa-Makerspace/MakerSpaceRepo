@@ -24,5 +24,15 @@ RSpec.describe ProficientProjectsHelper, type: :helper do
       expect(html).to include("text-body")
       expect(html).not_to include("style=")
     end
+
+    it "shows a certified user's highest level with its icon and colour" do
+      %w[Beginner Advanced Intermediate].each do |level|
+        session = create(:training_session, training: training, level: level)
+        create(:certification, user: user, training: training, training_session: session, level: level)
+      end
+
+      expect(helper.training_status(training.id, user))
+        .to eq('<span style="color: red; white-space: nowrap">🦅 Advanced</span>')
+    end
   end
 end

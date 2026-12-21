@@ -1,9 +1,8 @@
 <div class="tab-pane fade" id="admin-rename" role="tabpanel" aria-labelledby="admin-rename-pill">
     <% unless @user.deleted? %>
         <div>
-            <p>Send a password reset email to the user associated with this account.
-                This will auto-fill and auto-submit the password reset email.
-                <%= link_to 'Go to reset form', forgot_password_path(email: @repo_user.email) %>
+            <p><%= t('.reset_intro') %>
+                <%= link_to t('.reset_link'), forgot_password_path(email: @repo_user.email) %>
             </p>
         </div>
 
@@ -13,9 +12,9 @@
     <%= form_with url: rename_user_admin_users_path, method: :patch, autocomplete: :off do |f| %>
         <%= f.hidden_field :id, value: @repo_user.id %>
         <div class="input-group">
-            <%= f.label :rename, 'Rename user to:', class: 'input-group-text' %>
+            <%= f.label :rename, t('.rename_label'), class: 'input-group-text text-wrap' %>
             <%= f.text_field :rename, placeholder: @repo_user.username, autocomplete: :off, class: 'form-control' %>
-            <%= f.submit 'Update username', class: 'btn btn-primary' %>
+            <%= f.submit t('.rename_submit'), class: 'btn btn-primary text-wrap' %>
         </div>
     <% end %>
 
@@ -23,11 +22,11 @@
 
     <div>
         <% if @user.deleted? %>
-            <p>User is deleted.</p>
+            <p><%= t('.deleted') %></p>
         <% else %>
-            <p class="text-danger">Deleting a user will erase all associated data including certifications, repositories, etc.</p>
+            <p class="text-danger"><%= t('.delete_warning') %></p>
             <button type="button" class="btn btn-danger" data-bs-toggle="modal"
-                    data-bs-target="#delete-modal">Delete User</button>
+                    data-bs-target="#delete-modal"><%= t('.delete_button') %></button>
         <% end %>
     </div>
 </div>

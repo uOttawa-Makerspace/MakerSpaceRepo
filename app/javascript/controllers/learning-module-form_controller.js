@@ -20,7 +20,7 @@ export default class extends Controller {
     const button = clone.querySelector("button");
     button.removeAttribute("id");
     button.className = "btn btn-danger";
-    button.querySelector("i").className = "fa fa-trash";
+    button.querySelector("i").className = "fa-solid fa-trash-can";
     button.dataset.action = "learning-module-form#removePhotoRow";
 
     row.parentElement.appendChild(clone);

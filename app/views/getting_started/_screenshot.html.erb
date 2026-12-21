@@ -1,0 +1,6 @@
+<%# locals: (name:, alt:, width:, height:) %>
+<%# A step screenshot: the 1000 px copy for wide screens, the 720 px copy for phones.
+    width and height are the 1000 px copy's pixels, so the step keeps its space while it loads. %>
+<%= vite_image_tag "images/#{name}-1000w.jpg", alt: alt, width: width, height: height,
+                   srcset: { "images/#{name}-720w.jpg" => '720w', "images/#{name}-1000w.jpg" => '1000w' },
+                   sizes: '(max-width: 700px) calc(100vw - 4rem), 44rem' %>

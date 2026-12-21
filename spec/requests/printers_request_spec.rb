@@ -4,7 +4,7 @@ require "rails_helper"
 # back_to; regular users and volunteers -> root "You cannot access this area.").
 # index/add_printer/remove_printer are additionally admin-only (staff get
 # "You cannot access this area" via redirect_back).
-RSpec.describe "Printers", type: :request do
+RSpec.describe "Printers", type: :request, mutant_expression: "PrintersController*" do
   include ActiveJob::TestHelper
 
   let!(:um2p) { create(:printer, :UM2P_01) }
@@ -29,11 +29,10 @@ RSpec.describe "Printers", type: :request do
       end
 
       %i[regular volunteer].each do |role|
-        it "#{helper}: #{role} is bounced to root with an alert" do
+        it "#{helper}: #{role} gets 403" do
           sign_in_as(role)
           get send(helper, format: :json)
-          expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq("You cannot access this area.")
+          expect(response).to have_http_status(:forbidden)
         end
       end
     end
@@ -57,21 +56,26 @@ RSpec.describe "Printers", type: :request do
   describe "admin-only actions as staff" do
     before { sign_in_as(:staff) }
 
-    it "redirects index back (to root without referer) with an alert" do
+    it "sends index home with the no-access message" do
       get printers_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
 
-    it "redirects add_printer and remove_printer, changing nothing" do
+    it "sends add_printer and remove_printer home, changing nothing" do
       expect { post add_printer_printers_path, params: { printer: { number: "7" }, model_id: um2p.printer_type_id } }.not_to change(Printer, :count)
-      expect(flash[:alert]).to eq("You cannot access this area")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect { post remove_printer_printers_path, params: { remove_printer: um2p.id } }.not_to change(Printer, :count)
       expect(response).to redirect_to(root_path)
     end
   end
 
-  describe "admin: index, add_printer, remove_printer" do
+  describe "admin: index, add_printer, remove_printer",
+    mutant_expression: [
+      "PrintersController#index",
+      "PrintersController#add_printer",
+      "PrintersController#remove_printer",
+    ] do
     before { sign_in_as(:admin) }
 
     it "renders index with printer models labelled with short forms" do
@@ -138,7 +142,7 @@ RSpec.describe "Printers", type: :request do
     end
   end
 
-  describe "PATCH /printers/:id" do
+  describe "PATCH /printers/:id", mutant_expression: "PrintersController#update" do
     it "lets staff change maintenance but not the number" do
       sign_in_as(:staff)
       patch printer_path(um2p), params: { printer: { maintenance: true, number: "99" } }, headers: { "HTTP_REFERER" => staff_printers_printers_url }
@@ -154,10 +158,10 @@ RSpec.describe "Printers", type: :request do
       expect(um2p.reload.number).to eq("42")
     end
 
-    it "alerts when validation fails (blank number, admin)" do
+    it "says why the update failed (blank number, admin)" do
       sign_in_as(:admin)
       patch printer_path(um2p), params: { printer: { number: "" } }
-      expect(flash[:alert]).to eq("Failed to update printer")
+      expect(flash[:alert]).to eq("The printer was not updated. Number This field is required.")
       expect(um2p.reload.number).to eq("01")
     end
 
@@ -178,7 +182,7 @@ RSpec.describe "Printers", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    describe "staff_printers_updates rows" do
+    describe "staff_printers_updates rows", mutant_expression: "PrintersController#staff_printers_updates" do
       let(:type) { um2p.printer_type }
       let(:printers) { [um2p, create(:printer, number: "02", printer_type: type), create(:printer, number: "10", printer_type: type)] }
       let(:alice) { create(:user, :regular_user) }
@@ -209,6 +213,14 @@ RSpec.describe "Printers", type: :request do
         expect(rows[1][1..3]).to eq(%w[------- ------- No])
         expect(rows[2][1..3]).to eq(%w[------- ------- No])
         expect(rows[2][4]).to include("(1) Other")
+      end
+
+      it "gives the Notify failed button the user of the printer's last session, in use or not" do
+        get staff_printers_updates_printers_path
+        buttons = Nokogiri::HTML(response.body).css("table.table-0 tbody tr").map do |tr|
+          tr.at_css("button.print-failed-button")&.then { |b| [b["data-username"], b["data-printer-number"]] }
+        end
+        expect(buttons).to eq([[alice.username, printers[0].id.to_s], nil, [bob.username, printers[2].id.to_s]])
       end
 
       it "reads printers, sessions and issues in a number of queries that does not grow with the printers" do
@@ -249,6 +261,18 @@ RSpec.describe "Printers", type: :request do
       expect(json).to eq({})
     end
 
+    it "gives the user of the latest session by creation time, the user the Notify failed button gets" do
+      earlier = create(:user, :regular_user)
+      later = create(:user, :regular_user)
+      PrinterSession.create!(printer: um2p, user: later, in_use: false, created_at: 1.hour.ago)
+      PrinterSession.create!(printer: um2p, user: earlier, in_use: false, created_at: 1.day.ago)
+      get last_user_assigned_to_printer_printers_path
+      expect(json).to eq(um2p.id.to_s => { "id" => later.id, "username" => later.username, "name" => later.name })
+      get staff_printers_updates_printers_path
+      button = Nokogiri::HTML(response.body).at_css("button.print-failed-button[data-printer-number='#{um2p.id}']")
+      expect(button["data-username"]).to eq(later.username)
+    end
+
     it "maps printer ids to the last session user when every printer has one" do
       u1 = create(:user, :regular_user)
       u2 = create(:user, :regular_user)
@@ -263,7 +287,7 @@ RSpec.describe "Printers", type: :request do
     end
   end
 
-  describe "PATCH link_printer_to_user" do
+  describe "PATCH link_printer_to_user", mutant_expression: "PrintersController#link_printer_to_user" do
     let(:user) { create(:user, :regular_user) }
     before { sign_in_as(:staff) }
 
@@ -302,19 +326,17 @@ RSpec.describe "Printers", type: :request do
 
     it "refuses array values for printer and user ids without creating a session or running them as SQL" do
       user
-      statements = []
-      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| statements << payload[:sql] }
-      expect do
-        patch link_printer_to_user_printers_path(format: :json), params: { printer: { printer_id: um2p.id, user_id: ["1=1"] } }
-        expect(response).to have_http_status(:bad_request)
-        expect(json).to eq("alert" => "Please add both printer and user.")
-        patch link_printer_to_user_printers_path(format: :json), params: { printer: { printer_id: ["1=1"], user_id: user.id } }
-        expect(response).to have_http_status(:bad_request)
-        expect(json).to eq("alert" => "Please add both printer and user.")
-      end.not_to change(PrinterSession, :count)
+      statements = capture_queries(ignore: [], cached: true) do
+        expect do
+          patch link_printer_to_user_printers_path(format: :json), params: { printer: { printer_id: um2p.id, user_id: ["1=1"] } }
+          expect(response).to have_http_status(:bad_request)
+          expect(json).to eq("alert" => "Please add both printer and user.")
+          patch link_printer_to_user_printers_path(format: :json), params: { printer: { printer_id: ["1=1"], user_id: user.id } }
+          expect(response).to have_http_status(:bad_request)
+          expect(json).to eq("alert" => "Please add both printer and user.")
+        end.not_to change(PrinterSession, :count)
+      end
       expect(statements.grep(/WHERE \(1=1\)/)).to be_empty
-    ensure
-      ActiveSupport::Notifications.unsubscribe(subscriber)
     end
 
     it "refuses hash values for printer and user ids" do
@@ -371,7 +393,8 @@ RSpec.describe "Printers", type: :request do
     end
   end
 
-  describe "PATCH send_print_failed_message_to_user" do
+  describe "PATCH send_print_failed_message_to_user",
+    mutant_expression: "PrintersController#send_print_failed_message_to_user" do
     let(:owner) { create(:user, :regular_user) }
     before { sign_in_as(:staff) }
 

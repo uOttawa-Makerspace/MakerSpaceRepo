@@ -1,7 +1,6 @@
 import { Collapse } from "bootstrap";
 import { RRule } from "rrule";
-import TomSelect from "tom-select";
-import { tomSelectOptions } from "./page_locale.js";
+import { newTomSelect } from "./tom_select.js";
 
 import { isHexColour } from "./calendar_background";
 import { timesShown } from "./calendar_helper";
@@ -74,13 +73,13 @@ onPageLoad("#eventModal", () => {
   let rankings = 0;
   let tomSelect;
 
-  // ---------------------------------------
   // Helper functions
-  // ---------------------------------------
   // The form fields hold Toronto wall-clock times, like the calendar.
+  const endsAfterStart = () =>
+    wallOfField(endTimeField.value) > wallOfField(startTimeField.value);
+
   function validateTimeRange() {
-    const valid =
-      wallOfField(endTimeField.value) > wallOfField(startTimeField.value);
+    const valid = endsAfterStart();
     timeError.classList.toggle("d-none", valid);
     saveButton.disabled = !valid;
     saveButton.classList.toggle("disabled", !valid);
@@ -107,24 +106,29 @@ onPageLoad("#eventModal", () => {
     refreshTomSelect();
   }
 
-  function handleDateIfAllDay() {
+  function snapToAllDay() {
     const startDate = startOfDay(wallOfField(startTimeField.value));
 
     startTimeField.value = fieldValue(startDate);
     endTimeField.value = fieldValue(startDate + DAY_MS);
     endTimeField.disabled = true;
 
-    const freq = frequency.value;
-    if (freq === "WEEKLY") {
-      const dayIndex = new Date(startDate).getUTCDay();
-      dayCheckboxes.forEach((checkbox, index) => {
-        checkbox.checked = index === dayIndex;
-      });
+    if (frequency.value === "WEEKLY") {
+      clearWeekdays();
+      tickWeekday(startDate);
     }
   }
 
-  const instantOfField = (field) =>
-    new Date(wallToInstant(wallFromString(field.value))).toISOString();
+  const clearWeekdays = () =>
+    dayCheckboxes.forEach((checkbox) => (checkbox.checked = false));
+  // Ticks the box of the weekday of a wall time.
+  const tickWeekday = (wallMs) =>
+    (dayCheckboxes[new Date(wallMs).getUTCDay()].checked = true);
+
+  // The UTC stamp of the instant of a Toronto wall time, as the server takes it.
+  const instantStamp = (wallMs) =>
+    new Date(wallToInstant(wallMs)).toISOString();
+  const instantOfField = (field) => instantStamp(wallFromString(field.value));
 
   // Asks the server which staff are unavailable for the event in the form
   // (its occurrences over four weeks) and redraws the list with the answer;
@@ -149,7 +153,8 @@ onPageLoad("#eventModal", () => {
       rankedStaff = ranked;
       document.getElementById("staff_load_error").classList.add("d-none");
       redrawStaff();
-      staffSelect.dataset.ranked = "true"; // the list shows the latest answer
+      // the list shows the latest answer; the value names what it was asked
+      staffSelect.dataset.ranked = query.toString();
     } catch (error) {
       console.error(error);
       if (ranking !== rankings) return;
@@ -162,9 +167,7 @@ onPageLoad("#eventModal", () => {
 
   // An event that ends before it starts has nothing to rank.
   function rankWhenTimed() {
-    if (wallOfField(endTimeField.value) > wallOfField(startTimeField.value)) {
-      rankStaff();
-    }
+    if (endsAfterStart()) rankStaff();
   }
 
   function refreshTomSelect() {
@@ -223,41 +226,38 @@ onPageLoad("#eventModal", () => {
       tomSelect.destroy();
     }
 
-    tomSelect = new TomSelect(
-      staffSelect,
-      tomSelectOptions(staffSelect, {
-        plugins: ["remove_button", "restore_on_backspace"],
-        render: {
-          option: (data, escape) => {
-            const color = isHexColour(data.color) ? data.color : "#000";
-            const unavailableDates = (data.unavailableDates || "")
-              .split(",")
-              .filter(Boolean);
-            const firstDate = unavailableDates[0]
-              ? new Date(unavailableDates[0]).toLocaleDateString(undefined, {
-                  timeZone: "America/Toronto",
-                })
-              : null;
-            const moreDates =
-              unavailableDates.length > 1
-                ? `+${unavailableDates.length - 1}`
-                : "";
+    tomSelect = newTomSelect(staffSelect, {
+      plugins: ["remove_button", "restore_on_backspace"],
+      render: {
+        option: (data, escape) => {
+          const color = isHexColour(data.color) ? data.color : "#000";
+          const unavailableDates = (data.unavailableDates || "")
+            .split(",")
+            .filter(Boolean);
+          const firstDate = unavailableDates[0]
+            ? new Date(unavailableDates[0]).toLocaleDateString(undefined, {
+                timeZone: "America/Toronto",
+              })
+            : null;
+          const moreDates =
+            unavailableDates.length > 1
+              ? `+${unavailableDates.length - 1}`
+              : "";
 
-            return `<div style="color: ${color}">
+          return `<div style="color: ${color}">
                     ${escape(data.text)} 
                     ${firstDate ? `<span style='color:red;'> (Unavailable ${firstDate}${moreDates})</span>` : ""}
                   </div>`;
-          },
         },
-        onItemAdd: function () {
-          this.setTextboxValue("");
-        },
-        valueField: "value",
-        labelField: "text",
-        searchField: ["text"],
-        create: false,
-      }),
-    );
+      },
+      onItemAdd: function () {
+        this.setTextboxValue("");
+      },
+      valueField: "value",
+      labelField: "text",
+      searchField: ["text"],
+      create: false,
+    });
   }
 
   function isTitleAutogenerated(title, allStaffNames) {
@@ -277,12 +277,10 @@ onPageLoad("#eventModal", () => {
     return regex.test(title);
   }
 
-  // ---------------------------------------
   // Event listeners
-  // ---------------------------------------
   allDayCheckbox.addEventListener("change", () => {
     if (allDayCheckbox.checked) {
-      handleDateIfAllDay();
+      snapToAllDay();
     } else {
       endTimeField.disabled = false;
       const start = wallToInstant(wallOfField(startTimeField.value));
@@ -294,7 +292,7 @@ onPageLoad("#eventModal", () => {
   // Auto-set end time when start time changes
   startTimeField.addEventListener("change", () => {
     if (allDayCheckbox.checked) {
-      handleDateIfAllDay();
+      snapToAllDay();
     }
     validateTimeRange();
     refreshTomSelect();
@@ -313,15 +311,9 @@ onPageLoad("#eventModal", () => {
     weeklyOptions.style.display = freq === "WEEKLY" ? "block" : "none";
     dayFreqError.classList.add("d-none");
 
-    // Reset checkboxes
-    dayCheckboxes.forEach((checkbox) => {
-      checkbox.checked = false;
-    });
-    // Set today's checkbox if frequency is WEEKLY
-    if (freq === "WEEKLY") {
-      const dayIndex = new Date(wallOfField(startTimeField.value)).getUTCDay();
-      if (dayCheckboxes[dayIndex]) dayCheckboxes[dayIndex].checked = true;
-    }
+    // Only the start's weekday ticked for weekly, no day otherwise
+    clearWeekdays();
+    if (freq === "WEEKLY") tickWeekday(wallOfField(startTimeField.value));
     buildRule(); // ranks the staff for the new repeat
   });
 
@@ -366,6 +358,7 @@ onPageLoad("#eventModal", () => {
   });
   // Reset the form
   modal.addEventListener("hidden.bs.modal", () => {
+    delete modal.dataset.shown;
     modal.querySelector("form").reset();
     modal.querySelector("#calendar_dialog_alert").replaceChildren();
     allDayCheckbox.checked = false;
@@ -377,17 +370,15 @@ onPageLoad("#eventModal", () => {
     options.style.display = "none";
     weeklyOptions.style.display = "none";
     // close accordion
-    const accordion = document.querySelector("#accordion .collapse");
-    if (accordion) {
-      const collapse = new Collapse(accordion, { toggle: false });
-      collapse.hide();
-    }
+    new Collapse(document.querySelector("#accordion .collapse"), {
+      toggle: false,
+    }).hide();
     // Reset TomSelect
     tomSelect?.destroy();
     tomSelect = null;
   });
   // Set values on modal open
-  modal.addEventListener("show.bs.modal", (e) => {
+  modal.addEventListener("show.bs.modal", () => {
     if (!startTimeField.value) {
       const now = wallOfField("");
       const nextHour = now - (now % HOUR_MS) + HOUR_MS;
@@ -403,18 +394,18 @@ onPageLoad("#eventModal", () => {
   });
 
   // Before form submission, send the instants of the Toronto times
-  document.getElementById("eventForm").addEventListener("submit", (e) => {
+  document.getElementById("eventForm").addEventListener("submit", () => {
     buildRule();
     const keepTimes = document.getElementById("keep_series_times");
     // sent ("1") only while the times are as the dialog filled them
     keepTimes.disabled = keepTimes.dataset.filled !== timesShown();
 
-    document.getElementById("utc_start_time").value = new Date(
-      wallToInstant(wallOfField(startTimeField.value)),
-    ).toISOString();
-    document.getElementById("utc_end_time").value = new Date(
-      wallToInstant(wallOfField(endTimeField.value)),
-    ).toISOString();
+    document.getElementById("utc_start_time").value = instantStamp(
+      wallOfField(startTimeField.value),
+    );
+    document.getElementById("utc_end_time").value = instantStamp(
+      wallOfField(endTimeField.value),
+    );
 
     tomSelect.sync();
 

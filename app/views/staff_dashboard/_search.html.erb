@@ -1,12 +1,12 @@
 <%# Two forms around one user picker: Sign In is a PUT form (with its CSRF token),
-    View a GET form (no token, so none ends up in the URL). staff_dashboard.js copies
-    the picked username into the submitted form's hidden field. %>
-<div class="input-group mb-3">
+    View a GET form (no token, so none ends up in the URL). The user-fastsearch
+    controller copies the picked username into the submitted form's hidden field. %>
+<div class="input-group mb-3" data-controller="user-fastsearch" data-action="submit->user-fastsearch#copy">
     <%= select_tag(:username, '', prompt: t('staff_dashboard.search.prompt', space: @space.name.titleize),
                    class: 'form-select',
                    id: 'user_dashboard_select',
                    aria: { label: t('common.names.search_users') },
-                   data: {user_search_bar: ''}) %>
+                   data: { controller: 'tom-select', tom_select_preset_value: 'user-search', user_fastsearch_target: 'picker' }) %>
     <%= form_with url: staff_dashboard_sign_in_users_path, method: :put, id: 'sign_in_user_fastsearch', style: 'display: contents' do %>
         <%= hidden_field_tag :username, nil, id: 'sign_in_user_fastsearch_username' %>
         <%= button_tag t('staff_dashboard.search.sign_in'), class: 'btn btn-primary' %>
@@ -67,19 +67,3 @@
     </div>
   </div>
 </details>
-
-<script type="text/javascript" charset="utf-8">
-
- window.searchForm = function () {
-   let form = document.getElementById('search_user_fastsearch');
-   if (form.elements['username'].value == "" || form.elements['username'].value == null || form.elements['username'].value == undefined) {
-     var query = document.createElement("input");
-     query.type = "hidden";
-     query.value = currentQuery;
-     query.name = "query";
-     form.appendChild(query);
-   }
-   form.submit();
- }
-</script>
-<%= vite_javascript_tag 'staff_dashboard_search', 'data-turbo-track': 'reload' %>

@@ -18,16 +18,8 @@ class UniProgram < ApplicationRecord
     UniProgram.unscoped.find_by(faculty: "")&.program || NO_PROGRAM_LABEL
   end
 
-  def self.unique_programs
-    distinct.pluck :program
-  end
-
   def self.all_faculties
     distinct.pluck :faculty
-  end
-
-  def self.all_departments
-    distinct.pluck :department
   end
 
   # Returns a list of active programs managed by each faculty. The program named in keep (a user's current choice)

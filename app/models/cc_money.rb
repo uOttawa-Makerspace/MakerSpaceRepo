@@ -177,12 +177,12 @@ class CcMoney < ApplicationRecord
     debit_all!(user, [[amount, attrs]]).first
   end
 
-  # Several debit rows (one per cart item) with ONE balance check and ONE cache refresh, inside
+  # Several debit rows (one per cart item) with ONE balance check, inside
   # the caller's transaction (ArgumentError otherwise). It always takes the wallet lock itself
   # (lock_wallet!): re-locking a row this transaction already holds is one cheap statement and
   # always correct. Under the lock it reads the balance uncached (the request's query cache may
   # hold a SUM from before the lock wait), raises InsufficientBalance if it does not cover the
-  # total, else writes the rows and sets the cached users.wallet with update_columns.
+  # total, else writes the rows.
   # entries: [[amount, attrs], ...]; amounts are integers >= 0 (0 writes a 0 row, free items).
   def self.debit_all!(user, entries)
     require_caller_transaction!(:debit_all!)
@@ -195,9 +195,7 @@ class CcMoney < ApplicationRecord
     total = amounts.sum
     raise InsufficientBalance.new(balance: balance, amount: total) if balance < total
 
-    rows = entries.zip(amounts).map { |(_, attrs), amount| create!(**(attrs || {}), user: user, cc: -amount) }
-    user.update_columns(wallet: balance - total)
-    rows
+    entries.zip(amounts).map { |(_, attrs), amount| create!(**(attrs || {}), user: user, cc: -amount) }
   end
 
   def self.require_caller_transaction!(name)

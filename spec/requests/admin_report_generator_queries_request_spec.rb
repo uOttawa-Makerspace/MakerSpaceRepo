@@ -4,7 +4,9 @@ require "rails_helper"
 
 # The popular hours and training attendees reports list every space. What they read per space and weekday must not
 # cost queries that grow with the number of spaces.
-RSpec.describe "Admin report generator per-space queries", type: :request do
+RSpec.describe "Admin report generator per-space queries",
+  type: :request,
+  mutant_expression: "Admin::ReportGeneratorController*" do
   include Chunk18Helpers
 
   let(:march_10) { Time.utc(2026, 3, 10, 15, 0, 0) }
@@ -29,7 +31,7 @@ RSpec.describe "Admin report generator per-space queries", type: :request do
     space
   end
 
-  describe "popular hours" do
+  describe "popular hours", mutant_expression: "Admin::ReportGeneratorController#index" do
     def popular_hours_queries
       count_queries { get admin_report_generator_index_path, params: { report_type: "popular_hours" } }
     end
@@ -58,7 +60,7 @@ RSpec.describe "Admin report generator per-space queries", type: :request do
     end
   end
 
-  describe "training attendees" do
+  describe "training attendees", mutant_expression: "Admin::ReportGeneratorController#index" do
     def attendees_queries
       count_queries { get admin_report_generator_index_path, params: range.merge(report_type: "training_attendees") }
     end

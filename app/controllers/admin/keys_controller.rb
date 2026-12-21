@@ -65,18 +65,18 @@ class Admin::KeysController < AdminAreaController
   end
 
   def destroy
-    flash_write(@key, "keys.not_deleted", I18n.t("admin_pages.keys.flash.deleted"), destroy: true) { @key.destroy }
+    write_flash(@key, "errors.admin.keys.not_deleted", I18n.t("admin_pages.keys.flash.deleted"),
+                destroy: true) { @key.destroy }
     redirect_to admin_keys_path
   end
 
   def assign
-    @admin_options =
-      User.where(role: "admin").order("LOWER(name) ASC").pluck(:name, :id)
+    @admin_options = User.admin_options
     @staff_options =
       User
         .key_assignable
         .includes(:key_request)
-        .order("LOWER(name) ASC")
+        .by_name
         .map { |user| ["#{user.name} #{request_label(user.key_request)}", user.id] }
   end
 
@@ -167,7 +167,7 @@ class Admin::KeysController < AdminAreaController
   # Only a request that is still waiting can be approved or denied.
   def answer_key_request(failure_key, notice, &change)
     if @key_request.status_waiting_for_approval?
-      flash_write(@key_request, "keys.#{failure_key}", notice, &change)
+      write_flash(@key_request, "errors.admin.keys.#{failure_key}", notice, &change)
     else
       flash[:alert] = I18n.t("errors.admin.keys.request_not_waiting")
     end
@@ -175,13 +175,9 @@ class Admin::KeysController < AdminAreaController
   end
 
   def failure_message(key, error)
-    detail =
-      if error.is_a?(ActiveRecord::RecordInvalid)
-        error.record.errors.full_messages.to_sentence
-      else
-        error.message
-      end
-    [I18n.t("errors.admin.keys.#{key}"), detail].join(" ")
+    return validation_message(error.record, "errors.admin.keys.#{key}") if error.is_a?(ActiveRecord::RecordInvalid)
+
+    [I18n.t("errors.admin.keys.#{key}"), error.message].join(" ")
   end
 
   def set_key

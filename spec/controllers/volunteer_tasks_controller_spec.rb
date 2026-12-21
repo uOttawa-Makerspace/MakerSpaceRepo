@@ -119,7 +119,7 @@ RSpec.describe VolunteerTasksController, type: :controller do
         post :create, params: { volunteer_task: volunteer_task_params }
       }.to change(VolunteerTask, :count).by(0)
       expect(response).to redirect_to root_path
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
     end
   end
 

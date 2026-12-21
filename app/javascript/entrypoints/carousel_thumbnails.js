@@ -33,7 +33,7 @@ function wrapExistingIframes() {
 }
 
 // ── Pause helper ──────────────────────────────────────────────────
-function pauseAllYTPlayersIn(slide) {
+export function pauseAllYTPlayersIn(slide) {
   if (!slide) return;
   slide.querySelectorAll("iframe.youtube-embed").forEach((iframe) => {
     const player = ytPlayers[iframe.id];

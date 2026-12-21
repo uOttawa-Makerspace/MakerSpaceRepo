@@ -1,22 +1,21 @@
 # frozen_string_literal: true
 
 class Upvote < ApplicationRecord
-  belongs_to :user, optional: true
+  belongs_to :user
   belongs_to :comment, optional: true
 
   validates :comment_id, uniqueness: { scope: :user_id }
-  validates :user_id, presence: true
 
   def self.voted?(user_id, comment_id)
     find_by(comment_id: comment_id, user_id: user_id).present?
   end
 
-  # Records the vote and counts it on the comment in the same transaction. False when the user already voted on the
-  # comment: a repeated click, or two simultaneous requests of which the unique index lets only one through.
-  # Nothing is counted in that case.
+  # Records the vote, counts it on the comment and moves the author's reputation, in the same transaction. False
+  # when the user already voted on the comment: a repeated click, or two simultaneous requests of which the unique
+  # index lets only one through. Nothing is counted in that case.
   def self.cast(user, comment, downvote)
     transaction do
-      user.upvotes.build(comment_id: comment.id, downvote: downvote).save && count_on(comment, weight(downvote))
+      user.upvotes.build(comment_id: comment.id, downvote: downvote).save && comment.count_vote(weight(downvote))
     end
   rescue ActiveRecord::RecordNotUnique
     false
@@ -28,7 +27,7 @@ class Upvote < ApplicationRecord
     transaction do
       vote = user.upvotes.lock.find_by(comment_id: comment.id)
       vote.present? && vote.downvote != downvote && vote.update!(downvote: downvote) &&
-        count_on(comment, 2 * weight(downvote))
+        comment.count_vote(2 * weight(downvote))
     end
   end
 
@@ -36,7 +35,8 @@ class Upvote < ApplicationRecord
   def self.retract(user, comment, downvote)
     transaction do
       vote = user.upvotes.lock.find_by(comment_id: comment.id)
-      vote.present? && vote.downvote == downvote && vote.destroy.present? && count_on(comment, -weight(downvote))
+      vote.present? && vote.downvote == downvote && vote.destroy.present? &&
+        comment.count_vote(-weight(downvote))
     end
   end
 
@@ -44,12 +44,4 @@ class Upvote < ApplicationRecord
   def self.weight(downvote)
     downvote ? -1 : 1
   end
-
-  # Moves the comment's counter. If no row was touched the comment is gone: the error rolls back the vote that was
-  # just changed instead of leaving it uncounted.
-  def self.count_on(comment, amount)
-    Comment.update_counters(comment.id, upvote: amount).positive? ||
-      raise(ActiveRecord::RecordNotFound, "Comment #{comment.id} is gone; the vote was not changed")
-  end
-  private_class_method :count_on
 end

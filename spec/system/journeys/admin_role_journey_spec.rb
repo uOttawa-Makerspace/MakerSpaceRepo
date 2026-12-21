@@ -28,8 +28,9 @@ RSpec.describe "Journey: admin changes a role", type: :system do
       log_in_as(admin)
       open_roles_tab
       choose "role_staff"
+      expect(page).to have_checked_field("role_staff")
       click_button "Update"
-      wait_until { member.reload.role == "staff" }
+      wait_until("role not saved as staff") { member.reload.role == "staff" }
       open_roles_tab
       expect(page).to have_checked_field("role_staff")
     end
@@ -48,8 +49,9 @@ RSpec.describe "Journey: admin changes a role", type: :system do
     as_actor(:admin) do
       open_roles_tab
       choose "role_regular_user"
+      expect(page).to have_checked_field("role_regular_user")
       click_button "Update"
-      wait_until { member.reload.role == "regular_user" }
+      wait_until("role not saved as regular user") { member.reload.role == "regular_user" }
     end
 
     as_actor(:member) do

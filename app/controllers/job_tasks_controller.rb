@@ -30,7 +30,7 @@ class JobTasksController < SessionsController
   def edit
     @step = params[:step].to_i
 
-    if @job_task.job_type&.name == "Design Services"
+    if @job_task.design_services?
       @job_type = JobType.find(@job_task.job_type_id)
       @service_groups = JobServiceGroup.not_deleted.where(job_type: @job_type).order(:id)
       return render "job_orders/wizard/service"
@@ -56,31 +56,30 @@ class JobTasksController < SessionsController
   def update
     return unless apply_change { apply_task_update! }
 
-    @job_task.prefix_file_names
-
     # The wizard's comments are posted to the order chat once the change has committed. They change neither the bill
     # nor the work, so they never send a quoted order back to staff.
     @job_order.post_chat_message(params[:comments], current_user) if params[:comments].present?
 
-    # Don't do default next step behaviour for oddball cases
     return redirect_to edit_job_order_job_task_path(@job_order, @job_task, step: 1) if params[:add_another] == "true"
-    return redirect_to job_order_path(@job_order) if params[:save_draft].present? && params[:save_draft] == "true"
+    return redirect_to job_order_path(@job_order) if params[:save_draft] == "true"
+    return redirect_to edit_job_order_job_task_path(@job_order, @job_task, step: next_step) unless last_step?
 
-    if @job_task.job_type&.name == "Design Services"
-      submit_for_approval
-      return redirect_to job_order_path(@job_order)
-    end
-
-    next_step = params[:step].to_i + 1
-    if next_step >= 5
-      submit_for_approval
-      redirect_to job_order_path(@job_order)
-    else
-      redirect_to edit_job_order_job_task_path(@job_order, @job_task, step: next_step)
-    end
+    submit_for_approval
+    redirect_to job_order_path(@job_order)
   end
 
   private
+
+  # The wizard step after the one just submitted.
+  def next_step
+    params[:step].to_i + 1
+  end
+
+  # Whether the step just submitted ends the wizard and submits the order: the service step of a Design Services
+  # task, or step 4 (submission) of any other.
+  def last_step?
+    @job_task.design_services? || next_step >= 5
+  end
 
   # What the options step lists, with the lookups it needs per option made once for all of them: the task's own rows
   # (with their uploaded file) and, for job-wide options, the other task of the order that already selected them.
@@ -144,8 +143,8 @@ class JobTasksController < SessionsController
     @job_order.job_tasks.create!(title: "Task ##{next_task_number}")
   end
 
-  # The wizard step's writes. Raises ActiveRecord::RecordInvalid (rolling the whole step back) when the task, an
-  # option or a custom service does not validate.
+  # The wizard step's writes, with the stored names of the files it attached. Raises ActiveRecord::RecordInvalid
+  # (rolling the whole step back) when the task, an option or a custom service does not validate.
   def apply_task_update!
     use_custom_service! if params[:job_task] && params[:job_task][:job_service_id] == "custom"
 
@@ -155,6 +154,7 @@ class JobTasksController < SessionsController
     remove_unsubmitted_options!(submitted_options.keys) if params[:step].to_i == 3
 
     @job_task.update!(job_task_params.except(:job_task_options_attributes)) if job_task_params.present?
+    @job_task.prefix_file_names
     @job_task = create_next_task! if params[:add_another] == "true"
   end
 
@@ -197,17 +197,31 @@ class JobTasksController < SessionsController
       break
     end
 
-    return unless service_group_id && custom_service_name.present?
+    unless service_group_id && custom_service_name.present?
+      # A custom choice without a name keeps the task's current service.
+      params[:job_task][:job_service_id] = @job_task.job_service_id.to_s
+      return
+    end
 
-    custom_service = @job_order.job_services.find_or_initialize_by(
-      user_created: true,
-      job_service_group_id: service_group_id
-    )
-    custom_service.name = custom_service_name
-    custom_service.save!
-
+    custom_service = save_custom_service!(service_group_id, custom_service_name)
     params[:job_task][:job_service_id] = custom_service.id.to_s
     @job_task.new_custom_service = custom_service
+  end
+
+  # The task's own custom service in the group is renamed in place unless another task uses it; otherwise the task
+  # gets a new custom service, recorded against this order. A group outside the task's job type is refused (raises
+  # ActiveRecord::RecordInvalid, rolling the step back).
+  def save_custom_service!(service_group_id, name)
+    unless @job_task.custom_service_group?(service_group_id)
+      @job_task.errors.add(:job_service, :not_available_for_task)
+      raise ActiveRecord::RecordInvalid, @job_task
+    end
+
+    custom_service = @job_task.renamable_custom_service_in(service_group_id) ||
+                     JobService.new(user_created: true, job_service_group_id: service_group_id, job_order_id: @job_order.id)
+    custom_service.name = name
+    custom_service.save! # JobService#update (CopiesOnEdit) keeps a deleted copy; a custom name is saved in place
+    custom_service
   end
 
   def job_task_params
@@ -260,7 +274,7 @@ class JobTasksController < SessionsController
   # Creating, changing and deleting tasks is for the order's owner or an admin
   # (the same rule the order page uses to show the task buttons).
   def authorize_order_owner!
-    return if current_user.admin? || current_user.id == @job_order.user_id
+    return if @job_order.tasks_managed_by?(current_user)
 
     flash[:alert] = t("job_orders.alerts.no_permission")
     redirect_to new_job_orders_path
@@ -269,7 +283,7 @@ class JobTasksController < SessionsController
   # Viewing the wizard: same audience as JobOrdersController#set_job_order,
   # owner, staff or admin.
   def authorize_order!
-    return if current_user.admin? || current_user.staff? || current_user.id == @job_order.user_id
+    return if @job_order.accessible_by?(current_user)
 
     flash[:alert] = t("job_orders.alerts.no_permission")
     redirect_to new_job_orders_path

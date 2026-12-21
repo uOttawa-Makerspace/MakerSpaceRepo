@@ -68,19 +68,30 @@ class ScormExtractor
       return unless extra
 
       [extra.to_c_dir_bin, extra.to_local_bin].each do |bytes|
-        pos = 0
-        while pos + 4 <= bytes.bytesize
-          size = bytes.byteslice(pos + 2, 2).unpack1('v')
-          data = bytes.byteslice(pos + 4, size).to_s
-          if bytes.byteslice(pos, 2) == UNICODE_PATH_FIELD && data.bytesize > 5 && data.getbyte(0) == 1 &&
-               data.byteslice(1, 4).unpack1('V') == Zlib.crc32(raw)
-            name = data.byteslice(5..).force_encoding(Encoding::UTF_8)
-            return name if name.valid_encoding?
-          end
-          pos += 4 + size
-        end
+        name = unicode_name_in(bytes, raw)
+        return name if name
       end
       nil
+    end
+
+    # The first trusted, valid UTF-8 name among the extra fields in one block of bytes
+    def unicode_name_in(bytes, raw)
+      pos = 0
+      while pos + 4 <= bytes.bytesize
+        size = bytes.byteslice(pos + 2, 2).unpack1('v')
+        data = bytes.byteslice(pos + 4, size).to_s
+        if unicode_path_field?(bytes.byteslice(pos, 2), data, raw)
+          name = data.byteslice(5..).force_encoding(Encoding::UTF_8)
+          return name if name.valid_encoding?
+        end
+        pos += 4 + size
+      end
+      nil
+    end
+
+    def unicode_path_field?(id, data, raw)
+      id == UNICODE_PATH_FIELD && data.bytesize > 5 && data.getbyte(0) == 1 &&
+        data.byteslice(1, 4).unpack1('V') == Zlib.crc32(raw)
     end
   end
 end

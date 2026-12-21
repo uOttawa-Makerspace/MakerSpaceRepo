@@ -72,7 +72,9 @@ describe("launch-modal", () => {
     $("open").click();
     await vi.waitFor(() => expect(modal.show).toHaveBeenCalled());
 
-    expect(fetch).toHaveBeenCalledWith("/jobs/7");
+    expect(fetch).toHaveBeenCalledWith("/jobs/7", {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    });
     expect(
       [...document.querySelectorAll('[data-launch-modal-target="id"]')].map(
         (e) => e.innerText,

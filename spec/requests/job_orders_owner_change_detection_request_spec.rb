@@ -7,7 +7,8 @@ require "rails_helper"
 # (work fingerprint). Its own validation failures are task errors and roll the
 # whole step back. A send-back that cannot be written is a reported "could not
 # send back" error with nothing committed, never a task error, never swallowed.
-RSpec.describe "Owner changes: what counts, and how failures surface", type: :request do
+RSpec.describe "Owner changes: what counts, and how failures surface", type: :request,
+  mutant_expression: ["JobTasksController*", "JobOrdersController*"] do
   let(:owner) { create(:user, :regular_user) }
   let(:admin) { create(:user, :admin) }
   let(:print_type) { JobType.find_by!(name: "3D Print") }
@@ -53,7 +54,8 @@ RSpec.describe "Owner changes: what counts, and how failures surface", type: :re
     expect(requote_mails).to be_empty
   end
 
-  describe "no-op and non-billing writes keep the quote" do
+  describe "no-op and non-billing writes keep the quote",
+    mutant_expression: ["JobTasksController#update", "JobTasksController#destroy", "JobTasksController#create"] do
     it "an admin clicking Next on step 1 without changing anything" do
       order = quoted_order!
       session_login!(admin)
@@ -107,7 +109,8 @@ RSpec.describe "Owner changes: what counts, and how failures surface", type: :re
     end
   end
 
-  describe "the step's own validation failures" do
+  describe "the step's own validation failures",
+    mutant_expression: ["JobTasksController#update", "JobTasksController#destroy"] do
     # An already-selected option is found, not built, so the task's autosave never sees it: its failed update used
     # to vanish while the rest of the step committed (and sent the order back).
     it "an invalid file on an already-selected option fails the whole step: nothing saved, no send-back" do
@@ -136,7 +139,8 @@ RSpec.describe "Owner changes: what counts, and how failures surface", type: :re
     end
   end
 
-  describe "a send-back that cannot be written" do
+  describe "a send-back that cannot be written",
+    mutant_expression: ["JobTasksController#destroy", "JobOrdersController#pay"] do
     def break_send_back!
       allow_any_instance_of(JobOrderStatus).to receive(:save!).and_raise(ActiveRecord::RecordInvalid.new(JobOrderStatus.new))
     end

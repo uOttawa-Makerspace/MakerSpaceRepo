@@ -119,7 +119,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
     it "keeps the event published when the unpublish confirmation is refused", js: true, skip_bullet: true do
       open_admin_calendar
       open_event("Team sync")
-      dismiss_confirm("Unpublish this event?") { click_button "Unpublish" }
+      dismiss_confirm_click "Unpublish", "Unpublish this event?"
 
       expect(single.reload.draft).to be(false)
       expect(page).to have_css("#eventModal[data-shown=true]")
@@ -128,7 +128,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
     it "unpublishes a published event from the modal and shows it as a draft", js: true, skip_bullet: true do
       open_admin_calendar
       open_event("Team sync")
-      accept_confirm(/Unpublish this event\?.*whole series/) { click_button "Unpublish" }
+      accept_confirm_click "Unpublish", /Unpublish this event\?.*whole series/
 
       expect_flash("Event unpublished successfully.")
       expect(single.reload.draft).to be(true)
@@ -234,7 +234,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       open_admin_calendar
       open_event("Open lab", index: 1)
       expect(field_value("recurrence_until")).to eq("2027-03-31")
-      accept_confirm { within("#eventModal") { click_button "Cancel" } }
+      within("#eventModal") { accept_confirm_click "Cancel" }
       expect(page).to have_no_css("#eventModal.show", visible: :all)
       open_event("Night lab", index: 1)
 
@@ -293,7 +293,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       series = create_series
       open_admin_calendar
       open_event("Open lab", index: 1)
-      accept_confirm(/whole series/) { click_button "Unpublish" }
+      accept_confirm_click "Unpublish", /whole series/
 
       expect_flash("Event unpublished successfully.")
       expect(series.reload.draft).to be(true)
@@ -390,7 +390,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       fill_in "description", with: "Calculus tutorial"
       click_button "Update"
 
-      eventually { unavail.reload.description == "Calculus tutorial" }
+      wait_until("expected: unavail.reload.description == \"Calculus tutorial\"") { unavail.reload.description == "Calculus tutorial" }
       expect(unavail.reload.description).to eq("Calculus tutorial")
     end
 
@@ -402,7 +402,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       fill_in "description", with: "Calculus tutorial"
       click_button "Update"
 
-      eventually { unavail.reload.description == "Calculus tutorial" }
+      wait_until("expected: unavail.reload.description == \"Calculus tutorial\"") { unavail.reload.description == "Calculus tutorial" }
       expect(unavail.reload.title).to eq("Lecture")
     end
 
@@ -417,7 +417,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       fill_in "description", with: "Calculus tutorial"
       click_button "Update"
 
-      eventually { unavail.reload.description == "Calculus tutorial" }
+      wait_until("expected: unavail.reload.description == \"Calculus tutorial\"") { unavail.reload.description == "Calculus tutorial" }
       expect(unavail.reload.title).not_to include("🚫")
     end
 

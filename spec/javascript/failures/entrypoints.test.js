@@ -200,19 +200,12 @@ describe("volunteer request search (volunteer_task_requests.js)", () => {
   });
 });
 
-describe("staff picker search (add_new_staff.js)", () => {
+describe("staff picker search (the new-staff picker preset)", () => {
   async function load(fetchMock) {
     global.fetch = fetchMock;
-    let options;
-    vi.doMock("tom-select", () => ({
-      default: class {
-        constructor(_el, opts) {
-          options = opts;
-        }
-      },
-    }));
-    document.body.innerHTML = '<select id="new_staff_select"></select>';
-    await import("../../../app/javascript/entrypoints/add_new_staff.js");
+    const { tomSelectPreset } =
+      await import("../../../app/javascript/src/tom_select_presets.js");
+    const options = tomSelectPreset("new-staff");
     const callback = vi.fn();
     options.load("ab", callback);
     await flush();
@@ -223,7 +216,9 @@ describe("staff picker search (add_new_staff.js)", () => {
     const callback = await load(
       answerWith(200, { users: [{ username: "ab", name: "Abe" }] }),
     );
-    expect(callback).toHaveBeenCalledWith([{ id: "ab", name: "Abe" }]);
+    expect(callback).toHaveBeenCalledWith([
+      { id: "ab", name: "Abe", username: "ab" },
+    ]);
     expect(toasts).toEqual([]);
   });
 

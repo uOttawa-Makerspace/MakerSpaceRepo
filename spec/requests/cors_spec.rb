@@ -7,7 +7,9 @@ require "rails_helper"
 # and Design Day everywhere, the Pages previews on staging only, localhost:5173 in
 # development/test only (spec/lib/cors_origins_spec.rb covers each environment).
 # This is the test env.
-RSpec.describe "CORS origin allow-list", type: :request do
+# Tagged for no mutant subject: the middleware reads its allow-list once, when the app boots
+# (config/initializers/cors.rb), so a mutated CorsOrigins method never reaches these requests.
+RSpec.describe "CORS origin allow-list", type: :request, mutant_expression: [] do
   def acao(origin)
     get "/admin/design_day/data", headers: { "Origin" => origin }
     response.headers["Access-Control-Allow-Origin"]
@@ -70,7 +72,7 @@ end
 
 # /api/* has its own resource: same anchored origins, no credentials, an explicit
 # header and method list. The credentialed catch-all must not answer /api paths.
-RSpec.describe "CORS for /api/*", type: :request do
+RSpec.describe "CORS for /api/*", type: :request, mutant_expression: [] do
   def preflight(origin, path: "/api/v1/session", method: "POST", headers: "authorization,content-type")
     process :options, path, headers: {
       "Origin" => origin,
@@ -136,7 +138,7 @@ end
 
 # The Design Day resource matches exactly /api/v1/design_day (optional trailing slash): a
 # look-alike path such as /api/v1/design_day_x is an ordinary /api path.
-RSpec.describe "CORS Design Day path anchoring", type: :request do
+RSpec.describe "CORS Design Day path anchoring", type: :request, mutant_expression: [] do
   let(:dd) { "https://designday.makerepo.com" }
   let(:staff) { "https://app.makerepo.com" }
 

@@ -7,7 +7,7 @@ require "rails_helper"
 # held payments refunded, dismissed or settled by an assignment, the checkout link (a new draft, a replaced one),
 # the draft removed when a rental is cancelled or starts a new term, and the draft sweep. Each example pins what
 # the rental and payment columns become, and the payment checkout records and ledger entries written beside them.
-RSpec.describe "Locker payment records", type: :request do
+RSpec.describe "Locker payment records", type: :request, mutant_expression: "CustomWebhooksController*" do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -25,6 +25,13 @@ RSpec.describe "Locker payment records", type: :request do
     { id: id, tags: [tag], total_price: "20.00", currency: "CAD",
       line_items: [{ title: "TEST locker on #{Rails.env} environment.", price: "20.00", quantity: 1 }],
       metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }] }.merge(extra)
+  end
+
+  # The tags of an order made from the rental's draft `gid`, as Shopify sends them: the draft's tags, its checkout tag
+  # among them, as one comma-separated string (the order body names no draft_order_id).
+  def draft_tags(rental, gid)
+    checkout = PaymentCheckout.find_by!(reference: rental, provider_id: gid)
+    "#{tag}, locker_rental:#{rental.id}, #{Payments::ShopifyAdapter.checkout_tag(checkout.id)}"
   end
 
   def deliver(topic, params)
@@ -61,7 +68,9 @@ RSpec.describe "Locker payment records", type: :request do
     end
   end
 
-  describe "a paid order" do
+  describe "a paid order",
+    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
+                        "ShopOrderApplier::LockerHandler"] do
     it "by card activates the rental, keeps its draft id and records one applied payment" do
       rental = with_draft(create(:locker_rental, :await_payment))
       deliver(:paid, payload(rental, id: 5001))
@@ -90,20 +99,22 @@ RSpec.describe "Locker payment records", type: :request do
       expect(payment.ledger_entry_id).to be_present
     end
 
-    it "pays the checkout of the draft the order names, never the rental's newer open one" do
+    it "holds a payment through a voided checkout's draft, named by its checkout tag, and pays that checkout, never the newer open one" do
       rental = with_draft(create(:locker_rental, :await_payment), "gid://shopify/DraftOrder/9002")
       PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: "gid://shopify/DraftOrder/9001",
                               status: :void, term: rental.owned_until.to_date) # last term's, voided at the new term
-      deliver(:paid, payload(rental, id: 5015, draft_order_id: 9001))
+      deliver(:paid, payload(rental, id: 5015, tags: draft_tags(rental, "gid://shopify/DraftOrder/9001")))
 
-      expect(rental.reload.state).to eq("active")
+      expect(rental.reload.state).to eq("await_payment")
+      expect(LockerPayment.find_by!(shopify_order_id: "5015"))
+        .to have_attributes(status: "held", hold_reason: "checkout_void", shopify_draft_order_id: "gid://shopify/DraftOrder/9001")
       expect(checkouts(rental).map { |c| c.values_at(1, 2) })
-        .to contain_exactly(["gid://shopify/DraftOrder/9002", "open"], ["gid://shopify/DraftOrder/9001", "void"])
+        .to contain_exactly(["gid://shopify/DraftOrder/9002", "open"], ["gid://shopify/DraftOrder/9001", "paid"])
     end
 
-    it "pays the checkout of the draft the order names when that is the open one" do
+    it "pays the checkout the order's checkout tag names when that is the open one" do
       rental = with_draft(create(:locker_rental, :await_payment))
-      deliver(:paid, payload(rental, id: 5016, draft_order_id: 9001))
+      deliver(:paid, payload(rental, id: 5016, tags: draft_tags(rental, rental.shopify_draft_order_id)))
 
       expect(checkouts(rental).map(&:third)).to eq(%w[paid])
     end
@@ -120,7 +131,9 @@ RSpec.describe "Locker payment records", type: :request do
     end
   end
 
-  describe "a held payment" do
+  describe "a held payment",
+    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
+                        "ShopOrderApplier::LockerHandler"] do
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) } }
 
     before { deliver(:paid, payload(rental, id: 5004)) }
@@ -169,7 +182,7 @@ RSpec.describe "Locker payment records", type: :request do
     expect(ledger(payment).map(&:second)).to eq(%w[payment])
   end
 
-  describe "the checkout link" do
+  describe "the checkout link", mutant_expression: "LockerRental#checkout_link" do
     let!(:fake) { stub_shopify_admin!.tap { |f| f.draft_id = gid } }
 
     it "creates and stores a draft for a rental awaiting payment" do
@@ -243,7 +256,9 @@ RSpec.describe "Locker payment records", type: :request do
     expect(checkouts(no_draft)).to be_empty
   end
 
-  describe "a checkout or ledger row already there" do
+  describe "a checkout or ledger row already there",
+    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
+                        "ShopOrderApplier::LockerHandler"] do
     let(:check_adapter) { instance_double(Payments::ShopifyAdapter) }
     let(:reports) { [] }
 

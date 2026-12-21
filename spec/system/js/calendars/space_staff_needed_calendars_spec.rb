@@ -31,7 +31,7 @@ RSpec.describe "Space settings: staff needed calendars", type: :system do
     click_button "New Calendar"
     click_button "New Calendar"
 
-    expect(rows.size).to eq(2)
+    expect(page).to have_css("#link-container .upload-file-input", count: 2)
     expect(rows.last.all("input[type=text]").map(&:value)).to eq(["", ""])
     expect(rows.last["id"]).to eq("")
   end
@@ -48,6 +48,7 @@ RSpec.describe "Space settings: staff needed calendars", type: :system do
     StaffNeededCalendar.create!(calendar_url: "https://feeds.example.org/a.ics", name: "A", space_id: space.id)
     open_settings
     click_button "New Calendar"
+    expect(page).to have_css("#link-container .upload-file-input", count: 2)
     new_row = rows.last
     new_row.all("input[type=text]")[0].set("Timetable")
     new_row.all("input[type=text]")[1].set("https://feeds.example.org/b.ics")

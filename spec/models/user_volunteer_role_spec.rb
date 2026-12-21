@@ -4,12 +4,12 @@ require "rails_helper"
 
 # Chunk 13: program-based role derivation as it affects volunteer access.
 RSpec.describe User, "volunteer derivation", type: :model do
-  it "volunteer? / volunteer_program? depend on a Volunteer Program row, not users.role" do
+  it "volunteer? depends on a Volunteer Program row, not users.role" do
     role_only = create(:user, :volunteer)
-    expect([role_only.role, role_only.volunteer?, role_only.volunteer_program?]).to eq(["volunteer", false, false])
+    expect([role_only.role, role_only.volunteer?]).to eq(["volunteer", false])
     regular = create(:user, :regular_user)
     Program.create!(user: regular, program_type: Program::VOLUNTEER)
-    expect([regular.role, regular.volunteer?, regular.volunteer_program?]).to eq(["regular_user", true, true])
+    expect([regular.role, regular.volunteer?]).to eq(["regular_user", true])
   end
 
   it "ignores the program's active flag and other program types" do
@@ -36,10 +36,6 @@ RSpec.describe User, "volunteer derivation", type: :model do
     expect(User.volunteers).to eq([v])
   end
 
-  it "return_program_status reports the volunteer flag" do
-    expect(create(:user, :volunteer_with_volunteer_program).return_program_status).to include(volunteer: true, dev: false)
-  end
-
   it "a user cannot join the Volunteer Program twice" do
     user = create(:user, :volunteer_with_volunteer_program)
     dup = Program.new(user: user, program_type: Program::VOLUNTEER)
@@ -47,14 +43,9 @@ RSpec.describe User, "volunteer derivation", type: :model do
     expect(dup.errors[:user]).to eq(["An user can only join a program once"])
   end
 
-  it "get_volunteer_tasks_from_volunteer_joins returns tasks of active joins only; update_wallet stores the CC total" do
+  it "get_total_cc sums the CC rows" do
     user = create(:user, :volunteer_with_volunteer_program)
-    task = create(:volunteer_task)
-    create(:volunteer_task_join, :active, user: user, volunteer_task: task)
-    create(:volunteer_task_join, :not_active, user: user)
-    expect(user.get_volunteer_tasks_from_volunteer_joins).to eq([task])
     create(:cc_money, user: user, cc: 15)
-    user.update_wallet
-    expect(user.reload.wallet).to eq(15)
+    expect(user.reload.get_total_cc).to eq(15)
   end
 end

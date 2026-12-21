@@ -10,9 +10,7 @@ RSpec.describe "Pickers on admin pages reached by a Turbo visit", type: :system,
 
   def expect_picker_after_turbo_visit(path, id)
     log_in_as(admin, to: admin_users_path)
-    wait_for_app_js
-    page.execute_script("Turbo.visit(#{path.to_json})")
-    expect(page).to have_current_path(path)
+    turbo_visit_and_wait(path)
     expect(page).to have_css("##{id}.tomselected", visible: :all)
     expect(page).to have_no_css("##{id} + .ts-wrapper + .ts-wrapper", visible: :all)
   end

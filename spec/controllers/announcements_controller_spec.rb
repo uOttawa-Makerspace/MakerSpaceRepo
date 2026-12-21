@@ -42,7 +42,7 @@ RSpec.describe AnnouncementsController, type: :controller do
         session[:user_id] = @regular_user.id
         get :index
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -69,7 +69,7 @@ RSpec.describe AnnouncementsController, type: :controller do
         session[:user_id] = @regular_user.id
         get :new
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -96,7 +96,7 @@ RSpec.describe AnnouncementsController, type: :controller do
         session[:user_id] = @regular_user.id
         get :show, params: { id: @announcement_volunteer.id }
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -123,7 +123,7 @@ RSpec.describe AnnouncementsController, type: :controller do
         session[:user_id] = @regular_user.id
         get :edit, params: { id: @announcement_volunteer.id }
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -178,7 +178,7 @@ RSpec.describe AnnouncementsController, type: :controller do
           post :create, params: { announcement: announcement_params }
         }.to change(Announcement, :count).by(0)
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -249,7 +249,7 @@ RSpec.describe AnnouncementsController, type: :controller do
           "volunteer"
         )
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -293,7 +293,7 @@ RSpec.describe AnnouncementsController, type: :controller do
           delete :destroy, params: { id: @announcement_volunteer.id }
         }.to change(Announcement, :count).by(0)
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end

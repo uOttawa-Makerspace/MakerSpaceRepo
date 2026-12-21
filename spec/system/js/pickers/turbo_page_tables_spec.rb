@@ -55,7 +55,8 @@ RSpec.describe "Page tables on Turbo visits and on going back", type: :system, s
     include_context "with lockers on"
 
     before do
-      create(:locker, specifier: "101", locker_size: size_small, audience: "general")
+      # The id holds "102": the search matches what the row shows, not its link.
+      create(:locker, id: 9_102_101, specifier: "101", locker_size: size_small, audience: "general")
       create(:locker, specifier: "102", locker_size: size_large, audience: "general")
     end
 

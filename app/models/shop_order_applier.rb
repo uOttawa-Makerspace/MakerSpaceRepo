@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # Applies one stored Shopify order (a ProcessedOrder row) to the site: the locker payment, the membership paid and
-# the CC Money credit of an orders/paid delivery, or the locker payment of an orders/fulfilled (cash) one. The row's
-# PaymentEvent names the products the order is for, and HANDLERS maps each kind to the handler that applies it.
+# the CC Money credit of an orders/paid delivery, the locker payment of an orders/fulfilled (cash) one, or the reversal
+# of a voided cash locker payment for an orders/cancelled one. The row's PaymentEvent names the products the order is
+# for, and HANDLERS (CANCELLATION_HANDLERS for a cancellation) maps each kind to the handler that applies it.
 #
 # Everything is applied in ONE transaction together with the row's status change, with the lock waits bounded
 # (own_transaction), after the row is locked FOR UPDATE: a second run of the same order finds it applied and does
@@ -24,6 +25,14 @@ class ShopOrderApplier
   # on without that reference. The locker and membership branches that needed it apply nothing (the reference is
   # unknown, not absent); the others apply as designed.
   class MetafieldLookupRejected < StandardError; end
+  # A cancelled cash locker order whose payment was reversed, but whose rental was kept as it is (see
+  # LockerRental::PaymentReversals::Reversal).
+  class LockerReversalKept < StandardError; end
+  # A cash locker order cancelled while Shopify did not void its payment: nothing is reversed, staff reconcile it.
+  class LockerCashOrderNotVoided < StandardError; end
+  # Raised to retry a cancelled cash locker order whose cash delivery (orders/fulfilled) is stored but not applied yet:
+  # its payment is not recorded, so there is nothing to reverse until it is.
+  class CashPaymentNotApplied < StandardError; end
 
   PROVIDER = "shopify"
 
@@ -31,6 +40,10 @@ class ShopOrderApplier
   # Job orders have none: staff record a job-order payment by hand (the webhook logs it). A cash payment is applied
   # only by a handler that takes cash (lockers).
   HANDLERS = { "locker" => LockerHandler, "membership" => MembershipHandler, "cc_money" => CcMoneyHandler }.freeze
+
+  # The handlers of a cancellation (orders/cancelled): only a voided cash locker payment is acted on. The cancellation of
+  # a membership, CC Money or job order is recorded only.
+  CANCELLATION_HANDLERS = [LockerCancellationHandler].freeze
 
   # What one stored order asks for: its PaymentEvent and the handlers that apply it, from the payload alone. The
   # metafield values that name the records, and a refused lookup, are filled in by the Shopify lookup
@@ -41,15 +54,19 @@ class ShopOrderApplier
     def left_unapplied?(kind) = Array(left_unapplied).include?(kind.to_sym)
   end
 
-  # The handlers that apply the payment of `event`: none for plain merch, job orders, products of another
-  # environment and cancellations.
+  # The handlers that apply `event`: those of its payment (none for plain merch, job orders and products of another
+  # environment), or of its cancellation (a locker order's). Each handler is asked only about the events of its own
+  # registry, so it need not check whether the event is a cancellation.
   def self.handlers_for(event)
-    HANDLERS.values.select { |handler| handler.applies_to?(event) }
+    registry_for(event).select { |handler| handler.applies_to?(event) }
   end
 
+  def self.registry_for(event) = event.cancelled ? CANCELLATION_HANDLERS : HANDLERS.values
+  private_class_method :registry_for
+
   # Whether the webhook stores `event`: a payment some handler applies, or the cancellation of an order for any product
-  # the app tracks. A cancellation is only recorded for now: no handler acts on it, so applying its row changes nothing
-  # but the row (status applied, topic orders/cancelled), and its payload is kept (purge_payloads!).
+  # the app tracks. A cancellation no handler acts on is recorded only: applying its row changes nothing but the row
+  # (status applied, topic orders/cancelled).
   def self.stores?(event)
     event.cancelled ? event.kinds.any? : handlers_for(event).any?
   end
@@ -118,15 +135,18 @@ class ShopOrderApplier
              handlers: self.class.handlers_for(event), metafields: {})
   end
 
+  # The units of one order (its paid, fulfilled and cancelled rows) are applied one at a time
+  # (ProcessedOrder.lock_order!), so a cash delivery and its cancellation always see each other's committed result.
   def apply(plan)
+    ProcessedOrder.lock_order!(provider: PROVIDER, order_id: plan.id)
     log_cancellation(plan) if plan.event.cancelled
     report_lookup_rejection(plan)
     plan.handlers.each { |handler| handler.new(self, plan).call }
   end
 
-  # A cancelled order is recorded (its row is marked applied) and nothing else changes.
+  # A cancelled order is recorded (its row is marked applied); only its handlers change anything else.
   def log_cancellation(plan)
-    Rails.logger.info("[ShopOrderApplier] cancelled order #{plan.id} recorded; no action taken")
+    Rails.logger.info("[ShopOrderApplier] cancelled order #{plan.id} recorded")
   end
 
   # ---- Shopify lookup (before the transaction)

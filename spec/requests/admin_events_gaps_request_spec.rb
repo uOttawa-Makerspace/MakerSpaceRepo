@@ -10,7 +10,12 @@ require "rails_helper"
 # `Time.parse(...).utc` (container TZ, UTC in the devcontainer and CI), so the
 # strings below are UTC walls.
 
-RSpec.describe "Admin events gaps", type: :request do
+RSpec.describe "Admin events gaps",
+  type: :request,
+  mutant_expression: [
+    "Admin::EventsController*",
+    "Admin::Events::PublicationsController*",
+  ] do
   let(:space) { create(:space) }
   let(:admin) { create(:user, :admin, booking_approval: true) }
   # a weekly Monday series starting 2025-05-05 15:00 UTC (1 hour long)
@@ -89,7 +94,7 @@ RSpec.describe "Admin events gaps", type: :request do
 
   # ---------------------------------------------------------------- create
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "Admin::EventsController#create" do
     before { log_in!(admin) }
 
     it "keeps an explicit title" do
@@ -102,7 +107,7 @@ RSpec.describe "Admin events gaps", type: :request do
       expect do
         post admin_events_path, params: { event: event_attrs(space_id: "") }
       end.not_to change(Event, :count)
-      expect(flash[:alert]).to eq("Failed to create event: Space must exist and Space This field is required.")
+      expect(flash[:alert]).to eq("Failed to create event: Space must exist")
     end
 
     it "opens the create failure message in French for a French request" do
@@ -161,7 +166,7 @@ RSpec.describe "Admin events gaps", type: :request do
 
   # ---------------------------------------------------------------- update
 
-  describe "PATCH update" do
+  describe "PATCH update", mutant_expression: "Admin::EventsController#update" do
     before { log_in!(admin) }
 
     it "edits a non-repeating event as a whole when the scope 'this' is posted" do
@@ -318,16 +323,6 @@ RSpec.describe "Admin events gaps", type: :request do
         expect(GoogleCalendar::EventPushJob).not_to have_been_enqueued
         expect(GoogleCalendar::EventDeleteJob).not_to have_been_enqueued
       end
-
-      it "flashes the error and changes nothing when the series itself cannot be updated" do
-        allow_any_instance_of(Event).to receive(:update).and_return(false)
-        patch admin_event_path(series),
-              params: { update_scope: "this",
-                        event: event_attrs(utc_start_time: "2025-05-12 17:00", utc_end_time: "2025-05-12 18:00") }
-        expect(response).to have_http_status(:redirect)
-        expect(flash[:alert]).to start_with("Failed to update event:")
-        expect(Event.count).to eq(1)
-      end
     end
 
     it "flashes an error for an unknown update scope on a recurring event" do
@@ -339,7 +334,8 @@ RSpec.describe "Admin events gaps", type: :request do
 
   # ---------------------------------------------------------------- delete scopes
 
-  describe "DELETE delete_with_scope on a recurring event" do
+  describe "DELETE delete_with_scope on a recurring event",
+    mutant_expression: "Admin::EventsController#delete_with_scope" do
     before { log_in!(admin) }
 
     it "single: appends an EXDATE for the chosen occurrence and keeps the series" do
@@ -385,7 +381,7 @@ RSpec.describe "Admin events gaps", type: :request do
 
   # ---------------------------------------------------------------- json corners
 
-  describe "GET json corners" do
+  describe "GET json corners", mutant_expression: "Admin::EventsController#json" do
     before { log_in!(admin) }
 
     def entries_for(space_id)
@@ -442,7 +438,11 @@ RSpec.describe "Admin events gaps", type: :request do
 
   # ---------------------------------------------------------------- publish / drafts
 
-  describe "publish and delete_drafts failure paths" do
+  describe "publish and delete_drafts failure paths",
+    mutant_expression: [
+      "Admin::EventsController#publish",
+      "Admin::EventsController#delete_drafts",
+    ] do
     before { log_in!(admin) }
 
     it "flashes the failure when a single publish cannot save" do
@@ -502,7 +502,7 @@ RSpec.describe "Admin events gaps", type: :request do
 
   # ---------------------------------------------------------------- copy
 
-  describe "POST copy" do
+  describe "POST copy", mutant_expression: "Admin::EventsController#copy" do
     before { log_in!(admin) }
 
     it "copies published non-recurring events (and their assignments) as drafts, skipping drafts and recurring ones" do

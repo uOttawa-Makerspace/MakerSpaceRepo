@@ -17,6 +17,17 @@ class Video < ApplicationRecord
 
   has_many_attached :video
 
+  # Takes one file away. The last file takes the video with it: the row goes first, and its files are purged after
+  # that commits, so a refused delete leaves the file in place. False when the row could not be deleted. Raises
+  # RecordNotFound for a file that belongs to another video.
+  def remove_file(attachment_id)
+    file = video.find(attachment_id)
+    return destroy.present? if video.count == 1
+
+    file.purge
+    true
+  end
+
   ALLOWED_CONTENT_TYPES = %w[
     video/mp4
     video/avi
@@ -48,7 +59,7 @@ class Video < ApplicationRecord
   end
 
   def single_parent
-    return if proficient_project_id.present? ^ learning_module_id.present?
+    return if proficient_project.present? ^ learning_module.present?
 
     errors.add(:base, "A video belongs to either a proficient project or a learning module")
   end

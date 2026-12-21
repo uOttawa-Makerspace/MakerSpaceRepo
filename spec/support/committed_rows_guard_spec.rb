@@ -55,7 +55,7 @@ RSpec.describe CommittedRowsGuard do
               LockerRental.transaction do
                 seen = [conn.equal?(mine), conn.select_value("SHOW lock_timeout")]
                 paused << true
-                resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+                ThreadPause.park(resume)
                 seen << conn.select_value("SHOW lock_timeout")
               end
             end
@@ -108,7 +108,7 @@ RSpec.describe CommittedRowsGuard do
           holder = Thread.new do
             ActiveRecord::Base.connection.select_value("SELECT 1")
             leased << true
-            release.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+            ThreadPause.park(release)
           end
           ThreadPause.await(leased)
         end

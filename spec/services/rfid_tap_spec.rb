@@ -31,6 +31,18 @@ RSpec.describe RfidTap do
     expect(active_sessions.pluck(:space_id)).to eq([space.id])
   end
 
+  it "names the card owner on a sign in, a repeat tap and a sign out, and no one for an unlinked card" do
+    freeze_time do
+      expect(tap_in.user).to eq(owner)
+      expect(tap_in.user).to eq(owner)
+      travel(described_class::REPEAT_WINDOW + 1.second)
+      expect(tap_in).to have_attributes(outcome: :sign_out, user: owner)
+    end
+    unlinked = create(:rfid, user: nil)
+    expect(described_class.call(card: unlinked.card_number, space: space, mac_address: nil))
+      .to have_attributes(outcome: :unlinked_card, user: nil)
+  end
+
   describe "a second tap of the same card in the same space" do
     it "is answered as signed in, within the window of the session start, and changes nothing" do
       freeze_time do

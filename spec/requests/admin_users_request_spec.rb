@@ -11,7 +11,7 @@ require "rails_helper"
 # a guest to the login page and any other non-admin to "/" with no flash; there are no
 # per-action staff exceptions. Impersonation does not exist in this app.
 
-RSpec.describe "Admin::Users (HTTP contract)", type: :request do
+RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
@@ -41,7 +41,6 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
 
   def expect_bounced
     expect_admin_area_bounce(guest: @guest)
-    expect(flash[:alert]).to be_nil
   end
 
   describe "authorization matrix: non-admins are bounced to / and nothing changes" do
@@ -105,7 +104,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     before { login!(admin) }
 
     # N+1 pinned
-    it "index defaults to newest users", skip_bullet: true do
+    it "index defaults to newest users" do
       get admin_users_path
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(target.username)
@@ -162,19 +161,19 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
 
     # N+1 pinned
-    it "index: accepts whitelisted sort", skip_bullet: true do
+    it "index: accepts whitelisted sort" do
       get admin_users_path(sort: "username", direction: "asc")
       expect(response).to have_http_status(:ok)
     end
 
-    it "index hides soft-deleted users (default scope)" do
+    it "index lists soft-deleted users too" do
       gone = create(:user, :regular_user, deleted: true)
       get admin_users_path
-      expect(response.body).not_to include(gone.username)
+      expect(response.body).to include(gone.username)
     end
 
     # N+1 pinned
-    it "index includes inactive users", skip_bullet: true do
+    it "index includes inactive users" do
       idle = create(:user, :regular_user, deactivated_at: Time.current)
       get admin_users_path
       expect(response.body).to include(idle.username)
@@ -199,7 +198,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
       expect(response.body).to include(target.username)
     end
 
-    it "the list shows each user as a row with no selection checkboxes or bulk form", skip_bullet: true do
+    it "the list shows each user as a row with no selection checkboxes or bulk form" do
       get admin_users_path
       doc = Nokogiri::HTML(response.body)
       expect(doc.css("table#admin-index td a[href='#{admin_user_path(target)}']")).not_to be_empty
@@ -224,13 +223,13 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
       expect(response.body).to include("about 3 hours ago")
     end
 
-    it "search with no hit renders 200 (empty), and soft-deleted users are never hits" do
+    it "search with no hit renders 200 (empty), and soft-deleted users are hits too" do
       get search_admin_users_path(q: "zzznomatchzzz")
       expect(response).to have_http_status(:ok)
       gone = create(:user, :regular_user, deleted: true, name: "Ghostly Gus")
       get search_admin_users_path(q: gone.username)
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include("Ghostly Gus")
+      expect(response.body).to include("Ghostly Gus")
     end
 
     it "search rejects an unknown sort" do
@@ -239,12 +238,12 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
       expect(flash[:alert]).to eq("Invalid parameters!")
     end
 
-    it "show renders for any user and 404s for a soft-deleted user" do
+    it "show renders for any user, soft-deleted ones included" do
       get admin_user_path(target)
       expect(response).to have_http_status(:ok)
       gone = create(:user, :regular_user, deleted: true)
       get admin_user_path(gone)
-      expect(response).to have_http_status(:not_found)
+      expect(response).to have_http_status(:ok)
     end
 
     it "show gives visit times in the app time zone (Toronto), whatever the server's own zone" do
@@ -330,6 +329,38 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
+    it "manage_roles lists the admins and the staff, each table by name ignoring case" do
+      admin.update!(name: "Zed Admin")
+      create(:user, :admin, name: "bravo admin")
+      create(:user, :admin, name: "Alpha Admin")
+      create(:user, :staff, name: "yan staff")
+      create(:user, :staff, name: "Bea Staff")
+      create(:user, :regular_user, name: "Aaron Regular")
+
+      get manage_roles_admin_users_path
+
+      page = Nokogiri::HTML(response.body)
+      names = ->(table) { page.css("#{table} tr:has(td a) td:first-child").map { |cell| cell.text.strip } }
+      expect(names.call("#admin_table")).to eq(["Alpha Admin", "bravo admin", "Zed Admin"])
+      expect(names.call("#staff_table")).to eq(["Bea Staff", "yan staff"])
+    end
+
+    it "manage_roles lists the volunteer program members by name ignoring case, and nobody else" do
+      later = create(:user, :regular_user, name: "bravo volunteer")
+      earlier = create(:user, :regular_user, name: "Alpha Volunteer")
+      other_program = create(:user, :regular_user, name: "Aaron Developer")
+      create(:program, :volunteer_program, user: later)
+      create(:program, :volunteer_program, user: earlier)
+      create(:program, :development_program, user: other_program)
+
+      get manage_roles_admin_users_path
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("td.username-cell").map { |cell| cell.text.strip }).to eq([earlier.username, later.username])
+      expect(page.css("td.name-cell").map { |cell| cell.text.strip }).to eq(["Alpha Volunteer", "bravo volunteer"])
+      expect(page.css("td.email-cell").map { |cell| cell.text.strip }).to eq([earlier.email, later.email])
+    end
+
     it "manage_roles ticks each admin's and staff member's spaces in a number of queries that does not grow with them", :aggregate_failures do
       spaces = create_list(:space, 2)
       add_people = lambda do
@@ -397,7 +428,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/:id (update)" do
+  describe "PATCH /admin/users/:id (update)", mutant_expression: "Admin::UsersController#update" do
     before { login!(admin) }
 
     it "updates the permitted profile fields; role and email are not set here" do
@@ -483,7 +514,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/:id/change_email" do
+  describe "PATCH /admin/users/:id/change_email", mutant_expression: "Admin::UsersController#change_email" do
     before do
       login!(admin)
       ActionMailer::Base.deliveries.clear
@@ -534,7 +565,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/set_role" do
+  describe "PATCH /admin/users/set_role", mutant_expression: "Admin::UsersController#set_role" do
     before { login!(admin) }
 
     it "changes roles for several users, redirecting back (html)" do
@@ -653,6 +684,86 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
       expect(flash[:notice]).to eq("Successfully changed spaces for the user(s).")
     end
 
+    it "sets every selected staff member's spaces in one request and answers with a redirect" do
+      spaces = create_list(:space, 3)
+      first = create(:user, :staff)
+      second = create(:user, :staff)
+      StaffSpace.create!(user: second, space: spaces[0])
+      patch set_role_admin_users_path,
+            params: { user_ids: [],
+                      spaces: { first.id.to_s => [spaces[0].id, spaces[1].id], second.id.to_s => [spaces[2].id] } }
+      expect(first.staff_spaces.pluck(:space_id)).to contain_exactly(spaces[0].id, spaces[1].id)
+      expect(second.staff_spaces.pluck(:space_id)).to eq([spaces[2].id])
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:notice]).to eq("Successfully changed spaces for the user(s).")
+    end
+
+    it "answers a JSON request with 200 and no body once every space is set" do
+      space = create(:space)
+      first = create(:user, :staff)
+      second = create(:user, :staff)
+      patch set_role_admin_users_path,
+            params: { spaces: { first.id.to_s => [space.id], second.id.to_s => [space.id] } }, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to be_empty
+      expect([first, second].map { |u| u.staff_spaces.pluck(:space_id) }).to eq([[space.id], [space.id]])
+    end
+
+    context "when one staff member's spaces cannot be set" do
+      let(:space) { create(:space) }
+      let(:kept) { create(:space) }
+      let(:first) { create(:user, :staff, name: "First Staff") }
+      let(:second) { create(:user, :staff, name: "Second Staff") }
+      let(:missing_id) { Space.maximum(:id).to_i + 1000 }
+      let(:spaces_param) { { first.id.to_s => [space.id], second.id.to_s => [space.id, missing_id] } }
+
+      before { StaffSpace.create!(user: first, space: kept) }
+
+      it "changes nobody's spaces and tells the admin which user failed" do
+        patch set_role_admin_users_path, params: { spaces: spaces_param }
+        expect(first.staff_spaces.pluck(:space_id)).to eq([kept.id])
+        expect(second.staff_spaces).to be_empty
+        expect(response).to have_http_status(:redirect)
+        expect(flash[:alert]).to include("Second Staff")
+        expect(flash[:notice]).to be_nil
+      end
+
+      it "answers a JSON request with 422 and the same message" do
+        patch set_role_admin_users_path, params: { spaces: spaces_param }, as: :json
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["error"]).to include("Second Staff")
+        expect(first.staff_spaces.pluck(:space_id)).to eq([kept.id])
+      end
+
+      context "in the same request as a role change" do
+        let(:demoted) { create(:user, :staff) }
+        let(:disconnected) { [] }
+
+        before do
+          # The websocket server is outside the database: record which connections a demotion would close.
+          allow(ActionCable.server.remote_connections).to receive(:where) do |current_user:|
+            double("remote").tap { |r| allow(r).to receive(:disconnect) { disconnected << current_user } }
+          end
+        end
+
+        it "leaves the role as it was and closes no connection" do
+          patch set_role_admin_users_path,
+                params: { role: "regular_user", user_ids: [demoted.id], spaces: spaces_param }
+          expect(demoted.reload.role).to eq("staff")
+          expect(disconnected).to be_empty
+          expect(flash[:alert]).to include("Second Staff")
+        end
+
+        it "saves the role and the spaces together, and closes the demoted user's connection after the commit" do
+          patch set_role_admin_users_path,
+                params: { role: "regular_user", user_ids: [demoted.id], spaces: { first.id.to_s => [space.id] } }
+          expect(demoted.reload.role).to eq("regular_user")
+          expect(first.staff_spaces.pluck(:space_id)).to eq([space.id])
+          expect(disconnected).to eq([demoted])
+        end
+      end
+    end
+
     it "keeps spaces when a staff user is demoted (staff_spaces untouched)" do
       space = create(:space)
       s = create(:user, :staff)
@@ -663,7 +774,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /admin/users/delete_user (soft delete)" do
+  describe "DELETE /admin/users/delete_user (soft delete)", mutant_expression: "Admin::UsersController#delete_user" do
     before { login!(admin) }
 
     it "refuses an admin who was demoted after the request was authorised" do
@@ -875,7 +986,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
       space = create(:space)
       open_session = create(:lab_session, user_id: target.id, space: space, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
       bystander = create(:lab_session, space: space, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
-      deleted_at = Time.zone.now.change(usec: 0)
+      deleted_at = whole_second_now
       travel_to(deleted_at) { delete delete_user_admin_users_path, params: { id: target.id, password: password } }
       expect(open_session.reload.sign_out_time).to eq(deleted_at)
       expect(bystander.reload.sign_out_time).to be > Time.zone.now
@@ -949,7 +1060,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/restore_user" do
+  describe "PATCH /admin/users/restore_user", mutant_expression: "Admin::UsersController#restore_user" do
     before { login!(admin) }
 
     it "restores a soft-deleted user and their repositories" do
@@ -1059,7 +1170,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user" do
+  describe "PUT /admin/users/toggle_lock_user", mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     it "locks for 99 years with 5 attempts, then unlocks" do
@@ -1081,7 +1192,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user deciding under the lock" do
+  describe "PUT /admin/users/toggle_lock_user deciding under the lock",
+    mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     it "decides lock vs unlock from the row as it is under the guard, not from the earlier read" do
@@ -1097,7 +1209,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user and token_version" do
+  describe "PUT /admin/users/toggle_lock_user and token_version",
+    mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     it "bumps the target's token_version when locking, not when unlocking" do
@@ -1109,7 +1222,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user on a legacy-invalid user" do
+  describe "PUT /admin/users/toggle_lock_user on a legacy-invalid user",
+    mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     it "locks (token_version bumped, sessions and JWTs dead) and unlocks without validating the row" do
@@ -1143,7 +1257,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user last-admin guard" do
+  describe "PUT /admin/users/toggle_lock_user last-admin guard",
+    mutant_expression: "Admin::UsersController#toggle_lock_user" do
     before { login!(admin) }
 
     # locking cannot remove the last usable admin
@@ -1177,7 +1292,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /admin/users/rename_user" do
+  describe "PATCH /admin/users/rename_user", mutant_expression: "Admin::UsersController#rename_user" do
     before { login!(admin) }
 
     it "renames" do
@@ -1208,7 +1323,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /admin/users/delete_repository" do
+  describe "DELETE /admin/users/delete_repository", mutant_expression: "Admin::UsersController#delete_repository" do
     before { login!(admin) }
 
     it "hides any repository, keeps its rows, and redirects to root" do
@@ -1248,7 +1363,9 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request do
   end
 end
 
-RSpec.describe "Admin user changes on a legacy-invalid user", type: :request do
+RSpec.describe "Admin user changes on a legacy-invalid user",
+  type: :request,
+  mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let!(:target) { create(:user, :staff) }
@@ -1299,7 +1416,7 @@ RSpec.describe "Admin user changes on a legacy-invalid user", type: :request do
   end
 end
 
-RSpec.describe "Bulk role change atomicity", type: :request do
+RSpec.describe "Bulk role change atomicity", type: :request, mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
 
@@ -1327,7 +1444,7 @@ RSpec.describe "Bulk role change atomicity", type: :request do
   end
 end
 
-RSpec.describe "Soft delete revokes sessions for good", type: :request do
+RSpec.describe "Soft delete revokes sessions for good", type: :request, mutant_expression: "Admin::UsersController*" do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let!(:target) { create(:user, :regular_user) }

@@ -1,8 +1,8 @@
 class MembershipsController < SessionsController
+  include AdminOnly
+
   before_action :signed_in, except: [:index]
-  before_action only: %i[admin_create_membership revoke] do
-    head :unauthorized unless current_user.admin?
-  end
+  before_action :ensure_admin, only: %i[admin_create_membership revoke]
   before_action :no_container, only: :index
 
   def index
@@ -80,6 +80,8 @@ class MembershipsController < SessionsController
   rescue ActiveRecord::RecordInvalid => e
     redirect_to your_memberships_memberships_path, alert: validation_message(e.record, 'errors.memberships.not_created')
   rescue StandardError => e
+    # Broad until the Shopify adapter raises a typed error: it reports a refusal (HTTP status, userErrors, no invoice
+    # URL) as a plain RuntimeError, so no narrower family exists. Reported with the reference; nothing is charged.
     report_unexpected(e, source: 'memberships#create')
     redirect_to your_memberships_memberships_path,
                 alert: I18n.t('errors.memberships.checkout_failed', reference: error_reference)
@@ -88,6 +90,7 @@ class MembershipsController < SessionsController
   def load_membership_data
     @memberships = current_user.memberships.where(status: 'paid').order(created_at: :desc).preload(:membership_tier)
     @active_memberships = current_user.memberships.active.preload(:membership_tier)
+    @covered_until = Membership.covered_until(current_user)
   end
   
   def membership_params
@@ -97,7 +100,7 @@ class MembershipsController < SessionsController
   def is_user_cutoff
     load_membership_data unless @active_memberships 
 
-    latest_end_date = @active_memberships.maximum(:end_date)
+    latest_end_date = @covered_until
 
     if latest_end_date
       one_year_from_today = Time.zone.today + 1.year

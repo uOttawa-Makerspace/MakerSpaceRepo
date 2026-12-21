@@ -158,7 +158,7 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
           open_calendar(page_kind, week)
           open_change_day_event(page_kind, week)
           choose_delete("This event")
-          eventually { series.reload.recurrence_rule.include?("EXDATE") }
+          wait_until("expected: series.reload.recurrence_rule.include?(\"EXDATE\")") { series.reload.recurrence_rule.include?("EXDATE") }
           wait_for_saved(page_kind)
 
           # Every dialog delete or update-all writes the start line in the one form edits use,
@@ -190,7 +190,7 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
           open_calendar(page_kind, week)
           open_change_day_event(page_kind, week)
           choose_delete("This and following events")
-          eventually { series.reload.recurrence_rule.include?("UNTIL=") }
+          wait_until("expected: series.reload.recurrence_rule.include?(\"UNTIL=\")") { series.reload.recurrence_rule.include?("UNTIL=") }
           wait_for_saved(page_kind)
 
           expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270307T023000\nRRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20270313T073000Z")
@@ -212,7 +212,7 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
           open_calendar(page_kind, week)
           open_change_day_event(page_kind, week)
           choose_delete("This event")
-          eventually { series.reload.recurrence_rule.include?("EXDATE") }
+          wait_until("expected: series.reload.recurrence_rule.include?(\"EXDATE\")") { series.reload.recurrence_rule.include?("EXDATE") }
           wait_for_saved(page_kind)
 
           expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20271031T013000\nRRULE:FREQ=WEEKLY;BYDAY=SU\nEXDATE:20271107T053000Z")
@@ -235,7 +235,7 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
           open_calendar(page_kind, week)
           open_change_day_event(page_kind, week)
           choose_delete("This and following events")
-          eventually { series.reload.recurrence_rule.include?("UNTIL=") }
+          wait_until("expected: series.reload.recurrence_rule.include?(\"UNTIL=\")") { series.reload.recurrence_rule.include?("UNTIL=") }
           wait_for_saved(page_kind)
 
           expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20271031T013000\nRRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20271106T053000Z")

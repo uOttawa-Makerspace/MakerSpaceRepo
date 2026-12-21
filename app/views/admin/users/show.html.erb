@@ -4,7 +4,7 @@
   <div id="user-info">
       <div class="user-avatar">
         <%= image_tag @edit_admin_user.display_avatar, class: 'edit-avatar', alt: t('common.names.avatar') %>
-        <% if @all_sessions.where("sign_out_time > ?", Time.zone.now).present? %>
+        <% if @all_sessions.active.present? %>
           <div class="status-online">
             <i class="fa-regular fa-circle-check"></i>
             <%= t('admin_area.users.show.signed_in') %>
@@ -20,10 +20,13 @@
         <%= @edit_admin_user.name.to_s %>
       </div>
       <div class="username">
-        <%= @edit_admin_user.username %>
+        <%= @edit_admin_user.username %><%= render DeletedAccountBadgeComponent.new(user: @edit_admin_user) %>
       </div>
       <div class="user-info account-state">
-        <% if @edit_admin_user.deactivated? %>
+        <% if @edit_admin_user.deleted? %>
+          <i class="fa-solid fa-user-xmark"></i> <%= t('admin_area.users.show.deleted_note') %>
+          <%= link_to t('admin_area.users.show.open_profile'), user_path(@edit_admin_user.username) %>
+        <% elsif @edit_admin_user.deactivated? %>
           <i class="fa-solid fa-user-slash"></i> <%= t('admin.users.show.deactivated_on', date: l(@edit_admin_user.deactivated_at.to_date, format: :long)) %>
           <%= button_to t('admin.users.show.reactivate'), admin_user_activation_path(@edit_admin_user), method: :post, **confirmation_options(t('confirmations.users.reactivate', name: @edit_admin_user.name)), class: 'btn btn-success btn-sm' %>
         <% else %>
@@ -52,10 +55,10 @@
         <i class="fa-solid fa-envelope"></i>
         <%= mail_to @edit_admin_user.email %>
       </div>
-      <% if @edit_admin_user.url.to_s.match?(%r{\Ahttps?://}i) %>
+      <% if (web_address = @edit_admin_user.web_address) %>
         <div class="user-info">
           <i class="fa-solid fa-link"></i>
-          <%= link_to @edit_admin_user.url.sub(%r{\Ahttps?://}i, '').to_s, @edit_admin_user.url %>
+          <%= link_to web_address.sub(%r{\Ahttps?://}i, ''), web_address %>
         </div>
       <% end %>
       <% if @edit_admin_user.location.present? %>
@@ -88,7 +91,7 @@
     <div id="user-info">
       <% if @all_sessions.present? %>
         <div class="user-info">
-          <% if @all_sessions.first.sign_out_time > Time.zone.now %>
+          <% if @all_sessions.first.active? %>
             <i class="fa-regular fa-calendar-check"></i> <%= t('admin_area.users.show.in_lab') %>
           <% elsif (@all_sessions.first.sign_out_time < (Time.zone.now - 7.days)) %>
             <i class="fa-regular fa-calendar-check"></i> <%= t('admin_area.users.show.last_seen_on', date: l(@all_sessions.first.sign_out_time, format: :admin_date)) %>
@@ -110,20 +113,20 @@
             <th><%= t('admin_area.users.show.time_spent') %></th>
             <th><%= t('admin_area.users.show.location') %></th>
           </thead>
-          <% @all_sessions.limit(10).each do |session| %>
-            <% if session.sign_out_time > Time.zone.now %>
+          <% @recent_sessions.each do |session| %>
+            <% if session.active? %>
               <tr class="current-session">
                 <td><%= l(session.sign_in_time, format: :admin_date_seconds) %></td>
                 <td><%= t('admin_area.users.show.current_session') %></td>
                 <td><%= t('admin_area.users.show.minutes_so_far', minutes: ((Time.zone.now - session.sign_in_time) / 60).round) %></td>
-                <td><%= PiReader.find_by_mac(session.mac_address).try(:pi_location) %></td>
+                <td><%= @session_readers[session.mac_address]&.pi_location %></td>
               </tr>
              <% else %>
               <tr>
                 <td><%= l(session.sign_in_time, format: :admin_date_seconds) %></td>
                 <td><%= l(session.sign_out_time, format: :admin_date_seconds) %></td>
                 <td><%= t('admin_area.users.show.minutes', minutes: ((session.sign_out_time - session.sign_in_time) / 60).round) %></td>
-                <td><%= PiReader.find_by_mac(session.mac_address).try(:pi_location) %></td>
+                <td><%= @session_readers[session.mac_address]&.pi_location %></td>
               </tr>
             <% end %>
           <% end %>

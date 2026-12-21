@@ -5,7 +5,10 @@ require "rails_helper"
 # Combinations of the booking controller's create, update and index conditions that the other booking
 # specs do not take one by one: each half of the series check, admins and the block and limit checks,
 # and the supervisor list of the access form.
-RSpec.describe "Sub space booking branches", :booking_clock, type: :request do
+RSpec.describe "Sub space booking branches",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -44,7 +47,7 @@ RSpec.describe "Sub space booking branches", :booking_clock, type: :request do
           params: { sub_space_booking: { name: "Moved", description: "D" }.merge(fields) }
   end
 
-  describe "POST create series checks" do
+  describe "POST create series checks", mutant_expression: "SubSpaceBookingController#create" do
     before { log_in!(user) }
 
     def post_series(**series)
@@ -79,7 +82,7 @@ RSpec.describe "Sub space booking branches", :booking_clock, type: :request do
     end
   end
 
-  describe "POST create by an admin" do
+  describe "POST create by an admin", mutant_expression: "SubSpaceBookingController#create" do
     before { log_in!(admin) }
 
     it "refuses an admin's plain booking over a block" do
@@ -108,7 +111,7 @@ RSpec.describe "Sub space booking branches", :booking_clock, type: :request do
     end
   end
 
-  describe "PATCH update by an admin" do
+  describe "PATCH update by an admin", mutant_expression: "SubSpaceBookingController#update" do
     before { log_in!(admin) }
 
     it "refuses an admin moving a booking onto a block" do
@@ -140,7 +143,7 @@ RSpec.describe "Sub space booking branches", :booking_clock, type: :request do
     end
   end
 
-  describe "PATCH update by the owner" do
+  describe "PATCH update by the owner", mutant_expression: "SubSpaceBookingController#update" do
     before { log_in!(user) }
 
     it "checks the weekly hours of the room the booking moves to" do
@@ -164,7 +167,7 @@ RSpec.describe "Sub space booking branches", :booking_clock, type: :request do
     end
   end
 
-  describe "GET index supervisors" do
+  describe "GET index supervisors", mutant_expression: "SubSpaceBookingController#index" do
     let(:applicant) { create(:user, :regular_user, booking_approval: false) }
 
     it "lists each space manager once, sorted by name ignoring case, on the access request form" do
@@ -180,7 +183,7 @@ RSpec.describe "Sub space booking branches", :booking_clock, type: :request do
       expect(response).to have_http_status(:ok)
       options = Capybara.string(response.body).all("select#supervisor option", visible: :all)
       expect(options.map { |option| [option.text, option[:value]] })
-        .to eq([["Alice Manager", alice.id.to_s], ["bob Manager", bob.id.to_s]])
+        .to eq([["Choose a supervisor", ""], ["Alice Manager", alice.id.to_s], ["bob Manager", bob.id.to_s]])
     end
   end
 end

@@ -16,8 +16,8 @@ class Key < ApplicationRecord
 
   enum :status,
        %i[unknown inventory held lost broken unrecoverable],
-       prefix: true
-  enum :key_type, %i[regular sub_master keycard], prefix: true
+       prefix: true, validate: { allow_nil: true }
+  enum :key_type, %i[regular sub_master keycard], prefix: true, validate: { allow_nil: true }
 
   validates :user,
             presence: true,
@@ -109,6 +109,12 @@ class Key < ApplicationRecord
 
   def get_all_key_transactions
     KeyTransaction.where(key_id: id).order(created_at: :desc)
+  end
+
+  # These keys, loaded, with the spaces their keycodes come from read once for all of them. Only a regular key shows
+  # its space's keycode (#get_keycode), so only those spaces are read: a list of other keys reads none.
+  def self.with_keycodes
+    all.to_a.tap { |keys| ActiveRecord::Associations::Preloader.new(records: keys.select(&:key_type_regular?), associations: :space).call }
   end
 
   def get_keycode

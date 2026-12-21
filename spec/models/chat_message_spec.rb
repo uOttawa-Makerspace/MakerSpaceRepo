@@ -8,6 +8,7 @@ require "rails_helper"
 
 RSpec.describe ChatMessage, type: :model do
   include JobOrderSpecHelpers
+  include_context "with no chat extra recipients"
 
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }

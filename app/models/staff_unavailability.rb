@@ -12,6 +12,15 @@ class StaffUnavailability < ApplicationRecord
       errors.add(:start_time, :before_end_time)
   end
 
+  # Takes the occurrence starting at `excluded` out of this series and saves `attributes` as a one-off entry of the same
+  # user in its place. Both happen or neither does; a refusal raises RecordInvalid for the record that was refused.
+  def split_out_occurrence!(excluded, **attributes)
+    transaction do
+      update!(recurrence_rule: RecurrenceRule.new(recurrence_rule, start_time).appending_exdate(excluded))
+      self.class.create!(**attributes, recurrence_rule: nil, user_id: user_id)
+    end
+  end
+
   # Its occurrences in the window (a CalendarWindow) as the calendar pages draw them: `row` (title, page properties) with
   # each occurrence's times and id, plus what the dialogs edit it by: type, staff member, record id, whether an admin
   # made it, and a series' repeat (nil for a single entry). An imported (ICS) entry carries none of these.

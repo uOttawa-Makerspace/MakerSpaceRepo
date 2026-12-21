@@ -208,7 +208,8 @@ RSpec.describe "Sub-space booking: access and admin panel", :booking_clock, type
       boxes = "#approveRecurringModal #recurring-checkboxes input[name='sub_space_booking_ids[]']"
       expect(page).to have_css(boxes, count: 2, visible: :all)
       last_date = SubSpaceBooking.where(name: "Club night").order(:start_time).last
-      uncheck_and_confirm("rc_#{last_date.id}")
+      uncheck "rc_#{last_date.id}"
+      expect(page).to have_unchecked_field("rc_#{last_date.id}")
       click_button "Approve Selected"
 
       expect_flash("Bookings approved successfully.")
@@ -289,23 +290,23 @@ RSpec.describe "Sub-space booking: access and admin panel", :booking_clock, type
 
     it "asks for the minimum number of characters instead of searching for a shorter text", js: true, skip_bullet: true do
       open_admin_panel
-      find("#user_booking_select + .ts-wrapper .ts-control input").send_keys("Ri")
+      find("#user_booking_select + .ts-wrapper .ts-control input").send_keys("R")
 
-      expect(page).to have_css(".ts-dropdown .no-results", text: "Type at least 3 characters to search for a person.")
+      expect(page).to have_css(".ts-dropdown .no-results", text: "Type at least 2 characters to search for a person.")
       expect(page).to have_no_css(".ts-dropdown .option")
     end
 
     it "stops listing people once the text is cut back below the minimum", js: true, skip_bullet: true do
       open_admin_panel
       input = find("#user_booking_select + .ts-wrapper .ts-control input")
-      input.send_keys("Rit")
+      input.send_keys("Ri")
       expect(page).to have_css(".ts-dropdown .option", text: "Rita Requester")
 
       input.send_keys(:backspace)
       expect(page).to have_no_css(".ts-dropdown .option")
-      expect(page).to have_css(".ts-dropdown .no-results", text: "Type at least 3 characters")
+      expect(page).to have_css(".ts-dropdown .no-results", text: "Type at least 2 characters")
 
-      input.send_keys(:backspace, :backspace)
+      input.send_keys(:backspace)
       expect(page).to have_no_css(".ts-dropdown .option")
     end
 

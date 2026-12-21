@@ -73,13 +73,5 @@ FactoryBot.define do
     trait :working_link do
       youtube_link { "https://www.youtube.com/watch?v=AbcdeFGHIJLK" }
     end
-
-    factory :repository_with_users do
-      transient { users_count { 5 } }
-
-      after(:create) do |user, evaluator|
-        create_list(:repository, evaluator.user_count, users: [user])
-      end
-    end
   end
 end

@@ -12,11 +12,8 @@ class ReportPeriod
 
   EARLIEST_DAY = Date.new(2000, 1, 1)
 
-  SEMESTERS = {
-    "winter" => [[1, 1], [4, 30]],
-    "summer" => [[5, 1], [8, 31]],
-    "fall" => [[9, 1], [12, 31]]
-  }.freeze
+  # The first day of the Makerspace records; a report with no start day begins here.
+  RECORDS_START = Date.new(2015, 6, 1)
 
   attr_reader :first_day, :last_day
 
@@ -31,9 +28,10 @@ class ReportPeriod
   def self.semester(term, year)
     year = year.to_i
     raise Invalid, "Invalid year" unless year > 0
-    (first_month, first_mday), (last_month, last_mday) =
-      SEMESTERS.fetch(term.to_s.downcase) { raise Invalid, "Invalid term" }
-    new(Date.new(year, first_month, first_mday), Date.new(year, last_month, last_mday))
+    term = term.to_s.downcase
+    raise Invalid, "Invalid term" unless Semester::TERMS.key?(term)
+    semester = Semester.new(term, year)
+    new(semester.first_day, semester.last_day)
   end
 
   def self.read_day(text, label)

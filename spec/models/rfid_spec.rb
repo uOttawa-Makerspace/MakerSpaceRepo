@@ -31,12 +31,7 @@ RSpec.describe Rfid, type: :model do
   end
 
   describe ".find_or_create_card" do
-    def queries
-      count = 0
-      counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
-      count
-    end
+    def queries(&) = count_queries(&)
 
     it "refuses a blank or nil number without any query" do
       [nil, "", "  "].each do |blank|
@@ -89,6 +84,34 @@ RSpec.describe Rfid, type: :model do
     end
   end
 
+  describe ".recent_unset_with_space" do
+    let(:here) { create(:space) }
+    let(:there) { create(:space) }
+    let(:here_reader) { create(:pi_reader, space: here) }
+    let(:there_reader) { create(:pi_reader, space: there) }
+    let!(:newest_there) { create(:rfid, user: nil, mac_address: there_reader.pi_mac_address, updated_at: 1.minute.ago) }
+    let!(:unknown) { create(:rfid, user: nil, mac_address: "de:ad:be:ef:00:09", updated_at: 2.minutes.ago) }
+    let!(:here_card) { create(:rfid, user: nil, mac_address: here_reader.pi_mac_address, updated_at: 3.minutes.ago) }
+    let!(:oldest) { create(:rfid, user: nil, mac_address: here_reader.pi_mac_address, updated_at: 4.minutes.ago) }
+
+    before { create(:rfid, mac_address: here_reader.pi_mac_address, updated_at: Time.current) }
+
+    it "pairs the newest unlinked cards, newest first, with the space of the reader that saw them" do
+      expect(Rfid.recent_unset_with_space(limit: 3)).to eq([[newest_there, there], [unknown, nil], [here_card, here]])
+    end
+
+    it "lists the cards seen at the given space first, each group newest first" do
+      expect(Rfid.recent_unset_with_space(first_space: here)).to eq(
+        [[here_card, here], [oldest, here], [newest_there, there], [unknown, nil]]
+      )
+    end
+
+    it "lists five cards by default" do
+      2.times { create(:rfid, user: nil, updated_at: 10.minutes.ago) }
+      expect(Rfid.recent_unset_with_space.size).to eq(5)
+    end
+  end
+
   describe ".link_to_user!" do
     let(:user) { create(:user, :regular_user) }
 
@@ -131,7 +154,7 @@ RSpec.describe Rfid, type: :model do
     let!(:reader_b) { create(:pi_reader, space: space_b) }
     let(:owner) { create(:user, :regular_user) }
     let!(:card) { create(:rfid, user: owner, mac_address: "aa:aa:aa:aa:aa:aa") }
-    let(:actor) { create(:user, :staff, space: space_a) }
+    let(:actor) { create(:user, :staff, :assigned_to_space, space: space_a) }
 
     it "unlinks the card and re-homes it to the first reader of the actor's assigned space" do
       expect(Rfid.unlink_from_user!(owner, actor: actor)).to eq(1)
@@ -199,7 +222,7 @@ RSpec.describe Rfid, type: :model do
     let(:space) { create(:space) }
     let!(:reader) { create(:pi_reader, space: space) }
     let(:owner) { create(:user, :regular_user) }
-    let(:actor) { create(:user, :staff, space: space) }
+    let(:actor) { create(:user, :staff, :assigned_to_space, space: space) }
     let!(:card) { create(:rfid, user: owner, mac_address: "aa:aa:aa:aa:aa:aa") }
 
     it "unlinks and re-homes only the given card" do

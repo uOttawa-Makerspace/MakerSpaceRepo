@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class OrderItem < ApplicationRecord
+  include SniffedUploadValidation
+
   WAITING = "Waiting for approval"
   AWARDED = "Awarded"
   REVOKED = "Revoked"
@@ -9,6 +11,7 @@ class OrderItem < ApplicationRecord
   belongs_to :proficient_project, optional: true
   belongs_to :order, optional: true
   has_many_attached :files
+  validates_sniffed_upload :files, max_size: DOCUMENT_MAX_SIZE
   validates :files,
             file_content_type: {
               allow: %w[
@@ -50,14 +53,9 @@ class OrderItem < ApplicationRecord
   validate :product_present
   validate :order_present
   before_save :finalize
-  scope :completed_order,
-        -> {
-          joins(order: :order_status).where(
-            order_statuses: {
-              name: "Completed"
-            }
-          )
-        }
+  scope :completed_order, -> { joins(:order).merge(Order.completed.standing) }
+  # Items whose order has not been cancelled: the only items that still count (access, approval, revoking).
+  scope :standing, -> { joins(:order).merge(Order.standing) }
   scope :in_progress, -> { where(status: "In progress") }
   scope :awarded, -> { where(status: "Awarded") }
   scope :waiting_for_approval, -> { where(status: "Waiting for approval") }
@@ -92,8 +90,10 @@ class OrderItem < ApplicationRecord
   # (RecordInvalid) and rolls everything back.
   def revoke(staff)
     transaction do
-      lock_project_items
-      if revoked?
+      lock_order_and_items
+      if !standing?
+        refuse_cancelled
+      elsif revoked?
         true
       elsif update(status: "Revoked")
         deactivate_badge(staff)
@@ -111,8 +111,10 @@ class OrderItem < ApplicationRecord
   # Any other status returns false and writes nothing.
   def award!(staff, attributes = {})
     transaction do
-      lock_project_items
-      if awardable?
+      lock_order_and_items
+      if !standing?
+        refuse_cancelled
+      elsif awardable?
         grant_badge(staff)
         update!(attributes.merge(status: "Awarded"))
         true
@@ -121,6 +123,28 @@ class OrderItem < ApplicationRecord
       end
     end
   end
+
+  # The counterpart of award!: fails a submission that is waiting for approval, applying `attributes` with the
+  # Revoked status. Returns true, or false with nothing written when the item is not waiting, or when its order
+  # was cancelled (then the error is on :order, see refuse_cancelled). Attributes that do not save raise
+  # RecordInvalid and leave the item as it was. Locks like award!, so a cancel cannot interleave.
+  def reject!(attributes = {})
+    transaction do
+      lock_order_and_items
+      if !standing?
+        refuse_cancelled
+      elsif waiting?
+        update!(attributes.merge(status: REVOKED))
+        true
+      else
+        false
+      end
+    end
+  end
+
+  # The item's order has not been cancelled (a cancelled order's purchase was refunded, so its item can no
+  # longer be approved, revoked or used for access).
+  def standing? = !order&.cancelled?
 
   def revoked?
     status == REVOKED
@@ -140,6 +164,17 @@ class OrderItem < ApplicationRecord
     waiting? || revoked?
   end
 
+  # Shares the order row (so a cancel, which takes it for update, cannot interleave) and then locks the items.
+  def lock_order_and_items
+    order&.lock!("FOR SHARE")
+    lock_project_items
+  end
+
+  def refuse_cancelled
+    errors.add(:order, :cancelled)
+    false
+  end
+
   # Revoke and award serialize per user, training and level: every item of that set is locked in id
   # order before any status is read, so two admins acting on items that back the same certification
   # never both see the other as still awarded. Reloads, so the status read afterwards is the locked one.
@@ -153,7 +188,7 @@ class OrderItem < ApplicationRecord
     if order
       OrderItem.where(
         proficient_project_id: ProficientProject.where(training_id: proficient_project.training_id, level: proficient_project.level).select(:id),
-        order_id: Order.where(user_id: order.user_id).select(:id)
+        order_id: Order.standing.where(user_id: order.user_id).select(:id)
       )
     else
       OrderItem.where(id: id)

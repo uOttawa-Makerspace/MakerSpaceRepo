@@ -5,7 +5,9 @@ require "rails_helper"
 # Two real requests on their own connections (see spec/models/training_session_certify_concurrency_spec.rb),
 # deterministic interleaving: the first request records its key and pauses before committing; the second,
 # with the same key, waits on the unique index and then answers with the first one's response.
-RSpec.describe "POST /api/v1/training_sessions with one Idempotency-Key, twice at once", type: :request do
+RSpec.describe "POST /api/v1/training_sessions with one Idempotency-Key, twice at once",
+  type: :request,
+  mutant_expression: "Api::V1::TrainingSessionsController*" do
   self.use_transactional_tests = false
 
   let!(:staff) { create(:user, :staff) }
@@ -60,7 +62,7 @@ RSpec.describe "POST /api/v1/training_sessions with one Idempotency-Key, twice a
         if Thread.current == first
           first = nil
           paused << true
-          resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(resume)
         end
       end
     end

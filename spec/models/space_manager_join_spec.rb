@@ -54,6 +54,15 @@ RSpec.describe SpaceManagerJoin, type: :model do
       expect(SpaceManagerJoin.supervisor_options).to eq([["Bob Manager", first.id], ["bob manager", second.id]])
     end
 
+    it "leaves out users who manage no space" do
+      manager = create(:user, :admin, name: "Managing Admin")
+      create(:user, :admin, name: "Idle Admin")
+      create(:user, :regular_user, name: "Plain User")
+      SpaceManagerJoin.create!(space: space, user: manager)
+
+      expect(SpaceManagerJoin.supervisor_options).to eq([["Managing Admin", manager.id]])
+    end
+
     it "is empty when no space has a manager" do
       expect(SpaceManagerJoin.supervisor_options).to eq([])
     end

@@ -3,13 +3,11 @@
 class OrdersController < DevelopmentProgramsController
   before_action :with_development_header
   before_action :check_wallet, only: :create
-  before_action :check_permission, only: :destroy
 
   def index
-    completed_status = OrderStatus.find_by(name: "Completed")
     # Listed orders show their stored subtotal (Order#subtotal of a completed order): no per-row
     # pricing. Status, items and projects are loaded with the page.
-    user_orders_scope = current_user.orders.where(order_status: completed_status)
+    user_orders_scope = current_user.orders.completed
                                     .includes(:order_status, order_items: :proficient_project)
                                     .order(created_at: :desc)
     
@@ -54,15 +52,6 @@ class OrdersController < DevelopmentProgramsController
     refuse_checkout(unexpected_error_message)
   end
 
-  def destroy
-    @order = Order.find(params[:id])
-    owner = @order.user
-    @order.destroy
-    owner&.update_wallet
-    flash[:notice] = t("orders.deleted")
-    redirect_to orders_path
-  end
-
   private
 
   # After the commit: an SMTP failure cannot undo a completed, paid order. Reported; the error class only is logged.
@@ -70,6 +59,8 @@ class OrdersController < DevelopmentProgramsController
     kit_project_ids.each do |project_id|
       MsrMailer.send_kit_email(user, project_id).deliver_now
     rescue StandardError => e
+      # Broad on purpose: per-item isolation after a completed, paid order. One kit's failure of any kind must not stop
+      # the other kits' mails or turn a completed order into an error page; each failure is reported with its ids.
       Rails.logger.error("[orders#create] kit email NOT sent: user id=#{user.id} proficient_project id=#{project_id} #{e.class}")
       Rails.error.report(e, handled: true, severity: :error, context: { user_id: user.id, proficient_project_id: project_id })
     end
@@ -82,7 +73,6 @@ class OrdersController < DevelopmentProgramsController
     when :completed, :already_completed then nil
     when :invalid_items then t_shop(:cart_item_unavailable)
     when :empty then t_shop(:cart_empty)
-    when :not_open then t_shop(:checkout_cart_closed)
     else checkout_not_saved_message(order) # :invalid
     end
   end
@@ -108,11 +98,5 @@ class OrdersController < DevelopmentProgramsController
     return if current_user.get_total_cc >= total
 
     refuse_checkout(t_shop(:not_enough_ccs))
-  end
-
-  def check_permission
-    return if current_user.admin?
-    flash[:alert] = "You can't perform this action"
-    redirect_back(fallback_location: root_path)
   end
 end

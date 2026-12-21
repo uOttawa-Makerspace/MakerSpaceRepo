@@ -72,20 +72,11 @@ class BadgesController < DevelopmentProgramsController
     certifications = certifications.where(users: { deleted: false }) unless @user.admin?
 
     # Apply user filter if not admin/staff
-    certifications = certifications.where(user: @user) unless @user.admin? || @user.staff?
+    certifications = certifications.where(user: @user) unless @user.staff?
 
-    # Apply search if present
-    if search_term.present?
-      search_pattern = "%#{search_term}%"
-      certifications = certifications
-        .where(
-          "trainings.name_en ILIKE :search OR 
-           trainings.name_fr ILIKE :search OR 
-           users.username ILIKE :search OR 
-           users.name ILIKE :search",
-          search: search_pattern
-        )
-    end
+    certifications = certifications.matching_text(
+      search_term, "trainings.name_en", "trainings.name_fr", "users.username", "users.name"
+    )
 
     certifications.order(user_id: :asc)
   end

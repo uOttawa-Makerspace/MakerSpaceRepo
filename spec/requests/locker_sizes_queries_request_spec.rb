@@ -5,7 +5,7 @@ require "rails_helper"
 # The locker request page lists every locker size with the number of its lockers the viewer's audience may still
 # rent: lockers of that audience without an active rental (a member sees the general ones, staff the staff ones). The
 # counts are read in one grouped query, so the number of queries does not grow with the number of sizes.
-RSpec.describe "Locker request page: size counts", type: :request do
+RSpec.describe "Locker request page: size counts", type: :request, mutant_expression: "LockerRentalsController*" do
   let(:member) { create(:user, :regular_user) }
 
   def log_in!(user)

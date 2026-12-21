@@ -36,7 +36,7 @@
 
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
-    <meta name="description" content="MakerRepo is the uOttawa Makerspace's platform. Share and download projects for 3D printers, CNCs, Arduino and much more!" />
+    <%= tag.meta(name: 'description', content: t('common.meta_description')) %>
   </head>
   <body class="<%= controller_name %> <%= action_name %> <%= "#{controller_name}_#{action_name}" %> <%= controller_path.tr('/', '_') %> <%= 'admin' if controller_path.start_with?('admin') %> <%= 'staff' if controller_path.start_with?('staff') %>">
     <%= render 'layouts/skip_link' %>

@@ -80,7 +80,8 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        # The same build production, staging and the devcontainer run (musl): text sorts differently on Debian.
+        image: postgres:17-alpine
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_USER: postgres
@@ -223,6 +224,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Upload chromedriver logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: chromedriver-logs-shard-${{ matrix.shard }}
+          # a re-run of this job replaces the artifact of the failed attempt
+          overwrite: true
+          path: tmp/chromedriver
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Merges the three shards' coverage into one report (the `coverage` artifact) and their runtime
   # logs into the log the next run splits by. It runs when a shard failed too, so the log is still
   # saved, but the image builds wait for it only after every shard passed. It fails when a shard's
@@ -313,13 +325,17 @@ jobs:
       - name: Install Node dependencies
         run: yarn install --frozen-lockfile --prefer-offline
 
-      - name: Lint and type-check JavaScript
+      - name: Lint JavaScript, check formatting, lint stylesheets, type-check JavaScript
         run: |
           yarn lint:js
+          yarn prettier:check
+          yarn lint:css
+          yarn lint:css:prune
+          git diff --exit-code -- stylelint-suppressions.json || { echo "::error::stylelint-suppressions.json lists cases that are fixed. Run yarn lint:css:prune and commit the file."; exit 1; }
           yarn typecheck:js
 
-      - name: Run JavaScript unit tests
-        run: yarn test:js
+      - name: Run JavaScript unit tests with coverage thresholds
+        run: yarn test:js:coverage
 
   # ERB lint needs Ruby and the bundle but nothing else. It is its own job rather than a step of
   # js so it runs in parallel with the Node checks instead of after them, and so js stays free of Ruby.
@@ -368,8 +384,8 @@ jobs:
   # ==========================================
   # RELEASE NOTES (parallel to tests; uses only the API and the checkout)
   # ==========================================
-  # staging -> master releases are squash-merged, so master holds one commit per release while
-  # staging keeps every PR merge. Notes are therefore built on staging's history: a release is
+  # staging -> master releases are merged with a merge commit, so master holds one merge commit
+  # per release on top of staging's history. Notes are built on staging's history: a release is
   # tagged on the staging commit it shipped (the head of the release PR whose merge commit is the
   # pushed master commit), and the notes run from the newest release not on that commit to it.
   # The version is derived from the shipped commit, so a re-run yields the same version.
@@ -401,9 +417,8 @@ jobs:
         id: target
         run: .github/scripts/release-resolve.sh
 
-      # Release PRs (staging -> master) and sync PRs (master -> staging) are not changes. Only PRs
-      # merged into staging are listed (base_branches, a regex), which drops the release PRs, and
-      # sync PRs carry the release label, which ignore_labels drops.
+      # Release PRs (staging -> master) are not changes. Only PRs merged into staging are listed
+      # (base_branches, a regex), which drops them; PRs labelled release are dropped as well.
       - name: Build the notes
         id: notes
         if: steps.target.outputs.previous != '' && steps.target.outputs.shipped != ''
@@ -710,15 +725,12 @@ jobs:
   # STAGE 4: PUBLISH THE RELEASE (after production is live)
   # ==========================================
   # Tags the shipped staging commit, publishes the GitHub Release with the notes the image was
-  # built with, and opens a master -> staging sync PR (see .github/scripts). Re-running is safe:
-  # existing tags, releases and sync PRs are reused. It runs whenever production was deployed;
+  # built with (see .github/scripts). Re-running is safe: existing tags and releases are reused.
+  # Master needs no sync back into staging: a release's merge commit holds no file changes, and
+  # the next release PR starts from staging's tip. It runs whenever production was deployed;
   # when the notes job failed or the release PR was not found it fails with a message instead of
   # being skipped. Recovery is the manual Publish release workflow, never a re-run of the jobs
   # above, which would rebuild and redeploy production.
-  #
-  # Repo settings: "Allow auto-merge" (Settings > General) for the sync PR to merge itself, and
-  # "Allow GitHub Actions to create and approve pull requests" (Settings > Actions > General)
-  # unless a RELEASE_BOT_TOKEN secret is set.
   publish-release:
     needs: [changelog, deploy-production]
     if: ${{ !cancelled() && needs.deploy-production.result == 'success' }}
@@ -726,11 +738,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      pull-requests: write
     env:
-      # A PR opened with the built-in token runs no workflows. If staging requires status checks,
-      # add a RELEASE_BOT_TOKEN secret (fine-grained, contents + pull requests write) so they run.
-      GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+      GH_TOKEN: ${{ github.token }}
       CHANGELOG_RESULT: ${{ needs.changelog.result }}
       VERSION: ${{ needs.changelog.outputs.version }}
       SHIPPED: ${{ needs.changelog.outputs.shipped }}
@@ -762,10 +771,6 @@ jobs:
       - name: Tag and publish
         if: steps.check.outputs.ok == 'true'
         run: .github/scripts/release-publish.sh
-
-      - name: Open the master -> staging sync PR
-        if: ${{ !cancelled() }}
-        run: .github/scripts/release-sync.sh
 
       - name: Fail when no release was published
         if: ${{ !cancelled() && steps.check.outputs.ok != 'true' }}

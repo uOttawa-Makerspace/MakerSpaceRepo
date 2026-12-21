@@ -5,7 +5,7 @@ require "rails_helper"
 # to current_user). Inherits DevelopmentProgramsController#grant_access, which is
 # only `signed_in` (guests go to /login?back_to=...).
 
-RSpec.describe "Learning module tracks", type: :request do
+RSpec.describe "Learning module tracks", type: :request, mutant_expression: "LearningModuleTrackController*" do
   let(:training) { create(:training) }
   let(:learning_module) { create(:learning_module, training: training, title: "Track me") }
   let(:user) { create(:user, :regular_user) }
@@ -38,7 +38,7 @@ RSpec.describe "Learning module tracks", type: :request do
     end
   end
 
-  describe "GET /learning_module_track (index)" do
+  describe "GET /learning_module_track (index)", mutant_expression: "LearningModuleTrackController#index" do
     it "renders the skills overview with each skill's trainings" do
       skill = create(:skill, name: "Fabrication skill")
       create(:training, skill: skill, name_en: "Laser Cutting EN", name_fr: "Laser FR")
@@ -74,7 +74,7 @@ RSpec.describe "Learning module tracks", type: :request do
     end
   end
 
-  describe "POST /learning_module_track/start" do
+  describe "POST /learning_module_track/start", mutant_expression: "LearningModuleTrackController#start" do
     let!(:signed) { sign_in_as(:regular) }
 
     it "creates an In progress track for the user, flashes a notice and redirects to the module" do
@@ -126,7 +126,7 @@ RSpec.describe "Learning module tracks", type: :request do
     end
   end
 
-  describe "POST /learning_module_track/completed" do
+  describe "POST /learning_module_track/completed", mutant_expression: "LearningModuleTrackController#completed" do
     let!(:signed) { sign_in_as(:regular) }
 
     it "marks the user's track Completed, flashes a notice and redirects to the module" do
@@ -192,7 +192,7 @@ RSpec.describe "Learning module tracks", type: :request do
     end
   end
 
-  describe "completion feeds the skills pages" do
+  describe "completion feeds the skills pages", mutant_expression: "Training#learning_modules_completed" do
     it "shows the completed module in Training#learning_modules_completed" do
       create(:learning_module_track, :completed, user: user, learning_module: learning_module)
       expect(training.learning_modules_completed(user)).to eq([learning_module])

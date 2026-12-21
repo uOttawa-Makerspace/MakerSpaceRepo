@@ -1,6 +1,5 @@
 .spinner {
   height: 0.9rem;
-  display: inline-block;
   text-align: center;
   font-size: 0.9rem;
   padding-left: 1rem;
@@ -8,7 +7,7 @@
 }
 
 .spinner > div {
-  background-color: #cd5c5c;
+  background-color: var(--mr-color-danger);
   height: 100%;
   width: 6px;
   display: inline-block;

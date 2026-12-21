@@ -12,7 +12,9 @@ require "rails_helper"
 # Turnstile verification short-circuits to true in the test env
 # (`TurnstileHelper#verify_turnstile`), so there is no captcha HTTP call.
 
-RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
+RSpec.describe "User registration and tokens (HTTP contract)",
+  type: :request,
+  mutant_expression: ["UsersController*", "StaticPagesController*"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:password) { "asa32A353#" }
@@ -50,7 +52,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     FactoryBot.attributes_for(:user, :regular_user, password: password, name: "Pat Member").merge(overrides)
   end
 
-  describe "POST /new (registration)" do
+  describe "POST /new (registration)", mutant_expression: "UsersController#create" do
     it "creates an unconfirmed user, emails a confirmation link, redirects with notice" do
       attrs = registration_params
       expect { perform_enqueued_jobs { post users_path, params: { user: attrs } } }.to change(User, :count).by(1)
@@ -85,7 +87,8 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
         post users_path, params: { user: registration_params(username: "Admin") }
       }.not_to change(User, :count)
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Username is reserved")
+      expect(Nokogiri::HTML(response.body).at_css("#user_username_error").text).to eq("is reserved")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -94,6 +97,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
         post users_path, params: { user: registration_params(username: "bad name!") }
       }.not_to change(User, :count)
       expect(response).to have_http_status(:unprocessable_content)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -182,6 +186,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
         expect { sign_up_with(deleted.email) }.not_to change { User.unscoped.count }
         expect(response).to redirect_to(root_path)
         expect(flash[:notice]).to eq(created_notice)
+        perform_enqueued_jobs
         expect(deliveries).to be_empty
       end
 
@@ -245,6 +250,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
         post users_path, params: { user: registration_params(email: "asa.taken@example.com") }, as: :json
         expect([response.status, response.body]).to eq(json_real)
         expect(JSON.parse(response.body)).to eq("password" => ["is too similar to your email"])
+        perform_enqueued_jobs
         expect(deliveries).to be_empty
       end
 
@@ -252,6 +258,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
         expect { sign_up_with(existing.email, username: "bad name!") }.not_to change(User, :count)
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.body).not_to include("already been taken")
+        perform_enqueued_jobs
         expect(deliveries).to be_empty
       end
 
@@ -293,6 +300,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect { post users_path, params: { user: registration_params } }.not_to change(User, :count)
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq("You are already signed in.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -314,7 +322,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /new" do
+  describe "GET /new", mutant_expression: "UsersController#new" do
     it "renders for guests" do
       get new_user_path
       expect(response).to have_http_status(:ok)
@@ -328,7 +336,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /resend_confirmation" do
+  describe "POST /resend_confirmation", mutant_expression: "UsersController#send_confirmation" do
     let(:notice) { "If that email belongs to an account that still needs confirming, a confirmation email has been sent." }
 
     it "emails a fresh confirmation link to a known address" do
@@ -346,6 +354,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(response).to redirect_to(root_path)
       expect(flash[:notice]).to eq(notice)
       expect(flash[:alert]).to be_nil
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -353,6 +362,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       u = create(:user, :regular_user)
       perform_enqueued_jobs { post resend_confirmation_users_path, params: { user: { email: u.email } } }
       expect(flash[:notice]).to eq(notice)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -367,6 +377,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       u = create(:user, :regular_user_not_confirmed, deleted: true)
       perform_enqueued_jobs { post resend_confirmation_users_path, params: { user: { email: u.email } } }
       expect(flash[:notice]).to eq(notice)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -377,6 +388,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       post resend_confirmation_users_path, params: { user: "nobody@example.com" }
       expect(response).to redirect_to(root_path)
       expect(flash[:notice]).to eq(notice)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -384,6 +396,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       post resend_confirmation_users_path, params: { user: { email: "a" * 3000 } }
       expect(response).to redirect_to(root_path)
       expect(flash[:notice]).to eq(notice)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -425,11 +438,11 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /confirm" do
+  describe "POST /confirm", mutant_expression: "UsersController#apply_confirmation" do
     let(:unconfirmed) { create(:user, :regular_user_not_confirmed) }
     let(:confirm_token) { unconfirmed.generate_token_for(:email_confirmation) }
 
-    it "confirms the account and sends the welcome email" do
+    it "confirms the account and sends the welcome email", :perform_jobs do
       post confirm_users_path, params: { token: confirm_token }
       expect(response).to redirect_to(root_path)
       expect(flash[:notice]).to eq(
@@ -459,7 +472,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       end
     end
 
-    it "cannot be replayed: the second use is refused and sends no second welcome email" do
+    it "cannot be replayed: the second use is refused and sends no second welcome email", :perform_jobs do
       # the token is bound to the confirmed flag
       token = confirm_token
       2.times { post confirm_users_path, params: { token: token } }
@@ -472,6 +485,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(expired_alert)
       expect(unconfirmed.reload.confirmed).to be(false)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -480,6 +494,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(expired_alert)
       expect(unconfirmed.reload.confirmed).to be(false)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -527,7 +542,8 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "password reset request (StaticPages#reset_password)" do
+  describe "password reset request (StaticPages#reset_password)",
+    mutant_expression: ["StaticPagesController#forgot_password", "StaticPagesController#reset_password"] do
     it "GET /forgot_password renders" do
       get forgot_password_path
       expect(response).to have_http_status(:ok)
@@ -546,6 +562,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     it "unknown address: same notice, no mail" do
       patch reset_password_path, params: { email: "nobody@example.com" }
       expect(flash[:notice]).to eq("A reset link email has been sent to the email if the account exists.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -553,6 +570,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       patch reset_password_path, params: { email: "" }
       expect(response).to have_http_status(:ok)
       expect(flash.now[:alert]).to eq("Please enter an email address.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -587,6 +605,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     it "soft-deleted user gets no email" do
       u = create(:user, :regular_user, deleted: true)
       patch reset_password_path, params: { email: u.email }
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -597,7 +616,8 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "password reset (GET /reset_password_form, PATCH /reset_password_confirmation)" do
+  describe "password reset (GET /reset_password_form, PATCH /reset_password_confirmation)",
+    mutant_expression: ["UsersController#reset_password_form", "UsersController#reset_password_confirmation"] do
     it "renders the form with the token as a hidden field" do
       token = user.generate_token_for(:password_reset)
       get reset_password_form_users_path, params: { token: token }
@@ -614,7 +634,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       end
     end
 
-    it "full flow: emailed link resets the password, confirms by email, and the new password works" do
+    it "full flow: emailed link resets the password, confirms by email, and the new password works", :perform_jobs do
       perform_enqueued_jobs { patch reset_password_path, params: { email: user.email } }
       link = deliveries.first.body.to_s[/reset_password_form\?[^"'\s<]+/]
       query = Rack::Utils.parse_query(CGI.unescapeHTML(link.split("?", 2).last))
@@ -703,6 +723,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(response.body).to include(I18n.t("static_pages.forgot_password.title"))
         .and include(%(action="#{reset_password_path}"))
       expect(user.reload.authenticate_password(password)).to be(true)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -763,6 +784,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(Rails.error).to receive(:report).with(an_instance_of(ActiveRecord::StatementInvalid), hash_including(handled: true))
       patch reset_password_confirmation_users_path, params: reset_params(user)
       expect(flash[:alert]).to start_with("Your new password could not be saved because of a problem on our side.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -776,6 +798,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       patch reset_password_confirmation_users_path, params: params
       expect(response).to redirect_to(reset_password_form_users_path(token: params[:token]))
       expect(flash[:alert]).to eq("Your account changed while resetting the password. Please use the link again.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       allow_any_instance_of(User).to receive(:store_new_password!).and_call_original
       patch reset_password_confirmation_users_path, params: params
@@ -794,6 +817,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       patch reset_password_confirmation_users_path, params: params
       expect(response).to redirect_to(login_path)
       expect(flash[:alert]).to eq("Your reset link is no longer valid. Please sign in or request a new link.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -876,6 +900,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(response).to have_http_status(:found)
       expect(response).to redirect_to(reset_password_form_users_path(token: p[:token]))
       expect(flash[:alert]).to eq("Your password was not changed: #{problems.to_sentence}.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(user.reload.token_version).to eq(0)
     end
@@ -900,6 +925,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
         perform_enqueued_jobs { patch reset_password_confirmation_users_path, params: p }
       end
       expect(response).to redirect_to(root_path)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(user.reload.authenticate_password(password)).to be(true)
     end
@@ -943,7 +969,12 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
   # The email change: POST /change_email needs the current password; the emailed link only shows a
   # confirmation page (GET) that does nothing until the signed-in owner of the
   # token submits it (POST); the token dies once the address changes.
-  describe "email change (POST /change_email, GET+POST /confirm_edited_email)" do
+  describe "email change (POST /change_email, GET+POST /confirm_edited_email)",
+    mutant_expression: [
+      "UsersController#change_email",
+      "UsersController#confirm_edited_email",
+      "UsersController#apply_edited_email",
+    ] do
     let(:new_email) { "brand.new@example.com" }
     let(:change_params) { { new_email: new_email, confirm_new_email: new_email, current_password: password } }
 
@@ -955,6 +986,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       login!(user)
       get "/change_email", params: { new_email: new_email, confirm_new_email: new_email }
       expect(response).to have_http_status(:not_found)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(user.reload.email).not_to eq(new_email)
     end
@@ -962,10 +994,11 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     it "guest is redirected to login" do
       post change_email_users_path, params: change_params
       expect(response.location).to start_with("http://www.example.com/login")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
-    it "sends a confirmation to the NEW address when the current password is right" do
+    it "sends a confirmation to the NEW address when the current password is right", :perform_jobs do
       login!(user)
       post change_email_users_path, params: change_params
       expect(response).to redirect_to(settings_admin_path)
@@ -981,6 +1014,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       post change_email_users_path, params: change_params.except(:current_password)
       expect(response).to redirect_to(settings_admin_path)
       expect(flash[:alert]).to eq("Please enter your current password.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -989,6 +1023,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       post change_email_users_path, params: change_params.merge(current_password: "Wrong-passw0rd#")
       expect(response).to redirect_to(settings_admin_path)
       expect(flash[:alert]).to eq("Incorrect current password.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -996,6 +1031,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       login!(user)
       post change_email_users_path, params: change_params.merge(confirm_new_email: "x@y.z")
       expect(flash[:alert]).to eq("This confirmation email isn't matching the new email")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1009,6 +1045,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
         expect(flash[:alert]).to be_present
         expect(flash[:alert]).not_to include("translation missing")
       end
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1017,6 +1054,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       other = create(:user, :regular_user)
       post change_email_users_path, params: change_params.merge(new_email: other.email, confirm_new_email: other.email)
       expect(flash[:alert]).to eq("This email is already used by a MakerRepo Account.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1042,10 +1080,11 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(confirm_form_token).to eq(token)
       expect(Nokogiri::HTML(response.body).at_css("form[action='/confirm_edited_email']")["method"]).to eq("post")
       expect(user.reload.email).not_to eq(new_email)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
-    it "POST applies the change and notifies the OLD address" do
+    it "POST applies the change and notifies the OLD address", :perform_jobs do
       old = user.email
       login!(user)
       post confirm_edited_email_users_path, params: { token: user.generate_email_change_token(new_email) }
@@ -1057,7 +1096,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(deliveries.first.subject).to eq("Makerepo | Email has changed")
     end
 
-    it "works end to end from the emailed link" do
+    it "works end to end from the emailed link", :perform_jobs do
       login!(user)
       post change_email_users_path, params: change_params
       token = CGI.unescape(deliveries.first.body.to_s[/confirm_edited_email\?token=([^"'&\s<]+)/, 1])
@@ -1071,11 +1110,13 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       token = user.generate_email_change_token(new_email)
       post confirm_edited_email_users_path, params: { token: token }
       expect(user.reload.email).to eq(new_email)
+      clear_enqueued_jobs
       deliveries.clear
       user.update_columns(email: "changed.again@example.com")
       post confirm_edited_email_users_path, params: { token: token }
       expect(flash[:alert]).to eq(expired_alert)
       expect(user.reload.email).to eq("changed.again@example.com")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1117,6 +1158,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       )
       expect(user.reload.email).not_to eq(new_email)
       expect(bystander.reload.email).not_to eq(new_email)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1157,6 +1199,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(flash[:alert]).to start_with("The email could not be updated: Email is invalid")
       expect(flash[:alert]).not_to include("already be used")
       expect(user.reload.email).to eq(original)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1169,6 +1212,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(flash[:alert]).to start_with("The email could not be updated")
       expect(flash[:notice]).to be_nil
       expect(user.reload.email).to eq(original)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1180,7 +1224,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /unlock_account" do
+  describe "POST /unlock_account", mutant_expression: "UsersController#apply_unlock" do
     let(:locked_user) do
       create(:user, :regular_user, locked: true, locked_until: 1.hour.from_now, auth_attempts: 5)
     end
@@ -1250,7 +1294,13 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
 
   # The emailed GET links only show a page with a button; nothing is written or
   # sent until the button's POST.
-  describe "GET confirm pages for emailed links" do
+  describe "GET confirm pages for emailed links",
+    mutant_expression: [
+      "UsersController#confirm",
+      "UsersController#unlock_account",
+      "UsersController#resend_confirmation",
+      "SessionsController#resend_email_confirmation",
+    ] do
     let(:unconfirmed) { create(:user, :regular_user_not_confirmed) }
     let(:locked_user) do
       create(:user, :regular_user, locked: true, locked_until: 1.hour.from_now, auth_attempts: 5)
@@ -1268,6 +1318,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(button_form("/confirm").at_css("input[name='token']")["value"]).to eq(token)
       expect(button_form("/confirm").at_css("input[name='authenticity_token']")).to be_present
       expect(unconfirmed.reload.confirmed).to be(false)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1279,6 +1330,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       get confirm_users_path, params: { token: "nope" }
       expect(flash[:alert]).to eq(expired_alert)
       expect(unconfirmed.reload.confirmed).to be(false)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1307,6 +1359,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       form = button_form("/resend_confirmation")
       expect(form["method"]).to eq("post")
       expect(form.at_css("input[name='user[email]']")["value"]).to eq(u.email)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -1315,6 +1368,7 @@ RSpec.describe "User registration and tokens (HTTP contract)", type: :request do
       expect(response).to redirect_to(resend_email_confirmation_path)
       get resend_confirmation_users_path, params: { user: "nobody@example.com" }
       expect(response).to redirect_to(resend_email_confirmation_path)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 

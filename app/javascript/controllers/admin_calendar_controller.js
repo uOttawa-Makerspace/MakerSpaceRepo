@@ -96,7 +96,12 @@ export default class extends TypedController {
     this.containerTarget.style.display = "block";
     this.spinnerTarget.style.display = "none";
     this.calendar.render();
-    window.scrollTo(0, this.calendarTarget.offsetTop - 180);
+    // At once: the page asks for smooth scrolling, and a click aimed at the
+    // sidebar while the page is still moving lands on whatever passes under it.
+    window.scrollTo({
+      top: this.calendarTarget.offsetTop - 180,
+      behavior: "instant",
+    });
   }
 
   disconnect() {

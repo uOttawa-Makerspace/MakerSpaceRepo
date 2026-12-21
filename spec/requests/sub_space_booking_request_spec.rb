@@ -15,7 +15,10 @@ require "rails_helper"
 #    pinned via raw SQL (::text) to avoid TZ re-normalization.
 #  - Current behaviour is pinned as it is (see doc/architecture.md §5.3.1 plan).
 
-RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :request do
+RSpec.describe "Sub Space Bookings (HTTP contract)",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -54,7 +57,14 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ------------------------------------------------------- auth gate matrix
 
-  describe "auth gates" do
+  describe "auth gates",
+    mutant_expression: [
+      "SubSpaceBookingController#index",
+      "SubSpaceBookingController#bookings",
+      "SubSpaceBookingController#users",
+      "SubSpaceBookingController#create",
+      "SubSpaceBookingController#request_access",
+    ] do
     it "bounces guests to the login page on index" do
       get sub_space_booking_index_path
       expect(response).to redirect_to(login_path)
@@ -104,16 +114,6 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       expect(SubSpaceBooking.where(name: "N")).to be_empty
     end
 
-    it "gives the page's booking messages in the page's language" do
-      log_in!(create(:user, :regular_user, booking_approval: true))
-
-      titles = %w[en fr].map do |locale|
-        get sub_space_booking_index_path(locale: locale)
-        Capybara.string(response.body).find("#booking_toast", visible: :all)["data-partly-done-title"]
-      end
-      expect(titles).to eq(["Booking partly done", "Réservation en partie faite"])
-    end
-
     it "lets an unapproved user still hit the bookings feed + request access" do
       user = create(:user, :regular_user, booking_approval: false)
       log_in!(user)
@@ -130,7 +130,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # -------------------------------------------------------- create (JSON)
 
-  describe "POST create (json)" do
+  describe "POST create (json)", mutant_expression: "SubSpaceBookingController#create" do
     let(:user) { create(:user, :regular_user, booking_approval: true) }
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
@@ -473,7 +473,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ------------------------------------------------------- recurring bookings
 
-  describe "POST create recurring" do
+  describe "POST create recurring", mutant_expression: "SubSpaceBookingController#create" do
     let(:user) { create(:user, :regular_user, booking_approval: true) }
     let(:subspace) { create(:sub_space) }
 
@@ -550,8 +550,8 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       expect(SubSpaceBooking.where(name: "OneOnly").count).to eq(1)
     end
 
-    # a partial series is kept; the 422 now also says what was booked.
-    it "broken mid-series conflicts leave 422 + partial series, with booked and failed" do
+    # a refused occurrence refuses the series; the 422 says which dates and why.
+    it "a mid-series conflict answers 422 with the failed date and saves nothing" do
       set_booking_status!(
         create(:sub_space_booking, sub_space: subspace, user: user,
                start_time: Time.zone.parse("2027-02-17 10:30"),
@@ -568,18 +568,17 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
            } }
       expect(response.status).to eq(422)
       expect(response.parsed_body)
-        .to eq("errors" => ["TimeSlot This time slot is already booked."], "booked" => 2, "failed" => ["2027-02-17"],
-               "summary" => "Booked 2 of 3 occurrences. Not booked: 2027-02-17.")
-      walls = SubSpaceBooking.where(name: "Weekly").order(:start_time)
-                             .map { |b| raw_utc_wall(b)[0..9] }
-      expect(walls).to eq(["2027-02-03", "2027-02-10"])
+        .to eq("errors" => ["TimeSlot This time slot is already booked."], "failed" => ["2027-02-17"],
+               "summary" => "The series was not created, so nothing was booked. Not booked: " \
+                       "2027-02-17 (This time slot is already booked.).")
+      expect(SubSpaceBooking.where(name: "Weekly")).to be_empty
     end
 
     # the series renders once, so two
     # conflicts answer 422 with the first failure instead of a 500
     # DoubleRenderError.
-    # the series is still not all-or-nothing: the first booking stays.
-    it "two mid-series conflicts answer one 422, leaving the first booking" do
+    # nothing of the series is saved.
+    it "two mid-series conflicts answer one 422 naming both dates, saving nothing" do
       set_booking_status!(
         create(:sub_space_booking, sub_space: subspace, user: user,
                start_time: Time.zone.parse("2027-02-10 10:30"),
@@ -603,16 +602,18 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
            } }
       expect(response.status).to eq(422)
       expect(response.parsed_body)
-        .to eq("errors" => ["TimeSlot This time slot is already booked."], "booked" => 1,
+        .to eq("errors" => ["TimeSlot This time slot is already booked."],
              "failed" => %w[2027-02-10 2027-02-17],
-             "summary" => "Booked 1 of 3 occurrences. Not booked: 2027-02-10, 2027-02-17.")
-      expect(SubSpaceBooking.where(name: "Weekly").count).to eq(1)
+             "summary" => "The series was not created, so nothing was booked. Not booked: " \
+                          "2027-02-10 (This time slot is already booked.), " \
+                          "2027-02-17 (This time slot is already booked.).")
+      expect(SubSpaceBooking.where(name: "Weekly")).to be_empty
     end
   end
 
   # ----------------------------------------------------------- bookings feed
 
-  describe "GET bookings (calendar JSON contract)" do
+  describe "GET bookings (calendar JSON contract)", mutant_expression: "SubSpaceBookingController#bookings" do
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
     let(:viewer) { create(:user, :regular_user, booking_approval: true) }
@@ -707,16 +708,34 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       expect(events.first["color"]).to eq("#FFA500")
     end
 
-    it "plays Space Blocked for non-owner viewers of blocking bookings (admins too)" do
+    it "shows regular users someone else's private blocking booking as Space Blocked" do
       feed_booking(name: "Hold", description: "D", public: false,
                    blocking: true)
       events = feed
       expect(events.first["title"]).to eq("Space Blocked")
       # blocking titles keep the blocking color even for the viewer
       expect(events.first["color"]).to eq("#ABABABFF")
-      # (controller:195): (!admin || owner!=viewer) is TRUE for admins
-      # viewing someone else's block, so they also only see "Space Blocked".
-      expect(feed(user: admin_viewer).first["title"]).to eq("Space Blocked")
+    end
+
+    it "shows staff someone else's private blocking booking as Space Blocked" do
+      feed_booking(name: "Hold", description: "D", public: false,
+                   blocking: true)
+      staff_viewer = create(:user, :staff, booking_approval: true)
+      expect(feed(user: staff_viewer).first)
+        .to include("title" => "Space Blocked", "color" => "#ABABABFF", "viewable" => true)
+    end
+
+    it "shows admins the name, description and owner of someone else's private blocking booking" do
+      feed_booking(name: "Hold", description: "D", public: false,
+                   blocking: true)
+      expect(feed(user: admin_viewer).first)
+        .to include("title" => "Hold - D - #{owner.name}", "color" => "#ABABABFF")
+    end
+
+    it "shows an admin their own private blocking booking without the owner name" do
+      feed_booking(name: "Hold", description: "D", public: false,
+                   blocking: true, user: admin_viewer)
+      expect(feed(user: admin_viewer).first["title"]).to eq("Hold - D")
     end
 
     it "answers an empty list without a room param" do
@@ -759,17 +778,22 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
                               "Live - D - #{live_owner.name}"])
       end
 
-      it "keeps the Space Blocked title and colour for a blocking one" do
+      it "shows admins a blocking one with its details, no owner and the blocking colour" do
         ownerless.update_columns(blocking: true)
         event = feed(user: admin_viewer).first
-        expect(event).to include("title" => "Space Blocked", "color" => "#ABABABFF")
+        expect(event).to include("title" => "Imported - D", "color" => "#ABABABFF")
+      end
+
+      it "keeps the Space Blocked title for a blocking one shown to a regular viewer" do
+        ownerless.update_columns(blocking: true)
+        expect(feed.first).to include("title" => "Space Blocked", "color" => "#ABABABFF")
       end
     end
   end
 
   # ---------------------------------------------------------- edit + update
 
-  describe "edit/update" do
+  describe "edit/update", mutant_expression: ["SubSpaceBookingController#edit", "SubSpaceBookingController#update"] do
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
     let(:owner) { create(:user, :regular_user, booking_approval: true) }
@@ -952,7 +976,13 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ------------------------------------------------ approve / decline / publish
 
-  describe "approve, decline, publish, bulk" do
+  describe "approve, decline, publish, bulk",
+    mutant_expression: [
+      "SubSpaceBookingController#approve",
+      "SubSpaceBookingController#decline",
+      "SubSpaceBookingController#publish",
+      "SubSpaceBookingController#bulk_approve_decline",
+    ] do
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
 
@@ -990,7 +1020,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       )
       expect(response).to redirect_to(root_path)
       expect(flash[:alert])
-        .to eq("You must be an admin or staff to view this page.")
+        .to eq("You don't have access to that page.")
       expect(status_name(booking)).to eq("Pending")
     end
 
@@ -1000,7 +1030,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       booking = booking_by(create(:user, :regular_user, booking_approval: true))
       # freeze the clock AFTER login (the session expires 72h from sign-in, so
       # travelling to a distant fixed date would sign the staff user out)
-      frozen_now = Time.zone.now.change(usec: 0)
+      frozen_now = whole_second_now
       travel_to(frozen_now)
 
       put sub_space_booking_approve_path(
@@ -1044,7 +1074,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       # another request approves the row after this one has loaded it
       allow(SubSpaceBooking).to receive(:find).and_wrap_original do |original, *args|
         loaded = original.call(*args)
-        SubSpaceBooking.where(id: loaded.id).update_all(booking_status_id: @approved_status.id)
+        SubSpaceBooking.find_by(id: loaded.id).change_status!(@approved_status)
         loaded
       end
 
@@ -1126,7 +1156,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
                            public: false)
       put sub_space_booking_publish_path(sub_space_booking_id: booking.id)
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You must be an admin to view this page.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(booking.reload.public).to be(false)
 
       log_in!(create(:user, :admin, booking_approval: true))
@@ -1148,7 +1178,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       put bulk_approve_decline_sub_space_booking_index_path,
           params: { sub_space_booking_ids: [b1.id], bulk_status: "approve" }
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You must be an admin or staff to view this page.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(status_name(b1)).to eq("Pending")
     end
 
@@ -1164,6 +1194,23 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       expect(status_name(b)).to eq("Pending")
     end
 
+    # Older code (an old container during a deploy, or after a rollback) writes only the status id.
+    it "approve and bulk approve skip a booking whose status row says it is no longer pending" do
+      log_in!(create(:user, :staff, booking_approval: true))
+      b = booking_by(create(:user, :regular_user, booking_approval: true))
+      b.update_columns(booking_status_id: @declined_status.id)
+
+      perform_enqueued_jobs do
+        put sub_space_booking_approve_path(sub_space_booking_id: b.id)
+        put bulk_approve_decline_sub_space_booking_index_path,
+            params: { sub_space_booking_ids: [b.id], bulk_status: "approve" }
+      end
+
+      expect(SubSpaceBooking.where(id: b.id).pick(:status, :booking_status_id)).to eq(["pending", @declined_status.id])
+      expect(flash[:alert]).to be_present
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
     it "bulk_approve_decline names the missing choice in French" do
       log_in!(create(:user, :staff))
       b = booking_by(create(:user, :regular_user, booking_approval: true))
@@ -1176,7 +1223,8 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ----------------------------------------------------------------- delete
 
-  describe "delete + delete_remaining_recurring" do
+  describe "delete + delete_remaining_recurring",
+    mutant_expression: ["SubSpaceBookingController#delete", "SubSpaceBookingController#delete_remaining_recurring"] do
     let(:space) { create(:space) }
     let(:subspace) { create(:sub_space, space: space) }
 
@@ -1286,6 +1334,95 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       expect(SubSpaceBooking.where(id: [b1.id, b2.id])).to be_empty
     end
 
+    describe "which occurrences go" do
+      let(:owner) { create(:user, :regular_user, booking_approval: true) }
+      let(:recurring) { RecurringBooking.create! }
+
+      def occurrence(day, user: owner, series: recurring)
+        booking_for(user, recurring_booking: series,
+                          start_time: DateTime.parse("2027-04-#{day} 10:00"),
+                          end_time: DateTime.parse("2027-04-#{day} 11:00"))
+      end
+
+      it "removes this occurrence and the later ones of the series, and keeps the earlier ones" do
+        log_in!(owner)
+        chosen = occurrence(10)
+        later = occurrence(17)
+        earlier = occurrence(3)
+        status_ids = [chosen, later].map(&:sub_space_booking_status_id)
+        expect(status_ids).to all(be_present)
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(response).to redirect_to(sub_space_booking_index_path(anchor: "booking-tab"))
+        expect(SubSpaceBooking.where(id: [chosen.id, later.id])).to be_empty
+        expect(SubSpaceBookingStatus.where(id: status_ids)).to be_empty
+        expect(SubSpaceBooking.where(id: earlier.id)).to exist
+        expect(SubSpaceBookingStatus.where(sub_space_booking_id: earlier.id)).to exist
+      end
+
+      it "keeps the bookings of other series, other people and one-off bookings, whatever their date" do
+        log_in!(owner)
+        chosen = occurrence(10)
+        other_series = occurrence(17, series: RecurringBooking.create!)
+        other_person = occurrence(17, user: create(:user, :regular_user, booking_approval: true),
+                                      series: RecurringBooking.create!)
+        one_off = booking_for(owner, start_time: DateTime.parse("2027-04-24 10:00"),
+                                     end_time: DateTime.parse("2027-04-24 11:00"))
+        series_size = SubSpaceBooking.count
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(SubSpaceBooking.count).to eq(series_size - 1)
+        expect(SubSpaceBooking.where(id: [other_series.id, other_person.id, one_off.id]).count).to eq(3)
+        expect(SubSpaceBooking.where(id: chosen.id)).to be_empty
+      end
+
+      it "lets an admin clear the rest of someone else's series and no more" do
+        log_in!(create(:user, :admin, booking_approval: true))
+        earlier = occurrence(3)
+        chosen = occurrence(10)
+        later = occurrence(17)
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(flash[:notice]).to eq("Remaining bookings for #{subspace.name} deleted successfully.")
+        expect(SubSpaceBooking.where(id: [chosen.id, later.id])).to be_empty
+        expect(SubSpaceBooking.where(id: earlier.id)).to exist
+      end
+
+      it "removes nothing when the booking belongs to someone else" do
+        log_in!(create(:user, :regular_user, booking_approval: true))
+        chosen = occurrence(10)
+        later = occurrence(17)
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq(I18n.t("sub_space_booking.messages.not_authorized"))
+        expect(SubSpaceBooking.where(id: [chosen.id, later.id]).count).to eq(2)
+      end
+
+      it "removes none of the occurrences when one of them cannot be removed" do
+        log_in!(owner)
+        chosen = occurrence(10)
+        later = occurrence(17)
+        removed = 0
+        allow_any_instance_of(SubSpaceBooking).to receive(:destroy!).and_wrap_original do |original, *args|
+          removed += 1
+          raise ActiveRecord::RecordNotDestroyed if removed == 2
+
+          original.call(*args)
+        end
+
+        delete delete_remaining_recurring_sub_space_booking_path(chosen.id)
+
+        expect(response).to have_http_status(:internal_server_error)
+        expect(SubSpaceBooking.where(id: [chosen.id, later.id]).count).to eq(2)
+        expect(SubSpaceBookingStatus.where(sub_space_booking_id: [chosen.id, later.id]).count).to eq(2)
+      end
+    end
+
     it "non-recurring bookings hit the not-attached notice" do
       owner = create(:user, :regular_user, booking_approval: true)
       log_in!(owner)
@@ -1299,7 +1436,15 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
   # ------------------------------------------------ users + get_sub_space_booking + access
 
-  describe "users / get_sub_space_booking / access requests" do
+  describe "users / get_sub_space_booking / access requests",
+    mutant_expression: [
+      "SubSpaceBookingController#users",
+      "SubSpaceBookingController#get_sub_space_booking",
+      "SubSpaceBookingController#request_access",
+      "SubSpaceBookingController#approve_access",
+      "SubSpaceBookingController#deny_access",
+      "SubSpaceBookingController#bulk_approve_access",
+    ] do
     let(:space) { create(:space) }
 
     it "users is refused to regular users" do
@@ -1307,7 +1452,7 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       get users_sub_space_booking_index_path, params: { query: "abc" }
       expect(response).to redirect_to(root_path)
       expect(flash[:alert])
-        .to eq("You must be an admin or staff to view this page.")
+        .to eq("You don't have access to that page.")
     end
 
     describe "users typeahead" do
@@ -1338,10 +1483,10 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
 
       it "leaves out deleted users and caps the list" do
         create(:user, :regular_user, name: "Alice Gone", deleted: true)
-        create_list(:user, 31, :regular_user, name: "Zed Match")
+        create_list(:user, 11, :regular_user, name: "Zed Match")
         json = lookup("alice")
         expect(json.pluck("name")).not_to include("Alice Gone")
-        expect(lookup("zed match").size).to eq(30)
+        expect(lookup("zed match").size).to eq(10)
       end
     end
 
@@ -1380,8 +1525,8 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       log_in!(user)
 
       put request_access_sub_space_booking_index_path
-      expect(response).to redirect_to(root_path)
-      expect(flash[:alert])
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Nokogiri::HTML(response.body).at_css("#comments_error:not([hidden])").text)
         .to eq("Please provide a reason for booking access.")
 
       put request_access_sub_space_booking_index_path,
@@ -1436,8 +1581,9 @@ RSpec.describe "Sub Space Bookings (HTTP contract)", :booking_clock, type: :requ
       log_in!(user)
       put request_access_sub_space_booking_index_path,
           params: { comments: "hey", identity: "Staff" }
-      expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("Please choose a staff member as your supervisor.")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Nokogiri::HTML(response.body).at_css("#supervisor_error").text)
+        .to eq("Please choose a staff member as your supervisor.")
       expect(UserBookingApproval.find_by(user: user)).to be_nil
       expect(ActionMailer::Base.deliveries).to be_empty
 

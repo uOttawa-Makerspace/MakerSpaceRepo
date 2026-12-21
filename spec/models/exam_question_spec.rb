@@ -56,9 +56,10 @@ RSpec.describe ExamQuestion, type: :model do
       expect(ExamQuestion.create_exam_questions(exam.id, training.id, 1, "Beginner")).to eq(1)
     end
 
-    # quick_random_records raises RangeError on an empty pool
-    it "raises RangeError when the training has no question at that level" do
-      expect { ExamQuestion.create_exam_questions(exam.id, training.id, 3, "Beginner") }.to raise_error(RangeError)
+    it "adds nothing and returns 0 when the training has no question at that level" do
+      training.questions << create(:question, level: "Advanced")
+      expect { expect(ExamQuestion.create_exam_questions(exam.id, training.id, 3, "Beginner")).to eq(0) }
+        .not_to change(ExamQuestion, :count)
     end
   end
 end

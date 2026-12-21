@@ -6,7 +6,7 @@ require "rails_helper"
 # the service quantity and price, and a price for each of the task's options, taken from the saved quote or else from
 # the defaults. Those are read once for the whole order, so the number of queries does not grow with the tasks. The
 # counts start at two tasks: with one, the query cache can hide a repeated read.
-RSpec.describe "Job order quote modal: queries", type: :request do
+RSpec.describe "Job order quote modal: queries", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:order) { make_job_order!(owner: owner, status_key: :staff_approval) }
@@ -72,6 +72,22 @@ RSpec.describe "Job order quote modal: queries", type: :request do
     expect(response).to have_http_status(:ok)
     expect(task_fields).to eq(card_fields(quoted, base: "12.0", qty: "3.0", service: "0.75", options: %w[6.5 2.00]) +
                               card_fields(plain, base: "4.50", qty: "1.0", service: "0.50", options: %w[1.00 2.00]))
+  end
+
+  # An update rewrites a row elsewhere in its table, so a read without an order would return it last.
+  it "lists the tasks in the order they were created and each task's options in the order they were added, whatever was edited since" do
+    first, = tasks!(3)
+    first.update!(title: "Print 1 edited")
+    first.job_task_options.order(:id).first.touch
+    session_login!(staff)
+
+    get job_order_path(order)
+
+    task_titles = modal.css(".card").reject { |card| card.at_css("#line-items-container") }
+                       .map { |card| card.at_css("h5").text.squish.split(" 3D Print").first }
+    expect(task_titles).to eq(["Print 1 edited", "Print 2", "Print 3"])
+    option_fields = modal.css("label[for^='task_#{first.id}_option_price_']").map { |label| label["for"] }
+    expect(option_fields).to eq(first.job_task_options.order(:id).map { |o| "task_#{first.id}_option_price_#{o.job_option_id}" })
   end
 
   it "runs the same number of queries for two tasks as for five" do

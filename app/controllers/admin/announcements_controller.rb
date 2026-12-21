@@ -33,13 +33,13 @@ class Admin::AnnouncementsController < AdminAreaController
 
   def update
     announcement = Announcement.find(params[:id])
-    flash_write(announcement, "announcements.not_updated", I18n.t("admin_pages.announcements.flash.updated")) { announcement.update(announcement_params) }
+    write_flash(announcement, "errors.admin.announcements.not_updated", I18n.t("admin_pages.announcements.flash.updated")) { announcement.update(announcement_params) }
     redirect_to admin_announcements_path
   end
 
   def destroy
     announcement = Announcement.find(params[:id])
-    flash_write(announcement, "announcements.not_deleted", I18n.t("admin_pages.announcements.flash.deleted"), destroy: true) { announcement.destroy }
+    write_flash(announcement, "errors.admin.announcements.not_deleted", I18n.t("admin_pages.announcements.flash.deleted"), destroy: true) { announcement.destroy }
     redirect_to admin_announcements_path
   end
 
@@ -48,6 +48,7 @@ class Admin::AnnouncementsController < AdminAreaController
   def announcement_params
     params.require(:announcement).permit(
       :description,
+      :description_fr,
       :public_goal,
       :active,
       :end_date

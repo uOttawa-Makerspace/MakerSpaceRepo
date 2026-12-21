@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe TrainingSession, type: :model do
+  include ActiveSupport::Testing::TimeHelpers
+
   describe "editing once certifications are awarded" do
     let(:open_session) { create(:training_session, level: "Beginner") }
     let(:awarded_session) { create(:training_session_with_certifications, level: "Beginner").reload }
@@ -138,9 +140,10 @@ RSpec.describe TrainingSession, type: :model do
     before(:each) do
       TrainingSession.destroy_all
       
+      freeze_time
       @training_session =
-        create(:training_session, created_at: DateTime.yesterday.end_of_day)
-      3.times { create(:training_session, created_at: DateTime.now.end_of_day) }
+        create(:training_session, created_at: Date.yesterday.end_of_day)
+      3.times { create(:training_session, created_at: Date.current.end_of_day) }
     end
 
     context "#completed?" do
@@ -154,17 +157,14 @@ RSpec.describe TrainingSession, type: :model do
       end
     end
 
-    context "#levels" do
-      it "should return list of levels" do
-        levels = %w[Beginner Intermediate Advanced]
-        expect(@training_session.levels).to eq(levels)
-      end
-    end
-
-    context "#return_levels" do
-      it "should return list of levels" do
-        levels = %w[General Beginner Intermediate Advanced]
-        expect(TrainingSession.return_levels).to eq(levels)
+    context "#questions_at_level?" do
+      it "is true only when the training has a question at the session's level" do
+        session = create(:training_session, level: "Intermediate")
+        expect(session.questions_at_level?).to be(false)
+        session.training.questions << create(:question, level: "Advanced")
+        expect(session.questions_at_level?).to be(false)
+        session.training.questions << create(:question, level: "Intermediate")
+        expect(session.questions_at_level?).to be(true)
       end
     end
 
@@ -181,25 +181,6 @@ RSpec.describe TrainingSession, type: :model do
         expect(training_session.course).to eq("GNG2101")
       end
     end
-
-    context "#between_dates_picked" do
-      it "should return no training sessions" do
-        start_date = DateTime.yesterday.beginning_of_day
-        end_date = DateTime.yesterday.end_of_day
-        expect(
-          TrainingSession.between_dates_picked(start_date, end_date).count
-        ).to eq(1)
-      end
-
-      it "should return one training sessions" do
-        start_date = DateTime.yesterday.beginning_of_day
-        end_date = DateTime.tomorrow.end_of_day
-        expect(
-          TrainingSession.between_dates_picked(start_date, end_date).count
-        ).to eq(4)
-      end
-    end
-
   end
 
   describe "Chunk 12: validations and filters" do
@@ -219,8 +200,12 @@ RSpec.describe TrainingSession, type: :model do
       end
     end
 
-    it "does not validate the level vocabulary" do
-      expect(build(:training_session, level: "Wizard")).to be_valid
+    it "refuses a level outside the vocabulary on every write, with a message" do
+      session = build(:training_session, level: "Wizard")
+      expect(session).not_to be_valid
+      expect(session.errors.full_messages_for(:level)).to eq(["Level must be one of Beginner, Intermediate, Advanced"])
+      expect(session.valid?(:session_edit)).to be(false)
+      expect(build(:training_session, level: "General")).not_to be_valid
     end
 
     it "by_status completed / not_completed follows the certifications" do
@@ -239,8 +224,47 @@ RSpec.describe TrainingSession, type: :model do
       expect(TrainingSession.filter_by_date_range("all")).to match_array([old, fresh])
     end
 
+    it "lists the years from the first session of all sessions, also when called on a narrower list" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner").update_columns(created_at: Time.zone.local(2024, 12, 31, 23, 0))
+        expect(TrainingSession.where(id: -1).listed_years).to eq(%w[2026 2025 2024])
+      end
+    end
+
+    it "reads the first year in Toronto time: just after midnight UTC on New Year's Day is still the old year" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner", created_at: Time.utc(2026, 1, 1, 3, 0))
+        expect(TrainingSession.listed_years).to eq(%w[2026 2025])
+      end
+    end
+
+    it "reads the first year at the edge of New Year's Day in Toronto time" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner", created_at: Time.utc(2025, 1, 1, 5, 0))
+        expect(TrainingSession.listed_years).to eq(%w[2026 2025])
+      end
+      TrainingSession.destroy_all
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner", created_at: Time.utc(2025, 1, 1, 4, 59))
+        expect(TrainingSession.listed_years).to eq(%w[2026 2025 2024])
+      end
+    end
+
+    it "offers only the current year when there are no sessions" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        expect(TrainingSession.listed_years).to eq(%w[2026])
+      end
+    end
+
+    it "offers only the current year when the first session is from a later year than today" do
+      travel_to Time.zone.local(2026, 6, 20, 12) do
+        create(:training_session, level: "Beginner", created_at: Time.zone.local(2027, 2, 1))
+        expect(TrainingSession.listed_years).to eq(%w[2026])
+      end
+    end
+
     it "orders by updated_at desc by default and filters by trainer and training" do
-      a = create(:training_session, level: "Beginner")
+      a = create(:training_session, level: "Beginner", updated_at: 1.minute.ago)
       b = create(:training_session, level: "Beginner")
       expect(TrainingSession.all.first).to eq(b)
       expect(TrainingSession.by_trainers(a.user_id)).to eq([a])
@@ -282,6 +306,48 @@ RSpec.describe TrainingSession, type: :model do
       result = session.certify_trainees!
       expect(result.self_skipped).to be(false)
       expect(Certification.where(user_id: student.id).count).to eq(1)
+    end
+  end
+
+  describe "#certify_trainees! when a certification cannot be saved" do
+    let(:session) { create(:training_session, level: "Advanced") }
+    let(:first) { create(:user, :regular_user) }
+    let(:second) { create(:user, :regular_user) }
+    let(:holder) { create(:user, :regular_user) }
+
+    before do
+      session.users << [first, second, holder]
+      create(:certification, user: holder, training_session: session, training: session.training, level: "Advanced")
+    end
+
+    # Every trainee shares the session's level, so no real data makes only one of them fail: the
+    # second trainee's save is refused at the model boundary instead.
+    def refuse_certification_for(user)
+      allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+        original.call(**attributes).tap do |cert|
+          next unless cert.user_id == user.id
+
+          allow(cert).to receive(:save) do
+            cert.errors.add(:base, "It is locked")
+            false
+          end
+        end
+      end
+    end
+
+    it "still saves nothing when called inside a caller's transaction" do
+      refuse_certification_for(second)
+      expect { TrainingSession.transaction { session.certify_trainees! } }.not_to change(Certification, :count)
+    end
+
+    it "saves no certification, names the trainee and the reason, and still counts the holder as a duplicate" do
+      refuse_certification_for(second)
+      result = nil
+      expect { result = session.certify_trainees! }.not_to change(Certification, :count)
+      expect(result.certified?).to be(false)
+      expect(result.failed).to eq([second])
+      expect(result.reasons).to eq(second => "It is locked")
+      expect(result.duplicates).to eq(1)
     end
   end
 
@@ -352,13 +418,49 @@ RSpec.describe TrainingSession, type: :model do
       expect(Certification.unscoped.find(cert.id)).to have_attributes(active: false, demotion_staff: trainer)
     end
 
-    it "lists the user whose certification could not be deactivated and still applies the rest" do
-      create(:certification, user: dropped, training_session: session, training: session.training)
-      allow_any_instance_of(Certification).to receive(:deactivate).and_return(false)
-      result = session.update_roster({}, added: [added.username], dropped: [dropped.username], by: trainer)
-      expect(result).to be_saved
+    # No stored certification can be made to refuse an update (the database and the model accept
+    # every row they hold), so the one certification's deactivation is refused at the model boundary.
+    def refuse_deactivation_of(cert)
+      allow(cert).to receive(:deactivate) { cert.errors.add(:base, "It is locked") && false }
+      allow(session).to receive(:certifications).and_return(session_certifications_yielding(cert))
+    end
+
+    def session_certifications_yielding(cert)
+      Certification.where(training_session_id: session.id).tap do |held|
+        allow(held).to receive(:find_by).and_wrap_original do |original, **conditions|
+          conditions[:user_id] == cert.user_id ? cert : original.call(**conditions)
+        end
+      end
+    end
+
+    it "undoes the roster change and every deactivation when one dropped trainee's certification is refused" do
+      other = create(:user)
+      session.users << other
+      good = create(:certification, user: other, training_session: session, training: session.training)
+      bad = create(:certification, user: dropped, training_session: session, training: session.training)
+      refuse_deactivation_of(bad)
+      result = session.update_roster(
+        { "course" => "Changed" }, added: [added.username], dropped: [other.username, dropped.username], by: trainer
+      )
+      expect(result).not_to be_saved
       expect(result.failed_certifications).to eq([dropped])
-      expect(session.reload.users).to contain_exactly(kept, added)
+      expect(session.reload.users).to contain_exactly(kept, dropped, other)
+      expect(session.course).not_to eq("Changed")
+      expect(Certification.find(good.id)).to be_active
+      expect(Certification.find(bad.id)).to be_active
+    end
+
+    it "still undoes everything when called inside a caller's transaction" do
+      bad = create(:certification, user: dropped, training_session: session, training: session.training)
+      refuse_deactivation_of(bad)
+      TrainingSession.transaction do
+        session.update_roster(
+          { "course" => "Changed" }, added: [added.username], dropped: [dropped.username], by: trainer
+        )
+      end
+      expect(session.reload.users).to contain_exactly(kept, dropped)
+      expect(session.course).not_to eq("Changed")
+      expect(Certification.find(bad.id)).to be_active
     end
 
     it "writes nothing when the session is invalid" do
@@ -387,6 +489,67 @@ RSpec.describe TrainingSession, type: :model do
 
     it "is false for a guest when the session has no trainer" do
       expect(build(:training_session, user: nil).editable_by?(User.new)).to be(false)
+    end
+  end
+
+  describe "list filters" do
+    let!(:first_session) { create(:training_session, level: "Beginner") }
+    let!(:second_session) { create(:training_session, level: "Beginner") }
+
+    describe ".by_training" do
+      it "keeps the sessions of the training" do
+        expect(TrainingSession.by_training(second_session.training_id)).to eq([second_session])
+      end
+
+      it "keeps every session for a blank training" do
+        expect(TrainingSession.by_training(nil)).to match_array([first_session, second_session])
+        expect(TrainingSession.by_training("")).to match_array([first_session, second_session])
+      end
+    end
+
+    describe ".by_trainers" do
+      it "keeps the sessions of the trainer" do
+        expect(TrainingSession.by_trainers(first_session.user_id)).to eq([first_session])
+      end
+
+      it "keeps every session for a blank trainer" do
+        expect(TrainingSession.by_trainers(nil)).to match_array([first_session, second_session])
+        expect(TrainingSession.by_trainers("")).to match_array([first_session, second_session])
+      end
+    end
+
+    describe ".by_course" do
+      let(:course) { CourseName.create!(name: "Model course") }
+
+      before { second_session.update_columns(course_name_id: course.id) }
+
+      it "keeps the sessions of the course" do
+        expect(TrainingSession.by_course(course.id)).to eq([second_session])
+      end
+
+      it "keeps every session for a blank course" do
+        expect(TrainingSession.by_course(nil)).to match_array([first_session, second_session])
+        expect(TrainingSession.by_course("")).to match_array([first_session, second_session])
+      end
+    end
+
+    describe ".by_status" do
+      before { create(:certification, training_session: first_session, training: first_session.training) }
+
+      it "keeps every session for a blank or unknown status" do
+        [nil, "", "other"].each do |status|
+          expect(TrainingSession.by_status(status)).to match_array([first_session, second_session])
+        end
+      end
+    end
+
+    describe ".filtered_by" do
+      it "applies each filter that is present and ignores the rest" do
+        create(:certification, training_session: first_session, training: first_session.training)
+        expect(TrainingSession.filtered_by({})).to match_array([first_session, second_session])
+        expect(TrainingSession.filtered_by(training: first_session.training_id, status: "completed")).to eq([first_session])
+        expect(TrainingSession.filtered_by(trainers: first_session.user_id, status: "not_completed")).to be_empty
+      end
     end
   end
 end

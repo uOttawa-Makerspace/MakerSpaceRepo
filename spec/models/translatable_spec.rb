@@ -18,6 +18,8 @@ RSpec.describe Translatable do
       def [](attribute)
         @attributes.fetch(attribute.to_sym)
       end
+
+      def has_attribute?(attribute) = @attributes.key?(attribute.to_sym)
     end
   end
 
@@ -88,6 +90,31 @@ RSpec.describe Translatable do
   describe "prefix:" do
     it "names the reader with the prefix but reads the plain columns" do
       expect(record(label_en: "L", label_fr: "E").localized_label(:fr)).to eq("E")
+    end
+  end
+
+  describe "an attribute with no column (rich text)" do
+    let(:klass) do
+      Class.new do
+        include Translatable
+
+        translates :notes, prefix: "localized_", bare_en: true
+
+        attr_reader :notes, :notes_fr
+
+        def initialize(notes, notes_fr)
+          @notes = notes
+          @notes_fr = notes_fr
+        end
+
+        def has_attribute?(_attribute) = false
+      end
+    end
+
+    it "reads each language through its reader and falls back when the text is blank" do
+      expect(klass.new("Saw", "Scie").localized_notes(:fr)).to eq("Scie")
+      expect(klass.new("Saw", " ").localized_notes(:fr)).to eq("Saw")
+      expect(klass.new("Saw", "Scie").localized_notes(:en)).to eq("Saw")
     end
   end
 end

@@ -82,6 +82,14 @@ describe("repository-drop", () => {
     ).toBe(false);
   });
 
+  it("takes a drop of files whose list the browser does not give, and hands nothing over", async () => {
+    const received = await mount();
+    const event = dropOn("title", undefined);
+    expect(event.defaultPrevented).toBe(true);
+    expect(received).toEqual({ files: [], photos: [] });
+    expect(hint().hidden).toBe(true);
+  });
+
   it("hands gallery images to the photos uploader", async () => {
     const received = await mount();
     const png = file("a.png", "image/png");

@@ -8,11 +8,11 @@
 
   i {
     padding-right: 5px;
-    color: #777;
+    color: var(--mr-color-text-muted);
   }
 
   &:hover {
-    color: #730e15;
+    color: var(--mr-color-danger-text);
   }
 }
 

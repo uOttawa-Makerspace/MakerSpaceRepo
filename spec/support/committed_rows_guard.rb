@@ -53,6 +53,26 @@ module CommittedRowsGuard
     counts.reject { |table, n| n.zero? || SEEDED_TABLES.include?(table) }
   end
 
+  # Deletes the rows an earlier run left in the connected test database (SEEDED_TABLES stay) and
+  # returns the table counts it removed. Mutation testing calls it before every mutation, in a
+  # process of its own: a mutation can break an example's cleanup, and the rows it leaves would
+  # make before(:suite) abort every later run on that database. Normal runs never call it.
+  def self.clear_stale_rows
+    pool = ActiveRecord::Base.connection_pool
+    unless Rails.env.test? && pool.db_config.database.to_s.include?("_test")
+      raise "Refusing to clear rows: #{pool.db_config.database.inspect} is not a test database."
+    end
+
+    stale = stale_rows
+    return stale if stale.empty?
+
+    pool.with_connection do |conn|
+      names = stale.keys.sort.map { |t| conn.quote_table_name(t) }.join(", ")
+      conn.execute("TRUNCATE #{names} RESTART IDENTITY CASCADE")
+    end
+    stale
+  end
+
   def self.stale_rows_message(stale)
     listed = stale.map { |table, n| "#{table} (#{n})" }.join(", ")
     "The test database already holds rows from an earlier run: #{listed}. Recreate the worker test databases."

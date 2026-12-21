@@ -5,7 +5,13 @@ require "rails_helper"
 # The staff dashboard tables say when and where a user was last seen. "Latest session" is
 # the user's newest session (highest id) in any space, however the database returns the
 # rows, and every table must name it from the same full set of the user's sessions.
-RSpec.describe "Staff dashboard last visit cells", type: :request do
+RSpec.describe "Staff dashboard last visit cells",
+  type: :request,
+  mutant_expression: [
+    "StaffDashboardController*",
+    "StaffDashboardController#index",
+    "StaffDashboardController#search",
+  ] do
   include StaffDashboardSpecHelpers
 
   let!(:space) { create(:space, name: "Here Lab") }
@@ -38,7 +44,8 @@ RSpec.describe "Staff dashboard last visit cells", type: :request do
       get "/staff_dashboard"
 
       expect(response).to have_http_status(:ok)
-      expect(cell_texts(response.body, "tr[data-user-id='#{visitor.id}'] td.align-middle")).to include("about 5 hours ago at Elsewhere Lab")
+      cells = cell_texts(response.body, "tr[data-user-id='#{visitor.id}'] td.align-middle")
+      expect(cells).to include("about 5 hours ago at Elsewhere Lab")
     end
 
     it "names the latest session's space in the search signed-in table" do
@@ -93,7 +100,83 @@ RSpec.describe "Staff dashboard last visit cells", type: :request do
     end
   end
 
-  describe "refresh_tables" do
+  # The signed in state and the sign in or out button follow the newest session (highest id), the
+  # same session the last seen cell names, not the session that ends last.
+  describe "signed in state of a user whose newest session is not the one that ends last" do
+    def button_classes(html, selector)
+      Nokogiri::HTML(html).css(selector).flat_map { |button| button["class"].to_s.split }
+    end
+
+    def signup_button_classes
+      button_classes(response.body, "#newly-signed-up tr:has(a[href$='#{visitor.username}']) button")
+    end
+
+    def create_visits(newest_ends_in_future:)
+      create(:lab_session, user: visitor, space: space, sign_in_time: 3.hours.ago, sign_out_time: 2.hours.from_now)
+      newest_out = newest_ends_in_future ? 3.hours.from_now : 1.hour.ago
+      create(:lab_session, user: visitor, space: elsewhere, sign_in_time: 2.hours.ago, sign_out_time: newest_out)
+    end
+
+    context "when the newest session has ended but an older one is still running here" do
+      before { create_visits(newest_ends_in_future: false) }
+
+      it "shows the search result as signed out with a sign in button" do
+        get "/staff_dashboard/search", params: { username: visitor.username }
+
+        expect(cell_texts(response.body, "td.status-cell")).to eq([I18n.t("staff_dashboard.search.signed_out")])
+        expect(button_classes(response.body, "td.action-cell button")).to include("check-button")
+      end
+
+      it "offers the new sign-up row a sign in button" do
+        get "/staff_dashboard"
+
+        expect(signup_button_classes).to include("check-button")
+      end
+    end
+
+    context "when the newest session is still running elsewhere and an older one ended here" do
+      before do
+        create(:lab_session, user: visitor, space: space, sign_in_time: 3.hours.ago, sign_out_time: 2.hours.ago)
+        create(:lab_session, user: visitor, space: elsewhere, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
+      end
+
+      it "shows the search result as signed in with a sign out button" do
+        get "/staff_dashboard/search", params: { username: visitor.username }
+
+        expect(cell_texts(response.body, "td.status-cell")).to eq([I18n.t("staff_dashboard.search.signed_in")])
+        expect(button_classes(response.body, "td.action-cell button")).to include("x-button")
+      end
+
+      it "offers the new sign-up row a sign in button: the newest session is elsewhere" do
+        get "/staff_dashboard"
+
+        expect(signup_button_classes).to include("check-button")
+      end
+    end
+
+    context "when the newest session is the one running here" do
+      before { create(:lab_session, user: visitor, space: space, sign_in_time: 1.day.ago, sign_out_time: 1.day.since) }
+
+      it "shows signed in and a sign out button in the search and the new sign-up row" do
+        get "/staff_dashboard/search", params: { username: visitor.username }
+        expect(button_classes(response.body, "td.action-cell button")).to include("x-button")
+
+        get "/staff_dashboard"
+        expect(signup_button_classes).to include("x-button")
+      end
+    end
+
+    context "when the user has no sessions" do
+      it "shows signed out with a sign in button" do
+        get "/staff_dashboard/search", params: { username: visitor.username }
+
+        expect(cell_texts(response.body, "td.status-cell")).to eq([I18n.t("staff_dashboard.search.signed_out")])
+        expect(button_classes(response.body, "td.action-cell button")).to include("check-button")
+      end
+    end
+  end
+
+  describe "refresh_tables", mutant_expression: "StaffDashboardController#refresh_tables" do
     before do
       rewrite_older_session do
         create(:lab_session, user: visitor, space: space, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)

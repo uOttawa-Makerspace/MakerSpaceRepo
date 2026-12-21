@@ -6,7 +6,8 @@ require "rails_helper"
 # (JobOrder#locked_operation): its own bounded transaction, the row lock, the status read under it. Only the lock's
 # own failures (order gone, lock timeout, deadlock) are told apart as lock failures; what the work raises is
 # classified by its own class or propagates. A deleted order's Shopify draft is settled with the delete.
-RSpec.describe "Job order locked operations", type: :request do
+RSpec.describe "Job order locked operations", type: :request,
+  mutant_expression: ["JobOrdersController*", "JobTasksController*"] do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -38,7 +39,8 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ 1. the skip is keyed on the source status
 
-  describe "leaving PAID asks Shopify nothing; every other source settles the draft" do
+  describe "leaving PAID asks Shopify nothing; every other source settles the draft",
+    mutant_expression: "JobOrder#transition!" do
     it "PAID -> PICKED_UP: no Shopify call, even while Shopify is down" do
       order = quoted_order!(:paid, draft: true)
       shopify.status = 502
@@ -73,7 +75,8 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ 2. what the work raises is not a lock failure
 
-  describe "an exception raised by the work is not relabelled as a lock failure" do
+  describe "an exception raised by the work is not relabelled as a lock failure",
+    mutant_expression: "JobOrder#transition!" do
     def transition_with(order, &work)
       order.transition!(from: JobStatus.being_processed, to: JobStatus.completed, actor: staff, &work)
     end
@@ -128,7 +131,7 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ 3. Shopify calls under the lock
 
-  describe "Shopify calls under the lock" do
+  describe "Shopify calls under the lock", mutant_expression: "JobOrder#transition!" do
     it "a destination that is not paid deletes first: ONE call on the normal path" do
       order = quoted_order!(:completed, draft: true)
       order.transition!(from: JobStatus.completed, to: JobStatus.declined, actor: staff)
@@ -179,13 +182,13 @@ RSpec.describe "Job order locked operations", type: :request do
         expect(order.reload.shopify_draft_order_id).to eq(draft_id)
       end
 
-      it "still open on Shopify: refused with Shopify's reason" do
+      it "still open on Shopify: refused, naming the user errors' fields" do
         order = quoted_order!(:completed, draft: true)
 
         result = order.transition!(from: JobStatus.completed, to: JobStatus.declined, actor: staff)
 
         expect(result.reason).to eq(:draft_not_voidable)
-        expect(result.error.message).to include("cannot delete")
+        expect(result.error.message).to include("1 user error(s) on id")
       end
 
       it "the fetch itself fails: refused" do
@@ -203,7 +206,8 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ 4. "already paid" comes from the status the operation read
 
-  describe "a refused quote decides 'already paid' from the status read under the lock" do
+  describe "a refused quote decides 'already paid' from the status read under the lock",
+    mutant_expression: ["JobOrdersController#quote", "JobOrder#transition!"] do
     it "carries the status in the result" do
       order = quoted_order!(:paid)
       result = order.transition!(from: JobOrder.quotable_statuses, to: JobStatus.user_approval, actor: staff)
@@ -243,7 +247,7 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ 5. the owner change is bounded and mapped
 
-  describe "an owner change (JobTasksController) under contention" do
+  describe "an owner change (JobTasksController) under contention", mutant_expression: "JobTasksController#update" do
     def edit_task!(order)
       patch job_order_job_task_path(order, order.job_tasks.first),
             params: { step: "1", job_task: { job_type_id: JobType.find_by!(name: "Laser Cut").id } }
@@ -305,7 +309,7 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ 6. strong params
 
-  describe "the quote form's params" do
+  describe "the quote form's params", mutant_expression: "JobOrdersController#quote" do
     it "a job_order that is not a hash is no staff comment, not a 500" do
       order = quoted_order!(:staff_approval)
       task = order.job_tasks.first
@@ -328,7 +332,7 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ 7. the quote's chat message is after the commit
 
-  describe "the quote's chat message" do
+  describe "the quote's chat message", mutant_expression: "JobOrdersController#quote" do
     before do
       # someone to notify: the owner has already written on the order
       ChatMessage.create!(job_order: quoted_for_chat, message: "hello", sender: owner)
@@ -357,7 +361,7 @@ RSpec.describe "Job order locked operations", type: :request do
       patch_quote quoted_for_chat, { approved: "true", user_comments: "new price",
                                                              job_order: { staff_comments: "" } }
 
-      expect(ChatMessage.where(job_order_id: quoted_for_chat.id).pluck(:message)).to eq(["hello", "new price"])
+      expect(ChatMessage.where(job_order_id: quoted_for_chat.id).order(:id).pluck(:message)).to eq(["hello", "new price"])
       expect(jobs.map { |j| j[:args].first(2) }).to include(%w[ChatMessageMailer new_message])
     end
 
@@ -365,13 +369,13 @@ RSpec.describe "Job order locked operations", type: :request do
       session_login!(staff)
       patch_quote quoted_for_chat, { approved: "false", user_comments: "no thanks" }
 
-      expect(ChatMessage.where(job_order_id: quoted_for_chat.id).pluck(:message)).to eq(["hello", "no thanks"])
+      expect(ChatMessage.where(job_order_id: quoted_for_chat.id).order(:id).pluck(:message)).to eq(["hello", "no thanks"])
     end
   end
 
   # ------------------------------------------------ 8. invalid input shows its messages, logged once
 
-  describe "a quote whose writes do not validate" do
+  describe "a quote whose writes do not validate", mutant_expression: "JobOrdersController#quote" do
     it "shows the validation messages (escaped) and logs the refusal once" do
       order = quoted_order!(:staff_approval)
       task = order.job_tasks.first
@@ -396,14 +400,14 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ 10. deadlocks are reported, timeouts and gone orders are not
 
-  describe "what is reported" do
+  describe "what is reported", mutant_expression: ["JobOrdersController#processed", "JobOrder#complete!", "JobOrder#transition!"] do
     it "a deadlock goes to the error reporter, with where:, and the user is told to try again" do
       order = quoted_order!(:being_processed)
       session_login!(staff)
       allow_any_instance_of(JobOrderStatus).to receive(:save!).and_raise(ActiveRecord::Deadlocked) # inside the work
       expect(Rails.error).to receive(:report)
         .with(an_instance_of(ActiveRecord::Deadlocked),
-              handled: true, context: hash_including(job_order_id: order.id, where: "JobOrder#transition!")).once
+              handled: true, context: hash_including(job_order_id: order.id, where: "JobOrder#complete!")).once
 
       patch job_order_processed_path(order), params: { completed: "true" }
 
@@ -422,7 +426,8 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ deleting an order settles its draft
 
-  describe "DELETE /job_orders/:id settles the Shopify draft with the delete" do
+  describe "DELETE /job_orders/:id settles the Shopify draft with the delete",
+    mutant_expression: ["JobOrdersController#destroy", "JobOrder#soft_delete!"] do
     it "deletes the open draft and soft-deletes the order, as one locked operation" do
       order = quoted_order!(:completed, draft: true)
       session_login!(admin)
@@ -512,7 +517,7 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ deleting a paid order keeps the payment record
 
-  describe "deleting an order whose money was taken" do
+  describe "deleting an order whose money was taken", mutant_expression: "JobOrdersController#destroy" do
     %i[paid picked_up].each do |status_key|
       it "#{status_key}: a COMPLETED draft is kept (the payment record) and the order is deleted" do
         order = quoted_order!(status_key, draft: true)
@@ -569,7 +574,7 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ lock errors raised inside the work
 
-  describe "lock errors raised inside the work" do
+  describe "lock errors raised inside the work", mutant_expression: "JobOrder#apply_owner_change!" do
     it "a child-row lock timeout during an owner change is :busy with a message, nothing changed" do
       order = quoted_order!(:draft)
       result = order.apply_owner_change!(actor: owner) { raise ActiveRecord::LockWaitTimeout }
@@ -593,7 +598,7 @@ RSpec.describe "Job order locked operations", type: :request do
     end
   end
 
-  describe "DELETE of an order that no longer exists" do
+  describe "DELETE of an order that no longer exists", mutant_expression: "JobOrdersController#destroy" do
     {
       "an owner" => [:owner, :job_orders_path],
       "an admin" => [:admin, :admin_job_orders_path]
@@ -612,7 +617,8 @@ RSpec.describe "Job order locked operations", type: :request do
     end
   end
 
-  describe "who may delete (the server enforces what the page offers)" do
+  describe "who may delete (the server enforces what the page offers)",
+    mutant_expression: ["JobOrdersController#destroy", "JobOrdersController#show"] do
     it "an owner deleting a PAID order is refused, with a message; nothing changes" do
       order = quoted_order!(:paid, draft: true)
       shopify.draft_status = "COMPLETED"
@@ -669,7 +675,8 @@ RSpec.describe "Job order locked operations", type: :request do
       end
     end
 
-    describe "the order page offers Delete exactly when the server would accept it" do
+    describe "the order page offers Delete exactly when the server would accept it",
+      mutant_expression: "JobOrdersController#show" do
       def delete_button?(order)
         get job_order_path(order)
         expect(response).to have_http_status(:ok)
@@ -730,7 +737,7 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ what is reported
 
-  describe "a refusal that is only a lost race" do
+  describe "a refusal that is only a lost race", mutant_expression: "JobOrder#apply_owner_change!" do
     it "a busy refusal is logged, not reported as an error" do
       order = quoted_order!(:draft)
       expect(Rails.error).not_to receive(:report)
@@ -741,7 +748,7 @@ RSpec.describe "Job order locked operations", type: :request do
 
   # ------------------------------------------------ nothing collects money for a deleted order
 
-  describe "a deleted order is never operated on" do
+  describe "a deleted order is never operated on", mutant_expression: "JobOrdersController#pay" do
     it "/pay creates no draft for an order deleted after the token was resolved" do
       order = quoted_order!(:completed)
       token = order.pay_token

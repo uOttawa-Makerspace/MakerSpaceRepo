@@ -1,18 +1,17 @@
 class Question < ApplicationRecord
+  include SniffedUploadValidation
+  include Translatable
+  include KeepsStoredAttachments
+
   belongs_to :user, optional: true
   has_and_belongs_to_many :trainings
   has_many :exam_questions, dependent: :nullify
   has_many :exams, through: :exam_questions
   has_many :answers, dependent: :destroy
 
-  LEVELS = %w[Beginner Intermediate Advanced]
   MINIMUM_ANSWERS = 2
 
-  has_many :exam_responses, through: :exam_questions do
-    def find_by_user(user)
-      joins(:exam).where("exams.user_id": user.id)
-    end
-  end
+  has_many :exam_responses, through: :exam_questions
 
   def response_for_exam(exam)
     exam_responses.joins(:exam).find_by("exams.id": exam.id)
@@ -20,15 +19,19 @@ class Question < ApplicationRecord
 
   accepts_nested_attributes_for :answers
 
+  # The question as members read it: French on French pages when set, English otherwise.
+  translates :description, prefix: "localized_", bare_en: true
+
   # Rules of the admin question form, checked when a question is created or edited there.
   with_options on: :question_form do
     validates :description, presence: true
-    validates :level, inclusion: { in: LEVELS }
+    validates :level, inclusion: { in: TrainingLevel::ALL }
     validate :answers_have_text
     validate :at_least_two_answers
     validate :exactly_one_correct_answer
   end
   has_many_attached :images
+  validates_sniffed_upload :images, max_size: IMAGE_MAX_SIZE
   validates :images,
             file_content_type: {
               allow: %w[image/jpeg image/png],
@@ -39,7 +42,7 @@ class Question < ApplicationRecord
   def update_from_form(attributes)
     with_transaction_returning_status do
       preload_answer_texts
-      assign_attributes(attributes)
+      assign_attributes(keeping_stored(attributes, :images))
       next false unless valid?(:question_form)
       preload_answer_embeds
       save(validate: false)
@@ -57,9 +60,17 @@ class Question < ApplicationRecord
     end
   end
 
-  # Loads the stored answers with their texts together, so reading each text costs no query of its own.
-  def preload_answer_texts
-    ActiveRecord::Associations::Preloader.new(records: [self], associations: { answers: :rich_text_description }).call
+  # The answers in the order the edit form lists them: the correct one first, then the others in the order they
+  # were added, and answers not saved yet last.
+  def answers_in_form_order
+    saved, unsaved = answers.partition(&:persisted?)
+    saved.sort_by { |answer| [answer.correct ? 0 : 1, answer.id] } + unsaved
+  end
+
+  # Loads the stored answers with their texts together, so reading each text costs no query of its own:
+  # both languages by default (the form), or the ones given (the admin show page reads English only).
+  def preload_answer_texts(texts = Answer::TEXTS)
+    ActiveRecord::Associations::Preloader.new(records: [self], associations: { answers: texts }).call
   end
 
   private
@@ -72,7 +83,7 @@ class Question < ApplicationRecord
 
   # Saving checks each changed text for embedded files, so they are loaded together before the save.
   def preload_answer_embeds
-    texts = answers.target.filter_map(&:rich_text_description)
+    texts = answers.target.flat_map { |answer| Answer::TEXTS.map { |text| answer.public_send(text) } }.compact
     ActiveRecord::Associations::Preloader.new(records: texts, associations: :embeds_attachments).call
   end
 

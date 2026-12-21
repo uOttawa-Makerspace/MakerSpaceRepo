@@ -80,15 +80,10 @@
         </thead>
         <% @users.each do |user| %>
           <tr>
-            <td><%= link_to user.username.to_s, admin_user_path(user) %></td>
+            <td><%= link_to user.username.to_s, admin_user_path(user) %><%= render DeletedAccountBadgeComponent.new(user: user) %></td>
             <td><%= user.name %></td>
             <td>
-              <% user_sessions = LabSession.where(user_id: user.id) %>
-              <% if user_sessions.present? %>
-                <%= t('admin_area.time_ago', time: time_ago_in_words(user_sessions.last.sign_in_time)) %>
-              <% else %>
-                -
-              <% end %>
+              <%= render "admin/users/last_sign_in", user: user %>
             </td>
             <td><%= t('admin_area.time_ago', time: time_ago_in_words(user.created_at)) %></td>
             <td class="link-table"><%= link_to '<i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>'.html_safe, admin_user_path(user), aria: { label: t('common.names.view_user') } %></td>
@@ -97,21 +92,6 @@
       </table>
     <% end %>
 
-    <!-- pagination code starts -->
-    <% page_number = params[:page].present? ? Integer(params[:page]) : 1 %>
-    <table class="pagination">
-      <tr>
-        <td>
-          <% if page_number > 1 %>
-            <%= link_to t('admin_area.previous_page'), page: page_number - 1, p: params[:p], sort: params[:sort], direction: params[:direction] %>
-          <% end %>
-        </td>
-        <td>
-          <% if page_number < @total_pages.to_i %>
-            <%= link_to t('admin_area.next_page'), page: page_number + 1, p: params[:p], sort: params[:sort], direction: params[:direction] %>
-          <% end %>
-        </td>
-      </tr>
-    </table>
+    <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.users')) %>
   </div>
 </section>

@@ -3,6 +3,7 @@ class Membership < ApplicationRecord
   include Checkout
   include Expiry
   include Deduplication
+  include OrphanDraft
 
   belongs_to :user
   belongs_to :membership_tier
@@ -20,6 +21,12 @@ class Membership < ApplicationRecord
        default: 'pending'
 
   before_create :set_dates
+
+  # One open checkout per member and tier (the unique index index_memberships_on_pending_user_and_tier holds it in
+  # the database too).
+  validates :membership_tier_id, uniqueness: { scope: :user_id, conditions: -> { pending },
+                                               message: 'already has an open checkout for this member' },
+                                 if: :pending?
 
   scope :active, -> { where('end_date > ?', Time.current).where(status: :paid).order(end_date: :desc) }
 
@@ -41,7 +48,7 @@ class Membership < ApplicationRecord
   def mark_paid_if_pending
     user.with_lock do
       start_time = Membership.calculate_end_date(user)
-      change_if_pending({}, status: 'paid', start_date: start_time, end_date: start_time + duration.days)
+      change_if_pending({}, status: 'paid', start_date: start_time, end_date: membership_tier.end_from(start_time))
     end
   end
 
@@ -51,6 +58,11 @@ class Membership < ApplicationRecord
 
   def active?
     paid? && end_date > Time.current
+  end
+
+  # Paid but not started yet: it was bought while another membership was active, and starts when that one ends.
+  def upcoming?
+    paid? && start_date.present? && start_date.future?
   end
 
   # Only a paid membership can be taken away; an unpaid checkout (pending, failed or expired) is not one yet.
@@ -108,13 +120,14 @@ class Membership < ApplicationRecord
   end
   private_class_method :recent_custom_grant?
 
+  # When the member's latest active membership ends, or nil when none is active.
+  def self.covered_until(user)
+    user.memberships.active.maximum(:end_date)
+  end
+
+  # When a membership paid now starts: as the latest active one ends, or now.
   def self.calculate_end_date(user)
-    last_active =
-      user
-        .memberships
-        .active
-        .first
-    last_active ? last_active.end_date : Time.current
+    covered_until(user) || Time.current
   end
 
   private
@@ -131,6 +144,6 @@ class Membership < ApplicationRecord
     return unless paid?
 
     self.start_date ||= Membership.calculate_end_date(user)
-    self.end_date ||= Membership.calculate_end_date(user) + duration.days
+    self.end_date ||= membership_tier.end_from(Membership.calculate_end_date(user))
   end
 end

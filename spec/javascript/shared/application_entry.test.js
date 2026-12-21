@@ -8,7 +8,6 @@ vi.mock("../../../app/javascript/src/forms", () => ({}));
 vi.mock("../../../app/javascript/src/header", () => ({}));
 vi.mock("../../../app/javascript/src/photo_gallery", () => ({}));
 vi.mock("../../../app/javascript/src/requests", () => ({}));
-vi.mock("../../../app/javascript/src/settings", () => ({}));
 vi.mock("../../../app/javascript/src/sorting", () => ({}));
 vi.mock("../../../app/javascript/src/tabledata", () => ({}));
 vi.mock("../../../app/javascript/src/accordion-load", () => ({}));
@@ -18,19 +17,26 @@ vi.mock("trix", () => ({}));
 vi.mock("@hotwired/turbo-rails", () => ({}));
 vi.mock("../../../app/javascript/controllers", () => ({}));
 
-const tooltips = [];
-const popovers = [];
+// A Bootstrap hint as the entry builds it on an element.
+const { tooltips, popovers, hint, disposeBootstrapComponents } = vi.hoisted(
+  () => ({
+    tooltips: [],
+    popovers: [],
+    hint: (built) =>
+      class {
+        constructor(el) {
+          built.push(el);
+        }
+      },
+    disposeBootstrapComponents: vi.fn(),
+  }),
+);
 vi.mock("bootstrap", () => ({
-  Tooltip: class {
-    constructor(el) {
-      tooltips.push(el);
-    }
-  },
-  Popover: class {
-    constructor(el) {
-      popovers.push(el);
-    }
-  },
+  Tooltip: hint(tooltips),
+  Popover: hint(popovers),
+}));
+vi.mock("../../../app/javascript/src/bootstrap_components", () => ({
+  disposeBootstrapComponents,
 }));
 const toasts = [];
 vi.mock("../../../app/javascript/src/toast", () => ({
@@ -49,6 +55,7 @@ beforeEach(() => {
   document.body.innerHTML = "";
   tooltips.length = 0;
   popovers.length = 0;
+  disposeBootstrapComponents.mockClear();
   toasts.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -63,6 +70,17 @@ describe("page load", () => {
     load();
     expect(tooltips).toHaveLength(1);
     expect(popovers).toHaveLength(2);
+  });
+
+  it("disposes the page's Bootstrap components before Turbo keeps a copy and before it draws the next page", () => {
+    document.dispatchEvent(new Event("turbo:before-cache"));
+    expect(disposeBootstrapComponents).toHaveBeenCalledTimes(1);
+    document.dispatchEvent(
+      new CustomEvent("turbo:before-render", {
+        detail: { newBody: document.createElement("body") },
+      }),
+    );
+    expect(disposeBootstrapComponents).toHaveBeenCalledTimes(2);
   });
 
   it("opens external links in a new tab without leaking the opener", () => {
@@ -168,85 +186,5 @@ describe("page helpers", () => {
     const event = { preventDefault: vi.fn() };
     window.dragover(event);
     expect(event.preventDefault).toHaveBeenCalled();
-  });
-});
-
-describe("setSpace", () => {
-  const page = '<input id="set_space_id" value="12">';
-  const reload = vi.fn();
-
-  beforeEach(() => {
-    document.body.innerHTML = page;
-    reload.mockClear();
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: {
-        href: "http://localhost/staff/training_sessions?x=shifts",
-        reload,
-      },
-    });
-  });
-
-  const respond = (response) => {
-    const fetchMock = vi.fn(async () => response);
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
-  };
-
-  it("does nothing without the space field", async () => {
-    document.body.innerHTML = "";
-    const fetchMock = respond({});
-    await window.setSpace();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("sends the space and which page it was chosen on, then reloads", async () => {
-    const fetchMock = respond({ ok: true, text: async () => "{}" });
-    await window.setSpace();
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/staff_dashboard/change_space");
-    expect(init.method).toBe("PUT");
-    expect(init.credentials).toBe("include");
-    expect(init.headers["X-CSRF-Token"]).toBe("tok");
-    expect(JSON.parse(init.body)).toEqual({
-      space_id: "12",
-      training: true,
-      questions: false,
-      shifts: true,
-    });
-    expect(reload).toHaveBeenCalled();
-  });
-
-  it("shows the server's error message when the change is refused", async () => {
-    respond({
-      ok: false,
-      text: async () => JSON.stringify({ error: "Not allowed" }),
-    });
-    await window.setSpace();
-    expect(toasts).toEqual([
-      { message: "Not allowed", options: { type: "error" } },
-    ]);
-    expect(reload).not.toHaveBeenCalled();
-  });
-
-  it("falls back to a general message when the refusal has no usable body", async () => {
-    document.documentElement.dataset.requestFailed = "Could not change space";
-    respond({ ok: false, text: async () => "{}" });
-    await window.setSpace();
-    respond({ ok: false, text: async () => "<html>" });
-    await window.setSpace();
-    expect(toasts.map((t) => t.message)).toEqual([
-      "Could not change space",
-      "Could not change space",
-    ]);
-  });
-
-  it("tells the user when the request fails outright", async () => {
-    document.documentElement.dataset.requestNetwork = "Server unreachable";
-    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
-    await window.setSpace();
-    expect(toasts).toEqual([
-      { message: "Server unreachable", options: { type: "error" } },
-    ]);
   });
 });

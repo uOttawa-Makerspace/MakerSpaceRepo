@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Admin::DropOffLocationsController. Guests go to the login page, other non-admins to "/".
 
-RSpec.describe "Admin drop-off locations", type: :request do
+RSpec.describe "Admin drop-off locations", type: :request, mutant_expression: "Admin::DropOffLocationsController*" do
   include SpacesSpecHelpers
 
   let!(:location) { create(:drop_off_location, name: "Dock") }
@@ -55,19 +55,19 @@ RSpec.describe "Admin drop-off locations", type: :request do
       expect(DropOffLocation.last.name).to eq("Lab door")
     end
 
-    it "refuses a blank or missing name" do
+    it "refuses a blank or missing name and says why" do
       expect { post admin_drop_off_locations_path, params: { name: "" } }.not_to change(DropOffLocation, :count)
       expect(response).to redirect_to(admin_drop_off_locations_path)
-      expect(flash[:alert]).to eq("Input is invalid")
+      expect(flash[:alert]).to eq("The drop-off location was not added. Name This field is required.")
       expect { post admin_drop_off_locations_path, params: { name: "  " } }.not_to change(DropOffLocation, :count)
       expect { post admin_drop_off_locations_path }.not_to change(DropOffLocation, :count)
-      expect(flash[:alert]).to eq("Input is invalid")
+      expect(flash[:alert]).to eq("The drop-off location was not added. Name This field is required.")
     end
 
     it "keeps the name when it is renamed to a blank one" do
       patch admin_drop_off_location_path(location), params: { drop_off_location: { name: "" } }
       expect(response).to redirect_to(admin_drop_off_locations_path)
-      expect(flash[:alert]).to eq("Input is invalid")
+      expect(flash[:alert]).to eq("The drop-off location was not renamed. Name This field is required.")
       expect(location.reload.name).to eq("Dock")
     end
 
@@ -89,6 +89,24 @@ RSpec.describe "Admin drop-off locations", type: :request do
       expect { delete admin_drop_off_location_path(location) }.to change(DropOffLocation, :count).by(-1)
       expect(response).to redirect_to(admin_drop_off_locations_path)
       expect(flash[:notice]).to eq("Drop-off Location Deleted successfully")
+    end
+
+    it "keeps a location a project still uses and says why" do
+      project = create(:proficient_project, drop_off_location: location)
+      expect { delete admin_drop_off_location_path(location) }.not_to change(DropOffLocation, :count)
+      expect(response).to redirect_to(admin_drop_off_locations_path)
+      expect(flash[:alert]).to eq(
+        "The drop-off location was not deleted. Other records still use it, so it was left as it is."
+      )
+      expect(project.reload.drop_off_location).to eq(location)
+    end
+
+    it "says in French why a location was not deleted" do
+      create(:proficient_project, drop_off_location: location)
+      delete admin_drop_off_location_path(location, locale: "fr")
+      expect(flash[:alert]).to eq(
+        "Le lieu de dépôt n'a pas été supprimé. D'autres éléments l'utilisent encore, il a donc été laissé tel quel."
+      )
     end
   end
 end

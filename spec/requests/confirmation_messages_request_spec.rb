@@ -5,7 +5,13 @@ require "rails_helper"
 # The text a confirming button asks comes from the locale files, so a page in French asks in
 # French, and a message that names its item carries that item's name (escaped, because it is
 # an HTML attribute read by window.confirm).
-RSpec.describe "Confirmation messages", type: :request do
+RSpec.describe "Confirmation messages",
+  type: :request,
+  mutant_expression: [
+    "Admin::DropOffLocationsController*",
+    "CouponCodesController*",
+    "DiscountCodesController*",
+  ] do
   let(:admin) { create(:user, :admin) }
   let(:user) { create(:user, :regular_user) }
 
@@ -15,7 +21,7 @@ RSpec.describe "Confirmation messages", type: :request do
     Nokogiri::HTML(response.body).css("[data-confirmation-message-value]").map { |node| node["data-confirmation-message-value"] }
   end
 
-  describe "a message without an item" do
+  describe "a message without an item", mutant_expression: "Admin::DropOffLocationsController#index" do
     before do
       create(:drop_off_location, name: "Dock")
       shop_log_in!(admin)
@@ -33,7 +39,11 @@ RSpec.describe "Confirmation messages", type: :request do
     end
   end
 
-  describe "a message that names the location" do
+  describe "a message that names the location",
+    mutant_expression: [
+      "Admin::DropOffLocationsController#index",
+      "Admin::DropOffLocationsController#edit",
+    ] do
     it "carries the name, with quotes kept intact in the attribute" do
       create(:drop_off_location, name: 'Dock "A"')
       shop_log_in!(admin)
@@ -49,7 +59,7 @@ RSpec.describe "Confirmation messages", type: :request do
     end
   end
 
-  describe "a message that names the coupon code" do
+  describe "a message that names the coupon code", mutant_expression: "CouponCodesController#index" do
     it "carries the code in both languages" do
       coupon = create(:coupon_code, :unclaimed, code: "SAVE5")
       shop_log_in!(admin)
@@ -61,7 +71,7 @@ RSpec.describe "Confirmation messages", type: :request do
     end
   end
 
-  describe "a message that names the cost" do
+  describe "a message that names the cost", mutant_expression: "DiscountCodesController#new" do
     it "carries the CC cost in both languages" do
       create(:coupon_code, :unclaimed, dollar_cost: 5, cc_cost: 50)
       shop_log_in!(user)

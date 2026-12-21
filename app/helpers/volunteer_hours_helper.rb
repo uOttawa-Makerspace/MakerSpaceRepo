@@ -1,10 +1,6 @@
 # frozen_string_literal: true
 
 module VolunteerHoursHelper
-  def calculate_hours(volunteer_hours)
-    volunteer_hours.sum
-  end
-
   def return_approval(approval)
     case approval
     when nil

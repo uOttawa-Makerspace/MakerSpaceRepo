@@ -36,7 +36,10 @@ export default class extends Controller {
   async open() {
     const body = document.getElementById(`${this.name}-body`);
     body.innerHTML = ""; // clear previous content
-    const html = await fetch(this.url).then((r) => r.text());
+    // Marked as a background request, so a refused fragment is answered 403, not redirected to a whole page.
+    const html = await fetch(this.url, {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    }).then((r) => r.text());
     const fragment = document.createRange().createContextualFragment(html);
     body.appendChild(fragment);
 

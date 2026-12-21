@@ -2,7 +2,7 @@
   <div class="text-center pb-4">
     <h2 class="py-3 fw-bold"><%= t('admin_area.skills.manager') %></h2>
 
-    <%= form_with url: { controller: 'admin/skills', action: 'create' } do |f| %>
+    <%= form_with scope: :skill, url: { controller: 'admin/skills', action: 'create' } do |f| %>
       <div class="container">
         <div class="row text-center">
           <div class="col-md-12 form-group input-group">

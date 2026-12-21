@@ -10,8 +10,6 @@ RSpec.describe AllowClaimedPaymentCheckouts do
 
   before { migrate(:down) }
 
-  after { PaymentCheckout.reset_column_information }
-
   def migrate(direction)
     ActiveRecord::Migration.suppress_messages { described_class.new.migrate(direction) }
     PaymentCheckout.reset_column_information

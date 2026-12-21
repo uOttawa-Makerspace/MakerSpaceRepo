@@ -3,10 +3,11 @@
 class VolunteerTasksController < SessionsController
   include VolunteerTasksHelper
   include VolunteerAreaAccess
+  include StaffOnly
   skip_authorization only: :complete_task,
                      reason: "#{Authorization::ROLLOUT_PENDING}checked by task_owner_or_staff"
   before_action -> { @with_volunteer_header = true }
-  before_action :staff_access, except: %i[show index my_tasks complete_task]
+  before_action :ensure_staff, except: %i[show index my_tasks complete_task]
   before_action :volunteer_access, only: %i[show index my_tasks]
   before_action :signed_in, only: :complete_task
   before_action :task_owner_or_staff, only: :complete_task
@@ -59,34 +60,13 @@ class VolunteerTasksController < SessionsController
 
   def show
     @volunteer_task = VolunteerTask.find(params[:id])
-    @new_volunteer_join = VolunteerTaskJoin.new
-    @new_required_training = RequireTraining.new
     @required_trainings = @volunteer_task.require_trainings
-    trainings_already_added = @volunteer_task.require_trainings.pluck(:training_id)
-    @trainings = Training.where.not(id: trainings_already_added).pluck(:name, :id)
-    @trainings_already_added = Training.where(id: trainings_already_added).pluck(:name, :id)
     @volunteer_task_request = @volunteer_task
                                 .volunteer_task_requests
                                 .where(user_id: current_user.id)
                                 .not_processed
                                 .try(:last)
-
-    @photos = @volunteer_task.photos.joins(:image_attachment)&.first(5) || []
-
-    if current_user.staff?
-      @volunteers = User.joins(:programs)
-                        .where(programs: { program_type: Program::VOLUNTEER })
-                        .where.not(id: joined_user_ids(@volunteer_task))
-                        .pluck(:name, :id)
-      @staff = User.where(role: %w[staff admin])
-                   .where.not(id: joined_user_ids(@volunteer_task))
-                   .pluck(:name, :id)
-      @volunteers_in_task = User.joins(:programs)
-                                .where(programs: { program_type: Program::VOLUNTEER }, id: joined_user_ids(@volunteer_task))
-                                .pluck(:name, :id)
-      @staff_in_task = User.where(role: %w[staff admin], id: joined_user_ids(@volunteer_task))
-                           .pluck(:name, :id)
-    end
+    @photos = @volunteer_task.photos.joins(:image_attachment).includes(image_attachment: :blob).first(5)
   end
 
   def my_tasks
@@ -117,7 +97,7 @@ class VolunteerTasksController < SessionsController
     @staff_in_task = User.where(
       id: @volunteer_task.volunteer_task_joins.joined.where.not(user_type: "Volunteer").pluck(:user_id)
     )
-    @staff_available = User.where(role: %w[staff admin])
+    @staff_available = User.staff
                            .where.not(id: joined_user_ids(@volunteer_task))
     @volunteers_available = User.joins(:programs)
                                 .where(programs: { program_type: Program::VOLUNTEER })
@@ -138,7 +118,7 @@ class VolunteerTasksController < SessionsController
     if volunteer_task.destroy
       flash[:notice] = I18n.t("volunteer_area.flash.task_deleted")
     else
-      flash[:alert] = volunteer_task.errors.full_messages.to_sentence.presence || I18n.t("volunteer_area.flash.task_not_deleted")
+      flash[:alert] = validation_message(volunteer_task, "volunteer_area.flash.task_not_deleted")
     end
     redirect_to volunteer_tasks_path
   end
@@ -166,7 +146,7 @@ class VolunteerTasksController < SessionsController
 
   def task_owner_or_staff
     task = VolunteerTask.find(params[:id])
-    return if current_user.staff? || (task.user_id.present? && task.user_id == current_user.id)
+    return if task.completable_by?(current_user)
 
     flash[:alert] = I18n.t("volunteer_area.flash.no_access")
     redirect_to root_path
@@ -200,18 +180,15 @@ class VolunteerTasksController < SessionsController
   def update_photos
     uploads = Array(params[:images]).first(5).reject(&:blank?)
     Photo.create_from_uploads!(uploads, volunteer_task_id: @volunteer_task.id)
-    @volunteer_task.photos.where(id: ticked_photo_ids).find_each(&:destroy)
-  end
-
-  # The photo ids the edit form ticked for removal: a comma-joined string (or a list).
-  def ticked_photo_ids
-    Array(params[:deleteimages]).flat_map { |v| v.to_s.split(",") }.map(&:strip).reject(&:blank?).map(&:to_i)
+    @volunteer_task.remove_ticked(:photos, params[:deleteimages])
   end
 
   def volunteer_task_params
     params.require(:volunteer_task).permit(
       :title,
+      :title_fr,
       :description,
+      :description_fr,
       :status,
       :space_id,
       :joins,

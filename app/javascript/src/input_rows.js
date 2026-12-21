@@ -14,7 +14,7 @@ export function addInputRow(addButton) {
   const label = addButton.dataset.removeLabel;
   if (label) remove.setAttribute("aria-label", label);
   remove.className = "btn btn-danger";
-  remove.children[0].className = "fa fa-trash";
+  remove.children[0].className = "fa-solid fa-trash-can";
   row.parentElement.appendChild(copy);
   return remove;
 }

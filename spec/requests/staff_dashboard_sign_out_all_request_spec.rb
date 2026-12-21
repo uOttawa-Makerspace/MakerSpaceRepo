@@ -4,7 +4,9 @@ require "rails_helper"
 
 # sign_out_all_users was a state-changing GET (reachable by a
 # crafted link); it is POST only. Neither frontend app calls it (inventory).
-RSpec.describe "Staff dashboard sign_out_all_users", type: :request do
+RSpec.describe "Staff dashboard sign_out_all_users",
+  type: :request,
+  mutant_expression: ["StaffDashboardController*", "StaffDashboardController#sign_out_all_users"] do
   let!(:space) { create(:space) }
   let!(:visitor) { create(:user, :regular_user) }
   let!(:session_row) do

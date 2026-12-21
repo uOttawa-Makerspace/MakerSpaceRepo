@@ -15,7 +15,7 @@ RSpec.describe "Staff calendar under Turbo navigation", type: :system do
   include ActiveSupport::Testing::TimeHelpers
 
   let!(:space) { create(:space, name: "Calendar Lab") }
-  let!(:staff) { create(:user, :staff, space_id: space.id) }
+  let!(:staff) { create(:user, :staff, :assigned_to_space, space_id: space.id) }
 
   before do
     create(:event, space: space, title: "Team sync", event_type: "meeting",
@@ -29,11 +29,6 @@ RSpec.describe "Staff calendar under Turbo navigation", type: :system do
     expect(page).to have_current_path(path)
   end
 
-  def turbo_visit(path)
-    page.execute_script("Turbo.visit(arguments[0])", path)
-    expect(page).to have_current_path(path)
-  end
-
   def expect_drawn_once
     expect(page).to have_css("#calendar .fc-toolbar-title", text: "Nov 8 – 14, 2026")
     expect(page).to have_css(".fc-toggleOthersShifts-button", count: 1)
@@ -44,14 +39,14 @@ RSpec.describe "Staff calendar under Turbo navigation", type: :system do
 
   it "draws the calendar after a Turbo visit from another staff page", js: true, skip_bullet: true do
     start_on(staff_dashboard_index_path)
-    turbo_visit(staff_my_calendar_index_path)
+    turbo_visit_and_wait(staff_my_calendar_index_path)
     expect_drawn_once
   end
 
   it "draws the calendar once when the back button restores it from the cache", js: true, skip_bullet: true do
     start_on(staff_my_calendar_index_path)
     expect_drawn_once
-    turbo_visit(staff_dashboard_index_path)
+    turbo_visit_and_wait(staff_dashboard_index_path)
     page.go_back
     expect(page).to have_current_path(staff_my_calendar_index_path)
     expect_drawn_once

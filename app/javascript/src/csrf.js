@@ -7,7 +7,10 @@ export function csrfToken() {
 
 // The form field name Rails reads the token from (csrf-param meta tag).
 export function csrfParam() {
-  return document.querySelector('meta[name="csrf-param"]')?.content ?? "authenticity_token";
+  return (
+    document.querySelector('meta[name="csrf-param"]')?.content ??
+    "authenticity_token"
+  );
 }
 
 // Request headers plus X-CSRF-Token.

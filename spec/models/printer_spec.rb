@@ -37,6 +37,18 @@ RSpec.describe Printer, type: :model do
       end
     end
 
+    context "last users" do
+      it "gives the user of the latest session of each printer, in use or not, and none when it has no user" do
+        user = create(:user, :regular_user)
+        create(:printer_session, printer: @pt_1_1, in_use: true, created_at: 2.days.ago)
+        create(:printer_session, printer: @pt_1_1, user: user, in_use: false, created_at: 1.day.ago)
+        create(:printer_session, printer: @pt_2_1, user: user, created_at: 2.days.ago)
+        create(:printer_session, printer: @pt_2_1, user: nil, created_at: 1.day.ago)
+
+        expect(Printer.last_users([@pt_1_1, @pt_1_2, @pt_2_1])).to eq(@pt_1_1.id => user)
+      end
+    end
+
     context "last sessions by type" do
       it "gives the latest session of each type across its printers, with printer and user, and none for a type without sessions" do
         create(:printer_session, printer: @pt_1_2, created_at: 2.days.ago)

@@ -4,9 +4,9 @@
 #
 # Env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_OUTPUT, RUNNER_TEMP
 #      TARGET_REF  refs/heads/master or refs/heads/staging
-#      TARGET_SHA  the pushed commit (on master: the release's squash commit)
+#      TARGET_SHA  the pushed commit (on master: the release PR's merge commit)
 #
-# Releases are squash-merged from staging, so on master the shipped commit is the head of the
+# Releases are merged from staging, so on master the shipped commit is the head of the
 # staging -> master PR whose merge commit is TARGET_SHA. If no such PR is found the release is
 # marked unpublishable; the master sha is never used in its place.
 set -euo pipefail

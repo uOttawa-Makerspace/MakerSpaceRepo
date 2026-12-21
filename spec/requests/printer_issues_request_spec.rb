@@ -4,7 +4,7 @@ require "rails_helper"
 # StaffAreaController gate (guest -> login, regular/volunteer -> root alert);
 # everything inside is open to any staff member except destroy (admin only,
 # staff are redirected with an alert) and the notification email (admin only).
-RSpec.describe "Printer issues", type: :request do
+RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssuesController*" do
   include ActiveJob::TestHelper
 
   let!(:printer) { create(:printer, :UM2P_01) }
@@ -28,7 +28,7 @@ RSpec.describe "Printer issues", type: :request do
         sign_in_as(:regular)
         get send(helper)
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 
@@ -99,7 +99,7 @@ RSpec.describe "Printer issues", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    describe "POST create" do
+    describe "POST create", mutant_expression: "PrinterIssuesController#create" do
       let(:params) { { printer_issue: { printer_id: printer.id, summary: "Bed issue: warped", description: "Corner lifts" } } }
 
       it "persists an active issue reported by the current user and redirects to it" do
@@ -148,7 +148,7 @@ RSpec.describe "Printer issues", type: :request do
       end
     end
 
-    describe "PATCH update (resolution)" do
+    describe "PATCH update (resolution)", mutant_expression: "PrinterIssuesController#update" do
       it "resolves an issue and redirects to the list" do
         patch printer_issue_path(issue), params: { printer_issue: { active: false } }
         expect(issue.reload.active).to be false
@@ -184,7 +184,7 @@ RSpec.describe "Printer issues", type: :request do
     end
 
     # the React app's POST /printer_issues/:id/resolve now exists and deactivates the issue
-    describe "POST resolve" do
+    describe "POST resolve", mutant_expression: "PrinterIssuesController#resolve" do
       it "marks the issue inactive and returns 200 with no body" do
         post resolve_printer_issue_path(issue), as: :json
         expect(response).to have_http_status(:ok)
@@ -206,7 +206,7 @@ RSpec.describe "Printer issues", type: :request do
       end
     end
 
-    describe "DELETE destroy" do
+    describe "DELETE destroy", mutant_expression: "PrinterIssuesController#destroy" do
       it "refuses staff with an alert and deletes nothing" do
         expect { delete printer_issue_path(issue) }.not_to change(PrinterIssue, :count)
         expect(response).to redirect_to(printer_issues_path)
@@ -214,12 +214,13 @@ RSpec.describe "Printer issues", type: :request do
       end
     end
 
-    describe "PATCH update_notification_email" do
+    describe "PATCH update_notification_email",
+      mutant_expression: "PrinterIssuesController#update_notification_email" do
       it "does not let staff change the address" do
         Setting.maintenance_email = "kept@example.com"
         patch update_notification_email_printer_issues_path, params: { notification_email: "other@example.com" }
-        expect(response).to redirect_to(printer_issues_path)
-        expect(flash[:alert]).to eq("Only admins can change the notification email.")
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect(Setting.maintenance_email).to eq("kept@example.com")
       end
 

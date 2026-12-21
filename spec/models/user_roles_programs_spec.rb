@@ -73,6 +73,42 @@ RSpec.describe User do
     end
   end
 
+  describe "#sync_programs! with memberships left as they are", mutant_expression: "User#sync_programs!" do
+    let(:user) { create(:user) }
+
+    it "applies the later memberships when an earlier one is nil" do
+      expect(user.sync_programs!(development: nil, volunteer: true, teams: true))
+        .to match_array([Program::VOLUNTEER, Program::TEAMS])
+    end
+
+    it "keeps a nil membership as it is while the others change" do
+      user.programs.create!(program_type: Program::DEV_PROGRAM)
+      user.programs.create!(program_type: Program::TEAMS)
+
+      expect(user.sync_programs!(development: nil, volunteer: true, teams: nil))
+        .to match_array([Program::DEV_PROGRAM, Program::VOLUNTEER, Program::TEAMS])
+    end
+
+    it "answers with the memberships as stored even when the user's programs were loaded before" do
+      user.programs.load
+
+      expect(user.sync_programs!(development: true, volunteer: nil)).to eq([Program::DEV_PROGRAM])
+    end
+
+    it "leaves a program the user is not in without error" do
+      user.programs.create!(program_type: Program::DEV_PROGRAM)
+
+      expect(user.sync_programs!(development: true, volunteer: false)).to eq([Program::DEV_PROGRAM])
+    end
+
+    it "removes only the programs asked to leave" do
+      [Program::DEV_PROGRAM, Program::VOLUNTEER, Program::TEAMS].each { |type| user.programs.create!(program_type: type) }
+
+      expect(user.sync_programs!(development: false, volunteer: true, teams: true))
+        .to match_array([Program::VOLUNTEER, Program::TEAMS])
+    end
+  end
+
   describe ".promote_to_staff!" do
     it "promotes a regular user and leaves staff and admin roles alone" do
       regular = create(:user, :regular_user)
@@ -192,6 +228,22 @@ RSpec.describe User do
       pct = create(:user, name: "100% Real")
       expect(User.text_search("%")).to contain_exactly(pct)
       expect(User.text_search("_")).not_to include(u)
+    end
+
+    it "returns every user for a blank term and strips the term" do
+      u = create(:user, name: "Zoé Findable")
+      expect(User.text_search(nil)).to include(u)
+      expect(User.text_search("  ")).to include(u)
+      expect(User.text_search("  zoe findable  ")).to include(u)
+    end
+
+    it "matches name, email and username regardless of case and accents" do
+      u = create(:user, name: "Zoé Findable", email: "findable.mail@example.test", username: "findableuser")
+      other = create(:user, name: "Nobody Here", email: "nobody@example.test", username: "nobodyhere")
+      %w[ZOE MAIL@EXAMPLE FINDABLEUSER].each do |term|
+        expect(User.text_search(term)).to include(u)
+        expect(User.text_search(term)).not_to include(other)
+      end
     end
   end
 end

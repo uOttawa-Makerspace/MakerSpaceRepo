@@ -1,23 +1,21 @@
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 // Shared accessibility rules. Imported last so they win ties with Bootstrap.
 
 // Keyboard focus ring. Every ring colour below has at least 3:1 contrast
 // against the background it is drawn on (WCAG 2.2 SC 1.4.11, 2.4.7, 2.4.11).
-//   light page (#fff)            #0a58ca  6.5:1
-//   dark page (#212529)          #6ea8fe  6.6:1
+// (--mr-color-focus, with its dark value in tokens/_themes.scss, and
+// --mr-color-text-inverse)
+//   light page (#fff)            #0a58ca  6.4:1
+//   dark page (#212529)          #6ea8fe  6.4:1
 //   navbar (#e24829) and footer  #fff     4.0:1 (large text) and 21:1
 :root {
-  --focus-ring-color: #0a58ca;
-}
-
-[data-bs-theme="dark"] {
-  --focus-ring-color: #6ea8fe;
+  --focus-ring-color: var(--mr-color-focus);
 }
 
 .navbar :is(.navbar-brand, .nav-link, .navbar-toggler, .btn),
 footer {
-  --focus-ring-color: #fff;
+  --focus-ring-color: var(--mr-color-text-inverse);
 }
 
 // :focus-visible shows the ring for keyboard focus only, so a mouse click looks
@@ -43,42 +41,35 @@ main[tabindex="-1"]:focus {
   left: 0.5rem;
   z-index: 2000;
   padding: 0.75rem 1rem;
-  background: #fff;
-  color: #000;
-  border: 2px solid #000;
+  background: var(--mr-color-paper);
+  color: var(--mr-color-ink);
+  border: 2px solid var(--mr-color-ink);
   border-radius: 0.25rem;
   font-weight: 600;
 }
 
 // Text colours with enough contrast (WCAG 1.4.3, 4.5:1 for normal text).
-// Orange text: the dark orange on light pages, the light orange on the dark theme.
-.text-primary {
-  --bs-text-opacity: 1;
-  color: var(--primary-text) !important;
-}
-
-// Bootstrap's success and danger text colours (#198754, #dc3545) pass on white
-// but not on the dark page, so the dark theme uses Bootstrap's own lighter text
-// shades (#75b798 6.6:1 and #ea868f 6.1:1 on #212529). Success text on a pale
-// green tint uses the dark emphasis shade in both themes.
-[data-bs-theme="dark"] {
-  .text-success {
-    color: var(--bs-success-text-emphasis) !important;
-  }
-  .text-danger {
-    color: var(--bs-danger-text-emphasis) !important;
-  }
-  .btn-outline-success {
-    --bs-btn-color: var(--bs-success-text-emphasis);
-    --bs-btn-border-color: var(--bs-success-text-emphasis);
-  }
-  .btn-outline-danger {
-    --bs-btn-color: var(--bs-danger-text-emphasis);
-    --bs-btn-border-color: var(--bs-danger-text-emphasis);
-  }
+// .text-danger reads --mr-color-danger-text and .text-success reads the feed set
+// here (utility-variables() in tokens/_utilities.scss); both text tokens pass on
+// white and on the dark page. Success text on its own pale green tint uses
+// Bootstrap's emphasis shade instead.
+//
+// The success feed is not inherited, so it colours the matching element only, as
+// a colour declaration would: success text nested inside a tinted element keeps
+// its own colour.
+.text-success {
+  --mr-color-utility-success-text: var(--mr-color-success-text);
 }
 .text-success:is(.bg-success-subtle, .bg-opacity-10) {
-  color: var(--bs-success-text-emphasis) !important;
+  --mr-color-utility-success-text: var(--bs-success-text-emphasis);
+}
+[data-bs-theme="dark"] .btn-outline-success {
+  --bs-btn-color: var(--bs-success-text-emphasis);
+  --bs-btn-border-color: var(--bs-success-text-emphasis);
+}
+[data-bs-theme="dark"] .btn-outline-danger {
+  --bs-btn-color: var(--bs-danger-text-emphasis);
+  --bs-btn-border-color: var(--bs-danger-text-emphasis);
 }
 
 // White text on the brand orange fill (#e24829) is 4.04:1: below 4.5:1, so it
@@ -86,13 +77,6 @@ main[tabindex="-1"]:focus {
 // and at least 14pt (1.167rem), so the text drawn on the orange is bold and that
 // size. This covers buttons, badges, pills, and the light-theme navbar links (the
 // main navbar shows some items as icons from 1200px to 1600px so the 14pt links fit).
-:root:not([data-bs-theme="dark"]) .navbar:not(.navbar-staff) {
-  .nav-link,
-  .btn.btn-link {
-    font-weight: 700;
-    font-size: $large-text-size;
-  }
-}
 
 // Primary buttons are 1.167rem bold by default. Large buttons keep their own
 // larger size. Small buttons take the same text size but a tighter line height,
@@ -112,7 +96,7 @@ main[tabindex="-1"]:focus {
   line-height: 1.125;
 }
 
-.badge:is(.bg-primary, .text-bg-primary, .cert-badge) {
+.badge:is(.bg-primary, .text-bg-primary) {
   font-weight: 700;
   font-size: $large-text-size;
 }
@@ -135,23 +119,35 @@ main[tabindex="-1"]:focus {
 }
 
 // Active pill tabs fill with the orange. The size applies to every pill so the
-// tabs do not change size when selected; the weight is needed only when active
-// and overrides the fw-semibold utility, which is declared important.
+// tabs do not change size when selected. Pills are semibold, and bold when active,
+// through Bootstrap's nav link weight variable.
+.nav-pills {
+  --bs-nav-link-font-weight: #{$font-weight-semibold};
+}
 .nav-pills .nav-link {
   font-size: $large-text-size;
   &.active {
-    font-weight: 700 !important;
+    --bs-nav-link-font-weight: #{$font-weight-bold};
   }
 }
 .nav-pills .show > .nav-link {
-  font-weight: 700 !important;
+  --bs-nav-link-font-weight: #{$font-weight-bold};
+}
+
+// Light-theme navbar links, bold at the large text size (see above).
+:root:not([data-bs-theme="dark"]) .navbar:not(.navbar-staff) {
+  .nav-link,
+  .btn.btn-link {
+    font-weight: 700;
+    font-size: $large-text-size;
+  }
 }
 
 // An outline button's resting text is orange on the page: the darker text orange.
 // Its hover, checked and active states fill with the brand orange and show white
 // text, which the large bold size above covers.
 .btn.btn-outline-primary {
-  --bs-btn-color: var(--primary-text);
+  --bs-btn-color: var(--mr-color-action-text);
 }
 
 // Links inside running text (a paragraph, list item or table cell in the page
@@ -167,7 +163,6 @@ main
         .nav,
         .tags,
         .pagination,
-        .apple_pagination,
         .breadcrumb,
         .dropdown-menu,
         .list-group

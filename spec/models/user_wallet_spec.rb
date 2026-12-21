@@ -2,7 +2,8 @@
 
 require "rails_helper"
 
-# Wallet = users.wallet, a cached integer refreshed by User#update_wallet.
+# The CC balance is the sum of the user's cc_moneys (get_total_cc). The users.wallet column is
+# kept with its last stored values but is no longer written; the JSON `wallet` key sends the balance.
 RSpec.describe User, "wallet", type: :model do
   let(:user) { create(:user, :regular_user) }
 
@@ -10,19 +11,38 @@ RSpec.describe User, "wallet", type: :model do
     expect(User.column_defaults["wallet"]).to eq(0)
   end
 
-  it "#update_wallet overwrites the cache with the cc_moneys sum (positive and negative rows)" do
+  it "serializes wallet as the cc_moneys sum, in the column's place, whatever the stored value" do
     CcMoney.create!(user: user, cc: 70)
     CcMoney.create!(user: user, cc: -20)
-    expect(user.update_wallet).to be(true)
-    expect(user.reload.wallet).to eq(50)
+    user.update_columns(wallet: 999)
+    user.reload
+    hash = user.serializable_hash
+    expect(hash["wallet"]).to eq(50)
+    expect(hash.keys).to eq(user.attributes.keys - User::SERIALIZATION_EXCLUDED_ATTRIBUTES)
+    expect(user.reload.wallet).to eq(999)
   end
 
-  it "becomes 0 when the user has no cc_moneys at all" do
-    user.update_wallet
-    expect(user.reload.wallet).to eq(0)
+  it "serializes the cc_balance a batch caller passes instead of summing again" do
+    CcMoney.create!(user: user, cc: 70)
+    expect(user.serializable_hash({ cc_balance: 12 })["wallet"]).to eq(12)
   end
 
-  it "does not persist for an unsaved (guest) user" do
-    expect(User.new.update_wallet).to be(false)
+  it "serializes 0 for a user with no cc_moneys and for a guest" do
+    expect(user.serializable_hash["wallet"]).to eq(0)
+    expect(User.new.serializable_hash["wallet"]).to eq(0)
+  end
+
+  it "does not sum when wallet is not serialized" do
+    expect(user.serializable_hash(only: %w[id username]).keys).to eq(%w[id username])
+  end
+
+  it ".cc_balances sums many users in one go, 0 for a user without rows" do
+    other = create(:user, :regular_user)
+    none = create(:user, :regular_user)
+    CcMoney.create!(user: user, cc: 30)
+    CcMoney.create!(user: user, cc: -5)
+    CcMoney.create!(user: other, cc: 8)
+    balances = User.cc_balances([user.id, other.id, none.id])
+    expect([balances[user.id], balances[other.id], balances[none.id]]).to eq([25, 8, 0])
   end
 end

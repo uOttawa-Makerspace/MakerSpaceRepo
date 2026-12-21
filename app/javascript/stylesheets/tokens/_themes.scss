@@ -1,0 +1,36 @@
+// The dark theme: overrides of purpose tokens (_semantic.scss) and nothing else.
+// A token not set here keeps its light value.
+//
+// Contrast on the dark page (#212529): --mr-color-action-text 5.48:1,
+// --mr-color-text-muted 5.90:1 (5.09:1 on the raised surface #2b3035),
+// --mr-color-focus 6.4:1, --mr-color-text 11.85:1, --mr-color-danger-text 6.10:1,
+// --mr-color-success-text 6.60:1.
+[data-bs-theme="dark"] {
+  // The orange fill is darker than on the light theme so white text on it reaches
+  // 4.5:1 (4.53:1).
+  --mr-color-action: var(--mr-#{$mr-action-dark-key});
+  --mr-color-action-text: var(--mr-#{$mr-action-text-dark-key});
+  --mr-color-text: var(--mr-grey-103);
+  --mr-color-text-muted: var(--mr-#{$mr-text-secondary-dark-key});
+  --mr-color-border: var(--mr-grey-663);
+  --mr-color-surface: var(--mr-grey-856);
+  --mr-color-focus: var(--mr-blue-316);
+  --mr-color-danger-text: var(--mr-red-331);
+  --mr-color-danger-surface: var(--mr-red-927);
+  --mr-color-success-text: var(--mr-green-306);
+  --mr-color-success-surface: var(--mr-green-923);
+  --mr-color-info-text: var(--mr-cyan-167);
+  --mr-color-info-surface: var(--mr-cyan-859);
+  --mr-color-warning-text: var(--mr-yellow-118);
+  --mr-color-warning-surface: var(--mr-yellow-837);
+  --mr-color-surface-sunken: var(--mr-grey-759);
+  --mr-color-border-control: var(--mr-grey-513);
+
+  // Utility feeds: read by Bootstrap's .text-*, .bg-* and .border-primary utilities
+  // (tokens/_utilities.scss). They are not general colours: do not use them in a rule.
+  // They are set on the dark theme only, on purpose: on the light theme the
+  // utilities keep Bootstrap's own value, which also carries the opacity utilities.
+  --mr-color-utility-text-muted: var(--mr-grey-267);
+  --mr-color-utility-surface-raised: var(--mr-grey-804);
+  --mr-color-utility-action-border: var(--mr-color-action-text);
+}

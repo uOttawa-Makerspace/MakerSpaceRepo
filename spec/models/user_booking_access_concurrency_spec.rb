@@ -6,13 +6,12 @@ require "rails_helper"
 RSpec.describe User, "#approve_booking_access under concurrency", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(UserBookingApproval, User) }
   let!(:admin) { create(:user, :admin) }
   let!(:applicant) { create(:user, :regular_user, booking_approval: false) }
 
-  after do
-    UserBookingApproval.unscoped.where(user_id: applicant.id).delete_all
-    User.unscoped.where(id: [admin.id, applicant.id]).delete_all
-  end
+  after { delete_created_since_mark(UserBookingApproval, User) }
 
   def blocked_backends
     ActiveRecord::Base.connection.select_value(
@@ -32,7 +31,7 @@ RSpec.describe User, "#approve_booking_access under concurrency", type: :model d
         if Thread.current == first
           first = nil
           paused << true
-          resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(resume)
         end
       end
     end

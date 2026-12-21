@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/contact_infos.md
-RSpec.describe "GET /api/v1/contact_infos", type: :request do
+RSpec.describe "GET /api/v1/contact_infos", type: :request, mutant_expression: "Api::V1::ContactInfosController*" do
   def body = response.parsed_body
 
   let!(:zeta) { create(:contact_info, name: "Zeta Desk", email: "z@example.com", address: "1 Zeta St", phone_number: "613-555-0100", show_hours: true) }
@@ -52,10 +52,7 @@ RSpec.describe "GET /api/v1/contact_infos", type: :request do
 
   it "does not run a query per contact" do
     create_list(:contact_info, 3, show_hours: true).each { |c| create(:opening_hour, contact_info: c) }
-    queries = []
-    sub = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, p| queries << p[:sql] if p[:sql] =~ /FROM "opening_hours"/ }
-    get "/api/v1/contact_infos"
-    ActiveSupport::Notifications.unsubscribe(sub)
+    queries = capture_queries(ignore: [], cached: true) { get "/api/v1/contact_infos" }.grep(/FROM "opening_hours"/)
     expect(queries.size).to eq(1)
   ensure
     OpeningHour.where(contact_info_id: ContactInfo.where(show_hours: true).where.not(id: [zeta.id, alpha.id])).delete_all

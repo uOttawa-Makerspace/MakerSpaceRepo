@@ -2,21 +2,17 @@
 // 1. CEED Brand Color Palette
 // ==========================================================================
 $ceed-orange: $primary;
-$ceed-orange-hover: shade-color($primary, 5%);
+// The same darker shade as a hovered .btn-primary: white text on it is 5.34:1.
+$ceed-orange-hover: shade-color($primary, $btn-hover-bg-shade-amount);
 
 .text-ceed-orange {
-  color: var(--primary-text) !important;
-}
-.bg-ceed-orange {
-  background-color: $ceed-orange !important;
-  color: #ffffff !important;
+  color: var(--mr-color-action-text) !important;
 }
 
-.btn-ceed,
-.btn-ceed-primary {
+.btn-ceed {
   background-color: $ceed-orange;
   border-color: $ceed-orange;
-  color: #ffffff;
+  color: var(--mr-color-text-on-action);
   font-weight: 700;
   transition: all 0.2s ease-in-out;
 
@@ -25,14 +21,14 @@ $ceed-orange-hover: shade-color($primary, 5%);
   &:active {
     background-color: $ceed-orange-hover;
     border-color: $ceed-orange-hover;
-    color: #ffffff;
+    color: var(--mr-color-text-on-action);
     transform: translateY(-2px);
     box-shadow: 0 4px 15px rgba(226, 73, 41, 0.4);
   }
 }
 
 .btn-outline-ceed {
-  color: var(--primary-text);
+  color: var(--mr-color-action-text);
   border: 1px solid $ceed-orange;
   background-color: transparent;
   transition: all 0.2s ease;
@@ -40,14 +36,14 @@ $ceed-orange-hover: shade-color($primary, 5%);
   &:hover,
   &:focus,
   &:active {
-    background-color: $ceed-orange;
-    border-color: $ceed-orange;
-    color: #ffffff;
+    background-color: $ceed-orange-hover;
+    border-color: $ceed-orange-hover;
+    color: var(--mr-color-text-on-action);
   }
 }
 
 .hover-orange:hover {
-  color: var(--primary-text) !important;
+  color: var(--mr-color-action-text) !important;
 }
 
 // ==========================================================================
@@ -72,7 +68,7 @@ section#volunteersIndex {
     border-radius: 50%;
     background-color: rgba(226, 73, 41, 0.12);
     border: 1px solid rgba(226, 73, 41, 0.25);
-    color: var(--primary-text);
+    color: var(--mr-color-action-text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -86,7 +82,7 @@ section#volunteersIndex {
 
   .ceed-card-header {
     background-color: $ceed-orange;
-    color: #ffffff;
+    color: var(--mr-color-text-on-action);
     padding: 1rem 1.3rem;
     font-weight: 700;
     font-size: 1.1rem;
@@ -164,7 +160,7 @@ section#volunteersIndex {
   // Canva Watermark Banner
   .ceed-bottom-banner {
     background-color: $ceed-orange;
-    color: #fafcfa;
+    color: var(--mr-color-text-on-dark);
     position: relative;
     overflow: hidden;
     min-height: 250px;
@@ -183,18 +179,18 @@ section#volunteersIndex {
     .banner-title {
       font-size: clamp(1.65rem, 2.7vw, 2.25rem);
       font-weight: 700;
-      color: #fafcfa;
+      color: var(--mr-color-text-on-dark);
     }
 
     .banner-subtitle {
       font-size: clamp(1.05rem, 1.8vw, 1.3rem);
       font-weight: 400;
-      color: #fafcfa;
+      color: var(--mr-color-text-on-dark);
     }
 
     .btn-banner-pill {
-      background-color: #000000;
-      color: #fafcfa;
+      background-color: var(--mr-color-surface-inverse);
+      color: var(--mr-color-text-on-dark);
       border: 1px solid rgba(255, 255, 255, 0.15);
       border-radius: 50rem;
       padding: 0.65rem 2.4rem;
@@ -204,7 +200,7 @@ section#volunteersIndex {
 
       &:hover,
       &:focus {
-        background-color: #1a1a1a;
+        background-color: var(--mr-color-surface-inverse);
         transform: translateY(-2px);
         box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
       }
@@ -213,7 +209,7 @@ section#volunteersIndex {
     .banner-footer {
       font-size: clamp(0.95rem, 1.4vw, 1.2rem);
       a {
-        color: #fafcfa;
+        color: var(--mr-color-text-on-dark);
         font-weight: 700;
         text-decoration: underline;
         &:hover {
@@ -235,37 +231,6 @@ section#volunteersIndex {
 // ==========================================================================
 // 3. Shared Components (Tasks & Requests)
 // ==========================================================================
-.page-title {
-  color: var(--primary-text);
-}
-
-.status-tabs-wrapper {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  padding-bottom: 2px;
-}
-
-.task-status-pills .nav-link.active {
-  background-color: $ceed-orange !important;
-  color: #ffffff !important;
-}
-
-.avatar-circle {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background-color: rgba(226, 73, 41, 0.15);
-  color: var(--primary-text);
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.custom-requests-table {
-  min-width: 680px;
-}
 
 .task-grid-card {
   transition:
@@ -300,7 +265,7 @@ section#volunteersIndex {
 
   &.multi .ts-control > div {
     background: rgba(226, 73, 41, 0.15);
-    color: var(--primary-text);
+    color: var(--mr-color-action-text);
     border: 1px solid rgba(226, 73, 41, 0.3);
     border-radius: 50rem;
     padding: 2px 8px;
@@ -308,7 +273,7 @@ section#volunteersIndex {
 
     .remove {
       border-left-color: rgba(226, 73, 41, 0.3);
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
     }
   }
 }
@@ -325,7 +290,7 @@ section#volunteersIndex {
     &.active,
     &:hover {
       background-color: rgba(226, 73, 41, 0.12);
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
     }
   }
 }
@@ -333,17 +298,7 @@ section#volunteersIndex {
 // ==========================================================================
 // 5. Dark Mode Adjustments
 // ==========================================================================
-[data-bs-theme="dark"],
-body.dark-mode {
-  .page-title {
-    color: #ff6e4a;
-  }
-
-  .avatar-circle {
-    background-color: rgba(226, 73, 41, 0.25);
-    color: #ff8566;
-  }
-
+[data-bs-theme="dark"] {
   #myCcBlack {
     filter: invert(1) brightness(1.8);
   }

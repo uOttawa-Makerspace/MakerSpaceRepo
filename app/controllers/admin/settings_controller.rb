@@ -36,19 +36,20 @@ class Admin::SettingsController < AdminAreaController
 
   def add_course
     @new_course = CourseName.new(course_params)
-    flash_write(@new_course, "settings.course_not_added", I18n.t("admin_pages.settings.flash.course_added")) { @new_course.save }
+    write_flash(@new_course, "errors.admin.settings.course_not_added", I18n.t("admin_pages.settings.flash.course_added")) { @new_course.save }
     redirect_to admin_settings_path
   end
 
   def remove_course
     @course = CourseName.find(params[:id])
-    flash_write(@course, "settings.course_not_removed", I18n.t("admin_pages.settings.flash.course_removed"), destroy: true) { @course.destroy }
+    write_flash(@course, "errors.admin.settings.course_not_removed", I18n.t("admin_pages.settings.flash.course_removed"), destroy: true) { @course.destroy }
     redirect_to admin_settings_path
   end
 
   def rename_course
     @course = CourseName.find(params[:id])
-    flash_write(@course, "settings.course_not_renamed", I18n.t("admin_pages.settings.flash.course_updated")) do
+    write_flash(@course, "errors.admin.settings.course_not_renamed",
+                I18n.t("admin_pages.settings.flash.course_updated")) do
       @course.update(course_params.except(:id))
     end
     redirect_to admin_settings_path
@@ -96,8 +97,9 @@ class Admin::SettingsController < AdminAreaController
       flash[:alert] = I18n.t("admin_pages.settings.flash.invalid_equipment")
     else
       @equip_option = EquipmentOption.new(equip_params)
-      @equip_option.save
-      flash[:notice] = I18n.t("admin_pages.settings.flash.equipment_added")
+      write_flash(@equip_option, "errors.admin.settings.equipment_not_added", I18n.t("admin_pages.settings.flash.equipment_added")) do
+        @equip_option.save
+      end
     end
     redirect_to admin_settings_path
   end
@@ -108,8 +110,10 @@ class Admin::SettingsController < AdminAreaController
     elsif (option = EquipmentOption.find_by(id: params[:rename_equipment])).nil?
       flash[:alert] = I18n.t("admin_pages.settings.flash.select_equipment")
     else
-      option.update(name: equip_params[:name])
-      flash[:notice] = I18n.t("admin_pages.settings.flash.equipment_renamed")
+      write_flash(option, "errors.admin.settings.equipment_not_renamed",
+                  I18n.t("admin_pages.settings.flash.equipment_renamed")) do
+        option.update(name: equip_params[:name])
+      end
     end
     redirect_to admin_settings_path
   end
@@ -161,7 +165,7 @@ class Admin::SettingsController < AdminAreaController
     params.require(:repository_id)
     repo = Repository.find_by(id: params[:repository_id])
 
-    flash_write(repo, "settings.repository_not_updated", repo.featured ? I18n.t("admin_pages.settings.flash.repository_unfeatured") : I18n.t("admin_pages.settings.flash.repository_featured")) do
+    write_flash(repo, "errors.admin.settings.repository_not_updated", repo.featured ? I18n.t("admin_pages.settings.flash.repository_unfeatured") : I18n.t("admin_pages.settings.flash.repository_featured")) do
       repo.update(featured: !repo.featured)
     end
     redirect_back(fallback_location: root_path)
@@ -171,7 +175,7 @@ class Admin::SettingsController < AdminAreaController
 
   def update_job_order_message(message, text)
     if text
-      flash_write(message, "settings.message_not_updated", I18n.t("admin_pages.settings.flash.message_updated")) { message.update(message: text) }
+      write_flash(message, "errors.admin.settings.message_not_updated", I18n.t("admin_pages.settings.flash.message_updated")) { message.update(message: text) }
     else
       flash[:alert] = I18n.t("errors.admin.settings.message_missing")
     end

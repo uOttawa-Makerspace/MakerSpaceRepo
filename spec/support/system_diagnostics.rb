@@ -12,7 +12,8 @@
 #
 # Sections: current URL(s); timing of the last request; the last REQUEST_LIMIT
 # requests (method, path, status, duration, redirect target, relative start);
-# requests still in flight; the full browser console log; the tail of
+# requests still in flight; the presses, clicks and form refusals the browser
+# saw (spec/support/click_trace.rb); the full browser console log; the tail of
 # log/test.log written during the example (the test env logs at :warn, so it
 # only holds warnings/errors; the request table comes from
 # ActiveSupport::Notifications and does not depend on the log level).
@@ -68,6 +69,7 @@ module SystemDiagnostics
         @in_flight.clear
       end
       @example_started = monotonic
+      @example_started_ms = Process.clock_gettime(Process::CLOCK_REALTIME, :millisecond) # not moved by travel_to
       @log_offset = begin
         File.size(log_path)
       rescue StandardError
@@ -127,6 +129,9 @@ module SystemDiagnostics
         in_flight.each { |t, m, p| out << format("t=%7.0f  %-6s %s  (running %.0f ms)", (t - origin) * 1000, m, p, (now - t) * 1000) }
       end
       out << ""
+      out << "== presses and clicks (t = ms since example start)"
+      out.concat(click_trace(page))
+      out << ""
       out << "== browser console (all levels)"
       entries = safe(default: []) { page.driver.browser.logs.get(:browser) }
       out << "(empty)" if entries.empty?
@@ -136,6 +141,16 @@ module SystemDiagnostics
       out.concat(log_tail)
       # console messages and log lines embed full URLs as well
       out.join("\n").gsub(/\?[^\s"'<>]+/, "?[FILTERED]") << "\n"
+    end
+
+    # A trace that cannot be read (a page without storage, a closed window) says so,
+    # rather than reading as a browser that saw no clicks.
+    def click_trace(page)
+      origin = @example_started_ms || 0
+      entries = ClickTrace.entries(page, since: origin)
+      entries.empty? ? ["(none recorded)"] : entries.map { |entry| ClickTrace.format(entry, origin) }
+    rescue StandardError => e
+      ["(unavailable (#{e.class}))"]
     end
 
     def log_tail

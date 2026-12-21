@@ -15,14 +15,7 @@
           Please check our <%= link_to 'projects', proficient_projects_path %> and add some items to your cart.
         </p>
       <% else %>
-        <div class="apple_pagination text-center mb-3">
-          <% if @pagy.count > 0 %>
-            <small class="text-muted d-block mb-2">
-              Displaying project kits <b><%= @pagy.from %></b> - <b><%= @pagy.to %></b> of <b><%= @pagy.count %></b> in total
-            </small>
-          <% end %>
-          <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-        </div>
+        <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.project_kits')) %>
         <div class="">
           <table class="table table-responsive table-striped">
           <thead class="table-primary">
@@ -35,7 +28,7 @@
             <tbody>
             <% @kits.each do |kit| %>
               <tr>
-                <td><p><%= kit.proficient_project.title %></p></td>
+                <td><p><%= kit.proficient_project.localized_title %></p></td>
                 <td><p><%= kit.created_at.strftime('%Y/%m/%d') %></p></td>
                 <td><p><%= kit.delivered? ? 'Delivered' : 'Not yet delivered' %></p></td>
               </tr>
@@ -45,7 +38,7 @@
         </div>
       <% end %>
     </div>
-    <% if current_user.staff? %>
+    <% if current_user.admin? %>
       <hr>
       <h2 class="text-center">All Kits</h2>
       <div class="text-center">
@@ -54,14 +47,7 @@
             No kits were bought.
           </p>
         <% else %>
-          <div class="apple_pagination text-center mb-3">
-            <% if @pagy_all && @pagy_all.count > 0 %>
-              <small class="text-muted d-block mb-2">
-                Displaying project kits <b><%= @pagy_all.from %></b> - <b><%= @pagy_all.to %></b> of <b><%= @pagy_all.count %></b> in total
-              </small>
-            <% end %>
-            <%== @pagy_all.series_nav(:bootstrap) if @pagy_all && @pagy_all.pages > 1 %>
-          </div>
+          <%= render PaginationComponent.new(pagy: @pagy_all, noun: t('pagination.nouns.project_kits')) %>
 
           <div class="table-responsive">
             <table class="table table-striped">

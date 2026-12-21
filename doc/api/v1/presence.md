@@ -36,10 +36,10 @@ A user is "in" a space while they have a lab session there whose `sign_out_time`
 - Never returned: any other user column (`access_token`, `student_id`, `password`, `wallet`, ...), or any space column besides `id` and `name` (`keycode`).
 - A fixed number of queries however many users are present.
 
-| Status    | `error.code`                    | When                                                 |
-| --------- | ------------------------------- | ---------------------------------------------------- |
-| 401 / 403 | `unauthenticated` / `forbidden` | No token / not staff                                 |
-| 404       | `not_found`                     | Unknown space                                        |
+| Status    | `error.code`                    | When                 |
+| --------- | ------------------------------- | -------------------- |
+| 401 / 403 | `unauthenticated` / `forbidden` | No token / not staff |
+| 404       | `not_found`                     | Unknown space        |
 
 ## POST /api/v1/spaces/:id/presence
 
@@ -59,7 +59,7 @@ Signs the user out: every unexpired lab session the user has in THIS space gets 
 
 204, empty body. **Idempotent**: a user who is not in the space is a 204 and nothing changes (legacy: 500). Sessions in other spaces are untouched (legacy ended the user's latest session in any space).
 
-| Status    | `error.code`                    | When                                                 |
-| --------- | ------------------------------- | ---------------------------------------------------- |
-| 401 / 403 | `unauthenticated` / `forbidden` | No token / not staff                                 |
-| 404       | `not_found`                     | Unknown or soft-deleted user, or unknown space       |
+| Status    | `error.code`                    | When                                           |
+| --------- | ------------------------------- | ---------------------------------------------- |
+| 401 / 403 | `unauthenticated` / `forbidden` | No token / not staff                           |
+| 404       | `not_found`                     | Unknown or soft-deleted user, or unknown space |

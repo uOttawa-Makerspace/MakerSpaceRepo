@@ -69,11 +69,13 @@ RSpec.describe StaffDashboardController, type: :controller do
         )
       end
 
+      # The upload holds its own copy of the file, so the source is removed straight away.
       def upload(name, content, type = "application/octet-stream")
-        file = Tempfile.new([File.basename(name, ".*"), File.extname(name)])
-        file.write(content)
-        file.rewind
-        Rack::Test::UploadedFile.new(file.path, type, original_filename: name)
+        Tempfile.create([File.basename(name, ".*"), File.extname(name)]) do |file|
+          file.write(content)
+          file.flush
+          Rack::Test::UploadedFile.new(file.path, type, original_filename: name)
+        end
       end
 
       it "asks for a file when none is sent" do

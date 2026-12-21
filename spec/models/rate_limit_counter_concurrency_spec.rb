@@ -20,7 +20,7 @@ RSpec.describe RateLimitCounter, "across connections", type: :model do
     workers = Array.new(threads) do
       race_thread do
         ready << true
-        go.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(go)
         Array.new(per_thread) { yield }
       end
     end
@@ -62,7 +62,7 @@ RSpec.describe RateLimitCounter, "across connections", type: :model do
       conn.transaction do
         conn.execute("UPDATE rate_limit_counters SET count = 1, expires_at = now() + interval '1 hour' WHERE key = #{conn.quote(key)}")
         holder_ready << true
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(release)
       end
     end
     ThreadPause.await(holder_ready)
@@ -100,7 +100,7 @@ RSpec.describe RateLimitCounter, "across connections", type: :model do
       conn.transaction do
         conn.execute("UPDATE rate_limit_counters SET count = 1, expires_at = now() + interval '1 hour' WHERE key IN (#{revived.map { |k| conn.quote(k) }.join(', ')})")
         holder_ready << true
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(release)
       end
     end
     ThreadPause.await(holder_ready)

@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The repository page reads each comment's author; with Bullet raising under CI=1 a request that rendered
 # several comments without loading their users in one query would fail.
-RSpec.describe "Repository page comments", type: :request do
+RSpec.describe "Repository page comments", type: :request, mutant_expression: "RepositoriesController*" do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }

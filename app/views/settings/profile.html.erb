@@ -7,6 +7,8 @@
     <small class="d-block"><%= t('settings.profile.public_information_desc') %></small>
   </p>
 
+  <%= render UottawaProofNoticeComponent.new(user: @user) %>
+
   <%= form_for @user, url: user_path(@user.username), html: { class: 'needs-validation', novalidate: true }, method: :patch do |f| %>
 
     <!-- AVATAR SECTION -->
@@ -51,7 +53,7 @@
     </div>
 
     <!-- STUDENTS ONLY SECTION -->
-    <fieldset id="students-only" class="p-3 mb-4 rounded border bg-body-tertiary">
+    <fieldset id="students-only" class="p-3 mb-4 rounded border bg-body-tertiary" data-controller="program-picker">
       <h6 class="text-muted text-uppercase mb-3" style="font-size: 0.8rem; letter-spacing: 1px;">Student Details</h6>
       
       <div class="mb-3">
@@ -72,12 +74,12 @@
         <%# Keep a stored faculty that is not one of the options, so saving another field does not blank it %>
         <% current_faculty = @user.faculty_in_database %>
         <% faculty_options.unshift([current_faculty, current_faculty]) if current_faculty.present? && faculty_options.none? { |_, value| value == current_faculty } %>
-        <%= f.select :faculty, faculty_options, { prompt: t('users.new.form.choose.faculty') }, { class: 'form-select profile-select' } %>
+        <%= f.select :faculty, faculty_options, { prompt: t('users.new.form.choose.faculty') }, { class: 'form-select profile-select', data: { program_picker_target: 'faculty', action: 'program-picker#showPrograms' } } %>
       </div>
 
       <div class="mb-3">
         <%= f.label :program, t('settings.profile.program'), class: 'form-label' %>
-        <%= f.select :program, @programs, { prompt: t('settings.profile.choose') }, { class: 'form-select profile-select' } %>
+        <%= f.select :program, @programs, { prompt: t('settings.profile.choose') }, { class: 'form-select profile-select', data: { program_picker_target: 'program' } } %>
       </div>
 
       <div class="mb-3">

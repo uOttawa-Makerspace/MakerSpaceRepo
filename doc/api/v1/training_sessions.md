@@ -34,7 +34,7 @@ The caller's OWN sessions (the instructor is the caller), also for admins. Newes
 
 ## GET /api/v1/training_session_options?space_id=
 
-Form data, computed as legacy `new` does. `space_id` is optional: omitted means the caller's current space (`GET /me/space`: their saved space, else the lowest-id space). Unknown or non-numeric `space_id`: 404. Staff and admins may use any space.
+Form data, computed as legacy `new` does. `space_id` is optional: omitted, or sent empty (`space_id=`), means the caller's current space (`GET /me/space`: their saved space, else the lowest-id space). Unknown or non-numeric `space_id`: 404. Staff and admins may use any space. 403 `space_not_assigned`: there is no current space to fall back to, which happens only when no space exists at all.
 
 200:
 
@@ -85,7 +85,7 @@ The app makes one key per submission and sends the same key again when it retrie
 
 No body. Certifies every enrolled trainee at the session's level, exactly as legacy `certify_trainees`: a user who already holds an active certification for the same training at the same level (from any session or a proficient project) is skipped, so repeating the call is harmless. No email is sent (legacy sends none).
 
-200: `{ "certified": true }`. `false` when any certification failed to save (the others are kept; legacy behaviour).
+200: `{ "certified": true }`. `false` when any certification failed to save; then none of the call's certifications is saved (all or nothing), so the call can be repeated once the cause is fixed.
 
 The session's instructor is never certified by their own session (admins included): if the instructor is among the trainees they are skipped, the other trainees are certified as usual, and the response gains `"self_skipped": true` (e.g. `{ "certified": true, "self_skipped": true }`). The key is absent otherwise. Skipping the instructor is not a failure and does not make `certified` false.
 

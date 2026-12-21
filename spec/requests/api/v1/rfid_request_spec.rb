@@ -3,7 +3,13 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/rfid.md
-RSpec.describe "/api/v1 RFID", type: :request do
+RSpec.describe "/api/v1 RFID",
+  type: :request,
+  mutant_expression: [
+    "Api::V1::RfidCardsController*",
+    "Api::V1::UserRfidsController*",
+    "Api::V1::RfidTapsController*",
+  ] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -25,7 +31,7 @@ RSpec.describe "/api/v1 RFID", type: :request do
   def api_get(path, as: nil, params: {}) = get(path, params: params, headers: json_headers.merge(as ? auth(as) : {}))
   def api_send(verb, path, payload = nil, as: nil) = public_send(verb, path, params: payload&.to_json, headers: json_headers.merge(as ? auth(as) : {}))
 
-  describe "GET /api/v1/rfid_cards?linked=false" do
+  describe "GET /api/v1/rfid_cards?linked=false", mutant_expression: "Api::V1::RfidCardsController#index" do
     let!(:card_a) { create(:rfid, user: nil, mac_address: reader_a.pi_mac_address, updated_at: 2.minutes.ago) }
     let!(:newer_a) { create(:rfid, user: nil, mac_address: reader_a.pi_mac_address, updated_at: 1.minute.ago) }
     let!(:card_b) { create(:rfid, user: nil, mac_address: reader_b.pi_mac_address) }
@@ -73,7 +79,7 @@ RSpec.describe "/api/v1 RFID", type: :request do
     end
   end
 
-  describe "PUT /api/v1/users/:id/rfid" do
+  describe "PUT /api/v1/users/:id/rfid", mutant_expression: "Api::V1::UserRfidsController#update" do
     let!(:card) { create(:rfid, user: nil, mac_address: reader_a.pi_mac_address) }
 
     it "401s a guest and 403s a regular user, linking nothing" do
@@ -219,7 +225,7 @@ RSpec.describe "/api/v1 RFID", type: :request do
     end
   end
 
-  describe "DELETE /api/v1/users/:id/rfid" do
+  describe "DELETE /api/v1/users/:id/rfid", mutant_expression: "Api::V1::UserRfidsController#destroy" do
     let!(:card) { create(:rfid, user: owner, mac_address: "aa:aa:aa:aa:aa:aa") }
 
     it "401s a guest and 403s a regular user, unlinking nothing" do
@@ -301,7 +307,7 @@ RSpec.describe "/api/v1 RFID", type: :request do
     end
   end
 
-  describe "POST /api/v1/rfid_taps" do
+  describe "POST /api/v1/rfid_taps", mutant_expression: "Api::V1::RfidTapsController#create" do
     let!(:card) { create(:rfid, user: owner, mac_address: nil) }
 
     before { StaffSpace.create!(user: staff, space: space_a) }

@@ -6,7 +6,7 @@ require "rails_helper"
 # update, nested option destruction, step-3 corners, role columns (staff,
 # admin) and the numbering/soft-delete quirks.
 
-RSpec.describe "JobTasks gaps", type: :request do
+RSpec.describe "JobTasks gaps", type: :request, mutant_expression: "JobTasksController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -34,7 +34,7 @@ RSpec.describe "JobTasks gaps", type: :request do
 
   # ------------------------------------------------------------- custom service
 
-  describe "update with a custom service (job_service_id = 'custom')" do
+  describe "update with a custom service (job_service_id = 'custom')", mutant_expression: "JobTasksController#update" do
     let(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
     let(:group) { create(:job_service_group, job_type: print_type, name: "Material") }
@@ -57,41 +57,49 @@ RSpec.describe "JobTasks gaps", type: :request do
       expect(service.name).to eq("Exotic filament")
       expect(service.user_created).to be(true)
       expect(service.job_service_group_id).to eq(group.id)
-      # the HABTM join row to the order is NEVER written (only the service is saved)
+      expect(service.job_order_id).to eq(order.id)
+      # the legacy join table to the order is not written
       expect(order.job_services).to be_empty
       expect(task.reload.job_service).to eq(service)
       expect(response).to redirect_to(wizard(order, task, 3))
     end
 
-    # the review (and the code's find_or_initialize_by) suggest ONE
-    # custom service per (order, group) shared and renamed across tasks. In fact
-    # the HABTM join is never persisted, so the lookup never finds the earlier
-    # service: every submit creates a NEW user_created service, tasks keep their
-    # own, and repeated submits orphan the previous ones.
-    it "creates a separate custom service per submit instead of reusing one per order and group" do
+    # each task has its own custom service; a resubmit renames the task's own service in place
+    it "keeps one custom service per task and renames it on a resubmit" do
       second = order.job_tasks.create!(title: "Task #2", job_type: print_type)
       patch_custom(task, "First name")
       patch_custom(second, "Second name")
       patch_custom(second, "Second name again")
 
       expect(JobService.where(user_created: true).pluck(:name))
-        .to match_array(["First name", "Second name", "Second name again"])
+        .to match_array(["First name", "Second name again"])
       expect(task.reload.job_service.name).to eq("First name")
       expect(second.reload.job_service.name).to eq("Second name again")
     end
 
-    # without a name the literal "custom" reaches the FK column
-    it "500s (InvalidForeignKey) when 'custom' is posted without any name (the marker is cast to service id 0)" do
+    # a custom choice without a name keeps the task's current service
+    it "keeps a task without a service unchanged when 'custom' is posted without any name" do
       expect { patch_custom(task, "") }.not_to change(JobService, :count)
-      expect(response).to have_http_status(:internal_server_error)
-      expect(response.body).to include("ActiveRecord::InvalidForeignKey")
+      expect(response).to redirect_to(wizard(order, task, 3))
       expect(task.reload.job_service_id).to be_nil
+    end
+
+    # the service step starts with the custom choice selected for a task on a custom service, so clearing the name
+    # and submitting posts 'custom' with a blank name
+    it "keeps the task's custom service and its name when 'custom' is posted with the name cleared" do
+      patch_custom(task, "Exotic filament")
+      service = task.reload.job_service
+
+      expect { patch_custom(task, "") }.not_to change(JobService, :count)
+      expect(response).to redirect_to(wizard(order, task, 3))
+      expect(task.reload.job_service).to eq(service)
+      expect(service.reload.name).to eq("Exotic filament")
     end
   end
 
   # ------------------------------------------------------------- options
 
-  describe "update with job task options" do
+  describe "update with job task options", mutant_expression: "JobTasksController#update" do
     let(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
     let(:option) { JobOption.create!(name: "Polish", fee: 2).tap { |o| o.job_types << print_type } }
@@ -150,7 +158,7 @@ RSpec.describe "JobTasks gaps", type: :request do
 
   # ------------------------------------------------------------- update corners
 
-  describe "update corners" do
+  describe "update corners", mutant_expression: "JobTasksController#update" do
     let(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
 
@@ -233,7 +241,8 @@ RSpec.describe "JobTasks gaps", type: :request do
 
   # ------------------------------------------------------------- create / destroy corners
 
-  describe "create and destroy corners" do
+  describe "create and destroy corners",
+    mutant_expression: ["JobTasksController#create", "JobTasksController#destroy", "JobTasksController#edit"] do
     # no staff UI adds or deletes tasks (the order page shows those buttons
     # to the owner and admins only), so create/destroy follow update: owner or admin.
     it "lets an admin create a task on someone else's order but refuses staff" do
@@ -248,7 +257,7 @@ RSpec.describe "JobTasks gaps", type: :request do
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.no_permission"))
     end
 
-    it "does not offer Add Another Task, Edit or Delete to staff on someone else's order", skip_bullet: true do
+    it "does not offer Add Another Task, Edit or Delete to staff on someone else's order" do
       seed_job_order_message!
       order = order_with_task!
       order.job_tasks.each { |t| t.update!(job_type: print_type) }

@@ -3,7 +3,12 @@
 require "rails_helper"
 
 # Deactivating and reactivating an account from the admin user page.
-RSpec.describe "Admin::Users::Activations", type: :request do
+RSpec.describe "Admin::Users::Activations",
+  type: :request,
+  mutant_expression: [
+    "Admin::Users::ActivationsController*",
+    "Admin::UsersController*",
+  ] do
   let(:password) { "asa32A353#" }
   let(:admin) { create(:user, :admin) }
   let!(:other_admin) { create(:user, :admin) }
@@ -15,7 +20,8 @@ RSpec.describe "Admin::Users::Activations", type: :request do
     post login_authentication_path, params: { username_email: user.username, password: password }
   end
 
-  describe "DELETE /admin/users/:user_id/activation" do
+  describe "DELETE /admin/users/:user_id/activation",
+    mutant_expression: "Admin::Users::ActivationsController#destroy" do
     it "deactivates the account, keeps its data and ends its sessions" do
       target.update!(name: "Kept Name")
       version = target.token_version
@@ -74,7 +80,7 @@ RSpec.describe "Admin::Users::Activations", type: :request do
     end
   end
 
-  describe "POST /admin/users/:user_id/activation" do
+  describe "POST /admin/users/:user_id/activation", mutant_expression: "Admin::Users::ActivationsController#create" do
     before { target.deactivate! }
 
     it "reactivates the account so the user can sign in again" do
@@ -125,7 +131,7 @@ RSpec.describe "Admin::Users::Activations", type: :request do
     end
   end
 
-  describe "the admin user page" do
+  describe "the admin user page", mutant_expression: "Admin::UsersController#show" do
     it "offers deactivate for another user and reactivate once deactivated, never for oneself" do
       login!(admin)
       get admin_user_path(target)

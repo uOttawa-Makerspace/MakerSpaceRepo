@@ -34,7 +34,6 @@ exposed endpoints:
 - `/rfid/card_number` is a POST endpoint that notifies the server of a user
   tapping their card. It has two callers and no CSRF token is needed (JSON,
   not cookie-authenticated for readers):
-
   - **Tap boxes (frozen firmware).** JSON `{"rfid": "<card serial>", "mac_address": "<reader mac>"}`
     with no credentials. Accepted only if `mac_address` belongs to a `PiReader`
     that an admin registered **and associated with a space**. The reader's
@@ -42,16 +41,23 @@ exposed endpoints:
     Taps from anything else (unknown MAC, a reader row with no space, no MAC)
     get `401 {"error":"Unauthorized"}`; no reader, card or session is created and
     the only trace is one bounded `Unregistered reader seen` warning per MAC per
-    hour (not broadcast to the console). The firmware reads
-    only `success`: `"RFID sign in"`, `"RFID sign out"`, or anything else
-    (treated as an error).
+    hour (not broadcast to the console). The ESP32 firmware reads `success`:
+    `"RFID sign in"`, `"RFID sign out"`, or anything else (treated as an
+    error). On a sign in it also reads the card owner's `has_membership`,
+    `has_shop_fundamentals` and `signed_consent_form` booleans and, when the
+    box is configured to check them, signals each one (a missing key reads as
+    false). These flags never refuse the tap.
   - **The React app.** A staff/admin session or `Authorization: Bearer <JWT>`
     with `{"rfid": ..., "space_id": ...}`. It reads only the status code and
     `success` (`"RFID sign out"` means signed out, other truthy means signed in).
     A signed-in non-staff user gets `401`.
 
-  Responses: `200 {"success":"RFID sign in"|"RFID sign out"}` on a tap of a
-  card linked to a user (no membership or consent data is returned). Errors are
+  Responses: on a tap of a card linked to a user, a tap box gets
+  `200 {"success":"RFID sign in"|"RFID sign out","has_membership":bool,"has_shop_fundamentals":bool,"signed_consent_form":bool}`
+  (an active membership; an active certification in a training whose English
+  name contains "Shop Fundamentals"; a walk-in safety sheet signed in any
+  space), and a staff tap gets `200 {"success":"RFID sign in"|"RFID sign out"}`
+  only. Errors are
   never 200: `401` unauthorized, `422` for a new/unlinked card
   (`{"new_rfid":"Temporary RFID created"}`, `{"error":"Temporary RFID already exists"}`),
   missing/invalid `rfid` or no resolvable space, `429 {"error":"Too many requests"}`
@@ -61,7 +67,7 @@ exposed endpoints:
   are stored as lower-case `aa:bb:cc:dd:ee:ff`.
 
   Rate limits (per minute): 60 per (reader MAC + source IP) or per staff user,
-  600 per source IP, and 10 *rejected* (401) taps per source IP.
+  600 per source IP, and 10 _rejected_ (401) taps per source IP.
 
 Past that, there are some private helper functions used to prevent duplicate
 sessions and sign out of old sessions.

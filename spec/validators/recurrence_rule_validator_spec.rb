@@ -167,6 +167,17 @@ RSpec.describe RecurrenceRuleValidator do
     end
   end
 
+  it "rejects an UNTIL that is not a date, or a date and a time with seconds" do
+    %w[20271231T1200 20271231T12 20271231T1200Z 20271231Z garbage].push("").each do |value|
+      body = "FREQ=DAILY;UNTIL=#{value}"
+      expect(errors_for("RRULE:#{body}")).to eq([RecurrenceRuleValidator::UNPARSEABLE]), body
+    end
+    %w[20271231 20271231T120000 20271231T120000Z].each do |value|
+      body = "FREQ=DAILY;UNTIL=#{value}"
+      expect(errors_for("RRULE:#{body}")).to eq([]), body
+    end
+  end
+
   it "rejects a negative or out-of-range BYMONTH, which cannot count from the end" do
     ["FREQ=YEARLY;BYMONTH=-1", "FREQ=YEARLY;BYMONTH=0", "FREQ=YEARLY;BYMONTH=13", "FREQ=YEARLY;BYMONTH=1,-2"].each do |body|
       expect(errors_for("RRULE:#{body}")).to eq([RecurrenceRuleValidator::UNPARSEABLE]), body

@@ -5,7 +5,15 @@ require "rails_helper"
 # The shared answers to a request that fails: the 404 for a missing record, the
 # message naming a missing form field, and the error pages (ErrorsController) that
 # Rails shows through config.exceptions_app for unexpected errors.
-RSpec.describe "Error answers", type: :request do
+RSpec.describe "Error answers",
+  type: :request,
+  mutant_expression: [
+    "RepositoriesController*",
+    "ChatMessagesController*",
+    "StaticPagesController*",
+    "ErrorsController*",
+    "Api::V1::BaseController*",
+  ] do
   let(:json_headers) { { "Accept" => "application/json" } }
 
   def sign_in(user = create(:user, :regular_user))
@@ -18,14 +26,16 @@ RSpec.describe "Error answers", type: :request do
   def with_production_error_pages
     env_config = Rails.application.env_config
     previous = env_config.slice("action_dispatch.show_exceptions", "action_dispatch.show_detailed_exceptions")
-    env_config["action_dispatch.show_exceptions"] = :all
-    env_config["action_dispatch.show_detailed_exceptions"] = false
-    yield
-  ensure
-    env_config.merge!(previous)
+    begin
+      env_config["action_dispatch.show_exceptions"] = :all
+      env_config["action_dispatch.show_detailed_exceptions"] = false
+      yield
+    ensure
+      env_config.merge!(previous)
+    end
   end
 
-  describe "a record that does not exist" do
+  describe "a record that does not exist", mutant_expression: "RepositoriesController#show" do
     before { sign_in }
 
     it "answers the translated 404 page" do
@@ -50,7 +60,7 @@ RSpec.describe "Error answers", type: :request do
     end
   end
 
-  describe "a missing form field" do
+  describe "a missing form field", mutant_expression: "ChatMessagesController#create" do
     before { sign_in }
 
     it "redirects home and names the field" do
@@ -103,11 +113,10 @@ RSpec.describe "Error answers", type: :request do
       end
 
       it "does not touch the database to render" do
-        queries = []
-        callback = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+        queries = nil
         with_production_error_pages do
           allow_any_instance_of(StaticPagesController).to receive(:home).and_raise(RuntimeError)
-          ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get root_path }
+          queries = capture_queries(ignore: %w[SCHEMA], cached: true) { get root_path }
         end
         expect(queries).to be_empty
       end
@@ -181,7 +190,7 @@ RSpec.describe "Error answers", type: :request do
     end
   end
 
-  describe "the API" do
+  describe "the API", mutant_expression: "Api::V1::BaseController#route_not_found" do
     it "adds the reference to the error body" do
       get "/api/v1/nothing-here"
       expect(response).to have_http_status(:not_found)

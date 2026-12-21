@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Asking for booking access again when the user already has request rows.
-RSpec.describe "Booking access requests", type: :request do
+RSpec.describe "Booking access requests", type: :request, mutant_expression: "SubSpaceBookingController*" do
   let(:user) { create(:user, :regular_user, booking_approval: false) }
 
   def log_in!(account)
@@ -77,7 +77,108 @@ RSpec.describe "Booking access requests", type: :request do
     expect(response.body).not_to include("Access Pending")
   end
 
-  describe "the access status line" do
+  describe "a refused request", :perform_jobs, mutant_expression: "SubSpaceBookingController#request_access" do
+    def submit(params)
+      ActionMailer::Base.deliveries.clear
+      put request_access_sub_space_booking_index_path, params: params
+    end
+
+    def refusal_saved_and_mailed_nothing
+      expect(UserBookingApproval.where(user: user)).to be_empty
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    def form = Nokogiri::HTML(response.body).at_css("form[action='#{request_access_sub_space_booking_index_path}']")
+
+    def shown_error(field) = form.at_css("##{field}_error:not([hidden])")&.text
+
+    it "saves the request and confirms it when the reason and identity are given" do
+      submit(comments: "Capstone laser cutting", identity: "GNG")
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq("Access request submitted successfully.")
+      expect(UserBookingApproval.where(user: user).pluck(:identity, :comments))
+        .to eq([["GNG", "Capstone laser cutting"]])
+      expect(ActionMailer::Base.deliveries.flat_map(&:to)).to eq(["makerlab@uottawa.ca"])
+    end
+
+    it "refuses a reason of only spaces and saves nothing" do
+      submit(comments: "   ", identity: "GNG")
+      refusal_saved_and_mailed_nothing
+    end
+
+    it "shows the form again with the chosen identity and the reason message beside the reason" do
+      submit(comments: "   ", identity: "GNG")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(form.at_css("input[name=identity][checked]")["value"]).to eq("GNG")
+      expect(form.at_css("textarea#comments.is-invalid").text.strip).to eq("")
+      expect(shown_error(:comments)).to eq("Please provide a reason for booking access.")
+      expect(shown_error(:supervisor)).to be_nil
+      expect(form.at_css("#supervisor-select")["style"]).to include("display: none")
+    end
+
+    it "refuses a Staff request without a supervisor and saves nothing" do
+      submit(comments: "Capstone laser cutting", identity: "Staff")
+      refusal_saved_and_mailed_nothing
+    end
+
+    it "shows the form again with the identity, supervisor and reason kept and the supervisor message" do
+      SpaceManagerJoin.create!(user: create(:user, :admin, name: "Ada Admin"), space: create(:space))
+      submit(comments: "Capstone laser cutting", identity: "Staff", supervisor: user.id)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(form.at_css("input[name=identity][checked]")["value"]).to eq("Staff")
+      expect(form.at_css("#supervisor-select")["style"]).to include("display: block")
+      expect(form.at_css("select#supervisor.is-invalid option", text: "Ada Admin")).to be_present
+      expect(form.at_css("textarea#comments").text.strip).to eq("Capstone laser cutting")
+      expect(shown_error(:supervisor)).to eq("Please choose a staff member as your supervisor.")
+      expect(shown_error(:comments)).to be_nil
+    end
+
+    it "keeps the chosen supervisor when only the reason is missing" do
+      supervisor = create(:user, :admin, name: "Ada Admin")
+      SpaceManagerJoin.create!(user: supervisor, space: create(:space))
+      submit(comments: "", identity: "Staff", supervisor: supervisor.id)
+      expect(form.at_css("select#supervisor option[selected]")&.text).to eq("Ada Admin")
+      expect(shown_error(:supervisor)).to be_nil
+    end
+
+    it "refuses the blank supervisor choice and asks for a supervisor" do
+      submit(comments: "Capstone laser cutting", identity: "Staff", supervisor: "")
+      refusal_saved_and_mailed_nothing
+      expect(shown_error(:supervisor)).to eq("Please choose a staff member as your supervisor.")
+    end
+
+    it "refuses a Staff request whose supervisor is not staff and saves nothing" do
+      submit(comments: "Capstone laser cutting", identity: "Staff", supervisor: create(:user, :regular_user).id)
+      refusal_saved_and_mailed_nothing
+    end
+  end
+
+  describe "the supervisor list", mutant_expression: "SubSpaceBookingController#index" do
+    def options(locale: nil)
+      get sub_space_booking_index_path(locale: locale)
+      Nokogiri::HTML(response.body).css("select#supervisor option")
+    end
+
+    it "starts with a blank choice, so no supervisor is preselected" do
+      SpaceManagerJoin.create!(user: create(:user, :admin, name: "Ada Admin"), space: create(:space))
+      expect(options.map { |option| [option["value"], option.text] })
+        .to eq([["", "Choose a supervisor"], [User.find_by!(name: "Ada Admin").id.to_s, "Ada Admin"]])
+      expect(options.select { |option| option["selected"] }).to be_empty
+    end
+
+    it "names the blank choice in French" do
+      expect(options(locale: "fr").map(&:text)).to eq(["Choisissez un superviseur"])
+    end
+
+    it "is required only once the Staff identity is chosen" do
+      get sub_space_booking_index_path
+      expect(Nokogiri::HTML(response.body).at_css("select#supervisor")["required"]).to be_nil
+      put request_access_sub_space_booking_index_path, params: { comments: "", identity: "Staff" }
+      expect(Nokogiri::HTML(response.body).at_css("select#supervisor")["required"]).to eq("required")
+    end
+  end
+
+  describe "the access status line", mutant_expression: "SubSpaceBookingController#index" do
     let(:admin) { create(:user, :admin) }
 
     def status_line(locale: nil)
@@ -160,7 +261,7 @@ RSpec.describe "Booking access requests", type: :request do
     end
   end
 
-  describe "approving by user id" do
+  describe "approving by user id", mutant_expression: "SubSpaceBookingController#approve_access" do
     let(:admin) { create(:user, :admin) }
 
     before do
@@ -223,7 +324,13 @@ RSpec.describe "Booking access requests", type: :request do
     end
   end
 
-  describe "declining and revoking" do
+  describe "declining and revoking",
+    mutant_expression: [
+      "SubSpaceBookingController#deny_access",
+      "SubSpaceBookingController#index",
+      "SubSpaceBookingController#approve_access",
+      "SubSpaceBookingController#bulk_approve_access",
+    ] do
     let(:admin) { create(:user, :admin) }
 
     before do
@@ -244,7 +351,7 @@ RSpec.describe "Booking access requests", type: :request do
 
     it "declining a pending request keeps it as declined, with who, when and why" do
       row = make_row(status: "pending")
-      decided_at = Time.current.change(usec: 0)
+      decided_at = whole_second_now
       travel_to(decided_at) { deny(row, reason: "  Not a GNG student  ") }
 
       expect(flash[:notice]).to eq("Access request declined successfully.")

@@ -39,7 +39,8 @@ class QuickAccessLinksController < SessionsController
     if quick_link.update(name: params[:name], path: params[:path])
       #redirect_back fallback_location: user_path(current_user.username), notice: "Link updated"
     else
-      redirect_back fallback_location: user_path(current_user.username), alert: "Link not valid"
+      redirect_back fallback_location: user_path(current_user.username),
+                    alert: validation_message(quick_link, "failed_saves.quick_access_link_update")
     end
   end
 

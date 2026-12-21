@@ -119,6 +119,7 @@ fr:
       other_projects: "Autres projets"
     sort:
       by: "Trier par"
+      relevance: "Pertinence"
       newest: "Plus récent"
       most_likes: "Plus d'Aimes"
       most_makes: "Plus de fabrications"
@@ -136,7 +137,24 @@ fr:
     newsletter_header: "Restez Connecté"
     newsletter_subtext: "Inscrivez-vous à notre infolettre pour rester à jour avec les dernières nouvelles du CEED."
     copyright_html: 'Copyright &copy; %s <a href="https://www.uottawa.ca/faculte-genie/centre-genie-entrepreneurial-conception">Centre en génie entrepreneurial de la conception</a> et <a href="https://github.com/uOttawa-Makerspace/MakerSpaceRepo/graphs/contributors">les contributeurs MakerRepo</a>'
+    # The brand taglines are the same in both languages: each names its own logo, CGEC in French and CEED in English
+    cgec_tagline: "ALIMENTÉ PAR"
+    ceed_tagline: "POWERED BY"
+    cgec_logo_alt: "Logo du CGEC"
+    ceed_logo_alt: "Logo du CEED"
+    # The link to the building's page on the uOttawa campus map
+    stem_building: "Complexe STEM, uOttawa"
+  # The admin quick access bar under the header: pin or unpin the current page
+  quick_access_link:
+    pin: "Épingler la page"
+    unpin: "Désépingler la page"
   users:
+    uottawa_proof_notice:
+      title: "Confirmez votre adresse courriel uOttawa"
+      category: "Votre profil indique que vous êtes %{identity}. Cette catégorie de prix est réservée aux étudiants, aux professeurs et aux employés de uOttawa, et elle demande une adresse courriel @uottawa.ca confirmée dans votre compte."
+      keep: "Vous gardez votre catégorie actuelle, mais vous ne pouvez pas passer à une autre catégorie de uOttawa tant que votre compte n'a pas d'adresse courriel @uottawa.ca confirmée."
+      how: "Pour en ajouter une, ouvrez les paramètres du compte, entrez votre adresse @uottawa.ca comme nouveau courriel, puis ouvrez le lien de confirmation que nous envoyons à cette adresse en étant connecté."
+      link: "Aller aux paramètres du compte"
     deleted_account: "%{name} (compte supprimé)"
     deleted_user: "Utilisateur supprimé"
     reset_password: "Réinitialiser le mot de passe"
@@ -148,7 +166,7 @@ fr:
         email_address: "Adresse courriel"
         username: "Nom d'utilisateur"
         password: "Mot de passe"
-        password_hint: "Votre mot de passe doit comporter 10 caractères, 5 caractères uniques, et ne pas être un mot de passe couramment utilisé."
+        password_hint: "Utilisez de 10 à 256 caractères, dont au moins 5 différents. N'utilisez pas un mot de passe courant, votre nom d'utilisateur, un mot de votre adresse courriel ni « makerepo »."
         password_confirmation: "Confirmation de mot de passe"
         gender: "Genre"
         male: "Homme"
@@ -215,7 +233,11 @@ fr:
       email: "Adresse courriel"
       submit: "Soumettre"
   orders:
-    deleted: "La commande a été supprimée et ses CC ont été rendus à l'utilisateur."
+    cancellation:
+      button: "Annuler"
+      cancelled: "La commande a été annulée et ses CC ont été rendus à l'utilisateur."
+      already_cancelled: "La commande était déjà annulée."
+      not_completed: "Seule une commande passée peut être annulée."
   activerecord:
     attributes:
       space:
@@ -238,8 +260,6 @@ fr:
               taken: "Ce nom d'utilisateur est déjà utilisé."
               invalid: "Votre nom d'utilisateur peut seulement contenir des caractères alphanumériques."
               too_long: "Votre nom doit comporter moins de %{count} caractères."
-            password:
-              invalid: "Votre mot de passe doit comporter 10 caractères, 5 caractères uniques, et ne pas être un mot de passe couramment utilisé."
             password_confirmation:
               confirmation: "Les mots de passe ne correspondent pas."
             email:
@@ -253,6 +273,7 @@ fr:
           attributes:
             base:
               duplicate_pending: "Vous avez déjà envoyé ces heures pour cette tâche et ce jour; elles sont en attente de révision."
+              own_approval: "Vous ne pouvez pas approuver vos propres heures de bénévolat; quelqu'un d'autre doit les approuver."
             volunteer_task_id:
               not_joined: "n'est pas une tâche à laquelle ce bénévole participe ou qu'il a terminée"
         locker_rental:
@@ -331,6 +352,11 @@ fr:
       hello: "Bonjour %{name},"
       body: "Votre réservation dans %{room} pour %{description} du %{start} au %{end} a été approuvée."
       why_received: "Vous avez reçu ce courriel parce que votre réservation a été approuvée."
+      # The same mail sent by send_booking_updated, when the booking's times, room, title or description change
+      updated_body: "Votre réservation dans %{room} pour %{description} du %{start} au %{end} a été modifiée."
+      updated_why_received: "Vous avez reçu ce courriel parce que votre réservation a été modifiée."
+    send_booking_updated:
+      subject: "Réservation modifiée"
     send_booking_approval_request_approved:
       subject: "Demande d'accès aux réservations acceptée"
       hello: "Bonjour %{name},"
@@ -345,6 +371,12 @@ fr:
       access_skipped:
         one: "%{count} demande sélectionnée était déjà approuvée et a été ignorée."
         other: "%{count} demandes sélectionnées étaient déjà approuvées et ont été ignorées."
+      access_own_skipped:
+        one: "%{count} demande sélectionnée était la vôtre et a été ignorée; quelqu'un d'autre doit l'approuver."
+        other: "%{count} demandes sélectionnées étaient les vôtres et ont été ignorées; quelqu'un d'autre doit les approuver."
+      bookings_own_skipped:
+        one: "%{count} réservation sélectionnée était la vôtre et a été ignorée; quelqu'un d'autre doit l'approuver."
+        other: "%{count} réservations sélectionnées étaient les vôtres et ont été ignorées; quelqu'un d'autre doit les approuver."
       bookings_approved: "Les réservations ont été approuvées."
       bookings_declined: "Les réservations ont été refusées."
       bookings_skipped:
@@ -366,6 +398,8 @@ fr:
       approved_edit_refused: "Vous n'avez pas la permission de modifier cette réservation."
       blocking_refused: "Vous n'avez pas la permission de bloquer un espace."
       no_longer_pending: "La réservation de %{room} n'est plus en attente."
+      own_booking_approval: "Vous ne pouvez pas approuver votre propre réservation; quelqu'un d'autre doit l'approuver."
+      own_access_grant: "Vous ne pouvez pas vous accorder l'accès aux réservations (%{name}); quelqu'un d'autre doit l'approuver."
       approved: "La réservation de %{room} a été approuvée."
       declined: "La réservation de %{room} a été refusée."
       created: "La réservation de %{room} a été créée."
@@ -378,8 +412,6 @@ fr:
       not_authorized: "Vous n'êtes pas autorisé à voir cette page."
       login_required: "Vous devez être connecté pour voir cette page."
       approval_required: "Vous devez être autorisé à réserver pour voir cette page."
-      staff_required: "Vous devez être administrateur ou membre du personnel pour voir cette page."
-      admin_required: "Vous devez être administrateur pour voir cette page."
       owner_required: "Vous devez être le propriétaire de cette réservation ou un administrateur pour la supprimer."
     # Titles of the booking calendar's entries; %{title} = the entry's title
     feed:
@@ -415,8 +447,7 @@ fr:
       approval_required: "les réservations nécessiteront une approbation manuelle"
     series:
       too_long: "Une réservation récurrente peut couvrir au plus %{days} jours."
-      partial: "%{booked} occurrences sur %{total} réservées. Non réservées : %{failed}."
-      first_failed: "La série n'a pas été créée, car la première occurrence, le %{date}, n'a pas pu être réservée. %{reason}"
+      refused: "La série n'a pas été créée : aucune occurrence n'a été réservée. Non réservées : %{failed}."
     series_actions:
       approve_all: "Tout approuver"
       select_specific: "Choisir les dates"
@@ -437,8 +468,23 @@ fr:
       redirecting: "Redirection en cours\u2026"
       redirect: "Cliquez ici si vous n'êtes pas redirigé d'ici 5 secondes"
   settings:
+    layout:
+      title: "Paramètres | MakerRepo"
+      name: "Paramètres"
+      edit_settings: "Modifier les paramètres"
+      view_public_profile: "Voir le profil public"
     admin:
       title: "Paramètres du compte"
+      change_password: "Changer le mot de passe"
+      current_password: "Mot de passe actuel"
+      new_password: "Nouveau mot de passe"
+      confirm_password: "Confirmer"
+      update_password: "Mettre à jour le mot de passe"
+      change_email: "Changer l'adresse courriel"
+      new_email: "Nouvelle adresse courriel"
+      confirm_email: "Confirmer l'adresse courriel"
+      email_placeholder: "nom@example.com"
+      update_email: "Mettre à jour l'adresse courriel"
     profile:
       title: "Modifier mon profil"
       public_information: "Informations publiques"
@@ -519,12 +565,15 @@ fr:
       assign_staff_not_staff: "Seul un membre du personnel ou un administrateur peut être assigné à une commande."
       staff_assigned: "%{name} a été assigné à cette commande."
       no_staff_assigned: "Aucun membre du personnel n'est assigné à cette commande."
+      staff_files_refused: "Ces fichiers du personnel n'ont pas été joints : %{files}. %{reasons}"
       deleted: "La commande a été supprimée."
       job_order_submitted_for_approval: "Votre commande a été soumise à l'approbation du personnel !"
       job_order_updated: "Votre commande a été mise a jour !"
       approval_magic_link_expired: "Le lien d'approbation de la commande suivante n'est pas valide ou a expiré. Veuillez vous connecter pour consulter la page des commandes."
       updated_job_status_to_x: "Vous avez mis a jour le status de la commande à : %{status} !"
-      quote_saved_email_failed: "Devis enregistré, mais le courriel n'a pas pu être envoyé. Utilisez « Renvoyer le courriel du devis ». Référence : %{reference}."
+      reminder_recorded_email_failed: "Rappel enregistré, mais le courriel n'a pas pu être envoyé. Utilisez « Rappel » de nouveau. Référence : %{reference}."
+      decline_recorded_email_failed: "Devis refusé, mais le courriel n'a pas pu être envoyé. Référence : %{reference}."
+      decision_saved_email_failed: "Votre décision a été enregistrée, mais un courriel à ce sujet n'a pas pu être envoyé. Référence : %{reference}."
       payment_link_unavailable: "Le lien de paiement est temporairement indisponible. Veuillez réessayer dans quelques minutes."
       requote_draft_order_failed: "Le devis de cette commande n'a pas pu être mis à jour car son lien de paiement existant n'a pas pu être annulé. Rien n'a été modifié. Veuillez réessayer plus tard. Référence : %{reference}."
       delete_refused:
@@ -543,12 +592,6 @@ fr:
         invalid_status_row: "Le statut n'a pas pu être modifié car le changement n'a pas pu être enregistré. Rien n'a été modifié. Le problème a été signalé. Référence : %{reference}."
         order_missing: "Le statut n'a pas pu être modifié car cette commande n'existe plus. Rien n'a été modifié."
         busy: "Le statut n'a pas pu être modifié car la commande est en cours de modification par quelqu'un d'autre. Rien n'a été modifié. Veuillez réessayer dans un instant."
-      zero_order_not_marked_paid:
-        draft_not_voidable: "La commande est terminée, mais cette commande à 0 $ n'a pas pu être marquée comme payée car son lien de paiement n'a pas pu être annulé. Veuillez la marquer comme payée plus tard. Référence : %{reference}."
-        invalid_status_row: "La commande est terminée, mais cette commande à 0 $ n'a pas pu être marquée comme payée car le changement n'a pas pu être enregistré. Le problème a été signalé. Référence : %{reference}."
-        order_missing: "La commande est terminée, mais cette commande à 0 $ n'a pas pu être marquée comme payée car elle n'existe plus."
-        busy: "La commande est terminée, mais cette commande à 0 $ n'a pas pu être marquée comme payée car elle est en cours de modification par quelqu'un d'autre. Veuillez la marquer comme payée dans un instant."
-        other: "La commande est terminée, mais cette commande à 0 $ n'a pas pu être marquée comme payée car son statut a changé entre-temps. Veuillez vérifier la commande."
       quote_refused_paid: "Cette commande a déjà été payée ; son devis ne peut plus être modifié ni refusé."
       paid_order_cannot_change: "Cette commande a déjà été payée et ne peut plus être modifiée ici. Veuillez contacter makerspace@uottawa.ca pour la modifier."
       order_sent_back_for_requote: "Votre modification a été enregistrée. Comme cette commande avait déjà reçu un devis, elle a été renvoyée au personnel pour un nouveau devis. Le devis et le lien de paiement précédents ne fonctionnent plus."
@@ -559,7 +602,6 @@ fr:
       pay_magic_link_expired: "Le lien suivant vers le paiement de la commande est invalide ou a expiré. Veuillez vous connecter pour accéder à la page de commande."
       no_permission: "Vous n'avez pas la permission de voir cette commande."
       cannot_edit: "Vous ne pouvez pas modifier cette commande. Veuillez contacter makerspace@uottawa.ca pour obtenir de l'aide."
-      cannot_access_area: "Vous ne pouvez pas accéder à cette zone."
       updated_successfully: "Mis à jour avec succès !"
       action_required_scroll_to_timeline: "Action Requise : Veuillez descendre jusqu'à la section « Chronologie » pour fournir votre contribution. Votre réponse est nécessaire pour continuer. Merci !"
       missing_info: "Votre commande n'est pas soumise ! Il manque des informations requises dans les tâches suivantes :"

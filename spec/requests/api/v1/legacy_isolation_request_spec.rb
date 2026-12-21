@@ -4,7 +4,7 @@ require "rails_helper"
 
 # API access tokens must not open the legacy (cookie-era) Bearer paths, even when
 # both are signed with the same key; legacy tokens keep working there.
-RSpec.describe "API access tokens on legacy Bearer paths", type: :request do
+RSpec.describe "API access tokens on legacy Bearer paths", type: :request, mutant_expression: "SessionsController*" do
   let(:user) { create(:user) }
   let(:api_token) { ApiAccessToken.issue(user).first }
 

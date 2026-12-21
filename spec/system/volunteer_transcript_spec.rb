@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The volunteer transcript is a standalone printable page. Its stylesheet
-# (Bootstrap's default theme and Font Awesome) comes from the app's own build,
+# (Bootstrap themed with the CEED orange, and Font Awesome) comes from the app's own build,
 # so the page loads nothing from another host.
 RSpec.describe "Volunteer transcript page", type: :system, skip_bullet: true do
   include BrowserAuthHelper
@@ -18,8 +18,13 @@ RSpec.describe "Volunteer transcript page", type: :system, skip_bullet: true do
     visit transcript_volunteers_path
     expect(page).to have_text("Official Volunteer Service Record")
 
-    # Bootstrap's default primary button and the page's own card styles apply.
-    expect(style_of(".btn-primary", "backgroundColor")).to eq("rgb(13, 110, 253)")
+    # The CEED orange (the text orange of the shared variables) themes the buttons, the title
+    # and the header rule; the CEED logo heads the page.
+    expect(style_of(".btn-primary", "backgroundColor")).to eq("rgb(196, 60, 31)")
+    expect(style_of(".institution-name", "color")).to eq("rgb(196, 60, 31)")
+    expect(style_of(".brand-border", "borderBottomColor")).to eq("rgb(196, 60, 31)")
+    expect(page).to have_css("img[alt='CEED logo']")
+    expect(page.evaluate_script("document.querySelector(\"img[alt='CEED logo']\").naturalWidth")).to be > 0
     expect(style_of(".transcript-card", "maxWidth")).to eq("900px")
     expect(style_of(".fa-print", "fontFamily", "::before")).to include("Font Awesome")
 

@@ -11,11 +11,12 @@
         <div class="col-lg-12">
           <%= form_for @proficient_project, url: { controller: 'proficient_projects', action: 'update' }, html: { multipart: true } do |f| %>
             <div class="mb-3">
-              <%= f.label :title, 'Title', for: 'repository_title', class: 'form-label' %>
-              <%= f.text_field :title, id: 'repository_title', placeholder: 'Title of the proficient project...', class: 'form-control mb-5', required: true %>
+              <%= render TranslatedFieldsComponent.new(form: f, attribute: :title, label: 'Title', required: true, id: 'repository_title',
+                                                       placeholder: 'Title of the proficient project...') %>
 
-              <%= f.trix_label :description, 'Description (You can now input a wiki.makerepo.com link and the page will be displayed)', for: 'redactor', class: 'form-label' %>
-              <%= f.trix_editor :description, placeholder: 'Description of the proficient project...', class: 'form-control mb-5', id: 'redactor', required: true %>
+              <%= render TranslatedFieldsComponent.new(form: f, attribute: :description, label: 'Description (You can now input a wiki.makerepo.com link and the page will be displayed)',
+                                                       field: :trix_editor, required: true, id: 'redactor',
+                                                       placeholder: 'Description of the proficient project...') %>
 
               <%= f.label :training_id, 'Category', for: 'training_id_field', class: 'form-label' %>
               <%= f.select(:training_id, @training_categories, {}, { class: 'form-control form-select mb-5', id: 'training_id_field', aria: { label: t('common.names.category') } }) %>
@@ -63,7 +64,7 @@
                       <%= select_tag :training_requirements_id, options_for_select(@trainings.collect{ |t| [t.name_en, t.id] }, selected: tr.training_id), name: 'training_requirements_id[]' %>
                       <%= select_tag :training_requirements_level, options_for_select(@training_levels, selected: tr.level), name: 'training_requirements_level[]' %>
                       <button class="btn btn-danger tr-delete-button ms-2" type="button">
-                        <i class="fa fa-trash"></i>
+                        <i class="fa-solid fa-trash-can"></i>
                       </button>
                     </div>
                   <% end %>
@@ -79,36 +80,36 @@
 
               <%= label_tag :files_, 'Project files', class: 'form-label' %>
               <%= file_field_tag 'files[]', type: :files, multiple: true, class: 'form-control mb-5', aria: { label: t('common.names.project_files') } %>
-              <div id="file-container">
+              <div id="file-container" data-controller="removal-list">
 
                 <% @files.each do |f| %>
-                  <table>
+                  <table data-removal-list-target="item">
                     <tr class="file-item">
                       <td><i class="fa-regular fa-file-text"></i> <%= f.file.filename %></td>
                       <td><span><%= f.file.byte_size / 1000 %> KB</span></td>
-                      <td><span id="<%= f.id %>" class="file-remove">remove</span></td>
+                      <td><span class="file-remove" data-action="click->removal-list#remove" data-removal-list-id-param="<%= f.id %>">remove</span></td>
                     </tr>
                   </table>
                 <% end %>
-                <%= hidden_field_tag 'deletefiles' %>
+                <%= hidden_field_tag 'deletefiles', nil, data: { removal_list_target: 'ids' } %>
               </div>
 
 
               <span id="video_container_label" class="form-label d-inline-block">Videos</span>
-              <div id="video-container" class="mb-5" role="group" aria-labelledby="video_container_label">
+              <div id="video-container" class="mb-5" role="group" aria-labelledby="video_container_label" data-controller="removal-list">
 
                 <% @videos.each do |f| %>
                   <% f.video.each do |video| %>
-                    <table>
+                    <table data-removal-list-target="item">
                       <tr class="file-item">
                         <td><i class="fa-regular fa-file-text"></i> <%= video.filename %></td>
                         <td><span><%= bytes_to_megabytes(video.byte_size) %> MB</span></td>
-                        <td><span id="<%= video.id %>" class="video-remove">remove</span></td>
+                        <td><span class="video-remove" data-action="click->removal-list#remove" data-removal-list-id-param="<%= video.id %>">remove</span></td>
                       </tr>
                     </table>
                   <% end %>
                 <% end %>
-                <%= hidden_field_tag 'deletevideos' %>
+                <%= hidden_field_tag 'deletevideos', nil, data: { removal_list_target: 'ids' } %>
               </div>
 
 
@@ -129,14 +130,14 @@
                 </div>
               </div>
 
-              <div id="image-container" class="mx-auto mb-5">
+              <div id="image-container" class="mx-auto mb-5" data-controller="removal-list">
                 <% @photos.each do |img| %>
-                  <div class="image-item">
-                    <span id="<%= img.id %>" class="image-remove"></span>
+                  <div class="image-item" data-removal-list-target="item">
+                    <span class="image-remove" data-action="click->removal-list#remove" data-removal-list-id-param="<%= img.id %>"></span>
                     <%= image_tag img.image, alt: t('common.names.edit_project_picture') %>
                   </div>
                 <% end %>
-                <%= hidden_field_tag 'deleteimages' %>
+                <%= hidden_field_tag 'deleteimages', nil, data: { removal_list_target: 'ids' } %>
               </div>
 
               <div class="text-center">
@@ -157,7 +158,7 @@
               <%= select_tag :training_requirements_level, options_for_select(@training_levels), name: 'training_requirements_level[]' %>
               
                 <button class="btn btn-danger tr-delete-button ms-2" type="button">
-                <i class="fa fa-trash"></i>
+                <i class="fa-solid fa-trash-can"></i>
               </button>
             </div>
 </section>

@@ -53,7 +53,8 @@ class Membership
 
       draft = fetch_or_create_draft
       draft = replace_draft(draft) if draft.nil? || reprice?(draft)
-      draft['invoiceUrl'] || raise("Draft order #{shopify_draft_order_id} has no invoice URL")
+      invoice_url = draft['invoiceUrl'] || raise("Draft order #{shopify_draft_order_id} has no invoice URL")
+      Payments::PayLink.https(invoice_url).to_s
     end
 
     private
@@ -71,11 +72,11 @@ class Membership
     end
 
     # The draft just created is served from the answer to its own creation: a read straight after it may not see it
-    # yet. When another request adopted a draft first, this one's is deleted and the winner's is read.
+    # yet. Only its invoice URL is read (#checkout_link): with no line price it is never repriced. When another
+    # request adopted a draft first, this one's is deleted and the winner's is read.
     def create_and_adopt_draft
       new_id, _, invoice_url = create_remote_draft_order
-      created = { 'id' => new_id, 'invoiceUrl' => invoice_url, 'status' => 'OPEN' }
-      return created if keep_draft_order_id_unless_taken(new_id)
+      return { 'invoiceUrl' => invoice_url } if keep_draft_order_id_unless_taken(new_id)
 
       raise CheckoutClosed, "Membership #{id} was expired while its draft was being made" if expired?
       # The winner's draft may be as new as ours: if Shopify does not show it yet, ask again rather than replace it.
@@ -122,7 +123,7 @@ class Membership
     # Deletes the stored draft on Shopify. True when it is deleted or gone. False when it was paid meanwhile, and
     # false (reported) when it is still open or Shopify could not be asked: the draft is then still payable.
     def delete_stale_draft(gid)
-      outcome = Payments::ShopifyAdapter::DraftRemoval.call(gid).outcome
+      outcome = Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}").outcome
       raise "Shopify did not delete the stale draft order #{gid}" if outcome == :open
 
       outcome != :completed

@@ -1,4 +1,4 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 section#signup,
 section#login,
@@ -17,10 +17,6 @@ section#forgot-password {
   .form-select .dropdown-menu {
     min-width: auto !important;
     width: 100%;
-
-    & > .inner .text {
-      white-space: normal;
-    }
   }
 
   .form-select > .dropdown-toggle {
@@ -55,7 +51,7 @@ section#forgot-password {
   label.required::after,
   span.required::after {
     content: "*";
-    color: #aa0000;
+    color: var(--mr-color-required-mark);
     margin-left: 0.25rem;
   }
 

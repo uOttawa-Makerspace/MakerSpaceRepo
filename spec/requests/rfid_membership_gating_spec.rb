@@ -11,8 +11,12 @@ require "rails_helper"
 # the staff-dashboard modal, whose payload carries `membership: <bool>` and the
 # expiration date for STAFF to read. The signed-in/out tables and
 # GET /staff_dashboard.json `membership_status` also only display the state.
-# Nothing in this repo denies entry (the door/reader firmware only reads `success`).
-RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
+# Nothing in this repo denies entry. The tap response also carries `has_membership`
+# (with has_shop_fundamentals and signed_consent_form) for the tap box to signal; the
+# tap box does not refuse entry either.
+RSpec.describe "RFID tap and membership state (not enforced)",
+  type: :request,
+  mutant_expression: ["RfidController*", "CardTapJob*", "StaffDashboardController*"] do
   include ActiveJob::TestHelper
   include_context "with test cable adapter"
 
@@ -42,10 +46,11 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
   end
 
   shared_examples "signs in anyway, flagging the state only to staff" do |expected_flag|
-    it "answers RFID sign in with a LabSession and no membership rejection" do
+    it "answers RFID sign in (has_membership: #{expected_flag}) with a LabSession and no membership rejection" do
       expect { tap_card }.to change { LabSession.where(user: owner, space: space).active.count }.from(0).to(1)
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq("success" => "RFID sign in")
+      expect(response.parsed_body).to eq("success" => "RFID sign in", "has_membership" => expected_flag,
+                                         "has_shop_fundamentals" => false, "signed_consent_form" => false)
     end
 
     it "tells staff via the modal payload (membership: #{expected_flag}) after CardTapJob" do
@@ -56,7 +61,7 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
     end
   end
 
-  context "no membership at all" do
+  context "no membership at all", mutant_expression: "RfidController#card_number" do
     include_examples "signs in anyway, flagging the state only to staff", false
 
     it "has no expiration date in the modal" do
@@ -64,7 +69,7 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
     end
   end
 
-  context "an expired paid membership (lapsed)" do
+  context "an expired paid membership (lapsed)", mutant_expression: "RfidController#card_number" do
     before { create(:membership, user: owner, membership_tier: tier, status: "paid", start_date: 60.days.ago, end_date: 1.day.ago) }
 
     include_examples "signs in anyway, flagging the state only to staff", false
@@ -74,19 +79,19 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
     end
   end
 
-  context "a pending (unpaid) membership" do
+  context "a pending (unpaid) membership", mutant_expression: "RfidController#card_number" do
     before { create(:membership, user: owner, membership_tier: tier, status: "pending") }
 
     include_examples "signs in anyway, flagging the state only to staff", false
   end
 
-  context "a revoked membership with time left" do
+  context "a revoked membership with time left", mutant_expression: "RfidController#card_number" do
     before { create(:membership, user: owner, membership_tier: tier, status: "revoked") }
 
     include_examples "signs in anyway, flagging the state only to staff", false
   end
 
-  context "an active paid membership" do
+  context "an active paid membership", mutant_expression: "RfidController#card_number" do
     let(:ends) { 10.days.from_now.change(usec: 0) }
 
     before { create(:membership, user: owner, membership_tier: tier, status: "paid", end_date: ends) }
@@ -98,7 +103,7 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
     end
   end
 
-  it "lapsed vs active produce the same tap response and session (membership is not part of the decision)" do
+  it "lapsed vs active both sign in, the response differing only in has_membership (not part of the decision)" do
     lapsed = create(:user, :regular_user)
     create(:membership, user: lapsed, membership_tier: tier, status: "paid", start_date: 60.days.ago, end_date: 1.day.ago)
     lapsed_card = create(:rfid, user: lapsed, mac_address: pi_reader.pi_mac_address)
@@ -107,11 +112,13 @@ RSpec.describe "RFID tap and membership state (not enforced)", type: :request do
 
     create(:membership, user: owner, membership_tier: tier, status: "paid")
     tap_card
-    expect([response.status, response.parsed_body]).to eq(lapsed_body)
+    expect([response.status, response.parsed_body.except("has_membership")])
+      .to eq([lapsed_body[0], lapsed_body[1].except("has_membership")])
+    expect([lapsed_body[1]["has_membership"], response.parsed_body["has_membership"]]).to eq([false, true])
     expect(LabSession.active.pluck(:user_id)).to match_array([lapsed.id, owner.id])
   end
 
-  describe "staff dashboard JSON" do
+  describe "staff dashboard JSON", mutant_expression: "StaffDashboardController#index" do
     it "reports membership_status false for a signed-in user with a lapsed membership, without removing them" do
       create(:membership, user: owner, membership_tier: tier, status: "paid", start_date: 60.days.ago, end_date: 1.day.ago)
       active_user = create(:user, :regular_user)

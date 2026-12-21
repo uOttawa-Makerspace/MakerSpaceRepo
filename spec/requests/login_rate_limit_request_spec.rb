@@ -8,7 +8,8 @@ require "rails_helper"
 #
 # Counts are the real RateLimitCounter (a database table): the limiter's key,
 # scope, limit and window are the app's own.
-RSpec.describe "Login rate limit (real counter)", type: :request do
+RSpec.describe "Login rate limit (real counter)", type: :request,
+  mutant_expression: ["SessionsController*", "SamlIdpController*"] do
   include ActiveSupport::Testing::TimeHelpers
   include SamlAuthnRequestHelper
 

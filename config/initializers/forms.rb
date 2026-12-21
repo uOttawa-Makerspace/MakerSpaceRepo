@@ -1,23 +1,56 @@
 # frozen_string_literal: true
 
-# replace <div class="field_with_error"> with class="is-invalid" for Bootstrap
-ActionView::Base.field_error_proc =
-  proc do |html_tag, _instance|
-    def format_error_message_to_html_list(html_tag, _instance)
-      if !html_tag.include?("<label")
-        return unless _instance.error_message.present?
+# How a form-builder field shows the errors of its attribute, in Bootstrap's markup. The field gets is-invalid and
+# aria-invalid and is followed by its messages in an .invalid-feedback, which the field's aria-describedby names
+# after any description it already has. A label only gets is-invalid.
+module FieldErrorMarkup
+  OPENING_TAG = /\A<[^>]*>/
 
-        "<div class='invalid-feedback'>#{_instance.error_message.join(", ")}</div>"
-      else
-        ""
-      end
-    end
-    class_attr_index = html_tag.index 'class="'
+  module_function
 
-    if class_attr_index
-      html_tag.insert class_attr_index + 7, "is-invalid "
-    else
-      html_tag.insert html_tag.index(">"), ' class="is-invalid"'
-    end
-    html_tag + sanitize(format_error_message_to_html_list(html_tag, _instance))
+  # html_tag is the one tag the form builder wrote (already escaped); messages are its attribute's errors.
+  def wrap(view, html_tag, messages)
+    html_tag = html_tag.to_str
+    return mark_invalid(html_tag) if html_tag.start_with?("<label")
+
+    field_id = html_tag[OPENING_TAG][/\sid="([^"]+)"/, 1]
+    error_id = "#{field_id}_error" if field_id
+    feedback = view.tag.div(view.sanitize(messages.join(", ")), class: "invalid-feedback", id: error_id)
+    mark_invalid(html_tag) { |opening| invalid_field(opening, error_id) } + feedback
   end
+
+  # Adds is-invalid to the tag's opening, then whatever the block adds.
+  def mark_invalid(html_tag)
+    html_tag.sub(OPENING_TAG) do |opening|
+      opening = with_class(opening)
+      block_given? ? yield(opening) : opening
+    end.html_safe # rubocop:disable Rails/OutputSafety -- the builder's escaped tag with fixed attributes added
+  end
+
+  # A field is always aria-invalid; its messages are linked only when they have an id to link to.
+  def invalid_field(opening, error_id)
+    opening = add_attribute(opening, 'aria-invalid="true"')
+    error_id ? described_by(opening, error_id) : opening
+  end
+
+  def with_class(opening)
+    return opening.sub(' class="', ' class="is-invalid ') if opening.include?(' class="')
+
+    add_attribute(opening, 'class="is-invalid"')
+  end
+
+  def described_by(opening, error_id)
+    existing = opening[/ aria-describedby="([^"]*)"/, 1]
+    return add_attribute(opening, %(aria-describedby="#{error_id}")) if existing.nil?
+
+    opening.sub(%( aria-describedby="#{existing}"), %( aria-describedby="#{existing} #{error_id}"))
+  end
+
+  def add_attribute(opening, attribute)
+    opening.sub(%r{(\s*/?)>\z}) { " #{attribute}#{Regexp.last_match(1)}>" }
+  end
+end
+
+ActionView::Base.field_error_proc = proc do |html_tag, instance|
+  FieldErrorMarkup.wrap(self, html_tag, instance.error_message)
+end

@@ -5,7 +5,9 @@ require "rails_helper"
 # Flash messages set by a redirect that lands on a staff area page
 # (layouts/staff_area) are shown on that page, through the shared
 # layouts/flash partial, and are not shown again on the next page.
-RSpec.describe "Staff area flash messages", type: :request do
+RSpec.describe "Staff area flash messages",
+  type: :request,
+  mutant_expression: ["AnnouncementsController*", "StaticPagesController*"] do
   let(:password) { "asa32A353#" }
   let(:staff) { create(:user, :staff) }
   let(:notice) { "You've successfully created an announcement for Volunteers" }

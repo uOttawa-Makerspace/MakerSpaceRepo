@@ -118,7 +118,7 @@
     <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4">
       <ul class="nav nav-pills gap-2" id="myTasksTab" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2 <%= 'active' if default_tab == 'active' %>"
+          <button class="nav-link d-inline-flex align-items-center gap-2 <%= 'active' if default_tab == 'active' %>"
                   id="active-tasks-tab"
                   data-bs-toggle="pill"
                   data-bs-target="#active-tasks-pane"
@@ -134,7 +134,7 @@
           </button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2 <%= 'active' if default_tab == 'completed' %>"
+          <button class="nav-link d-inline-flex align-items-center gap-2 <%= 'active' if default_tab == 'completed' %>"
                   id="completed-tasks-tab"
                   data-bs-toggle="pill"
                   data-bs-target="#completed-tasks-pane"
@@ -181,7 +181,7 @@
                             <%= task_category_name(vt.category, vt.category.to_s.capitalize) %>
                           </span>
                         </div>
-                        <%= link_to vt.title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
+                        <%= link_to vt.localized_title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                       </div>
                     </td>
 
@@ -323,7 +323,7 @@
                           <i class="fa-solid fa-check"></i>
                         </div>
                         <div>
-                          <%= link_to vt.title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
+                          <%= link_to vt.localized_title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                           <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle small mt-1">
                             <%= task_category_name(vt.category, vt.category.to_s.capitalize) %>
                           </span>
@@ -391,7 +391,7 @@
                           <i class="fa-solid fa-check"></i>
                         </div>
                         <div>
-                          <%= link_to vt.title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
+                          <%= link_to vt.localized_title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                           <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle small mt-1"><%= task_category_name(vt.category) %></span>
                         </div>
                       </div>

@@ -1,4 +1,4 @@
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 /* --- LAYOUT WRAPPER --- */
 div.setting-grid {
@@ -118,45 +118,15 @@ textarea.profile-text {
 }
 
 /* --- BUTTONS --- */
-input.save-button,
-div.waiver-button {
+// The save button is a primary button (.btn-primary) for its colours; its text is
+// bold and large (white on the orange is large-text contrast only).
+input.save-button {
   padding: 0.5rem 1rem;
   border: 1px solid transparent;
   text-transform: uppercase;
   letter-spacing: 0.15em;
   border-radius: 2px;
-  background-color: #5f9ea0;
-  color: #fff;
-
   margin-bottom: 20px;
-  transition: background-color 0.2s;
-
-  // A darker teal on hover: white text on it is 4.89:1.
-  &:hover {
-    cursor: pointer;
-    background-color: #497979;
-  }
-}
-
-/* --- LEGACY HELPERS --- */
-div.panel-title {
-  color: var(--bs-teal);
-  font-size: 35px;
-}
-
-div.section-desc {
-  font:
-    400 1rem "Roboto",
-    sans-serif;
-  width: 100%;
-  padding: 10px 0;
-  margin: 10px 0;
-  color: var(--primary-text);
-
-  & span {
-    font-size: 0.75rem;
-    color: var(--bs-secondary-color);
-  }
 }
 
 /* Edit Column specific overrides */
@@ -194,16 +164,16 @@ div.edit-column {
     /* Hover State */
     &:hover {
       background-color: var(--bs-tertiary-bg);
-      color: #5f9ea0;
+      color: var(--mr-color-action-text);
       text-decoration: none;
-      border-left-color: rgba(95, 158, 160, 0.3);
+      border-left-color: var(--mr-color-action-text);
     }
   }
   .list-group-item.active-link {
     background-color: var(--bs-tertiary-bg);
     color: var(--bs-body-color);
     font-weight: 500;
-    border-left-color: #5f9ea0;
+    border-left-color: var(--mr-color-action-text);
     z-index: 2;
   }
 

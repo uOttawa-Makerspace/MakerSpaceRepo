@@ -4,7 +4,9 @@ require "rails_helper"
 
 # Staff see the faculty uOEng states on a profile, and the rest of the uOEng record beside the
 # user's own fields.
-RSpec.describe "uOEng record on the profile", type: :request do
+RSpec.describe "uOEng record on the profile",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#show"] do
   let(:staff) { create(:user, :staff) }
   let(:student) { create(:user, :regular_user, identity: "undergrad", faculty: "Arts", program: "History", year_of_study: 2, student_id: "300000001") }
 
@@ -49,8 +51,9 @@ RSpec.describe "uOEng record on the profile", type: :request do
       get user_path(student.username)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include('data-test="uoeng-record"', "CEG", "uOttawa record")
-      expect(Nokogiri::HTML(response.body).at_xpath("//span[normalize-space()='Faculty']")).to be_nil
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("#home .row > span.col-md-2").map { |label| label.text.squish }).to eq(%w[Username Name])
+      expect(page.at_css('[data-test="uoeng-record"]')).to be_nil
     end
 
     it "falls back to the user's faculty when the uOEng faculty is not one the app knows" do

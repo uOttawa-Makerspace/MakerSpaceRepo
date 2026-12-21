@@ -16,6 +16,10 @@
   <%= t(".result.#{@exam.status}", default: :"msr_mailer.finishing_exam.result.other", score: @exam.score, status: @exam.status) %> <br />
   <% if @exam.status == "passed" %>
     <%= t(".congratulations") %>
+  <% elsif @result == :failed_no_attempts_left %>
+    <%= t(".no_attempts_left") %>
+  <% elsif @result == :failed_no_questions %>
+    <%= t(".no_retake") %>
   <% else %>
     <%= t(".retry") %> <br />
     <%= t(".check_html", link: link_to(t(".exams_link"), exams_url)) %>

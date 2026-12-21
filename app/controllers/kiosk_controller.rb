@@ -1,11 +1,13 @@
 class KioskController < ApplicationController
+  include StaffOnly
+
   layout false, only: :show # no layout
 
   before_action :signed_in
-  before_action :grant_access
+  before_action :ensure_staff
 
   def index
-    @spaces = current_user.workable_spaces.pluck(:name, :id)
+    @spaces = current_user.workable_spaces.options
   end
 
   def show
@@ -47,12 +49,5 @@ class KioskController < ApplicationController
   def refuse_space
     flash[:alert] = I18n.t("errors.staff.space_not_assigned")
     redirect_to kiosk_index_path
-  end
-
-  def grant_access
-    unless current_user.staff? || current_user.admin?
-      flash[:alert] = "You cannot access this area."
-      redirect_to root_path
-    end
   end
 end

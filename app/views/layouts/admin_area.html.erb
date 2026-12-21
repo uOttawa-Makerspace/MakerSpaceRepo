@@ -12,7 +12,7 @@
 
     <%= csrf_meta_tags %>
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="MakerRepo is the uOttawa Makerspace's platform. Share and download projects for 3D printers, CNCs, Arduino and much more!" />
+    <%= tag.meta(name: 'description', content: t('common.meta_description')) %>
   </head>
   <body>
     <%= render 'layouts/skip_link' %>

@@ -4,10 +4,14 @@
 # under review to payment to active. Can be cancelled by admins at any time. Can
 # be cancelled by users if still under review
 class LockerRental < ApplicationRecord
+  include Ownable
+
   include ApplicationHelper
   # Fetch checkout url via shopify
   include ShopifyConcern
   include CheckoutRecords
+  include HeldPayments
+  include PaymentReversals
 
   # Associated when assigned
   belongs_to :locker, optional: true
@@ -51,7 +55,7 @@ class LockerRental < ApplicationRecord
   # not really work making a whole concern for one enum
   enum :requested_as,
        { staff: 'staff', student: 'student', general: 'general' },
-       prefix: true
+       prefix: true, validate: { allow_nil: true }
 
   # specifier is a string, call #squish on it
   normalizes :specifier, with: ->(specifier) { specifier.squish }
@@ -93,6 +97,18 @@ class LockerRental < ApplicationRecord
     raise ActiveRecord::RecordInvalid, self
   end
 
+  # A picked day (a Date, or a "YYYY-MM-DD" string such as the forms' date fields send) means the rental is owned
+  # through the end of that day in the app time zone, like the term end (Semester#end_of_term). A value with a time
+  # of day is stored as given. A picked day that is the day the rental already ends on keeps the time it already
+  # has, so a form saved again with its date unchanged changes nothing (older rows stored another time of day).
+  def owned_until=(value)
+    current = owned_until
+    super
+    return unless owned_until && picked_day?(value)
+
+    super(current&.to_date == owned_until.to_date ? current : owned_until.end_of_day)
+  end
+
   # Active rentals require an owned_until date unless explicitly marked as indefinite.
   # The virtual attribute `indefinite` lifts the requirement.
   validates :owned_until, presence: true, if: -> { active? && indefinite != '1' }
@@ -128,6 +144,11 @@ class LockerRental < ApplicationRecord
     return if renter_eligible?
 
     errors.add(:rented_by, rented_by.deleted? ? :deleted : :deactivated)
+  end
+
+  # Whether the user may open and cancel the rental: its renter, or staff.
+  def accessible_by?(user)
+    owned_or_staffed_by?(user)
   end
 
   # The one eligibility rule. The renter row is read FOR SHARE: it conflicts with the FOR NO KEY UPDATE
@@ -169,71 +190,81 @@ class LockerRental < ApplicationRecord
     active.where(owned_until: (now - EXPIRY_NOTICE_WINDOW - EXPIRY_NOTICE_GRACE)..now).where(notified_of_cancellation_at: nil)
   }
 
-  # Mails the renter of each rental in expiry_notice_due once. The rental is claimed first (a conditional update
-  # on notified_of_cancellation_at IS NULL), and the mail is enqueued only by the run whose update changed the
-  # row, so overlapping runs send one mail per rental. A rental without a mailable, eligible renter is skipped as a
-  # whole and left unrecorded, so staff still see it as one to chase. +log+ receives one line per rental (its id,
-  # never the renter's details). Returns the number notified.
+  # Queues the expiry notice of each rental in expiry_notice_due. Nothing is recorded here: the notice job claims the
+  # rental and sends the mail in one transaction (#send_expiry_notice!), so a lost enqueue leaves the rental due and the
+  # next run queues it again, and overlapping runs (or a rental queued twice) still produce one mail. A rental without
+  # a mailable, eligible renter is skipped as a whole and left unrecorded, so staff still see it as one to chase.
+  # +log+ receives one line per rental (its id, never the renter's details). Returns the number queued.
   def self.notify_expired_rentals!(log: ->(line) { Rails.logger.info("[LockerRental] #{line}") })
     count = 0
     expiry_notice_due.find_each do |rental|
-      next unless rental.rented_by&.email.present?
-
-      unless rental.renter_eligible?(lock: false)
-        log.call("Skipped Locker Rental ##{rental.id}: renter is deactivated or deleted, not notified")
+      if (reason = rental.expiry_notice_skip_reason)
+        log.call("Skipped Locker Rental ##{rental.id}: #{reason}, not notified")
         next
       end
 
-      # Claim through the due scope: a rental renewed or cancelled since it was loaded is no longer due.
-      claimed_at = Time.current
-      claimed = expiry_notice_due(claimed_at).where(id: rental.id, notified_of_cancellation_at: nil)
-                                             .update_all(notified_of_cancellation_at: claimed_at)
-      next unless claimed == 1
-
-      begin
-        LockerMailer.with(locker_rental: rental).rental_expired.deliver_later
-      rescue StandardError
-        # nothing was enqueued: release our claim (and only ours) so the next run mails it
-        where(id: rental.id, notified_of_cancellation_at: claimed_at).update_all(notified_of_cancellation_at: nil)
-        raise
-      end
-      where(id: rental.id, notified_of_cancellation_at: claimed_at).update_all(contacted_for_clearance: true)
-
+      LockerExpiryNoticeJob.perform_later(rental)
       count += 1
-      log.call("Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker&.specifier})")
+      log.call("Sent expiration notice for Locker Rental ##{rental.id} (Locker ##{rental.locker.specifier})")
     end
     count
   end
-  
+
+  # Why the renter of this rental cannot be sent its expiry notice, or nil when it can. Never names the renter.
+  def expiry_notice_skip_reason
+    if rented_by&.email.blank?
+      "renter has no email address"
+    elsif !renter_eligible?(lock: false)
+      "renter is deactivated or deleted"
+    end
+  end
+
+  # Claims this rental's expiry notice and mails the renter, in one transaction: the claim (notified_of_cancellation_at,
+  # with contacted_for_clearance) is stored only if the mail was handed to the mail server, so a failed delivery
+  # releases it and the job's retry (or the next run) tries again. The claim goes through the due scope and takes the
+  # row lock, so a second job for the same rental waits, then finds it claimed and sends nothing. A rental renewed or
+  # cancelled since it was queued is no longer due, and a renter deactivated or deleted since then is skipped with the
+  # rental left unrecorded, as the sweep does. Returns whether the notice was sent.
+  #
+  # The mail is sent inside the transaction on purpose, an exception to sending after the commit: committing the claim
+  # first would lose the mail for good if the worker died before sending, because a queue execution that is pruned
+  # fails without a retry. The trade-off is a rare duplicate (sent, then the commit fails) instead of a lost notice.
+  def send_expiry_notice!(now = Time.current)
+    transaction do
+      next false unless renter_eligible?(lock: false)
+
+      claimed = self.class.expiry_notice_due(now).where(id: id)
+                    .update_all(notified_of_cancellation_at: now, contacted_for_clearance: true)
+      next false unless claimed == 1
+
+      LockerMailer.with(locker_rental: self).rental_expired.deliver_now
+      true
+    end
+  end
+
   # Added this missing scope so the admin controller can exclude cancelled rentals
   scope :not_cancelled, -> { where.not(state: :cancelled) }
-
-  # Rentals with at least one payment staff still have to decide on (LockerPayment status held). The single
-  # rule behind the staff list section, the badge in the tables and the alert on the rental page.
-  scope :with_held_payment, lambda {
-    where(LockerPayment.held.where('locker_payments.locker_rental_id = locker_rentals.id').arel.exists)
-  }
 
   # Records one Shopify order that paid this rental, in one transaction, and applies it when it can be.
   # Idempotent on the order id (INSERT ... ON CONFLICT DO NOTHING): a retry returns nil and changes, mails
   # and reports nothing. Returns the LockerPayment (applied or held), or nil for a duplicate.
   #   applied: the rental becomes active if it is not (owned_until defaulted, activation mail)
-  #   held (reason recorded, rental untouched, reported once): rental cancelled, renter not eligible
-  #     (deactivated / soft-deleted / missing), the rental cannot be activated (not_activatable), or it is
-  #     already active and paid (already_paid: a duplicate)
+  #   held (reason recorded, rental untouched, reported once): rental cancelled, paid through a checkout of this
+  #     rental that was voided (checkout_void), renter not eligible (deactivated / soft-deleted / missing), the
+  #     rental cannot be activated (not_activatable), or it is already active and paid (already_paid: a duplicate)
   # `malformed_amounts`: names of the figures the caller could not read (it stored nil for them); reported once,
   # after the commit, only for a new payment row (a replay reports nothing), like a held payment.
   # Serialised per rental by the row lock, so two simultaneous deliveries cannot both apply.
-  # `draft_gid`: the draft the order was paid through, when the order names it; an applied payment pays that draft's
-  # checkout (#record_checkout_paid).
+  # `draft_gid`: the draft the order was paid through, when the order names it; it is stored with the payment, and an
+  # applied payment pays that draft's checkout (#record_checkout_paid).
   def record_payment(shopify_order_id:, paid_at: Time.current, amount: nil, currency: nil, order_total: nil, malformed_amounts: [],
                      draft_gid: nil)
     payment = nil
     transaction do
       lock!
-      status, reason = new_payment_status
+      status, reason = new_payment_status(draft_gid)
       payment = insert_payment(
-        shopify_order_id: shopify_order_id.to_s, paid_at: paid_at, amount: amount,
+        shopify_order_id: shopify_order_id.to_s, shopify_draft_order_id: draft_gid, paid_at: paid_at, amount: amount,
         currency: currency, order_total: order_total, status: status, hold_reason: reason
       )
       payment = apply_new_payment(payment, status, paid_at, malformed_amounts, draft_gid) if payment
@@ -241,28 +272,11 @@ class LockerRental < ApplicationRecord
     payment
   end
 
-  # Hold reasons that assigning (or reactivating) can cure; a payment held because the rental was cancelled is
-  # only ever refunded or dismissed.
-  SETTLEABLE_HOLD_REASONS = %w[renter_ineligible not_activatable].freeze
-
   # Already paid for: an active rental with a paid_at. paid_at is only ever written for an applied payment (or
   # predates payment rows: legacy rentals), so it alone tells; a held payment never switches this off. A renewal
   # passes through await_payment, where it is not active, so its payment is applied.
   def already_paid?
     active? && paid_at.present?
-  end
-
-  # Staff assigned this rental active: ONE of its held payments (the oldest that this can cure) is now the
-  # applied payment. Any other held payment stays held on purpose: a second charge for the same rental is a
-  # duplicate, and must stay visible so staff refund it. Call inside the transaction of the assigning save.
-  # Returns the number of payments applied (0 or 1).
-  def settle_held_payments!(by: nil)
-    # Oldest first; one lost to a concurrent refund/dismiss (mark_applied! is a conditional UPDATE) is skipped
-    # and the next curable one is tried. At most one is ever applied.
-    locker_payments.held.where(hold_reason: SETTLEABLE_HOLD_REASONS).order(:paid_at, :id).each do |payment|
-      return 1 if payment.mark_applied!(by: by)
-    end
-    0
   end
 
   # The amount of this rental's own LOCKER line in a paid order's line_items (price x quantity - discount), or
@@ -365,21 +379,27 @@ class LockerRental < ApplicationRecord
   #                   still arrives is recorded as held for staff to refund
   # An exception (HTTP, timeout, configuration, no answer) is the same failure. Returns true when there was nothing
   # to do or nothing is left to remove.
+  #
+  # After any other state change (a new term, back to review, assigned active), a stored draft whose voided checkout
+  # is queued for removal is removed by LockerRental::VoidedDraftCleanup instead (one attempt now; the recurring
+  # cleanup retries until Shopify settles it, and reports what it leaves): true, as nothing is left for the caller to
+  # warn about; #old_draft_queued? tells whether the removal is still to be done in the background.
   def sync_shopify_draft_order_after_commit
-    return true unless saved_change_to_state?
-
-    new_term = started_new_term?
-    return true unless cancelled? || new_term
-
+    @old_draft_queued = false # set again by #settle_left_draft, so a reused instance never keeps an old answer
     gid = shopify_draft_order_id
-    return true if gid.blank?
+    return true unless gid.present? && saved_change_to_state?
+    return settle_left_draft(gid) unless cancelled?
 
-    settle_removed_draft(gid, Payments::ShopifyAdapter::DraftRemoval.call(gid), new_term: new_term)
+    settle_removed_draft(gid, remove_draft(gid), new_term: false)
     true
   rescue StandardError => e
     report_checkout_failure(e, 'delete_shopify_draft_order')
     false
   end
+
+  # After #sync_shopify_draft_order_after_commit: whether the rental's old draft is still queued for removal, because
+  # Shopify did not settle it in this attempt (the recurring cleanup retries it).
+  def old_draft_queued? = @old_draft_queued == true
 
   # Whether the last save sent the rental back to payment for a new term (from active, or from cancelled).
   def started_new_term? = saved_change_to_state? && await_payment? && %w[active cancelled].include?(state_before_last_save)
@@ -404,7 +424,8 @@ class LockerRental < ApplicationRecord
       next ShopifyDraftSweep::Outcome.done(:kept) if rental&.backs_draft?(gid)
       next ShopifyDraftSweep::Outcome.refused(:delete_cap) unless may_delete
 
-      outcome = settle_orphan_draft(gid, "the draft order is not marked for locker rental ##{rental_id} of this environment") do |tags|
+      refusal = "the draft order is not marked for locker rental ##{rental_id} of this environment"
+      outcome = settle_orphan_draft(gid, refusal, record: "LockerRental #{rental_id}") do |tags|
         marked_for?(tags, rental_id)
       end
       if rental && outcome != :kept
@@ -423,22 +444,23 @@ class LockerRental < ApplicationRecord
 
   # :kept (paid: it became an order, the payment record), :cleared (Shopify no longer has it) or :deleted. The draft is
   # fetched first and must carry tags the block accepts (this environment's tag and the expected marker, or none); a
-  # paid draft is never sent a delete. Refuses (OrphanDraftRefused) anything else.
-  def self.settle_orphan_draft(gid, refusal)
+  # paid draft is never sent a delete. Refuses (OrphanDraftRefused) anything else. `record`: a label for the refusal log
+  # line; nil when no record is known (the untagged-draft sweep: the draft has no marker).
+  def self.settle_orphan_draft(gid, refusal, record: nil)
     state, draft = Payments::ShopifyAdapter::DraftOrders.fetch_or_raise(gid)
     return :cleared if state == :gone
     raise OrphanDraftRefused, refusal unless yield(draft['tags'])
     return :kept if Payments::ShopifyAdapter::DraftStatus.paid?(draft)
     raise OrphanDraftRefused, "the draft order has the unknown status #{draft['status'].inspect}" unless Payments::ShopifyAdapter::DraftStatus.payable?(draft)
 
-    delete_orphan_draft(gid)
+    delete_orphan_draft(gid, record)
   end
 
-  def self.delete_orphan_draft(gid)
-    result = Payments::ShopifyAdapter::DraftRemoval.call(gid)
+  def self.delete_orphan_draft(gid, record)
+    result = Payments::ShopifyAdapter::DraftRemoval.call(gid, record: record)
     return { deleted: :deleted, gone: :cleared, completed: :kept }.fetch(result.outcome) unless result.outcome == :open
 
-    raise OrphanDraftRefused, "Shopify did not delete the draft order: #{result.user_errors.map { |e| e['message'] }.join(', ')}"
+    raise OrphanDraftRefused, "Shopify did not delete the draft order: #{result.refusal}"
   end
   private_class_method :delete_orphan_draft
 
@@ -464,14 +486,7 @@ class LockerRental < ApplicationRecord
       return nil
     end
 
-    gid = checkout_draft_id
-    if gid
-      link = served_link(gid)
-      return link unless link == :gone
-
-      forget_gone_draft(gid)
-    end
-    create_checkout_draft
+    open_checkout_link
   rescue StandardError => e
     # Never into the page: reported, and the page says checkout is unavailable.
     @checkout_state = :unavailable
@@ -481,7 +496,8 @@ class LockerRental < ApplicationRecord
 
   class UnknownDraftStatus < StandardError; end
 
-  # Why the last #checkout_link gave what it gave: :link, :processing (a paid draft awaits the payment record),
+  # Why the last #checkout_link gave what it gave: :link, :processing (a paid draft awaits the payment record, or a
+  # payment for the rental is held for staff),
   # :ineligible (the renter is deactivated or deleted), :unexpected_status (the stored draft has a status that is
   # neither payable nor paid; staff must clear it) or :unavailable.
   attr_reader :checkout_state
@@ -496,7 +512,7 @@ class LockerRental < ApplicationRecord
     when 'active'
       'fa-lock'
     when 'cancelled'
-      'fa-clock-o text-danger'
+      'fa-regular fa-clock text-danger'
     else
       ''
     end
@@ -538,19 +554,18 @@ class LockerRental < ApplicationRecord
 
   private
 
+  # The renter owns the rental.
+  def owner_key
+    :rented_by_id
+  end
+
+  def picked_day?(value)
+    value.instance_of?(Date) || (value.is_a?(String) && value.match?(/\A\d{4}-\d{2}-\d{2}\z/))
+  end
+
   def owned_until_moved_later?
     persisted? && will_save_change_to_owned_until? &&
       (owned_until.nil? || owned_until_was.nil? || owned_until > owned_until_was)
-  end
-
-  # The status and hold reason a newly paid order gets, read under the row lock (#record_payment).
-  def new_payment_status
-    return %w[held rental_cancelled] if cancelled?
-    return %w[held renter_ineligible] unless renter_eligible?
-    # already active and already paid for: this one is a duplicate charge (a renewal goes through await_payment)
-    return %w[held already_paid] if already_paid?
-
-    ['applied', nil]
   end
 
   # Inserts the payment row unless the order id is already recorded, with its entry in the payments ledger, in one
@@ -566,15 +581,16 @@ class LockerRental < ApplicationRecord
   # held as not_activatable when the rental could not be activated.
   def apply_new_payment(payment, status, paid_at, malformed_amounts, draft_gid)
     payment = activate_and_notify(payment) if status == 'applied' && !active?
-    # Display-only "latest payment", moved only by an APPLIED payment: a held one (cancelled rental,
-    # ineligible renter) must not show the renter "Paid on".
-    if payment.applied?
-      stamp_paid_at(paid_at)
-      record_checkout_paid(draft_gid)
-    end
-    report_held_payment(payment) if payment.held?
+    payment.applied? ? record_applied_payment(paid_at, draft_gid) : record_held_payment(payment, draft_gid)
     report_malformed_amounts(payment, malformed_amounts)
     payment
+  end
+
+  # Display-only "latest payment", moved only by an APPLIED payment: a held one (cancelled rental, ineligible renter)
+  # must not show the renter "Paid on". The checkout it was paid through is paid, for the term the rental now ends.
+  def record_applied_payment(paid_at, draft_gid)
+    stamp_paid_at(paid_at)
+    record_checkout_paid(draft_gid)
   end
 
   def activate_and_notify(payment)
@@ -625,6 +641,31 @@ class LockerRental < ApplicationRecord
     ).locker_moved
   end
 
+  # The stored draft `gid` after a state change other than a cancel: the cleanup of its voided checkout when one is
+  # queued; else, when a new term began, removed here as on a cancel (a draft with no checkout record, or a paid one).
+  def settle_left_draft(gid)
+    queued = payment_checkouts.cleanup_pending.where(provider: PROVIDER, provider_id: gid)
+    queued.exists? ? run_queued_cleanup(queued) : remove_new_term_draft(gid)
+    true
+  end
+
+  # One attempt of the voided draft cleanup now; remembers whether the draft is still queued (#old_draft_queued?).
+  def run_queued_cleanup(queued)
+    VoidedDraftCleanup.run(queued)
+    @old_draft_queued = queued.exists?
+  end
+
+  def remove_draft(gid)
+    Payments::ShopifyAdapter::DraftRemoval.call(gid, record: "#{self.class.name} #{id}")
+  end
+
+  # Last term's stored draft with no queued cleanup, removed as on a cancel; nothing to do outside a new term.
+  def remove_new_term_draft(gid)
+    return unless started_new_term?
+
+    settle_removed_draft(gid, remove_draft(gid), new_term: true)
+  end
+
   # What the stored draft id becomes after Shopify's answer to the delete (see #sync_shopify_draft_order_after_commit).
   def settle_removed_draft(gid, result, new_term:)
     case result.outcome
@@ -632,7 +673,7 @@ class LockerRental < ApplicationRecord
     when :completed then settle_paid_draft(gid, new_term:)
     else
       raise DraftOrderNotDeleted,
-            "Shopify did not delete the open draft order #{gid}: #{result.user_errors.map { |e| e['message'] }.join(', ')}"
+            "Shopify did not delete the open draft order #{gid}: #{result.refusal}"
     end
   end
 
@@ -666,7 +707,7 @@ class LockerRental < ApplicationRecord
 
     if Payments::ShopifyAdapter::DraftStatus.payable?(draft)
       @checkout_state = :link
-      draft['invoiceUrl']
+      Payments::PayLink.https(draft['invoiceUrl']).to_s
     elsif Payments::ShopifyAdapter::DraftStatus.paid?(draft)
       @checkout_state = :processing
       nil
@@ -688,6 +729,25 @@ class LockerRental < ApplicationRecord
     report_checkout_failure(UnknownDraftStatus.new("draft order #{gid} has status #{draft['status'].inspect}"), 'serve_draft')
   end
 
+  # The link of the open checkout's draft (a stored draft no record names is adopted first), or of a new one when it
+  # has none or Shopify no longer has it. None while a payment for the rental is held for staff (#payment_held?):
+  # the renter already paid, so no checkout is claimed or drafted, and the page says the payment is being processed.
+  def open_checkout_link
+    if payment_held?
+      @checkout_state = :processing
+      return nil
+    end
+
+    gid = checkout_draft_id
+    if gid
+      link = served_link(gid)
+      return link unless link == :gone
+
+      forget_gone_draft(gid)
+    end
+    create_checkout_draft
+  end
+
   # The rental claims its open checkout (an earlier attempt's claim is reused), makes or finds the claim's draft, and
   # serves the open checkout's draft: this one when kept, another request's when it drafted the claim first. Either way
   # the link goes through the same fetch -> classify -> payable path.
@@ -699,11 +759,18 @@ class LockerRental < ApplicationRecord
   end
 
   # The open checkout's draft, served while the rental (read again under the lock) still awaits payment from an
-  # eligible renter.
+  # eligible renter. With no link to serve, a payment for the rental held meanwhile (the draft was refused under the
+  # lock) says the payment is being processed; anything else leaves the state as it is.
   def serve_open_checkout
     gid = open_checkout_draft_id
-    return nil unless gid && await_payment? && renter_eligible?(lock: false)
+    return link_unless_gone(gid) if gid && await_payment? && renter_eligible?(lock: false)
 
+    @checkout_state = :processing if payment_held?
+    nil
+  end
+
+  # The draft's link, or nil when Shopify no longer has it.
+  def link_unless_gone(gid)
     link = served_link(gid)
     link == :gone ? nil : link
   end
@@ -712,9 +779,12 @@ class LockerRental < ApplicationRecord
     Rails.error.report(error, handled: true, severity: :error, context: { locker_rental_id: id, step: step })
   end
 
-  # Read under the row lock by #keep_draft_order_id_unless_taken: a rental takes a new draft only while it awaits
-  # payment from an eligible renter (a cancel or a deactivation that committed meanwhile refuses it).
-  def may_take_draft_order? = await_payment? && renter_eligible?
+  # Read under the row lock by #claim_checkout and #take_draft: a rental takes a new draft only while it awaits
+  # payment from an eligible renter (a cancel or a deactivation that committed meanwhile refuses it) and no payment
+  # for it is held for staff (one recorded meanwhile refuses it too).
+  def may_take_draft_order? = payable_by_renter? && !payment_held?
+
+  def payable_by_renter? = await_payment? && renter_eligible?
 
   # A callable telling whether a payload line item is this rental's locker line, built once from the expected
   # variant (production) or title (elsewhere); nil when the rental has no locker (no draft can exist).
@@ -751,7 +821,7 @@ class LockerRental < ApplicationRecord
   def activate_for_payment(payment)
     transaction(requires_new: true) do
       assign_attributes(state: :active)
-      assign_owned_until(owned_until.presence || end_of_this_semester)
+      assign_owned_until(owned_until.presence || Semester.current.end_of_term)
       save!
     end
     payment
@@ -775,19 +845,6 @@ class LockerRental < ApplicationRecord
           handled: true, severity: :error, context: { locker_rental_id: id, shopify_order_id: payment.shopify_order_id }
         )
       end
-    end
-  end
-
-  # One report per held payment, after the outermost commit, ids only (no email, no name).
-  def report_held_payment(payment)
-    ActiveRecord.after_all_transactions_commit do
-      Rails.error.report(
-        LockerPayment::Held.new(
-          "locker payment #{payment.id} (rental #{id}, user #{rented_by_id}) is held: #{payment.hold_reason}"
-        ),
-        handled: true, severity: :error,
-        context: { locker_payment_id: payment.id, locker_rental_id: id, user_id: rented_by_id, hold_reason: payment.hold_reason }
-      )
     end
   end
 

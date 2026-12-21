@@ -47,14 +47,9 @@ RSpec.describe JobOrderMessage, type: :model do
 
     it "looks the order up once" do
       order = make_job_order!(owner: owner, status_key: :user_approval)
-      selects = []
-      counter = lambda do |*, payload|
-        selects << payload[:sql] if payload[:sql].match?(/FROM "job_orders"/)
-      end
-
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+      selects = capture_queries(ignore: [], cached: true) do
         record.retrieve_message(order.id)
-      end
+      end.grep(/FROM "job_orders"/)
 
       expect(selects.size).to eq(1)
     end

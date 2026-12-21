@@ -76,6 +76,9 @@ class StaticPagesController < SessionsController
     redirect_to root_path
   end
 
+  # How long the homepage keeps the empty list of a feed that could not be read before it asks the feed again.
+  UNREADABLE_FEED_TTL = 1.minute
+
   RESET_PASSWORD_NOTICE = 'A reset link email has been sent to the email if the account exists.'
 
   # Per client IP. UsersController#reset_password_confirmation has the same limit (its own count) and the
@@ -85,14 +88,10 @@ class StaticPagesController < SessionsController
   rate_limit(**RESET_PASSWORD_RATE_LIMIT, only: :reset_password, with: -> { reset_password_response })
 
   def reset_password
-    unless verify_turnstile
-      flash.now[:alert] = 'There was a problem with the captcha, please try again.'
-      render :forgot_password and return
-    end
-
-    if params[:email].blank?
-      flash.now[:alert] = 'Please enter an email address.'
-      render :forgot_password and return
+    alert = reset_password_refusal
+    if alert
+      flash.now[:alert] = alert
+      return render :forgot_password
     end
 
     email = params[:email].to_s.strip.downcase
@@ -114,6 +113,13 @@ class StaticPagesController < SessionsController
 
   private
 
+  # Why the forgot password form is shown again (the captcha failed, or no email was given), or nil.
+  def reset_password_refusal
+    return 'There was a problem with the captcha, please try again.' unless verify_turnstile
+
+    'Please enter an email address.' if params[:email].blank?
+  end
+
   def load_member_sections(user)
     @volunteer_program_shadowing_scheduled = shadowing_shift_entries(user)
     @volunteer_program_your_tasks = open_task_entries(user)
@@ -121,15 +127,16 @@ class StaticPagesController < SessionsController
     @user_tracks = track_progress_entries(user)
   end
 
+  # Title (in the page's language) and id of the user's five most recently changed open tasks.
   def open_task_entries(user)
     user
       .volunteer_task_joins
       .joined
-      .joins(:volunteer_task)
+      .includes(:volunteer_task)
       .where(volunteer_tasks: { status: 'open' })
       .order(updated_at: :desc)
       .limit(5)
-      .pluck('volunteer_tasks.title', :volunteer_task_id)
+      .map { |join| [join.volunteer_task.localized_title, join.volunteer_task_id] }
   end
 
   def skill_entries(user)
@@ -176,17 +183,31 @@ class StaticPagesController < SessionsController
     end
   end
 
-  # Cached Workshops (SimpliEvents)
+  # Cached Workshops (SimpliEvents; Workshop values)
   def cached_workshops
-    Rails.cache.fetch('SimpliEventsRecentEvents', expires_in: 15.minutes, race_condition_ttl: 15.seconds) do
+    cached_feed('HomeWorkshops', 'SimpliEvents', expires_in: 15.minutes) do
       fetch_simpli_events
     end
   end
 
-  # Cached MakerStore Links
+  # Cached MakerStore Links (StoreCollection values)
   def cached_makerstore_links
-    Rails.cache.fetch('ShopifyMakerstoreLinks', expires_in: 1.hour, race_condition_ttl: 15.seconds) do
+    cached_feed('HomeStoreCollections', 'Shopify collections', expires_in: 1.hour) do
       home_makerstore_links
+    end
+  end
+
+  # The items the block reads from an outside feed, cached for `expires_in`. When the feed fails (FeedItems::FAILURES),
+  # the page shows none, the failure is logged and reported (FeedItems.report_unreadable), and that empty list is
+  # cached for only UNREADABLE_FEED_TTL: the feed is asked again soon, but not on every request while it is down.
+  # Anything else raises.
+  def cached_feed(key, feed, expires_in:)
+    Rails.cache.fetch(key, expires_in: expires_in, race_condition_ttl: 15.seconds) do |_key, options|
+      yield
+    rescue *FeedItems::FAILURES => e
+      options.expires_in = UNREADABLE_FEED_TTL
+      FeedItems.report_unreadable(feed, e)
+      []
     end
   end
 
@@ -206,40 +227,31 @@ class StaticPagesController < SessionsController
     render :forgot_password
   end
 
+  # The upcoming workshops of the simpli.events organizer feed. Raises FeedItems::Unreadable for an answer other than
+  # success, a network failure (FeedItems.request) or a body that is not an object, and JSON::ParserError for a body
+  # that is not JSON.
   def fetch_simpli_events
+    response = FeedItems.request { simpli_events_response }
+    raise FeedItems::Unreadable, "HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess)
+
+    # to_s: a 204 has no body, and an empty body is not JSON.
+    feed = JSON.parse(response.body.to_s)
+    raise FeedItems::Unreadable, 'the answer is not an object' unless feed.is_a?(Hash)
+
+    Workshop.upcoming(feed['events'])
+  end
+
+  def simpli_events_response
     uri = URI('https://simpli.events/api/organizer/44d09ce5-5999-4bd9-82eb-8a9772963223')
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = true
     http.open_timeout = 2
     http.read_timeout = 3
-
-    response = http.get(uri.request_uri)
-    return [] unless response.is_a?(Net::HTTPSuccess)
-
-    data = JSON.parse(response.body)
-    now_ms = Time.current.to_i * 1000
-
-    data['events']
-      .select { |x| x['startTime'] >= now_ms }
-      .sort_by { |x| x['startTime'] }
-      .take(5)
-  rescue StandardError => e
-    Rails.logger.error("Failed to fetch SimpliEvents: #{e.message}")
-    []
+    http.get(uri.request_uri)
   end
 
-  # The homepage store links: the makerspace store's first collections (Payments::ShopifyCatalog).
+  # The homepage store links: the usable ones of the makerspace store's first collections (Payments::ShopifyCatalog).
   def home_makerstore_links
-    Payments::ShopifyCatalog.makerstore_collections.map do |node|
-      {
-        'title' => node['title'],
-        'url' => "https://makerstore.ca/collections/#{node['handle']}",
-        'image' => node.dig('image', 'url')
-      }
-    end
-  rescue StandardError => e
-    # Class only: a sorbet TypeError (or an HTTP error) message can echo the access token.
-    Rails.logger.error("Failed to fetch Shopify collections: #{e.class}")
-    []
+    StoreCollection.usable(Payments::ShopifyCatalog.makerstore_collections)
   end
 end

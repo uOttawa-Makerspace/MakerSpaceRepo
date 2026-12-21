@@ -3,6 +3,14 @@ plugins: rubocop-rails
 Rails:
   Enabled: true
 
+# The app has a staging environment (config/environments/staging.rb) as well as the Rails defaults.
+Rails/UnknownEnv:
+  Environments:
+    - development
+    - test
+    - production
+    - staging
+
 AllCops:
   TargetRubyVersion: 3.4.7
   TargetRailsVersion: 7.2

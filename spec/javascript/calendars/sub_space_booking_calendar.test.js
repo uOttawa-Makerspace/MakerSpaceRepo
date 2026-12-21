@@ -61,7 +61,6 @@ HTMLElement.prototype.flatpickr = function () {
 const PAGE = `
 <div id="booked-calendar" ${textsAttribute()}></div>
 <div id="booking_toast" data-failed-title="Booking failed"
-  data-partly-done-title="Booking partly done"
   data-feed="The bookings could not be loaded."
   data-unavailable-title="Booking unavailable"
   data-unavailable="This booking could not be opened."><span id="toast_title"></span><span id="toast_text"></span></div>
@@ -371,14 +370,14 @@ describe("new booking", () => {
     expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
-  it("reports a partly booked series and refreshes the calendar", async () => {
+  it("reports a refused series with its summary and keeps the form open", async () => {
     const cal = await boot();
     stubFetch(() =>
       reply(
         JSON.stringify({
           errors: ["TimeSlot taken"],
-          booked: 2,
-          summary: "2 of 4 booked",
+          failed: ["2026-11-09"],
+          summary: "Nothing booked. Not booked: 2026-11-09 (taken).",
         }),
         { ok: false, status: 422 },
       ),
@@ -389,35 +388,21 @@ describe("new booking", () => {
     $("bookSave").click();
     await flush();
 
-    expect($("toast_title").innerText).toBe("Booking partly done");
-    expect($("toast_text").innerText).toBe("2 of 4 booked");
-    expect(cal.refetched).toBe(1);
-    expect($("bookModal").classList.contains("show")).toBe(false);
+    expect($("toast_title").innerText).toBe("Booking failed");
+    expect($("toast_text").innerText).toBe(
+      "Nothing booked. Not booked: 2026-11-09 (taken).",
+    );
+    expect(cal.refetched).toBe(0);
+    expect($("bookSave").hasAttribute("disabled")).toBe(false);
+    expect($("bookModal").classList.contains("show")).toBe(true);
   });
 
-  it("titles the partly booked toast with the page's own text", async () => {
+  it("titles the modal with the page's own texts", async () => {
     const cal = await boot();
-    $("booking_toast").dataset.partlyDoneTitle = "Réservation en partie faite";
-    stubFetch(() =>
-      reply(
-        JSON.stringify({
-          errors: ["TimeSlot taken"],
-          booked: 1,
-          summary: "1 sur 3",
-        }),
-        {
-          ok: false,
-          status: 422,
-        },
-      ),
-    );
+    $("bookModal").dataset.bookingModalNewTitleValue = "Nouvelle réservation";
     cal.options.customButtons.book.click();
-    pickDates("2026-11-02T10:00", "2026-11-02T11:00");
 
-    $("bookSave").click();
-    await flush();
-
-    expect($("toast_title").innerText).toBe("Réservation en partie faite");
+    expect($("bookingModalLabel").innerText).toBe("Nouvelle réservation");
   });
 
   it("enables the button again when the request fails", async () => {
@@ -570,6 +555,30 @@ describe("existing booking", () => {
       end_time: "2026-11-02T12:00",
     });
     expect(cal.refetched).toBe(1);
+  });
+
+  // The blocking checkbox is only rendered for admins.
+  it("loads and patches a booking on a page without the blocking checkbox", async () => {
+    const page = PAGE.replace('<input type="checkbox" id="book-blocking">', "");
+    const cal = await boot(undefined, page);
+    stubFetch(() => reply(JSON.stringify(booking())));
+    click(cal);
+    await flush();
+
+    expect($("book-blocking")).toBeNull();
+    expect($("book-name").value).toBe("Standup");
+    expect($("bookModal").classList.contains("show")).toBe(true);
+
+    pickDates("2026-11-02T10:00", "2026-11-02T12:00");
+    requests.length = 0;
+    stubFetch(() => reply("{}"));
+    $("bookUpdate").click();
+    await flush();
+
+    expect(JSON.parse(requests[0].body).sub_space_booking).toMatchObject({
+      name: "Standup",
+      blocking: false,
+    });
   });
 
   it("does not patch when the dates are invalid", async () => {

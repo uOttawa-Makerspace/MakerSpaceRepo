@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The order page for each viewer and status: who is let in, which notices it shows, which chat messages it marks
 # read, and what the staff section reads (the staff list and the processed mail text).
-RSpec.describe "Job order show page", type: :request do
+RSpec.describe "Job order show page", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -25,7 +25,7 @@ RSpec.describe "Job order show page", type: :request do
     make_job_order!(owner: owner, status_key: status_key).tap { |o| typed_task!(o, "Task #1") }
   end
 
-  describe "who may open it" do
+  describe "who may open it", mutant_expression: "JobOrdersController#show" do
     it "sends everyone to the order list with a message when the order does not exist" do
       session_login!(staff)
       get job_order_path(0)
@@ -35,7 +35,7 @@ RSpec.describe "Job order show page", type: :request do
 
     it "treats a deleted order as missing, even for its owner" do
       order = order_in(:draft)
-      order.update_column(:is_deleted, true) # rubocop:disable Rails/SkipsModelValidations
+      order.update!(is_deleted: true)
       session_login!(owner)
       get job_order_path(order)
       expect(response).to redirect_to(job_orders_path)
@@ -69,7 +69,7 @@ RSpec.describe "Job order show page", type: :request do
     end
   end
 
-  describe "the action required notice" do
+  describe "the action required notice", mutant_expression: "JobOrdersController#show" do
     JobStatus::STATUS_NAMES.each_key do |status_key|
       shown = %i[user_approval sent_reminder completed].include?(status_key)
 
@@ -108,7 +108,7 @@ RSpec.describe "Job order show page", type: :request do
     end
   end
 
-  describe "the missing information alert" do
+  describe "the missing information alert", mutant_expression: "JobOrdersController#show" do
     it "names every task without a job type, in creation order" do
       order = make_job_order!(owner: owner, status_key: :draft)
       order.job_tasks.create!(title: "Untyped A")
@@ -147,7 +147,7 @@ RSpec.describe "Job order show page", type: :request do
     end
   end
 
-  describe "unread chat messages" do
+  describe "unread chat messages", mutant_expression: "JobOrdersController#show" do
     it "marks only the messages others sent as read when the owner opens it" do
       order = order_in(:user_approval)
       from_staff = ChatMessage.create!(job_order: order, sender: staff, message: "From staff")

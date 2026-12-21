@@ -2,7 +2,7 @@
   <div class="py-3 padding-10 text-center">
 
     <h2 class="fw-bold"><%= t('questions.index.title') %>
-      <strong><strong><%= select_tag :space_id, options_from_collection_for_select(Space.order(:name), :id, :name, @space.id), id: 'set_space_id', aria: { label: t('common.names.space') }, class: 'form-select', onchange: 'setSpace()', style: 'padding: 2px;' %></strong></strong>
+      <strong><strong><%= render SpacePickerComponent.new(spaces: Space.options, selected: @space.id, css_class: 'form-select question-space-picker') %></strong></strong>
     </h2>
 
     <%= link_to t('questions.index.new'), new_question_path, class: 'btn btn-primary m-5' %>
@@ -15,14 +15,7 @@
       </div>
       <br />
 
-      <div class="text-center my-3">
-        <% if @pagy && @pagy.count > 0 %>
-          <small class="text-muted d-block mb-2">
-            <%= t('questions.index.displaying_html', from: @pagy.from, to: @pagy.to, count: @pagy.count) %>
-          </small>
-        <% end %>
-        <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-      </div>
+      <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.questions')) %>
 
       <div class="table-responsive">
         <table class="table sessions-table table-striped">
@@ -52,7 +45,7 @@
                 <% end %>
               </td>
 
-              <td><%= t(q.level, scope: 'questions.levels', default: q.level) %></td>
+              <td><%= TrainingLevel.label(q.level) %></td>
 
               <td class="word-break"><%= "#{q.description.split[0...5].join(' ')}..." %></td>
 
@@ -77,9 +70,7 @@
         </table>
       </div>
 
-      <div class="text-center my-3">
-        <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-      </div>
+      <%= render PaginationComponent.new(pagy: @pagy) %>
     <% else %>
       <div class="m-5">
         <%= t('questions.index.none') %>

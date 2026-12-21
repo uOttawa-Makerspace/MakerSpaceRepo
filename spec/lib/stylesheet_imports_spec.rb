@@ -25,12 +25,35 @@ RSpec.describe "Links in running text" do
   end
 
   it "leave buttons, badges and navigation, pagination and tag links alone" do
-    %w[.btn .badge .page-link nav .nav .tags .pagination .apple_pagination .breadcrumb .dropdown-menu .list-group].each do |skipped|
+    %w[.btn .badge .page-link nav .nav .tags .pagination .breadcrumb .dropdown-menu .list-group].each do |skipped|
       expect(rule).to include(skipped)
     end
   end
 
   it "does not reach the footer or the navbars, which sit outside main" do
     expect(rule).to start_with("main ")
+  end
+end
+
+RSpec.describe "Icon font faces" do
+  let(:faces) { compiled_css.scan(/@font-face\{[^}]*\}/) }
+  let(:icon_faces) { faces.grep(/font-family:"?Font ?Awesome/) }
+
+  it "let the page draw before the icon fonts arrive, each icon appearing as its font loads" do
+    expect(icon_faces.size).to be >= 3
+    expect(icon_faces).to all(include("font-display:swap"))
+  end
+end
+
+RSpec.describe "Roboto font faces" do
+  let(:faces) { compiled_css.scan(/@font-face\{[^}]*\}/).grep(/font-family:"?Roboto"?[;}]/) }
+
+  it "offer the WOFF2 file first, keeping the TTF as a second source" do
+    expect(faces.size).to eq(2)
+    faces.each do |face|
+      sources = face[/src:([^;}]*)/, 1].scan(/url\(([^)]*)\)\s*format\(["']?(\w+)/)
+      expect(sources.map(&:last)).to eq(%w[woff2 truetype])
+      expect(sources.first.first).to end_with(".woff2")
+    end
   end
 end

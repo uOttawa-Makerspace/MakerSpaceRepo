@@ -1,32 +1,22 @@
 <section id="help">
   <div class="title"><%= t('getting_started.creating_repository.title') %></div>
 
-  <dl class="faq">
-
-    <dt><%= t('getting_started.creating_repository.create_button_html') %></dt>
-
-    <dd><%= vite_image_tag 'images/create.jpg', alt: t('common.names.create_button_screenshot') %></dd>
-
-    <dt><%= t('getting_started.creating_repository.repository_name_html') %></dt>
-
-    <dd><%= vite_image_tag 'images/newrepo.jpg', alt: t('common.names.new_repository_screenshot') %></dd>
-
-    <dt><%= t('getting_started.creating_repository.description') %></dt>
-
-    <dt><%= t('getting_started.creating_repository.github_html',
-              account_link: link_to(t('getting_started.creating_repository.account_link'), '#')) %></dt>
-
-    <dt><%= t('getting_started.creating_repository.files') %></dt>
-
-    <dt><%= t('getting_started.creating_repository.photos_html') %></dt>
-
-    <dt><%= t('getting_started.creating_repository.category') %></dt>
-
-    <dt><%= t('getting_started.creating_repository.tags') %></dt>
-
-    <dt><%= t('getting_started.creating_repository.license_html',
-              license_link: link_to(t('getting_started.creating_repository.license_link'))) %></dt>
-
-  </dl>
+  <ol class="steps">
+    <li>
+      <%= t('getting_started.creating_repository.create_button_html') %>
+      <%= render 'getting_started/screenshot', name: 'create', alt: t('common.names.create_button_screenshot'), width: 1000, height: 559 %>
+    </li>
+    <li>
+      <%= t('getting_started.creating_repository.repository_name_html') %>
+      <%= render 'getting_started/screenshot', name: 'newrepo', alt: t('common.names.new_repository_screenshot'), width: 1000, height: 865 %>
+    </li>
+    <li><%= t('getting_started.creating_repository.description') %></li>
+    <li><%= t('getting_started.creating_repository.files') %></li>
+    <li><%= t('getting_started.creating_repository.photos_html') %></li>
+    <li><%= t('getting_started.creating_repository.category') %></li>
+    <li><%= t('getting_started.creating_repository.tags') %></li>
+    <li><%= t('getting_started.creating_repository.license_html',
+        license_link: link_to(t('getting_started.creating_repository.license_link'), licenses_cca_path)) %></li>
+  </ol>
 
 </section>

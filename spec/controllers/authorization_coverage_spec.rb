@@ -13,44 +13,13 @@ require "rails_helper"
 # filter chain alone shows. The action bodies are never run here; their behaviour is pinned by
 # the existing request specs.
 RSpec.describe "Authorization guard coverage", type: :controller do
-  sweep_route = Struct.new(:klass, :controller, :action, :parts)
+  include RouteSweep
 
-  routes = Rails.application.routes.routes.filter_map do |route|
-    controller = route.defaults[:controller]
-    action = route.defaults[:action]
-    next unless controller && action
-
-    klass = "#{controller.camelize}Controller".safe_constantize
-    next unless klass.respond_to?(:authorization_required) && klass.authorization_required
-
-    sweep_route.new(klass, controller, action, route.required_parts)
-  end.uniq { |r| [r.controller, r.action] }
+  routes = RouteSweep.routes.select { |r| r.klass.try(:authorization_required) }
 
   let(:user) { create(:user, :admin) }
 
-  def run_filters(route)
-    controller = route.klass.new
-    request = ActionController::TestRequest.create(route.klass)
-    request.path_parameters = route.parts.to_h { |part| [part, "1"] }.merge(controller: route.controller, action: route.action)
-    controller.set_request!(request)
-    controller.set_response!(route.klass.make_response!(request))
-    sign_in_stubs(controller)
-    stub_action_body(controller, route.action)
-    controller.process(route.action)
-    controller
-  end
-
-  def sign_in_stubs(controller)
-    signed_in_user = user
-    controller.define_singleton_method(:current_user) { signed_in_user }
-    controller.define_singleton_method(:session_user) { signed_in_user }
-  end
-
-  def stub_action_body(controller, action)
-    return unless controller.class.action_methods.include?(action)
-
-    controller.define_singleton_method(action) { head :ok }
-  end
+  def run_filters(route) = run_route_filters(route, user)
 
   it "covers the admin, staff, development program, volunteer and API areas" do
     controllers = routes.map(&:controller)

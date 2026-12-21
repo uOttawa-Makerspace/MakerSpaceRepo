@@ -18,7 +18,7 @@
             <div class="col-md-12">
               <div class="mb-3">
                 <%= f.label :space_id, t('admin_pages.contact_infos.select_space'), id: 'contact_info_space_label', class: 'form-label' %>
-                <%= f.select :space_id, options_from_collection_for_select(Space.all, :id, :name), {}, class: 'form-select form-control', aria: { labelledby: 'contact_info_space_label' } %>
+                <%= f.select :space_id, options_for_select(@space_options), {}, class: 'form-select form-control', data: { controller: 'tom-select', tom_select_preset_value: 'tags' }, aria: { labelledby: 'contact_info_space_label' } %>
               </div>
 
               <div class="mb-3 form-floating">

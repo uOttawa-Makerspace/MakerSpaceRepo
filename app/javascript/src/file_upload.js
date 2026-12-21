@@ -1,5 +1,8 @@
 import Sortable from "sortablejs";
 
+// Items still shown; removed server items are hidden until the form is saved.
+const VISIBLE_ITEMS = ".file-upload-item-preview:not([hidden])";
+
 //  Unique index counter
 let counter = Date.now();
 function getNextCounter() {
@@ -10,12 +13,31 @@ function getNextCounter() {
 // POSITION TRACKING
 //
 function updatePositions(container) {
-  container
-    .querySelectorAll(".file-upload-item-preview:not([hidden])")
-    .forEach((item, index) => {
-      const input = item.querySelector("[data-file-upload-position]");
-      if (input) input.value = index;
-    });
+  container.querySelectorAll(VISIBLE_ITEMS).forEach((item, index) => {
+    const input = item.querySelector("[data-file-upload-position]");
+    if (input) input.value = index;
+  });
+}
+
+// Only a sortable pane is renumbered: an unsortable one keeps the positions
+// the server rendered.
+function isSortable(container) {
+  return container.hasAttribute("data-file-upload-sortable");
+}
+
+function renumber(container) {
+  if (isSortable(container)) updatePositions(container);
+}
+
+//
+// DRAG HANDLE
+//
+function dragHandle() {
+  const handle = document.createElement("span");
+  handle.classList.add("file-upload-drag-handle");
+  handle.innerHTML = "&#x2630;";
+  handle.title = "Drag to reorder";
+  return handle;
 }
 
 //
@@ -37,70 +59,53 @@ function isFileAccepted(file, accept) {
 //
 // BUILD A SINGLE PREVIEW ITEM
 //
-function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
-  const isSortable = previewContainer.hasAttribute("data-file-upload-sortable");
 
-  const preview = document.createElement("div");
-  preview.classList.add("file-upload-item-preview");
-
-  //  Drag handle (sortable containers only)
-  if (isSortable) {
-    const handle = document.createElement("span");
-    handle.classList.add("file-upload-drag-handle");
-    handle.innerHTML = "&#x2630;";
-    handle.title = "Drag to reorder";
-    preview.appendChild(handle);
-  }
-
-  //  Thumbnail (decorative: the file name beside it names the item)
+// Thumbnail (decorative: the file name beside it names the item). A file the
+// browser cannot show is replaced by a placeholder.
+function thumbnail(file) {
   const img = document.createElement("img");
   img.alt = "";
   const objectURL = URL.createObjectURL(file);
-  img.addEventListener("error", (e) => {
+  img.addEventListener("error", () => {
     URL.revokeObjectURL(objectURL);
     const placeholder = document.createElement("div");
     placeholder.classList.add("file-upload-preview-failed");
-    e.currentTarget.replaceWith(placeholder);
+    img.replaceWith(placeholder);
   });
   img.addEventListener("load", () => URL.revokeObjectURL(objectURL));
   img.src = objectURL;
-  preview.appendChild(img);
+  return img;
+}
 
-  //  Filename
+function nameLabel(file) {
   const nameSpan = document.createElement("span");
   nameSpan.textContent = file.name;
   nameSpan.title = file.name;
-  preview.appendChild(nameSpan);
+  return nameSpan;
+}
 
-  //  Hidden <input type="file"> carrying the actual blob
-  const itemIndex = getNextCounter();
+// Hidden <input type="file"> carrying the actual blob
+function hiddenFileField(file, name) {
   const fileInput = document.createElement("input");
   fileInput.type = "file";
   fileInput.hidden = true;
   const dt = new DataTransfer();
   dt.items.add(file);
   fileInput.files = dt.files;
-  // Sometimes uploads are sent to a separate model (old paperclip), sometimes
-  // they're attached via has_many_attached (activestore). This allows us to
-  // have both.
-  if (fieldSuffix) {
-    fileInput.name = `${fieldPrefix}[${itemIndex}][${fieldSuffix}]`;
-  } else {
-    fileInput.name = `${fieldPrefix}[]`;
-  }
-  preview.appendChild(fileInput);
+  fileInput.name = name;
+  return fileInput;
+}
 
-  //  Position hidden input (sortable containers only)
-  if (isSortable && fieldSuffix) {
-    const posInput = document.createElement("input");
-    posInput.type = "hidden";
-    posInput.name = `${fieldPrefix}[${itemIndex}][position]`;
-    posInput.dataset.fileUploadPosition = "";
-    posInput.value = "0";
-    preview.appendChild(posInput);
-  }
+function positionField(name) {
+  const posInput = document.createElement("input");
+  posInput.type = "hidden";
+  posInput.name = name;
+  posInput.dataset.fileUploadPosition = "";
+  posInput.value = "0";
+  return posInput;
+}
 
-  //  Delete button
+function deleteButton(preview, previewContainer) {
   const deleteBtn = document.createElement("button");
   deleteBtn.textContent = "Delete";
   deleteBtn.type = "button";
@@ -108,12 +113,54 @@ function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
   deleteBtn.addEventListener("click", (e) => {
     e.preventDefault();
     preview.remove();
-    if (isSortable) updatePositions(previewContainer);
+    renumber(previewContainer);
   });
-  preview.appendChild(deleteBtn);
+  return deleteBtn;
+}
+
+function appendFileToPreview(file, previewContainer, fieldPrefix, fieldSuffix) {
+  const sortable = isSortable(previewContainer);
+  const item = `${fieldPrefix}[${getNextCounter()}]`;
+
+  const preview = document.createElement("div");
+  preview.classList.add("file-upload-item-preview");
+  if (sortable) preview.appendChild(dragHandle());
+  preview.appendChild(thumbnail(file));
+  preview.appendChild(nameLabel(file));
+  // Sometimes uploads are sent to a separate model (old paperclip), sometimes
+  // they're attached via has_many_attached (activestore). This allows us to
+  // have both.
+  const fileName = fieldSuffix ? `${item}[${fieldSuffix}]` : `${fieldPrefix}[]`;
+  preview.appendChild(hiddenFileField(file, fileName));
+  // Only a nested sortable item sends its position
+  if (sortable && fieldSuffix) {
+    preview.appendChild(positionField(`${item}[position]`));
+  }
+  preview.appendChild(deleteButton(preview, previewContainer));
 
   previewContainer.appendChild(preview);
-  if (isSortable) updatePositions(previewContainer);
+  renumber(previewContainer);
+}
+
+//
+// ADD FILES (chosen or dropped), up to the input's limit counting the items
+// already shown
+//
+function addFiles(files, input, previewContainer) {
+  const { fileUploadLimit, fileUploadPrefix, fileUploadSuffix } = input.dataset;
+  const limit = parseInt(fileUploadLimit, 10);
+  const current = previewContainer.querySelectorAll(VISIBLE_ITEMS).length;
+
+  files.forEach((file, i) => {
+    if (!limit || i + current < limit) {
+      appendFileToPreview(
+        file,
+        previewContainer,
+        fileUploadPrefix,
+        fileUploadSuffix,
+      );
+    }
+  });
 }
 
 //
@@ -124,22 +171,7 @@ function onFileUpload(evt) {
   const previewContainer = document.querySelector(
     input.dataset.fileUploadPreviewSelector,
   );
-  const limit = parseInt(input.dataset.fileUploadLimit, 10);
-  const current = previewContainer.querySelectorAll(
-    ".file-upload-item-preview:not([hidden])",
-  ).length;
-
-  Array.from(input.files).forEach((file, i) => {
-    if (!limit || i + current < limit) {
-      appendFileToPreview(
-        file,
-        previewContainer,
-        input.dataset.fileUploadPrefix,
-        input.dataset.fileUploadSuffix,
-      );
-    }
-  });
-
+  addFiles(Array.from(input.files), input, previewContainer);
   input.value = null;
 }
 
@@ -150,11 +182,7 @@ function setupSortable(container) {
   // Add drag handles to any pre-existing server-rendered items
   container.querySelectorAll(".file-upload-item-preview").forEach((item) => {
     if (!item.querySelector(".file-upload-drag-handle")) {
-      const handle = document.createElement("span");
-      handle.classList.add("file-upload-drag-handle");
-      handle.innerHTML = "&#x2630;";
-      handle.title = "Drag to reorder";
-      item.prepend(handle);
+      item.prepend(dragHandle());
     }
   });
 
@@ -168,37 +196,38 @@ function setupSortable(container) {
     preventOnFilter: false,
     onEnd: () => updatePositions(container),
   });
+  updatePositions(container);
 }
 
 //
 // DROP ZONE
 //
-function setupDropZone(dropZone, fileInput) {
-  const previewContainer = document.querySelector(
-    fileInput.dataset.fileUploadPreviewSelector,
-  );
+// Drags that carry no files (text, links) are left to the browser
+function onFileDrag(dropZone, type, handler) {
+  dropZone.addEventListener(type, (e) => {
+    if (e.dataTransfer.types.includes("Files")) handler(e);
+  });
+}
+
+function setupDropZone(dropZone, fileInput, previewContainer) {
+  // Entering a child of the zone fires another dragenter before the dragleave
+  // of the zone, so the highlight is cleared only when every enter has left.
   let enterCount = 0;
 
-  dropZone.addEventListener("dragenter", (e) => {
-    if (!e.dataTransfer.types.includes("Files")) return;
+  onFileDrag(dropZone, "dragenter", (e) => {
     e.preventDefault();
     enterCount++;
     dropZone.classList.add("file-upload-drop-active");
   });
 
-  dropZone.addEventListener("dragover", (e) => {
-    if (!e.dataTransfer.types.includes("Files")) return;
+  onFileDrag(dropZone, "dragover", (e) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "copy";
   });
 
-  dropZone.addEventListener("dragleave", (e) => {
-    if (!e.dataTransfer.types.includes("Files")) return;
-    enterCount--;
-    if (enterCount <= 0) {
-      enterCount = 0;
-      dropZone.classList.remove("file-upload-drop-active");
-    }
+  onFileDrag(dropZone, "dragleave", () => {
+    enterCount = Math.max(enterCount - 1, 0);
+    if (enterCount === 0) dropZone.classList.remove("file-upload-drop-active");
   });
 
   dropZone.addEventListener("drop", (e) => {
@@ -208,46 +237,33 @@ function setupDropZone(dropZone, fileInput) {
     enterCount = 0;
     dropZone.classList.remove("file-upload-drop-active");
 
-    const limit = parseInt(fileInput.dataset.fileUploadLimit, 10);
-    const current = previewContainer.querySelectorAll(
-      ".file-upload-item-preview:not([hidden])",
-    ).length;
-    const accept = fileInput.accept || "";
-
-    Array.from(e.dataTransfer.files)
-      .filter((file) => isFileAccepted(file, accept))
-      .forEach((file, i) => {
-        if (!limit || i + current < limit) {
-          appendFileToPreview(
-            file,
-            previewContainer,
-            fileInput.dataset.fileUploadPrefix,
-            fileInput.dataset.fileUploadSuffix,
-          );
-        }
-      });
+    const accepted = Array.from(e.dataTransfer.files).filter((file) =>
+      isFileAccepted(file, fileInput.accept),
+    );
+    addFiles(accepted, fileInput, previewContainer);
   });
 }
 
 //
 // BOOTSTRAP
 //
-// Fallback to name if data-file-upload-prefix is missing
+// Fallback to name if data-file-upload-prefix is missing; an empty result
+// means there is no prefix
 function fieldPrefix(target) {
-  return (
-    target.dataset.fileUploadPrefix ||
-    (target.name ? target.name.replace(/\[\]$/, "") : null)
-  );
+  return target.dataset.fileUploadPrefix || target.name.replace(/\[\]$/, "");
 }
+
+// Default suffix for nested attributes, by the first match in the prefix
+const DEFAULT_SUFFIXES = [
+  ["photos_attributes", "image"],
+  ["repo_files_attributes", "file"],
+];
 
 // Infer default suffix for nested attributes if not specified
 function applyDefaultSuffix(target, prefix) {
   if (target.dataset.fileUploadSuffix) return;
-  if (prefix.includes("photos_attributes")) {
-    target.dataset.fileUploadSuffix = "image";
-  } else if (prefix.includes("repo_files_attributes")) {
-    target.dataset.fileUploadSuffix = "file";
-  }
+  const match = DEFAULT_SUFFIXES.find(([nested]) => prefix.includes(nested));
+  if (match) target.dataset.fileUploadSuffix = match[1];
 }
 
 // Pre-existing items: hook up delete buttons
@@ -255,15 +271,12 @@ function setupExistingDeletes(preview) {
   preview.querySelectorAll(".file-upload-item-preview").forEach((box) => {
     const deleteBtn = box.querySelector("[data-file-upload-item-delete]");
     const destroyInput = box.querySelector("[data-file-upload-hidden-destroy]");
-    if (deleteBtn && destroyInput) {
-      deleteBtn.addEventListener("click", () => {
-        box.hidden = true;
-        destroyInput.value = true;
-        if (preview.hasAttribute("data-file-upload-sortable")) {
-          updatePositions(preview);
-        }
-      });
-    }
+    if (!deleteBtn || !destroyInput) return;
+    deleteBtn.addEventListener("click", () => {
+      box.hidden = true;
+      destroyInput.value = true;
+      renumber(preview);
+    });
   });
 }
 
@@ -290,6 +303,12 @@ function createFileInput(target) {
     return;
   }
 
+  enhance(target, prefix, preview);
+}
+
+// The input hands its files to hidden fields in the preview pane, so it
+// stops carrying a name itself.
+function enhance(target, prefix, preview) {
   target.dataset.fileUploadPrefix = prefix;
   applyDefaultSuffix(target, prefix);
   target.removeAttribute("name");
@@ -298,16 +317,11 @@ function createFileInput(target) {
   setupExistingDeletes(preview);
 
   // Sortable reordering (gallery images)
-  if (preview.hasAttribute("data-file-upload-sortable")) {
-    setupSortable(preview);
-    updatePositions(preview);
-  }
+  if (isSortable(preview)) setupSortable(preview);
 
   // Drop zone
   const dropZone = target.closest(".file-upload-drop-zone");
-  if (dropZone) {
-    setupDropZone(dropZone, target);
-  }
+  if (dropZone) setupDropZone(dropZone, target, preview);
 }
 
 //

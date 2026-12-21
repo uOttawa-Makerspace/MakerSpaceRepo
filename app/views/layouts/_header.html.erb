@@ -4,8 +4,16 @@
             <a class="navbar-brand text-nowrap me-2 me-xxxl-3" href="/"><strong>Maker</strong>Repo</a>
             
             <% unless signed_in? %>
-                <%# Sign in button on mobile navbar line %>
-                <a class="nav-link d-xl-none ms-auto me-2 text-white fw-bold" data-bs-toggle="modal" data-bs-target="#loginModal" href=""><%= t('navbar.sign_in') %></a>
+                <%# Sign in button on mobile navbar line. Its slot takes the space left beside the brand, so the toggler
+                    never wraps to a second line (not even in the wider fallback font shown before Roboto loads). Below
+                    400px the short label replaces the full one (only one is displayed, so screen readers get one name);
+                    Register stays in the sign-in dialog. The ellipsis is a last resort for a very wide font. %>
+                <div class="navbar-sign-in d-flex d-xl-none justify-content-end me-2">
+                    <a class="nav-link text-truncate text-white fw-bold" data-bs-toggle="modal" data-bs-target="#loginModal" href="">
+                        <span class="navbar-sign-in-full"><%= t('navbar.sign_in') %></span>
+                        <span class="navbar-sign-in-short"><%= t('sessions.login.sign_in') %></span>
+                    </a>
+                </div>
             <% end %>
 
             <button class="navbar-toggler <%= 'ms-auto' if signed_in? %>" id="navbar-toggle-button" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="<%= t('common.names.toggle_navigation') %>">
@@ -92,7 +100,7 @@
                     <% else %>
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle px-xl-1 px-xxxl-2 text-nowrap d-flex align-items-center gap-1" href="<%= user_path(@user.username) %>" role="button" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" style="text-transform: none;">
-                                <%= image_tag @user.display_avatar, class: 'avatar', alt: t('common.names.avatar'), loading: 'lazy', decoding: 'async' %>
+                                <%= image_tag @user.display_avatar(:icon), class: 'avatar', alt: t('common.names.avatar'), loading: 'lazy', decoding: 'async' %>
                                 <span class="navbar-compact-label navbar-username"><%= @user.username %></span>
                             </a>
                             <div class="dropdown-menu dropdown-menu-end">

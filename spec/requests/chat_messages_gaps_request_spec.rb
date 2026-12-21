@@ -6,7 +6,7 @@ require "rails_helper"
 # rules, rendering corners and HTML escaping, all by delivered
 # mail outcome.
 
-RSpec.describe "ChatMessages gaps", type: :request do
+RSpec.describe "ChatMessages gaps", type: :request, mutant_expression: "ChatMessagesController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:other_staff) { create(:user, :staff) }
@@ -30,7 +30,9 @@ RSpec.describe "ChatMessages gaps", type: :request do
     ActionMailer::Base.deliveries
   end
 
-  describe "notification recipients" do
+  describe "notification recipients", mutant_expression: "ChatMessagesController#create" do
+    include_context "with no chat extra recipients"
+
     it "mails the owner when staff posts the first message of an order thread" do
       order = active_order!
       session_login!(staff)
@@ -75,18 +77,6 @@ RSpec.describe "ChatMessages gaps", type: :request do
       expect(deliveries.last.subject).to eq("MakerRepo - Nouveau message // New message")
     end
 
-    # users 25 and 1607 are the default extra notification
-    # recipients (Setting.chat_extra_recipients); where those ids exist they are mailed on
-    # every thread, even if they never took part.
-    it "always includes the users with the default extra recipients 25 and 1607" do
-      hard_coded = [create(:user, :staff, id: 25), create(:user, :staff, id: 1607)]
-      order = active_order!
-      session_login!(owner)
-      perform_enqueued_jobs { post_message(order, "Is anybody there?") }
-
-      expect(deliveries.map(&:to)).to match_array(hard_coded.map { |user| [user.email] })
-    end
-
     it "does not mail an earlier poster who is no longer staff, but still mails current staff and the owner" do
       order = active_order!
       travel_to(2.hours.ago) do
@@ -124,9 +114,9 @@ RSpec.describe "ChatMessages gaps", type: :request do
     end
 
     it "mails the extra recipients saved in the setting instead of the default ones, ids and addresses alike" do
+      create_default_chat_extra_recipients!
       listed = create(:user, :staff)
       Setting.set(Setting::CHAT_EXTRA_RECIPIENTS_KEY, "#{listed.id}, desk@example.com\n#{owner.email.upcase}")
-      create(:user, :staff, id: 25)
       order = active_order!
       session_login!(staff)
       perform_enqueued_jobs { post_message(order, "Hello") }
@@ -135,8 +125,8 @@ RSpec.describe "ChatMessages gaps", type: :request do
     end
 
     it "mails nobody extra when the setting is saved empty" do
+      create_default_chat_extra_recipients!
       Setting.set(Setting::CHAT_EXTRA_RECIPIENTS_KEY, "")
-      create(:user, :staff, id: 25)
       order = active_order!
       session_login!(owner)
       perform_enqueued_jobs { post_message(order, "Hello") }
@@ -154,19 +144,31 @@ RSpec.describe "ChatMessages gaps", type: :request do
 
       expect(deliveries.flat_map(&:to)).not_to include(gone.email)
     end
+  end
 
-    it "does not mail a hard-coded user about their own message" do
-      author = create(:user, :staff, id: 25)
-      other = create(:user, :staff, id: 1607)
+  # Until the setting is saved, the users at the default extra recipient ids are mailed on every thread, even if they
+  # never took part.
+  describe "default extra recipients", mutant_expression: "ChatMessagesController#create" do
+    it "mails the users at the default extra recipient ids while the setting is unsaved" do
+      default_recipients = create_default_chat_extra_recipients!
+      order = active_order!
+      session_login!(owner)
+      perform_enqueued_jobs { post_message(order, "Is anybody there?") }
+
+      expect(deliveries.map(&:to)).to match_array(default_recipients.map { |user| [user.email] })
+    end
+
+    it "does not mail a default extra recipient about their own message" do
+      author, other = create_default_chat_extra_recipients!
       order = active_order!
       session_login!(author)
-      perform_enqueued_jobs { post_message(order, "Posting as 25") }
-      expect(deliveries.last.to).to eq([other.email])
+      perform_enqueued_jobs { post_message(order, "Posting as a default recipient") }
+      expect(deliveries.map(&:to)).to match_array([[owner.email], [other.email]])
     end
   end
 
   # Replies stay on the order page: no Reply-To, and the sender's address is in no header.
-  describe "ChatMessageMailer headers" do
+  describe "ChatMessageMailer headers", mutant_expression: "ChatMessageMailer*" do
     it "has no reply-to, no respond_to header, and only the one recipient in To" do
       order = active_order!
       message = ChatMessage.create!(job_order: order, sender: staff, message: "hello")
@@ -179,7 +181,7 @@ RSpec.describe "ChatMessages gaps", type: :request do
     end
   end
 
-  describe "rendering" do
+  describe "rendering", mutant_expression: "ChatMessagesController#index" do
     it "renders an empty thread as an empty 200 body" do
       order = active_order!
       session_login!(owner)

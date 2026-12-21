@@ -3,7 +3,13 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/training_sessions.md
-RSpec.describe "/api/v1 training sessions", type: :request do
+RSpec.describe "/api/v1 training sessions",
+  type: :request,
+  mutant_expression: [
+    "Api::V1::TrainingSessionsController*",
+    "Api::V1::TrainingSessionOptionsController*",
+    "Api::V1::TrainingSessionCertificationsController*",
+  ] do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:space) { create(:space, name: "Alpha Lab") }
   let(:training) { create(:training, spaces: [space]) }
@@ -24,7 +30,7 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     post(path, params: payload.to_json, headers: json_headers.merge(as ? auth(as) : {}).merge(headers))
   end
 
-  describe "GET /api/v1/training_sessions" do
+  describe "GET /api/v1/training_sessions", mutant_expression: "Api::V1::TrainingSessionsController#index" do
     let!(:mine) { create(:training_session, user: staff, training: training, space: space, level: "Beginner", course: "Intro") }
 
     it "401s a guest and 403s a regular user" do
@@ -71,7 +77,8 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     end
   end
 
-  describe "GET /api/v1/training_session_options" do
+  describe "GET /api/v1/training_session_options",
+    mutant_expression: "Api::V1::TrainingSessionOptionsController#show" do
     it "401s a guest and 403s a regular user" do
       api_get "/api/v1/training_session_options?space_id=#{space.id}"
       expect(response).to have_http_status(:unauthorized)
@@ -104,6 +111,34 @@ RSpec.describe "/api/v1 training sessions", type: :request do
       expect(body["trainings"]).to eq([[training.id, training.name_en]])
     end
 
+    it "treats an empty space_id as omitted: the caller's current space" do
+      staff.update_columns(space_id: space.id)
+      training
+      create(:training, spaces: [unassigned_space])
+      api_get "/api/v1/training_session_options?space_id=", as: staff
+      expect(response).to have_http_status(:ok)
+      expect(body["trainings"]).to eq([[training.id, training.name_en]])
+    end
+
+    it "answers 403 space_not_assigned only when no space exists, so the caller has no current space" do
+      expect(Space.count).to eq(0)
+      loner = create(:user, :staff)
+      api_get "/api/v1/training_session_options", as: loner
+      expect(response).to have_http_status(:forbidden)
+      expect(error["code"]).to eq("space_not_assigned")
+      expect(error["message"]).to eq("You are not assigned to that space")
+    end
+
+    it "lists the trainings of the requested space only, and only id and name for trainees" do
+      training
+      create(:training, spaces: [unassigned_space])
+      create(:lab_session, user: student, space: space, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
+      create(:lab_session, user: second, space: unassigned_space, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
+      api_get "/api/v1/training_session_options?space_id=#{space.id}", as: staff
+      expect(body["trainings"]).to eq([[training.id, training.name_en]])
+      expect(body["trainees"]).to eq([[student.id, student.name]])
+    end
+
     it "uses the saved space when space_id is omitted, even one the caller is not assigned to" do
       staff.update_columns(space_id: unassigned_space.id)
       training
@@ -132,7 +167,7 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     end
   end
 
-  describe "POST /api/v1/training_sessions" do
+  describe "POST /api/v1/training_sessions", mutant_expression: "Api::V1::TrainingSessionsController#create" do
     let(:payload) do
       { space_id: space.id, training_id: training.id, level: "Intermediate", course: "no course",
         user_ids: [student.id.to_s, second.id] }
@@ -321,7 +356,8 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     end
   end
 
-  describe "POST /api/v1/training_sessions/:id/certifications" do
+  describe "POST /api/v1/training_sessions/:id/certifications",
+    mutant_expression: "Api::V1::TrainingSessionCertificationsController#create" do
     let!(:record) { create(:training_session, user: staff, training: training, space: space, level: "Intermediate") }
     let(:path) { "/api/v1/training_sessions/#{record.id}/certifications" }
 
@@ -399,6 +435,18 @@ RSpec.describe "/api/v1 training sessions", type: :request do
     it "answers certified false when a certification fails to save" do
       allow_any_instance_of(Certification).to receive(:save).and_return(false)
       api_post path, as: staff
+      expect(body).to eq("certified" => false)
+    end
+
+    it "saves none of the certifications when one fails, still answering certified false" do
+      # Every trainee shares the session's level, so the second trainee's save is refused at the model boundary.
+      allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+        original.call(**attributes).tap do |cert|
+          allow(cert).to receive(:save) { false } if cert.user_id == second.id
+        end
+      end
+      expect { api_post path, as: staff }.not_to change(Certification, :count)
+      expect(response).to have_http_status(:ok)
       expect(body).to eq("certified" => false)
     end
 

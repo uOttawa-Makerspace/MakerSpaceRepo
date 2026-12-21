@@ -11,8 +11,8 @@
 #
 # - listed: the payable (Payments::ShopifyAdapter::DraftStatus::PAYABLE: OPEN, INVOICE_SENT) draft orders tagged
 #   with THIS environment's operating tag of the model (so another environment's drafts, and the other models'
-#   drafts, which carry other operating tags, are never listed), paginated (a repeated cursor or MAX_PAGES ends the
-#   listing, unresolved), and older than #min_age when the kind has one;
+#   drafts, which carry other operating tags, are never listed), paginated (a missing or repeated cursor or MAX_PAGES
+#   ends the listing, unresolved), and older than #min_age when the kind has one;
 # - a listed draft without exactly one valid marker (a draft made before the marker existed) is not touched;
 # - decided and acted on per draft by the kind's #reconcile_draft, in ONE locked operation: under the record's row
 #   lock it is re-read, the draft is kept when the database backs it, otherwise the draft is fetched and deleted
@@ -66,7 +66,7 @@ class ShopifyDraftSweep
 
   def self.run(max_deletes: self::MAX_DELETES) = new(max_deletes: max_deletes).run
 
-  def initialize(max_deletes: self.class::MAX_DELETES)
+  def initialize(max_deletes:)
     @max_deletes = max_deletes
     @counts = Hash.new(0)
     @run_lines = [] # unresolved lines about the run itself (listing, kill switch), before the per-draft lines
@@ -152,10 +152,10 @@ class ShopifyDraftSweep
   def describe(error) = error.message.blank? || error.message == error.class.name ? error.class.name : "#{error.class}: #{error.message}"
 
   # The end of the run, which never fails silently and never raises: each step that raises is reported (minimal
-  # context) and the next one still happens; a report is always returned.
+  # context) and the next one still happens; a report is always returned. `report` is the run's own (#with_sweep_lock
+  # always answers one) unless something escaped the run, when the abort's report replaces it.
   def flush(report, error)
     report = abort_report(error) if error || @escaping
-    report ||= guarded("build_report") { build_report } || failed_report
     report_errors
     guarded("report_once") { report_once(report) } unless report.ok?
     report
@@ -184,7 +184,6 @@ class ShopifyDraftSweep
   end
 
   def failed_report(*lines)
-    lines = ["the run's report could not be built"] if lines.empty?
     Report.new(counts: self.class::OUTCOMES.index_with(0), unresolved: lines, unresolved_gids: [], skipped: false)
   end
 
@@ -259,7 +258,8 @@ class ShopifyDraftSweep
   def operating_tag = model.draft_order_operating_tag
 
   # [[draft gid, record id], ...], each gid once. All pages are read before anything is deleted. A page that cannot
-  # be read, a repeated cursor or too many pages ends the listing and is unresolved (the next run reads it again).
+  # be read, a page that does not say whether more pages follow, a missing or repeated cursor or too many pages ends
+  # the listing and is unresolved (the next run reads it again). Only the listed drafts are acted on, so an incomplete listing never deletes a draft it did not read.
   def list_payable_drafts
     found = {}
     cursors = Set.new
@@ -267,14 +267,8 @@ class ShopifyDraftSweep
     self.class::MAX_PAGES.times do
       page = Payments::ShopifyAdapter::DraftOrders.payable_page(tag: operating_tag, first: self.class::PAGE_SIZE, after: cursor)
       page["nodes"].each { |node| (pair = marked(node)) && found[pair.first] ||= pair.last }
-      info = page["pageInfo"]
-      return found.to_a unless info["hasNextPage"] && info["endCursor"].present?
-
-      cursor = info["endCursor"]
-      unless cursors.add?(cursor)
-        @run_lines << "listing open drafts: the page cursor #{cursor.inspect} repeated, the listing is incomplete"
-        return found.to_a
-      end
+      cursor = next_cursor(page["pageInfo"], cursors)
+      return found.to_a unless cursor
     end
     @run_lines << "listing open drafts: more than #{self.class::MAX_PAGES} pages, the listing is incomplete"
     found.to_a
@@ -282,6 +276,31 @@ class ShopifyDraftSweep
     Rails.logger.error("[#{self.class.name}] listing failed: #{e.class}: #{e.message}")
     @run_lines << "listing open drafts (#{e.class}): #{e.message}"
     found.to_a
+  end
+
+  # The cursor of the page after the one whose pageInfo is `info`, or nil when the listing ends there: at the last
+  # page, or, with a run line saying the listing is incomplete, when the page info does not say whether more pages
+  # follow (Shopify always sends hasNextPage as true or false), or says they do but gives no cursor or one already in
+  # `seen`.
+  def next_cursor(info, seen)
+    more = info["hasNextPage"]
+    return nil if more == false
+    unless more == true
+      return incomplete_listing("the page info does not say whether more pages follow " \
+                                "(hasNextPage: #{more.inspect.truncate(40)})")
+    end
+
+    cursor = info["endCursor"]
+    return cursor if cursor.present? && seen.add?(cursor)
+
+    reason = cursor.present? ? "the page cursor #{cursor.inspect} repeated" : "more pages follow but no page cursor was given"
+    incomplete_listing(reason)
+  end
+
+  # Records why the listing of open drafts ended early; nil, so the listing stops there.
+  def incomplete_listing(reason)
+    @run_lines << "listing open drafts: #{reason}, the listing is incomplete"
+    nil
   end
 
   # [gid, record id] for a payable draft of this environment with exactly one marker of the model, else nil (counted as

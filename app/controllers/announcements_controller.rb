@@ -57,6 +57,7 @@ class AnnouncementsController < StaffAreaController
   def announcement_params
     params.require(:announcement).permit(
       :description,
+      :description_fr,
       :public_goal,
       :active,
       :end_date

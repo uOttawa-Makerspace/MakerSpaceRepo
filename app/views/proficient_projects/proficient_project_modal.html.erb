@@ -2,7 +2,7 @@
     <div class="card">
         <div class="card-header bg-primary text-light">Proficient Project Information</div>
         <div class="card-body">
-            <h6>Title: <%= @proficient_project.title %></h6>
+            <h6>Title: <%= @proficient_project.localized_title %></h6>
             <h6>Level: <%= @proficient_project.level %></h6>
             <h6>Virtual Project: <%= @proficient_project.is_virtual? ? 'Yes' : 'No' %></h6>
             <h6>Has Project Kit: <%= @proficient_project.has_project_kit? ? 'Yes' : 'No' %></h6>
@@ -13,7 +13,7 @@
     <div class="card">
         <div class="card-header bg-primary text-light">Proficient Project Description</div>
         <div class="card-body">
-            <%= sanitize @proficient_project.description %>
+            <%= sanitize @proficient_project.localized_description %>
         </div>
     </div>
 

@@ -11,7 +11,7 @@ require "rails_helper"
 #                        it); an open draft (paid in store) is deleted; leaving PAID asks Shopify nothing
 #   everything else      deleted
 # A delete Shopify refuses refuses the status change; nothing is committed.
-RSpec.describe "Job order drafts on status changes", type: :request do
+RSpec.describe "Job order drafts on status changes", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/invoice" } }
@@ -46,7 +46,8 @@ RSpec.describe "Job order drafts on status changes", type: :request do
     shopify.delete_user_errors = [{ "field" => "id", "message" => "cannot delete a completed draft order" }]
   end
 
-  describe "declining" do
+  describe "declining",
+    mutant_expression: ["JobOrdersController#user_magic_approval_confirmation", "JobOrdersController#quote"] do
     it "voids the draft when the customer declines through the emailed link" do
       order, = order_with_draft!(:user_approval)
       patch user_magic_approval_confirmation_job_orders_path, params: { token: order.approval_token, approved: "false" }
@@ -77,6 +78,7 @@ RSpec.describe "Job order drafts on status changes", type: :request do
       expect(status_names(order)).to eq(before)
       expect(order.reload.shopify_draft_order_id).to eq(draft_id)
       expect(order.chat_messages).to be_empty
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -90,7 +92,8 @@ RSpec.describe "Job order drafts on status changes", type: :request do
     end
   end
 
-  describe "marking paid" do
+  describe "marking paid",
+    mutant_expression: ["JobOrdersController#paid", "JobOrdersController#picked_up", "JobOrdersController#quote"] do
     it "deletes an open draft when staff record an in-store payment, so it cannot be paid twice" do
       order, = order_with_draft!(:completed)
       session_login!(staff)
@@ -172,7 +175,7 @@ RSpec.describe "Job order drafts on status changes", type: :request do
     end
   end
 
-  describe "re-quoting" do
+  describe "re-quoting", mutant_expression: "JobOrdersController#quote" do
     it "voids the draft even when the new quote has the same prices (the customer approves again)" do
       order, task = order_with_draft!(:completed)
       session_login!(staff)

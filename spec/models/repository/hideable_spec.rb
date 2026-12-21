@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Repository::Hideable do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:owner) { create(:user, :regular_user) }
   let!(:repo) { create(:repository, owner: owner, title: "Scope Check", users: [owner]) }
 
@@ -74,6 +76,58 @@ RSpec.describe Repository::Hideable do
       repo.hide!(by: admin)
       repo.hide!(by: owner)
       expect(Repository.unscoped.find(repo.id).hidden_reason).to eq("admin_deleted")
+    end
+
+    it "stamps the time it was hidden" do
+      now = whole_second_now
+
+      travel_to(now) { repo.hide!(by: owner) }
+
+      expect(Repository.unscoped.find(repo.id).updated_at).to eq(now)
+    end
+
+    it "answers false and takes nothing twice for a copy loaded before another request hid it" do
+      stale = Repository.find(repo.id)
+      repo.hide!(by: admin)
+      owner.update!(reputation: 100)
+
+      expect(stale.hide!(by: owner)).to be(false)
+
+      expect(owner.reload.reputation).to eq(100)
+      expect(Repository.unscoped.find(repo.id).hidden_reason).to eq("admin_deleted")
+    end
+
+    context "with a zip of the repository in the download cache" do
+      before do
+        FileUtils.mkdir_p(repo.zip_path.dirname)
+        File.write(repo.zip_path, "zip")
+      end
+
+      after { FileUtils.rm_f(repo.zip_path) }
+
+      it "drops the cached zip" do
+        repo.hide!(by: owner)
+
+        expect(File.exist?(repo.zip_path)).to be(false)
+      end
+
+      it "drops it only once the surrounding transaction has committed" do
+        Repository.transaction do
+          repo.hide!(by: owner)
+          expect(File.exist?(repo.zip_path)).to be(true)
+        end
+
+        expect(File.exist?(repo.zip_path)).to be(false)
+      end
+
+      it "keeps the cached zip when the repository was already hidden" do
+        repo.hide!(by: owner)
+        File.write(repo.zip_path, "zip")
+
+        repo.hide!(by: owner)
+
+        expect(File.exist?(repo.zip_path)).to be(true)
+      end
     end
 
     it "keeps the title reserved for the owner while it is hidden" do
@@ -154,10 +208,40 @@ RSpec.describe Repository::Hideable do
     end
 
     it "refuses when the owner's account is deleted, saying so" do
+      # Another account exists, so the refusal is about this owner, not about there being no users.
+      create(:user, :regular_user)
       owner.update_columns(deleted: true)
       expect(repo.restore!).to be(false)
       expect(repo.errors.full_messages).to eq(["The owner's account is deleted. Restore the account to bring its repositories back."])
       expect(Repository.unscoped.find(repo.id).deleted).to be(true)
+    end
+
+    it "stamps the time it was restored" do
+      now = whole_second_now
+
+      travel_to(now) { repo.restore! }
+
+      expect(Repository.find(repo.id).updated_at).to eq(now)
+    end
+
+    it "answers false and gives nothing twice for a copy loaded before another request restored it" do
+      stale = Repository.unscoped.find(repo.id)
+      repo.restore!
+      owner.update!(reputation: 50)
+
+      expect(stale.restore!).to be(false)
+
+      expect(owner.reload.reputation).to eq(50)
+      expect(stale.errors.full_messages).to eq(["It is already restored."])
+    end
+
+    it "forgets the refusal of an earlier attempt once it succeeds" do
+      repo.restore!
+      repo.restore!
+      repo.hide!(by: owner)
+
+      expect(repo.restore!).to be(true)
+      expect(repo.errors).to be_empty
     end
 
     it "does not mind a visible repository of another owner with the same title" do

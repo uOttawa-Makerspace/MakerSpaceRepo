@@ -67,7 +67,7 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
               end_date: 1.week.ago.end_of_week.strftime("%Y-%m-%d"),
               type: "certifications"
             }
-        expect(response.header["Content-Type"]).to eq("application/xlsx")
+        expect(response.header["Content-Type"]).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.header["Content-Disposition"]).to include(
           "certifications_#{1.week.ago.beginning_of_week.strftime("%Y-%m-%d")}_#{1.week.ago.end_of_week.strftime("%Y-%m-%d")}.xlsx"
         )
@@ -141,7 +141,7 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
               end_date: 1.week.ago.end_of_week.strftime("%Y-%m-%d"),
               type: "new_projects"
             }
-        expect(response.header["Content-Type"]).to eq("application/xlsx")
+        expect(response.header["Content-Type"]).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.header["Content-Disposition"]).to include(
           "new_projects_#{1.week.ago.beginning_of_week.strftime("%Y-%m-%d")}_#{1.week.ago.end_of_week.strftime("%Y-%m-%d")}.xlsx"
         )
@@ -178,7 +178,7 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
               end_date: 1.week.ago.end_of_week.strftime("%Y-%m-%d"),
               type: "new_users"
             }
-        expect(response.header["Content-Type"]).to eq("application/xlsx")
+        expect(response.header["Content-Type"]).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.header["Content-Disposition"]).to include(
           "new_users_#{1.week.ago.beginning_of_week.strftime("%Y-%m-%d")}_#{1.week.ago.end_of_week.strftime("%Y-%m-%d")}.xlsx"
         )
@@ -215,7 +215,7 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
               end_date: 1.week.ago.end_of_week.strftime("%Y-%m-%d"),
               type: "trainings"
             }
-        expect(response.header["Content-Type"]).to eq("application/xlsx")
+        expect(response.header["Content-Type"]).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.header["Content-Disposition"]).to include(
           "trainings_#{1.week.ago.beginning_of_week.strftime("%Y-%m-%d")}_#{1.week.ago.end_of_week.strftime("%Y-%m-%d")}.xlsx"
         )
@@ -256,7 +256,7 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
               end_date: 1.week.ago.end_of_week.strftime("%Y-%m-%d"),
               type: "training_attendees"
             }
-        expect(response.header["Content-Type"]).to eq("application/xlsx")
+        expect(response.header["Content-Type"]).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.header["Content-Disposition"]).to include(
           "training_attendees_#{1.week.ago.beginning_of_week.strftime("%Y-%m-%d")}_#{1.week.ago.end_of_week.strftime("%Y-%m-%d")}.xlsx"
         )
@@ -293,7 +293,7 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
               end_date: 1.week.ago.end_of_week.strftime("%Y-%m-%d"),
               type: "visitors"
             }
-        expect(response.header["Content-Type"]).to eq("application/xlsx")
+        expect(response.header["Content-Type"]).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.header["Content-Disposition"]).to include(
           "visitors_#{1.week.ago.beginning_of_week.strftime("%Y-%m-%d")}_#{1.week.ago.end_of_week.strftime("%Y-%m-%d")}.xlsx"
         )
@@ -334,7 +334,7 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller do
               end_date: 1.week.ago.end_of_week.strftime("%Y-%m-%d"),
               type: "visits_by_hour"
             }
-        expect(response.header["Content-Type"]).to eq("application/xlsx")
+        expect(response.header["Content-Type"]).to eq(SpreadsheetFile::CONTENT_TYPE)
         expect(response.header["Content-Disposition"]).to include(
           "visits_by_hour_#{1.week.ago.beginning_of_week.strftime("%Y-%m-%d")}_#{1.week.ago.end_of_week.strftime("%Y-%m-%d")}.xlsx"
         )

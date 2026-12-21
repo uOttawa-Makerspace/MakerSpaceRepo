@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The staff dashboard pages and their messages follow the chosen language. The staff app's
 # JSON keeps its English error text in either language.
-RSpec.describe "Staff dashboard in French", type: :request do
+RSpec.describe "Staff dashboard in French", type: :request, mutant_expression: "StaffDashboardController*" do
   include StaffDashboardSpecHelpers
 
   let!(:space) { create(:space, name: "Makerspace", max_capacity: 1) }

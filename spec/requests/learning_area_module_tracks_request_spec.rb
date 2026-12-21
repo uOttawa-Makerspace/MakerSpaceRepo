@@ -5,7 +5,8 @@ require "rails_helper"
 # The subskill page and the module page show the signed-in user's progress on each module: a start button with no
 # track, a mark-completed button while in progress, a check once completed. A SCORM module hands the user's saved
 # SCORM state to its player. The tracks are read once for the page, not by a query per module.
-RSpec.describe "Learning area module tracks on the subskill and module pages", type: :request do
+RSpec.describe "Learning area module tracks on the subskill and module pages", type: :request,
+  mutant_expression: "LearningAreaController*" do
   let(:training) { create(:training) }
 
   def add_module(title)
@@ -34,9 +35,7 @@ RSpec.describe "Learning area module tracks on the subskill and module pages", t
   end
 
   def track_queries(path)
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].include?('FROM "learning_module_tracks"') && !payload[:cached] }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get path }
+    sqls = capture_queries(ignore: []) { get path }.grep(/FROM "learning_module_tracks"/)
     expect(response).to have_http_status(:ok)
     sqls
   end
@@ -51,7 +50,7 @@ RSpec.describe "Learning area module tracks on the subskill and module pages", t
     expect(CGI.unescape(response.location)).to eq("http://www.example.com/login?back_to=/learning_area/#{learning_module.id}")
   end
 
-  context "when signed in" do
+  context "when signed in", mutant_expression: ["LearningAreaController#subskill", "LearningAreaController#show"] do
     let!(:user) { sign_in_as(:regular) }
     let(:other_user) { create(:user, :regular_user) }
 

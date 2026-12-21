@@ -6,7 +6,12 @@ require "rails_helper"
 # name and skill colour. A badge's training comes through its training session, or through the proficient project for
 # a badge earned there. The trainings are loaded once for the whole list, so the number of queries does not grow with
 # the number of badges. The counts start at two badges: with one, the query cache can hide a repeated read.
-RSpec.describe "Badge lists: queries", type: :request do
+RSpec.describe "Badge lists: queries",
+  type: :request,
+  mutant_expression: [
+    "StaticPagesController*",
+    "DevelopmentProgramsController*",
+  ] do
   let(:member) { create(:user, :regular_user) }
   let(:skill_colours) { { 1 => "#488b2c", 2 => "#dc4720" } }
 
@@ -50,7 +55,7 @@ RSpec.describe "Badge lists: queries", type: :request do
 
   before { log_in!(member) }
 
-  describe "home page badge card" do
+  describe "home page badge card", mutant_expression: "StaticPagesController#home" do
     it "shows each badge with its training's name and skill colour" do
       certs = add_badges(1)
       get root_path
@@ -71,7 +76,7 @@ RSpec.describe "Badge lists: queries", type: :request do
     end
   end
 
-  describe "all badges page" do
+  describe "all badges page", mutant_expression: "DevelopmentProgramsController#all_badges" do
     it "shows each badge under its skill with its training's name and skill colour" do
       certs = add_badges(1)
       get all_badges_development_programs_path

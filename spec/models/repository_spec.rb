@@ -145,28 +145,6 @@ RSpec.describe Repository, type: :model do
     end
   end
 
-  describe "#scopes" do
-    context "#between_dates_picked" do
-      it "should return one" do
-        create(:repository, created_at: "2017-07-07 19:15:39.406247")
-        start_date = DateTime.new(2016, 2, 3, 4, 5, 6)
-        end_date = DateTime.new(2018, 2, 3, 4, 5, 6)
-        expect(
-          Repository.between_dates_picked(start_date, end_date).count
-        ).to eq(1)
-      end
-
-      it "should return zero" do
-        create(:repository, created_at: "2020-07-07 19:15:39.406247")
-        start_date = DateTime.new(2019, 2, 3, 4, 5, 6)
-        end_date = DateTime.new(2020, 2, 3, 4, 5, 6)
-        expect(
-          Repository.between_dates_picked(start_date, end_date).count
-        ).to eq(0)
-      end
-    end
-  end
-
   describe "methods" do
     context "#private?" do
       it "shoudn't be private" do
@@ -227,6 +205,25 @@ RSpec.describe Repository, type: :model do
       expect(repository.editable_by?(stranger)).to be(false)
       expect(repository.editable_by?(User.new)).to be(false)
       expect(repository.editable_by?(nil)).to be(false)
+    end
+  end
+
+  describe "#add_member" do
+    let(:owner) { create(:user, :regular_user) }
+    let(:newbie) { create(:user, :regular_user) }
+    let(:repository) { create(:repository, owner: owner, title: "Laser Lamp", users: [owner]) }
+
+    it "stores the user as a member, saves the repository and answers true" do
+      expect(repository.add_member(newbie)).to be(true)
+      expect(Repository.find(repository.id).users).to contain_exactly(owner, newbie)
+      expect(repository.reload.slug).to eq("#{repository.id}.laser-lamp")
+    end
+
+    it "stores nothing and answers false with the reason when the repository cannot be saved" do
+      repository.update_columns(title: "")
+      expect(repository.add_member(newbie)).to be(false)
+      expect(repository.errors[:title]).to be_present
+      expect(Repository.find(repository.id).users).to eq([owner])
     end
   end
 

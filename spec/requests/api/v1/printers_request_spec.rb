@@ -3,7 +3,13 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/printers.md
-RSpec.describe "/api/v1 printer types, assignments and issues", type: :request do
+RSpec.describe "/api/v1 printer types, assignments and issues",
+  type: :request,
+  mutant_expression: [
+    "Api::V1::PrinterTypesController*",
+    "Api::V1::PrinterAssignmentsController*",
+    "Api::V1::PrinterIssuesController*",
+  ] do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
@@ -27,7 +33,7 @@ RSpec.describe "/api/v1 printer types, assignments and issues", type: :request d
     end
   end
 
-  describe "GET /api/v1/printer_types" do
+  describe "GET /api/v1/printer_types", mutant_expression: "Api::V1::PrinterTypesController#index" do
     let!(:um2p) { create(:printer, :UM2P_01) }
     let!(:um2p_10) { create(:printer, :UM2P_01, number: "10") }
     let!(:dremel) { create(:printer, :dremel_10_17) }
@@ -69,17 +75,16 @@ RSpec.describe "/api/v1 printer types, assignments and issues", type: :request d
 
     it "does not query per type or printer" do
       create_list(:printer, 3, :Random)
-      count = 0
-      cb = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:sql].match?(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i) }
       token = auth(staff)
-      ActiveSupport::Notifications.subscribed(cb, "sql.active_record") do
+      statements = capture_queries(ignore: %w[SCHEMA], cached: true) do
         get "/api/v1/printer_types?include=printers", headers: json_headers.merge(token)
       end
+      count = statements.grep_v(/\A\s*(BEGIN|COMMIT|SAVEPOINT|RELEASE)/i).size
       expect(count).to be <= 6 # user/token lookup + types + printers + issues
     end
   end
 
-  describe "POST /api/v1/printers/:id/assignments" do
+  describe "POST /api/v1/printers/:id/assignments", mutant_expression: "Api::V1::PrinterAssignmentsController#create" do
     let!(:printer) { create(:printer, :UM3_01) }
     let(:target) { create(:user) }
     let(:path) { "/api/v1/printers/#{printer.id}/assignments" }
@@ -152,7 +157,7 @@ RSpec.describe "/api/v1 printer types, assignments and issues", type: :request d
     end
   end
 
-  describe "GET /api/v1/printer_issues" do
+  describe "GET /api/v1/printer_issues", mutant_expression: "Api::V1::PrinterIssuesController#index" do
     let!(:printer) { create(:printer, :UM3_01) }
     let(:reporter) { create(:user, name: "Rita Reporter") }
 
@@ -182,15 +187,14 @@ RSpec.describe "/api/v1 printer types, assignments and issues", type: :request d
           "description" => i.description, "created_at" => i.created_at.as_json, "active" => i.active }
       end
       expect(body).to match_array(legacy)
-      count = 0
-      cb = ->(*, payload) { count += 1 if payload[:sql].match?(/FROM "users"/) }
       token = auth(staff)
-      ActiveSupport::Notifications.subscribed(cb, "sql.active_record") { get "/api/v1/printer_issues", headers: json_headers.merge(token) }
+      statements = capture_queries(ignore: [], cached: true) { get "/api/v1/printer_issues", headers: json_headers.merge(token) }
+      count = statements.grep(/FROM "users"/).size
       expect(count).to be <= 2 # the token's user + one reporters query
     end
   end
 
-  describe "PATCH /api/v1/printer_issues/:id" do
+  describe "PATCH /api/v1/printer_issues/:id", mutant_expression: "Api::V1::PrinterIssuesController#update" do
     let!(:printer) { create(:printer, :UM3_01, maintenance: true) }
     let!(:issue) { create(:printer_issue, printer: printer, summary: "Bed issue", description: "x") }
     let!(:other) { create(:printer_issue, printer: printer) }

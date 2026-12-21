@@ -38,8 +38,8 @@ class JobOrder
     # paid (COMPLETED), which `paid` decides: :keep returns :kept (the payment record is never deleted), :refuse
     # raises (the caller is mid-transition and must not go on). Anything else raises StaleDraftOrderError with
     # Shopify's userErrors.
-    def delete(gid, paid:)
-      result = unanswered_is_stale { Payments::ShopifyAdapter::DraftRemoval.call(gid) }
+    def delete(gid, paid:, record: nil)
+      result = unanswered_is_stale { Payments::ShopifyAdapter::DraftRemoval.call(gid, record: record) }
 
       case result.outcome
       when :deleted then :deleted
@@ -70,7 +70,7 @@ class JobOrder
         unless JobOrder::PAYABLE_DRAFT_STATUSES.include?(draft["status"])
           JobOrder.stale_draft!("the draft order has the unknown status #{draft['status'].inspect}")
         end
-        delete(gid, paid: :keep)
+        delete(gid, paid: :keep, record: marker && "JobOrder #{marker}")
       end
     end
   end

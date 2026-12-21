@@ -1,11 +1,6 @@
-<%= turbo_stream.update 'SpaceUserCount' do %>
-    <%= t('staff_dashboard.users_inside', count: signed_in_users.count, space: space.name) %>
-<% end %>
-
-<%= turbo_stream.update 'table-js-signed-in' do %>
-    <%= render partial: 'staff_dashboard/space_activity_row', collection: signed_in_users, locals: {space: space} %>
-<% end %>
-
-<%= turbo_stream.update 'staffDashboardSignedOutTable' do %>
-    <%= render partial: 'staff_dashboard/space_activity_row', collection: signed_out_users, locals: {space: space, signed_out: true} %>
-<% end %>
+<%# Replaces each live table whole: its datatable controller destroys the old table and builds the new one. %>
+<%= turbo_stream.replace 'signed-in-users', partial: 'staff_dashboard/signed_in_users_table',
+                                            locals: { space: space, signed_in_users: signed_in_users, unlinked_cards: unlinked_cards,
+                                                       user_count: signed_in_users.count } %>
+<%= turbo_stream.replace 'signed-out-users', partial: 'staff_dashboard/signed_out_users_table',
+                                             locals: { space: space, signed_out_users: signed_out_users } %>

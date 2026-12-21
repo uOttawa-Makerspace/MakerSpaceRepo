@@ -6,7 +6,7 @@ require "rails_helper"
 # a guest goes to the login page, anyone else who is not an admin is redirected to "/" with NO flash). Every action
 # is a mutation of a lookup table (category/area/equipment options, courses,
 # card readers, canned job-order messages, featured repositories).
-RSpec.describe "Admin settings", type: :request do
+RSpec.describe "Admin settings", type: :request, mutant_expression: "Admin::SettingsController*" do
   let(:all_calls) do
     {
       index: -> { get admin_settings_path },
@@ -139,6 +139,23 @@ RSpec.describe "Admin settings", type: :request do
       post rename_equipment_admin_settings_path, params: { rename_equipment: equipment.id, equipment_option: { name: "Lathe" } }
       expect(flash[:notice]).to eq("Equipment renamed successfully!")
       expect(equipment.reload.name).to eq("Lathe")
+    end
+
+    it "refuses to add or rename to an equipment name that is already stored, in English or French" do
+      other = EquipmentOption.create!(name: "Lathe")
+      expect do
+        post add_equipment_admin_settings_path, params: { equipment_option: { name: "Mill" } }
+      end.not_to change(EquipmentOption, :count)
+      expect(flash[:alert]).to eq("The equipment was not added. Name has already been taken")
+      expect(flash[:notice]).to be_nil
+      post rename_equipment_admin_settings_path, params: { rename_equipment: other.id, equipment_option: { name: "Mill" } }
+      expect(flash[:alert]).to eq("The equipment was not renamed. Name has already been taken")
+      expect(other.reload.name).to eq("Lathe")
+      post rename_equipment_admin_settings_path, params: { locale: "fr", rename_equipment: other.id, equipment_option: { name: "Mill" } }
+      expect(flash[:alert]).to start_with("L'équipement n'a pas été renommé.")
+      expect { post add_equipment_admin_settings_path, params: { equipment_option: { name: "mill" } } }
+        .to change(EquipmentOption, :count).by(1)
+      expect(EquipmentOption.where(name: "Mill").pluck(:id)).to eq([equipment.id])
     end
 
     it "asks for a selection when the id to remove does not exist" do

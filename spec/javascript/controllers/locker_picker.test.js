@@ -70,6 +70,24 @@ describe("locker-picker", () => {
     expect(instances).toHaveLength(0);
   });
 
+  it("does not wrap a user select that is already searchable", async () => {
+    document.body.innerHTML = form(
+      "locker_a",
+      `<select id="user" data-locker-picker-target="user"></select>`,
+    );
+    document.getElementById("user").tomselect = { destroy: vi.fn() };
+    application = Application.start();
+    application.register("locker-picker", LockerPicker);
+    await settle();
+    expect(instances.map((i) => i.element.id)).toEqual(["locker_a"]);
+  });
+
+  it("renders a locker line without a number or size as empty text", async () => {
+    await mount(form("locker_a"));
+    const { option } = instances[0].options.render;
+    expect(option({}, (text) => text)).toBe("<div>Locker  - Size </div>");
+  });
+
   it("replaces the copied pickers of its selects on a page restored from the cache", async () => {
     await mount(`
       <form data-controller="locker-picker">

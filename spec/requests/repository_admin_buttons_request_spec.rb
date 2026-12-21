@@ -32,7 +32,8 @@ RSpec.describe "Admin buttons on the repository page", type: :request do
       doc = page_for(instance_exec(&build_user))
       expect(feature_form(doc)).to be_nil
       expect(delete_form(doc)).to be_nil
-      expect(doc.css("button, input[type=submit]").map { |b| b.text.strip.presence || b["value"] }).not_to include("Feature", "Unfeature")
+      expect(doc.css("button, input[type=submit]").map { |b| b.text.strip.presence || b["value"] })
+        .not_to include("Feature", "Unfeature")
     end
   end
 

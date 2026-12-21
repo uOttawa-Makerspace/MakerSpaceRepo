@@ -27,6 +27,11 @@ class LockerOption < ApplicationRecord
     find_or_create_by(name: LOCKER_PRODUCT_LINK).value
   end
 
+  # The linked locker product for the pages: its variants and prices, or unavailable when Shopify did not answer.
+  def self.locker_product
+    LockerProduct.new(locker_product_info, linked: locker_product_link.present?)
+  end
+
   # Returns the price plus some extra data for views
   def self.locker_product_info
     return unless locker_product_link
@@ -53,7 +58,7 @@ class LockerOption < ApplicationRecord
         end
     }
   rescue StandardError => e
-    # The lockers pages render without product details (callers treat nil as "Shopify not answering").
+    # The lockers pages render without product details (LockerProduct treats nil as "Shopify not answering").
     HandledError.report(e, source: "locker_option.locker_product_info")
     nil
   end

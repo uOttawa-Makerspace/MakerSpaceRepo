@@ -7,7 +7,12 @@ require "rails_helper"
 # for (?start&end, see CalendarWindow), the occurrences the server expands (ImportedCalendar, RecurringSeries) as
 # times with their Toronto offset; neither sends a repeat rule. The ICS files are in spec/fixtures/files/ics; the
 # weeks are those of the 2027 clock changes (forward Sunday 2027-03-14, back Sunday 2027-11-07).
-RSpec.describe "Imported calendar feeds", type: :request do
+RSpec.describe "Imported calendar feeds",
+  type: :request,
+  mutant_expression: [
+    "StaticPagesController*",
+    "Admin::CalendarController*",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
   include SpacesSpecHelpers
 
@@ -36,7 +41,7 @@ RSpec.describe "Imported calendar feeds", type: :request do
     response.parsed_body.flat_map { |source| source["events"] }
   end
 
-  describe "GET /open_hours" do
+  describe "GET /open_hours", mutant_expression: "StaticPagesController#open_hours" do
     it "answers a guest, with one source per calendar and the occurrences of the range asked for" do
       open_hours_calendar!
       serve("toronto_tzid")
@@ -166,7 +171,7 @@ RSpec.describe "Imported calendar feeds", type: :request do
     end
   end
 
-  describe "GET imported_calendars_json" do
+  describe "GET imported_calendars_json", mutant_expression: "Admin::CalendarController#imported_calendars_json" do
     it "needs a range" do
       sign_in_as(:admin)
       get imported_calendars_json_admin_calendar_index_path(id: space.id)

@@ -1,5 +1,4 @@
 import Sortable from "sortablejs";
-import { tomSelectFor } from "../src/tom_select.js";
 import { csrfHeaders } from "../src/csrf";
 import { reportFailure, requestJson } from "../src/request_error";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
@@ -40,13 +39,4 @@ const bindReorderSwitch = oncePerElement((reorderSwitch) => {
 
 onEveryPageLoad(() => {
   document.querySelectorAll("[data-order]").forEach(bindReorderSwitch);
-
-  let subskill = document.querySelector("#learning_module_subskill");
-  if (subskill) {
-    tomSelectFor(subskill, {
-      maxItems: 1,
-      plugins: ["remove_button"],
-      create: true,
-    });
-  }
 });

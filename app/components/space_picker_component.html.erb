@@ -1,0 +1,2 @@
+<%= select_tag :space_id, options_for_select(spaces, selected), id: 'set_space_id', aria: { label: t('common.names.space') }, class: css_class,
+                                                                 data: { controller: 'space-picker', action: 'change->space-picker#change' } %>

@@ -54,4 +54,22 @@ describe("accordion state restore", () => {
       document.getElementById("open-btn").getAttribute("aria-expanded"),
     ).toBe("false");
   });
+
+  it("ignores a stored-closed panel missing from the page", () => {
+    localStorage.setItem(location.pathname, JSON.stringify({ gone: false }));
+    expect(load).not.toThrow();
+    expect(
+      document.getElementById("shut-panel").classList.contains("show"),
+    ).toBe(true);
+  });
+
+  it("remembers a panel closed on a page with nothing stored yet", () => {
+    load();
+    document
+      .getElementById("shut-panel")
+      .dispatchEvent(new Event("hide.bs.collapse"));
+    expect(JSON.parse(localStorage.getItem(location.pathname))).toEqual({
+      "shut-panel": false,
+    });
+  });
 });

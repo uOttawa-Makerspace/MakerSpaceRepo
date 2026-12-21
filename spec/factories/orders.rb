@@ -2,18 +2,13 @@
 # frozen_string_literal: true
 
 FactoryBot.define do
+  # The status is in_progress unless a trait says otherwise; order_status_id follows it (Order#status=).
   factory :order do
     subtotal { 50.000 }
     total { 50.000 }
 
-    order_status do
-      OrderStatus.find_by(name: "In progress") || association(:order_status, :in_progress)
-    end
-
     trait :completed do
-      order_status do
-        OrderStatus.find_by(name: "Completed") || association(:order_status, :completed)
-      end
+      status { :completed }
     end
 
     trait :with_item do

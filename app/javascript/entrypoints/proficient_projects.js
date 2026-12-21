@@ -1,4 +1,3 @@
-import "datatables.net-bs5/css/dataTables.bootstrap5.min.css";
 import { bindInputRows } from "../src/input_rows.js";
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
 import { pageTable } from "../src/page_table.js";
@@ -38,26 +37,6 @@ const bindImageCheck = oncePerElement((form) => {
   });
 });
 
-// A saved file's remove link marks it for deletion and takes it off the list.
-const bindFileRemove = oncePerElement((el) => {
-  el.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    document.getElementById("deletefiles").value += el.id + ",";
-    el.parentElement.parentElement.remove();
-  });
-});
-
-// A saved image's remove link marks it for deletion and takes it off the list.
-const bindImageRemove = oncePerElement((el) => {
-  el.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    document.getElementById("deleteimages").value += el.id + ",";
-    el.parentElement.remove();
-  });
-});
-
 onEveryPageLoad(() => {
   [...document.getElementsByClassName("pp-status-button")].forEach(
     colourStatusButton,
@@ -66,8 +45,6 @@ onEveryPageLoad(() => {
     document.getElementById("new_proficient_project") ||
       document.getElementsByClassName("edit_proficient_project")[0],
   );
-  [...document.getElementsByClassName("file-remove")].forEach(bindFileRemove);
-  [...document.getElementsByClassName("image-remove")].forEach(bindImageRemove);
   bindInputRows(document.getElementById("new-file-input"));
   bindInputRows(document.getElementById("new-photo-input"));
 });

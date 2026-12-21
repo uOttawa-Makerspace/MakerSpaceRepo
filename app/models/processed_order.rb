@@ -62,6 +62,19 @@ class ProcessedOrder < ApplicationRecord
   # The provider_ref of an order's delivery of `topic`.
   def self.ref_for(order_id, topic) = "#{order_id}#{REF_SUFFIXES[topic]}"
 
+  # Holds, until the caller's transaction ends, the lock of one provider order (a transaction-level advisory lock on
+  # "<provider>/<order id>"): the units of that order applied meanwhile wait for it. The wait is bounded by the
+  # transaction's lock timeout.
+  def self.lock_order!(provider:, order_id:)
+    connection.select_value(sanitize_sql_array(["SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "#{provider}/#{order_id}"]))
+  end
+
+  # Whether the voided cancellation (orders/cancelled, financial_status voided) of order `order_id` is stored and applied.
+  def self.voided_cancellation_applied?(provider:, order_id:)
+    where(provider: provider, provider_ref: ref_for(order_id, "orders/cancelled"), status: "applied")
+      .where("payload->>'financial_status' = 'voided'").exists?
+  end
+
   # Stores the delivery with INSERT ... ON CONFLICT DO NOTHING and returns [row, inserted]: the new row, or the
   # row a first delivery stored (inserted false), whatever its status.
   def self.receive!(provider:, order_id:, topic:, payload:, name: nil)
@@ -261,14 +274,13 @@ class ProcessedOrder < ApplicationRecord
   # Blanks (payload = '{}') the payload of every order applied more than PAYLOAD_RETENTION ago, in batches of BATCH
   # rows, one UPDATE per batch. The row stays: it is the idempotency key, so a resent order is still skipped. Received
   # and failed orders are never touched (staff re-run a failed one from its payload), and a row already blank is
-  # skipped, so a second run changes nothing. Cancellations (topic orders/cancelled) keep their payload: they are
-  # recorded and nothing has acted on them yet, so the event must still be readable from the row. Returns the number
-  # of rows blanked.
+  # skipped, so a second run changes nothing. Cancellations (topic orders/cancelled) are purged the same way. Returns the
+  # number of rows blanked.
   def self.purge_payloads!(now: Time.current)
     total = 0
     loop do
       ids = where(status: "applied", applied_at: ...(now - PAYLOAD_RETENTION))
-            .where.not(payload: {}).where.not(topic: "orders/cancelled").order(:id).limit(BATCH).pluck(:id)
+            .where.not(payload: {}).order(:id).limit(BATCH).pluck(:id)
       return total if ids.empty?
 
       total += where(id: ids, status: "applied").update_all(payload: {}, updated_at: now)

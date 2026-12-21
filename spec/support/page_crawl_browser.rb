@@ -138,7 +138,7 @@ module PageCrawl
         visit path
         expect(page).to have_css("body")
         wait_for_page_settled
-        skip = AxeAudit::COLOUR_RULES + (fragment ? AxeAudit::DOCUMENT_RULES : [])
+        skip = fragment ? AxeAudit::DOCUMENT_RULES : []
         violations = AxeAudit.record(AxeAudit.run(page, skip:, frames: false), path, key)
         found[:axe][key] = violations.map(&:rule).tally.sort.to_h if violations.any?
         messages = JsErrorCheck.collect(page).map { |e| e[:message] }

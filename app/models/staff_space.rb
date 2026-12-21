@@ -43,7 +43,7 @@ class StaffSpace < ApplicationRecord
   def self.colors_in(space_id) = where(space_id: space_id).pluck(:user_id, :color).to_h
 
   # The staff whose unavailabilities a space's calendar shows: its staff and admins.
-  def self.calendar_staff(space_id) = User.where(id: where(space_id: space_id).select(:user_id), role: %w[admin staff])
+  def self.calendar_staff(space_id) = User.staff.where(id: where(space_id: space_id).select(:user_id))
 
   # The calendar staff of a space as the admin calendar sidebar lists them (id, name, colour, busy): those with
   # unavailabilities (stored, or an external calendar link) first, each part by name.

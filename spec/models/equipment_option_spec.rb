@@ -5,6 +5,24 @@ RSpec.describe EquipmentOption, type: :model do
     context "presence" do
       it { should validate_presence_of(:name) }
     end
+
+    context "uniqueness" do
+      it "refuses a name already stored and allows another case or spacing" do
+        create(:equipment_option, name: "Laser")
+        expect(EquipmentOption.new(name: "Laser")).not_to be_valid
+        expect(EquipmentOption.new(name: "laser")).to be_valid
+        expect(EquipmentOption.new(name: " Laser ")).to be_valid
+      end
+    end
+  end
+
+  describe ".add_missing" do
+    it "adds each missing name once, matched exactly, and keeps the stored ones" do
+      laser = create(:equipment_option, name: "Laser")
+      EquipmentOption.add_missing(["Laser", "Mill", "laser", "Mill"])
+      expect(EquipmentOption.order(:id).pluck(:name)).to eq(%w[Laser Mill laser])
+      expect(EquipmentOption.find_by(name: "Laser")).to eq(laser)
+    end
   end
 
   describe "Scopes" do

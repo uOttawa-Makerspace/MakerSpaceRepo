@@ -19,7 +19,7 @@ describe("addInputRow", () => {
     expect(rows[1].children[1]).toBe(remove);
     expect(rows[1].querySelector("input").value).toBe("");
     expect(remove.className).toBe("btn btn-danger");
-    expect(remove.children[0].className).toBe("fa fa-trash");
+    expect(remove.children[0].className).toBe("fa-solid fa-trash-can");
   });
 
   it("labels the remove button as one, from the add button's remove label", () => {

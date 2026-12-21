@@ -98,8 +98,6 @@ module Api
 
       private
 
-      LEVEL_RANK = { "Beginner" => 0, "Intermediate" => 1, "Advanced" => 2 }.freeze
-
       # Highest-level certification per training, whether earned in a training session
       # or only through a proficient project (the same trainings remaining_trainings
       # counts as held).
@@ -111,8 +109,13 @@ module Api
                            .select { |c| c.proficient_project_session&.proficient_project }
                            .group_by { |c| c.proficient_project_session.proficient_project.training_id }
                            .reject { |training_id, _| held.include?(training_id) }
-                           .map { |_, certs| certs.max_by { |c| LEVEL_RANK.fetch(c.level, -1) } }
+                           .map { |_, certs| highest_ranked(certs) }
         from_sessions + via_projects
+      end
+
+      # The certification of the highest level, the first one among equals; one with no known level ranks lowest.
+      def highest_ranked(certs)
+        certs.max_by { |c| TrainingLevel.rank(c.level) || -1 }
       end
 
       # Strict integer id: `find("12abc")` would silently mean 12.

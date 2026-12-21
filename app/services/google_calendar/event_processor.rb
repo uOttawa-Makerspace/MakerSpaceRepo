@@ -8,6 +8,9 @@ module GoogleCalendar
       # The id only: a title can name a person.
       Rails.logger.info "[GCAL] Processing event #{event.id}"
 
+      # A deleted event carries little more than its id (and status), so it is handled before the location is read.
+      return delete_ss_booking(event) if removed?(event)
+
       location = event.location.to_s.strip
       return unless VALID_LOCATIONS.include?(location)
 
@@ -17,24 +20,25 @@ module GoogleCalendar
         return
       end
 
-      if event.status == "cancelled" || event.start.nil? || event.end.nil?
-        delete_ss_booking(event)
-      else
-        upsert_ss_booking(event, sub_space)
-      end
+      upsert_ss_booking(event, sub_space)
     end
 
-    # One transaction for the booking and its status; a failed write rolls both back and is reported. Two syncs of the same event cannot both insert it: the
+    # Cancelled, or without the start or end a live event always has.
+    def self.removed?(event)
+      event.status == "cancelled" || event.start.nil? || event.end.nil?
+    end
+
+    # One save of the booking (its status is kept in the booking's own columns); a failed save is reported. Two syncs of the same event cannot both insert it: the
     # unique index on google_booking_id makes the later one wait for the earlier commit and then fail, and it
     # runs again to update the booking the earlier one created.
     def self.upsert_ss_booking(event, sub_space)
-      save_in_transaction(event, sub_space)
+      save_or_report(event, sub_space)
     rescue ActiveRecord::RecordNotUnique
-      save_in_transaction(event, sub_space)
+      save_or_report(event, sub_space)
     end
 
-    def self.save_in_transaction(event, sub_space)
-      SubSpaceBooking.transaction { save_mirrored_booking(event, sub_space) }
+    def self.save_or_report(event, sub_space)
+      save_mirrored_booking(event, sub_space)
     rescue ActiveRecord::RecordInvalid => e
       report(e, event)
     end
@@ -57,10 +61,10 @@ module GoogleCalendar
       # A mirror of an event that already exists in Google, so the past-date
       # rule for bookings made in the app does not apply.
       booking.allow_past_start = true
-      if booking.booking_status_id.present?
-        booking.save!
-      else
+      if booking.new_record?
         booking.save_with_status!(BookingStatus.approved)
+      else
+        booking.save!
       end
     end
 
@@ -97,10 +101,13 @@ module GoogleCalendar
     end
 
     def self.delete_ss_booking(event)
+      # No id would match every booking made in the app, which has no Google id.
+      return if event.id.blank?
+
       booking = SubSpaceBooking.find_by(google_booking_id: event.id)
       return unless booking
 
-      booking.update_column(:sub_space_booking_status_id, nil)
+      # One delete statement: the database cascade removes the old status row that points at the booking.
       booking.delete
     end
   end

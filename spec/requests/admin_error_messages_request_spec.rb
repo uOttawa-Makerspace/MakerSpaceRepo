@@ -4,7 +4,24 @@ require "rails_helper"
 
 # The admin screens answer a refused write with a sentence that names what was not saved followed by
 # the record's validation messages (or, for a delete the database refuses, that the record is in use).
-RSpec.describe "Admin error messages", type: :request do
+RSpec.describe "Admin error messages", type: :request,
+  mutant_expression: [
+    "Admin::AnnouncementsController*",
+    "Admin::CertificationsController*",
+    "Admin::ContactInfosController*",
+    "Admin::JobOptionsController*",
+    "Admin::JobServiceGroupsController*",
+    "Admin::JobServicesController*",
+    "Admin::JobTypesController*",
+    "Admin::KeyTransactionsController*",
+    "Admin::KeysController*",
+    "Admin::PiReadersController*",
+    "Admin::SettingsController*",
+    "Admin::SpacesController*",
+    "Admin::TeamsController*",
+    "Admin::TimePeriodsController*",
+    "Admin::TrainingSessionsController*",
+  ] do
   include SpacesSpecHelpers
 
   before { sign_in_as(:admin) }
@@ -19,7 +36,7 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "time periods" do
+  describe "time periods", mutant_expression: "Admin::TimePeriodsController*" do
     let!(:period) { create(:time_period) }
 
     it "names the failed create and shows the validation message" do
@@ -42,7 +59,7 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "contact infos" do
+  describe "contact infos", mutant_expression: "Admin::ContactInfosController*" do
     let!(:info) { create(:contact_info) }
 
     it "names the failed update and delete" do
@@ -60,7 +77,7 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "announcements" do
+  describe "announcements", mutant_expression: "Admin::AnnouncementsController*" do
     let!(:announcement) { create(:announcement) }
 
     it "names the failed update and delete" do
@@ -78,7 +95,11 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "training sessions" do
+  describe "training sessions",
+    mutant_expression: [
+      "Admin::TrainingSessionsController#update",
+      "Admin::TrainingSessionsController#destroy",
+    ] do
     let!(:session_record) { create(:training_session) }
 
     it "names the failed update in English and French" do
@@ -131,13 +152,33 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "certifications" do
+  # The controller loads the row itself, so the instance it gets is the one that refuses the save.
+  def refuse_certification_save(certification)
+    allow(Certification).to receive(:unscoped).and_wrap_original do |original|
+      original.call.tap do |relation|
+        allow(relation).to receive(:find).and_return(certification)
+      end
+    end
+    allow(certification).to receive(:save!) do
+      certification.errors.add(:base, "Refused for the spec")
+      raise ActiveRecord::RecordInvalid, certification
+    end
+  end
+
+  describe "certifications",
+    mutant_expression: [
+      "Admin::CertificationsController#update",
+      "Admin::CertificationsController#destroy",
+    ] do
     let!(:certification) { create(:certification) }
 
-    it "names the failed update and delete" do
-      refuse_writes(Certification, :update)
+    it "names the failed update" do
+      refuse_certification_save(certification)
       patch admin_certification_path(certification), params: { certification: { active: false } }
       expect(flash[:alert]).to eq("The certification was not updated. Refused for the spec")
+    end
+
+    it "names the failed delete" do
       refuse_writes(Certification, :destroy)
       delete admin_certification_path(certification)
       expect(flash[:alert]).to eq("The certification was not deleted. Refused for the spec")
@@ -152,7 +193,19 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "job order settings" do
+  describe "job order settings",
+    mutant_expression: [
+      "Admin::JobTypesController*",
+      "Admin::JobServicesController#update",
+      "Admin::JobServicesController#destroy",
+      "Admin::JobServicesController*",
+      "Admin::JobOptionsController#update",
+      "Admin::JobOptionsController#destroy",
+      "Admin::JobOptionsController*",
+      "Admin::JobServiceGroupsController#update",
+      "Admin::JobServiceGroupsController#destroy",
+      "Admin::JobServiceGroupsController*",
+    ] do
     let(:blank_name) { "Name This field is required." }
     let(:job_type) { create(:job_type) }
     let(:service) { create(:job_service) }
@@ -209,7 +262,16 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "spaces" do
+  describe "spaces",
+    mutant_expression: [
+      "Admin::SpacesController#create",
+      "Admin::SpacesController#update_max_capacity",
+      "Admin::SpacesController#update_keycode",
+      "Admin::SpacesController#add_space_manager",
+      "Admin::SpacesController#destroy",
+      "Admin::SpacesController#update_staff_needed_calendars",
+      "Admin::SpacesController*",
+    ] do
     let!(:space) { create(:space, name: "Alpha") }
     let!(:room) { create(:sub_space, space: space, name: "Room A") }
 
@@ -261,7 +323,14 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "teams" do
+  describe "teams",
+    mutant_expression: [
+      "Admin::TeamsController#create",
+      "Admin::TeamsController#update",
+      "Admin::TeamsController#add_member",
+      "Admin::TeamsController#promote_member",
+      "Admin::TeamsController#demote_member",
+    ] do
     let!(:captain) { create(:user, :staff) }
     let!(:team) do
       Team.create!(name: "Alpha").tap { |t| TeamMembership.create!(team: t, user: captain, role: :captain) }
@@ -294,7 +363,15 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "keys" do
+  describe "keys",
+    mutant_expression: [
+      "Admin::KeysController#approve_key_request",
+      "Admin::KeysController#deny_key_request",
+      "Admin::KeysController#assign",
+      "Admin::KeysController#assign_key",
+      "Admin::KeysController#revoke_key",
+      "Admin::KeysController*",
+    ] do
     let!(:space) { create(:space) }
     let!(:key) { create(:key, :regular_key_type, :inventory_status, space: space, number: 11) }
 
@@ -356,7 +433,7 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "key transactions" do
+  describe "key transactions", mutant_expression: "Admin::KeyTransactionsController*" do
     let!(:transaction_record) do
       create(:key, :regular_key_type, :inventory_status, space: create(:space), number: 5)
       KeyTransaction.create!(key: Key.last, user: create(:user, :staff), deposit_amount: 20)
@@ -374,7 +451,7 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "pi readers" do
+  describe "pi readers", mutant_expression: ["Admin::PiReadersController#create", "Admin::PiReadersController*"] do
     let!(:reader) { create(:pi_reader) }
 
     it "names the reader that was not updated and goes back to the page" do
@@ -398,7 +475,7 @@ RSpec.describe "Admin error messages", type: :request do
     end
   end
 
-  describe "settings" do
+  describe "settings", mutant_expression: "Admin::SettingsController*" do
     let!(:course) { create(:course_name) }
 
     it "names the failed course add, rename and remove" do

@@ -1,16 +1,20 @@
 class ExamsController < SessionsController
+  include AdminOnly
   before_action :current_user
   before_action :set_exam
   before_action :signed_in,
                 only: %i[index show create_from_training create_for_single_user destroy finish_exam]
   before_action :grant_access, only: [:show]
   before_action :check_exam_status, only: [:show]
-  before_action :only_admin_access, only: [:destroy]
+  before_action :ensure_admin, only: [:destroy]
   before_action :only_session_staff_access,
                 only: %i[create_from_training create_for_single_user]
   before_action :require_question_pool,
                 only: %i[create_from_training create_for_single_user]
   before_action :only_owner_access, :only_open_exam, only: [:finish_exam]
+
+  # The message for an exam that Exam#grade! left ungraded, by its result.
+  UNGRADED_ALERTS = { empty: "exams.flash.no_exam_questions", not_graded: "exams.flash.not_graded" }.freeze
 
   def index
     @pagy, @exams = pagy(current_user.exams.includes(:training).order(category: :desc), limit: 50)
@@ -47,7 +51,7 @@ class ExamsController < SessionsController
     if @exam.status == Exam::STATUS[:not_started] && @exam.user.eql?(current_user)
       @exam.update(status: Exam::STATUS[:incomplete])
     end
-    @questions = @exam.questions.includes(images_attachments: :blob, answers: :rich_text_description)
+    @questions = @exam.questions.includes(images_attachments: :blob, answers: Answer::TEXTS)
     @responses = @exam.responses_by_question_id
   end
 
@@ -58,44 +62,14 @@ class ExamsController < SessionsController
   end
 
   def finish_exam
-    exam = @exam
-    user = exam.user
-    graded = false
-    empty = false
-    score = nil
-    status = nil
-    # Two concurrent submits both pass only_open_exam: lock the row and check
-    # again inside the lock so only one of them grades (retake, certification).
-    exam.with_lock do
-      next unless exam.open_for_answers?
-      # An exam without questions cannot be graded (a "failed" grade would issue a retake)
-      if exam.exam_questions.none?
-        empty = true
-        next
-      end
-      graded = true
-      score = exam.calculate_score
-      training_session = exam.training_session
-      if score < Exam::SCORE_TO_PASS
-        status = Exam::STATUS[:failed]
-        if user.exams.where(training_session_id: training_session.id).count < 2
-          create_exam_and_exam_questions(user, training_session)
-        end
-      else
-        status = Exam::STATUS[:passed]
-        Certification.certify_user(training_session.id, user.id, training_session.level)
-      end
-      exam.update(status: status, score: score)
-    end
-    if empty
-      flash[:alert] = I18n.t("exams.flash.no_exam_questions")
-      return redirect_to exams_path
-    end
-    return reject_unopen_exam unless graded
+    result = @exam.grade!
+    return reject_unopen_exam if result == :not_open
+    return redirect_to exams_path, alert: I18n.t(UNGRADED_ALERTS[result]) if UNGRADED_ALERTS.key?(result)
 
-    MsrMailer.finishing_exam(user, exam).deliver_now
-    # MsrMailer.exam_results_staff(user, exam).deliver_now
-    flash[:notice] = I18n.t("exams.flash.score.#{status}", score: score)
+    # Only the student is mailed here; exams:check_expired_exams also mails the session's staff member.
+    # Queued, so a mail server that refuses the address cannot fail the request after the grade is saved.
+    MsrMailer.finishing_exam(@exam.user, @exam, result:).deliver_later
+    flash[:notice] = I18n.t("exams.flash.score.#{result}", score: @exam.score)
     redirect_to exams_path
   end
 
@@ -107,7 +81,7 @@ class ExamsController < SessionsController
   def create_exams(users, training_session)
     counts = nil
     Exam.transaction do
-      counts = users.map { |user| create_exam_and_exam_questions(user, training_session) }
+      counts = users.map { |user| Exam.issue!(user, training_session) }
       raise ActiveRecord::Rollback if counts.any?(&:zero?)
     end
     counts unless counts.any?(&:zero?)
@@ -117,42 +91,19 @@ class ExamsController < SessionsController
     users.each { |user| MsrMailer.send_exam(user, training_session).deliver_later }
   end
 
-  # Returns the number of questions the new exam holds.
-  def create_exam_and_exam_questions(user, training_session)
-    new_exam =
-      user.exams.new(
-        training_session_id: training_session.id,
-        category: training_session.training.name_en,
-        expired_at: DateTime.now + 3.days
-      )
-    new_exam.save!
-    ExamQuestion.create_exam_questions(
-      new_exam.id,
-      new_exam.training.id,
-      $n_exams_question,
-      training_session.level
-    )
-  end
-
   def set_exam
     @exam = Exam.find_by(id: params[:id]) || Exam.new
   end
 
-  def only_admin_access
-    return if current_user.admin?
-    flash[:alert] = I18n.t("exams.flash.no_access")
-    redirect_to root_path
-  end
-
   def only_session_staff_access
     @training_session = TrainingSession.find(params[:training_session_id])
-    return if current_user.admin? || @training_session.user.eql?(current_user)
+    return if @training_session.editable_by?(current_user)
     flash[:alert] = I18n.t("exams.flash.no_access")
     redirect_to root_path
   end
 
   def require_question_pool
-    return if @training_session.training.questions.exists?(level: @training_session.level)
+    return if @training_session.questions_at_level?
     flash[:alert] = I18n.t("exams.no_questions")
     redirect_to staff_training_session_path(@training_session.id)
   end
@@ -180,10 +131,10 @@ class ExamsController < SessionsController
   end
 
   def grant_access
-    return if @exam.user.eql?(current_user) || current_user.staff?
-      flash[:alert] = I18n.t("exams.flash.no_access")
-      redirect_to root_path
-    
+    return if @exam.viewable_by?(current_user)
+
+    flash[:alert] = I18n.t("exams.flash.no_access")
+    redirect_to root_path
   end
 
   def check_exam_status

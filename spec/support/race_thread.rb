@@ -13,6 +13,13 @@ module RaceThread
     ActiveRecord::Base.connection_pool.with_connection(prevent_permanent_checkout: true, &)
   end
 
+  # True when the running example started threads and every one of them has finished, so none is
+  # left that could still signal the main thread (ThreadPause.await).
+  def self.all_finished?
+    entries = Thread.current[:race_threads]
+    entries.present? && entries.all? { |finished, _thread| finished.closed? }
+  end
+
   # The thread's value is the block's result; an error raised in the block is raised again by
   # `value` (and `join`).
   def race_thread(&block)
@@ -31,11 +38,15 @@ module RaceThread
 
   # Waits for every thread started with `race_thread` or `in_thread` in this example to finish. It runs
   # before the example's own `after` hooks, so when the example body fails with a thread still
-  # parked or working, the thread's late writes land before the cleanup and not after it.
+  # parked or working, the thread's late writes land before the cleanup and not after it. Threads
+  # parked with ThreadPause.park are released first: a body that failed before releasing them
+  # would otherwise keep them, and the rows they hold, until their park times out.
   # All threads share one deadline. A thread still running when it passes is killed and joined, so it
   # cannot write after the cleanup, and the example fails naming its location.
   def settle_race_threads(timeout = ThreadPause::LOCK_TIMEOUT)
+    ThreadPause.release_all
     entries = @race_threads || []
+    Thread.current[:race_threads] = nil
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
     entries.each do |finished, _thread|
       finished.pop(timeout: [deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0].max)
@@ -59,6 +70,7 @@ module RaceThread
       finished.close
     end
     (@race_threads ||= []) << [finished, thread]
+    Thread.current[:race_threads] = @race_threads
     thread
   end
 
@@ -75,4 +87,9 @@ end
 
 RSpec.configure do |config|
   config.include RaceThread
+  # Each example starts with no threads of its own and nothing released.
+  config.before do
+    Thread.current[:race_threads] = nil
+    ThreadPause.reset
+  end
 end

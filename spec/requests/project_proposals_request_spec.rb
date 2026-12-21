@@ -9,7 +9,7 @@ require "rails_helper"
 # ownership or admin; approve and decline are admin-only. Guests get
 # current_user = User.new (never nil), so the `current_user.nil?` captcha branch
 # in #create does not run.
-RSpec.describe "Project proposals (HTTP contract)", type: :request do
+RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expression: "ProjectProposalsController*" do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -20,12 +20,27 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
 
   def proposal_params(**over)
     { project_proposal: { title: "New Idea", description: "d", username: "Ann", email: "ann@example.com",
-                          client: "ACME", client_type: "individual", client_interest: "Low",
+                          client: "ACME", client_type: "Individual / Individuel", client_interest: "Low",
                           client_background: "none", supervisor_background: "none",
                           equipments: "n/a", project_cost: 10 }.merge(over) }
   end
 
-  describe "GET index" do
+  # Every blob reads as one byte over the image cap, so no large file is written.
+  def over_image_cap
+    cap = SniffedUploadValidation::IMAGE_MAX_SIZE
+    allow_any_instance_of(ActiveStorage::Blob).to receive(:byte_size).and_return(cap + 1)
+  end
+
+  # The id the edit form sends to remove the proposal's photo or file with this file name.
+  def photo_id(filename, proposal = pending) = attachment_id(proposal.reload.photos, filename)
+
+  def file_id(filename, proposal = pending) = attachment_id(proposal.reload.project_files, filename)
+
+  def attachment_id(attached, filename)
+    attached.attachments.find { |a| a.filename.to_s == filename }.id.to_s
+  end
+
+  describe "GET index", mutant_expression: "ProjectProposalsController#index" do
     it "shows only approved proposals to a guest" do
       get project_proposals_path
       expect(response).to have_http_status(:ok)
@@ -109,7 +124,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET show" do
+  describe "GET show", mutant_expression: "ProjectProposalsController#show" do
     it "renders an approved proposal for a guest" do
       get project_proposal_path(approved)
       expect(response).to have_http_status(:ok)
@@ -146,6 +161,14 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
         get project_proposal_path(pp)
         expect(response).to have_http_status(:ok)
       end
+    end
+
+    # a guest has no id, and neither does a proposal a guest made, so a missing owner must never match
+    it "redirects a guest away from a pending proposal another guest made" do
+      guest_made = create(:project_proposal, user: nil, title: "Guest Made Pending")
+      get project_proposal_path(guest_made)
+      expect(response).to redirect_to(project_proposals_path)
+      expect(flash[:alert]).to eq("You are not allowed to access this pending project proposal.")
     end
 
     it "admin sees a pending proposal; staff does not" do
@@ -198,7 +221,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET show: linked repositories" do
+  describe "GET show: linked repositories", mutant_expression: "ProjectProposalsController#show" do
     let(:repo_owner) { create(:user, :regular_user) }
     let!(:public_repo) do
       create(:repository, owner: repo_owner, title: "Open Linked Repo", project_proposal_id: approved.id)
@@ -260,7 +283,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET new / edit" do
+  describe "GET new / edit", mutant_expression: ["ProjectProposalsController#new", "ProjectProposalsController#edit"] do
     it "renders new for a guest" do
       get new_project_proposal_path
       expect(response).to have_http_status(:ok)
@@ -300,6 +323,30 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       preview = Nokogiri::HTML(response.body).at_css(".file-upload-item-preview")
       expect(preview.at_css("img")["alt"]).to eq("")
       expect(preview.text).to include("avatar.png")
+    end
+
+    it "gives each stored photo and file on edit a remove button named for it, in English and French" do
+      pending.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")),
+                            filename: "avatar.png", content_type: "image/png")
+      pending.project_files.attach(io: StringIO.new("plan"), filename: "plan.txt", content_type: "text/plain")
+      content_login!(owner)
+      get edit_project_proposal_path(pending)
+      page = Nokogiri::HTML(response.body)
+      photo = page.at_css("button[aria-label='Delete avatar.png']")
+      file = page.at_css("button[aria-label='Delete plan.txt']")
+      expect(photo["data-removal-list-id-param"]).to eq(pending.photos.attachments.first.id.to_s)
+      expect(file["data-removal-list-id-param"]).to eq(pending.project_files.attachments.first.id.to_s)
+      expect([photo["type"], file["type"]]).to eq(%w[button button])
+      expect(page.at_css("input[type='hidden'][name='deleteimages']")).to be_present
+      expect(page.at_css("input[type='hidden'][name='deletefiles']")).to be_present
+      get edit_project_proposal_path(pending, locale: "fr")
+      expect(Nokogiri::HTML(response.body).at_css("button[aria-label='Supprimer plan.txt']")).to be_present
+    end
+
+    it "lists no stored files on edit when the proposal has none" do
+      content_login!(owner)
+      get edit_project_proposal_path(pending)
+      expect(Nokogiri::HTML(response.body).at_css("input[name='deletefiles']")).to be_nil
     end
 
     it "always sends the category field, so clearing every category is submitted" do
@@ -420,7 +467,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "ProjectProposalsController#create" do
     it "lets a guest create a proposal" do
       expect { post project_proposals_path, params: proposal_params }.to change(ProjectProposal, :count).by(1)
       pp = ProjectProposal.find_by(title: "New Idea")
@@ -428,6 +475,18 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(pp.approved).to be_nil
       expect(response).to redirect_to(project_proposal_path(pp))
       expect(flash[:notice]).to eq("Project proposal was successfully created.")
+    end
+
+    it "refuses a project type the form does not offer with a message and creates nothing" do
+      expect { post project_proposals_path, params: proposal_params(project_type: "Other") }.not_to change(ProjectProposal, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Project type must be one of the project types the form offers")
+    end
+
+    it "refuses a client type the form does not offer with a message and creates nothing" do
+      expect { post project_proposals_path, params: proposal_params(client_type: "individual") }.not_to change(ProjectProposal, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Client type must be one of the client types the form offers")
     end
 
     it "checks the captcha for a guest and creates nothing when it fails" do
@@ -509,6 +568,14 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     it "ignores approved sent as the numeric string '1' instead of 500ing" do
       expect { post project_proposals_path, params: proposal_params(approved: 1) }.to change(ProjectProposal, :count).by(1)
       expect(ProjectProposal.find_by(title: "New Idea").approved).to be_nil
+    end
+
+    it "refuses a season outside the list from an admin with a message and creates nothing" do
+      content_sign_in_as(:admin)
+      expect { post project_proposals_path, params: proposal_params(season: "spring", year: 2024) }
+        .not_to change(ProjectProposal, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Season Selection is not valid.")
     end
 
     it "only admins can set season and year" do
@@ -716,6 +783,25 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(ProjectProposal.find_by(title: "New Idea").photos.count).to eq(1)
     end
 
+    describe "photos over the image size cap" do
+      before { over_image_cap }
+
+      it "refuses a create whose form photos field holds one, and stores nothing" do
+        expect_create_refused(proposal_params(photos: ["", content_png_upload], categories: %w[a]))
+        expect(response.body).to include("is too large")
+      end
+
+      it "refuses a create whose legacy images field holds one, and stores nothing" do
+        expect_create_refused({ images: [content_png_upload] }.merge(proposal_params(categories: %w[a])))
+        expect(response.body).to include("is too large")
+      end
+    end
+
+    it "refuses a create when the model refuses a photo of the legacy images field, and stores nothing" do
+      allow_any_instance_of(ActiveStorage::Attached::Many).to receive(:attach).and_return(false)
+      expect_create_refused({ images: [content_png_upload] }.merge(proposal_params(categories: %w[a])))
+    end
+
     it "re-renders the form without the unsaved photos when a create with photos is invalid" do
       expect_create_refused(proposal_params(username: "", photos: ["", content_png_upload]))
     end
@@ -749,7 +835,16 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH update" do
+  describe "PATCH update", mutant_expression: "ProjectProposalsController#update" do
+    it "refuses a project type the form does not offer with a message and keeps the stored one" do
+      pending.update_column(:project_type, "N/A | S/O")
+      content_login!(owner)
+      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed", project_type: "Other" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Project type must be one of the project types the form offers")
+      expect(pending.reload).to have_attributes(title: "Pending One", project_type: "N/A | S/O")
+    end
+
     it "refuses an edit whose form photos field has an unreadable image, and saves nothing" do
       content_login!(owner)
       junk = content_named_upload("x.png", content: "junk", type: "image/png")
@@ -757,6 +852,29 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(pending.reload.title).to eq("Pending One")
       expect(pending.photos).not_to be_attached
+    end
+
+    it "refuses an edit with a photo over the image size cap in either photo field, and saves nothing" do
+      content_login!(owner)
+      over_image_cap
+      [{ project_proposal: { title: "Changed", photos: ["", content_png_upload] } },
+       { project_proposal: { title: "Changed" }, images: [content_png_upload] }].each do |params|
+        patch project_proposal_path(pending.id), params: params
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to include("is too large")
+        expect(pending.reload.title).to eq("Pending One")
+        expect(pending.photos).not_to be_attached
+      end
+    end
+
+    it "saves an edit that sends back a stored photo already over the image size cap" do
+      content_login!(owner)
+      pending.photos.attach(content_png_upload)
+      pending.photos.first.blob.update!(byte_size: SniffedUploadValidation::IMAGE_MAX_SIZE * 2)
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed", photos: ["", pending.photos.first.signed_id] } }
+      expect(pending.reload.title).to eq("Changed")
+      expect(pending.photos.count).to eq(1)
     end
 
     it "re-renders the form with the stored photos when an edit with a new photo is invalid" do
@@ -897,7 +1015,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       pending.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: "keep.png", content_type: "image/png")
       pending.project_files.attach(io: StringIO.new("tiny"), filename: "keep.txt", content_type: "text/plain")
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "", categories: %w[New] }, deleteimages: ["keep.png"], deletefiles: ["keep.txt"] }
+            params: { project_proposal: { title: "", categories: %w[New] },
+                      deleteimages: [photo_id("keep.png")], deletefiles: [file_id("keep.txt")] }
       expect(response).to have_http_status(:unprocessable_content)
       pending.reload
       expect(pending.categories.pluck(:name)).to eq(["Old"])
@@ -961,12 +1080,13 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(pending.reload.slug).to eq("#{pending.id}.zed-title")
     end
 
-    it "adds and deletes attachments (by filename or attachment id)" do
+    it "adds and deletes attachments by attachment id" do
       content_login!(owner)
       pending.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: "keep.png", content_type: "image/png")
       pending.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: "drop.png", content_type: "image/png")
       patch project_proposal_path(pending),
-            params: { project_proposal: { title: "T" }, deleteimages: ["drop.png"], files: [content_pdf_upload] }
+            params: { project_proposal: { title: "T" },
+                      deleteimages: [photo_id("drop.png")], files: [content_pdf_upload] }
       pending.reload
       expect(pending.photos.map { |p| p.filename.to_s }).to eq(["keep.png"])
       expect(pending.project_files.map { |f| f.filename.to_s }).to eq(["RepoFile1.pdf"])
@@ -976,7 +1096,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH update with attachment changes" do
+  describe "PATCH update with attachment changes", mutant_expression: "ProjectProposalsController#update" do
     def attach_png(proposal, name)
       proposal.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: name, content_type: "image/png")
     end
@@ -998,14 +1118,18 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     it "removes one photo and adds another in one valid edit" do
       attach_png(pending, "drop.png")
       attach_png(pending, "keep.png")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: ["drop.png"], images: [content_png_upload] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("drop.png")],
+                      images: [content_png_upload] }
       expect(photo_names).to match_array(%w[keep.png avatar.png])
       expect(pending.title).to eq("Changed")
     end
 
     it "does not remove a newly attached photo that shares a name with one marked for removal" do
       attach_png(pending, "avatar.png")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: ["avatar.png"], images: [content_png_upload] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("avatar.png")],
+                      images: [content_png_upload] }
       expect(photo_names).to eq(["avatar.png"])
       expect(pending.photos.count).to eq(1)
     end
@@ -1014,7 +1138,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       attach_png(pending, "drop.png")
       Category.create!(name: "Old", project_proposal_id: pending.id)
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed", categories: %w[New] }, deleteimages: ["drop.png"], images: [content_png_upload, unreadable_image] }
+            params: { project_proposal: { title: "Changed", categories: %w[New] },
+                      deleteimages: [photo_id("drop.png")], images: [content_png_upload, unreadable_image] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq("The project proposal was not updated. Photos could not be read as images")
       expect(photo_names).to eq(["drop.png"])
@@ -1043,7 +1168,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       attach_png(pending, "drop.png")
       Category.create!(name: "Old", project_proposal_id: pending.id)
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed", categories: %w[New] }, deleteimages: ["drop.png"],
+            params: { project_proposal: { title: "Changed", categories: %w[New] }, deleteimages: [photo_id("drop.png")],
                       images: [unreadable_image], files: [content_named_upload("run.exe", type: "application/x-msdownload")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq(
@@ -1072,7 +1197,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     it "keeps the file marked for removal and shows the typed title when a new file is refused" do
       pending.project_files.attach(io: StringIO.new("old"), filename: "drop.txt", content_type: "text/plain")
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Typed Title" }, deletefiles: ["drop.txt"],
+            params: { project_proposal: { title: "Typed Title" }, deletefiles: [file_id("drop.txt")],
                       files: [content_named_upload("run.exe", type: "application/x-msdownload")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include("Typed Title")
@@ -1083,7 +1208,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     it "keeps the photo marked for removal when a new file is refused" do
       attach_png(pending, "drop.png")
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed" }, deleteimages: ["drop.png"], images: [content_png_upload],
+            params: { project_proposal: { title: "Changed" },
+                      deleteimages: [photo_id("drop.png")], images: [content_png_upload],
                       files: [content_named_upload("run.exe", type: "application/x-msdownload")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(photo_names).to eq(["drop.png"])
@@ -1112,7 +1238,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
         pending.project_files.attach(io: StringIO.new("old"), filename: "drop.txt", content_type: "text/plain")
         Category.create!(name: "Old", project_proposal_id: pending.id)
         patch project_proposal_path(pending.id),
-              params: { project_proposal: { title: "Typed Title", categories: %w[New] }, deletefiles: ["drop.txt"], files: [bad_file] }
+              params: { project_proposal: { title: "Typed Title", categories: %w[New] },
+                        deletefiles: [file_id("drop.txt")], files: [bad_file] }
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.body).to include("Typed Title")
         expect(response.body).to include("run.exe")
@@ -1157,7 +1284,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     it "answers a refused photo edit with the errors as JSON" do
       attach_png(pending, "drop.png")
       patch project_proposal_path(pending.id, format: :json),
-            params: { project_proposal: { title: "Changed" }, deleteimages: ["drop.png"], images: [unreadable_image] }
+            params: { project_proposal: { title: "Changed" },
+                      deleteimages: [photo_id("drop.png")], images: [unreadable_image] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body).to have_key("photos")
       expect(photo_names).to eq(["drop.png"])
@@ -1165,27 +1293,73 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
 
     it "removes one file and adds another in one valid edit" do
       pending.project_files.attach(io: StringIO.new("old"), filename: "drop.txt", content_type: "text/plain")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["drop.txt"], files: [content_named_upload("new.txt", content: "new")] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("drop.txt")],
+                      files: [content_named_upload("new.txt", content: "new")] }
       expect(file_names).to eq(["new.txt"])
     end
 
     it "removes only the file named when the removal is sent as a single value" do
       pending.project_files.attach(io: StringIO.new("a"), filename: "a.txt", content_type: "text/plain")
       pending.project_files.attach(io: StringIO.new("aa"), filename: "aa.txt", content_type: "text/plain")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deletefiles: "aa.txt" }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deletefiles: file_id("aa.txt") }
       expect(file_names).to eq(["a.txt"])
     end
 
     it "removes only the photo named when the removal is sent as a single value" do
       attach_png(pending, "p.png")
       attach_png(pending, "pp.png")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: "pp.png" }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: photo_id("pp.png") }
       expect(photo_names).to eq(["p.png"])
+    end
+
+    it "removes only the ticked photo when another photo has the same file name" do
+      attach_png(pending, "same.png")
+      attach_png(pending, "same.png")
+      kept, ticked = pending.reload.photos.attachments.sort_by(&:id)
+      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: [ticked.id.to_s] }
+      expect(pending.reload.photos.attachments.map(&:id)).to eq([kept.id])
+    end
+
+    it "removes no photo or file of another proposal ticked by id" do
+      theirs = create(:project_proposal, :approved, user: other)
+      attach_png(theirs, "theirs.png")
+      theirs.project_files.attach(io: StringIO.new("theirs"), filename: "theirs.txt", content_type: "text/plain")
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("theirs.png", theirs)],
+                      deletefiles: [file_id("theirs.txt", theirs)] }
+      expect(response).to redirect_to(project_proposal_path(pending.reload))
+      expect(theirs.reload.photos.map { |p| p.filename.to_s }).to eq(["theirs.png"])
+      expect(theirs.project_files.map { |f| f.filename.to_s }).to eq(["theirs.txt"])
+    end
+
+    it "removes the ticked photos when their ids come comma-joined in one value" do
+      attach_png(pending, "one.png")
+      attach_png(pending, "two.png")
+      attach_png(pending, "keep.png")
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed" },
+                      deleteimages: "#{photo_id('one.png')},#{photo_id('two.png')}," }
+      expect(photo_names).to eq(["keep.png"])
+    end
+
+    it "removes no attachment named by its file name instead of its id" do
+      attach_png(pending, "same.png")
+      attach_png(pending, "same.png")
+      pending.project_files.attach(io: StringIO.new("old"), filename: "same.txt", content_type: "text/plain")
+      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: ["same.png"], deletefiles: ["same.txt"] }
+      expect(response).to redirect_to(project_proposal_path(pending.reload))
+      expect(photo_names).to eq(%w[same.png same.png])
+      expect(file_names).to eq(["same.txt"])
     end
 
     it "keeps the file marked for removal when the proposal is refused" do
       pending.project_files.attach(io: StringIO.new("old"), filename: "drop.txt", content_type: "text/plain")
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "" }, deletefiles: ["drop.txt"], files: [content_named_upload("new.txt", content: "new")] }
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "" }, deletefiles: [file_id("drop.txt")],
+                      files: [content_named_upload("new.txt", content: "new")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(file_names).to eq(["drop.txt"])
     end
@@ -1195,7 +1369,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       Category.create!(name: "Old", project_proposal_id: pending.id)
       allow_any_instance_of(ProjectProposal).to receive(:sniffed_upload_problems).and_raise(ActiveStorage::IntegrityError)
       patch project_proposal_path(pending.id),
-            params: { project_proposal: { title: "Changed", categories: %w[New] }, deletefiles: ["drop.txt"], files: [content_named_upload("new.txt", content: "new")] }
+            params: { project_proposal: { title: "Changed", categories: %w[New] },
+                      deletefiles: [file_id("drop.txt")], files: [content_named_upload("new.txt", content: "new")] }
       expect(response).to have_http_status(:internal_server_error)
       expect(file_names).to eq(["drop.txt"])
       expect(pending.title).to eq("Pending One")
@@ -1212,13 +1387,13 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE destroy" do
-    it "refuses guests, owners and staff with a redirect and an alert" do
+  describe "DELETE destroy", mutant_expression: "ProjectProposalsController#destroy" do
+    it "sends guests to login and owners and staff home with the no-access message" do
       [nil, owner, create(:user, :staff)].each do |user|
         content_login!(user) if user
         expect { delete project_proposal_path(pending) }.not_to change(ProjectProposal, :count)
-        expect(response).to redirect_to(project_proposals_path)
-        expect(flash[:alert]).to eq("Only admins can delete project proposals.")
+        expect(URI(response.location).path).to eq(user ? root_path : login_path)
+        expect(flash[:alert]).to eq(user ? "You don't have access to that page." : nil)
       end
     end
 
@@ -1249,7 +1424,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST approve / decline" do
+  describe "POST approve / decline",
+    mutant_expression: ["ProjectProposalsController#approve", "ProjectProposalsController#decline"] do
     it "sends a guest to login and changes nothing" do
       post approve_project_proposals_path, params: { id: pending.id }
       # approve/decline are admin-only
@@ -1264,10 +1440,10 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       [other, owner, create(:user, :staff)].each do |user|
         content_login!(user)
         post approve_project_proposals_path, params: { id: pending.id }
-        expect(response).to redirect_to(project_proposals_path)
-        expect(flash[:alert]).to eq("Only admins can review project proposals.")
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         post decline_project_proposals_path, params: { id: approved.id }
-        expect(response).to redirect_to(project_proposals_path)
+        expect(response).to redirect_to(root_path)
       end
       expect(pending.reload).to have_attributes(approved: nil, admin_id: nil)
       expect(approved.reload.approved).to eq("approved")
@@ -1312,28 +1488,43 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
 
     it "keeps the revision's file in storage and downloadable when the original drops it" do
       expect(revision.project_files.first.blob_id).to eq(pending.project_files.first.blob_id)
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["shared.txt"] }
+      perform_enqueued_jobs do
+        patch project_proposal_path(pending.id),
+              params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt")] }
+      end
       expect(pending.reload.project_files.count).to eq(0)
       expect(revision.reload.project_files.map { |f| f.filename.to_s }).to eq(["shared.txt"])
       expect(revision.project_files.first.download).to eq("shared bytes")
     end
 
     it "keeps the revision's photo in storage when the original drops it" do
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deleteimages: ["shared.png"] }
+      perform_enqueued_jobs do
+        patch project_proposal_path(pending.id),
+              params: { project_proposal: { title: "Changed" }, deleteimages: [photo_id("shared.png")] }
+      end
       expect(pending.reload.photos.count).to eq(0)
       expect(revision.reload.photos.first.download).to eq(File.binread(Rails.root.join("spec/support/assets/avatar.png")))
     end
 
     it "keeps the original's file when the revision drops it" do
-      patch project_proposal_path(revision.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["shared.txt"] }
+      perform_enqueued_jobs do
+        patch project_proposal_path(revision.id),
+              params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt", revision)] }
+      end
       expect(revision.reload.project_files.count).to eq(0)
       expect(pending.reload.project_files.first.download).to eq("shared bytes")
     end
 
     it "purges the stored file once the last proposal using it drops it" do
       blob = pending.project_files.first.blob
-      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["shared.txt"] }
-      patch project_proposal_path(revision.id), params: { project_proposal: { title: "Changed" }, deletefiles: ["shared.txt"] }
+      perform_enqueued_jobs do
+        patch project_proposal_path(pending.id),
+              params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt")] }
+      end
+      perform_enqueued_jobs do
+        patch project_proposal_path(revision.id),
+              params: { project_proposal: { title: "Changed" }, deletefiles: [file_id("shared.txt", revision)] }
+      end
       expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
     end
 
@@ -1345,7 +1536,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST create_revision" do
+  describe "POST create_revision", mutant_expression: "ProjectProposalsController#create_revision" do
     it "sends a guest to login and clones nothing" do
       expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: pending.id } }
         .not_to change(ProjectProposal, :count)
@@ -1363,6 +1554,15 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
           expect(flash[:alert]).to eq("You are not allowed to create a revision of this project proposal.")
         end
       end
+    end
+
+    it "refuses a member who joined the proposal but does not own it" do
+      ProjectJoin.create!(project_proposal_id: approved.id, user_id: other.id)
+      content_login!(other)
+      expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: approved.id } }
+        .not_to change(ProjectProposal, :count)
+      expect(response).to redirect_to(project_proposals_path)
+      expect(flash[:alert]).to eq("You are not allowed to create a revision of this project proposal.")
     end
 
     it "lets the owner revise their pending proposal and an admin revise any" do
@@ -1395,12 +1595,48 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
+    context "when copying the categories is refused after the proposal, photos and files are stored" do
+      before do
+        avatar = File.open(Rails.root.join("spec/support/assets/avatar.png"))
+        approved.photos.attach(io: avatar, filename: "a.png", content_type: "image/png")
+        approved.project_files.attach(io: StringIO.new("kept bytes"), filename: "f.txt", content_type: "text/plain")
+        Category.create!(name: "cat", project_proposal_id: approved.id)
+        content_login!(owner)
+        # A category has no validation and a foreign key a form cannot break, so the refusal is stubbed at the
+        # model's boundary.
+        allow(Category).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(Category.new))
+      end
+
+      it "stores no revision, attachment or category, and tells the user" do
+        expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: approved.id } }
+          .not_to(change { [ProjectProposal.count, ActiveStorage::Attachment.count, Category.count] })
+        expect(response).to redirect_to(project_proposal_path(approved))
+        expect(flash[:alert]).to eq("The revision was not created.")
+        expect(ProjectProposal.where(linked_project_proposal_id: approved.id)).to be_empty
+      end
+
+      it "leaves the original's photos, files, categories and stored bytes as they were" do
+        post create_revision_project_proposals_path, params: { old_project_proposal_id: approved.id }
+        approved.reload
+        expect(approved.photos.count).to eq(1)
+        expect(approved.project_files.first.download).to eq("kept bytes")
+        expect(approved.categories.pluck(:name)).to eq(["cat"])
+        expect(approved.photos.first.blob.service.exist?(approved.photos.first.blob.key)).to be(true)
+      end
+
+      it "gives a JSON caller the same refusal as a redirect" do
+        post create_revision_project_proposals_path(format: :json), params: { old_project_proposal_id: approved.id }
+        expect(response).to redirect_to(project_proposal_path(approved))
+        expect(ProjectProposal.where(linked_project_proposal_id: approved.id)).to be_empty
+      end
+    end
+
     it "does not carry over season/year/approval (a revision starts unreviewed)" do
       approved.update_columns(season: ProjectProposal.seasons[:fall], year: 2024)
       content_login!(owner)
       post create_revision_project_proposals_path, params: { old_project_proposal_id: approved.id }
       rev = ProjectProposal.find_by(linked_project_proposal_id: approved.id)
-      expect(rev.attributes.values_at("season", "year", "approved")).to eq([nil, nil, nil])
+      expect(rev.attributes.values_at("season", "year", "approved", "admin_id")).to eq([nil, nil, nil, nil])
     end
 
     it "redirects back with an alert for a missing or unknown id" do
@@ -1413,7 +1649,11 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "join / unjoin" do
+  describe "join / unjoin",
+    mutant_expression: [
+      "ProjectProposalsController#join_project_proposal",
+      "ProjectProposalsController#unjoin_project_proposal",
+    ] do
     it "sends a guest to login and stores no join" do
       expect { post join_project_proposal_project_proposals_path, params: { project_proposal_id: approved.id } }
         .not_to change(ProjectJoin, :count)
@@ -1470,6 +1710,19 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       end
     end
 
+    it "does not let a member who has their own join remove another member's join" do
+      mine = ProjectJoin.create!(project_proposal_id: approved.id, user_id: other.id)
+      join = ProjectJoin.create!(project_proposal_id: approved.id, user_id: owner.id)
+      content_login!(other)
+      expect do
+        delete unjoin_project_proposal_project_proposals_path,
+               params: { project_proposal_id: approved.id, project_join_id: join.id }
+      end.not_to change(ProjectJoin, :count)
+      expect(response).to redirect_to(project_proposal_path(approved))
+      expect(flash[:alert]).to eq("You can only leave a project you joined yourself.")
+      expect(ProjectJoin.where(id: [mine.id, join.id]).count).to eq(2)
+    end
+
     it "does not remove a join through a different proposal's URL" do
       join = ProjectJoin.create!(project_proposal_id: approved.id, user_id: owner.id)
       other_approved = create(:project_proposal, :approved)
@@ -1499,7 +1752,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "listing pages" do
+  describe "listing pages",
+    mutant_expression: [
+      "ProjectProposalsController#user_projects",
+      "ProjectProposalsController#projects_assigned",
+      "ProjectProposalsController#projects_completed",
+    ] do
     it "user_projects shows pending / approved / joined sets for the signed-in user" do
       ProjectJoin.create!(project_proposal_id: approved.id, user_id: other.id)
       content_login!(owner)
@@ -1507,6 +1765,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Pending One", "Approved One")
       expect(response.body).not_to include("Declined One")
+    end
+
+    it "user_projects titles the page once" do
+      content_login!(owner)
+      get user_projects_project_proposals_path
+      expect(response.body).to include("<title>Project Proposals | MakerRepo</title>")
     end
 
     it "user_projects sends a guest to the login page" do
@@ -1527,7 +1791,11 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "a proposal whose only repository was deleted" do
+  describe "a proposal whose only repository was deleted",
+    mutant_expression: [
+      "ProjectProposalsController#projects_assigned",
+      "ProjectProposalsController#projects_completed",
+    ] do
     it "is listed as assigned again, not as completed" do
       done = create(:project_proposal, :completed, title: "Finished Work")
       hidden = done.repositories.first
@@ -1539,7 +1807,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
     end
   end
 
-  describe "JSON contact details" do
+  describe "JSON contact details",
+    mutant_expression: ["ProjectProposalsController#index", "ProjectProposalsController#show"] do
     let(:public_keys) do
       %w[id user_id admin_id approved title description youtube_link created_at updated_at area client_type url]
     end
@@ -1578,6 +1847,473 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request do
       expect(response.body).to include("Approved One")
       get project_proposals_path
       expect(response).to have_http_status(:ok)
+    end
+  end
+
+  # Rows of one listing table (the member, assigned and completed pages), by title, top to bottom.
+  def listed_titles(scope = "")
+    table = Nokogiri::HTML(response.body).at_css("#{scope} table")
+    return [] unless table
+
+    title = table.css("thead th").map { |th| th.text.squish }.index("Title")
+    table.css("tbody tr").map { |row| row.css("td")[title].text.squish }
+  end
+
+  # Proposals created an hour apart, oldest first.
+  def proposals_an_hour_apart(prefix, count, **attributes)
+    Array.new(count) do |i|
+      create(:project_proposal, title: numbered(prefix, i), created_at: (count - i).hours.ago, **attributes)
+    end
+  end
+
+  # Sixteen proposals, one more than a list page holds.
+  def sixteen_proposals(prefix, **attributes) = proposals_an_hour_apart(prefix, 16, **attributes)
+
+  def numbered(prefix, index) = format("%<prefix>s %<index>02d", prefix:, index:)
+
+  def newest_fifteen(prefix) = 15.downto(1).map { |i| numbered(prefix, i) }
+
+  # These lists are viewed by a member, as most visitors see them.
+  describe "GET user_projects: what each list holds",
+    mutant_expression: "ProjectProposalsController#user_projects" do
+    let(:member) { create(:user, :regular_user) }
+
+    it "lists in the joined section only the proposals the viewer joined" do
+      mine = create(:project_proposal, :approved, user: other, title: "Joined By Me")
+      theirs = create(:project_proposal, :approved, user: member, title: "Joined By Other")
+      ProjectJoin.create!(project_proposal_id: mine.id, user_id: member.id)
+      ProjectJoin.create!(project_proposal_id: theirs.id, user_id: other.id)
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(listed_titles("#proposals_joined")).to eq(["Joined By Me"])
+      expect(listed_titles("#proposals_pending")).to eq([])
+      expect(listed_titles("#proposals_accepted")).to eq(["Joined By Other"])
+    end
+
+    it "shows fifteen proposals per list, newest first, and pages each list by its own parameter" do
+      sixteen_proposals("Joined", approved: 1, user: other).each do |proposal|
+        ProjectJoin.create!(project_proposal_id: proposal.id, user_id: member.id)
+      end
+      sixteen_proposals("Waiting", user: member)
+      sixteen_proposals("Accepted", approved: 1, user: member)
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+      expect(listed_titles("#proposals_joined")).to eq(newest_fifteen("Joined"))
+      expect(listed_titles("#proposals_pending")).to eq(newest_fifteen("Waiting"))
+      expect(listed_titles("#proposals_accepted")).to eq(newest_fifteen("Accepted"))
+
+      get user_projects_project_proposals_path, params: { page_joined: 2 }
+      expect(listed_titles("#proposals_joined")).to eq(["Joined 00"])
+      expect(listed_titles("#proposals_pending")).to eq(newest_fifteen("Waiting"))
+
+      get user_projects_project_proposals_path, params: { page_pending: 2 }
+      expect(listed_titles("#proposals_pending")).to eq(["Waiting 00"])
+      expect(listed_titles("#proposals_accepted")).to eq(newest_fifteen("Accepted"))
+
+      get user_projects_project_proposals_path, params: { page_approved: 2 }
+      expect(listed_titles("#proposals_accepted")).to eq(["Accepted 00"])
+      expect(listed_titles("#proposals_joined")).to eq(newest_fifteen("Joined"))
+    end
+  end
+
+  # The page links of one section of the member's lists, as [text, href].
+  def page_links(scope)
+    Nokogiri::HTML(response.body).css("#{scope} .pagination a[href]").map { |a| [a.text.squish, a["href"]] }
+  end
+
+  describe "GET user_projects: paging one list",
+    mutant_expression: "ProjectProposalsController#user_projects" do
+    let(:member) { create(:user, :regular_user) }
+
+    # The list under test with sixteen proposals, the other two with one each.
+    def lists_with_sixteen_in(section)
+      count = ->(list) { list == section ? 16 : 1 }
+      proposals_an_hour_apart("Joined", count["#proposals_joined"], approved: 1, user: other).each do |proposal|
+        ProjectJoin.create!(project_proposal_id: proposal.id, user_id: member.id)
+      end
+      proposals_an_hour_apart("Waiting", count["#proposals_pending"], user: member)
+      proposals_an_hour_apart("Accepted", count["#proposals_accepted"], approved: 1, user: member)
+    end
+
+    {
+      "#proposals_joined" => ["page_joined", "Joined"],
+      "#proposals_pending" => ["page_pending", "Waiting"],
+      "#proposals_accepted" => ["page_approved", "Accepted"],
+    }.each do |section, (key, prefix)|
+      it "links #{section} to its second page by #{key}, leaving the other lists on one page" do
+        lists_with_sixteen_in(section)
+        content_login!(member)
+
+        get user_projects_project_proposals_path
+
+        second = page_links(section).to_h.fetch("2")
+        expect(Rack::Utils.parse_query(URI(second).query)).to eq(key => "2")
+        (%w[#proposals_joined #proposals_pending #proposals_accepted] - [section]).each do |other_section|
+          expect(page_links(other_section)).to eq([])
+        end
+
+        get second
+
+        expect(listed_titles(section)).to eq([numbered(prefix, 0)])
+      end
+    end
+  end
+
+  # The column heads of one listing table, left to right.
+  def column_heads(scope = "")
+    Nokogiri::HTML(response.body).css("#{scope} table thead th").map { |th| th.text.squish }
+  end
+
+  describe "GET user_projects: page and sections",
+    mutant_expression: "ProjectProposalsController#user_projects" do
+    let(:member) { create(:user, :regular_user) }
+
+    it "links each section header to its collapse" do
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("#proposals_joined")["aria-labelledby"]).to eq("proposals_joined_header")
+      expect(doc.at_css("#proposals_joined_header")).to be_present
+      expect(doc.at_css("#proposals_pending_header")).to be_present
+    end
+
+    it "lists the viewer's pending (no decision) and approved proposals, not declined ones or other members'" do
+      create(:project_proposal, user: member, title: "Mine Pending")
+      create(:project_proposal, :approved, user: member, title: "Mine Approved")
+      create(:project_proposal, :not_approved, user: member, title: "Mine Declined")
+      create(:project_proposal, user: other, title: "Theirs Pending")
+      create(:project_proposal, :approved, user: other, title: "Theirs Approved")
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(listed_titles("#proposals_pending")).to eq(["Mine Pending"])
+      expect(listed_titles("#proposals_accepted")).to eq(["Mine Approved"])
+    end
+
+    it "shows an admin the Approval column and the Approve and Disapprove buttons only in the pending list" do
+      admin = create(:user, :admin)
+      create(:project_proposal, user: admin, title: "Admin Pending")
+      create(:project_proposal, :approved, user: admin, title: "Admin Approved")
+      ProjectJoin.create!(project_proposal_id: pending.id, user_id: admin.id)
+      content_login!(admin)
+
+      get user_projects_project_proposals_path
+
+      expect(column_heads("#proposals_pending")).to include("Approval")
+      expect(column_heads("#proposals_joined")).not_to include("Approval")
+      expect(column_heads("#proposals_accepted")).not_to include("Approval")
+      buttons = Nokogiri::HTML(response.body).css("form button").map { |b| b.text.squish }
+      expect(buttons.grep(/approve/i)).to eq(%w[Approve Disapprove])
+      expect(Nokogiri::HTML(response.body).css("#proposals_pending form button").map { |b| b.text.squish }).to include("Approve", "Disapprove")
+    end
+
+    it "shows no Approval column to a member, and none on the assigned and completed lists for an admin" do
+      create(:project_proposal, user: member, title: "Mine Pending")
+      content_login!(member)
+      get user_projects_project_proposals_path
+      expect(column_heads("#proposals_pending")).not_to include("Approval")
+
+      create(:project_proposal, :joined, user: other, title: "Assigned Work")
+      create(:project_proposal, :completed, user: other, title: "Finished Work")
+      content_login!(create(:user, :admin))
+      get projects_assigned_project_proposals_path
+      expect(column_heads).not_to include("Approval")
+      expect(Nokogiri::HTML(response.body).css("form button").map(&:text)).not_to include("Disapprove")
+      get projects_completed_project_proposals_path
+      expect(column_heads).not_to include("Approval")
+      expect(Nokogiri::HTML(response.body).css("form button").map(&:text)).not_to include("Disapprove")
+    end
+  end
+
+  # The Show links of one listing table, by row title: the path each row's Show link opens, or nil.
+  def show_links(scope = "")
+    table = Nokogiri::HTML(response.body).at_css("#{scope} table")
+    title = table.css("thead th").map { |th| th.text.squish }.index("Title")
+    table.css("tbody tr").to_h { |row| [row.css("td")[title].text.squish, show_href(row)] }
+  end
+
+  def show_href(row) = row.css("a").find { |a| a.text.squish == "Show" }&.[]("href")
+
+  # A member may open their own proposals and approved ones, so those rows offer a Show link and
+  # another member's pending proposal does not.
+  describe "the Show link in a member's lists",
+    mutant_expression: [
+      "ProjectProposalsController#user_projects",
+      "ProjectProposalsController#projects_assigned",
+      "ProjectProposalsController#projects_completed",
+    ] do
+    let(:member) { create(:user, :regular_user) }
+
+    it "is offered in the joined list for another member's approved proposal, not their pending one" do
+      [approved, pending].each { |proposal| ProjectJoin.create!(project_proposal_id: proposal.id, user_id: member.id) }
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(show_links("#proposals_joined"))
+        .to eq("Approved One" => project_proposal_path(approved), "Pending One" => nil)
+    end
+
+    it "is offered in the pending list for the member's own pending proposal" do
+      own = create(:project_proposal, user: member, title: "My Pending Idea")
+      content_login!(member)
+
+      get user_projects_project_proposals_path
+
+      expect(show_links("#proposals_pending")).to eq("My Pending Idea" => project_proposal_path(own))
+    end
+
+    it "is offered on the assigned and completed lists for another member's approved proposals" do
+      assigned = create(:project_proposal, :joined, user: other, title: "Assigned Work")
+      done = create(:project_proposal, :completed, user: other, title: "Finished Work")
+      content_login!(member)
+
+      get projects_assigned_project_proposals_path
+      expect(show_links).to eq("Assigned Work" => project_proposal_path(assigned))
+
+      get projects_completed_project_proposals_path
+      expect(show_links).to eq("Finished Work" => project_proposal_path(done))
+    end
+  end
+
+  describe "GET projects_assigned: what the list holds",
+    mutant_expression: "ProjectProposalsController#projects_assigned" do
+    before { content_sign_in_as(:regular) }
+
+    it "lists approved, joined proposals once each, fifteen per page, newest first" do
+      assigned = sixteen_proposals("Assigned", approved: 1, user: other)
+      assigned.each { |proposal| ProjectJoin.create!(project_proposal_id: proposal.id, user_id: other.id) }
+      ProjectJoin.create!(project_proposal_id: assigned.last.id, user_id: owner.id)
+      ProjectJoin.create!(project_proposal_id: pending.id, user_id: other.id)
+
+      get projects_assigned_project_proposals_path
+      expect(listed_titles).to eq(newest_fifteen("Assigned"))
+      expect(page_links("").to_h.fetch("2")).to eq(projects_assigned_project_proposals_path(page: 2))
+
+      get projects_assigned_project_proposals_path, params: { page: 2 }
+      expect(listed_titles).to eq(["Assigned 00"])
+    end
+  end
+
+  describe "GET projects_completed: what the list holds",
+    mutant_expression: "ProjectProposalsController#projects_completed" do
+    before { content_sign_in_as(:regular) }
+
+    it "lists approved proposals with a repository once each, fifteen per page, newest first" do
+      completed = sixteen_proposals("Completed", approved: 1, user: other)
+      completed.each { |proposal| create(:repository, owner: other, project_proposal_id: proposal.id) }
+      create(:repository, owner: other, project_proposal_id: completed.last.id)
+      create(:repository, owner: owner, project_proposal_id: pending.id)
+
+      get projects_completed_project_proposals_path
+      expect(listed_titles).to eq(newest_fifteen("Completed"))
+      expect(page_links("").to_h.fetch("2")).to eq(projects_completed_project_proposals_path(page: 2))
+
+      get projects_completed_project_proposals_path, params: { page: 2 }
+      expect(listed_titles).to eq(["Completed 00"])
+    end
+  end
+
+  describe "GET index: order, pages and filters", mutant_expression: "ProjectProposalsController#index" do
+    def listed_rows = Nokogiri::HTML(response.body).css("li > article")
+
+    it "lists the newest proposals first" do
+      create(:project_proposal, :approved, title: "Older Idea", created_at: 2.days.ago)
+      create(:project_proposal, :approved, title: "Newer Idea", created_at: 1.day.ago)
+      get project_proposals_path
+      expect(response.body.index("Newer Idea")).to be < response.body.index("Older Idea")
+    end
+
+    it "shows twenty proposals a page" do
+      create_list(:project_proposal, 21, :approved)
+      get project_proposals_path
+      expect(listed_rows.size).to eq(20)
+      get project_proposals_path, params: { page: 2 }
+      expect(listed_rows.size).to eq(2)
+    end
+
+    it "shows an admin only the proposals of the semester asked for" do
+      approved.update!(season: "fall", year: 2024)
+      content_sign_in_as(:admin)
+      get project_proposals_path, params: { semester: "fall_2024" }
+      expect(response.body).to include("Approved One")
+      expect(response.body).not_to include("Pending One", "Declined One")
+    end
+
+    it "ignores a semester whose year is not a number" do
+      get project_proposals_path, params: { semester: "fall_abc" }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("Approved One")
+    end
+
+    it "answers a script request for the list" do
+      get project_proposals_path, xhr: true, headers: { "Accept" => "text/javascript" }
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("text/javascript")
+    end
+  end
+
+  describe "GET show: linked repositories and proposals", mutant_expression: "ProjectProposalsController#show" do
+    it "orders the linked repositories newest first, or by likes when asked" do
+      linked = { owner: owner, project_proposal_id: approved.id }
+      create(:repository, title: "Liked Repo", like: 5, created_at: 2.days.ago, **linked)
+      create(:repository, title: "Recent Repo", like: 1, created_at: 1.day.ago, **linked)
+      get project_proposal_path(approved)
+      expect(response.body.index("Recent Repo")).to be < response.body.index("Liked Repo")
+      get project_proposal_path(approved, sort: "most_likes")
+      expect(response.body.index("Liked Repo")).to be < response.body.index("Recent Repo")
+    end
+
+    it "shows nine linked repositories a page" do
+      10.times do |i|
+        create(:repository, owner: owner, title: format("Bulk Repo %02d", i), created_at: (10 - i).hours.ago,
+                            project_proposal_id: approved.id)
+      end
+      get project_proposal_path(approved)
+      expect(response.body).to include("Bulk Repo 01", "Bulk Repo 09")
+      expect(response.body).not_to include("Bulk Repo 00")
+      get project_proposal_path(approved, page: 2)
+      expect(response.body).to include("Bulk Repo 00")
+      expect(response.body).not_to include("Bulk Repo 01")
+    end
+
+    it "links a revision to the proposal it revises, and the original to none" do
+      revision = create(:project_proposal, :approved, linked_project_proposal: approved, title: "Approved Revised")
+      get project_proposal_path(revision)
+      link = Nokogiri::HTML(response.body).at_css("a:contains('Check out the linked proposition')")
+      expect(link["href"]).to eq(project_proposal_path(approved))
+      get project_proposal_path(approved)
+      expect(response.body).not_to include("Check out the linked proposition")
+    end
+  end
+
+  describe "join / unjoin: answers and missing ids",
+    mutant_expression: [
+      "ProjectProposalsController#join_project_proposal",
+      "ProjectProposalsController#unjoin_project_proposal",
+    ] do
+    it "stores the join on the proposal named, says so and returns to it; a second join only alerts" do
+      content_login!(other)
+      post join_project_proposal_project_proposals_path, params: { project_proposal_id: approved.id }
+      expect(response).to redirect_to(project_proposal_path(approved))
+      expect(flash[:notice]).to eq("You joined this project.")
+      expect(ProjectJoin.where(user_id: other.id).pluck(:project_proposal_id)).to eq([approved.id])
+      follow_redirect!
+
+      post join_project_proposal_project_proposals_path, params: { project_proposal_id: approved.id }
+      expect(response).to redirect_to(project_proposal_path(approved))
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to eq("You already joined this project.")
+    end
+
+    it "returns to the proposal after leaving it, and after refusing to remove someone else's join" do
+      join = ProjectJoin.create!(project_proposal_id: approved.id, user_id: owner.id)
+      unjoin = { project_proposal_id: approved.id, project_join_id: join.id }
+      content_login!(other)
+      delete unjoin_project_proposal_project_proposals_path, params: unjoin
+      expect(response).to redirect_to(project_proposal_path(approved))
+      content_login!(owner)
+      delete unjoin_project_proposal_project_proposals_path, params: unjoin
+      expect(response).to redirect_to(project_proposal_path(approved))
+    end
+
+    it "404s when the proposal or the join is not named" do
+      join = ProjectJoin.create!(project_proposal_id: approved.id, user_id: owner.id)
+      content_login!(owner)
+      post join_project_proposal_project_proposals_path
+      expect(response).to have_http_status(:not_found)
+      delete unjoin_project_proposal_project_proposals_path, params: { project_join_id: join.id }
+      expect(response).to have_http_status(:not_found)
+      delete unjoin_project_proposal_project_proposals_path, params: { project_proposal_id: approved.id }
+      expect(response).to have_http_status(:not_found)
+      expect(ProjectJoin.exists?(join.id)).to be(true)
+    end
+  end
+
+  describe "POST approve / decline: the proposal named",
+    mutant_expression: ["ProjectProposalsController#approve", "ProjectProposalsController#decline"] do
+    it "declines only the proposal named, records the admin who declined it and returns to the list" do
+      admin = content_sign_in_as(:admin)
+      reviewer = approved.admin_id
+      post decline_project_proposals_path, params: { id: pending.id }
+      expect(response).to redirect_to(project_proposals_url)
+      expect(pending.reload).to have_attributes(approved: "not_approved", admin_id: admin.id)
+      expect(approved.reload).to have_attributes(approved: "approved", admin_id: reviewer)
+    end
+
+    it "404s when no proposal is named" do
+      content_sign_in_as(:admin)
+      post approve_project_proposals_path
+      expect(response).to have_http_status(:not_found)
+      post decline_project_proposals_path
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe "POST create_revision: a copy that cannot be stored",
+    mutant_expression: "ProjectProposalsController#create_revision" do
+    it "stores no revision and returns to the original with the reasons" do
+      # a legacy row stored before the name was required
+      pending.update_columns(username: "") # rubocop:disable Rails/SkipsModelValidations -- a row the validations would refuse
+      content_login!(owner)
+      expect { post create_revision_project_proposals_path, params: { old_project_proposal_id: pending.id } }
+        .not_to change(ProjectProposal, :count)
+      expect(response).to redirect_to(project_proposal_path(pending))
+      expect(flash[:alert])
+        .to eq("The revision was not created. Username Veuillez entrer votre nom / Please enter your name.")
+    end
+  end
+
+  describe "refused creates and edits: files named by signed id",
+    mutant_expression: ["ProjectProposalsController#create", "ProjectProposalsController#update"] do
+    it "shows the form again when a guest fails the captcha with a file named by an unknown signed id" do
+      allow(TurnstileHelper).to receive(:verification_enabled?).and_return(true)
+      stub_request(:post, TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT)
+        .to_return(status: 200, body: { success: false }.to_json)
+      post project_proposals_path, params: proposal_params(project_files: ["not-a-signed-id"])
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include('value="New Idea"', "Captcha error, please try again")
+    end
+
+    it "shows the form again when an edit with a file named by an unknown signed id has an unreadable photo" do
+      content_login!(owner)
+      junk = content_named_upload("x.png", content: "junk", type: "image/png")
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Typed Title", project_files: ["not-a-signed-id"] }, images: [junk] }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include('value="Typed Title"')
+      expect(pending.reload.title).to eq("Pending One")
+    end
+
+    it "reads a photo named by the signed id of another proposal's photo, and refuses it when it is not an image" do
+      junk = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("junk"), filename: "x.png",
+                                                    content_type: "image/png")
+      ActiveStorage::Attachment.create!(name: "photos", record: declined, blob: junk)
+      content_login!(owner)
+      patch project_proposal_path(pending.id),
+            params: { project_proposal: { title: "Changed", photos: ["", junk.signed_id] } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(pending.reload.title).to eq("Pending One")
+      expect(pending.photos).not_to be_attached
+    end
+
+    # The pre-check reads the name as sent ("page0.html ", no known extension, so plain text); the stored
+    # name drops the trailing space, so the model reads it as html and refuses each file.
+    it "names at most three of the reasons the model gives for refusing files" do
+      content_login!(owner)
+      files = Array.new(4) { |i| content_named_upload("page#{i}.html ", content: "hello") }
+      patch project_proposal_path(pending.id), params: { project_proposal: { title: "Changed" }, files: files }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert])
+        .to start_with("The project proposal was not saved. page0.html has a file type that is not allowed")
+      expect(flash[:alert].scan("has a file type that is not allowed").size).to eq(3)
+      expect(pending.reload.project_files).not_to be_attached
     end
   end
 end

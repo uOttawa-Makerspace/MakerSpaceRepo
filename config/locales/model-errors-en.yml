@@ -8,6 +8,10 @@ en:
           attributes:
             base:
               semester_incomplete: "Choose both a season and a year, or neither."
+            project_type:
+              inclusion: "must be one of the project types the form offers"
+            client_type:
+              inclusion: "must be one of the client types the form offers"
         proficient_project_session:
           holds_certification: "This session holds a certification, so it cannot be deleted."
         key_request:
@@ -24,6 +28,11 @@ en:
           student_number_and_emergency_contact_required: "student number and emergency contact is required"
           rules_not_accepted: "You must agree to all the rules and policies"
           question_required: "Question %{question_number} is required"
+        key_transaction:
+          attributes:
+            deposit_amount:
+              greater_than_or_equal_to: "cannot be negative"
+              less_than_or_equal_to: "can be at most $999.99"
         key:
           attributes:
             user:
@@ -79,8 +88,8 @@ en:
               blank: "A name is required for the space"
         require_training:
           attributes:
-            training_id:
-              blank: "A training must be selected"
+            training:
+              required: "A training must be selected"
         training_session:
           locked_once_awarded: "The training, level and trainer cannot be changed once the session has awarded certifications."
           attributes:
@@ -108,6 +117,11 @@ en:
             base:
               restrict_dependent_destroy:
                 has_many: "This training has sessions or projects and cannot be deleted."
+        skill:
+          attributes:
+            base:
+              restrict_dependent_destroy:
+                has_many: "This skill type can't be deleted while trainings use it. Move them to another skill type first."
         printer_type:
           attributes:
             base:
@@ -163,6 +177,8 @@ en:
           attributes:
             start_time:
               before_end_time: "must be before the end time"
+            event_type:
+              inclusion: "must be one of the types the calendar offers"
             recurrence_rule:
               weekly_needs_days: "must include days of the week when using weekly frequency"
         staff_external_unavailability:
@@ -185,12 +201,18 @@ en:
               request_under_review: "already has a request under review"
             state:
               cancelled_cannot_change: "cannot change from cancelled except back to awaiting payment, or to active by staff"
+              held_payment_undecided: 'cannot be set to awaiting payment while a payment on this rental needs a decision. Refund or dismiss that payment first (see "Paid, needs a decision")'
         order_item:
           attributes:
             proficient_project:
               not_valid: "is not valid"
             order:
+              cancelled: "is cancelled."
               not_a_valid_order: "is not a valid order."
+        job_service_group:
+          attributes:
+            job_type_id:
+              used_by_tasks: "cannot change while tasks use this group's services. Create a new group for the other job type instead."
         job_task:
           attributes:
             job_service:
@@ -232,6 +254,8 @@ en:
           already_requested: "You have already requested access."
         volunteer_task_join:
           attributes:
+            user_type:
+              inclusion: "cannot be set: the user has no role"
             user_id:
               taken: "is already on this task"
         learning_module:
@@ -242,11 +266,18 @@ en:
         proficient_project:
           attributes:
             base:
+              training_requirement_levels_missing: "Each required training needs a level."
               restrict_dependent_destroy:
                 has_many: "This project has sessions and cannot be deleted."
             title:
               blank: "A title is required."
               taken: "Title already exists"
+            level:
+              inclusion: "must be one of the levels the form offers"
+        training_requirement:
+          attributes:
+            level:
+              inclusion: "must be one of the levels the form offers"
         photo:
           attributes:
             image:
@@ -283,8 +314,21 @@ en:
             username:
               reserved: "is reserved"
         key_certification:
-          not_a_pdf: "must be a PDF file"
+          not_a_pdf: "The %{slot} file must be a PDF file. Delete it, then upload a PDF file instead."
       upload_type_unreadable: "unreadable"
       messages:
         upload_too_large: "%{filename} is too large (maximum is %{max_size})"
         upload_type_not_allowed: "%{filename} has a file type that is not allowed (%{detected_type})"
+  # Password strength messages. The nobspw_rails7 password validator looks each up as password_validator.<reason>
+  # and adds it to the password attribute, so it reads after the attribute name ("Password is too short").
+  password_validator:
+    name_included_in_password: "is too similar to your name"
+    username_included_in_password: "is too similar to your username"
+    email_included_in_password: "is too similar to your email"
+    domain_included_in_password: "is too similar to this domain name"
+    password_too_short: "is too short"
+    password_too_long: "is too long"
+    not_enough_unique_characters: "does not have enough unique characters"
+    password_not_allowed: "is not allowed"
+    password_too_common: "is too common"
+    fallback: "is not valid"

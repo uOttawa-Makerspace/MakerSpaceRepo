@@ -42,7 +42,7 @@ RSpec.describe Key, "edit under concurrency", type: :model do
       Key.transaction do
         Key.find(key.id).tap(&:lock!)
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
         other_request.call(Key.find(key.id))
       end
     end

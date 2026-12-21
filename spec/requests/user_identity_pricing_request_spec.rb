@@ -6,7 +6,9 @@ require "rails_helper"
 # price applies to them. A uOttawa student, faculty or staff identity can be
 # chosen at sign-up or on the profile form only with a confirmed @uottawa.ca
 # email. The admin user form and the API do not write the identity.
-RSpec.describe "User identity and membership price", type: :request do
+RSpec.describe "User identity and membership price",
+  type: :request,
+  mutant_expression: ["UsersController*", "Admin::UsersController*", "Api::V1::UsersController*"] do
   let(:password) { "asa32A353#" }
   let(:tier) { create(:membership_tier, internal_price: 10, external_price: 50) }
   let(:student_fields) { { program: "X", faculty: "Engineering", year_of_study: 1 } }
@@ -21,7 +23,7 @@ RSpec.describe "User identity and membership price", type: :request do
     create(:user, :regular_user, identity: "community_member", email: "member@example.com", **attrs)
   end
 
-  describe "profile update" do
+  describe "profile update", mutant_expression: "UsersController#update" do
     it "refuses a faculty identity for a member with an outside email" do
       member = outside_member
       login!(member)
@@ -100,7 +102,7 @@ RSpec.describe "User identity and membership price", type: :request do
     end
   end
 
-  describe "sign-up" do
+  describe "sign-up", mutant_expression: "UsersController#create" do
     def sign_up(**overrides)
       attrs = FactoryBot.attributes_for(:user, :regular_user, password: password).merge(overrides)
       post users_path, params: { user: attrs }
@@ -127,7 +129,7 @@ RSpec.describe "User identity and membership price", type: :request do
     end
   end
 
-  describe "admin user form" do
+  describe "admin user form", mutant_expression: "Admin::UsersController#update" do
     it "does not change the identity" do
       admin = create(:user, :admin)
       member = outside_member
@@ -141,7 +143,7 @@ RSpec.describe "User identity and membership price", type: :request do
     end
   end
 
-  describe "/api/v1" do
+  describe "/api/v1", mutant_expression: "Api::V1::UsersController#role" do
     it "does not change the identity through the role endpoint" do
       admin = create(:user, :admin)
       member = outside_member

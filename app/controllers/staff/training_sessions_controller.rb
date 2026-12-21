@@ -12,6 +12,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
 
   def index
     scope = TrainingSession.where(user_id: @user.id).order(created_at: :desc)
+                           .preload(:training, :user, :space, :certifications, :users)
     @pagy, @sessions = pagy(scope, limit: 50)
 
     respond_to do |format|
@@ -39,7 +40,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
                  level: @levels.as_json,
                  course_names: @course_names.as_json,
                  admins:
-                   User.where(role: %w[staff admin]).pluck(:id, :name).as_json,
+                   User.staff.pluck(:id, :name).as_json,
                  users: @space.signed_in_users.pluck(:id, :name, :email).as_json
                }
       end
@@ -85,7 +86,8 @@ class Staff::TrainingSessionsController < StaffDashboardController
       )
     if result.saved?
       flash[:notice] = "Training session updated succesfully"
-      flash_certification_failure(result.failed_certifications.last)
+    elsif result.failed_certifications.any?
+      flash[:alert] = I18n.t("errors.staff.training_sessions.roster_certification_failed", username: result.failed_certifications.map(&:username).to_sentence)
     else
       flash[:alert] = validation_message(@current_training_session, "errors.staff.training_sessions.not_updated")
     end
@@ -94,27 +96,17 @@ class Staff::TrainingSessionsController < StaffDashboardController
 
   def certify_trainees
     result = @current_training_session.certify_trainees!
-    error = !result.certified?
-    duplicates = result.duplicates
-    if error
-      flash[:alert] = "#{result.failed.last.username}'s certification has not saved properly!"
-    end
+    flash[:alert] = certify_failure_message(result) unless result.certified?
 
     respond_to do |format|
       format.html do
-        redirect_to staff_dashboard_index_path,
-                    notice:
-                      "Training Session Completed Successfully" +
-                        (
-                          if duplicates > 0
-                            " (#{duplicates} duplicates skipped)"
-                          else
-                            ""
-                          end
-                        ) +
-                        (result.self_skipped ? " (you can't certify yourself)" : "")
+        if result.certified?
+          redirect_to staff_dashboard_index_path, notice: certify_notice(result)
+        else
+          redirect_to staff_dashboard_index_path
+        end
       end
-      format.json { render json: { certified: !error } }
+      format.json { render json: { certified: result.certified? } }
     end
   end
 
@@ -141,10 +133,11 @@ class Staff::TrainingSessionsController < StaffDashboardController
   def training_report
     respond_to do |format|
       format.xlsx do
-        send_data ReportGenerator
-                    .generate_training_session_report(params[:id])
-                    .to_stream
-                    .read
+        file = SpreadsheetFile.new(
+          ReportGenerator.generate_training_session_report(params[:id]),
+          "training_session_#{@current_training_session.id}_report.xlsx"
+        )
+        send_data file.bytes, **file.download_options
       end
     end
   end
@@ -192,10 +185,17 @@ class Staff::TrainingSessionsController < StaffDashboardController
       .reject { |_, v| v.blank? }
   end
 
-  def flash_certification_failure(user)
-    return if user.blank?
+  def certify_notice(result)
+    notice = "Training Session Completed Successfully"
+    notice += " (#{result.duplicates} duplicates skipped)" if result.duplicates > 0
+    notice += " (you can't certify yourself)" if result.self_skipped
+    notice
+  end
 
-    flash[:alert] = "Error removing #{user.username}'s #{@current_training_session.training.name_en} certification."
+  def certify_failure_message(result)
+    failures =
+      result.reasons.map { |user, reason| I18n.t("errors.staff.training_sessions.certify_failure", username: user.username, reason: reason) }
+    I18n.t("errors.staff.training_sessions.certify_failed", failures: failures.to_sentence)
   end
 
   def refuse_locked_changes
@@ -214,6 +214,6 @@ class Staff::TrainingSessionsController < StaffDashboardController
 
   def set_courses_and_levels
     @course_names = CourseName.pluck(:name)
-    @levels ||= TrainingSession.new.levels
+    @levels ||= TrainingLevel::ALL
   end
 end

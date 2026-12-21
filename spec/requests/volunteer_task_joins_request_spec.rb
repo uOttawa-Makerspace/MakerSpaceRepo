@@ -4,7 +4,11 @@ require "rails_helper"
 
 # Chunk 13: VolunteerTaskJoinsController. It inherits only SessionsController:
 # `create` needs sign-in plus staff or volunteer-program membership; `remove` needs sign-in plus owner or staff.
-RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
+RSpec.describe "Volunteer task joins (HTTP contract)",
+  type: :request,
+  mutant_expression: "VolunteerTaskJoinsController*" do
+  include FailingMailServer
+
   let(:task) { create(:volunteer_task, title: "open house", joins: 1) }
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let(:other_volunteer) { create(:user, :volunteer_with_volunteer_program) }
@@ -19,7 +23,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
     perform_enqueued_jobs { post volunteer_task_joins_path, params: params, headers: headers }
   end
 
-  describe "POST /volunteer_task_joins (join)" do
+  describe "POST /volunteer_task_joins (join)", mutant_expression: "VolunteerTaskJoinsController#create" do
     it "joins a volunteer, redirects back with a notice and sends two emails" do
       vol_login!(volunteer)
       expect { join!(join_params, headers: { "HTTP_REFERER" => volunteer_task_url(task) }) }
@@ -33,6 +37,16 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
         [["volunteer@makerepo.com"], "New join in task: Open house"],
         [[volunteer.email], "New join in task: Open house"]
       )
+    end
+
+    it "shows the success page for a saved join when the mail server refuses the mails" do
+      vol_login!(volunteer)
+      expect do
+        with_failing_mail_server { post volunteer_task_joins_path, params: join_params }
+      end.to change(VolunteerTaskJoin, :count).by(1)
+      expect(flash[:notice]).to eq("An user was successfully joined to this volunteer task.")
+      perform_enqueued_jobs
+      expect(vol_deliveries.map(&:to)).to contain_exactly(["volunteer@makerepo.com"], [volunteer.email])
     end
 
     it "notifies the last Staff/Admin joined to the task instead of the fallback address" do
@@ -54,6 +68,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
       vol_login!(volunteer)
       expect { join!(join_params) }.not_to change(VolunteerTaskJoin, :count)
       expect(flash[:alert]).to eq("This task is already full")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -76,6 +91,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
       ActionMailer::Base.deliveries.clear
       expect { join!(join_params(task_id: big.id)) }.not_to change(VolunteerTaskJoin, :count)
       expect(flash[:alert]).to eq("User is already on this task")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -88,6 +104,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
       expect { join!(join_params(task_id: big.id)) }.not_to change(VolunteerTaskJoin, :count)
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq("User is already on this task")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -125,6 +142,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
       expect { join!(join_params) }.not_to change(VolunteerTaskJoin, :count)
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq("You cannot access this area.")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -150,6 +168,18 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
       expect(VolunteerTaskJoin.last.attributes.values_at("user_id", "user_type")).to eq([staff.id, "Staff"])
     end
 
+    it "refuses a user with no role with a message and creates nothing, whether the role is blank or missing" do
+      staff = create(:user, :staff)
+      roleless = create(:user, :regular_user)
+      vol_login!(staff)
+      ["", nil].each do |role|
+        roleless.update_column(:role, role)
+        expect { join!(join_params(user_id: roleless.id)) }.not_to change(VolunteerTaskJoin, :count)
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq("User type cannot be set: the user has no role")
+      end
+    end
+
     it "500s when staff names a nonexistent user" do
       vol_login!(create(:user, :staff))
       expect { join!(join_params(user_id: 999_999)) }.not_to change(VolunteerTaskJoin, :count)
@@ -172,6 +202,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
     it "redirects a guest to login, nothing persisted" do
       expect { join!(join_params) }.not_to change(VolunteerTaskJoin, :count)
       expect(response).to redirect_to(login_path)
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 
@@ -182,7 +213,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
     end
   end
 
-  describe "notification recipient" do
+  describe "notification recipient", mutant_expression: "VolunteerTaskJoinsController#create" do
     it "ignores staff whose join was removed" do
       gone = create(:user, :staff)
       current = create(:user, :staff)
@@ -194,7 +225,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /volunteer_task_joins/remove" do
+  describe "POST /volunteer_task_joins/remove", mutant_expression: "VolunteerTaskJoinsController#remove" do
     let!(:join) { create(:volunteer_task_join, :active, volunteer_task: task, user: volunteer) }
     let(:remove_params) { { volunteer_task_join: { user_id: volunteer.id, volunteer_task_id: task.id } } }
 
@@ -207,6 +238,7 @@ RSpec.describe "Volunteer task joins (HTTP contract)", type: :request do
       expect(join.state_changed_at).to be_within(1.minute).of(Time.current)
       expect(response).to redirect_to(volunteer_task_url(task))
       expect(flash[:notice]).to eq("User was removed from the Volunteer Task")
+      perform_enqueued_jobs
       expect(vol_deliveries).to be_empty
     end
 

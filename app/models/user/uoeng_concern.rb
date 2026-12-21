@@ -30,9 +30,10 @@ module User::UoengConcern
       left_joins(:uoeng_profile).select(arel_table[Arel.star], shown_faculty_sql.as("shown_faculty"))
     end
 
-    # { shown faculty => number of users }, in one query.
+    # { shown faculty => number of users }, in one query, in alphabetical order
+    # of the faculty, a missing one last.
     def count_by_shown_faculty
-      left_joins(:uoeng_profile).group(shown_faculty_sql).count
+      left_joins(:uoeng_profile).group(shown_faculty_sql).order(shown_faculty_sql).count
     end
   end
 
@@ -92,12 +93,15 @@ module User::UoengConcern
 
     private
 
+    # An active grant ending at any time within the current term is kept as it is (grants saved before the term
+    # ended in Toronto end at 23:59:59 UTC on its last day). Otherwise find_or_create_by creates through
+    # create_or_find_by, so with the unique index on paid grants (user, tier, end date) two checks at once leave one
+    # membership: the one that loses finds the winner's row.
     def grant_faculty_membership(faculty_tier)
-      memberships.active.find_or_create_by(
-        membership_tier: faculty_tier,
-        status: :paid,
-        end_date: end_of_this_semester
-      )
+      term = Semester.current
+      grants = memberships.active.where(membership_tier: faculty_tier)
+      grants.find_by(end_date: term.first_day.in_time_zone..term.end_of_term) ||
+        grants.find_or_create_by(status: :paid, end_date: term.end_of_term)
     end
 
     def revoke_faculty_memberships(faculty_tier, card_number:, space:)

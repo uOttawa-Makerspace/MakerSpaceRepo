@@ -48,6 +48,9 @@ if project_id && project_key
     # https://github.com/airbrake/airbrake-ruby#environment
     c.environment = Rails.env
     c.performance_stats = true
+    # Per-query stats are off: they build and parse a backtrace on every SQL event, cached ones too, which cost
+    # about 40-50% of request time on the heavier pages. Errors and route performance stats are still sent.
+    c.query_stats = false
 
     # Setting this option allows Airbrake to filter exceptions occurring in
     # unwanted environments such as :test.  NOTE: This option *does not* work if

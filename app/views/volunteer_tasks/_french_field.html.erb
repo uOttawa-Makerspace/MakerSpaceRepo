@@ -1,0 +1,5 @@
+<%# The optional French twin (<attribute>_fr) of a task form field, below its English field. %>
+<div class="col-12">
+  <%= f.label :"#{attribute}_fr", t('admin_pages.common.in_french', label:), class: 'form-label fw-semibold text-body' %>
+  <%= f.public_send(field, :"#{attribute}_fr", class: 'form-control', **local_assigns.fetch(:options, {})) %>
+</div>

@@ -22,7 +22,7 @@
                                     <%= form_with model: @locker_rental, data: { controller: 'locker-picker' } do |f| %>
                                         <%= hidden_field_tag :expected_state, @locker_rental.state, id: nil %>
                                         <%= f.select :locker_id, @locker_select_options, { include_blank: t('lockers.select_a_locker') }, { class: 'form-select mb-2', required: true, id: 'locker_rental_locker_id_checkout', data: { locker_picker_target: 'locker' }, aria: { label: t('common.names.locker') } } %>
-                                        <%= f.date_field :owned_until, value: @locker_rental.owned_until || end_of_this_semester, class: 'form-control mb-2', id: 'owned_until_checkout', aria: { label: t('common.names.owned_until') } %>
+                                        <%= f.date_field :owned_until, value: @locker_rental.owned_until || Semester.current.end_of_term, class: 'form-control mb-2', id: 'owned_until_checkout', aria: { label: t('common.names.owned_until') } %>
                                         <div class="form-check mb-2 text-start">
                                           <%= check_box_tag 'locker_rental[indefinite]', '1', false, class: 'form-check-input', id: 'indefinite_checkout', data: { indefinite_target: 'owned_until_checkout' } %>
                                           <%= label_tag 'indefinite_checkout', t('lockers.indefinite'), class: 'form-check-label small' %>
@@ -49,7 +49,7 @@
                             <%= form_with model: @locker_rental, data: { controller: 'locker-picker' } do |f| %>
                                 <%= hidden_field_tag :expected_state, @locker_rental.state, id: nil %>
                                 <%= f.select :locker_id, @locker_select_options, { include_blank: t('lockers.select_a_locker') }, { class: 'form-select mb-2', required: true, id: 'locker_rental_locker_id_assign', data: { locker_picker_target: 'locker' }, aria: { label: t('common.names.locker') } } %>
-                                <%= f.date_field :owned_until, value: @locker_rental.owned_until || end_of_this_semester, class: 'form-control mb-2', id: 'owned_until_assign', aria: { label: t('common.names.owned_until') } %>
+                                <%= f.date_field :owned_until, value: @locker_rental.owned_until || Semester.current.end_of_term, class: 'form-control mb-2', id: 'owned_until_assign', aria: { label: t('common.names.owned_until') } %>
                                 <div class="form-check mb-2 text-start">
                                   <%= check_box_tag 'locker_rental[indefinite]', '1', @locker_rental.indefinite?, class: 'form-check-input', id: 'indefinite_assign', data: { indefinite_target: 'owned_until_assign' } %>
                                   <%= label_tag 'indefinite_assign', t('lockers.indefinite'), class: 'form-check-label small' %>

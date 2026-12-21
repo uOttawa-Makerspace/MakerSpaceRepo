@@ -242,6 +242,79 @@ describe("sortable gallery", () => {
     );
   });
 
+  it("keeps the drag handle an existing item already has", () => {
+    const { preview } = setup({
+      ...attrs,
+      items: `<div class="file-upload-item-preview" id="old1">
+              <span class="file-upload-drag-handle" id="own"></span></div>`,
+    });
+    const handles = preview.querySelectorAll("#old1 .file-upload-drag-handle");
+    expect(handles).toHaveLength(1);
+    expect(handles[0].id).toBe("own");
+  });
+
+  it("gives a new sortable item a drag handle before its thumbnail", () => {
+    const { input, preview } = setup(attrs);
+    choose(input, [file("a.png")]);
+    const first = items(preview)[0].firstElementChild;
+    expect(first.classList.contains("file-upload-drag-handle")).toBe(true);
+    expect(first.title).toBe("Drag to reorder");
+    expect(first.textContent).toBe("\u2630");
+    expect(first.nextElementSibling.tagName).toBe("IMG");
+  });
+
+  it("gives an existing item the same drag handle at its start", () => {
+    const { preview } = setup({
+      ...attrs,
+      items: `<div class="file-upload-item-preview" id="old1"><b id="inner"></b></div>`,
+    });
+    const first = preview.querySelector("#old1").firstElementChild;
+    expect(first.classList.contains("file-upload-drag-handle")).toBe(true);
+    expect(first.title).toBe("Drag to reorder");
+    expect(first.textContent).toBe("\u2630");
+  });
+
+  it("creates the sortable list with these options", () => {
+    const { preview } = setup(attrs);
+    const { onEnd, ...options } = sortables[0].options;
+    expect(options).toEqual({
+      animation: 150,
+      handle: ".file-upload-drag-handle",
+      ghostClass: "file-upload-dragging",
+      chosenClass: "file-upload-chosen",
+      dragClass: "file-upload-drag",
+      filter: "[hidden]",
+      preventOnFilter: false,
+    });
+    expect(typeof onEnd).toBe("function");
+    expect(sortables[0].el).toBe(preview);
+  });
+
+  it("numbers a new nested item's position field and leaves hidden items out", () => {
+    const { input, preview } = setup(
+      {
+        ...attrs,
+        items: `<div class="file-upload-item-preview" hidden>
+                <input type="hidden" data-file-upload-position value="4"></div>`,
+      },
+      {
+        inputAttrs:
+          'data-file-upload-prefix="repo[photos_attributes]" data-file-upload-suffix="image"',
+      },
+    );
+    choose(input, [file("a.png")]);
+    const pos = items(preview)[1].querySelector("input[type=hidden]");
+    expect(pos.name).toMatch(/^repo\[photos_attributes\]\[\d+\]\[position\]$/);
+    expect(pos.value).toBe("0");
+    const fileField = items(preview)[1].querySelector("input[type=file]");
+    expect(pos.name.replace("[position]", "")).toBe(
+      fileField.name.replace("[image]", ""),
+    );
+    expect(
+      items(preview)[0].querySelector("[data-file-upload-position]").value,
+    ).toBe("4");
+  });
+
   it("gives a sortable item without a nested suffix no position field", () => {
     const { input, preview } = setup(attrs);
     choose(input, [file("a.png")]);
@@ -346,6 +419,131 @@ describe("drop zone", () => {
       files: [file("a.png"), file("notes.txt", "text/plain"), file("c.png")],
     });
     expect(names(preview)).toEqual(["a.png", "c.png"]);
+  });
+});
+
+describe("preview item markup", () => {
+  it("builds the item as handle-less thumbnail, name, file field and Delete button", () => {
+    const { input, preview } = setup({});
+    choose(input, [file("a.png")]);
+    const row = items(preview)[0];
+    expect([...row.children].map((c) => c.tagName)).toEqual([
+      "IMG",
+      "SPAN",
+      "INPUT",
+      "BUTTON",
+    ]);
+    expect(row.querySelector("span").title).toBe("a.png");
+    const button = row.querySelector("button");
+    expect(button.textContent).toBe("Delete");
+    expect(button.type).toBe("button");
+    expect(button.classList.contains("file-upload-item-delete")).toBe(true);
+  });
+
+  it("gives every new item its own index", () => {
+    const { input, preview } = setup(
+      {},
+      {
+        inputAttrs:
+          'data-file-upload-prefix="repo[photos_attributes]" data-file-upload-suffix="image"',
+      },
+    );
+    choose(input, [file("a.png"), file("b.png")]);
+    const [a, b] = items(preview).map(
+      (r) => +r.querySelector("input[type=file]").name.match(/\[(\d+)\]/)[1],
+    );
+    expect(b).toBe(a + 1);
+  });
+
+  it("clears the chosen files from the input after previewing them", () => {
+    const { input } = setup({});
+    choose(input, [file("a.png")]);
+    expect(input.value).toBe("");
+  });
+
+  it("cancels the Delete button's default action", () => {
+    const { input, preview } = setup({});
+    choose(input, [file("a.png")]);
+    const click = new MouseEvent("click", { cancelable: true, bubbles: true });
+    items(preview)[0].querySelector("button").dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+  });
+
+  it("keeps a dropped file from reaching outer drop handlers", () => {
+    const { zone } = setup({});
+    const outer = vi.fn();
+    document.body.addEventListener("drop", outer);
+    const event = new Event("drop", { cancelable: true, bubbles: true });
+    event.dataTransfer = { types: ["Files"], files: [file("a.png")] };
+    zone.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(outer).not.toHaveBeenCalled();
+    document.body.removeEventListener("drop", outer);
+  });
+
+  it("counts files already shown towards the limit of a drop", () => {
+    const { zone, preview } = setup(
+      { items: '<div class="file-upload-item-preview"></div>' },
+      {
+        inputAttrs:
+          'data-file-upload-prefix="repo[photos]" data-file-upload-limit="2"',
+      },
+    );
+    const event = new Event("drop", { cancelable: true });
+    event.dataTransfer = {
+      types: ["Files"],
+      files: [file("a.png"), file("b.png")],
+    };
+    zone.dispatchEvent(event);
+    expect(items(preview)).toHaveLength(2);
+  });
+
+  it("does not count hidden items towards the limit", () => {
+    const { input, preview } = setup(
+      { items: '<div class="file-upload-item-preview" hidden></div>' },
+      {
+        inputAttrs:
+          'data-file-upload-prefix="repo[photos]" data-file-upload-limit="1"',
+      },
+    );
+    choose(input, [file("a.png")]);
+    expect(items(preview)).toHaveLength(2);
+  });
+
+  it("clears the highlight when files are dropped after entering", () => {
+    const { zone } = setup({});
+    const enter = new Event("dragenter", { cancelable: true });
+    enter.dataTransfer = { types: ["Files"], files: [] };
+    zone.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    const drop = new Event("drop", { cancelable: true });
+    drop.dataTransfer = { types: ["Files"], files: [file("a.png")] };
+    zone.dispatchEvent(drop);
+    expect(zone.classList.contains("file-upload-drop-active")).toBe(false);
+    // the count was reset, so one more enter highlights and one leave clears
+    zone.dispatchEvent(enter);
+    const leave = new Event("dragleave");
+    leave.dataTransfer = { types: ["Files"], files: [] };
+    zone.dispatchEvent(leave);
+    expect(zone.classList.contains("file-upload-drop-active")).toBe(false);
+  });
+
+  it("does not count leaves below zero", () => {
+    const { zone } = setup({});
+    const fire = (type) => {
+      const e = new Event(type, { cancelable: true });
+      e.dataTransfer = { types: ["Files"], files: [] };
+      zone.dispatchEvent(e);
+    };
+    fire("dragleave");
+    fire("dragleave");
+    fire("dragenter");
+    fire("dragenter");
+    // the count stopped at zero, so two enters need two leaves
+    fire("dragleave");
+    expect(zone.classList.contains("file-upload-drop-active")).toBe(true);
+    fire("dragleave");
+    expect(zone.classList.contains("file-upload-drop-active")).toBe(false);
   });
 });
 

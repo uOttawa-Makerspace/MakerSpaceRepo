@@ -30,7 +30,7 @@ RSpec.describe LearningAreaController, type: :controller do
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         get :new
-        expect(response).to redirect_to learning_area_index_path
+        expect(response).to redirect_to root_path
       end
     end
   end

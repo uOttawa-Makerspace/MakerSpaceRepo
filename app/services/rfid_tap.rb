@@ -12,8 +12,9 @@ class RfidTap
 
   # outcome: :sign_in / :sign_out (card linked, session toggled), :unlinked_card
   # (known card with no owner yet), :new_card (unknown card stored), :invalid_card
-  # (blank card number, nothing stored).
-  Result = Struct.new(:outcome) do
+  # (blank card number, nothing stored). user: the card owner, for :sign_in and
+  # :sign_out only.
+  Result = Struct.new(:outcome, :user) do
     def success_message
       { sign_in: "RFID sign in", sign_out: "RFID sign out" }[outcome]
     end
@@ -115,12 +116,12 @@ class RfidTap
     when :sign_out
       TapBoxLog.log_sign_out(user: rfid.user, card_number: rfid.card_number, space: @space, mac_address: @mac_address)
       StaffDashboardChannel.send_tap_out rfid.user, @space_id
-      Result.new(:sign_out)
+      Result.new(:sign_out, rfid.user)
     when :sign_in
       announce_space_switch(rfid, toggle) if toggle.previous_space_id
       signed_in(rfid)
     else
-      Result.new(:sign_in)
+      Result.new(:sign_in, rfid.user)
     end
   end
 
@@ -137,6 +138,6 @@ class RfidTap
     TapBoxLog.log_sign_in(user: rfid.user, card_number: rfid.card_number, space: @space, mac_address: @mac_address)
     TapBoxLog.log_membership_check_queued(user: rfid.user, card_number: rfid.card_number, space: @space, mac_address: @mac_address)
     CardTapJob.perform_later(rfid, @space_id)
-    Result.new(:sign_in)
+    Result.new(:sign_in, rfid.user)
   end
 end

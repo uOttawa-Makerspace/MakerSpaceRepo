@@ -34,7 +34,7 @@
                     <p><%= t('learning_module_track.index.next_modules') %></p>
                     <ul>
                       <% get_next_lm(training).each do |next_module| %>
-                        <li><%= link_to next_module.title, learning_area_path(id: next_module.id) %></li>
+                        <li><%= link_to next_module.localized_title, learning_area_path(id: next_module.id) %></li>
                       <% end %>
                     </ul>
                   </div>

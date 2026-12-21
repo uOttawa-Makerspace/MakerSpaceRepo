@@ -7,7 +7,7 @@ require "rails_helper"
 # cannot void, a status row that does not validate) is a result with a reason
 # and a message, nothing committed, never a 500. Callers read the result, never
 # a carried-over flash.
-RSpec.describe "Job order transition failure contract", type: :request do
+RSpec.describe "Job order transition failure contract", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let!(:shopify) { stub_shopify_admin! }
@@ -36,7 +36,12 @@ RSpec.describe "Job order transition failure contract", type: :request do
     order.reload
   end
 
-  describe "an invalid status row is a refused result, reported, nothing committed" do
+  describe "an invalid status row is a refused result, reported, nothing committed",
+    mutant_expression: [
+      "JobOrdersController#user_magic_approval_confirmation",
+      "JobOrdersController#start_processing",
+      "JobOrdersController#quote",
+    ] do
     it "nil actor" do
       order = quoted_order!(:waiting_processed)
       expect(Rails.error).to receive(:report).with(an_instance_of(JobOrder::StatusRowInvalid), hash_including(handled: true))
@@ -100,6 +105,7 @@ RSpec.describe "Job order transition failure contract", type: :request do
       expect_missing_status!("Waiting for User Approval")
       expect(order.reload.total_price).to eq(BigDecimal("29.99"))
       expect(status_names(order)).to eq(["Waiting for Staff Approval"])
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -116,7 +122,8 @@ RSpec.describe "Job order transition failure contract", type: :request do
     end
   end
 
-  describe "the caller's message comes from the result, not from a carried-over flash" do
+  describe "the caller's message comes from the result, not from a carried-over flash",
+    mutant_expression: ["JobOrdersController#user_approval", "JobOrdersController#show", "JobOrdersController#index"] do
     def incomplete_order!
       make_job_order!(owner: owner, status_key: :staff_approval).tap do |order|
         order.job_tasks.create!(title: "Task #1") # no job type: the order page shows the missing-info alert
@@ -145,7 +152,7 @@ RSpec.describe "Job order transition failure contract", type: :request do
     end
   end
 
-  describe "the $0 path in processed" do
+  describe "the $0 path in processed", mutant_expression: "JobOrdersController#processed" do
     it "marks a $0 order Paid and says so" do
       order = quoted_order!(:being_processed, price: 0)
       session_login!(staff)
@@ -155,25 +162,51 @@ RSpec.describe "Job order transition failure contract", type: :request do
       expect(flash[:notice]).to eq(I18n.t("job_orders.alerts.updated_job_status_to_x", status: JobStatus.paid.t_name))
     end
 
-    it "alerts, and shows no success notice, when the $0 order could not be marked Paid" do
+    it "leaves the order Being processed, writes nothing and sends no mail when the $0 order could not be marked Paid" do
       order = quoted_order!(:being_processed, price: 0)
       order.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/9001") # a draft it cannot check
       shopify.status = 502
       session_login!(staff)
+      expect { patch job_order_processed_path(order), params: { completed: "true" } }
+        .not_to(change { order.job_order_statuses.count })
+
+      expect(status_names(order).last).to eq("Currently being Processed")
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.status_change.draft_not_voidable", reference: error_reference))
+      perform_enqueued_jobs
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "sends the payment mail only once the Completed and Paid rows are both saved" do
+      order = quoted_order!(:being_processed, price: 0)
+      session_login!(staff)
       patch job_order_processed_path(order), params: { completed: "true" }
 
+      expect(order.job_order_statuses.last(2).map(&:user)).to eq([staff, staff])
+      expect(ActionMailer::Base.deliveries.map(&:subject)).to eq(["Your Job Order ##{order.id} is now ready for pickup"])
+    end
+
+    it "JobOrder#complete! refuses an order that is not being processed" do
+      order = quoted_order!(:being_processed, price: 10)
+      expect(order.complete!(by: staff)).to be_ok
+      again = order.complete!(by: staff)
+      expect(again.reason).to eq(:wrong_state)
       expect(status_names(order).last).to eq("Completed (Waiting for Payment)")
-      expect(flash[:notice]).to be_nil
-      expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.zero_order_not_marked_paid.draft_not_voidable", reference: error_reference))
-      expect(flash[:alert]).to include("is Completed").and include("could not be marked Paid")
-      expect(flash[:alert]).not_to match(/nothing was changed/i)
-      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "completes, without paying, an order whose total is not $0" do
+      order = quoted_order!(:being_processed, price: 10)
+      session_login!(staff)
+      patch job_order_processed_path(order), params: { completed: "true" }
+
+      expect(status_names(order).last(2)).to eq(["Currently being Processed", "Completed (Waiting for Payment)"])
+      expect(flash[:notice]).to eq(I18n.t("job_orders.alerts.updated_job_status_to_x", status: JobStatus.completed.t_name))
     end
   end
 
   # Round 3 review 2, 4, 5: the failure contract is closed (every refusal is a result), the one exception report
   # lives in transition!, and a refusal undoes everything it did, also inside a caller's transaction.
-  describe "refusals made from an exception" do
+  describe "refusals made from an exception", mutant_expression: "JobOrder#transition!" do
     def reload_free(order) = JobOrder.find(order.id)
 
     it "reports the Shopify error behind a draft refusal once, with the order and the statuses" do
@@ -248,14 +281,11 @@ RSpec.describe "Job order transition failure contract", type: :request do
         result = JobOrder::TransitionResult.refused(reason)
         %i[en fr].each do |locale|
           expect(I18n.t(result.message_key, locale: locale, reference: "ab12cd34", raise: true)).to be_present
-          expect(I18n.t(result.zero_order_message_key, locale: locale, reference: "ab12cd34", raise: true)).to be_present
         end
       end
       expect(JobOrder::TransitionResult.refused(:change_invalid).message_key).to eq("errors.generic.unexpected")
       expect(JobOrder::TransitionResult.refused(:wrong_state).message_key).to eq("job_orders.alerts.status_change.wrong_state")
       expect(JobOrder::TransitionResult.refused(:link_spent).message_key).to eq("job_orders.alerts.status_change.link_spent")
-      expect(JobOrder::TransitionResult.refused(:wrong_state).zero_order_message_key)
-        .to eq("job_orders.alerts.zero_order_not_marked_paid.other")
     end
 
     # A race lost is not a failure: nothing goes to the error reporter, no error-level log.

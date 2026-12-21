@@ -8,7 +8,6 @@ vi.mock("bootstrap", () => ({
 
 const tables = new Set();
 const redraws = [];
-const destroys = [];
 vi.mock("datatables.net-bs5", () => ({
   default: class {
     static isDataTable(el) {
@@ -19,9 +18,6 @@ vi.mock("datatables.net-bs5", () => ({
     }
     draw() {
       redraws.push(this.el);
-    }
-    destroy() {
-      destroys.push(this.el);
     }
   },
 }));
@@ -65,7 +61,6 @@ beforeEach(() => {
   modal.hide.mockClear();
   tables.clear();
   redraws.length = 0;
-  destroys.length = 0;
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => ({ ok: true, text: async () => "5 of 20" })),
@@ -290,28 +285,44 @@ describe("sign in notification", () => {
       $("outer-progress-bar").classList.contains("fading-progress-bar"),
     ).toBe(false);
   });
-});
 
-describe("live table updates", () => {
-  it("rebuilds the data tables around a stream render", async () => {
-    document.body.innerHTML = '<table class="dataTable" id="t"></table>';
-    tables.add($("t"));
-    const original = vi.fn();
-    const event = new Event("turbo:before-stream-render");
-    event.detail = { render: original };
-    document.dispatchEvent(event);
-
-    event.detail.render("stream");
-    expect(destroys).toEqual([$("t")]);
-    expect(original).toHaveBeenCalledWith("stream");
+  it("shows a bare dialog that has none of the detail fields", async () => {
+    await load('<div id="signinModal"></div>');
+    tapIn();
+    expect(modal.show).toHaveBeenCalledTimes(1);
+    expect($("signinModal").innerHTML).toBe("");
   });
 
-  it("only destroys tables that are data tables", async () => {
-    document.body.innerHTML = '<table class="dataTable" id="t"></table>';
-    const event = new Event("turbo:before-stream-render");
-    event.detail = { render: vi.fn() };
-    document.dispatchEvent(event);
-    event.detail.render("stream");
-    expect(destroys).toEqual([]);
+  it("handles clicks and closing of a dialog without a progress bar", async () => {
+    await load('<div id="signinModal"></div>');
+    vi.useFakeTimers();
+    tapIn();
+    $("signinModal").click();
+    $("signinModal").dispatchEvent(new Event("hidden.bs.modal"));
+    vi.advanceTimersByTime(6000);
+    expect(modal.hide).not.toHaveBeenCalled();
+  });
+
+  it("leaves an unmarked table alone", async () => {
+    await load(`${MODAL}<table id="signed-in-table"></table>`);
+    tapIn();
+    expect(redraws).toEqual([]);
+    expect(modal.show).toHaveBeenCalledTimes(1);
+  });
+
+  it("empties the certifications for a person with none", async () => {
+    await load(MODAL);
+    $("sign-in-certifications").innerHTML = "<b>old</b>";
+    tapIn({ ...member, certification: [] });
+    expect($("sign-in-certifications").innerHTML).toBe(
+      '<span class="fs-4"></span>',
+    );
+  });
+
+  it("keeps the old certifications when none are sent", async () => {
+    await load(MODAL);
+    $("sign-in-certifications").innerHTML = "<b>old</b>";
+    tapIn({ ...member, certification: undefined });
+    expect($("sign-in-certifications").innerHTML).toBe("<b>old</b>");
   });
 });

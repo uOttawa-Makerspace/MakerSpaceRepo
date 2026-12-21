@@ -6,7 +6,9 @@ require "rails_helper"
 # parent's title and link, its processing state and its file name. The files and parents are loaded once for the
 # whole list, so the number of queries does not grow with the videos. The counts start at two videos: with one, the
 # query cache can hide a repeated read.
-RSpec.describe "Admin video list: queries", type: :request do
+RSpec.describe "Admin video list: queries",
+  type: :request,
+  mutant_expression: ["VideosController*", "VideosController#index"] do
   include ContentSpecHelpers
 
   # Each video with its own parent, so no read of one is answered from the query cache.

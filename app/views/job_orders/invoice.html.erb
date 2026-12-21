@@ -192,9 +192,9 @@
       <% if service_total > 0 %>
         <tr class="item">
           <td>
-            <%= task.title %> - <%= task.job_service&.name || t('job_orders.invoice_page.service') %>
+            <%= task.title %> - <%= task.job_service&.localized_name || t('job_orders.invoice_page.service') %>
             <% if task.job_service&.job_service_group %>
-              (<%= task.job_service.job_service_group.name %>)
+              (<%= task.job_service.job_service_group.localized_name %>)
             <% end %>
             - <%= number_with_delimiter(task.job_task_quote.service_quantity || 0, delimiter: '') %> <%= task.job_service&.unit.presence || t('job_orders.invoice_page.unit') %>
           </td>
@@ -208,7 +208,7 @@
       <% task.job_task_quote&.job_task_quote_options&.each do |option| %>
         <tr class="item">
           <td>
-            <%= task.title %> - <%= t('job_orders.invoice_page.option', name: option.job_option.name) %>
+            <%= task.title %> - <%= t('job_orders.invoice_page.option', name: option.job_option.localized_name) %>
           </td>
           <td>
             <%= t('job_orders.invoice_page.amount', amount: number_to_currency(option.price)) %>

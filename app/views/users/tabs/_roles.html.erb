@@ -8,7 +8,7 @@
           <%= label_tag :role_admin, 'Admin', class: 'form-label' %><br>
           <%= radio_button_tag :role, 'staff', @repo_user.staff? && !@repo_user.admin?, class: 'form-check-input role-button', id: 'role_staff' %>
           <%= label_tag :role_staff, 'Staff', class: 'form-label' %><br>
-          <%= radio_button_tag :role, 'regular_user', !(@repo_user.staff? || @repo_user.admin?), class: 'form-check-input role-button', id: 'role_regular_user' %>
+          <%= radio_button_tag :role, 'regular_user', !@repo_user.staff?, class: 'form-check-input role-button', id: 'role_regular_user' %>
           <%= label_tag :role_regular_user, 'Regular', class: 'form-label' %><br>
           <br />
           <%= submit_tag 'Update', class: 'btn btn-primary' %>

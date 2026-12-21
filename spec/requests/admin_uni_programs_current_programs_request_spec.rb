@@ -3,7 +3,9 @@
 require "rails_helper"
 
 # GET /admin/uni_programs/current_programs: download of the programs file shipped in lib/assets.
-RSpec.describe "Admin uni programs current programs", type: :request do
+RSpec.describe "Admin uni programs current programs",
+  type: :request,
+  mutant_expression: "Admin::UniProgramsController*" do
   include SpacesSpecHelpers
 
   before { sign_in_as(:admin) }

@@ -7,9 +7,8 @@ require "rails_helper"
 # must have one definition (a second definition in another file, or twice in one file, silently
 # wins or loses depending on load order).
 RSpec.describe "Locale files" do
-  # Namespaces whose other-language half is supplied by a gem (rails-i18n style defaults and
-  # will_paginate's own en file), so config/locales legitimately carries only one language.
-  let(:library_namespaces) { %w[date time datetime number errors helpers support will_paginate] }
+  # Namespaces whose other-language half is supplied by a gem (rails-i18n style defaults), so config/locales legitimately carries only one language.
+  let(:library_namespaces) { %w[date time datetime number errors helpers support] }
   let(:files) { Rails.root.glob("config/locales/**/*.yml").sort }
 
   # { "en" => { "key.path" => { "file.yml" => value } } }

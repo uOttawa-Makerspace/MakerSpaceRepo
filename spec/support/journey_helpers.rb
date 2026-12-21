@@ -11,7 +11,7 @@ module JourneyHelpers
     using_session(name) do
       begin
         block.call
-      rescue Exception # rubocop:disable Lint/RescueException
+      rescue Exception # rubocop:disable Lint/RescueException -- screenshots, then re-raises: nothing is swallowed
         # the after hook only snapshots the default session
         begin
           shot = Capybara.save_path.join("actor_#{name}_#{Time.now.to_i}")
@@ -46,13 +46,23 @@ module JourneyHelpers
   end
 
   # The application's JS entry is a deferred module script, so a click made
-  # right after the page appears can beat it. The entry sets this flag as its
-  # last statement, once its Stimulus controllers are registered. The flag
-  # describes the current document only, so it is no wait across a navigation.
-  # Confirm prompts do not use it: a confirming button is rendered disabled and
-  # click_button only matches enabled buttons.
+  # right after the page appears can beat it. The entry sets appJsReady as its
+  # last statement, once the controllers it bundles are registered. The calendar
+  # and data table controllers are downloaded on demand
+  # (app/javascript/src/on_demand_controllers.js): the controllers the served
+  # page names start downloading before the flag is set, and <html> carries
+  # data-controllers-loading until they are registered, so this waits for both.
+  # The flag describes the current document only, so it is no wait across a
+  # navigation. Confirm prompts do not use it: a confirming button is rendered
+  # disabled and accept_confirm_click (spec/support/confirm_click_helpers.rb)
+  # finds only enabled buttons.
   def wait_for_app_js
-    wait_until("application JS not ready") { page.evaluate_script("document.documentElement.dataset.appJsReady === 'true'") }
+    wait_until("application JS not ready") do
+      page.evaluate_script(<<~JS)
+        document.documentElement.dataset.appJsReady === 'true' &&
+          !document.documentElement.hasAttribute('data-controllers-loading')
+      JS
+    end
   end
 
   # Wait until a Bootstrap modal has FINISHED opening, not just got `.show`.
@@ -78,20 +88,6 @@ module JourneyHelpers
     end
   end
 
-  # Uncheck a checkbox and CONFIRM it took. Capybara's `uncheck` is a native
-  # click and never verifies the result: if the layout moves between
-  # chromedriver's hit-test and the mouse press (smooth scroll-into-view, the
-  # sticky header shrinking on scroll, Tom Select swapping in its control), the
-  # press lands beside the box, the click is silently lost and the form later
-  # submits the box as still checked. Re-click until the box is observed
-  # unchecked (retries only while it is not; never a blind sleep).
-  def uncheck_and_confirm(locator, **options)
-    page.document.synchronize do
-      uncheck(locator, **options)
-      raise Capybara::ExpectationNotMet, "#{locator.inspect} is still checked after uncheck" if has_checked_field?(locator, wait: 0, **options)
-    end
-  end
-
   # Pick an option in a <select> that the page's own entry script turns into a
   # Tom Select widget. The script runs on turbo:load, after the page appears,
   # and swapping in the widget moves the layout: choosing on the native select
@@ -99,11 +95,10 @@ module JourneyHelpers
   # for the widget, then choose through it, the way a user does.
   # `exact: false` matches the option by part of its rendered text (a list that
   # decorates its entries with sizes or badges).
-  # With `search:` the text is typed first. Tom Select re-renders its list a
-  # moment after the typing (its refresh is throttled), and the re-render moves
-  # the option up a row: a click at the option's old position is silently lost.
-  # So the click waits until the list has been narrowed to entries containing
-  # the typed text.
+  # With `search:` the text is typed first. The list is narrowed as it is typed
+  # (a server search answers later), and the re-render moves the option up a
+  # row: a click at the option's old position is silently lost. So the click
+  # waits until the list has been narrowed to entries containing the typed text.
   # The pick is confirmed on the hidden native select (what the form submits),
   # and the dropdown must be closed before returning: it overlays the form.
   # A picker that closes itself on a pick is left alone; an open one gets

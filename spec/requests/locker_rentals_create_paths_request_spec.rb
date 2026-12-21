@@ -5,7 +5,7 @@ require "rails_helper"
 # Pins every path of POST /locker_rentals as it behaves now: staff and member, free (assigned active) and paid
 # (sent to checkout), a request that already waits, a locker that is taken, an unknown renter and a failed
 # validation. Each example checks the stored rental, the mail delivered, the flash and where the response goes.
-RSpec.describe "LockerRentals create paths", type: :request do
+RSpec.describe "LockerRentals create paths", type: :request, mutant_expression: "LockerRentalsController*" do
   include ApplicationHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -41,14 +41,15 @@ RSpec.describe "LockerRentals create paths", type: :request do
     allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new).and_raise("no Shopify call is expected on create")
   end
 
-  context "as staff" do
+  context "as staff",
+          mutant_expression: ["LockerRentalsController#create", "LockerRentalsController#record_create_decision"] do
     before { log_in!(staff) }
 
     it "assigns active (free): decided by staff, ends this semester, mails the renter, says assigned, goes back" do
       create_rental(staff_fields(state: "active"), headers: { "HTTP_REFERER" => "http://www.example.com/lockers" })
       rental = LockerRental.order(:id).last
       expect(rental).to have_attributes(state: "active", decided_by_id: staff.id, rented_by_id: tenant.id, locker_id: locker.id)
-      expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2027-01-01T04:59:59.999999Z")
       expect(sent).to eq([[[tenant.email], "Locker #{locker.specifier} has been assigned for you"]])
       expect(flash[:notice]).to eq("Locker assigned")
       expect(response).to redirect_to("http://www.example.com/lockers")
@@ -58,7 +59,7 @@ RSpec.describe "LockerRentals create paths", type: :request do
       create_rental(staff_fields(state: "await_payment"))
       rental = LockerRental.order(:id).last
       expect(rental).to have_attributes(state: "await_payment", decided_by_id: staff.id)
-      expect(rental.owned_until.utc.iso8601(6)).to eq("2026-12-31T23:59:59.999999Z")
+      expect(rental.owned_until.utc.iso8601(6)).to eq("2027-01-01T04:59:59.999999Z")
       expect(sent).to eq([[[tenant.email], "Your locker rental for locker #{locker.specifier} is ready for checkout"]])
       expect(flash[:notice]).to be_nil
       expect(response).to redirect_to(new_locker_rental_path)
@@ -67,6 +68,11 @@ RSpec.describe "LockerRentals create paths", type: :request do
     it "lets indefinite clear a submitted date for a rental sent to checkout too" do
       create_rental(staff_fields(state: "await_payment", owned_until: "2027-01-10", indefinite: "1"))
       expect(LockerRental.order(:id).last).to have_attributes(state: "await_payment", owned_until: nil)
+    end
+
+    it "keeps the submitted date when the Indefinite box is left unticked" do
+      create_rental(staff_fields(state: "active", owned_until: "2027-01-10", indefinite: "0"))
+      expect(LockerRental.order(:id).last.owned_until.utc.iso8601(6)).to eq("2027-01-11T04:59:59.999999Z")
     end
 
     it "keeps a reviewing rental undecided: no decider, the submitted date untouched, staff are mailed" do
@@ -120,7 +126,7 @@ RSpec.describe "LockerRentals create paths", type: :request do
     end
   end
 
-  context "as a member" do
+  context "as a member", mutant_expression: "LockerRentalsController#create" do
     before { log_in!(member) }
 
     it "files a reviewing request for themself, ignoring staff fields, and mails staff" do

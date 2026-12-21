@@ -10,7 +10,6 @@ const pageGlobals = {
   Chartkick: "readonly",
   YT: "readonly",
   issueSummary: "readonly",
-  populateMessageModal: "readonly",
   check_proficient_project: "readonly",
   check_learning_module: "readonly",
   // the flatpickr module sets window.flatpickr when it is imported

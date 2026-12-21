@@ -7,7 +7,7 @@ require "rails_helper"
 # current_user's own sheet(s) (find_or_initialize_by(user:) /
 # current_user.walk_in_safety_sheets), so no endpoint can show another user's
 # submission; the route has no JSON or index-of-all.
-RSpec.describe "Walk-in safety sheets", type: :request do
+RSpec.describe "Walk-in safety sheets", type: :request, mutant_expression: "WalkInSafetySheetsController*" do
   let!(:space) { create(:space) }
   let(:agreements) { WalkInSafetySheetsController.complete_agreements }
 
@@ -118,7 +118,12 @@ RSpec.describe "Walk-in safety sheets", type: :request do
     expect { sign! }.to change(WalkInSafetySheet, :count).by(1)
   end
 
-  describe "who can view others' submissions" do
+  describe "who can view others' submissions",
+    mutant_expression: [
+      "WalkInSafetySheetsController#index",
+      "WalkInSafetySheetsController#show",
+      "WalkInSafetySheetsController#update",
+    ] do
     let!(:owner) { create(:user, :regular_user) }
     let!(:sheet) do
       create(:walk_in_safety_sheet, :is_adult, user: owner, space: space,

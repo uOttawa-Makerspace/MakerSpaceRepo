@@ -12,7 +12,7 @@
     <%= form_tag staff_dashboard_change_space_path, method: :put do %>
         <div class="input-group mb-3">
             <%= label_tag :space_id, 'Space', class: 'input-group-text' %>
-            <%= select_tag :space_id, options_for_select(@spaces.pluck(:name, :id), selected: @space_id), class: 'form-select', id: "space_id" %>
+            <%= select_tag :space_id, options_for_select(@spaces.options, selected: @space_id), class: 'form-select', id: "space_id" %>
             <button class="btn btn-outline-secondary" type="submit">Go</button>
         </div>
     <% end %>

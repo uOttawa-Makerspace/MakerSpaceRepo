@@ -71,7 +71,14 @@ en:
       header: "Skills"
       no_skills: "No skills achieved"
       show_all: "Show All"
+    account:
+      header: "Create a MakerRepo account"
+      subtext: "A MakerRepo account lets you book a Makeroom, submit job orders and track your trainings. The newsletter is only for event news."
+      create: "Create an account"
+      have_account: "Already have an account?"
+      sign_in: "Sign in"
     newsletter:
+      url: "https://app.cyberimpact.com/clients/62473/subscribe-forms/EC742C89-FDF5-4113-837C-99F2918CA2F1"
       header: "Want to know when our next big event is happening?"
       subtext: "Enter your email to sign up to our newsletter"
       sign_up: "Sign up"

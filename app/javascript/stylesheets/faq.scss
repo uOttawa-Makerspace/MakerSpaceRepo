@@ -1,9 +1,9 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 section#faq {
   #faqJumbotron {
     background-image:
-      linear-gradient(rgba(white, 0.4), rgba(white, 0.4)),
+      linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)),
       url("../images/faq/jumbotron.jpg");
     background-position: center;
     background-size: cover;
@@ -20,8 +20,9 @@ section#faq {
     .accordion-button {
       &::before {
         // Fontawesome really sucks dude
-        color: var(--primary-text);
-        font-family: FontAwesome;
+        color: var(--mr-color-action-text);
+        // FontAwesome draws the icon; serif is the browsers' default fallback.
+        font-family: FontAwesome, serif;
         content: "\f047 ";
       }
       cursor: grab;

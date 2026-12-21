@@ -1,6 +1,5 @@
 # The one rule for combining several learning_module_tracks rows of the same user and
-# learning module into one. Used by the migration that adds the unique index and by
-# users:merge_duplicates, so the two cannot drift apart.
+# learning module into one. Used by the migration that adds the unique index.
 #
 # The kept row takes
 # - status: Completed if any row in the group is Completed (or the SCORM state kept says
@@ -18,19 +17,16 @@
 module LearningModuleTrackMerge
   ARCHIVE_TABLE = "learning_module_tracks_merged"
 
-  # group: the columns that make rows "the same track" (default: user and module).
-  # where: extra SQL condition, already sanitized, limiting the rows considered.
-  # keeper_order: SQL ORDER BY expression picking the row that is kept.
-  # source: names the caller in the archive (the migration version or the rake task).
+  # Rows with the same user and learning module are "the same track"; the oldest (then lowest id) is kept.
+  # source: names the caller in the archive (the migration version).
   # Every removed row is copied in full into learning_module_tracks_merged, with the kept
   # row's id and the kept row's values before and after the merge, by the same statement
   # that changes the data. Returns the number of rows removed.
-  def self.merge!(connection, source:, group: %w[user_id learning_module_id], where: "TRUE", keeper_order: "created_at, id")
+  def self.merge!(connection, source:)
     create_archive_table(connection)
-    group_by = group.map { |column| connection.quote_column_name(column) }.join(", ")
     result = connection.execute(<<~SQL.squish)
       WITH g AS (
-        SELECT (ARRAY_AGG(id ORDER BY #{keeper_order}))[1] AS keeper_id,
+        SELECT (ARRAY_AGG(id ORDER BY created_at, id))[1] AS keeper_id,
                ARRAY_AGG(id) AS ids,
                MIN(created_at) AS first_created_at,
                MAX(updated_at) AS last_updated_at,
@@ -43,8 +39,8 @@ module LearningModuleTrackMerge
                (ARRAY_AGG(scorm_state ORDER BY updated_at DESC, id DESC)
                   FILTER (WHERE scorm_state IS NOT NULL AND scorm_state <> '{}'::jsonb))[1] AS newest_scorm_state
         FROM learning_module_tracks
-        WHERE user_id IS NOT NULL AND learning_module_id IS NOT NULL AND (#{where})
-        GROUP BY #{group_by}
+        WHERE user_id IS NOT NULL AND learning_module_id IS NOT NULL
+        GROUP BY user_id, learning_module_id
         HAVING COUNT(*) > 1
       ), m AS (
         SELECT g.keeper_id, g.ids,

@@ -10,8 +10,10 @@ require "rails_helper"
 # `signed_in` redirect to /login?back_to=<path> (HTML) / a JSON 401
 # error (JSON).
 
-RSpec.describe "Learning area", type: :request do
+RSpec.describe "Learning area", type: :request,
+  mutant_expression: ["LearningAreaController*", "LearningModuleTrackController*"] do
   include ActiveJob::TestHelper
+  include ContentSpecHelpers
 
   let(:training) { create(:training) }
   let!(:learning_module) { create(:learning_module, training: training, title: "Soldering basics") }
@@ -28,7 +30,7 @@ RSpec.describe "Learning area", type: :request do
 
   # ---------------------------------------------------------------- read pages
 
-  describe "GET /learning_area (index)" do
+  describe "GET /learning_area (index)", mutant_expression: "LearningAreaController#index" do
     it "redirects a guest to login with back_to" do
       get learning_area_index_path
       expect_to_login("/learning_area")
@@ -56,7 +58,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area (index) with a module that has no training" do
+  describe "GET /learning_area (index) with a module that has no training",
+    mutant_expression: ["LearningAreaController#index", "LearningAreaController#subskill"] do
     before { create(:learning_module, training: nil, title: "Orphan module") }
 
     { "en" => "Other modules", "fr" => "Autres modules" }.each do |locale, heading|
@@ -78,7 +81,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/:id (show)" do
+  describe "GET /learning_area/:id (show)", mutant_expression: "LearningAreaController#show" do
     it "redirects a guest to login" do
       get learning_area_path(learning_module)
       expect_to_login("/learning_area/#{learning_module.id}")
@@ -172,7 +175,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/subskill/:subskill" do
+  describe "GET /learning_area/subskill/:subskill", mutant_expression: "LearningAreaController#subskill" do
     it "redirects a guest to login" do
       get subskill_learning_area_index_path("welding")
       expect_to_login("/learning_area/subskill/welding")
@@ -236,28 +239,29 @@ RSpec.describe "Learning area", type: :request do
       context "as #{role}" do
         before { sign_in_as(role) }
 
-        it "is bounced to the learning area index (no flash) on new and edit" do
+        it "is sent home with the no-access message on new and edit" do
           get new_learning_area_path
-          expect(response).to redirect_to(learning_area_index_path)
-          expect(flash).to be_empty
+          expect(response).to redirect_to(root_path)
+          expect(flash[:alert]).to eq("You don't have access to that page.")
           get edit_learning_area_path(learning_module)
-          expect(response).to redirect_to(learning_area_index_path)
+          expect(response).to redirect_to(root_path)
         end
 
         it "cannot create, update or destroy" do
           expect { post learning_area_index_path, params: valid_params }.not_to change(LearningModule, :count)
-          expect(response).to redirect_to(learning_area_index_path)
+          expect(response).to redirect_to(root_path)
           patch learning_area_path(learning_module), params: { learning_module: { title: "Hacked" } }
-          expect(response).to redirect_to(learning_area_index_path)
+          expect(response).to redirect_to(root_path)
           expect(learning_module.reload.title).to eq("Soldering basics")
           expect { delete learning_area_path(learning_module) }.not_to change(LearningModule, :count)
-          expect(response).to redirect_to(learning_area_index_path)
+          expect(response).to redirect_to(root_path)
         end
       end
     end
   end
 
-  describe "GET /learning_area/new and /edit (admin)" do
+  describe "GET /learning_area/new and /edit (admin)",
+    mutant_expression: ["LearningAreaController#new", "LearningAreaController#edit"] do
     before { sign_in_as(:admin) }
 
     it "renders the new form" do
@@ -291,7 +295,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "POST /learning_area (create, admin)" do
+  describe "POST /learning_area (create, admin)", mutant_expression: "LearningAreaController#create" do
     before { sign_in_as(:admin) }
 
     it "persists the module, normalizes the shortcut and redirects with a notice" do
@@ -394,7 +398,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "PATCH /learning_area/:id (update, admin)" do
+  describe "PATCH /learning_area/:id (update, admin)", mutant_expression: "LearningAreaController#update" do
     before { sign_in_as(:admin) }
 
     it "updates and redirects to the show page with a notice" do
@@ -415,6 +419,119 @@ RSpec.describe "Learning area", type: :request do
       expect(learning_module.reload.title).to eq("Soldering basics")
     end
 
+    it "shows the failure alert on the rendered edit page only, not on the next page" do
+      patch learning_area_path(learning_module), params: { learning_module: { title: "" } }
+      expect(response.body).to include("The learning module was not updated.")
+
+      get learning_area_index_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("The learning module was not updated.")
+    end
+
+    it "lists the categories in name order, with their ids, on the edit form shown for a failed update" do
+      create(:training, name_en: "Zulu welding")
+      create(:training, name_en: "Alpha sewing")
+
+      patch learning_area_path(learning_module), params: { learning_module: { title: "" } }
+
+      options = Nokogiri::HTML5(response.body).css("select#learning_module_training_id option")
+      listed = options.map { |option| [option.text, option["value"].to_i] }
+      expect(listed).to eq(Training.order(:name_en).pluck(:name_en, :id))
+      expect(options.size).to be >= 3
+    end
+
+    it "shows the stored photo and video on the edit form shown for a failed update" do
+      learning_module.photos.attach(content_png_upload)
+      learning_module.videos.attach(io: StringIO.new("video bytes"), filename: "demo.mp4", content_type: "video/mp4")
+
+      patch learning_area_path(learning_module), params: { learning_module: { title: "" } }
+
+      page = Nokogiri::HTML5(response.body)
+      kept = page.css("input[type='hidden'][name='learning_module[photos][]']").map { |input| input["value"] }
+      expect(kept.reject(&:blank?).size).to eq(1)
+      expect(page.css(".video-item").map(&:text).join).to include("demo.mp4")
+    end
+
+    describe "stored project files and videos" do
+      let(:pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }
+
+      def stored_names(attachments)
+        attachments.reload.map { |attachment| attachment.filename.to_s }
+      end
+
+      before do
+        %w[one.txt two.txt].each do |name|
+          learning_module.project_files.attach(io: StringIO.new("bytes of #{name}"), filename: name,
+                                               content_type: "text/plain")
+        end
+        learning_module.videos.attach(io: StringIO.new("video bytes"), filename: "demo.mp4", content_type: "video/mp4")
+      end
+
+      it "keeps the stored project files when a new project file is uploaded" do
+        patch learning_area_path(learning_module), params: { learning_module: { project_files: ["", pdf] } }
+
+        expect(response).to redirect_to(learning_area_path(learning_module.id))
+        expect(stored_names(learning_module.project_files)).to contain_exactly("one.txt", "two.txt", "RepoFile1.pdf")
+      end
+
+      it "keeps the stored project files when the form is saved with no new file" do
+        patch learning_area_path(learning_module),
+              params: { learning_module: { title: "New title", project_files: [""] } }
+
+        expect(learning_module.reload.title).to eq("New title")
+        expect(stored_names(learning_module.project_files)).to contain_exactly("one.txt", "two.txt")
+      end
+
+      it "keeps a stored video that the form submits again, and adds a new video" do
+        signed_id = learning_module.videos.first.signed_id
+        new_video = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "video/mp4")
+
+        patch learning_area_path(learning_module), params: { learning_module: { videos: [signed_id, "", new_video] } }
+
+        expect(learning_module.videos.reload.count).to eq(2)
+        expect(stored_names(learning_module.videos)).to include("demo.mp4")
+      end
+
+      it "keeps the stored video when the form is saved with no new video" do
+        signed_id = learning_module.videos.first.signed_id
+
+        patch learning_area_path(learning_module),
+              params: { learning_module: { title: "New title", videos: [signed_id, ""] } }
+
+        expect(stored_names(learning_module.videos)).to eq(["demo.mp4"])
+      end
+
+      it "removes a video when the form no longer submits it" do
+        patch learning_area_path(learning_module), params: { learning_module: { videos: [""] } }
+
+        expect(learning_module.videos.reload.count).to eq(0)
+      end
+    end
+
+    it "refuses a photo that is not a JPEG, PNG, WebP or GIF image, and keeps the module as it was" do
+      learning_module.photos.attach(content_png_upload)
+      pdf = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "image/png")
+
+      patch learning_area_path(learning_module), params: { learning_module: { title: "New title", photos: [pdf] } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq("The learning module was not updated. " \
+                                  "Photos RepoFile1.pdf has a file type that is not allowed (application/pdf)")
+      learning_module.reload
+      expect(learning_module.title).to eq("Soldering basics")
+      expect(learning_module.photos.map { |photo| photo.filename.to_s }).to eq(["avatar.png"])
+    end
+
+    it "refuses a photo over 10 MB" do
+      big = content_png_upload_of_size(Photo::MAX_IMAGE_SIZE + 1)
+
+      patch learning_area_path(learning_module), params: { learning_module: { photos: [big] } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq("The learning module was not updated. Photos big.png is too large (maximum is 10 MB)")
+      expect(learning_module.reload.photos).to be_empty
+    end
+
     it "answers 404 for an unknown module" do
       patch learning_area_path(0), params: { learning_module: { title: "x" } }
       expect(response).to have_http_status(:not_found)
@@ -426,7 +543,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "DELETE /learning_area/:id (destroy, admin)" do
+  describe "DELETE /learning_area/:id (destroy, admin)", mutant_expression: "LearningAreaController#destroy" do
     before { sign_in_as(:admin) }
 
     it "deletes the module and its tracks (html)" do
@@ -445,7 +562,7 @@ RSpec.describe "Learning area", type: :request do
 
   # ------------------------------------------------------------------- reorder
 
-  describe "PUT /learning_area/reorder" do
+  describe "PUT /learning_area/reorder", mutant_expression: "LearningAreaController#reorder" do
     let!(:second) { create(:learning_module, training: training, title: "Second module") }
     let!(:third) { create(:learning_module, training: training, title: "Third module") }
 
@@ -476,13 +593,13 @@ RSpec.describe "Learning area", type: :request do
       expect(JSON.parse(response.body)).to eq("status" => "ok")
     end
 
-    # reorder is now behind only_admin_access
+    # reorder is admin only
     %i[regular staff].each do |role|
       it "does not let a #{role} reorder the modules (admin only)" do
         before_orders = orders
         sign_in_as(role)
         put reorder_learning_area_index_path, params: { data: [third.id, second.id, learning_module.id] }
-        expect(response).to redirect_to(learning_area_index_path)
+        expect(response).to redirect_to(root_path)
         expect(orders).to eq(before_orders)
       end
     end
@@ -506,7 +623,8 @@ RSpec.describe "Learning area", type: :request do
 
   # --------------------------------------------------------------------- SCORM
 
-  describe "SCORM upload through create/update" do
+  describe "SCORM upload through create/update",
+    mutant_expression: ["LearningAreaController#create", "LearningAreaController#update"] do
     before { sign_in_as(:admin) }
 
     it "queues ExtractScormJob after a create with a zip and marks the package pending" do
@@ -574,7 +692,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/:id/scorm_launch" do
+  describe "GET /learning_area/:id/scorm_launch", mutant_expression: "LearningAreaController#scorm_launch" do
     it "redirects a guest to login" do
       get scorm_launch_learning_area_path(learning_module)
       expect(response.location).to start_with("http://www.example.com/login")
@@ -603,7 +721,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/:id/scorm_assets/*path with a decomposed name" do
+  describe "GET /learning_area/:id/scorm_assets/*path with a decomposed name",
+    mutant_expression: "LearningAreaController#serve_scorm_asset" do
     it "finds a file stored under the composed form of the name" do
       lm = create(:learning_module, :with_scorm_object, training: training, title: "Accents")
       prefix = "scorm/learning_modules/test_#{lm.id}_x"
@@ -618,7 +737,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "GET /learning_area/:id/scorm_assets/*path" do
+  describe "GET /learning_area/:id/scorm_assets/*path", mutant_expression: "LearningAreaController#serve_scorm_asset" do
     let!(:scorm) do
       create(:learning_module, :with_scorm_object, training: training, title: "Scorm module").tap do |lm|
         ScormExtractor.extract(lm)
@@ -720,6 +839,38 @@ RSpec.describe "Learning area", type: :request do
         end
       end
 
+      it "answers 416 for a zero-length suffix range" do
+        range_get("data.bin", "bytes=-0")
+        expect(response).to have_http_status(:range_not_satisfiable)
+        expect(response.headers["Content-Range"]).to eq("bytes */10")
+      end
+
+      it "serves a suffix range longer than the file as the whole file with 206" do
+        range_get("data.bin", "bytes=-50")
+        expect(response).to have_http_status(:partial_content)
+        expect(response.body).to eq("0123456789")
+        expect(response.headers["Content-Range"]).to eq("bytes 0-9/10")
+      end
+
+      it "clamps an end past the file size to the last byte" do
+        range_get("data.bin", "bytes=7-99")
+        expect(response).to have_http_status(:partial_content)
+        expect(response.body).to eq("789")
+        expect(response.headers["Content-Range"]).to eq("bytes 7-9/10")
+      end
+
+      it "answers 416 for a range starting exactly at the size" do
+        range_get("data.bin", "bytes=10-12")
+        expect(response).to have_http_status(:range_not_satisfiable)
+        expect(response.headers["Content-Range"]).to eq("bytes */10")
+      end
+
+      it "ignores an open-ended range starting exactly at the size and sends the whole file" do
+        range_get("data.bin", "bytes=10-")
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to eq("0123456789")
+      end
+
       it "answers 416 with the size, and no-store, for a range starting past the end" do
         range_get("data.bin", "bytes=50-60")
         expect(response).to have_http_status(:range_not_satisfiable)
@@ -756,12 +907,25 @@ RSpec.describe "Learning area", type: :request do
         expect(response.media_type).not_to eq("application/octet-stream")
       end
 
-      it "answers 500 with no-store when the first slice cannot be read" do
-        allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk).and_raise("storage down")
+      [IOError.new("storage down"), ActiveStorage::IntegrityError.new("storage down"), ScormAssetBody::ShortRead.new("short")].each do |error|
+        it "answers 500 with no-store, and reports it, when the first slice cannot be read (#{error.class})" do
+          allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk).and_raise(error)
+          allow(Rails.error).to receive(:report)
+          get scorm_asset_learning_area_path(site, path: "index.html")
+          expect(response).to have_http_status(:internal_server_error)
+          expect(response.headers["Cache-Control"]).to eq("no-store")
+          expect(response.headers).not_to have_key("Content-Disposition")
+          expect(Rails.error).to have_received(:report).with(error, hash_including(handled: true)).once
+        end
+      end
+
+      it "does not hide a bug in reading the first slice: the error is raised, not answered as a storage failure" do
+        allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk).and_raise(NoMethodError, "undefined method 'x'")
+        allow(Rails.error).to receive(:report)
         get scorm_asset_learning_area_path(site, path: "index.html")
         expect(response).to have_http_status(:internal_server_error)
-        expect(response.headers["Cache-Control"]).to eq("no-store")
-        expect(response.headers).not_to have_key("Content-Disposition")
+        expect(response.headers["Cache-Control"]).not_to eq("no-store")
+        expect(Rails.error).not_to have_received(:report).with(anything, hash_including(handled: true, context: { blob_id: anything }))
       end
 
       it "answers 304 without reading storage when the client already has the file" do
@@ -806,7 +970,7 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "POST /learning_area/:id/scorm_commit" do
+  describe "POST /learning_area/:id/scorm_commit", mutant_expression: "LearningAreaController#scorm_commit" do
     let(:user) { create(:user, :regular_user) }
     let(:learning_module) do
       create(:learning_module, :with_scorm_object, training: training, title: "Ready package").tap do |lm|
@@ -978,7 +1142,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "POST /learning_module_track/completed for an unknown module" do
+  describe "POST /learning_module_track/completed for an unknown module",
+    mutant_expression: "LearningModuleTrackController#completed" do
     it "refuses cleanly and records nothing" do
       sign_in_as(:regular)
       expect { post completed_learning_module_track_index_path(learning_module_id: 0) }
@@ -988,7 +1153,8 @@ RSpec.describe "Learning area", type: :request do
     end
   end
 
-  describe "POST /learning_module_track/completed for a SCORM module" do
+  describe "POST /learning_module_track/completed for a SCORM module",
+    mutant_expression: "LearningModuleTrackController#completed" do
     it "leaves completion to the package itself" do
       user = sign_in_as(:regular)
       scorm = create(:learning_module, :with_scorm_object, training: training, title: "Packaged")

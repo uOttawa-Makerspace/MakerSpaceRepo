@@ -36,7 +36,7 @@ RSpec.describe ProjectKitsController, type: :controller do
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         get :new
-        expect(response).to redirect_to project_kits_path
+        expect(response).to redirect_to root_path
         # expect(flash[:alert]).to eq("You must be a part of the Development Program to access this area.")
       end
     end
@@ -111,8 +111,8 @@ RSpec.describe ProjectKitsController, type: :controller do
     context "populate_kit_users" do
       it "should get the users that has been searched" do
         user = create(:user, :volunteer_with_dev_program)
-        staff = create(:user, :staff)
-        session[:user_id] = staff.id
+        admin = create(:user, :admin)
+        session[:user_id] = admin.id
         session[:expires_at] = Time.zone.now + 10_000
         get :populate_kit_users, params: { search: user.name }
         expect(JSON.parse(response.body)["users"][0]["id"]).to eq(user.id)
@@ -134,8 +134,8 @@ RSpec.describe ProjectKitsController, type: :controller do
       end
 
       it "should show an error for missing id" do
-        staff = create(:user, :staff)
-        session[:user_id] = staff.id
+        admin = create(:user, :admin)
+        session[:user_id] = admin.id
         session[:expires_at] = Time.zone.now + 10_000
         patch :mark_delivered, params: { project_kit_id: "" }
         expect(response).to redirect_to project_kits_path
@@ -147,7 +147,7 @@ RSpec.describe ProjectKitsController, type: :controller do
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         patch :mark_delivered, params: { project_kit_id: "" }
-        expect(response).to redirect_to project_kits_path
+        expect(response).to redirect_to root_path
         # expect(flash[:alert]).to eq("You must be a part of the Development Program to access this area.")
       end
     end

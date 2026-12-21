@@ -16,7 +16,7 @@ require "rails_helper"
 # (Exam::SCORE_TO_PASS). Unanswered questions count as wrong. A failed exam
 # triggers ONE automatic retake (max 2 exams per user and training session).
 
-RSpec.describe "Exams", type: :request do
+RSpec.describe "Exams", type: :request, mutant_expression: ["ExamsController*", "ExamResponsesController*"] do
   include ActiveJob::TestHelper
 
   let(:fixture) { build_exam_fixture }
@@ -57,7 +57,7 @@ RSpec.describe "Exams", type: :request do
 
   # ------------------------------------------------------------------- index
 
-  describe "GET /exams" do
+  describe "GET /exams", mutant_expression: "ExamsController#index" do
     it "sends a guest to the login page" do
       new_exam
       get exams_path
@@ -125,7 +125,7 @@ RSpec.describe "Exams", type: :request do
 
   # -------------------------------------------------------------------- show
 
-  describe "GET /exams/:id" do
+  describe "GET /exams/:id", mutant_expression: "ExamsController#show" do
     let!(:exam) { new_exam }
 
     it "sends a guest to the sign-in page, remembering the exam" do
@@ -304,7 +304,7 @@ RSpec.describe "Exams", type: :request do
 
   # ----------------------------------------------------------- exam_responses
 
-  describe "POST /exam_responses" do
+  describe "POST /exam_responses", mutant_expression: "ExamResponsesController#create" do
     let!(:exam) { new_exam }
     let(:entry) { fixture[:questions].first }
 
@@ -397,7 +397,7 @@ RSpec.describe "Exams", type: :request do
 
   # -------------------------------------------------------------- finish_exam
 
-  describe "POST /exams/finish_exam: scoring and certification" do
+  describe "POST /exams/finish_exam: scoring and certification", mutant_expression: "ExamsController#finish_exam" do
     let(:fixture) { build_exam_fixture(level: "Intermediate") }
 
     before { log_in!(student) }
@@ -519,6 +519,21 @@ RSpec.describe "Exams", type: :request do
       expect(Exam.where(user: student, training_session: session_record).count).to eq(2)
     end
 
+    it "fails the last attempt with no retake and says no more attempts are available, in the notice and the mail" do
+      new_exam(status: Exam::STATUS[:failed])
+      last = new_exam
+      expect { perform_enqueued_jobs { finish(last) } }.not_to change(Exam, :count)
+      expect(flash[:notice]).to eq("Score: 0. You failed the exam. You have used all your attempts, so no more " \
+                                   "attempts are available. Contact the Makerspace staff if you want to try again.")
+      expect(last.reload.status).to eq("failed")
+      expect(deliveries.map(&:to)).to eq([[student.email]])
+      body = CGI.unescapeHTML(deliveries.first.body.decoded)
+      expect(body).to include("You failed the exam.", "You have used all your attempts at this exam, so no more " \
+                                                      "attempts are available. Contact the Makerspace staff")
+      expect(body).not_to include("try one more time")
+      expect(body).not_to include("for new exams")
+    end
+
     it "passing the retake awards the certification" do
       exam = new_exam
       finish(exam)
@@ -587,6 +602,22 @@ RSpec.describe "Exams", type: :request do
       expect(response).to redirect_to(exams_path)
       expect(flash[:alert]).to eq("You cannot finish an exam that is already finished.")
       expect(Certification.where(user: student, training_session: session_record).count).to eq(1)
+    end
+
+    it "finishing twice certifies once, mails once and creates no retake" do
+      exam = new_exam
+      log_in!(student)
+      answer_all(exam, correct_count: 3)
+      expect { perform_enqueued_jobs { 2.times { finish(exam) } } }
+        .to change(Certification, :count).by(1).and change(Exam, :count).by(0)
+      expect(exam.reload).to have_attributes(status: "passed", score: 100)
+      expect(deliveries.map(&:to)).to eq([[student.email]])
+    end
+
+    it "finishing a failed exam twice creates one retake and mails once" do
+      exam = new_exam
+      expect { perform_enqueued_jobs { 2.times { finish(exam) } } }.to change(Exam, :count).by(1)
+      expect(deliveries.map(&:to)).to eq([[student.email]])
     end
 
     it "cannot turn a failed exam into a pass by rewriting the answers and finishing again" do
@@ -664,6 +695,58 @@ RSpec.describe "Exams", type: :request do
       expect(deliveries).to be_empty
     end
 
+    it "keeps the exam open, says it was not graded and mails nobody when the certification cannot be saved" do
+      exam = new_exam
+      answer_all(exam, correct_count: 3)
+      allow(Certification).to receive(:generate_share_token).and_return(nil)
+      expect { perform_enqueued_jobs { finish(exam) } }.not_to change(Certification, :count)
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to be_nil
+      expect(flash[:alert]).to eq("Your exam could not be graded, so it is still open. " \
+                                  "Staff have been told. Ask them before trying again.")
+      expect(exam.reload).to have_attributes(status: "not started", score: nil)
+      expect(exam).to be_open_for_answers
+      expect(deliveries).to be_empty
+    end
+
+    it "fails the exam with no retake, says why and mails the result when the training has no questions" do
+      exam = new_exam
+      fixture[:training].questions.clear
+      perform_enqueued_jobs { finish(exam) }
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to eq("Score: 0. You failed the exam. No retake could be sent because this training " \
+                                   "has no questions at this level yet. Staff have been told.")
+      expect(exam.reload).to have_attributes(status: "failed", score: 0)
+      expect(Exam.where(user: student).count).to eq(1)
+      expect(deliveries.map { |m| [m.to, m.subject] }).to eq([[[student.email], "You finished your exam"]])
+      body = CGI.unescapeHTML(deliveries.first.body.decoded)
+      expect(body).to include("No retake could be sent because this training has no questions at this level yet.")
+      expect(body).not_to include("try one more time")
+    end
+
+    it "shows the result and keeps the grade when the result mail is refused; the mail fails in its own job" do
+      exam = new_exam
+      answer_all(exam, correct_count: 3)
+      allow_any_instance_of(Mail::TestMailer).to receive(:deliver!)
+        .and_raise(Net::SMTPFatalError, "mailbox unavailable")
+      finish(exam)
+      expect(response).to redirect_to(exams_path)
+      expect(flash[:notice]).to eq("Score: 100. You passed the exam.")
+      expect(exam.reload.status).to eq("passed")
+      expect(Certification.where(user: student).count).to eq(1)
+      expect { perform_enqueued_jobs }.to raise_error(Net::SMTPFatalError)
+      expect(deliveries).to be_empty
+    end
+
+    it "delivers the result mail once its job runs, not during the request" do
+      exam = new_exam
+      answer_all(exam, correct_count: 3)
+      finish(exam)
+      expect(deliveries).to be_empty
+      perform_enqueued_jobs
+      expect(deliveries.map { |m| [m.to, m.subject] }).to eq([[[student.email], "You finished your exam"]])
+    end
+
     it "answers 404 for an unknown exam id and 400-ish ParameterMissing is not used (find(nil))" do
       finish(Exam.new(id: 0))
       expect(response).to have_http_status(:not_found)
@@ -672,7 +755,7 @@ RSpec.describe "Exams", type: :request do
 
   # ------------------------------------------------------ create_from_training
 
-  describe "POST /exams/create_from_training" do
+  describe "POST /exams/create_from_training", mutant_expression: "ExamsController#create_from_training" do
     let(:second_student) { create(:user, :regular_user).tap { |u| session_record.users << u } }
 
     def create_from_training(session = session_record)
@@ -811,7 +894,7 @@ RSpec.describe "Exams", type: :request do
     end
   end
 
-  describe "POST /exams/create_for_single_user" do
+  describe "POST /exams/create_for_single_user", mutant_expression: "ExamsController#create_for_single_user" do
     def create_for_single_user(user, session = session_record)
       post create_for_single_user_exams_path, params: { training_session_id: session.id, user_id: user.id }
     end
@@ -897,7 +980,7 @@ RSpec.describe "Exams", type: :request do
 
   # ----------------------------------------------------------------- destroy
 
-  describe "DELETE /exams/:id" do
+  describe "DELETE /exams/:id", mutant_expression: "ExamsController#destroy" do
     let!(:exam) { new_exam }
 
     # destroy is admin-only (a guest must sign in)
@@ -911,7 +994,7 @@ RSpec.describe "Exams", type: :request do
         sign_in_as(role)
         expect { delete exam_path(exam) }.not_to change(Exam, :count)
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 

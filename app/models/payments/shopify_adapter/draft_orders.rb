@@ -5,6 +5,8 @@ module Payments
     # The gid-level Shopify draft order calls (a draft order id, no record): fetch, create, delete and the listing of
     # payable drafts. They check nothing about whose draft it is: the models reach them only through their own rules
     # (ShopifyConcern's record bookkeeping, JobOrder::DraftDeletion, LockerRental, the sweeps), never as model methods.
+    # The client's answer body is never nil (ShopifyAPI::Clients::HttpResponse types it as a Hash or a String, and an
+    # empty body reads as {}), so a body that is not a Hash raises on `dig` rather than reading as empty.
     module DraftOrders
       # Shopify did not answer a draft check that must be answered (#fetch_or_raise).
       class Unanswered < StandardError; end
@@ -98,7 +100,7 @@ module Payments
         return [:error, nil] unless answer.ok?
 
         # Not Answer#data: a 200 whose body is not a JSON object raises here (pinned), rather than reading as :error.
-        draft = answer.body&.dig("data", "draftOrder")
+        draft = answer.body.dig("data", "draftOrder")
         return [:found, draft] unless draft.nil?
 
         data = answer.clean_data
@@ -115,17 +117,26 @@ module Payments
 
       # draftOrderCreate with `variables` ({ input: DraftOrderInput }). Returns [the draft's gid, its invoice URL] and
       # stores nothing. Raises on anything but HTTP 200, on userErrors, and on an answer without the draft.
-      def self.create(variables)
+      def self.create(variables:, record: nil)
         resp = ShopifyAdapter.admin_client.query(query: CREATE_QUERY, variables: variables)
         raise "Network error: Received HTTP #{resp.code} while creating draft order" unless resp.code == 200
 
-        user_errors = resp.body&.dig("data", "draftOrderCreate", "userErrors")
-        raise "Shopify Draft Order Creation Failed: #{user_errors.map { |e| e['message'] }.join(', ')}" if user_errors.present?
+        user_errors = resp.body.dig("data", "draftOrderCreate", "userErrors")
+        if user_errors.present?
+          RefusalLog.call(operation: "draft order creation", user_errors: user_errors, record: record)
+          raise "Shopify Draft Order Creation Failed: #{describe_user_errors(user_errors)}"
+        end
 
-        draft_order_data = resp.body&.dig("data", "draftOrderCreate", "draftOrder")
-        raise "No draft order data received: #{resp.body}" unless draft_order_data
+        draft_order_data = resp.body.dig("data", "draftOrderCreate", "draftOrder")
+        raise "No draft order data in the answer to the draft order creation" unless draft_order_data
 
         [draft_order_data["id"], draft_order_data["invoiceUrl"]]
+      end
+
+      # What userErrors say, without their messages (they can quote the draft): how many, and the fields they name.
+      def self.describe_user_errors(user_errors)
+        fields = user_errors.filter_map { |e| Array(e["field"]).join(".").presence if e.is_a?(Hash) }.uniq
+        "#{user_errors.size} user error(s) on #{fields.join(', ').presence || 'no field'}"
       end
 
       # draftOrderDelete for the draft `gid`. Its only caller is DraftRemoval (the one delete-and-classify rule).
@@ -135,8 +146,8 @@ module Payments
         resp = ShopifyAdapter.admin_client.query(query: DELETE_QUERY, variables: { input: { id: gid } })
         raise "Received HTTP #{resp.code} when deleting shopify draft order" unless resp.code == 200
 
-        user_errors_out&.concat(Array(resp.body&.dig("data", "draftOrderDelete", "userErrors")))
-        resp.body&.dig("data", "draftOrderDelete", "deletedId").present?
+        user_errors_out&.concat(Array(resp.body.dig("data", "draftOrderDelete", "userErrors")))
+        resp.body.dig("data", "draftOrderDelete", "deletedId").present?
       end
 
       # The search that lists the payable (DraftStatus::PAYABLE) drafts carrying `tag`.
@@ -151,7 +162,7 @@ module Payments
                               query: LIST_QUERY, variables: { query: payable_search(tag), first: first, after: after }
                             ))
         raise "Received HTTP #{answer.code} when listing draft orders" unless answer.ok?
-        raise "Shopify errors listing draft orders: #{answer.body['errors']}" if answer.errors?
+        raise "Shopify errors listing draft orders (#{answer.error_codes})" if answer.errors?
 
         page = answer.data("draftOrders")
         raise "No draftOrders in the answer" unless page.is_a?(Hash) && page["nodes"].is_a?(Array) && page["pageInfo"].is_a?(Hash)

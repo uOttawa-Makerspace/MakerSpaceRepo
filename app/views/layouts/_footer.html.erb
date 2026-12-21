@@ -4,25 +4,25 @@
     <div class="col text-center flex-nowrap">
       <div class="row flex-nowrap text-nowrap d-flex justify-content-center">
         <div class="col-auto brand-separator">
-            <p class="brand-tagline">ALIMENTÉ PAR</p>
-            <%= vite_image_tag 'images/logo/CGEC_WHITE.svg', alt: 'CGEC Logo', width: '125px', height: '34px' %>
+            <p class="brand-tagline"><%= t("footer.cgec_tagline") %></p>
+            <%= vite_image_tag 'images/logo/CGEC_WHITE.svg', alt: t('footer.cgec_logo_alt'), width: '125px', height: '34px' %>
         </div>
         <div class="col-auto">
-          <p class="brand-tagline">POWERED BY</p>
-          <%= vite_image_tag 'images/logo/CEED_WHITE.svg', alt: 'CEED Logo', width: '125px', height: '34px' %>
+          <p class="brand-tagline"><%= t("footer.ceed_tagline") %></p>
+          <%= vite_image_tag 'images/logo/CEED_WHITE.svg', alt: t('footer.ceed_logo_alt'), width: '125px', height: '34px' %>
         </div>
       </div>
       <p>
-        <a href="https://www.facebook.com/uOCEED" aria-label="<%= t('footer.facebook') %>"><i class="fa fa-facebook" aria-hidden="true"></i></a>
-        <a href="https://www.instagram.com/cgec.uottawa.ceed/" aria-label="<%= t('footer.instagram') %>"><i class="fa fa-instagram" aria-hidden="true"></i></a>
-        <a href="https://www.linkedin.com/company/the-centre-for-entrepreneurship-and-engineering-design/" aria-label="<%= t('footer.linkedin') %>"><i class="fa fa-linkedin" aria-hidden="true"></i></a>
+        <a href="https://www.facebook.com/uOCEED" aria-label="<%= t('footer.facebook') %>"><i class="fa-brands fa-facebook-f" aria-hidden="true"></i></a>
+        <a href="https://www.instagram.com/cgec.uottawa.ceed/" aria-label="<%= t('footer.instagram') %>"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
+        <a href="https://www.linkedin.com/company/the-centre-for-entrepreneurship-and-engineering-design/" aria-label="<%= t('footer.linkedin') %>"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></a>
       </p>
     </div>
     <!-- Newletter -->
     <div class="col offset-xl-3 text-start">
       <p class="mt-0"><b><%= t('footer.newsletter_header') %></b></p>
       <p><%= t('footer.newsletter_subtext') %></p>
-      <a href="https://secure.campaigner.com/CSB/Public/Form.aspx?fid=1979362&ac=gu0a" 
+      <a href="<%= t('home.newsletter.url') %>"
          target="_blank" 
          rel="noopener noreferrer" 
          class="btn btn-primary">
@@ -31,13 +31,13 @@
     </div>
     <!-- Links -->
     <div class="col text-start">
-      <div class="row flex-nowrap justify-content-center">
-        <div class="link-separator col-auto">
+      <div class="row flex-sm-nowrap justify-content-center">
+        <div class="link-separator col-12 col-sm-auto">
           <%= link_to t('footer.contact_us'), contact_path %>
-          <a href="https://www.uottawa.ca/about-us/administration-services/facilities/campus-maps/stem-complex">STEM Building, uOttawa</a>
+          <a href="https://www.uottawa.ca/about-us/administration-services/facilities/campus-maps/stem-complex"><%= t("footer.stem_building") %></a>
           <a href="mailto:ceed@uottawa.ca">ceed@uottawa.ca</a>
         </div>
-        <div class="link-separator col-auto">
+        <div class="link-separator col-12 col-sm-auto">
           <%= link_to t('footer.help'), help_path %>
           <%= link_to t('footer.tos'), tos_path %>
           <%= link_to t('footer.about'), about_path %>

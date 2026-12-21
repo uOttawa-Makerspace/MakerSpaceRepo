@@ -1,8 +1,8 @@
 <div class="d-flex align-items-center gap-3 border rounded-3 p-3 mb-3">
     <% if learning_module.photos.any? %>
         <div class="bg-dark" style="height: 320px;">
-            <%= image_tag learning_module.photos.first,
-                          alt: learning_module.title,
+            <%= image_tag image_at_size(learning_module.photos_in_upload_order.first, :card),
+                          alt: learning_module.localized_title,
                           class: 'card-img-top',
                           style: 'width: 100%; height: 320px; object-fit: cover;',
                           loading: 'lazy' %>
@@ -39,7 +39,7 @@
 </div>
 
 <div class="mb-3">
-    <%= sanitize learning_module.description %>
+    <%= sanitize learning_module.localized_description %>
 </div>
 
 <% if learning_module.videos.any? %>
@@ -54,9 +54,9 @@
 
 <% if learning_module.photos.length > 1 %>
     <div class="d-flex flex-wrap gap-2 mb-3">
-        <% learning_module.photos.each do |photo| %>
+        <% learning_module.photos_in_upload_order.each do |photo| %>
             <div class="bg-dark rounded border" style="width: 80px; height: 80px;">
-                <%= image_tag photo,
+                <%= image_tag image_at_size(photo, :gallery_thumbnail),
                               alt: t('common.names.gallery_photo'),
                               class: 'rounded',
                               style: 'width: 80px; height: 80px; object-fit: cover; cursor: pointer;',
@@ -72,7 +72,7 @@
         <ul class="list-group list-group-flush">
             <% learning_module.project_files.each do |file| %>
                 <li class="list-group-item d-flex align-items-center gap-2 px-0">
-                    <i class="fa fa-file-o"></i>
+                    <i class="fa-regular fa-file"></i>
                     <%= link_to file.filename.to_s, url_for(file) %>
                     <span class="small ms-auto"><%= t('learning_area.content.file_size_kb', size: (file.byte_size / 1000.0).round(1)) %></span>
                 </li>
@@ -84,7 +84,7 @@
 <% if learning_module.extract_valid_urls.present? %>
     <div class="border-top">
         <% learning_module.extract_valid_urls.each do |url| %>
-            <iframe width="100%" height="600px" src="<%= url %>" title="<%= learning_module.title %>" class="d-block border-0"></iframe>
+            <iframe width="100%" height="600px" src="<%= url %>" title="<%= learning_module.localized_title %>" class="d-block border-0"></iframe>
         <% end %>
     </div>
 <% end %>

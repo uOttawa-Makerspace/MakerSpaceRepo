@@ -3,11 +3,15 @@
 #
 #   bin/parallel_rspec                         full suite, all cores
 #   bin/parallel_rspec -n 4                    fewer processes
+#   bin/parallel_rspec -n 4 spec/models        only these spec files or directories
 #   SEED=1234 bin/parallel_rspec               random order with that seed
 #   COVERAGE=1 bin/parallel_rspec              + merged coverage report (coverage/index.html)
 #   CI=1 COVERAGE=1 bin/parallel_rspec         exactly what CI runs (eager_load + Bullet raise)
 #   SETUP=1 bin/parallel_rspec                 (re)create + load the schema into the worker DBs first
 #   SPEC_SHARD=2/3 bin/parallel_rspec          only the second of three CI shards (.github/scripts/spec-shard.rb)
+#
+# Options go to parallel_rspec unchanged. Any other argument is a spec path; with
+# none, the whole spec/ directory runs. Spec paths and SPEC_SHARD cannot be combined.
 #
 # Worker databases are makerspacerepo_test, makerspacerepo_test2 ... (see
 # config/database.yml). The dev database is never touched. Runtime-balanced
@@ -22,9 +26,38 @@ if [ -n "$SETUP" ]; then
   bundle exec rake parallel:setup
 fi
 
-specs=spec
-if [ -n "$SPEC_SHARD" ]; then
-  specs=$(bundle exec ruby .github/scripts/spec-shard.rb "$SPEC_SHARD")
+# True when an argument is a spec path rather than an option or an option's value.
+given_paths() {
+  value_next=
+  for arg in "$@"; do
+    if [ -n "$value_next" ]; then
+      value_next=
+      continue
+    fi
+    case "$arg" in
+      -n | -p | --pattern | --exclude-pattern | --group-by | -m | --multiply-processes | \
+        -s | --single | --isolate-n | --failure-exit-code | --specify-groups | --only-group | \
+        -e | --exec | --exec-args | -o | --test-options | -t | --type | --suffix | \
+        --ignore-tags | --runtime-log | --allowed-missing | --unknown-runtime | --test-file-limit)
+        value_next=1 ;;
+      -*) ;;
+      *) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+if given_paths "$@"; then
+  if [ -n "$SPEC_SHARD" ]; then
+    echo "bin/parallel_rspec: SPEC_SHARD cannot be combined with spec paths" >&2
+    exit 2
+  fi
+  specs=
+else
+  specs=spec
+  if [ -n "$SPEC_SHARD" ]; then
+    specs=$(bundle exec ruby .github/scripts/spec-shard.rb "$SPEC_SHARD")
+  fi
 fi
 
 # Build the Vite test assets once, before the workers fork (no-op when current).

@@ -1,8 +1,10 @@
 class ProjectKitsController < DevelopmentProgramsController
+  include AdminOnly
+  include AnswersUserPicker
   before_action :current_user
   before_action :signed_in
   before_action :with_development_header
-  before_action :staff_admin_access, only: %i[new create destroy mark_delivered populate_kit_users]
+  before_action :ensure_admin, only: %i[new create destroy mark_delivered populate_kit_users]
 
   def index
     @pagy, @kits = pagy(current_user.project_kits.includes(:proficient_project).order("delivered ASC"), limit: 20)
@@ -25,10 +27,7 @@ class ProjectKitsController < DevelopmentProgramsController
   def create
     @kit = ProjectKit.new(project_kits_params)
     if @kit.save
-      MsrMailer.send_kit_email(
-        @kit.user,
-        @kit.proficient_project_id
-      ).deliver_now
+      MsrMailer.send_kit_email(@kit.user, @kit.proficient_project_id).deliver_later
       flash[:notice] = "The kit for #{@kit.user.name} has been created !"
     else
       flash[:alert] = validation_message(@kit, "errors.project_kits.not_created")
@@ -43,9 +42,7 @@ class ProjectKitsController < DevelopmentProgramsController
   end
 
   def populate_kit_users
-    json_data =
-      User.directory_search(params[:search]).select(:id, :name, :username)
-    render json: { users: json_data }
+    render_user_picker(params[:search], :id, :name, :username)
   end
 
   def mark_delivered
@@ -65,12 +62,5 @@ class ProjectKitsController < DevelopmentProgramsController
 
   def project_kits_params
     params.require(:project_kit).permit(:user_id, :proficient_project_id)
-  end
-
-  def staff_admin_access
-    unless current_user.admin? || current_user.staff?
-      redirect_to project_kits_path
-      flash[:alert] = "You cannot access this area."
-    end
   end
 end

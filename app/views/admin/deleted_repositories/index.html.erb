@@ -25,9 +25,7 @@
           </tr>
         <% end %>
       </table>
-      <% if @pagy.pages > 1 %>
-        <nav class="d-flex justify-content-center"><%== @pagy.series_nav(:bootstrap) %></nav>
-      <% end %>
+      <%= render PaginationComponent.new(pagy: @pagy) %>
     <% end %>
   </div>
 </section>

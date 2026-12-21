@@ -2,15 +2,17 @@
 
 require "rails_helper"
 
-# Tables that DataTables sorts, searches and pages (data-datatable), on a page
+# Tables that DataTables sorts, searches and pages, on a page
 # gone back to with Turbo: each table is built once, holds all its rows and
 # keeps working, as on a first visit.
 RSpec.describe "Sortable tables on a page gone back to with Turbo", type: :system, skip_bullet: true do
+  # The tables tabledata builds, and those a datatable controller builds.
+  let(:tables) { "table[data-datatable], table[data-datatable-target='table']" }
+
   def expect_one_table_wrapper
-    expect(page).to have_css("table[data-datatable]", minimum: 1, visible: :all)
+    expect(page).to have_css(tables, minimum: 1, visible: :all)
     expect(page).to have_no_css(".dt-container .dt-container", visible: :all)
-    expect(page).to have_no_css(".dt-container table[data-datatable] .dt-container", visible: :all)
-    count = page.evaluate_script("document.querySelectorAll('table[data-datatable]').length")
+    count = page.evaluate_script("document.querySelectorAll(arguments[0]).length", tables)
     expect(page).to have_css(".dt-container", count: count, visible: :all)
   end
 

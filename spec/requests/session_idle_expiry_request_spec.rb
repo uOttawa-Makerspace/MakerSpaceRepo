@@ -8,7 +8,9 @@ require "rails_helper"
 # uploads). No controller can skip it. session_user also extends the window of a
 # session it found valid (at most every few minutes), so any activity counts and
 # an expired session is never revived.
-RSpec.describe "Cookie session idle expiry", type: :request do
+RSpec.describe "Cookie session idle expiry",
+  type: :request,
+  mutant_expression: ["SessionAuthenticator*", "ApplicationHelper#session_user"] do
   include SamlAuthnRequestHelper
 
   let(:password) { "asa32A353#" }

@@ -20,9 +20,6 @@ ssh deploy@prod-server.makerepo.com
 
 # staging server
 ssh deploy@staging-server.makerepo.com
-
-# Wiki server
-ssh deploy@wiki-server.makerepo.com
 ```
 
 4. Launch Rails Console (Dev Environment)

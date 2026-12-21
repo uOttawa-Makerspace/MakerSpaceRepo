@@ -4,7 +4,14 @@ require "rails_helper"
 
 # The volunteer area (tasks, task requests, hours, shadowing shifts, lists and stats) in French,
 # with English dates and wording unchanged.
-RSpec.describe "Volunteer area in French", type: :request do
+RSpec.describe "Volunteer area in French",
+  type: :request,
+  mutant_expression: [
+    "VolunteerTasksController*",
+    "VolunteerTaskRequestsController*",
+    "VolunteersController*",
+    "VolunteerHoursController*",
+  ] do
   let(:makerspace) { create(:space, name: "Makerspace") }
   let(:staff) { create(:user, :staff, name: "Sam Staff") }
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program, name: "Val Volunteer") }
@@ -145,7 +152,7 @@ RSpec.describe "Volunteer area in French", type: :request do
 
     it "refuses a staff page with the message in French" do
       get new_volunteer_task_path(locale: "fr")
-      expect(flash[:alert]).to eq("Vous ne pouvez pas accéder à cette zone.")
+      expect(flash[:alert]).to eq("Vous n'avez pas accès à cette page.")
     end
   end
 end

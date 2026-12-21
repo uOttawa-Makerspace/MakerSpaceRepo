@@ -4,8 +4,9 @@
 # (applied | held | refunded | dismissed). A held payment is one that could not be applied to the
 # rental (see HOLD_REASONS); it stays held until staff settle it (the rental is assigned active, or
 # they mark it refunded or dismissed). Never deleted. Created only through LockerRental#record_payment.
-# Each one also has a payment entry in the payments ledger (ledger_entry), inserted with it, and a refunded one a
-# reversal entry (reversed_at), written beside these columns, which stay what every decision reads.
+# Each one also has a payment entry in the payments ledger (ledger_entry), inserted with it, and a refunded one, or a
+# cash payment Shopify voided (#reverse_voided!), a reversal entry, written with reversed_at. A held payment that was
+# voided no longer counts as the renter having paid (LockerRental::HeldPayments).
 class LockerPayment < ApplicationRecord
   belongs_to :locker_rental
   belongs_to :resolved_by, class_name: "User", optional: true
@@ -17,7 +18,10 @@ class LockerPayment < ApplicationRecord
   enum :hold_reason,
        { renter_ineligible: "renter_ineligible", rental_cancelled: "rental_cancelled", not_activatable: "not_activatable",
          # a second payment for a rental that is already active and paid: a duplicate charge, to refund
-         already_paid: "already_paid" },
+         already_paid: "already_paid",
+         # paid through a checkout that had been voided (the rental left awaiting payment, or started a new term since):
+         # never applied to the rental's current term
+         checkout_void: "checkout_void" },
        validate: { allow_nil: true }
 
   NOTE_MAX_LENGTH = 500
@@ -46,10 +50,10 @@ class LockerPayment < ApplicationRecord
       ON CONFLICT (provider, provider_ref) WHERE kind = 'payment' DO NOTHING
       RETURNING id
     )
-    INSERT INTO locker_payments (locker_rental_id, shopify_order_id, paid_at, amount, currency, order_total, status,
-                                 hold_reason, resolved_at, ledger_entry_id, created_at, updated_at)
-    VALUES (:locker_rental_id, :shopify_order_id, :paid_at, :amount, :currency, :order_total, :status, :hold_reason,
-            :resolved_at,
+    INSERT INTO locker_payments (locker_rental_id, shopify_order_id, shopify_draft_order_id, paid_at, amount, currency,
+                                 order_total, status, hold_reason, resolved_at, ledger_entry_id, created_at, updated_at)
+    VALUES (:locker_rental_id, :shopify_order_id, :shopify_draft_order_id, :paid_at, :amount, :currency, :order_total,
+            :status, :hold_reason, :resolved_at,
             COALESCE((SELECT id FROM entry),
                      (SELECT e.id FROM payment_ledger_entries e
                       WHERE e.provider = :provider AND e.provider_ref = :shopify_order_id AND e.kind = 'payment'
@@ -60,8 +64,9 @@ class LockerPayment < ApplicationRecord
   SQL
 
   # Inserts a payment row and its payment entry in the payments ledger together, in one statement, unless the order id
-  # is already recorded: then neither is written. `attributes`: locker_rental_id, shopify_order_id, paid_at, amount,
-  # currency, order_total, status, hold_reason, resolved_at. The new payment's id, or nil. Only for
+  # is already recorded: then neither is written. `attributes`: locker_rental_id, shopify_order_id,
+  # shopify_draft_order_id (the draft the order was paid through, or nil), paid_at, amount, currency, order_total,
+  # status, hold_reason, resolved_at. The new payment's id, or nil. Only for
   # LockerRental#record_payment.
   def self.insert_with_ledger_entry(attributes)
     sql = sanitize_sql_array([INSERT_WITH_LEDGER_ENTRY_SQL,
@@ -81,7 +86,8 @@ class LockerPayment < ApplicationRecord
   # Held -> applied, as one conditional UPDATE, only by LockerRental#settle_held_payments! (assigning the rental
   # active). Staff cannot apply a payment by hand: on an active rental a held payment is a duplicate (refund it)
   # or one that arrived after the assignment (dismiss it with a note). Also moves the rental's display-only
-  # paid_at. Call in a transaction that holds the rental lock.
+  # paid_at, and pays the checkout of the draft this payment was paid through (the rental's stored draft when the order
+  # named none). Call in a transaction that holds the rental lock.
   def mark_applied!(by:)
     now = Time.current
     changed = self.class.held.where(id: id).update_all(
@@ -91,13 +97,13 @@ class LockerPayment < ApplicationRecord
 
     reload
     locker_rental.stamp_paid_at(paid_at)
-    locker_rental.record_checkout_paid
+    locker_rental.record_checkout_paid(shopify_draft_order_id)
     true
   end
 
   # Staff decision on a held payment. One conditional UPDATE, so it cannot race with the payment being
   # settled by an assignment (whichever commits first wins, the other returns false). A refund also sets
-  # reversed_at and writes the reversal of the payment's ledger entry, in the same transaction.
+  # reversed_at (unless the payment was already reversed) and writes the reversal of the payment's ledger entry, in the same transaction.
   def resolve!(resolution, by:, note: nil)
     raise ArgumentError, "unknown resolution #{resolution.inspect}" unless RESOLUTIONS.include?(resolution.to_s)
 
@@ -106,6 +112,22 @@ class LockerPayment < ApplicationRecord
       reload if changed
       record_reversal_in_ledger if changed && refunded?
       changed
+    end
+  end
+
+  # Shopify voided this payment (a cash order cancelled while its payment was still pending): it is reversed, once.
+  # One conditional UPDATE claims it (reversed_at), and the reversal of its ledger entry is written in the same
+  # transaction. The status stays as it was: it still says how the payment was applied or decided. True when reversed
+  # here; false when it already was (refunded, or a replayed cancellation).
+  def reverse_voided!
+    transaction do
+      now = Time.current
+      claimed = self.class.where(id: id, reversed_at: nil).update_all(reversed_at: now, updated_at: now) == 1
+      return false unless claimed
+
+      reload
+      record_reversal_in_ledger
+      true
     end
   end
 
@@ -128,8 +150,11 @@ class LockerPayment < ApplicationRecord
     now = Time.current
     columns = { status: resolution, resolved_at: now, resolved_by_id: by.id, updated_at: now,
                 resolution_note: note.to_s.delete("\u0000").strip.first(NOTE_MAX_LENGTH).presence }
-    resolution == "refunded" ? columns.merge(reversed_at: now) : columns
+    resolution == "refunded" ? columns.merge(reversed_at: first_reversal_time(now)) : columns
   end
+
+  # reversed_at keeps the time the payment was first reversed (a cash payment Shopify voided before the refund).
+  def first_reversal_time(now) = Arel.sql(self.class.sanitize_sql_array(["COALESCE(reversed_at, ?)", now]))
 
   def link_ledger_entry(entry)
     linked = self.class.where(id: id, ledger_entry_id: nil)

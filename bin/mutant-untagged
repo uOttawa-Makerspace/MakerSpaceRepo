@@ -1,0 +1,15 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Lists the request and system spec files that carry no mutant_expression tag.
+# mutant picks example groups by the class they describe, so a spec described
+# with text (RSpec.describe "Repositories", type: :request) counts for no
+# subject until it is tagged. Report only: the exit status is always 0.
+#
+#   bin/mutant-untagged
+ROOT = File.expand_path("..", __dir__)
+
+files = Dir.glob(File.join(ROOT, "spec/{requests,system}/**/*_spec.rb")).sort
+untagged = files.reject { |file| File.read(file).include?("mutant_expression:") }
+untagged.each { |file| puts file.delete_prefix("#{ROOT}/") }
+puts "#{untagged.size} of #{files.size} request and system spec files have no mutant_expression tag"

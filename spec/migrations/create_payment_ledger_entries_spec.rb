@@ -14,8 +14,6 @@ RSpec.describe CreatePaymentLedgerEntries do
     connection.execute("DROP FUNCTION #{described_class::FUNCTION}()")
   end
 
-  after { LockerPayment.reset_column_information }
-
   def migrate(direction)
     ActiveRecord::Migration.suppress_messages { described_class.new.migrate(direction) }
   end

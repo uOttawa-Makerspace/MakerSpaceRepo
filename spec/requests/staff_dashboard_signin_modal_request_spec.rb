@@ -4,7 +4,9 @@ require "rails_helper"
 
 # The sign-in pop-up shows who signed in; its animated timer bar only counts down to the
 # pop-up closing, so it is hidden from assistive technology instead of reporting a fixed value.
-RSpec.describe "Staff dashboard sign-in modal", type: :request do
+RSpec.describe "Staff dashboard sign-in modal",
+  type: :request,
+  mutant_expression: ["StaffDashboardController*", "StaffDashboardController#index"] do
   include StaffDashboardSpecHelpers
 
   let!(:space) { create(:space) }

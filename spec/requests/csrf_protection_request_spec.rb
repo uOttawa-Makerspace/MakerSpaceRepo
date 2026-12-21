@@ -13,7 +13,7 @@ require "rails_helper"
 #   for JSON. A form posting to a .json path or with ?format=json is checked;
 # - external callers (Shopify, Google Calendar push, tap boxes) are exempt in
 #   their own controller and authenticate themselves.
-RSpec.describe "CSRF protection", type: :request do
+RSpec.describe "CSRF protection", type: :request, mutant_expression: "ApplicationController*" do
   include ActiveJob::TestHelper
 
   let(:password) { "asa32A353#" }
@@ -58,7 +58,13 @@ RSpec.describe "CSRF protection", type: :request do
     expect(ActionController::Base.allow_forgery_protection).to be(true)
   end
 
-  describe "HTML requests" do
+  describe "HTML requests",
+    mutant_expression: [
+      "ApplicationController#stale_form",
+      "ApplicationController#stale_form_target",
+      "ApplicationController#legacy_json_request?",
+      "ApplicationController*",
+    ] do
     it "an HTML POST without a token is refused and changes nothing (sign out)" do
       log_in!
       post perform_logout_path, without_csrf_token: true
@@ -204,7 +210,7 @@ RSpec.describe "CSRF protection", type: :request do
     end
   end
 
-  describe "the cached home page" do
+  describe "the cached home page", mutant_expression: "StaticPagesController#home" do
     around do |example|
       store, caching = ActionController::Base.cache_store, ActionController::Base.perform_caching
       ActionController::Base.cache_store = ActiveSupport::Cache::MemoryStore.new
@@ -275,7 +281,12 @@ RSpec.describe "CSRF protection", type: :request do
     end
   end
 
-  describe "legacy JSON requests (React apps with the cookie session)" do
+  describe "legacy JSON requests (React apps with the cookie session)",
+    mutant_expression: [
+      "ApplicationController#legacy_json_request?",
+      "SessionsController#login_authentication",
+      "StaffDashboardController#change_space",
+    ] do
     it "JSON login, as MakerRepoApp sends it, works without a token" do
       post login_authentication_path,
            params: { username_email: user.username, password: password }.to_json, headers: json_headers,
@@ -305,7 +316,11 @@ RSpec.describe "CSRF protection", type: :request do
     end
   end
 
-  describe "external callers (no token, their own authentication)" do
+  describe "external callers (no token, their own authentication)",
+    mutant_expression: [
+      "CustomWebhooksController#orders_paid",
+      "GoogleCalendarController*",
+    ] do
     let(:order_body) { { id: 1, tags: "" }.to_json }
 
     it "Shopify orders_paid webhook: a signed one is processed" do
@@ -329,7 +344,7 @@ RSpec.describe "CSRF protection", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    describe "tap box (RfidController#card_number)" do
+    describe "tap box (RfidController#card_number)", mutant_expression: "RfidController#card_number" do
       include_context "with test cable adapter"
 
       let(:pi_reader) { create(:pi_reader, space: create(:space)) }

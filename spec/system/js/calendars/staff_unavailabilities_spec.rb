@@ -121,7 +121,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       fill_in "description", with: "Cleaning"
       click_button "Save"
 
-      eventually { StaffUnavailability.exists?(user_id: staff.id) }
+      wait_until("expected: StaffUnavailability.exists?(user_id: staff.id)") { StaffUnavailability.exists?(user_id: staff.id) }
       expect(StaffUnavailability.find_by!(user: staff).attributes.values_at("title", "description")).to eq(%w[Dentist Cleaning])
     end
 
@@ -148,7 +148,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(page).to have_field("end_time_field", disabled: true)
       click_button "Save"
 
-      eventually { StaffUnavailability.exists?(user_id: staff.id) }
+      wait_until("expected: StaffUnavailability.exists?(user_id: staff.id)") { StaffUnavailability.exists?(user_id: staff.id) }
       saved = StaffUnavailability.find_by!(user: staff)
       expect(saved.start_time).to eq(toronto_utc("2027-03-17T00:00"))
       expect(saved.end_time).to eq(toronto_utc("2027-03-18T00:00"))
@@ -165,7 +165,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       find("#recurrence_until").set(Date.new(2027, 4, 30))
       click_button "Save"
 
-      eventually { StaffUnavailability.exists?(user_id: staff.id) }
+      wait_until("expected: StaffUnavailability.exists?(user_id: staff.id)") { StaffUnavailability.exists?(user_id: staff.id) }
       rule = StaffUnavailability.find_by!(user: staff).recurrence_rule
       expect(rule).to include("FREQ=WEEKLY")
       expect(rule).to match(/BYDAY=(WE,FR|FR,WE)/)
@@ -227,7 +227,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(page.evaluate_script("window.sameDocument")).to be(true)
       expect(StaffUnavailability.count).to eq(0)
 
-      accept_confirm { click_button "Cancel" }
+      accept_confirm_click "Cancel"
       expect(page).to have_no_css("#unavailabilityModal.show")
       open_add_modal
       expect(page).to have_no_css("#calendar_dialog_alert .alert")
@@ -246,10 +246,10 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       open_add_modal
       fill_datetime("start_time_field", "2027-03-17T10:00")
       select "Daily", from: "recurrence_frequency"
-      dismiss_confirm("Are you sure you want to exit? All changes will be lost.") { click_button "Cancel" }
+      dismiss_confirm_click "Cancel", "Are you sure you want to exit? All changes will be lost."
       expect(page).to have_css("#unavailabilityModal.show")
 
-      accept_confirm { click_button "Cancel" }
+      accept_confirm_click "Cancel"
       expect(page).to have_no_css("#unavailabilityModal.show")
       expect(page).to have_css("#recurrence_options", visible: :hidden)
       expect(StaffUnavailability.count).to eq(0)
@@ -264,7 +264,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       fill_datetime("end_time_field", "2027-03-17T12:00")
       click_button "Save"
 
-      eventually { StaffUnavailability.exists?(user_id: staff.id) }
+      wait_until("expected: StaffUnavailability.exists?(user_id: staff.id)") { StaffUnavailability.exists?(user_id: staff.id) }
       saved = StaffUnavailability.find_by!(user: staff)
       expect(saved.start_time).to eq(eastern.local(2027, 3, 17, 10))
       expect(saved.end_time).to eq(eastern.local(2027, 3, 17, 12))
@@ -378,7 +378,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       find("#update_dropdown > button").click
       click_button "Update"
 
-      eventually { StaffUnavailability.where(title: "Class (moved)").exists? }
+      wait_until("expected: StaffUnavailability.where(title: \"Class (moved)\").exists?") { StaffUnavailability.where(title: "Class (moved)").exists? }
       expect(StaffUnavailability.where(title: "Class (moved)", recurrence_rule: nil).count).to eq(1)
       expect(series.reload.recurrence_rule).to include("EXDATE")
     end
@@ -393,7 +393,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       choose "update_all"
       click_button "Update"
 
-      eventually { series.reload.title == "Class (renamed)" }
+      wait_until("expected: series.reload.title == \"Class (renamed)\"") { series.reload.title == "Class (renamed)" }
       expect(series.reload.title).to eq("Class (renamed)")
     end
 
@@ -404,7 +404,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       click_button "Delete"
       click_button "This event"
 
-      eventually { series.reload.recurrence_rule.include?("EXDATE") }
+      wait_until("expected: series.reload.recurrence_rule.include?(\"EXDATE\")") { series.reload.recurrence_rule.include?("EXDATE") }
       expect(series.reload.recurrence_rule).to include("EXDATE:20270317T140000Z")
       # The form submit reloads the page; the Wednesday occurrence is gone and Monday remains.
       expect(page).to have_css(".fc-timegrid-event", text: "Class", count: 1, visible: :all)
@@ -419,7 +419,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       click_button "Delete"
       click_button "This and following events"
 
-      eventually { series.reload.recurrence_rule.include?("UNTIL=20270316T140000Z") }
+      wait_until("expected: series.reload.recurrence_rule.include?(\"UNTIL=20270316T140000Z\")") { series.reload.recurrence_rule.include?("UNTIL=20270316T140000Z") }
       expect(series.reload.recurrence_rule).to include("UNTIL=20270316T140000Z")
     end
 
@@ -433,7 +433,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
         click_button "Delete"
         click_button "This event"
 
-        eventually { series.reload.recurrence_rule.include?("EXDATE") }
+        wait_until("expected: series.reload.recurrence_rule.include?(\"EXDATE\")") { series.reload.recurrence_rule.include?("EXDATE") }
         expect(series.reload.recurrence_rule).to include("EXDATE:20270317T140000Z")
       end
     end
@@ -445,7 +445,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       click_button "Delete"
       click_button "All events"
 
-      eventually { !StaffUnavailability.exists?(series.id) }
+      wait_until("expected: !StaffUnavailability.exists?(series.id)") { !StaffUnavailability.exists?(series.id) }
       expect(StaffUnavailability.exists?(series.id)).to be(false)
     end
   end
@@ -481,7 +481,7 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       within("#link-container") { all("input").last.set("https://feeds.example.org/b.ics") }
       click_button "Save Calendars"
 
-      eventually { StaffExternalUnavailability.where(user: staff).count == 2 }
+      wait_until("expected: StaffExternalUnavailability.where(user: staff).count == 2") { StaffExternalUnavailability.where(user: staff).count == 2 }
       expect(StaffExternalUnavailability.where(user: staff).pluck(:ics_url))
         .to contain_exactly("https://feeds.example.org/a.ics", "https://feeds.example.org/b.ics")
     end

@@ -4,6 +4,7 @@
     <%= render 'shared/theme_init' %>
     <title><%= t('getting_started.layout_title') %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <%= tag.meta(name: 'description', content: t('common.meta_description')) %>
     <%= favicon_link_tag '/favicon.ico' %>
 
     <%# Vite Core %>
@@ -17,15 +18,15 @@
     <%= render 'layouts/header' %>
     <main class="help-grid" id="main-content" tabindex="-1">
       <%= yield %>
-      <div class="help-side-panel">
-        <div class="title"><%= link_to t('getting_started.sidebar.help_center'), help_path %> / <%= t('getting_started.sidebar.title') %> </div>
+      <nav class="help-side-panel" aria-labelledby="help-side-title">
+        <div class="title" id="help-side-title"><%= link_to t('getting_started.sidebar.help_center'), help_path %> / <%= t('getting_started.sidebar.title') %> </div>
         <ul>
-          <%= tag.li(link_to(t('getting_started.sidebar.setting_up_account'), getting_started_sua_path)) %>
-          <%= tag.li(link_to(t('getting_started.sidebar.creating_repository'), getting_started_cr_path)) %>
+          <%= tag.li(help_side_link(t('getting_started.sidebar.setting_up_account'), getting_started_sua_path)) %>
+          <%= tag.li(help_side_link(t('getting_started.sidebar.creating_repository'), getting_started_cr_path)) %>
         </ul>
-      </div>
+      </nav>
       <div class="contact">
-        <%= t('getting_started.sidebar.contact_html', contact_link: link_to(t('getting_started.sidebar.contact_link'), '#')) %>
+        <%= t('getting_started.sidebar.contact_html', contact_link: link_to(t('getting_started.sidebar.contact_link'), contact_path)) %>
       </div>
     </main>
     <%= render 'layouts/footer' %>

@@ -8,8 +8,7 @@ class ChatMessagesController < SessionsController
 
     @chat_message = order.post_chat_message(chat_message_params[:message], current_user)
 
-    return if @chat_message.persisted?
-      flash[:error] = validation_message(@chat_message, "failed_saves.chat_message")    
+    refuse_message unless @chat_message.persisted?
   end
 
   def index
@@ -22,6 +21,13 @@ class ChatMessagesController < SessionsController
   end
 
   private
+
+  # A message that was not saved answers 422, so the chat keeps the typed text,
+  # and shows why in the page's flash area.
+  def refuse_message
+    flash.now[:alert] = validation_message(@chat_message, "failed_saves.chat_message")
+    render turbo_stream: turbo_stream.update("flash", partial: "layouts/flash"), status: :unprocessable_content
+  end
 
   # Same audience as JobOrdersController#set_job_order: owner, staff or admin.
   def can_access_order?(order)

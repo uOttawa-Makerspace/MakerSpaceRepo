@@ -6,6 +6,8 @@
         <%= link_to t('lockers.index.show_requests'), admin_locker_rentals_path, class: 'fw-bold link-primary text-decoration-none' %>
     </div>
 
+    <%= render 'shopify_unavailable' %>
+
     <div class="card mb-4 border shadow-sm">
         <div class="card-header bg-body-tertiary">
             <h2 class="h5 mb-0"><%= t('lockers.assign_a_locker') %></h2>

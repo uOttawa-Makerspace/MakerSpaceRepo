@@ -1,4 +1,4 @@
-<% provide(:title, 'Settings') %>
+<% provide(:title, t('settings.layout.name')) %>
 
 <div class="cert-card p-4">
   
@@ -18,7 +18,7 @@
         
         <div class="d-flex align-items-center mb-3">
           <i class="bi bi-shield-lock-fill text-primary me-2 fs-5"></i>
-          <h6 class="m-0 fw-bold">Change Password</h6>
+          <h6 class="m-0 fw-bold"><%= t('settings.admin.change_password') %></h6>
         </div>
 
         <%= form_for @user, url: change_password_user_path(@user.username) do |f| %>
@@ -28,13 +28,13 @@
           <% end %>
 
           <div class="mb-3">
-            <%= f.label :old_password, 'Current Password', class: 'form-label small text-muted' %>
+            <%= f.label :old_password, t('settings.admin.current_password'), class: 'form-label small text-muted' %>
             <%= f.password_field :old_password, value: nil, class: 'form-control form-control-sm', autocomplete: "current-password" %>
           </div>
 
           <div class="row g-2 mb-3">
             <div class="col-md-6">
-              <%= f.label :password, 'New Password', class: 'form-label small text-muted' %>
+              <%= f.label :password, t('settings.admin.new_password'), class: 'form-label small text-muted' %>
               <%= f.password_field :password, value: nil, class: 'form-control form-control-sm', autocomplete: "new-password" %>
               <% if @user.errors[:password].any? %>
                 <div class="text-danger small" style="font-size: 0.75rem;"><%= @user.errors[:password].first %></div>
@@ -42,13 +42,13 @@
             </div>
 
             <div class="col-md-6">
-              <%= f.label :password_confirmation, 'Confirm', class: 'form-label small text-muted' %>
+              <%= f.label :password_confirmation, t('settings.admin.confirm_password'), class: 'form-label small text-muted' %>
               <%= f.password_field :password_confirmation, class: 'form-control form-control-sm', autocomplete: "new-password" %>
             </div>
           </div>
 
           <div class="mt-auto pt-2">
-            <%= f.submit 'Update Password', class: 'btn btn-primary btn-sm w-100' %>
+            <%= f.submit t('settings.admin.update_password'), class: 'btn btn-primary btn-sm w-100' %>
           </div>
         <% end %>
       </div>
@@ -64,26 +64,26 @@
       <div class="p-3 bg-body-tertiary rounded border flex-fill">
         <div class="d-flex align-items-center mb-3">
           <i class="bi bi-envelope-at-fill text-info me-2 fs-5"></i>
-          <h6 class="m-0 fw-bold">Change Email</h6>
+          <h6 class="m-0 fw-bold"><%= t('settings.admin.change_email') %></h6>
         </div>
 
         <%= form_tag change_email_users_path, method: :post do %>
           <div class="mb-2">
-            <%= label_tag :new_email, 'New Email Address', class: 'form-label small text-muted' %>
-            <%= email_field_tag :new_email, '', { class: 'form-control form-control-sm', placeholder: 'name@example.com' } %>
+            <%= label_tag :new_email, t('settings.admin.new_email'), class: 'form-label small text-muted' %>
+            <%= email_field_tag :new_email, '', { class: 'form-control form-control-sm', placeholder: t('settings.admin.email_placeholder') } %>
           </div>
 
           <div class="mb-3">
-            <%= label_tag :confirm_new_email, 'Confirm Email', class: 'form-label small text-muted' %>
-            <%= email_field_tag :confirm_new_email, '', { class: 'form-control form-control-sm', placeholder: 'name@example.com' } %>
+            <%= label_tag :confirm_new_email, t('settings.admin.confirm_email'), class: 'form-label small text-muted' %>
+            <%= email_field_tag :confirm_new_email, '', { class: 'form-control form-control-sm', placeholder: t('settings.admin.email_placeholder') } %>
           </div>
 
           <div class="mb-3">
-            <%= label_tag :current_password, 'Current Password', class: 'form-label small text-muted' %>
+            <%= label_tag :current_password, t('settings.admin.current_password'), class: 'form-label small text-muted' %>
             <%= password_field_tag :current_password, nil, { class: 'form-control form-control-sm', autocomplete: 'current-password', required: true } %>
           </div>
 
-          <%= submit_tag 'Update Email', class: 'btn btn-outline-primary btn-sm w-100' %>
+          <%= submit_tag t('settings.admin.update_email'), class: 'btn btn-outline-primary btn-sm w-100' %>
         <% end %>
       </div>
 

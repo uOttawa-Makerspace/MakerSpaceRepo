@@ -6,7 +6,7 @@ require "rails_helper"
 # the frontend API inventory: the React app sends JSON
 # {card_number, user_id} / {card_number} and ignores the body; the HTML profile
 # page uses the redirect + flash).
-RSpec.describe "Staff dashboard RFID link/unlink", type: :request do
+RSpec.describe "Staff dashboard RFID link/unlink", type: :request, mutant_expression: "StaffDashboardController*" do
   include StaffDashboardSpecHelpers
 
   let(:space_a) { create(:space) }
@@ -18,7 +18,7 @@ RSpec.describe "Staff dashboard RFID link/unlink", type: :request do
   let!(:card) { create(:rfid, user: owner, mac_address: "aa:aa:aa:aa:aa:aa") }
   let(:staff) { sign_in_as(:staff, space: space_a) }
 
-  describe "PUT /staff_dashboard/link_rfid" do
+  describe "PUT /staff_dashboard/link_rfid", mutant_expression: "StaffDashboardController#link_rfid" do
     let!(:unlinked) { create(:rfid, user: nil, mac_address: reader_a.pi_mac_address) }
     let(:newcomer) { create(:user, :regular_user) }
 
@@ -66,10 +66,10 @@ RSpec.describe "Staff dashboard RFID link/unlink", type: :request do
       expect(flash[:alert]).to include("card_number and user_id are required")
     end
 
-    it "refuses a regular user (redirect to root) and leaves the card alone" do
+    it "refuses a regular user with 403 and leaves the card alone" do
       sign_in_as(:regular)
       put staff_dashboard_link_rfid_path, params: { card_number: unlinked.card_number, user_id: owner.id }, as: :json
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
       expect(unlinked.reload.user_id).to be_nil
     end
 
@@ -150,7 +150,7 @@ RSpec.describe "Staff dashboard RFID link/unlink", type: :request do
     end
   end
 
-  describe "PUT /staff_dashboard/unlink_rfid" do
+  describe "PUT /staff_dashboard/unlink_rfid", mutant_expression: "StaffDashboardController#unlink_rfid" do
     it "clears the owner and answers {status: ok} (JSON)" do
       staff
       put staff_dashboard_unlink_rfid_path, params: { card_number: card.card_number }, as: :json
@@ -277,7 +277,7 @@ RSpec.describe "Staff dashboard RFID link/unlink", type: :request do
     it "refuses a regular user and leaves the card linked" do
       sign_in_as(:regular)
       put staff_dashboard_unlink_rfid_path, params: { card_number: card.card_number }, as: :json
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
       expect(card.reload.user_id).to eq(owner.id)
     end
 
@@ -294,7 +294,7 @@ RSpec.describe "Staff dashboard RFID link/unlink", type: :request do
     end
   end
 
-  describe "the profile page card controls" do
+  describe "the profile page card controls", mutant_expression: "UsersController#show" do
     it "shows the unregister button for a card with a number" do
       staff
       get user_path(owner.username)

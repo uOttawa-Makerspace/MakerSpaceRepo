@@ -10,7 +10,7 @@
         </div>
         <div class="mb-3">
           <%= label_tag :captain, t('admin_pages.teams.team_captain'), for: 'edit_captain_select', id: 'team_captain_label', class: 'form-label' %>
-          <%= select_tag :captain, options_for_select(@captain_select), class: 'form-control', id: 'edit_captain_select', aria: { labelledby: 'team_captain_label' } %>
+          <%= select_tag :captain, options_for_select(@captain_select), class: 'form-control', id: 'edit_captain_select', data: { controller: 'tom-select', tom_select_preset_value: 'name-select' }, aria: { labelledby: 'team_captain_label' } %>
         </div>
 
         <div class="text-center">

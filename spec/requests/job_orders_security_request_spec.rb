@@ -6,7 +6,8 @@ require "rails_helper"
 # access, the wizard shows uploads only to those who may use them, a task delete
 # recalculates the order total, and nothing changes once an order is paid.
 
-RSpec.describe "Job order access rules", type: :request do
+RSpec.describe "Job order access rules", type: :request,
+  mutant_expression: ["JobOrdersController*", "JobTasksController*", "ChatMessagesController*"] do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:other) { create(:user, :regular_user) }
@@ -29,7 +30,8 @@ RSpec.describe "Job order access rules", type: :request do
     end
   end
 
-  describe "a chat row without a sender does not break the order page" do
+  describe "a chat row without a sender does not break the order page",
+    mutant_expression: ["JobOrdersController#show", "ChatMessagesController#index", "ChatMessagesController#create"] do
     let(:order) { order_with_task! }
 
     # A legacy row, as it exists in data created before a sender was required.
@@ -80,7 +82,7 @@ RSpec.describe "Job order access rules", type: :request do
     end
   end
 
-  describe "chat writes need order access" do
+  describe "chat writes need order access", mutant_expression: "ChatMessagesController#create" do
     # signed-in strangers are forbidden; owner/staff/admin may post
     it "forbids a signed-in non-participant" do
       order = order_with_task!
@@ -125,7 +127,7 @@ RSpec.describe "Job order access rules", type: :request do
     end
   end
 
-  describe "the wizard shows uploads only to those who may use them" do
+  describe "the wizard shows uploads only to those who may use them", mutant_expression: "JobTasksController#edit" do
     let(:order) { order_with_task!(status_key: :draft) }
     let(:task) { order.job_tasks.first }
 
@@ -175,7 +177,7 @@ RSpec.describe "Job order access rules", type: :request do
     end
   end
 
-  describe "a task delete recalculates the order total" do
+  describe "a task delete recalculates the order total", mutant_expression: "JobTasksController#destroy" do
     let(:order) { order_with_task!(status_key: :completed) }
     let(:task) { order.job_tasks.first }
 
@@ -226,7 +228,8 @@ RSpec.describe "Job order access rules", type: :request do
   # once paid, the wizard refuses every change (the
   # status is checked by JobOrder#apply_owner_change! under the row lock).
   # Changes to a quoted order are covered in job_orders_owner_change_request_spec.
-  describe "no owner change after payment" do
+  describe "no owner change after payment",
+    mutant_expression: ["JobTasksController#update", "JobTasksController#create"] do
     it "refuses to change the job type of a task on a PAID order" do
       order = order_with_task!(status_key: :paid)
       task = order.job_tasks.first

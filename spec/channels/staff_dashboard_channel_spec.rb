@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Live updates of the staff dashboard tables. The signed-in rows of a space that asks for a
 # walk-in safety sheet say which users have not signed one.
-RSpec.describe StaffDashboardChannel do
+RSpec.describe StaffDashboardChannel, mutant_expression: ["StaffDashboardChannel*", "StaffDashboardChannel.table_locals"] do
   include_context "with test cable adapter"
   include TableQueries
   include ActiveSupport::Testing::TimeHelpers
@@ -20,6 +20,8 @@ RSpec.describe StaffDashboardChannel do
     [signed, create(:user, :regular_user), create(:user, :regular_user)].each do |user|
       create(:lab_session, user: user, space: space, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
     end
+    # signed in at another space: not in this space's tables
+    create(:lab_session, user: create(:user, :regular_user), space: create(:space), sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
     gone = create(:user, :regular_user)
     create(:lab_session, user: gone, space: space, sign_in_time: 3.hours.ago, sign_out_time: 1.hour.ago)
   end

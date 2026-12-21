@@ -70,61 +70,13 @@ RSpec.describe OrdersController, type: :controller do
         create(:order_item, :order_in_progress_with_kit)
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
-        Order.last.update!(user: user, order_status: OrderStatus.find_by!(name: "In progress"))
+        Order.last.update!(user: user, status: :in_progress)
         session[:order_id] = Order.last.id
         CcMoney.create(user_id: User.last.id, cc: 50)
         expect { post :create }.to change(ProjectKit, :count).by(1)
         expect(flash[:notice]).to eq("Your Order was successfully processed.")
         expect(session[:order_id]).to be_nil
         expect(response).to redirect_to orders_path
-      end
-    end
-  end
-
-  describe "#destroy" do
-    context "destroy" do
-      it "should redirect non-admins to the root_path" do
-        user = create(:user, :volunteer_with_dev_program)
-        session[:user_id] = user.id
-        session[:expires_at] = Time.zone.now + 10_000
-        create(:order)
-        delete :destroy, params: { id: Order.last.id }
-        expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You can't perform this action")
-      end
-
-      it "should delete the order" do
-        admin = create(:user, :admin)
-        session[:user_id] = admin.id
-        session[:expires_at] = Time.zone.now + 10_000
-        create(:order, user_id: admin.id)
-        expect { delete :destroy, params: { id: Order.last.id } }.to change(
-          Order,
-          :count
-        ).by(-1)
-        expect(response).to redirect_to orders_path
-        expect(flash[:notice]).to eq(
-          "The order was deleted and its CCs were given back to the user."
-        )
-      end
-
-      it "should delete the order and all related badges" do
-        admin = create(:user, :admin)
-        session[:user_id] = admin.id
-        session[:expires_at] = Time.zone.now + 10_000
-        OrderStatus.find_by!(name: "In progress")
-        OrderStatus.find_by!(name: "Completed")
-        create(:order_item, :awarded_with_badge)
-        Order.last.update(user_id: admin.id)
-
-        expect { delete :destroy, params: { id: Order.last.id } }.to change(
-          Order,
-          :count
-        ).by(-1)
-        expect(response).to redirect_to orders_path
-        expect(flash[:notice]).to eq(
-          "The order was deleted and its CCs were given back to the user."
-        )
       end
     end
   end

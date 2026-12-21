@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Each module card on the learning area shows the status of the signed-in user's track for it. The tracks are read
 # once for the page, not by a query per module.
-RSpec.describe "Learning area module statuses", type: :request do
+RSpec.describe "Learning area module statuses", type: :request, mutant_expression: "LearningAreaController*" do
   let!(:user) { sign_in_as(:regular) }
 
   def add_modules(training, count, tag = "m")
@@ -32,10 +32,7 @@ RSpec.describe "Learning area module statuses", type: :request do
   end
 
   def track_queries
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].include?('FROM "learning_module_tracks"') && !payload[:cached] }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get learning_area_index_path }
-    sqls
+    capture_queries(ignore: []) { get learning_area_index_path }.grep(/FROM "learning_module_tracks"/)
   end
 
   it "does not look up the tracks module by module" do

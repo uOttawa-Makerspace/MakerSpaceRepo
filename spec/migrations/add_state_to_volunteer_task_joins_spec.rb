@@ -11,8 +11,6 @@ RSpec.describe AddStateToVolunteerTaskJoins do
     VolunteerTaskJoin.reset_column_information
   end
 
-  after { VolunteerTaskJoin.reset_column_information }
-
   def migrate(direction = :up)
     ActiveRecord::Migration.suppress_messages { described_class.new.migrate(direction) }
   end

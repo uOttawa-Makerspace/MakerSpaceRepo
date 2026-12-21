@@ -10,6 +10,7 @@ en:
       add: "Add"
       address: "Address"
       back: "Back"
+      in_french: "%{label} in French (optional)"
       create: "Create"
       delete: "Delete"
       description: "Description"
@@ -171,8 +172,6 @@ en:
         added: "Drop-off Location added successfully!"
         renamed: "Drop-off Location renamed successfully"
         deleted: "Drop-off Location Deleted successfully"
-        not_deleted: "An error occured while deleting the Drop-off Location."
-        invalid: "Input is invalid"
     keys:
       management: "Key Management"
       add_new: "Add a new Key"
@@ -473,6 +472,7 @@ fr:
       add: "Ajouter"
       address: "Adresse"
       back: "Retour"
+      in_french: "%{label} en français (facultatif)"
       create: "Créer"
       delete: "Supprimer"
       description: "Description"
@@ -634,8 +634,6 @@ fr:
         added: "Lieu de dépôt ajouté!"
         renamed: "Lieu de dépôt renommé"
         deleted: "Lieu de dépôt supprimé"
-        not_deleted: "Une erreur est survenue lors de la suppression du lieu de dépôt."
-        invalid: "La saisie est invalide"
     keys:
       management: "Gestion des clés"
       add_new: "Ajouter une clé"

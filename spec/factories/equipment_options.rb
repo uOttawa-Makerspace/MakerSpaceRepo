@@ -1,5 +1,5 @@
 FactoryBot.define do
   factory :equipment_option do
-    name { Faker::Name.name }
+    sequence(:name) { |n| "Equipment #{n}" }
   end
 end

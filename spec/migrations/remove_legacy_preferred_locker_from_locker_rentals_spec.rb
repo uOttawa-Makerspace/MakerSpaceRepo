@@ -21,8 +21,6 @@ RSpec.describe RemoveLegacyPreferredLockerFromLockerRentals do
   # Start from the column present, as before the migration.
   before { migrate(:down) }
 
-  after { LockerRental.reset_column_information }
-
   it "drops the empty column and leaves the rows and the link column alone" do
     rental = create(:locker_rental, :reviewing, preferred_locker: create(:locker))
     before = rental_ids

@@ -11,6 +11,12 @@ RSpec.describe ShopifyContext, :shopify_context do
 
   let(:reports) { [] }
 
+  # credentials.test.shopify: the fake config with `changes`.
+  def shopify_credentials(**changes)
+    config = ShopifyHttpHelpers::FAKE_SHOPIFY_CONFIG.merge(changes)
+    allow(Rails.application.credentials).to receive(:dig).with(:test, :shopify).and_return(config)
+  end
+
   before do
     allow(Rails.error).to receive(:report) { |e, **opts| reports << [e, opts] }
     allow(Rails.logger).to receive(:warn)
@@ -103,10 +109,44 @@ RSpec.describe ShopifyContext, :shopify_context do
     end
   end
 
-  it "with no shopify credentials section at all: reports and returns false" do
+  it "with no shopify credentials section at all: reports every key as missing and returns false" do
     allow(Rails.application.credentials).to receive(:dig).with(:test, :shopify).and_return(nil)
     expect(described_class.ensure_setup!).to be(false)
     expect(reports.size).to eq(1)
+    expect(reports.first.first).to be_a(ShopifyContext::MissingConfig)
+    expect(reports.first.first.keys).to eq(%i[api_key api_version password shop_name])
+  end
+
+  it "counts a blank value as missing" do
+    shopify_credentials(api_key: "")
+    expect(described_class.ensure_setup!).to be(false)
+    expect(reports.map { |e, _| e.keys }).to eq([[:api_key]])
+  end
+
+  it "reports a failure as handled, with the error severity and its source" do
+    allow(Rails.application.credentials).to receive(:dig).with(:test, :shopify).and_return({})
+    described_class.ensure_setup!
+    expect(reports.first.last).to eq(handled: true, severity: :error, context: { source: "shopify_context" })
+  end
+
+  describe "setting up again when the Context no longer matches the credentials" do
+    def setup_with(**overrides)
+      ShopifyAPI::Context.setup(api_key: "fake_api_key", api_secret_key: "shpat_test_fake",
+                                host: "fake-shop.myshopify.com", is_embedded: false, is_private: true,
+                                api_version: "2026-10", **overrides)
+    end
+
+    { api_key: "other_key", api_secret_key: "shpat_other", host: "other-shop.myshopify.com",
+      is_embedded: true, is_private: false }.each do |field, value|
+      it "sets the Context up again when its #{field} differs" do
+        setup_with(field => value)
+        expect(ShopifyAPI::Context).to receive(:setup).once.and_call_original
+        expect(described_class.ensure_setup!).to be(true)
+        expect([ShopifyAPI::Context.api_key, ShopifyAPI::Context.api_secret_key, ShopifyAPI::Context.host,
+                ShopifyAPI::Context.embedded?, ShopifyAPI::Context.private?])
+          .to eq(["fake_api_key", "shpat_test_fake", "fake-shop.myshopify.com", false, true])
+      end
+    end
   end
 
   it "when Context.setup raises (e.g. unsupported version): reports, logs, returns false" do
@@ -115,6 +155,7 @@ RSpec.describe ShopifyContext, :shopify_context do
     expect(described_class.ensure_setup!).to be(false)
     expect(reports.first.first).to be_a(ShopifyContext::SetupFailed)
     expect(reports.first.first.message).to include("UnsupportedVersionError")
+    expect(reports.first.first.error_class_name).to eq("ShopifyAPI::Errors::UnsupportedVersionError")
     expect(reports.first.first.message).not_to include("nope")
     expect(Rails.logger).to have_received(:warn).with(/UnsupportedVersionError/)
   end
@@ -235,7 +276,7 @@ RSpec.describe ShopifyContext, :shopify_context do
 
     it "throttles each failure kind separately" do
       expect(described_class.ensure_setup!).to be(false)
-      allow(Rails.application.credentials).to receive(:dig).with(:test, :shopify).and_call_original
+      allow(Rails.application.credentials).to receive(:dig).with(:test, :shopify).and_return(ShopifyHttpHelpers::FAKE_SHOPIFY_CONFIG)
       blank_context!
       allow(ShopifyAPI::Context).to receive(:setup).and_raise(ShopifyAPI::Errors::UnsupportedVersionError, "nope")
       expect(described_class.ensure_setup!).to be(false)
@@ -276,7 +317,110 @@ RSpec.describe ShopifyContext, :shopify_context do
     end
   end
 
+  describe ".configured_api_version" do
+    it "is the api_version of this environment's Shopify credentials" do
+      shopify_credentials(api_version: "2026-07")
+      expect(described_class.configured_api_version).to eq("2026-07")
+    end
+
+    it "is an empty string when the credentials give no version, or no Shopify section" do
+      without_version = ShopifyHttpHelpers::FAKE_SHOPIFY_CONFIG.except(:api_version)
+      allow(Rails.application.credentials).to receive(:dig).with(:test, :shopify).and_return(without_version, nil)
+      expect(described_class.configured_api_version).to eq("")
+      expect(described_class.configured_api_version).to eq("")
+    end
+  end
+
+  describe ".log_api_version" do
+    let(:logged) { [] }
+
+    before { allow(Rails.logger).to receive(:info) { |message| logged << message } }
+
+    it "logs the configured version" do
+      described_class.log_api_version
+      expect(logged).to eq(["[shopify_context] Shopify Admin API version 2026-10"])
+    end
+
+    it "says when no version is configured" do
+      shopify_credentials(api_version: "")
+      described_class.log_api_version
+      expect(logged).to eq(["[shopify_context] Shopify Admin API version (not set)"])
+    end
+  end
+
+  describe ".production_shop?" do
+    it "is true for the production store, by its name or its myshopify.com host, whatever the case" do
+      expect(%w[uottawa-makerspace uottawa-makerspace.myshopify.com UOttawa-Makerspace.myshopify.com]
+               .map { |shop| described_class.production_shop?(shop) }).to all(be(true))
+    end
+
+    it "is false for any other store and for no store" do
+      expect(["dev-store.myshopify.com", "uottawa-makerspace-dev", "uottawa-makerspace.myshopify.com.example", "", nil]
+               .map { |shop| described_class.production_shop?(shop) }).to all(be(false))
+    end
+  end
+
+  describe ".refuse_production_shop!" do
+    it "refuses the production store outside production and staging, naming the environment" do
+      expect { described_class.refuse_production_shop!("uottawa-makerspace.myshopify.com") }
+        .to raise_error(ShopifyContext::ProductionShopRefused,
+                        "The test environment may not contact the production Shopify store: " \
+                        "point credentials.test.shopify at a development store, or remove it")
+      expect { described_class.refuse_production_shop!("uottawa-makerspace", "development") }
+        .to raise_error(ShopifyContext::ProductionShopRefused, /\AThe development environment/)
+    end
+
+    it "lets production and staging contact the production store, however the environment is given" do
+      ["production", :staging, ActiveSupport::EnvironmentInquirer.new("production")].each do |env|
+        expect(described_class.refuse_production_shop!("uottawa-makerspace.myshopify.com", env)).to be_nil
+      end
+    end
+
+    it "lets any environment contact another store" do
+      expect(described_class.refuse_production_shop!("dev-store.myshopify.com")).to be_nil
+      expect(described_class.refuse_production_shop!("dev-store.myshopify.com", "development")).to be_nil
+    end
+  end
+
+  describe ".report_to_tracker?" do
+    before { allow(described_class).to receive(:report_to_tracker?).and_call_original }
+
+    it "is true in production and staging only, however the environment is given" do
+      envs = ["production", :staging, ActiveSupport::EnvironmentInquirer.new("staging"), "test", :development, ""]
+      expect(envs.map { |env| described_class.report_to_tracker?(env) }).to eq([true, true, true, false, false, false])
+    end
+
+    it "reads the running environment by default" do
+      expect(described_class.report_to_tracker?).to be(false)
+      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new("staging"))
+      expect(described_class.report_to_tracker?).to be(true)
+    end
+  end
+
   describe ".start_session!" do
+    it "reports the failure and raises NotConfigured naming the error, with no cause" do
+      shopify_credentials(api_key: nil)
+      raised = begin
+        begin
+          raise ArgumentError, "the caller's own failure"
+        rescue ArgumentError
+          described_class.start_session!
+        end
+      rescue ShopifyContext::NotConfigured => e
+        e
+      end
+      expect(raised.message).to eq("Shopify is not configured, not contacting the Admin API: " \
+                                   "ShopifyContext::MissingConfig: credentials.test.shopify is missing api_key; " \
+                                   "ShopifyAPI::Context.setup skipped")
+      expect(raised.cause).to be_nil
+      expect(reports.map { |e, _| e.class }).to eq([ShopifyContext::MissingConfig])
+    end
+
+    it "gives the session a password configured as digits as a String token" do
+      shopify_credentials(password: 123_456)
+      expect(described_class.start_session!.access_token).to eq("123456")
+    end
+
     it "ensures the Context is set up, then builds and activates a session for the configured shop" do
       blank_context!
       session = described_class.start_session!
@@ -311,7 +455,7 @@ RSpec.describe ShopifyContext, :shopify_context do
     end
 
     it "is what the Admin client builder delegates to" do
-      sentinel = Object.new
+      sentinel = instance_double(ShopifyAPI::Auth::Session, shop: "fake-shop.myshopify.com")
       allow(described_class).to receive(:start_session!).and_return(sentinel)
       allow(ShopifyAPI::Clients::Graphql::Admin).to receive(:new)
       allow(ShopifyAPI::Context).to receive(:active_session).and_return(sentinel)
@@ -372,7 +516,7 @@ RSpec.describe ShopifyContext, :shopify_context do
       allow(ShopifyAPI::Context).to receive(:setup).and_wrap_original do |original, **args|
         calls.increment
         entered << :in
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT) # hold the first setup open until the second thread has had every chance to race in
+        ThreadPause.park(release) # hold the first setup open until the second thread has had every chance to race in
         original.call(**args)
       end
 

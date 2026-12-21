@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 class Certification < ApplicationRecord
+  include DateRangeFilterable
+  include SearchableByText
+
   # A certification belongs to its user even after the account was soft-deleted: the history stays complete.
   belongs_to :user, -> { including_deleted }, class_name: "User", optional: true
   belongs_to :demotion_staff, -> { including_deleted }, class_name: "User", optional: true
@@ -16,13 +19,9 @@ class Certification < ApplicationRecord
   before_validation :assign_share_token, on: :create
   validates :share_token, presence: true, on: :create
 
-  validates :level, inclusion: { in: %w[Beginner Intermediate Advanced] }
+  validates :level, inclusion: { in: TrainingLevel::ALL }
 
   default_scope -> { where(active: true) }
-  scope :between_dates_picked,
-        ->(start_date, end_date) {unscoped.
-          where("created_at BETWEEN ? AND ? ", start_date, end_date)
-        }
   scope :inactive, -> { unscoped.where(active: false) }
 
   # The reason recorded when revoking a project badge deactivates the certification it granted.
@@ -35,6 +34,22 @@ class Certification < ApplicationRecord
   # and its history stay. Deactivated certifications are left out of every default query.
   def deactivate(staff, reason = TRAINER_REMOVED_REASON)
     update(active: false, demotion_reason: reason, demotion_staff: staff)
+  end
+
+  # Applies a staff change (active, demotion_reason) and the matching flag on the user as one write:
+  # a demotion records who did it and adds the demotion sentence to the user's flag message; a
+  # restore removes that sentence and unflags the user once the message is empty. Only the two flag
+  # columns of the user change, saved without validating unrelated user fields. Raises
+  # ActiveRecord::RecordInvalid, with nothing saved, when the certification cannot be saved.
+  def update_standing!(attributes, by:)
+    transaction do
+      past_reason = demotion_reason
+      assign_attributes(attributes)
+      self.demotion_staff = by unless active
+      save!
+      user.assign_attributes(active ? cleared_flag(past_reason) : demotion_flag)
+      user.save!(validate: false)
+    end
   end
 
   # Whether an active certification of the same user, training and level already exists, so
@@ -106,10 +121,6 @@ class Certification < ApplicationRecord
     end
   end
 
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
-  end
-
   # Active certifications a user holds for a training at a level, whichever way
   # they were earned (a training session or a proficient project).
   def self.held_by(user_id, training_id, level)
@@ -121,13 +132,16 @@ class Certification < ApplicationRecord
       )
   end
 
+  # The certification a training session grants: the active one the user already holds for the
+  # session's training at the level (from any session or proficient project), else a new one, raising
+  # ActiveRecord::RecordInvalid when it cannot be saved.
   def self.certify_user(training_session_id, user_id, level)
     training_id = TrainingSession.where(id: training_session_id).pick(:training_id)
     if training_id
       existing = held_by(user_id, training_id, level).first
       return existing if existing
     end
-    create(user_id:, training_session_id:, level:)
+    create!(user_id:, training_session_id:, level:)
   end
 
   # The certification a proficient project of the training grants at the level: the active one the
@@ -149,16 +163,7 @@ class Certification < ApplicationRecord
   end
 
   def get_badge_path
-    case training_session&.level
-    when "Beginner"
-      "images/badges/bronze.png"
-    when "Intermediate"
-      "images/badges/silver.png"
-    when "Advanced"
-      "images/badges/golden.png"
-    else
-      "images/badges/none.png"
-    end
+    "images/badges/#{TrainingLevel.medal(training_session&.level)}.png"
   end
 
   # The user's highest certification in each training they hold one for, with the training and
@@ -197,32 +202,14 @@ class Certification < ApplicationRecord
   end
   private_class_method :highest_of
 
+  # Inactive certifications whose user name, training name (either language) or demotion reason
+  # contains the text.
   def self.filter_by_attribute(value)
-    if value.present?
-      inactive.joins(:user, :training).where(
-        "LOWER(demotion_reason) like LOWER(:value) OR
-                       LOWER(users.name) like LOWER(:value) OR
-                       LOWER(trainings.name_en) like LOWER(:value) OR
-                       LOWER(trainings.name_fr) like LOWER(:value)",
-        { value: "%#{value}%" }
-      )
-    else
-      inactive
-    end
-  end
+    return inactive if value.blank?
 
-  def self.existent_certification(user, training, level)
-    user_certs = user.certifications
-    user_certs.each do |cert|
-      if (cert.training.id == training.id) &&
-           (cert.training_session.level == level)
-        return cert
-      end
-    end
-    false
+    inactive.joins(:user, :training)
+      .matching_text(value, "demotion_reason", "users.name", "trainings.name_en", "trainings.name_fr")
   end
-
-  LEVELS = %w[Beginner Intermediate Advanced].freeze
 
   # Certifications with their training known in SQL, whether earned in a training session or
   # through a proficient project.
@@ -264,7 +251,7 @@ class Certification < ApplicationRecord
   # A session certification ranks by its session's level, a project-only one by its own level.
   # A level outside Beginner, Intermediate and Advanced has no rank.
   def rank
-    LEVELS.index(training_session_id ? training_session.level : level)
+    TrainingLevel.rank(training_session_id ? training_session.level : level)
   end
 
   def training_known?
@@ -298,5 +285,21 @@ class Certification < ApplicationRecord
     else
       training_session.training.skill_id
     end
+  end
+
+  private
+
+  def demotion_sentence(name, reason)
+    "; This user was demoted in '#{name}' because '#{reason}'"
+  end
+
+  def cleared_flag(past_reason)
+    message = user.flag_message.to_s.gsub(demotion_sentence(training.name_en, past_reason), "")
+    { flag_message: message, flagged: message.blank? ? false : user.flagged }
+  end
+
+  def demotion_flag
+    sentence = demotion_sentence(training.localized_name, demotion_reason)
+    { flag_message: user.flag_message.to_s + sentence, flagged: true }
   end
 end

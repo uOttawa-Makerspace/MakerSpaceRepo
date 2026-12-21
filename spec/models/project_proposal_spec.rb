@@ -54,13 +54,17 @@ RSpec.describe ProjectProposal, type: :model do
     end
   end
 
-  before :each do
+  # Proposals with a random client and description, for the groups that look proposals up by approval.
+  # Groups that assert on search results leave them out, since random text can match a search.
+  def create_proposals_of_each_approval
     3.times { create(:project_proposal, :normal) }
     2.times { create(:project_proposal, :approved) }
     create(:project_proposal, :not_approved)
   end
 
   describe "approval scopes" do
+    before { create_proposals_of_each_approval }
+
     it "selects each stored value on its own, leaving out a proposal with no decision" do
       undecided = create(:project_proposal, approved: nil)
       expect(ProjectProposal.approved.to_sql).to include('"approved" = 1')
@@ -114,6 +118,8 @@ RSpec.describe ProjectProposal, type: :model do
   end
 
   describe "scopes" do
+    before { create_proposals_of_each_approval }
+
     context "#approved" do
       it "should return all approved project proposals" do
         expect(ProjectProposal.approved.count).to eq(2)
@@ -123,6 +129,8 @@ RSpec.describe ProjectProposal, type: :model do
 
   describe "Methods" do
     context "#approval_status" do
+      before { create_proposals_of_each_approval }
+
       it "should return No (not approved)" do
         pp = ProjectProposal.where(approved: 0).first
         expect(pp.approval_status).to eq("No")
@@ -172,6 +180,73 @@ RSpec.describe ProjectProposal, type: :model do
           expect(ProjectProposal.find_by_param(param)).to be_nil
         end
       end
+    end
+  end
+
+  describe "project_type values" do
+    # The values the database check on project_proposals.project_type allows.
+    it "accepts every value the database allows, and none" do
+      ["General", "Spécifique au client / Client Specific", "N/A | S/O", nil].each do |value|
+        record = build(:project_proposal, project_type: value)
+        record.valid?
+        expect(record.errors[:project_type]).to be_empty, "expected #{value.inspect} to be accepted"
+      end
+    end
+
+    it "refuses the English-only Client Specific label, which the check no longer allows" do
+      expect(build(:project_proposal, project_type: "Client Specific")).not_to be_valid
+    end
+
+    it "refuses any other value with a message in English and French" do
+      record = build(:project_proposal, project_type: "Other")
+      expect(record).not_to be_valid
+      expect(record.errors.full_messages_for(:project_type)).to eq(["Project type must be one of the project types the form offers"])
+      I18n.with_locale(:fr) do
+        record.valid?
+        expect(record.errors.full_messages_for(:project_type)).to eq(["Type de projet doit être l'un des types de projet proposés par le formulaire"])
+      end
+    end
+  end
+
+  describe "client_type values" do
+    # The values the form offers, which the database check on project_proposals.client_type allows.
+    it "accepts every client type the form offers, and none" do
+      ["Organization / Organisation", "Individual / Individuel", nil].each do |value|
+        record = build(:project_proposal, client_type: value)
+        record.valid?
+        expect(record.errors[:client_type]).to be_empty, "expected #{value.inspect} to be accepted"
+      end
+    end
+
+    it "refuses any other value with a message in English and French" do
+      record = build(:project_proposal, client_type: "individual")
+      expect(record).not_to be_valid
+      expect(record.errors.full_messages_for(:client_type)).to eq(["Client type must be one of the client types the form offers"])
+      I18n.with_locale(:fr) do
+        record.valid?
+        expect(record.errors.full_messages_for(:client_type)).to eq(["Type de client doit être l'un des types de client proposés par le formulaire"])
+      end
+    end
+  end
+
+  describe ".search ranking" do
+    # Only the order is under test: both proposals are found either way.
+    def titled(title)
+      create(:project_proposal, title: title, client: "Acme", username: "member", description: "A plain description")
+    end
+
+    it "ranks a title that matches the text apart from accents as a title that contains it" do
+      plain = titled("Jose thing xx yy")
+      accented = titled("Jos\u00e9")
+
+      expect(ProjectProposal.search("jose").to_a).to eq([accented, plain])
+    end
+
+    it "ranks a title containing the text first, a percent sign in the text counting as itself" do
+      client_only = create(:project_proposal, title: "Zebra 5000", client: "5% club", username: "member", description: "d")
+      in_title = create(:project_proposal, title: "Alpha 5% x", client: "Acme", username: "member", description: "d")
+
+      expect(ProjectProposal.search("5%").to_a).to eq([in_title, client_only])
     end
   end
 end

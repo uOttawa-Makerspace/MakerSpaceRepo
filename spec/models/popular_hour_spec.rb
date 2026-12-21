@@ -21,12 +21,6 @@ RSpec.describe PopularHour, type: :model do
 
     # Note: No after(:all) cleanup needed because we are using transactional fixtures now.
 
-    it "returns popular hours from specific spaces" do
-      # The count is just 4 (our manual inserts) because the automatic 168 are skipped
-      expect(PopularHour.from_space(@space1.id).count).to be(4)
-      expect(PopularHour.from_space(@space2.id).count).to be(2)
-    end
-
     it "populates hash correctly for all spaces" do
       hash = PopularHour.popular_hours_per_period(Date.today, Date.today + 1.day)
       
@@ -34,21 +28,6 @@ RSpec.describe PopularHour, type: :model do
       
       # We just verify structure exists, not specific lengths which depend on the 168
       expect(hash.values.first).to be_a(Hash)
-    end
-  end
-
-  describe ".from_space" do
-    it "returns nil for an unknown or blank space id" do
-      expect(PopularHour.from_space(0)).to be_nil
-      expect(PopularHour.from_space(nil)).to be_nil
-    end
-
-    it "orders by day then hour" do
-      space = create(:space)
-      PopularHour.create!(space: space, day: 2, hour: 5, mean: 1)
-      PopularHour.create!(space: space, day: 1, hour: 9, mean: 1)
-      PopularHour.create!(space: space, day: 1, hour: 3, mean: 1)
-      expect(PopularHour.from_space(space.id).pluck(:day, :hour)).to eq([[1, 3], [1, 9], [2, 5]])
     end
   end
 
@@ -145,12 +124,10 @@ RSpec.describe PopularHour, type: :model do
       end
 
       it "runs a fixed number of queries however many spaces there are" do
-        queries = []
-        counter = ->(*, payload) { queries << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+        queries = count_queries(cached: true) do
           PopularHour.popular_hours_per_period(start_date, end_date)
         end
-        expect(queries.size).to be <= 3
+        expect(queries).to be <= 3
       end
     end
 

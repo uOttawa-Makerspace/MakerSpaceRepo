@@ -13,10 +13,10 @@
             <h5 class="m-0">
               <%= task.title || t(".task_number", id: task.id) %>
               <span class="ms-1 text-muted fs-6">
-                <%= task.job_type&.name || t("job_orders.order.no_job_type") %>
+                <%= task.job_type&.localized_name || t("job_orders.order.no_job_type") %>
                 <% if task.job_service.present? %>
                   -
-                  <%= task.job_service.name %> (<%= task.job_service.job_service_group.name %>)
+                  <%= task.job_service.localized_name %> (<%= task.job_service.job_service_group.localized_name %>)
                 <% end %>
               </span>
             </h5>
@@ -70,7 +70,7 @@
             <!-- Options -->
             <% task.job_task_options.each do |option| %>
               <div class="form-group">
-                <%= label_tag "task_#{task.id}_option_price_#{option.job_option_id}", t(".option_price", name: option.job_option.name) %>
+                <%= label_tag "task_#{task.id}_option_price_#{option.job_option_id}", t(".option_price", name: option.job_option.localized_name) %>
                 <div class="input-group mb-3">
                   <div class="input-group-prepend">
                     <span class="input-group-text">$</span>
@@ -111,7 +111,7 @@
                       placeholder: t(".value") %>
                 </div>
                 <button class="btn btn-danger line-item-delete ms-2" type="button">
-                  <i class="fa fa-trash"></i>
+                  <i class="fa-solid fa-trash-can"></i>
                 </button>
               </div>
             <% end %>
@@ -127,7 +127,7 @@
               <%= number_field_tag "job_quote_line_items[__INDEX__][price]", nil, step: "0.01", class: "form-control money-input line-item-price", placeholder: "0.00" %>
             </div>
             <button class="btn btn-danger line-item-delete ms-2" type="button">
-              <i class="fa fa-trash"></i>
+              <i class="fa-solid fa-trash-can"></i>
             </button>
           </div>
         </div>

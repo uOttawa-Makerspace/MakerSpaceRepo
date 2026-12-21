@@ -23,16 +23,12 @@ class MakesController < SessionsController
           "#{r.id}.#{r.title.downcase.gsub(/[^0-9a-z ]/i, '').gsub(/\s+/, '-')}"
       end
 
-    if @make.save
-      copy_categories_and_equipment
-      @repository.increment!(:make)
-      redirect_to repository_path(@user.username, @make.slug)
-      @user.increment!(:reputation, 15)
-    else
-      flash.now[:alert] = validation_message(@make, 'errors.makes.not_created')
-      @repo = @make
-      render :new
-    end
+    @make.save_as_make_of!(@repository)
+    redirect_to repository_path(@user.username, @make.slug)
+  rescue ActiveRecord::RecordInvalid => e
+    flash.now[:alert] = validation_message(e.record, 'errors.makes.not_created')
+    @repo = @make
+    render :new
   end
 
   def new
@@ -67,18 +63,5 @@ class MakesController < SessionsController
     return uploads.map { |image| { image: image } } if uploads.any?
 
     make_params[:photos_attributes] || []
-  end
-
-  def copy_categories_and_equipment
-    @repository.categories.each do |c|
-      Category.create(
-        name: c.name,
-        repository_id: @make.id,
-        category_option_id: c.category_option_id
-      )
-    end
-    @repository.equipments.each do |e|
-      Equipment.create(name: e.name, repository_id: @make.id)
-    end
   end
 end

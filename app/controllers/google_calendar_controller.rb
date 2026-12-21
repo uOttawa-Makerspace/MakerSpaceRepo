@@ -12,7 +12,7 @@ class GoogleCalendarController < ApplicationController
     return head :ok if state == "sync"
 
     unless GoogleCalendarChannel.valid_channel?(channel_id, resource_id, token)
-      logger.warn "[GCAL] Unknown channel #{channel_id}"
+      logger.warn "[GCAL] Unknown channel #{channel_id.inspect}"
       return head :unauthorized
     end
 

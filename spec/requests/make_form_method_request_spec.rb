@@ -25,7 +25,8 @@ RSpec.describe "New make form submission", type: :request do
   end
 
   it "routes the method the form sends to create" do
-    expect(Rails.application.routes.recognize_path(create_path, method: :post)).to include(controller: "makes", action: "create")
+    expect(Rails.application.routes.recognize_path(create_path, method: :post))
+      .to include(controller: "makes", action: "create")
     expect { Rails.application.routes.recognize_path(create_path, method: :patch) }.to raise_error(ActionController::RoutingError)
   end
 end

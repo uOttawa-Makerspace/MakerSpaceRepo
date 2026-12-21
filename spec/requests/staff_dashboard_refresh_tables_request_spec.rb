@@ -7,7 +7,13 @@ require "rails_helper"
 # users/certification/has_membership/expiration_date/is_student/signed_sheet,
 # that the staff dashboard's tap-in modal reads). The latest sign-in is the
 # first of Space#signed_in_users, which is ordered by sign_out_time DESC.
-RSpec.describe "Staff dashboard refresh_tables", type: :request do
+RSpec.describe "Staff dashboard refresh_tables",
+  type: :request,
+  mutant_expression: [
+    "StaffDashboardController*",
+    "StaffDashboardController#refresh_tables",
+    "StaffDashboardController#latest_sign_in_details"
+  ] do
   include StaffDashboardSpecHelpers
 
   # A space that asks for a walk-in safety sheet, so each signed-in row checks it.
@@ -71,6 +77,43 @@ RSpec.describe "Staff dashboard refresh_tables", type: :request do
     expect(json["is_student"]).to be(true)
     expect(json["signed_sheet"]).to be(true)
     expect(json["certification"]).to eq([[latest.id, [{ "id" => cert.id, "user_id" => latest.id, "name_en" => cert.training.name_en }]]])
+  end
+
+  it "renders the tables when the request asks for JSON" do
+    get "/staff_dashboard/refresh_tables", headers: { "Accept" => "application/json" }
+
+    expect(response).to have_http_status(:ok)
+    expect(json["signed_in"]).to include("data-user-id=#{latest.id}")
+    expect(json["signed_out"]).to include(gone.email)
+  end
+
+  it "says the latest sign-in is not a student when they are not" do
+    outsider = create(:user, :regular_user, name: "Outside Visitor")
+    expect(outsider).not_to be_student
+    create(:lab_session, space: space, user: outsider, sign_in_time: 10.minutes.ago, sign_out_time: 4.hours.from_now)
+
+    refresh
+
+    expect(json["users"].first).to eq([outsider.name, outsider.email, outsider.username])
+    expect(json["is_student"]).to be(false)
+  end
+
+  it "does not count another user's walk-in sheet as the latest sign-in's" do
+    create(:walk_in_safety_sheet, :is_adult, user: earlier, space: space)
+
+    refresh
+
+    expect(json["signed_sheet"]).to be(false)
+  end
+
+  it "reports the membership that ends last, whichever was created first" do
+    sooner = create(:membership, user: latest, membership_tier: tier, end_date: 5.days.from_now)
+    later = create(:membership, user: latest, membership_tier: create(:membership_tier), end_date: 20.days.from_now)
+    expect(sooner.id).to be < later.id
+
+    refresh
+
+    expect(json["expiration_date"]).to eq(later.end_date.to_date.to_s)
   end
 
   it "renders a signed_in table row per signed-in user of THIS space and none for others" do
@@ -154,7 +197,62 @@ RSpec.describe "Staff dashboard refresh_tables", type: :request do
     expect(json["signed_out"]).not_to include(gone.email)
   end
 
-  it "refuses a regular user (redirect to root) and a guest (redirect to login)" do
+  # The dashboard asks for this once its live subscription is confirmed: the same
+  # update the table broadcast carries, for the staff member's space.
+  describe "as a Turbo Stream" do
+    def refresh_stream(params = {})
+      get "/staff_dashboard/refresh_tables", params: params, headers: { "Accept" => "text/vnd.turbo-stream.html" }
+    end
+
+    # The markup of an element of the dashboard, inside the table the stream replaces.
+    def stream_target(target)
+      stream = Nokogiri::HTML5.fragment(response.body)
+      tables = stream.css("turbo-stream[action='replace'] template").map { |template| Nokogiri::HTML5.fragment(template.inner_html) }
+      tables.filter_map { |markup| markup.at_css("##{target}") }.sole.inner_html
+    end
+
+    it "replaces the signed-in table, with its count, and the signed-out table of the dashboard" do
+      refresh_stream
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      targets = Nokogiri::HTML5.fragment(response.body).css("turbo-stream").map { |stream| [stream["action"], stream["target"]] }
+      expect(targets).to eq([%w[replace signed-in-users], %w[replace signed-out-users]])
+      expect(stream_target("SpaceUserCount")).to include("2")
+      signed_in = stream_target("table-js-signed-in")
+      expect(signed_in.scan("data-user-id=").size).to eq(2)
+      expect(signed_in).to include(latest.email, earlier.email)
+      expect(signed_in).not_to include(gone.email, elsewhere.email)
+      signed_out = stream_target("staffDashboardSignedOutTable")
+      expect(signed_out).to include(gone.email)
+      expect(signed_out).not_to include(latest.email, elsewhere.email)
+    end
+
+    it "answers the whole update even when the token matches the signed-in users" do
+      refresh_stream(token: "#{latest.id},#{earlier.id}")
+
+      expect(response).to have_http_status(:ok)
+      expect(stream_target("table-js-signed-in")).to include(latest.email)
+    end
+
+    it "follows the staff member's space" do
+      StaffSpace.create!(user: staff, space: other_space)
+      staff.update!(space: other_space)
+
+      refresh_stream
+
+      expect(stream_target("table-js-signed-in")).to include(elsewhere.email)
+      expect(stream_target("table-js-signed-in")).not_to include(latest.email)
+    end
+
+    it "refuses a regular user with 403" do
+      sign_in_as(:regular)
+      refresh_stream
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
+  it "refuses a regular user with 403 and a guest (redirect to login)" do
     delete logout_path
     get "/staff_dashboard/refresh_tables"
     expect(response).to have_http_status(:found)

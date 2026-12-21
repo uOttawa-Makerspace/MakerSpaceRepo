@@ -37,6 +37,14 @@ RSpec.describe "config/recurring.yml" do
     expect(defined?(JobAlertMailer)).to be_nil
   end
 
+  it "discards failed jobs older than 30 days every night in production and staging" do
+    %w[production staging].each do |env|
+      expect(config.dig(env, "clear_solid_queue_failed_jobs"))
+        .to include("class" => "FailedJobCleanupJob", "schedule" => "every day at 3:45am")
+    end
+    expect(Fugit.parse("every day at 3:45am", multi: :fail)).to be_a(Fugit::Cron)
+  end
+
   it "holds the stale membership checkout expiry out of the schedule in every environment" do
     config.each_value do |tasks|
       next unless tasks.is_a?(Hash)
@@ -70,6 +78,14 @@ RSpec.describe "config/recurring.yml" do
         .to include("class" => "LockerPaymentRecordsCheckJob", "schedule" => "every day at 4:30am")
     end
     expect(Fugit.parse("every day at 4:30am", multi: :fail)).to be_a(Fugit::Cron)
+  end
+
+  it "removes the drafts of voided locker checkouts every hour in production and staging" do
+    %w[production staging].each do |env|
+      expect(config.dig(env, "locker_voided_draft_cleanup"))
+        .to include("class" => "LockerVoidedDraftCleanupJob", "schedule" => "every hour at minute 32")
+    end
+    expect(Fugit.parse("every hour at minute 32", multi: :fail)).to be_a(Fugit::Cron)
   end
 
   it "queues unfinished help requests again every 15 minutes in production and staging" do

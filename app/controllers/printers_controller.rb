@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class PrintersController < StaffAreaController
+  include AdminOnly
   layout "staff_area"
 
   before_action :ensure_admin, only: %i[index add_printer remove_printer]
@@ -22,7 +23,7 @@ class PrintersController < StaffAreaController
     if printer.update(printer_params)
       flash[:notice] = "Printer #{printer.name} updated"
     else
-      flash[:alert] = "Failed to update printer"
+      flash[:alert] = validation_message(printer, "errors.printers.printer_not_updated")
     end
 
     redirect_back fallback_location: printers_path
@@ -68,11 +69,8 @@ class PrintersController < StaffAreaController
     @list_users =
       User
         .joins(lab_sessions: :space)
-        .where(
-          "lab_sessions.sign_out_time > ? AND spaces.name = ?",
-          Time.zone.now,
-          "Makerspace"
-        )
+        .merge(LabSession.active)
+        .where(spaces: { name: "Makerspace" })
         .order("lab_sessions.sign_out_time DESC")
         .uniq
         .pluck(:name, :id)
@@ -175,13 +173,7 @@ class PrintersController < StaffAreaController
   end
 
   def last_user_assigned_to_printer
-    printer_users = {}
-    Printer.includes(printer_sessions: :user).find_each do |printer|
-      user = printer.printer_sessions.last&.user
-      printer_users[printer.id] = user.slice(:id, :username, :name) if user
-    end
-
-    render json: printer_users
+    render json: Printer.last_users(Printer.all).transform_values { |user| user.slice(:id, :username, :name) }
   end
 
   private
@@ -191,15 +183,6 @@ class PrintersController < StaffAreaController
       params.require(:printer).permit(:number, :maintenance)
     else
       params.require(:printer).permit(:maintenance)
-    end
-  end
-
-  def ensure_admin
-    @user = current_user
-
-    unless @user.admin?
-      flash[:alert] = "You cannot access this area"
-      redirect_back(fallback_location: root_path)
     end
   end
 end

@@ -4,7 +4,8 @@ require "rails_helper"
 
 # The printer pages list every printer (with its model, active issues and latest session). Their
 # queries must not grow with the number of printers or printer models.
-RSpec.describe "Printer pages queries", :aggregate_failures, type: :request do
+RSpec.describe "Printer pages queries", :aggregate_failures, type: :request,
+                                        mutant_expression: ["PrintersController*", "PrinterIssuesController*"] do
   let(:reporter) { create(:user, :regular_user) }
 
   # Each call adds one printer model with one printer that has an active and a closed issue and a
@@ -104,7 +105,7 @@ RSpec.describe "Printer pages queries", :aggregate_failures, type: :request do
     end
   end
 
-  context "as admin" do
+  context "as admin", mutant_expression: "PrintersController#index" do
     before { sign_in_as(:admin) }
 
     it "lists every printer with its model in the remove form in a constant number of queries" do

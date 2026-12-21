@@ -10,6 +10,18 @@ class Rfid < ApplicationRecord
     spaces = user.admin? ? Space.all : Space.where(id: user.current_space&.id)
     recent_unset.where(mac_address: PiReader.where(space: spaces).select(:pi_mac_address))
   }
+  # The newest unlinked cards (at most limit), each paired with the space of the reader that last
+  # saw it (nil when no registered reader did, or its reader has no space): [[rfid, space], ...],
+  # newest first. Given first_space, the cards seen there come first, each group still newest first.
+  def self.recent_unset_with_space(limit: 5, first_space: nil)
+    cards = recent_unset.first(limit)
+    readers = PiReader.includes(:space).readers_by_mac(cards.map(&:mac_address))
+    pairs = cards.map { |card| [card, readers[card.mac_address]&.space] }
+    return pairs unless first_space
+
+    pairs.partition { |_card, space| space == first_space }.flatten(1)
+  end
+
   # Uniqueness is the unique index's job (find_or_create_card handles the conflict).
   validates :card_number, presence: true
 

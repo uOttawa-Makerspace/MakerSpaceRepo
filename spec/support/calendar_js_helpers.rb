@@ -61,12 +61,6 @@ module CalendarJsHelpers
     (lines + ["END:VEVENT", "END:VCALENDAR"]).join("\r\n") + "\r\n"
   end
 
-  # Waits (the Capybara way, no sleeping) until the block is truthy: for
-  # server state that changes after a form submit.
-  def eventually(&block)
-    page.document.synchronize { raise Capybara::ExpectationNotMet, "condition not met" unless block.call }
-  end
-
   # Opens the "Custom Values" accordion of the event or unavailability modal
   # and waits until it has finished opening.
   def open_custom_values

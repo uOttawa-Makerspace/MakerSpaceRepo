@@ -113,12 +113,6 @@ class LockerRentalsController < SessionsController
   end
 
   def renew
-    @locker_rental = LockerRental.find(params[:id])
-    unless current_user.staff? || current_user == @locker_rental.rented_by
-      redirect_to locker_rentals_path
-      return
-    end
-
     case renew_under_lock
     when :not_renewable
       redirect_to @locker_rental, alert: t('errors.lockers.not_renewable')
@@ -129,7 +123,7 @@ class LockerRentalsController < SessionsController
       redirect_to @locker_rental,
                   notice: t('lockers.flash.renewal_started')
     else
-      flash[:alert] = validation_message(@locker_rental, 'errors.lockers.renewal_failed')
+      flash.now[:alert] = validation_message(@locker_rental, 'errors.lockers.renewal_failed')
       render :show, status: :unprocessable_content
     end
   end
@@ -156,7 +150,7 @@ class LockerRentalsController < SessionsController
     if @locker_rental.indefinite == '1'
       date = nil
     elsif date.blank? && defaults_to_semester_end?
-      date = end_of_this_semester
+      date = Semester.current.end_of_term
     end
     @locker_rental.assign_owned_until(date)
   end
@@ -167,15 +161,17 @@ class LockerRentalsController < SessionsController
 
   def check_permission
     # If user accesses a locker rental by ID
-    if params[:id].present?
-      @locker_rental = LockerRental.find(params[:id])
-      # Allow if getting own locker rental
-      return if @locker_rental.rented_by == current_user
-    end
-    # Always allow staff
-    return if current_user.staff?
+    return if rental_visible_to_current_user?
 
     redirect_to locker_rentals_path, alert: t('lockers.access_denied')
+  end
+
+  # A rental reached by id is for its renter and staff; without an id, staff only.
+  def rental_visible_to_current_user?
+    return current_user.staff? if params[:id].blank?
+
+    @locker_rental = LockerRental.find(params[:id])
+    @locker_rental.accessible_by?(current_user)
   end
 
   # A renter may only change the state of their own rental (to cancel it). Any other field in the request is
@@ -235,7 +231,7 @@ class LockerRentalsController < SessionsController
     if @locker_rental.indefinite == '1'
       @locker_rental.owned_until = nil
     else
-      @locker_rental.owned_until ||= end_of_this_semester
+      @locker_rental.owned_until ||= Semester.current.end_of_term
     end
   end
 
@@ -249,27 +245,29 @@ class LockerRentalsController < SessionsController
     @available_fors = available_request_types
     # Don't allow new request if user already has an active or pending request
     @pending_locker_request = current_user.locker_rentals.pending.first
-    @locker_product_info = LockerOption.locker_product_info || { variants: {} }
+    @locker_product = LockerOption.locker_product
   end
 
-  # Locked and reloaded, then the renewal voids last term's open checkout in the same transaction.
+  # Locked and reloaded, then the renewal voids last term's open checkout in the same transaction. A rental with a held
+  # payment is not renewed (the save is refused with a message).
   # Returns :saved, :invalid or :not_renewable.
   def renew_under_lock
     LockerRental.transaction do
       @locker_rental.lock!
       next :not_renewable unless @locker_rental.renewable?
-      next :invalid unless @locker_rental.extend_until(end_of_this_semester, state: :await_payment, decided_by: current_user)
+      next :invalid unless @locker_rental.extend_until(Semester.current.end_of_term, state: :await_payment, decided_by: current_user)
 
-      @locker_rental.void_last_term_checkout
+      @locker_rental.void_unpayable_checkouts
       :saved
     end
   end
 
   # Everything here runs on the row locked FOR UPDATE and reloaded: the guards, the save and the settlement of
   # held payments all see the CURRENT state (a webhook payment may have activated or the other staff member
-  # cancelled it since this page was rendered), and a concurrent webhook waits for the commit. A save that starts a
-  # new term voids last term's open checkout in the same transaction. Returns the outcome: :stale, :state_refused,
-  # :saved or :invalid.
+  # cancelled it since this page was rendered), and a concurrent webhook waits for the commit. A held payment settled by
+  # an assignment pays the checkout it was paid through first; then a save that leaves awaiting payment or starts a new
+  # term voids the open checkout, in the same transaction. Returns the outcome: :stale, :state_refused, :saved or
+  # :invalid.
   def update_under_lock
     LockerRental.transaction do
       @locker_rental.lock!
@@ -282,8 +280,8 @@ class LockerRentalsController < SessionsController
       next :state_refused if renter_state_change_refused?
       next :invalid unless @locker_rental.save
 
-      @locker_rental.void_last_term_checkout
       settle_held_payments_on_activation
+      @locker_rental.void_unpayable_checkouts
       :saved
     end
   end
@@ -307,7 +305,7 @@ class LockerRentalsController < SessionsController
 
   def state_refused_response
     message = state_refused_message
-    flash[:alert] = message
+    flash.now[:alert] = message
     respond_to do |format|
       format.html { render :show, status: :unprocessable_content }
       format.json { render json: { error: message }, status: :unprocessable_entity }
@@ -324,7 +322,7 @@ class LockerRentalsController < SessionsController
         if warning
           flash[:alert] = warning
         else
-          flash[:notice] = t('lockers.flash.rental_updated')
+          flash[:notice] = rental_updated_notice
         end
         redirect_back fallback_location: :locker_rentals
       end
@@ -355,6 +353,12 @@ class LockerRentalsController < SessionsController
 
   def state_refused_message
     t(@locker_rental.state_was == 'active' && @locker_rental.cancelled? ? 'errors.lockers.cancel_active' : 'errors.lockers.cancel_pending_only')
+  end
+
+  # The update notice; when the old pay link could not be removed yet, it says that is done in the background.
+  def rental_updated_notice
+    key = @locker_rental.old_draft_queued? ? 'lockers.flash.rental_updated_old_link_pending' : 'lockers.flash.rental_updated'
+    t(key)
   end
 
   # The cancellation is committed but Shopify did not confirm the draft order delete (reported to staff).

@@ -1,13 +1,14 @@
 import { defineConfig } from "vite";
 import RubyPlugin from "vite-plugin-ruby";
-import { coveragePlugins } from "./config/js_coverage";
+import { iconFontDisplay } from "./config/vite/icon_font_display.mjs";
 
-export default defineConfig(async ({ mode }) => ({
+export default defineConfig({
   build: {
     sourcemap: false,
   },
-  plugins: [RubyPlugin(), ...(await coveragePlugins(mode))],
+  plugins: [RubyPlugin()],
   css: {
+    postcss: { plugins: [iconFontDisplay] },
     preprocessorOptions: {
       scss: {
         quietDeps: true,
@@ -41,4 +42,4 @@ export default defineConfig(async ({ mode }) => ({
       "@fullcalendar/rrule",
     ],
   },
-}));
+});

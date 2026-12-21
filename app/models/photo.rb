@@ -8,16 +8,21 @@ class Photo < ApplicationRecord
   belongs_to :volunteer_task, optional: true
   scope :ordered, -> { order(position: :asc, created_at: :asc, id: :asc) }
 
+  # Sizes at twice the shown size; see ImageVariants. Pages crop the picture to their box.
   has_one_attached :image do |attachable|
-    attachable.variant :explore, resize_to_limit: [210*2, 230*2]
-    # There's no way to specify height only, so I made the width three times the
-    # actual max height of 65
-    attachable.variant :photo_slide, resize_to_limit: [65*3, 65]
-    attachable.variant :photo_slide_first, resize_to_limit: [500*2, 500]
-    attachable.variant :repo_display_wrapper, resize_to_fill: [225*2, 225*2]
+    attachable.variant :explore, ImageVariants.webp(210 * 2, 230 * 2)
+    # Carousel thumbnails, 65 pixels high (the width allows wide pictures).
+    attachable.variant :photo_slide, ImageVariants.webp(65 * 3, 65)
+    attachable.variant :photo_slide_first, ImageVariants.webp(500 * 2, 500)
+    # Repository cards, up to 256 pixels high and as wide as a grid column.
+    attachable.variant :repo_display_wrapper, ImageVariants.webp(450 * 2, 450 * 2)
+    # Proficient project cards, 270 pixels high.
+    attachable.variant :project_card, ImageVariants.webp(360 * 2, 270 * 2)
+    # Gallery thumbnails, 80 pixel squares; the full image opens from them.
+    attachable.variant :gallery_thumbnail, ImageVariants.webp(160 * 2, 160 * 2)
   end
 
-  MAX_IMAGE_SIZE = 10.megabytes
+  MAX_IMAGE_SIZE = SniffedUploadValidation::IMAGE_MAX_SIZE
 
   ALLOWED_CONTENT_TYPES = %w[
     image/jpeg

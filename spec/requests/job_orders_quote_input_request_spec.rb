@@ -4,7 +4,7 @@ require "rails_helper"
 
 # A quote with a price that is negative or not a number is refused with a message and writes nothing; it never
 # answers with a server error.
-RSpec.describe "Job order quote input", type: :request do
+RSpec.describe "Job order quote input", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
 
@@ -46,6 +46,7 @@ RSpec.describe "Job order quote input", type: :request do
       expect(flash[:alert]).to start_with(I18n.t("errors.job_orders.quote_invalid"))
       expect(task.reload.job_task_quote).to be_nil
       expect(status_names).to eq(["Waiting for Staff Approval"])
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
   end

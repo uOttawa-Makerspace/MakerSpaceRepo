@@ -5,10 +5,7 @@
 module TableQueries
   def selects_on(*tables)
     pattern = /\ASELECT .*FROM "?(#{tables.map { |t| Regexp.escape(t) }.join("|")})"?[ )]/m
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:name] != "SCHEMA" && payload[:sql].match?(pattern) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    sqls
+    capture_queries(ignore: %w[SCHEMA], cached: true) { yield }.grep(pattern)
   end
 end
 

@@ -550,7 +550,8 @@ RSpec.describe RepositoriesController, type: :controller do
                }
              }
         expect(flash[:alert]).to eq(
-          "You cannot remove the last person in this repository. Please use the Delete button on the repository page if you want to delete this repository."
+          "You cannot remove the last person in this repository. " \
+          "Please use the Delete button on the repository page if you want to delete this repository."
         )
         expect(@repo.users.last.id).to eq(@owner.id)
       end

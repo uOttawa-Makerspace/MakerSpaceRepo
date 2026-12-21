@@ -7,7 +7,13 @@ require "rails_helper"
 # pattern as coupon_claim_race_spec: thread 1 pauses inside its checkout at the first item's
 # price (OrderItem#total_price, read right before the debit), thread 2 runs its whole request,
 # the main thread waits until thread 2 finished or is blocked on a lock, then thread 1 goes on.
-RSpec.describe "CC wallet races", type: :request do
+RSpec.describe "CC wallet races",
+  type: :request,
+  mutant_expression: [
+    "OrdersController*",
+    "OrderItemsController*",
+    "DiscountCodesController*",
+  ] do
   self.use_transactional_tests = false
 
   let(:password) { "asa32A353#" }
@@ -62,7 +68,7 @@ RSpec.describe "CC wallet races", type: :request do
       if Thread.current == first && (calls += 1) == nth
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -96,7 +102,7 @@ RSpec.describe "CC wallet races", type: :request do
     race(session_one, -> { session_two.post orders_path })
 
     expect(debits).to eq([-40])
-    expect(user.reload.wallet).to eq(10)
+    expect(user.reload.get_total_cc).to eq(10)
     expect(cart_one.reload.order_status.name).to eq("Completed")
     expect(cart_two.reload.order_status.name).to eq("In progress")
     expect(cart_two.cc_moneys).to be_empty
@@ -115,7 +121,7 @@ RSpec.describe "CC wallet races", type: :request do
     expect(debits).to eq([-40])
     expect(cart.reload.order_status.name).to eq("Completed")
     expect(cart.cc_moneys.count).to eq(1)
-    expect(user.reload.wallet).to eq(60)
+    expect(user.reload.get_total_cc).to eq(60)
     expect(@second_waited).to be(true)
   end
 
@@ -129,7 +135,7 @@ RSpec.describe "CC wallet races", type: :request do
     race(session_one, -> { session_two.post discount_codes_path, params: { dollar_cost: 5, cc_cost: 40 } })
 
     expect(debits).to eq([-40])
-    expect(user.reload.wallet).to eq(10)
+    expect(user.reload.get_total_cc).to eq(10)
     expect(cart.reload.order_status.name).to eq("Completed")
     expect(coupon.reload.user_id).to be_nil
     expect(session_two.flash[:alert]).to eq("Not enough CCs.")
@@ -146,7 +152,7 @@ RSpec.describe "CC wallet races", type: :request do
       User.transaction do
         User.where(id: user.id).lock(User::GUARD_LOCK_MODE).take
         locked << true
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT) # held until the checkout has given up
+        ThreadPause.park(release) # held until the checkout has given up
       end
     end
     begin

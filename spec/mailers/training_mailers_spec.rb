@@ -1,7 +1,8 @@
 require "rails_helper"
 
 # Chunk 12: training-related MsrMailer emails, pinned by delivered outcome.
-RSpec.describe "Training emails", type: :mailer do
+RSpec.describe "Training emails", type: :mailer,
+  mutant_expression: ["MsrMailer#finishing_exam", "MsrMailer#exam_results_staff"] do
   include ActiveJob::TestHelper
 
   let(:fixture) { build_exam_fixture }

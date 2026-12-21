@@ -12,7 +12,7 @@ require "rails_helper"
 #
 # There is no GitHub integration in this controller: the `github` / `github_url`
 # columns are only copied by MakesController (see makes_request_spec.rb).
-RSpec.describe "Repositories (HTTP contract)", type: :request do
+RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression: "RepositoriesController*" do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user) }
@@ -37,7 +37,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     }
   end
 
-  describe "GET show" do
+  describe "GET show", mutant_expression: "RepositoriesController#show" do
     it "renders a public repository for a guest" do
       get repo_path
       expect(response).to have_http_status(:ok)
@@ -47,9 +47,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     it "renders a repository with several photos without per-photo attachment queries" do
       create(:photo, repository: repo)
       create(:photo, repository: repo)
-      queries = []
-      counter = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?('FROM "active_storage_attachments"') }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get repo_path }
+      queries = capture_queries(ignore: [], cached: true) { get repo_path }.grep(/FROM "active_storage_attachments"/)
       expect(response).to have_http_status(:ok)
       expect(queries.size).to eq(1)
     end
@@ -260,7 +258,12 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "password entry as a guest" do
+  describe "password entry as a guest",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#password_entry",
+             "RepositoriesController#pass_authenticate",
+           ] do
     let!(:secret) { create(:repository, :private, owner: owner, title: "Secret", users: [owner]) }
 
     before { secret.update_columns(password: BCrypt::Password.create("open-sesame")) }
@@ -296,7 +299,12 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "password entry / authentication" do
+  describe "password entry / authentication",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#password_entry",
+             "RepositoriesController#pass_authenticate",
+           ] do
     let!(:secret) do
       create(:repository, :private, owner: owner, title: "Secret", users: [owner])
     end
@@ -417,7 +425,11 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET new / POST create" do
+  describe "GET new / POST create",
+    mutant_expression: [
+      "RepositoriesController#new",
+      "RepositoriesController#create",
+    ] do
     it "redirects a guest to login for new and create" do
       get new_repository_path(owner.username)
       expect(response).to redirect_to(login_path(back_to: "/#{owner.username}/new"))
@@ -489,6 +501,16 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(stranger.reload.reputation).to eq(0)
     end
 
+    it "shows the refusal of a create on that page only, not again on the next one" do
+      content_login!(stranger)
+      post repositories_path(stranger.username), params: valid_params(title: "")
+      expect(Nokogiri::HTML(response.body).at_css("#flash .alert-danger")).to be_present
+
+      get new_repository_path(stranger.username)
+
+      expect(Nokogiri::HTML(response.body).at_css("#flash .alert-danger")).to be_nil
+    end
+
     it "shows a message naming the refused field when a create is refused" do
       content_login!(stranger)
       post repositories_path(stranger.username), params: valid_params(title: "")
@@ -543,6 +565,28 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(made.categories.pluck(:name)).to match_array(%w[A B C D E])
       expect(made.equipments.pluck(:name)).to match_array(%w[Laser Printer])
       expect(EquipmentOption.where(name: %w[Laser Printer]).count).to eq(2)
+    end
+
+    it "reuses existing equipment options, adds the missing ones once and keeps the equipment in the order sent" do
+      laser = EquipmentOption.create!(name: "Laser")
+      content_login!(stranger)
+      post repositories_path(owner.username),
+           params: valid_params(title: "Reused", equipments: ["Printer", "Laser", "laser", " Printer ", "Printer", "Mill"])
+      made = Repository.find_by(title: "Reused")
+      expect(made.equipments.order(:id).pluck(:name)).to eq(["Printer", "Laser", "laser", " Printer ", "Printer"])
+      expect(EquipmentOption.where(name: "Laser").pluck(:id)).to eq([laser.id])
+      expect(EquipmentOption.order(:id).pluck(:name)).to eq(["Laser", "Printer", "laser", " Printer "])
+    end
+
+    it "looks up the equipment options in the same number of queries for one or five names" do
+      %w[A B C D E].each { |name| EquipmentOption.create!(name: name) }
+      content_login!(stranger)
+      option_queries = lambda do |names|
+        capture_queries(ignore: []) do
+          post repositories_path(owner.username), params: valid_params(title: "Count #{names.size}", equipments: names)
+        end.grep(/"equipment_options"/).size
+      end
+      expect(option_queries.call(%w[A B C D E])).to eq(option_queries.call(%w[A]))
     end
 
     it "a private repository without a password re-renders new with 422" do
@@ -695,6 +739,15 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
         expect_nothing_stored(valid_params(title: "Partial", categories: %w[A], equipments: %w[Laser]))
       end
 
+      it "stores nothing when the creator's reputation cannot be written" do
+        allow(User).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid, "counter refused")
+        counts = -> { [Repository.count, Photo.count] }
+        expect { post repositories_path(stranger.username), params: valid_params(title: "Partial") }
+          .not_to change(&counts)
+        expect(response).to have_http_status(:internal_server_error)
+        expect(stranger.reload.reputation).to eq(0)
+      end
+
       it "creates the repository once when the same form is sent again after a failure" do
         allow(Equipment).to receive(:create).and_raise(ActiveRecord::RecordNotSaved, "equipment refused")
         post repositories_path(stranger.username), params: valid_params(title: "Retry", equipments: %w[Laser])
@@ -714,7 +767,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET edit" do
+  describe "GET edit", mutant_expression: "RepositoriesController#edit" do
     it "sends a guest to login" do
       get edit_repository_path(owner.username, repo.slug)
       expect(response).to redirect_to(login_path(back_to: "/#{owner.username}/#{repo.slug}/edit"))
@@ -802,7 +855,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH update" do
+  describe "PATCH update", mutant_expression: "RepositoriesController#update" do
     let(:update_params) { { repository: { title: "Renamed", description: "new", share_type: "public" } } }
 
     it "sends a guest to login and changes nothing" do
@@ -864,7 +917,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
 
     it "refuses an empty description with the form error and keeps what is stored" do
       content_login!(owner)
-      patch repository_path(owner.username, repo.slug), params: update_params.deep_merge(repository: { description: "" })
+      patch repository_path(owner.username, repo.slug),
+            params: update_params.deep_merge(repository: { description: "" })
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq("The project was not updated. Description Project description is required.")
       expect(repo.reload.title).to eq("Laser Lamp")
@@ -874,7 +928,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     it "asks an older repository without a description for one before an edit saves" do
       repo.update_column(:description, "")
       content_login!(owner)
-      patch repository_path(owner.username, repo.slug), params: { repository: { share_type: "public", title: "Renamed" } }
+      patch repository_path(owner.username, repo.slug),
+            params: { repository: { share_type: "public", title: "Renamed" } }
       expect(response).to have_http_status(:unprocessable_content)
       expect(repo.reload.title).to eq("Laser Lamp")
       patch repository_path(owner.username, repo.slug), params: update_params
@@ -1051,7 +1106,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE destroy" do
+  describe "DELETE destroy", mutant_expression: "RepositoriesController#destroy" do
     it "sends a guest to login and keeps the repository" do
       expect { delete repository_path(owner.username, repo.slug) }.not_to change(Repository.unscoped, :count)
     end
@@ -1146,7 +1201,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "Delete button on the show page" do
+  describe "Delete button on the show page", mutant_expression: "RepositoriesController#destroy" do
     let(:admin_delete_action) { delete_repository_admin_users_path(id: repo.id) }
 
     def delete_forms(action)
@@ -1160,7 +1215,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       get repo_path
       forms = delete_forms(repo_path)
       expect(forms.size).to eq(1)
-      expect(forms.first.at_css("button")["data-confirmation-message-value"]).to eq('Delete the repository "Laser Lamp"?')
+      expect(forms.first.at_css("button")["data-confirmation-message-value"])
+        .to eq('Delete the repository "Laser Lamp"?')
       expect(delete_forms(admin_delete_action)).to be_empty
     end
 
@@ -1218,7 +1274,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST add_like" do
+  describe "POST add_like", mutant_expression: "RepositoriesController#add_like" do
     it "sends a guest to login" do
       expect { post add_like_repository_path(owner.username, repo.slug) }.not_to change(Like, :count)
       expect(response).to have_http_status(:found)
@@ -1234,6 +1290,32 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       expect(flash[:notice]).to eq("You have unliked this project")
       expect(repo.reload.like).to eq(0)
       expect(owner.reload.reputation).to eq(0)
+    end
+
+    context "when the members' reputation cannot be written" do
+      before { content_login!(stranger) }
+
+      def refuse_reputation
+        allow(User).to receive(:update_counters).and_raise(ActiveRecord::StatementInvalid, "counter refused")
+      end
+
+      it "gives no like and counts nothing" do
+        refuse_reputation
+        post add_like_repository_path(owner.username, repo.slug)
+        expect(Like.count).to eq(0)
+        expect(repo.reload.like).to eq(0)
+        expect(owner.reload.reputation).to eq(0)
+      end
+
+      it "keeps the like and its count when taking it back" do
+        Like.give(repo, stranger)
+        repo.reload.users.each { |member| member.update!(reputation: 5) }
+        refuse_reputation
+        post add_like_repository_path(owner.username, repo.slug)
+        expect(Like.count).to eq(1)
+        expect(repo.reload.like).to eq(1)
+        expect(owner.reload.reputation).to eq(5)
+      end
     end
 
     it "counts a like once when the same user's like lands between the check and the insert" do
@@ -1306,7 +1388,14 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "member management (link_to_pp / add_member / remove_member / transfer_owner)" do
+  describe "member management (link_to_pp / add_member / remove_member / transfer_owner)",
+           mutant_expression: [
+             "RepositoriesController*",
+             "RepositoriesController#link_to_pp",
+             "RepositoriesController#add_member",
+             "RepositoriesController#remove_member",
+             "RepositoriesController#transfer_owner",
+           ] do
     let(:newbie) { create(:user, :regular_user) }
 
     it "all require sign in" do
@@ -1411,7 +1500,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       patch remove_member_repositories_path(owner.username, locale: "fr"),
             params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
       expect(flash[:alert]).to eq(
-        "Vous ne pouvez pas retirer la dernière personne de ce dépôt. Veuillez utiliser le bouton Supprimer de la page du dépôt si vous voulez supprimer ce dépôt."
+        "Vous ne pouvez pas retirer la dernière personne de ce dépôt. " \
+          "Veuillez utiliser le bouton Supprimer de la page du dépôt si vous voulez supprimer ce dépôt."
       )
       expect(repo.reload.users).to contain_exactly(owner)
     end
@@ -1421,7 +1511,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       patch remove_member_repositories_path(owner.username),
             params: { repo_owner: { repository_id: repo.id, owner_id: owner.id } }
       expect(flash[:alert]).to eq(
-        "You cannot remove the last person in this repository. Please use the Delete button on the repository page if you want to delete this repository."
+        "You cannot remove the last person in this repository. " \
+          "Please use the Delete button on the repository page if you want to delete this repository."
       )
       repo.users << newbie
       patch remove_member_repositories_path(owner.username),
@@ -1563,7 +1654,8 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /repositories/populate_users" do
+  describe "GET /repositories/populate_users",
+           mutant_expression: ["RepositoriesController*", "RepositoriesController#populate_users"] do
     # the search term is a token Faker names cannot produce
     let!(:zelda) { create(:user, :regular_user, name: "Zeldaxqzv Searchable") }
 
@@ -1610,6 +1702,15 @@ RSpec.describe "Repositories (HTTP contract)", type: :request do
       content_login!(create(:user, :staff))
       get "/repositories/populate_users", params: { search: "crowd" }
       expect(JSON.parse(response.body)["users"].size).to eq(10)
+    end
+
+    it "lists nobody for an empty or missing search term" do
+      content_login!(stranger)
+      get "/repositories/populate_users", params: { search: "" }
+      expect(JSON.parse(response.body)["users"]).to eq([])
+      get "/repositories/populate_users"
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)["users"]).to eq([])
     end
   end
 end

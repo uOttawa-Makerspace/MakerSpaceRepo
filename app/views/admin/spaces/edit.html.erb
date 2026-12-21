@@ -32,7 +32,7 @@
       <%= form_for add_space_manager_admin_spaces_path, url: { controller: 'admin/spaces', action: 'add_space_manager' }, method: :patch do |f| %>
         <div class="input-group">
           <%= hidden_field_tag :space_id, @space.id, id: nil %> <br>
-          <%= select_tag(:space_manager_id, options_for_select(@admin_options), class: 'form-control form-select', id: 'space-manager-select', aria: { label: t('common.names.space_manager') }) %>
+          <%= select_tag(:space_manager_id, options_for_select(@admin_options), class: 'form-control form-select', id: 'space-manager-select', data: { controller: 'tom-select', tom_select_preset_value: 'name-select' }, aria: { label: t('common.names.space_manager') }) %>
           <%= f.submit t('admin_area.spaces.edit.add_space_manager'), class: 'btn btn-primary', **confirmation_options(t('confirmations.spaces.add_manager')) %>
         </div>
       <% end %>
@@ -70,7 +70,7 @@
             <%= text_field_tag 'staff_needed_calendar[]', snc.calendar_url, { id: "staff_needed_calendar_url_#{i}", class: 'form-control', placeholder: t('admin_area.spaces.edit.calendar_url_placeholder'), aria: { label: t('admin_area.spaces.edit.calendar_url_placeholder') } } %>
             <%= select_tag 'staff_needed_calendar_role[]', options_for_select([[t('admin_area.spaces.edit.no_role'), ''], [t('admin_area.spaces.edit.open_hours'), 'open_hours']], snc.role), id: "staff_needed_calendar_role_#{i}", class: "form-select w-25", aria: { label: t('common.names.calendar_role') } %>
             <button class="btn btn-danger snc-delete-button ms-2" type="button" aria-label="<%= t('common.delete') %>">
-              <i class="fa fa-trash"></i>
+              <i class="fa-solid fa-trash-can"></i>
             </button>
           </div>
         <% end %>
@@ -86,7 +86,7 @@
       <%= text_field_tag 'staff_needed_calendar[]', nil, { id: nil, class: 'form-control', placeholder: t('admin_area.spaces.edit.calendar_url_placeholder'), aria: { label: t('admin_area.spaces.edit.calendar_url_placeholder') } } %>
       <%= select_tag 'staff_needed_calendar_role[]', options_for_select([[t('admin_area.spaces.edit.no_role'), ''], [t('admin_area.spaces.edit.open_hours'), 'open_hours']]), id: nil, class: "form-select w-25", aria: { label: t('common.names.calendar_role') } %>
       <button class="btn btn-danger snc-delete-button ms-2" type="button" aria-label="<%= t('common.delete') %>">
-        <i class="fa fa-trash"></i>
+        <i class="fa-solid fa-trash-can"></i>
       </button>
     </div>
   </div>
@@ -251,7 +251,7 @@
         <th><%= t('admin_area.spaces.edit.delete_sub_space') %></th>
       </tr>
       </thead>
-      <% SubSpace.where(space: @space).order(:name).each do |sub_space| %>
+      <% @sub_spaces.each do |sub_space| %>
         <tr>
           <td>
             <%= form_tag admin_space_update_sub_space_path(space_id: @space.id, id: sub_space.id), method: :patch, class: 'input-group input-group-sm' do %>
@@ -311,4 +311,3 @@
   <br>
 </section>
 <%= vite_javascript_tag 'space_staff_needed_calendar', 'data-turbo-track': 'reload' %>
-<%= vite_javascript_tag 'admin_spaces' %>

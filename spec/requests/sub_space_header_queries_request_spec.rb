@@ -3,7 +3,9 @@
 require "rails_helper"
 
 # The room bookings header lists every space with its rooms. Its queries must not grow with the number of spaces.
-RSpec.describe "Room bookings header", type: :request do
+RSpec.describe "Room bookings header",
+  type: :request,
+  mutant_expression: ["SubSpaceBookingController*", "SubSpaceBookingController#index"] do
   def header_queries_for(space_count)
     space_count.times do
       space = create(:space)

@@ -5,7 +5,7 @@ require "rails_helper"
 # /pay never serves a Shopify draft whose line items no longer match the
 # order (a fingerprint is stored with the draft id). A legacy draft (stored
 # before fingerprints existed) is replaced once from the current line items.
-RSpec.describe "Job order pay link fingerprint", type: :request do
+RSpec.describe "Job order pay link fingerprint", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/old-invoice" } }
@@ -15,18 +15,6 @@ RSpec.describe "Job order pay link fingerprint", type: :request do
     seed_job_order_message!
     seed_job_types!
     ActionMailer::Base.deliveries.clear
-  end
-
-  # The request with application errors raised to the example (Rails 8.1 otherwise renders them as a 500 debug page).
-  def get_raising_app_errors(*args, **kwargs)
-    env_config = Rails.application.env_config
-    previous = env_config["action_dispatch.show_exceptions"]
-    begin
-      env_config["action_dispatch.show_exceptions"] = :none
-      get(*args, **kwargs)
-    ensure
-      env_config["action_dispatch.show_exceptions"] = previous
-    end
   end
 
   def status_names(order)
@@ -52,7 +40,7 @@ RSpec.describe "Job order pay link fingerprint", type: :request do
 
   # ------------------------------------------------------------------ order rules
 
-  describe "GET /pay against the stored invoice fingerprint" do
+  describe "GET /pay against the stored invoice fingerprint", mutant_expression: "JobOrdersController#pay" do
     def pay!(order)
       get pay_job_orders_path, params: { token: order.pay_token }
     end
@@ -113,18 +101,14 @@ RSpec.describe "Job order pay link fingerprint", type: :request do
     it "reads the current status twice on a served draft (the guard, the final re-read), not once more for the fast path" do
       order, = quoted_order!(:completed)
       pay_creates_draft!(order)
-      reads = []
-      counter = lambda do |*, payload|
-        reads << payload[:sql] if payload[:sql].include?("SELECT s.job_status_id FROM job_order_statuses s")
-      end
-
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { pay!(order) }
+      reads = capture_queries(ignore: [], cached: true) { pay!(order) }
+        .select { |sql| sql.include?("SELECT s.job_status_id FROM job_order_statuses s") }
 
       expect(response).to have_http_status(:ok)
       expect(reads.size).to eq(2)
     end
 
-    describe "#checkout_link lock-free fast path" do
+    describe "#checkout_link lock-free fast path", mutant_expression: "JobOrder#checkout_link" do
       it "sees a status committed on another connection while the query cache is on" do
         order, = quoted_order!(:completed)
         pay_creates_draft!(order)

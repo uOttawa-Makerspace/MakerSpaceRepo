@@ -11,44 +11,6 @@ RSpec.describe LabSession, type: :model do
   end
 
   describe "Scopes" do
-    context "#between_dates_picked" do
-      it "should get the dates" do
-        create(
-          :lab_session,
-          created_at: DateTime.yesterday.end_of_day,
-          updated_at: DateTime.yesterday.end_of_day
-        )
-        create(
-          :lab_session,
-          created_at: DateTime.now.end_of_day,
-          updated_at: DateTime.now.end_of_day
-        )
-        create(
-          :lab_session,
-          created_at: DateTime.tomorrow.end_of_day,
-          updated_at: DateTime.tomorrow.end_of_day
-        )
-        expect(
-          LabSession.between_dates_picked(
-            DateTime.yesterday.beginning_of_day,
-            DateTime.now.end_of_day
-          ).count
-        ).to eq(2)
-        expect(
-          LabSession.between_dates_picked(
-            3.days.ago.beginning_of_day,
-            2.days.ago.beginning_of_day
-          ).count
-        ).to eq(0)
-        expect(
-          LabSession.between_dates_picked(
-            3.days.ago.beginning_of_day,
-            3.days.from_now
-          ).count
-        ).to eq(3)
-      end
-    end
-
     context "#active" do
       it "counts a session as over once its sign out time is reached" do
         freeze_time do
@@ -92,6 +54,23 @@ RSpec.describe LabSession, type: :model do
         expect(
           current_session.sign_out_time
         ).to_not eq old_session.sign_out_time
+      end
+    end
+  end
+
+  describe "ended and active?" do
+    it "tells running, ending-now and over sessions apart" do
+      freeze_time do
+        other = create(:space)
+        base = { user: create(:user, :regular_user), space: create(:space), sign_in_time: 1.hour.ago }
+        ahead = create(:lab_session, **base, sign_out_time: 1.second.from_now)
+        ending = create(:lab_session, **base, sign_out_time: Time.zone.now)
+        over = create(:lab_session, **base, sign_out_time: 1.second.ago)
+        expect(LabSession.ended).to contain_exactly(over)
+        expect([ahead, ending, over].map(&:active?)).to eq([true, false, false])
+        expect(ahead.active_in?(ahead.space)).to be(true)
+        expect(ahead.active_in?(other)).to be(false)
+        expect(over.active_in?(over.space)).to be(false)
       end
     end
   end
@@ -175,6 +154,18 @@ RSpec.describe LabSession, type: :model do
       gone.soft_delete!
       create(:lab_session, space: space, user: gone).update_columns(user_id: nil)
       expect(LabSession.count_by_shown_faculty).to eq("Engineering" => 2, "Science" => 1, "unknown" => 1)
+    end
+
+    it "lists the faculties in alphabetical order, unknown among them and a missing faculty last" do
+      space = create(:space)
+      %w[Telfer Science Medicine Arts].each do |faculty|
+        user = create(:user, :regular_user)
+        user.update_columns(faculty: faculty)
+        create(:lab_session, space: space, user: user)
+      end
+      create(:lab_session, space: space, user: create(:user, :regular_user).tap { |user| user.update_columns(faculty: nil) })
+      create(:lab_session, space: space).update_columns(user_id: nil)
+      expect(LabSession.count_by_shown_faculty.keys).to eq(["Arts", "Medicine", "Science", "Telfer", "unknown", nil])
     end
   end
 end

@@ -189,3 +189,47 @@ RSpec.describe ConcurrentIndexBuilder do
     expect(found).to be_nil
   end
 end
+
+# Whether an index is a plain btree, from the index definition alone (no database needed).
+RSpec.describe ConcurrentIndexBuilder, "#plain?" do
+  let(:definition) { Struct.new(:columns, :using, :where, :include, :orders, :opclasses, :nulls_not_distinct) }
+  let(:builder) { Class.new { include ConcurrentIndexBuilder }.new }
+
+  def plain?(**overrides)
+    attrs = { columns: ["val"], using: :btree, where: nil, include: nil, orders: {}, opclasses: {}, nulls_not_distinct: nil }
+    builder.send(:plain?, definition.new(*attrs.merge(overrides).values))
+  end
+
+  it "is true for a btree on plain columns, however the empty options are spelled" do
+    expect(plain?).to be(true)
+    expect(plain?(using: nil)).to be(true)
+    expect(plain?(using: "btree")).to be(true)
+    expect(plain?(include: [], orders: nil, opclasses: nil)).to be(true)
+    expect(plain?(include: false, orders: [], opclasses: false)).to be(true)
+    expect(plain?(nulls_not_distinct: false)).to be(true)
+  end
+
+  it "is false for an expression index, whose columns are a string" do
+    expect(plain?(columns: "lower(txt)")).to be(false)
+  end
+
+  it "is false for any other access method" do
+    expect(plain?(using: :hash)).to be(false)
+    expect(plain?(using: "gin")).to be(false)
+  end
+
+  it "is false for a partial index, even one with an empty condition string" do
+    expect(plain?(where: "val > 0")).to be(false)
+    expect(plain?(where: "")).to be(false)
+  end
+
+  it "is false when any of include, orders or opclasses is present" do
+    expect(plain?(include: ["txt"])).to be(false)
+    expect(plain?(orders: { "val" => :desc })).to be(false)
+    expect(plain?(opclasses: { "txt" => "text_pattern_ops" })).to be(false)
+  end
+
+  it "is false for nulls not distinct" do
+    expect(plain?(nulls_not_distinct: true)).to be(false)
+  end
+end

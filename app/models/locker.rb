@@ -8,7 +8,7 @@ class Locker < ApplicationRecord
   belongs_to :locker_size
 
   # Enum to handle the filter split between staff, design class students (gng), and other (general)
-  enum :audience, { general: 'general', staff: 'staff', gng: 'gng' }
+  enum :audience, { general: 'general', staff: 'staff', gng: 'gng' }, validate: { allow_nil: true }
 
   validates :specifier, uniqueness: true
   validates :locker_size, presence: true

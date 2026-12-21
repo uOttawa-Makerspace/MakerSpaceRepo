@@ -126,13 +126,14 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect { Repository.authenticate(repo.id, "x") }.to raise_error(ActiveRecord::RecordNotFound)
     end
 
-    it "fuzzy_search matches title or description by trigram similarity, best title first" do
+    it "search matches words of the title or description, and a title close to a mistyped text" do
       repo.update_columns(description: "a laser cutter lamp")
       other = create(:repository, owner: owner, title: "Unrelated Gadget", description: "zzz")
-      found = Repository.fuzzy_search("scope chek")
+      found = Repository.search("scope chek")
       expect(found).to include(repo)
       expect(found).not_to include(other)
-      expect(Repository.fuzzy_search("laser")).to include(repo)
+      expect(Repository.search("laser")).to include(repo)
+      expect(Repository.search("Scope Chekc")).to include(repo)
     end
 
     it "thumbnail_variant returns the first photo's variant for variable images" do
@@ -181,10 +182,6 @@ RSpec.describe "Content models (part 1 characterization)" do
       repo.destroy
       expect(member.reload.reputation).to eq(10)
       expect(Comment.count).to eq(0)
-    end
-
-    it "to_csv serializes rows" do
-      expect(Repository.to_csv([%w[a b], [1, 2]])).to eq("a,b\n1,2\n")
     end
 
     it "lists six license options" do
@@ -283,10 +280,11 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(repo.photos.reload.ordered.to_a).to eq([b, a])
     end
 
-    it "defines the four named variants" do
+    it "defines the named variants, including the project card and gallery thumbnail sizes" do
       expect(Photo.new.image.attachment).to be_nil
       expect(Photo.reflect_on_attachment(:image).named_variants.keys)
-        .to contain_exactly(:explore, :photo_slide, :photo_slide_first, :repo_display_wrapper)
+        .to contain_exactly(:explore, :photo_slide, :photo_slide_first, :repo_display_wrapper, :project_card,
+                            :gallery_thumbnail)
     end
 
     it "touches its repository" do
@@ -352,14 +350,6 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(pp.extract_valid_urls).to eq(%w[https://wiki.makerepo.com/a https://x.wiki.makerepo.com/c])
     end
 
-    it "filter_by_attribute price is no longer a filter (the proficient column is gone): it returns the class unchanged" do
-      expect(ProficientProject.filter_by_attribute("price", "Paid")).to eq(ProficientProject)
-    end
-
-    it "filter_by_attribute with an unknown attribute returns the class unchanged" do
-      expect(ProficientProject.filter_by_attribute("zzz", "x")).to eq(ProficientProject)
-    end
-
     it "deleting a project cascades to its requirements and to the requirements that name it as required" do
       a = create(:proficient_project)
       b = create(:proficient_project)
@@ -412,6 +402,24 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(ProjectProposal.search("quantum")).not_to include(miss)
       expect(ProjectProposal.search("  ").to_a).to include(match, miss)
       expect(ProjectProposal.search(nil).to_a).to include(match, miss)
+    end
+
+    it "search ignores accents and matches wildcard characters literally" do
+      accented = create(:project_proposal, title: "José 100% Done", client: "Acme", description: "plain",
+                                          username: "u1")
+      miss = create(:project_proposal, title: "Boring Thing", client: "Zed", description: "plain", username: "nobody")
+      expect(ProjectProposal.search("jose")).to include(accented)
+      expect(ProjectProposal.search("jose")).not_to include(miss)
+      expect(ProjectProposal.search("%").to_a).to eq([accented])
+      expect(ProjectProposal.search("_").to_a).to be_empty
+    end
+
+    it "search ranks a title match before a client match before a description match" do
+      by_description = create(:project_proposal, title: "Alpha", client: "Beta", description: "gizmo here",
+                                               username: "u1")
+      by_client = create(:project_proposal, title: "Gamma", client: "Gizmo Corp", description: "plain", username: "u2")
+      by_title = create(:project_proposal, title: "Gizmo Maker", client: "Delta", description: "plain", username: "u3")
+      expect(ProjectProposal.search("gizmo").to_a).to eq([by_title, by_client, by_description])
     end
 
     it "enum approved: nil is neither approved nor not_approved; the :approved scope matches 1 only" do

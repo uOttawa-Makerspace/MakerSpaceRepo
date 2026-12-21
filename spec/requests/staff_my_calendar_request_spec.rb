@@ -9,7 +9,7 @@ require "rails_helper"
 # travel_to goes BEFORE login: sessions expire (session[:expires_at]) relative to
 # the clock at login time.
 
-RSpec.describe "Staff my calendar", type: :request do
+RSpec.describe "Staff my calendar", type: :request, mutant_expression: "Staff::MyCalendarController*" do
   include SpacesSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -17,7 +17,7 @@ RSpec.describe "Staff my calendar", type: :request do
   let(:feed) { "/staff/my_calendar/json/#{space.id}" }
   let(:window) { { start: "2027-03-07T00:00:00-05:00", end: "2027-03-21T00:00:00-04:00" } }
 
-  describe "auth" do
+  describe "auth", mutant_expression: ["Staff::MyCalendarController#index", "Staff::MyCalendarController#json"] do
     let(:calls) do
       { index: -> { get staff_my_calendar_index_path }, json: -> { get feed } }
     end
@@ -31,11 +31,11 @@ RSpec.describe "Staff my calendar", type: :request do
     end
 
     it "sends a regular user to root with an alert" do
-      expect_bounced(:regular, calls, state: -> { Event.count }, to: root_path, flash_alert: "You cannot access this area.")
+      expect_bounced(:regular, calls, state: -> { Event.count }, to: root_path)
     end
   end
 
-  describe "index" do
+  describe "index", mutant_expression: "Staff::MyCalendarController#index" do
     it "lists only the spaces the staff member is assigned to, preselecting their own space" do
       mine = create(:space, name: "Mine")
       create(:space, name: "NotMine")
@@ -74,7 +74,7 @@ RSpec.describe "Staff my calendar", type: :request do
     end
   end
 
-  describe "json feed" do
+  describe "json feed", mutant_expression: "Staff::MyCalendarController#json" do
     around { |ex| travel_to(Time.zone.local(2027, 3, 12, 12)) { ex.run } }
 
     let!(:staff) { sign_in_as(:staff).tap { |user| create(:staff_space, user: user, space: space) } }
@@ -205,6 +205,17 @@ RSpec.describe "Staff my calendar", type: :request do
       expect(props["background"]).to eq("linear-gradient(to right, #111111 0.0%, #111111 50.0%, #222222 50.0%, #222222 100.0%);")
     end
 
+    it "lists an event whose assignment has no user, flagging the current user from the other assignments" do
+      ev = create(:event, space: space, title: "Shift", start_time: Time.zone.local(2027, 3, 13, 9), end_time: Time.zone.local(2027, 3, 13, 10))
+      EventAssignment.create!(event: ev, user: create(:user, :staff)).update_column(:user_id, nil)
+      get feed, params: window
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.sole["extendedProps"]["hasCurrentUser"]).to be(false)
+      EventAssignment.create!(event: ev, user: staff)
+      get feed, params: window
+      expect(response.parsed_body.sole["extendedProps"]["hasCurrentUser"]).to be(true)
+    end
+
     it "reads assignments, their users and the staff colours in the same number of queries for any number of events" do
       mate = create(:user, :staff)
       StaffSpace.find_by!(user: staff, space: space).update_column(:color, "#111111")
@@ -225,6 +236,81 @@ RSpec.describe "Staff my calendar", type: :request do
       expect(response.parsed_body.map { |e| e.dig("extendedProps", "background") }.uniq)
         .to eq(["linear-gradient(to right, #111111 0.0%, #111111 50.0%, #222222 50.0%, #222222 100.0%);"])
       expect(many).to eq(few)
+    end
+
+    describe "titles and colours" do
+      let(:at) { { start_time: Time.zone.local(2027, 3, 13, 9), end_time: Time.zone.local(2027, 3, 13, 10) } }
+      let(:alex) { create(:user, :staff, name: "Alex One") }
+      let(:bo) { create(:user, :staff, name: "Bo Two") }
+
+      def assign(event, *users) = users.each { |user| EventAssignment.create!(event: event, user: user) }
+      def titles(params = window) = get(feed, params: params).then { response.parsed_body.map { |e| e["title"] } }
+
+      it "names the assignees of a type-titled event, and keeps any other title" do
+        assign(create(:event, space: space, event_type: "shift", title: "Shift", **at), alex, bo)
+        assign(create(:event, space: space, event_type: "shift", title: "Open house", **at), alex)
+        create(:event, space: space, event_type: "meeting", title: "Meeting", **at)
+        expect(titles).to contain_exactly("Shift for Alex One, Bo Two", "Open house", "Meeting")
+      end
+
+      it "names the training, course and language of a type-titled training, in either locale" do
+        training = create(:training, name_en: "Laser 101", name_fr: "Laser 101 FR")
+        event = create(:event, :training, space: space, training: training, course_name: create(:course_name, name: "GNG1103"), **at)
+        assign(event, alex)
+        expect(titles).to eq(["Laser 101 (GNG1103 - English) for Alex One"])
+        expect(titles(window.merge(locale: "fr"))).to eq(["Laser 101 (GNG1103 - English) for Alex One"])
+      end
+
+      it "leaves a missing or blank language out of a training title, as the admin calendar does" do
+        training = create(:training, name_en: "Laser 101")
+        event = create(:event, :training, space: space, training: training, course_name: create(:course_name, name: "GNG1103"), **at)
+        assign(event, alex)
+        event.update_column(:language, nil)
+        expect(titles).to eq(["Laser 101 (GNG1103) for Alex One"])
+        event.update_column(:language, "")
+        expect(titles).to eq(["Laser 101 (GNG1103) for Alex One"])
+      end
+
+      it "still answers when a training event's course or training is missing, titling it as the admin calendar does" do
+        training = create(:training, name_en: "Laser 101")
+        no_course = create(:event, :training, space: space, training: training, **at)
+        no_training = create(:event, :training, space: space, training: training, course_name: create(:course_name, name: "GNG1103"), **at)
+        [no_course, no_training].each { |event| assign(event, alex) }
+        no_course.update_column(:course_name_id, nil)
+        no_training.update_column(:training_id, nil)
+        get feed, params: window
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body.map { |e| e["title"] })
+          .to contain_exactly("Laser 101 (English) for Alex One", "Training (GNG1103 - English) for Alex One")
+      end
+
+      it "sends an empty title for an event stored without one" do
+        create(:event, space: space, **at).update_column(:title, nil)
+        expect(titles).to eq([""])
+      end
+
+      it "colours an assignee with no colour in the space blue" do
+        event = create(:event, space: space, event_type: "shift", title: "Shift", **at)
+        assign(event, alex)
+        get feed, params: window
+        expect(response.parsed_body.first["extendedProps"])
+          .to include("hasCurrentUser" => false, "background" => "linear-gradient(to right, #3788d8 0.0%, #3788d8 100.0%);")
+      end
+
+      it "sends each occurrence of a series in the full row shape" do
+        event = create(:event, space: space, event_type: "shift", title: "Shift", description: "d",
+                               recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=SA;COUNT=2", **at)
+        assign(event, staff)
+        StaffSpace.find_by!(user: staff, space: space).update_column(:color, "#111111")
+        get feed, params: window
+        row = { "title" => "Shift for #{staff.name}", "allDay" => false,
+                "extendedProps" => { "name" => "Shift", "draft" => false, "description" => "d", "eventType" => "shift",
+                                     "hasCurrentUser" => true, "background" => "linear-gradient(to right, #111111 0.0%, #111111 100.0%);" } }
+        expect(response.parsed_body).to eq([
+          row.merge("id" => "event-#{event.id}-#{Time.zone.local(2027, 3, 13, 9).to_i}", "start" => "2027-03-13T09:00:00-05:00", "end" => "2027-03-13T10:00:00-05:00"),
+          row.merge("id" => "event-#{event.id}-#{Time.zone.local(2027, 3, 20, 9).to_i}", "start" => "2027-03-20T09:00:00-04:00", "end" => "2027-03-20T10:00:00-04:00")
+        ])
+      end
     end
 
     it "answers 400 for an unparseable start or end param" do
@@ -249,8 +335,48 @@ RSpec.describe "Staff my calendar", type: :request do
     end
   end
 
+  describe "a stored recurrence rule with a date the repeat library cannot read" do
+    before { create(:staff_space, user: sign_in_as(:staff), space: space) }
+
+    let(:event) do
+      create(:event, space: space, title: "Odd", start_time: Time.zone.local(2027, 3, 13, 9), end_time: Time.zone.local(2027, 3, 13, 10))
+        .tap { |e| e.update_column(:recurrence_rule, "RRULE:FREQ=DAILY;UNTIL=garbage") }
+    end
+
+    it "shows the event once and reports it, by event id" do
+      allow(Rails.error).to receive(:report).and_call_original
+      event
+      get feed, params: window
+      expect(response.parsed_body.map { |e| e["title"] }).to eq(["Odd"])
+      expect(Rails.error).to have_received(:report)
+        .with(kind_of(RecurringSeries::UnsupportedRule), hash_including(handled: true, context: hash_including(event_id: event.id))).once
+    end
+
+    ["RRULE:FREQ=DAILY;UNTIL=20271345T000000Z", "RRULE:FREQ=DAILY;UNTIL=20271345", "RRULE:FREQ=DAILY\nEXDATE:20271345T000000Z"].each do |rule|
+      it "shows the event once for #{rule.inspect}" do
+        event.update_column(:recurrence_rule, rule)
+        get feed, params: window
+        expect(response.parsed_body.map { |e| e["title"] }).to eq(["Odd"])
+      end
+    end
+
+    it "does not hide an ArgumentError from the expansion itself: the error page is shown" do
+      event
+      allow(RecurringSeries).to receive(:for_record).and_raise(ArgumentError, "wrong number of arguments")
+      get feed, params: window
+      expect(response).to have_http_status(:internal_server_error)
+    end
+
+    it "does not hide a bug in expanding a series: the error page is shown" do
+      event
+      allow(RecurringSeries).to receive(:for_record).and_raise(NoMethodError, "undefined method 'x'")
+      get feed, params: window
+      expect(response).to have_http_status(:internal_server_error)
+    end
+  end
+
   # rules stored before validation existed must not pin a worker.
-  describe "a stored sub-daily recurrence rule" do
+  describe "a stored sub-daily recurrence rule", mutant_expression: "Staff::MyCalendarController#json" do
     before { create(:staff_space, user: sign_in_as(:staff), space: space) }
 
     def stored_event(rule, title: "Legacy")
@@ -302,6 +428,20 @@ RSpec.describe "Staff my calendar", type: :request do
       create(:event, space: space, title: "Daily", recurrence_rule: "RRULE:FREQ=DAILY;COUNT=3", start_time: Time.utc(2027, 3, 8, 14), end_time: Time.utc(2027, 3, 8, 15))
       get feed, params: window
       expect(response.parsed_body.map { |e| e["start"] }.size).to eq(3)
+    end
+  end
+
+  describe "GET index space dropdown order" do
+    it "lists the staff member's spaces by name, not creation order, with the saved space selected" do
+      zulu = create(:space, name: "Zulu Lab")
+      alpha = create(:space, name: "Alpha Lab")
+      staff = sign_in_as(:staff)
+      staff.update!(space_id: zulu.id)
+      [zulu, alpha].each { |s| create(:staff_space, user: staff, space: s) }
+      get staff_my_calendar_index_path
+      options = Nokogiri::HTML(response.body).css("select#space_id option")
+      expect(options.map { [it.text, it["value"].to_i] }).to eq([["Alpha Lab", alpha.id], ["Zulu Lab", zulu.id]])
+      expect(options.select { it["selected"] }.map { it["value"].to_i }).to eq([zulu.id])
     end
   end
 end

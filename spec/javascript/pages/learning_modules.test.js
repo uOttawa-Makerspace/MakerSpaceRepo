@@ -13,15 +13,6 @@ vi.mock("sortablejs", () => ({
     }
   },
 }));
-const selects = [];
-vi.mock("tom-select", () => ({
-  default: class {
-    constructor(el, config) {
-      this.config = config;
-      selects.push(this);
-    }
-  },
-}));
 vi.mock("../../../app/javascript/src/csrf", () => ({
   csrfHeaders: (headers) => ({ ...headers, "X-CSRF-Token": "tok" }),
 }));
@@ -43,7 +34,6 @@ async function load(html) {
   }
   document.body.innerHTML = html;
   sortables.length = 0;
-  selects.length = 0;
   vi.resetModules();
   const listen = vi.spyOn(document, "addEventListener");
   await import("../../../app/javascript/entrypoints/learning_modules.js");
@@ -111,12 +101,5 @@ describe("reordering", () => {
         { message: "Server unreachable", type: "error" },
       ]),
     );
-  });
-
-  it("lets a subskill be chosen or typed", async () => {
-    await load('<select id="learning_module_subskill"></select>');
-    document.dispatchEvent(new Event("turbo:load"));
-    expect(selects[0].config.create).toBe(true);
-    expect(selects[0].config.maxItems).toBe(1);
   });
 });

@@ -126,6 +126,18 @@ RSpec.describe ReportGenerator do
       expect(b[5].drop(1).map(&:first)).to contain_exactly("None", nil)
     end
 
+    it "counts visitors with a missing gender as Unknown, after the stored genders" do
+      gamma = create(:space, name: "Gamma")
+      %w[Nora Nils].each do |name|
+        user = student("#{name} Nogender", gender: "Male")
+        user.update_columns(gender: nil)
+        create(:lab_session, space: gamma, user: user, created_at: march_10)
+      end
+      book = grid(described_class.generate_visitors_report(from, to))
+      expect(blocks(book["Gamma"])[3]).to eq([%w[Gender Count], ["Unknown", 2]])
+      expect(blocks(book["Report"])[3]).to eq([%w[Gender Count], ["Female", 1], ["Male", 2], ["Other", 1], ["Unknown", 2]])
+    end
+
     it "a space sheet repeats the tables for that space only" do
       b = blocks(sheets["Beta"])
       expect(b[1]).to eq([["Report for Beta"]])
@@ -176,6 +188,66 @@ RSpec.describe ReportGenerator do
       expect(rows).to include(["CEED-Wide total visitors", 6])
       midnight = grid(described_class.generate_visitors_report(from, to))["Report"]
       expect(midnight).to include(["CEED-Wide total visitors", 5])
+    end
+  end
+
+  # The readers that load these workbooks by position see the same rows in the
+  # same places on every download: the rows follow the order the records were
+  # created in, not the order the database happens to return them in. A record
+  # changed after a later one was created (as a sign-out changes a visit) stays
+  # in its place.
+  describe "row order" do
+    let!(:zeta) { create(:space, name: "Zeta") }
+    let!(:alpha) { create(:space, name: "Alpha") }
+    let!(:first) { student("First Grad", identity: "grad", faculty: "Science", program: "PhD Physics", gender: "Male") }
+    let!(:second) { student("Second Under", faculty: "Arts", program: "BASc in Software Engineering", gender: "Female") }
+
+    before do
+      first_visit = create(:lab_session, space: zeta, user: first, created_at: march_10)
+      create(:lab_session, space: alpha, user: second, created_at: march_10)
+      first_visit.update_columns(sign_out_time: march_10 + 1.hour)
+      first.update_columns(last_seen_at: march_10)
+      zeta.update_columns(name: "Zeta")
+    end
+
+    it "visitors: the space sheets and every group follow the first visit to each" do
+      book = grid(described_class.generate_visitors_report(from, to))
+      expect(book.keys).to eq(%w[Report Zeta Alpha Programs])
+      identity, _gender, faculty, identity_faculty, department = blocks(book["Report"])[2..6]
+      expect(identity.drop(1).map(&:first)).to eq(%w[Grad Undergrad])
+      expect(faculty.drop(1).map(&:first)).to eq(%w[Science Arts])
+      expect(identity_faculty.drop(1).map { |row| row.values_at(0, 5) }).to eq([%w[Grad Science], %w[Undergrad Arts]])
+      expect(department.drop(1).map(&:first)).to eq(["Other Departments", "EECS"])
+    end
+
+    it "new users: the user list, the identities and the departments follow the users' creation" do
+      book = grid(described_class.generate_new_users_report(from, to))
+      report = book["Report"]
+      expect(report[(report.index { |row| row.first == "Overview" } + 1)..].first(2)).to eq([["grad", 1], ["undergrad", 1]])
+      expect(report.last(2).map(&:first)).to eq(["First Grad", "Second Under"])
+      expect(blocks(book["Faculties"])[2].drop(2).map(&:first)).to eq(["Other Departments", "EECS"])
+    end
+
+    it "new users: the faculties and the levels of study in alphabetical order of the stored value, a missing one last" do
+      { "Telfer" => "community_member", "Medicine" => nil, nil => "faculty_member", "" => "unknown" }.each do |faculty, identity|
+        student("Faculty #{faculty || "missing"}").update_columns(faculty: faculty, identity: identity)
+      end
+      book = grid(described_class.generate_new_users_report(from, to))
+      expect(blocks(book["Faculties"])[1].drop(2)).to eq(
+        [["None", 1], ["Arts", 1], ["Medicine", 1], ["Science", 1], ["Telfer", 1], [nil, 1], ["Total", 6]]
+      )
+      expect(blocks(book["Demographics"])[3].drop(1)).to eq(
+        [["Community member", 1], ["Faculty member", 1], ["Grad", 1], ["Undergrad", 1], ["Unknown", 1], ["None", 1]]
+      )
+    end
+
+    it "new users: programs with the same count in alphabetical order, a missing one last" do
+      student("Third Arts", program: "Master of Arts")
+      student("Fourth None").update_columns(program: nil)
+      programs = blocks(grid(described_class.generate_new_users_report(from, to))["Faculties"])[3]
+      expect(programs.drop(1)).to eq(
+        [["BASc in Software Engineering", 1], ["Master of Arts", 1], ["PhD Physics", 1], [nil, 1]]
+      )
     end
   end
 
@@ -435,6 +507,12 @@ RSpec.describe ReportGenerator do
       expect(book["Demographics"]).to include(["None", 1])
       expect(book["Report"].find { |row| row.first == "Ivy Unknown" }[4]).to be_nil
       expect(book["Report"].find { |row| row.first == "Bea Blank" }[4]).to be_blank
+    end
+
+    it "Demographics: counts users with a missing gender as Unknown, after the stored genders" do
+      student("Nora Nogender").update_columns(gender: nil)
+      rows = grid(described_class.generate_new_users_report(from, to))["Demographics"]
+      expect(blocks(rows).last).to eq([["Gender"], ["Female", 1], ["Male", 2], ["Other", 1], ["Unknown", 1]])
     end
 
     it "includes soft-deleted users and excludes users outside the range" do

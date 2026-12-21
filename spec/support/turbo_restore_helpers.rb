@@ -19,6 +19,26 @@ module TurboRestoreHelpers
     visit_with_turbo_and_wait("restored") { page.go_back }
   end
 
+  # Makes a Turbo visit to the path and waits for its turbo:load. A visit, or
+  # the reset after the example, that starts before then cancels the visit
+  # mid-read, and Turbo logs the cancelled request as an uncaught error.
+  def turbo_visit_and_wait(path)
+    wait_for_app_js
+    visit_with_turbo_and_wait("visited") { page.execute_script("Turbo.visit(arguments[0])", path) }
+    expect(page).to have_current_path(path)
+  end
+
+  # Goes back, or forward, in the browser history and waits until Turbo has
+  # shown that page again and the page scripts have run over it. Until then
+  # the page being left is still on screen under the new URL.
+  def go_back_and_wait
+    visit_with_turbo_and_wait("back") { page.go_back }
+  end
+
+  def go_forward_and_wait
+    visit_with_turbo_and_wait("forward") { page.go_forward }
+  end
+
   private
 
   # Marks the next turbo:load as the given step, runs the visit and waits for
@@ -26,6 +46,7 @@ module TurboRestoreHelpers
   def visit_with_turbo_and_wait(step)
     page.execute_script(<<~JS, step)
       const step = arguments[0];
+      delete document.documentElement.dataset.turboRestoreStep;
       document.addEventListener("turbo:load", () => {
         document.documentElement.dataset.turboRestoreStep = step;
       }, { once: true });

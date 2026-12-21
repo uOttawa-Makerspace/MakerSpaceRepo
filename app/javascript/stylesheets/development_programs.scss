@@ -1,9 +1,9 @@
-@import "./shared/variables";
+@import "./tokens/bootstrap";
 
 section#developmentIndex {
   .jumbotron.developmentJumbotron {
     background-image:
-      linear-gradient(rgba(black, 0.3) 20%, black),
+      linear-gradient(rgba(0, 0, 0, 0.3) 20%, black),
       url("../images/development_program/jumbotron.png");
   }
 
@@ -24,7 +24,7 @@ section#developmentIndex {
     text-align: center;
     color: white;
     &:hover {
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
       outline: 2px solid $primary;
     }
     font-size: 2rem;
@@ -33,20 +33,12 @@ section#developmentIndex {
     font-weight: 700;
   }
 
-  .header3 {
-    background-image:
-      linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-      url("../images/development_program/header3.png");
-    background-size: cover;
-    background-position: center;
-  }
-
   .sequence {
     img {
       max-width: 30%;
     }
     p {
-      color: var(--primary-text);
+      color: var(--mr-color-action-text);
       padding: 1rem;
       max-height: 100vh;
       font-size: 1.3rem;
@@ -120,8 +112,7 @@ section#developmentIndex {
     }
 
     // First arrow - no left notch
-    &:first-of-type,
-    &.arrow-first {
+    &:first-of-type {
       padding-left: 1.5rem;
 
       &::before {
@@ -130,8 +121,7 @@ section#developmentIndex {
     }
 
     // Last arrow - no right arrow
-    &:last-of-type,
-    &.arrow-last {
+    &:last-of-type {
       padding-right: 1.5rem;
 
       &::after {

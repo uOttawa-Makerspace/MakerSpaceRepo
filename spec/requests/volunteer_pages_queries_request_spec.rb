@@ -4,7 +4,9 @@ require "rails_helper"
 
 # Pages that list several volunteer rows load what each row shows together with the rows
 # (under CI=1 Bullet fails a page that queries once per row).
-RSpec.describe "Volunteer pages with several rows", type: :request do
+RSpec.describe "Volunteer pages with several rows",
+  type: :request,
+  mutant_expression: ["VolunteerHoursController*", "VolunteersController*", "VolunteerTasksController*"] do
   let(:makerspace) { create(:space, name: "Makerspace") }
   let(:brunsfield) { create(:space, name: "Brunsfield Centre") }
   let(:staff) { create(:user, :staff) }

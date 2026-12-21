@@ -4,7 +4,9 @@ require "rails_helper"
 
 # the React app's Help form calls `PUT /send_email` (JSON, Bearer
 # token) and sends the mail; it does not update the caller's own name/email.
-RSpec.describe "PUT /send_email (React Help form)", type: :request do
+RSpec.describe "PUT /send_email (React Help form)",
+  type: :request,
+  mutant_expression: ["HelpController*", "HelpController#send_email"] do
   let(:user) { create(:user, :regular_user, name: "Original Name", email: "original@example.com") }
   let(:headers) { { "Authorization" => "Bearer #{user.token}" } }
   let(:payload) do
@@ -160,7 +162,7 @@ RSpec.describe "PUT /send_email (React Help form)", type: :request do
   end
 
   # test env uses :null_store (never counts), so back the limiter's store with a counter
-  describe "rate limit" do
+  describe "rate limit", mutant_expression: "HelpController#send_email" do
     let(:counts) { Hash.new(0) }
 
     before do
@@ -189,7 +191,7 @@ RSpec.describe "PUT /send_email (React Help form)", type: :request do
     end
   end
 
-  describe "regression: PUT /:username still updates the real profile" do
+  describe "regression: PUT /:username still updates the real profile", mutant_expression: "UsersController#update" do
     it "updates the profile for the owner" do
       put user_path(user.username),
           params: { user: { name: "Renamed Person" } }.to_json,

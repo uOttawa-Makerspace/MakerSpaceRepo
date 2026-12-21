@@ -8,16 +8,14 @@ require "rails_helper"
 RSpec.describe ShadowingHour, "creating the event while the shift is cancelled", type: :model do
   self.use_transactional_tests = false
 
+  # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
+  before { mark_ids(ShadowingHour, Space, User) }
   let!(:space) { create(:space, name: "Makerspace") }
   let!(:volunteer) { create(:user) }
   let!(:shift) { create(:shadowing_hour, user: volunteer, space: space, event_id: "abc123") }
   let(:log) { Queue.new }
 
-  after do
-    described_class.where(id: shift.id).delete_all
-    Space.where(id: space.id).delete_all
-    User.unscoped.where(id: volunteer.id).delete_all
-  end
+  after { delete_created_since_mark(ShadowingHour, Space, User) }
 
   def blocked_backends
     ActiveRecord::Base.connection.select_value(
@@ -30,7 +28,7 @@ RSpec.describe ShadowingHour, "creating the event while the shift is cancelled",
     resume = Queue.new
     allow(described_class).to receive(:create_event) do
       paused << true
-      resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+      ThreadPause.park(resume)
       log << :inserted
     end
     allow(described_class).to receive(:delete_event) { log << :deleted }

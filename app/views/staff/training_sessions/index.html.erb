@@ -7,14 +7,7 @@
     </div>
     <br />
 
-    <div class="text-center my-3">
-      <% if @pagy && @pagy.count > 0 %>
-        <small class="text-muted d-block mb-2">
-          Displaying <b><%= @pagy.from %></b> - <b><%= @pagy.to %></b> of <b><%= @pagy.count %></b> training sessions
-        </small>
-      <% end %>
-      <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-    </div>
+    <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.training_sessions')) %>
 
     <table class="sessions-table table table-striped text-center mx-auto mb-3">
     <thead class="table-primary">
@@ -92,8 +85,6 @@
       </tbody>
     </table>
 
-    <div class="text-center my-3">
-      <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
-    </div>
+    <%= render PaginationComponent.new(pagy: @pagy) %>
   </div>
 </section>

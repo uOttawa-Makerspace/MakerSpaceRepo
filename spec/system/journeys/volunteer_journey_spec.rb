@@ -33,7 +33,7 @@ RSpec.describe "Journey: volunteer task", type: :system do
       log_in_as(volunteer, to: volunteer_task_path(task))
       expect(page).to have_text("You are assigned to this volunteer task!")
       audit_accessibility("volunteer task")
-      accept_confirm { click_button "Submit Task as Complete" }
+      accept_confirm_click "Submit Task as Complete"
       expect_flash("You've sent a request. No further action is needed.")
     end
     request = VolunteerTaskRequest.find_by!(volunteer_task: task, user: volunteer)
@@ -44,7 +44,7 @@ RSpec.describe "Journey: volunteer task", type: :system do
     as_actor(:staff) do
       visit volunteer_task_requests_path
       expect(page).to have_text(/stocktake/i)
-      accept_confirm { click_button "Approve" }
+      accept_confirm_click "Approve"
       expect_flash("Task request updated")
     end
     expect(request.reload.approval).to be(true)

@@ -20,13 +20,16 @@ require "rails_helper"
 #     preserved through create → feed (controller create shifts it +4/+5).
 #   - title: "#{name} - #{description}" for public/own/admin-visible events,
 #     + " (Pending)" suffix for PENDING status,
-#     + " - #{user.name}" suffix ONLY for admins viewing other users' pending
+#     + " - #{user.name}" suffix ONLY for admins viewing other users'
 #     bookings, "Space Booked" for private other-user events, "Space Blocked"
-#     for blocking bookings (admins included unless they own it)
+#     for private blocking bookings shown to anyone but an admin
 #   - color: one of the SubSpaceBooking::COLOR_LEGEND hexes
 #   - only APPROVED + PENDING rows appear (DECLINED filtered out)
 
-RSpec.describe "Bookings feed JSON contract", :booking_clock, type: :request do
+RSpec.describe "Bookings feed JSON contract",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -120,11 +123,14 @@ RSpec.describe "Bookings feed JSON contract", :booking_clock, type: :request do
     expect(JSON.parse(fetch).first["title"]).to eq("Space Booked")
   end
 
-  it "shows 'Space Blocked' for blocking bookings (admins included)" do
+  it "shows 'Space Blocked' for blocking bookings to regular users and staff, and the details to admins" do
     approved_booking(name: "B", description: "D", public: false, blocking: true)
+    staff = create(:user, :staff, booking_approval: true)
     expect(JSON.parse(fetch).first["title"]).to eq("Space Blocked")
-    expect(JSON.parse(fetch(user: admin)).first)
+    expect(JSON.parse(fetch(user: staff)).first)
       .to include("title" => "Space Blocked", "color" => "#ABABABFF")
+    expect(JSON.parse(fetch(user: admin)).first)
+      .to include("title" => "B - D - #{owner.name}", "color" => "#ABABABFF")
   end
 
   it "names blocked, hidden and pending entries in French for a French-speaking viewer" do

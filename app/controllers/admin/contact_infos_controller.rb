@@ -1,4 +1,6 @@
 class Admin::ContactInfosController < AdminAreaController
+  before_action :load_space_options, only: %i[new create edit]
+
   def index
     @contact_infos = ContactInfo.all.order(name: :asc)
   end
@@ -30,17 +32,21 @@ class Admin::ContactInfosController < AdminAreaController
 
   def update
     contact_info = ContactInfo.find(params[:id])
-    flash_write(contact_info, "contact_infos.not_updated", I18n.t("admin_pages.contact_infos.flash.updated")) { contact_info.update(contact_infos_params) }
+    write_flash(contact_info, "errors.admin.contact_infos.not_updated", I18n.t("admin_pages.contact_infos.flash.updated")) { contact_info.update(contact_infos_params) }
     redirect_to admin_contact_infos_path
   end
 
   def destroy
     contact_info = ContactInfo.find(params[:id])
-    flash_write(contact_info, "contact_infos.not_deleted", I18n.t("admin_pages.contact_infos.flash.deleted"), destroy: true) { contact_info.destroy }
+    write_flash(contact_info, "errors.admin.contact_infos.not_deleted", I18n.t("admin_pages.contact_infos.flash.deleted"), destroy: true) { contact_info.destroy }
     redirect_to admin_contact_infos_path
   end
 
   private
+
+  def load_space_options
+    @space_options = Space.options
+  end
 
   def contact_infos_params
     params.expect(

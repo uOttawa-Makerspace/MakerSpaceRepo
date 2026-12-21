@@ -27,21 +27,8 @@ RSpec.describe "job_orders:retire_stale_drafts", type: :model do
   attr_reader :exit_status, :warnings
 
   def run_task
-    out = StringIO.new
-    err = StringIO.new
-    original = [$stdout, $stderr]
-    $stdout = out
-    $stderr = err
-    @exit_status = nil
-    begin
-      Rake::Task["job_orders:retire_stale_drafts"].invoke
-    rescue SystemExit => e
-      @exit_status = e.status
-    end
-    @warnings = err.string
-    out.string
-  ensure
-    $stdout, $stderr = original
+    out, @warnings, @exit_status = run_rake_task(Rake::Task["job_orders:retire_stale_drafts"])
+    out
   end
 
   it "deletes an open draft on a Picked-Up order" do

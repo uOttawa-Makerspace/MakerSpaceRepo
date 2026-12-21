@@ -34,7 +34,7 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args, **kwargs)
     end
@@ -70,7 +70,7 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
       Rfid.transaction do
         User.where(id: first_user.id).lock("FOR NO KEY UPDATE").take
         locked << true
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(release)
         Rfid.where(card_number: card_number).update_all(user_id: second_user.id)
       end
     end
@@ -134,7 +134,7 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
         if Thread.current == first
           first = nil
           paused << true
-          resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(resume)
         end
         original.call(*args, **kwargs)
       end
@@ -195,7 +195,7 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       original.call(*args, **kwargs)
     end
@@ -243,7 +243,7 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
       if Thread.current == first
         first = nil
         paused << true
-        resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(resume)
       end
       locked
     end

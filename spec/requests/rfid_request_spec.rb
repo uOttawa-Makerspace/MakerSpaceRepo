@@ -4,7 +4,7 @@ require "rails_helper"
 # (JSON {rfid, mac_address}, no credentials, frozen firmware, registered readers
 # only) and the React app (staff session / Bearer JWT with {rfid, space_id}).
 # get_unset_rfids is staff-only.
-RSpec.describe "RFID endpoints", type: :request do
+RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidController*" do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -30,7 +30,8 @@ RSpec.describe "RFID endpoints", type: :request do
     JSON.parse(response.body, symbolize_names: true)
   end
 
-  describe "POST /rfid/card_number as a Pi reader (no credentials, registered mac only)" do
+  describe "POST /rfid/card_number as a Pi reader (no credentials, registered mac only)",
+    mutant_expression: "RfidController#card_number" do
     # a guest taps with a registered reader mac
     it "signs the card owner in for a registered reader" do
       expect { tap_card }.to change { LabSession.where(user: owner, space: space).active.count }.from(0).to(1)
@@ -136,22 +137,73 @@ RSpec.describe "RFID endpoints", type: :request do
       expect(LabSession.where(user: owner).active.pluck(:space_id)).to eq([space.id])
     end
 
-    # the response carries only `success`, no membership/safety-sheet state of the card owner
-    it "returns only the success string, for sign in and sign out" do
-      tap_card
-      expect(body).to eq(success: "RFID sign in")
-      travel(RfidTap::REPEAT_WINDOW + 1.second)
-      tap_card
-      expect(body).to eq(success: "RFID sign out")
+    # The ESP32 tap box firmware reads `success` and the three flags below (a missing flag reads as false).
+    describe "the tap box response" do
+      let(:none) { { has_membership: false, has_shop_fundamentals: false, signed_consent_form: false } }
+      let(:fundamentals) { create(:training, name_en: "Shop Fundamentals") }
+
+      def tap_in_then_out
+        tap_card
+        signed_in = body
+        travel(RfidTap::REPEAT_WINDOW + 1.second)
+        tap_card
+        [signed_in, body]
+      end
+
+      it "carries success and all three flags false for an owner with no membership, certification or sheet" do
+        expect(tap_in_then_out).to eq([none.merge(success: "RFID sign in"), none.merge(success: "RFID sign out")])
+      end
+
+      it "carries all three flags true, at sign in and sign out, for an owner who has all three" do
+        create(:membership, user: owner, membership_tier: create(:membership_tier), end_date: 10.days.from_now)
+        create(:certification, user: owner, training: fundamentals)
+        create(:walk_in_safety_sheet, :is_adult, user: owner, space: create(:space))
+        all = { has_membership: true, has_shop_fundamentals: true, signed_consent_form: true }
+        expect(tap_in_then_out).to eq([all.merge(success: "RFID sign in"), all.merge(success: "RFID sign out")])
+      end
+
+      it "sets has_membership alone for an active membership" do
+        create(:membership, user: owner, membership_tier: create(:membership_tier), end_date: 10.days.from_now)
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in", has_membership: true))
+      end
+
+      it "sets has_shop_fundamentals alone for a Shop Fundamentals certification, not for another training" do
+        create(:certification, user: owner)
+        create(:certification, user: owner, training: fundamentals)
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in", has_shop_fundamentals: true))
+      end
+
+      it "sets signed_consent_form alone for a walk-in safety sheet" do
+        create(:walk_in_safety_sheet, :is_adult, user: owner, space: space)
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in", signed_consent_form: true))
+      end
+
+      it "carries the flags on a repeat tap inside the repeat window, answered as sign in" do
+        create(:walk_in_safety_sheet, :is_adult, user: owner, space: space)
+        tap_card
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in", signed_consent_form: true))
+      end
+
+      it "keeps has_membership false for a lapsed membership" do
+        create(:membership, user: owner, membership_tier: create(:membership_tier), status: "paid",
+                            start_date: 60.days.ago, end_date: 1.day.ago)
+        tap_card
+        expect(body).to eq(none.merge(success: "RFID sign in"))
+      end
     end
 
-    it "returns only the success string to a staff Bearer JWT too" do
+    it "returns only the success string to a staff Bearer JWT" do
       post rfid_card_number_path, params: { rfid: rfid.card_number, space_id: space.id }, headers: { "Authorization" => "Bearer #{assigned_staff.token}" }, as: :json
       expect(body).to eq(success: "RFID sign in")
     end
   end
 
-  describe "POST /rfid/card_number as the React app (staff session or Bearer JWT with space_id)" do
+  describe "POST /rfid/card_number as the React app (staff session or Bearer JWT with space_id)",
+    mutant_expression: "RfidController#card_number" do
     def tap_as(headers, **params)
       post rfid_card_number_path, params: { rfid: rfid.card_number, space_id: space.id }.merge(params), headers: headers, as: :json
     end
@@ -186,14 +238,15 @@ RSpec.describe "RFID endpoints", type: :request do
       away = create(:space)
       expect { tap_card(space_id: away.id) }.to change { LabSession.where(user: owner, space: space).active.count }.from(0).to(1)
       expect(response).to have_http_status(:ok)
-      expect(body).to eq(success: "RFID sign in")
+      expect(body).to eq(success: "RFID sign in", has_membership: false,
+                         has_shop_fundamentals: false, signed_consent_form: false)
     end
 
     it "accepts a staff browser session" do
       log_in!(assigned_staff)
       tap_as({})
       expect(response).to have_http_status(:ok)
-      expect(body[:success]).to eq("RFID sign in")
+      expect(body).to eq(success: "RFID sign in")
     end
 
     %i[regular volunteer].each do |role|
@@ -264,7 +317,7 @@ RSpec.describe "RFID endpoints", type: :request do
     end
   end
 
-  describe "tap in / out persistence" do
+  describe "tap in / out persistence", mutant_expression: "RfidController#card_number" do
     it "persists a LabSession on sign in and logs card_tap, info and sign_in rows" do
       expect { tap_card }.to change(TapBoxLog, :count)
       session_row = LabSession.where(user: owner).last
@@ -376,7 +429,8 @@ RSpec.describe "RFID endpoints", type: :request do
       }.to change { TapBoxLog.where(event_type: TapBoxLog::ERROR).count }.by(1)
       expect(TapBoxLog.where(event_type: TapBoxLog::ERROR).last.details["reason"]).to eq("card_tap_job_failure")
       expect(response).to have_http_status(:ok)
-      expect(body).to eq(success: "RFID sign in")
+      expect(body).to eq(success: "RFID sign in", has_membership: false,
+                         has_shop_fundamentals: false, signed_consent_form: false)
     end
 
     it "sends no StaffDashboardChannel broadcast until the job runs" do
@@ -384,7 +438,7 @@ RSpec.describe "RFID endpoints", type: :request do
     end
   end
 
-  describe "unknown / unlinked / malformed taps" do
+  describe "unknown / unlinked / malformed taps", mutant_expression: "RfidController#card_number" do
     it "reports a new unknown card on a known reader, creating a temporary Rfid" do
       expect {
         post rfid_card_number_path, params: { rfid: "NEWCARD", mac_address: pi_reader.pi_mac_address }, as: :json
@@ -451,7 +505,7 @@ RSpec.describe "RFID endpoints", type: :request do
   end
 
   # A10 review item 3: unregistered readers leave a bounded trace so an admin can discover their MAC
-  describe "unregistered reader discovery trace" do
+  describe "unregistered reader discovery trace", mutant_expression: "RfidController#card_number" do
     let(:new_mac) { "de:ad:be:ef:00:01" }
 
     def trace_rows = TapBoxLog.where(message: TapBoxLog::UNKNOWN_READER_MESSAGE)
@@ -497,7 +551,7 @@ RSpec.describe "RFID endpoints", type: :request do
     end
   end
 
-  describe "GET /rfid/get_unset_rfids" do
+  describe "GET /rfid/get_unset_rfids", mutant_expression: "RfidController#get_unset_rfids" do
     let!(:unset) { create(:rfid, user: nil, mac_address: pi_reader.pi_mac_address) }
 
     it "sends a guest to the login page" do
@@ -585,7 +639,7 @@ RSpec.describe "RFID endpoints", type: :request do
   end
 
   # test env uses :null_store (never counts), so back the limiter's store with a counter
-  describe "rate limit" do
+  describe "rate limit", mutant_expression: "RfidController#card_number" do
     let(:counts) { Hash.new(0) }
 
     before do

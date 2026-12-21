@@ -4,9 +4,11 @@
 # refunded in Shopify, or the payment is dismissed (with a note). A payment is never applied by hand: assigning
 # the rental active settles ONE held payment (LockerRentalsController#update), so a duplicate stays visible. Cancelling the rental does not resolve it.
 class LockerPaymentsController < SessionsController
+  include StaffOnly
+
   before_action :current_user
   before_action :signed_in
-  before_action :require_staff
+  before_action :ensure_staff
 
   def update
     rental = LockerRental.find(params[:locker_rental_id])
@@ -29,11 +31,5 @@ class LockerPaymentsController < SessionsController
     when :already_resolved then redirect_to rental, alert: t('lockers.held_payments.already_resolved')
     else redirect_to rental, alert: t('lockers.held_payments.invalid_resolution')
     end
-  end
-
-  private
-
-  def require_staff
-    head :forbidden unless current_user.staff?
   end
 end

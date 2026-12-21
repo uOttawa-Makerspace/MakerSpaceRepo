@@ -24,8 +24,6 @@ RSpec.describe AddFilingStateToHelps do
 
   before { migrate(:down) }
 
-  after { Help.reset_column_information }
-
   it "marks every existing row filed and mailed at its creation, and changes nothing else" do
     filed = legacy_row("17")
     failed = legacy_row(nil)

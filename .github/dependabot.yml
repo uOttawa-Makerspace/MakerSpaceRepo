@@ -4,6 +4,8 @@ updates:
   # is only proposed after a week, and major versions get their own PRs.
   - package-ecosystem: github-actions
     directory: /
+    # Pull requests go to staging, like every other change.
+    target-branch: staging
     schedule:
       interval: weekly
     cooldown:

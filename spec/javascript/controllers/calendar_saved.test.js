@@ -43,6 +43,30 @@ afterEach(() => {
 });
 
 describe("the calendar-saved marker", () => {
+  it("tells a calendar whose controller is still downloading once it arrives", async () => {
+    document.body.innerHTML =
+      '<div id="admin_calendar" data-controller="admin-calendar"></div><div id="flash"></div>';
+    application = Application.start();
+    application.register("calendar-saved", CalendarSaved);
+    await settle();
+    document.getElementById("flash").insertAdjacentHTML("beforeend", MARKER);
+    await settle();
+    expect(adminSaved).not.toHaveBeenCalled();
+
+    application.register("admin-calendar", FakeAdmin);
+    await settle();
+
+    expect(adminSaved).toHaveBeenCalledTimes(1);
+    expect(document.getElementById("marker")).toBeNull();
+  });
+
+  it("removes itself from a page without a calendar", async () => {
+    await boot("");
+    expect(adminSaved).not.toHaveBeenCalled();
+    expect(staffSaved).not.toHaveBeenCalled();
+    expect(document.getElementById("marker")).toBeNull();
+  });
+
   it("tells the admin calendar and removes itself", async () => {
     await boot(
       '<div id="admin_calendar" data-controller="admin-calendar"></div>',

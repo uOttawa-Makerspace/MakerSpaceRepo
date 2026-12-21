@@ -82,7 +82,10 @@ class FakeDetails extends Controller {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 let application;
 
+// One application at a time: an application left running keeps watching the
+// document and would connect a second controller in the next example.
 async function boot(html = PAGE) {
+  application?.stop();
   document.body.innerHTML = html;
   created.length = 0;
   application = Application.start();

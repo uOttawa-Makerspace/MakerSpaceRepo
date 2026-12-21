@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # POST /admin/uni_programs/import_programs: upload of the programs csv.
-RSpec.describe "Admin uni programs import", type: :request do
+RSpec.describe "Admin uni programs import", type: :request, mutant_expression: "Admin::UniProgramsController*" do
   include SpacesSpecHelpers
 
   let(:header) { "program,level,faculty,department" }
@@ -17,7 +17,7 @@ RSpec.describe "Admin uni programs import", type: :request do
 
   def programs = UniProgram.order(:program).map { |p| [p.program, p.level, p.faculty, p.department] }
 
-  context "as an admin" do
+  context "as an admin", mutant_expression: "Admin::UniProgramsController#import_programs" do
     before do
       sign_in_as(:admin)
       create(:uni_program, program: "Computer Science", level: "Bachelor's", faculty: "Engineering", department: "Non-Engineering")
@@ -87,7 +87,60 @@ RSpec.describe "Admin uni programs import", type: :request do
     it "rejects a file that is not a csv and changes nothing" do
       upload csv("Physics,Master's,Engineering,Physics"), name: "programs.txt"
 
-      expect(flash[:alert]).to include("Unknown file extension")
+      expect(flash[:alert]).to eq("Programs upload error: Choose a .csv file to upload.")
+      expect(programs.map(&:first)).to eq(["Computer Science"])
+    end
+
+    it "asks for a csv file when none was chosen" do
+      post "/admin/uni_programs/import_programs"
+
+      expect(response).to redirect_to(admin_uni_programs_index_path)
+      expect(flash[:alert]).to eq("Programs upload error: Choose a .csv file to upload.")
+    end
+
+    it "rejects a file that is not valid csv, naming the line, and changes nothing" do
+      upload csv("Physics,Master's,Engineering,Physics", "\"Chemistry,Master's,Engineering,Chemistry")
+
+      expect(response).to redirect_to(admin_uni_programs_index_path)
+      expect(flash[:alert]).to eq("Programs upload error: The file is not a valid CSV file (line 3).")
+      expect(programs.map(&:first)).to eq(["Computer Science"])
+    end
+
+    it "rejects a file that is not UTF-8 text and changes nothing" do
+      upload csv("Physics,Master's,Engineering,Physics", "Chimie \xE9,Master's,Engineering,Chemistry".b)
+
+      expect(flash[:alert]).to eq("Programs upload error: The file is not a valid CSV file (line 3).")
+      expect(programs.map(&:first)).to eq(["Computer Science"])
+    end
+
+    it "fails the request on an unexpected error instead of showing its text on the page" do
+      allow(UniProgram::Import).to receive(:new).and_raise(Errno::ENOSPC)
+
+      upload csv("Physics,Master's,Engineering,Physics")
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(flash[:alert]).to be_nil
+      expect(programs.map(&:first)).to eq(["Computer Science"])
+    end
+
+    it "names each problem in French" do
+      upload_fr = lambda do |body, name: "programs.csv"|
+        file = Rack::Test::UploadedFile.new(StringIO.new(body), "text/csv", original_filename: name)
+        post "/admin/uni_programs/import_programs", params: { file: file, locale: "fr" }
+        flash[:alert]
+      end
+      prefix = "Erreur lors du téléversement des programmes : "
+
+      expect(upload_fr.call(csv("Physics,Master's,Engineering,Physics"), name: "programs.txt"))
+        .to eq("#{prefix}Choisissez un fichier .csv à téléverser.")
+      expect(upload_fr.call("program,faculty\nPhysics,Engineering"))
+        .to eq("#{prefix}En-tête incorrect : program, level, faculty, department attendu, mais program, faculty trouvé.")
+      expect(upload_fr.call(csv("Chemistry,Master's,,Chemistry")))
+        .to eq("#{prefix}Ligne 2 : la colonne faculty est vide.")
+      expect(upload_fr.call(csv("Magic,Master's,Wizardry,Magic")))
+        .to eq("#{prefix}Faculté inconnue Wizardry à la ligne 2.")
+      expect(upload_fr.call(csv("\"Physics,Master's,Engineering,Physics")))
+        .to eq("#{prefix}Le fichier n'est pas un fichier CSV valide (ligne 2).")
       expect(programs.map(&:first)).to eq(["Computer Science"])
     end
 
@@ -122,7 +175,7 @@ RSpec.describe "Admin uni programs import", type: :request do
     end
   end
 
-  describe "retired programs on the index" do
+  describe "retired programs on the index", mutant_expression: "Admin::UniProgramsController#index" do
     before do
       sign_in_as(:admin)
       create(:uni_program, program: "Current Program", faculty: "Engineering")
@@ -166,5 +219,22 @@ RSpec.describe "Admin uni programs import", type: :request do
 
     expect(response).not_to have_http_status(:ok)
     expect(UniProgram.pluck(:program)).to eq(["MyString"])
+  end
+
+  %i[guest staff].each do |role|
+    it "refuses #{role} and leaves the programs unchanged" do
+      create(:uni_program, faculty: "Engineering")
+      sign_in_as(role)
+      before_state = UniProgram.order(:program).map(&:attributes)
+
+      upload csv("Physics,Master's,Engineering,Physics")
+
+      if role == :guest
+        expect_admin_area_bounce(guest: true)
+      else
+        expect(response).to redirect_to("/")
+      end
+      expect(UniProgram.order(:program).map(&:attributes)).to eq(before_state)
+    end
   end
 end

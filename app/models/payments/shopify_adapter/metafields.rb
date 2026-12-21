@@ -66,7 +66,7 @@ module Payments
       def ask(gid)
         Answer.new(ShopifyAdapter.admin_client.query(query: QUERY, variables: { ownerId: gid }))
       rescue *NETWORK_ERRORS => e
-        raise FAILED, "metafield lookup failed (#{e.class})"
+        raise FAILED, "metafield lookup failed (#{e.class})", cause: nil
       end
 
       # GraphQL errors: transient ones (or ones without a code) are retried, the others are a refusal for good.

@@ -1,0 +1,38 @@
+<%# The signed-in table, with its count (user_count) and the cards its cardless rows offer (unlinked_cards). The live updates replace it whole (table_broadcast). %>
+<div class="table-responsive" id="signed-in-users" data-controller="datatable">
+  <table class="table table-striped" data-datatable-target="table" data-page-length="50" data-responsive="true" data-order="[]" id="signed-in-table">
+    <caption id="user-count" class="text-center fs-3" align="top">
+        <span id="SpaceUserCount"><%= t('staff_dashboard.users_inside', count: user_count, space: space.name) %></span>
+        <div class="d-flex justify-content-around">
+            <%= button_to staff_dashboard_sign_out_all_users_path, method: :post, class: 'btn btn-danger', **confirmation_options(t('confirmations.staff_dashboard.sign_out_all')) do %>
+                <i class="fa-solid fa-right-from-bracket"></i> <%= t('staff_dashboard.sign_out_all') %>
+            <% end %>
+            <% if space.jmts? %>
+                <%= button_to staff_dashboard_add_signed_in_users_to_teams_path, method: :patch, form_class: 'btn btn-primary', class: 'btn p-0',
+                              **confirmation_options(t('confirmations.staff_dashboard.add_to_teams')) do %>
+                    <i class="fa-solid fa-users"></i> <%= t('staff_dashboard.add_to_teams') %>
+                <% end %>
+            <% end %>
+        </div>
+    </caption>
+    <thead class="table-primary">
+      <tr>
+        <th class="name-header"><%= t('staff_dashboard.columns.name') %></th>
+        <th class="email-header"><%= t('staff_dashboard.columns.email') %></th>
+        <th class="name-header"><%= t('staff_dashboard.columns.flagged') %></th>
+        <th class="certifications-header"><%= t('staff_dashboard.columns.certifications_in', space: space.name) %></th>
+        <% if space.makerspace? %>
+          <th class="printers-header"><%= t('staff_dashboard.columns.assigned_printers') %></th>
+        <% end %>
+        <th class="email-header"><%= t('staff_dashboard.columns.visits_html') %></th>
+        <th class="last-seen-header"><%= t('staff_dashboard.columns.last_seen') %></th>
+        <th class="action-header disable-sort"><%= t('staff_dashboard.columns.sign_out_of', space: space.name) %></th>
+      </tr>
+    </thead>
+
+    <tbody id="table-js-signed-in">
+        <%= render partial: 'staff_dashboard/space_activity_row', collection: signed_in_users,
+                   locals: { space: space, unlinked_cards: unlinked_cards } %>
+    </tbody>
+  </table>
+</div>

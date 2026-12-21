@@ -11,7 +11,9 @@ require "rails_helper"
 # stays untouched) and Cloudflare's siteverify endpoint is
 # stubbed with WebMock, so the real verification code (Excon call, JSON parse,
 # rescue) runs.
-RSpec.describe "Signup captcha (Turnstile siteverify)", type: :request do
+RSpec.describe "Signup captcha (Turnstile siteverify)",
+  type: :request,
+  mutant_expression: ["UsersController*", "UsersController#create", "TurnstileHelper*"] do
   let(:password) { "asa32A353#" }
   let(:siteverify) { TurnstileHelper::TURNSTILE_SITEVERIFY_ENDPOINT }
   let(:attrs) { FactoryBot.attributes_for(:user, :regular_user, password: password) }
@@ -59,6 +61,17 @@ RSpec.describe "Signup captcha (Turnstile siteverify)", type: :request do
     expect_no_account
   end
 
+  it "shows the captcha alert on the rendered form only, not on the next page" do
+    stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
+
+    sign_up
+    expect(response.body).to include(captcha_error)
+
+    get root_path
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include(captcha_error)
+  end
+
   it "answers a JSON signup with a captcha failure and creates nothing" do
     stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
 
@@ -88,6 +101,33 @@ RSpec.describe "Signup captcha (Turnstile siteverify)", type: :request do
     expect { sign_up }.not_to change(User, :count)
     expect(response).to have_http_status(:unprocessable_content)
     expect(flash[:alert]).to eq(captcha_error)
+    expect_no_account
+  end
+
+  [["a non-JSON body", "<html>secret page text</html>"], ["a JSON array", "[]"], ["JSON null", "null"]].each do |what, body|
+    it "refuses the signup and reports the unreadable answer, without its text, when Cloudflare sends #{what}" do
+      stub_request(:post, siteverify).to_return(status: 200, body: body)
+      reports = []
+      allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] }
+
+      expect { sign_up }.not_to change(User, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq(captcha_error)
+      expect(reports.size).to eq(1)
+      expect(reports.first.first.message).to eq("the siteverify answer is not a JSON object")
+      expect(reports.first.last).to include(handled: true, context: { source: "turnstile_siteverify" })
+      expect_no_account
+    end
+  end
+
+  it "does not hide a bug in reading the answer: the request fails" do
+    stub_request(:post, siteverify).to_return(status: 200, body: { success: true }.to_json)
+    allow(JSON).to receive(:parse).and_call_original
+    allow(JSON).to receive(:parse).with({ success: true }.to_json).and_raise(NoMethodError, "undefined method 'x'")
+    allow(Rails.error).to receive(:report)
+
+    expect { sign_up }.not_to change(User, :count)
+    expect(response).to have_http_status(:internal_server_error)
     expect_no_account
   end
 

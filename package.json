@@ -4,9 +4,12 @@
     "prettier:check": "prettier --check .",
     "prepare": "husky",
     "lint:js": "eslint .",
+    "lint:css": "stylelint \"app/{javascript,components}/**/*.{scss,css}\"",
+    "lint:css:prune": "stylelint \"app/{javascript,components}/**/*.{scss,css}\" --suppress",
     "typecheck:js": "node bin/js-typecheck",
     "test:js": "vitest run",
-    "coverage:js:report": "nyc report --temp-dir tmp/js-coverage --reporter=text-summary --reporter=json-summary --reporter=html --report-dir tmp/js-coverage-report"
+    "test:js:coverage": "vitest run --coverage",
+    "dup:js": "jscpd -c .jscpd.json"
   },
   "lint-staged": {
     "**/*": "prettier --write --ignore-unknown"
@@ -39,26 +42,31 @@
     "sortablejs": "^1.15.7",
     "stimulus-vite-helpers": "^3.1.0",
     "tom-select": "^2.6.2",
-    "trix": "^2.1.19"
+    "trix": "^2.1.21"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "eslint": "10.13.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@vitest/coverage-istanbul": "5.0.5",
+    "eslint": "10.17.0",
     "globals": "17.13.0",
     "happy-dom": "21.0.4",
     "husky": "^9.1.7",
+    "jscpd": "5.4.2",
     "lint-staged": "^16.2.7",
-    "nyc": "18.0.0",
+    "postcss-scss": "4.0.9",
     "prettier": "^3.7.4",
+    "stylelint": "17.16.0",
+    "stylelint-scss": "7.5.0",
     "typescript": "7.0.2",
-    "vite": "8.1.6",
-    "vite-plugin-istanbul": "9.0.1",
+    "vite": "8.1.7",
     "vite-plugin-ruby": "^5.2.5",
     "vitest": "5.0.5"
   },
   "resolutions": {
     "@napi-rs/wasm-runtime": "1.2.3",
-    "rolldown": "1.1.5"
+    "rolldown": "1.1.7"
   },
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"
 }

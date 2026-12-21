@@ -6,7 +6,9 @@ require "rails_helper"
 # React app (MakerRepoApp, rows 6, 19, 20, 21 of the frontend API inventory)
 # calls them: PUT add_users?added_users=:username, PUT remove_users?dropped_users[]=:username,
 # GET search?query=, PUT change_space?space_id=. Plus the not-signed-in / unknown-user edges.
-RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
+RSpec.describe "Staff dashboard sign in/out (JSON contract)",
+  type: :request,
+  mutant_expression: "StaffDashboardController*" do
   include StaffDashboardSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -15,12 +17,12 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
   let!(:staff) { sign_in_as(:staff, space: space) }
   let(:visitor) { create(:user, :regular_user) }
 
-  describe "PUT /staff_dashboard/add_users (sign_in_users)" do
-    it "answers the JS response (the dashboard tables) for format js" do
+  describe "PUT /staff_dashboard/add_users (sign_in_users)",
+    mutant_expression: "StaffDashboardController#sign_in_users" do
+    it "has no JavaScript response: a request that accepts only JS is answered 406; the sign-in itself still happens" do
       target = create(:user, :regular_user)
-      put "/staff_dashboard/add_users", params: { added_users: [target.username] }, as: :js, xhr: true
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("table-js-signed-in")
+      put "/staff_dashboard/add_users", params: { added_users: [target.username] }, headers: { "Accept" => "text/javascript" }
+      expect(response).to have_http_status(:not_acceptable)
       expect(LabSession.active_for_user(target)).to exist
     end
 
@@ -84,6 +86,17 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
       expect(json).to eq("status" => "ok")
     end
 
+    it "sends no usernames at all: {status: ok}, no session" do
+      expect { put "/staff_dashboard/add_users", as: :json }.not_to change(LabSession, :count)
+      expect(response).to have_http_status(:ok)
+      expect(json).to eq("status" => "ok")
+    end
+
+    it "html: sends no usernames at all back to the dashboard, with no session" do
+      expect { put "/staff_dashboard/add_users" }.not_to change(LabSession, :count)
+      expect(response).to redirect_to(staff_dashboard_index_path(space_id: space.id))
+    end
+
     it "signs in several usernames at once" do
       other = create(:user, :regular_user)
       expect {
@@ -94,11 +107,12 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
     it "refuses a regular user and signs nobody in" do
       sign_in_as(:regular)
       expect { put "/staff_dashboard/add_users", params: { added_users: visitor.username }, as: :json }.not_to change(LabSession, :count)
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
     end
   end
 
-  describe "PUT /staff_dashboard/remove_users (sign_out_users)" do
+  describe "PUT /staff_dashboard/remove_users (sign_out_users)",
+    mutant_expression: "StaffDashboardController#sign_out_users" do
     it "ends the active session now and answers {status: ok}" do
       session_row = sign_in_session(visitor, space)
       freeze_time do
@@ -150,17 +164,42 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
       expect(json).to eq("status" => "ok", "signed_out" => [], "not_signed_in" => [], "not_found" => [])
     end
 
-    it "answers the JS response (the dashboard tables) for format js" do
+    it "has no JavaScript response: a request that accepts only JS is answered 406; the sign-out itself still happens" do
       sign_in_session(visitor, space)
-      put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }, as: :js, xhr: true
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("table-js-signed-in")
+      put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }, headers: { "Accept" => "text/javascript" }
+      expect(response).to have_http_status(:not_acceptable)
       expect(LabSession.active_for_user(visitor)).to be_empty
     end
 
     it "html: an unknown username flashes an alert" do
       put "/staff_dashboard/remove_users", params: { dropped_users: ["nobody"] }
       expect(flash[:alert]).to include("nobody")
+    end
+
+    it "html: names the users who were not signed in, then the unknown usernames, in one alert" do
+      other = create(:user, :regular_user, name: "Other Person")
+      put "/staff_dashboard/remove_users", params: { dropped_users: [other.username, "nobody", "ghost"] }
+      expect(response).to redirect_to(staff_dashboard_index_path)
+      expect(flash[:alert]).to eq("Not signed in: Other Person. Unknown username: nobody, ghost")
+    end
+
+    it "html: gives the same alert in French" do
+      other = create(:user, :regular_user, name: "Other Person")
+      put "/staff_dashboard/remove_users", params: { dropped_users: [other.username, "nobody"], locale: "fr" }
+      expect(flash[:alert]).to eq("Arrivée non enregistrée : Other Person. Nom d'utilisateur inconnu : nobody")
+    end
+
+    it "html: names only the users who were not signed in when every username is known" do
+      other = create(:user, :regular_user, name: "Other Person")
+      put "/staff_dashboard/remove_users", params: { dropped_users: [other.username] }
+      expect(flash[:alert]).to eq("Not signed in: Other Person")
+    end
+
+    it "html: sets no alert when every user was signed out" do
+      sign_in_session(visitor, space)
+      put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }
+      expect(response).to redirect_to(staff_dashboard_index_path)
+      expect(flash.key?(:alert)).to be(false)
     end
 
     it "no dropped_users is a no-op {status: ok}" do
@@ -207,12 +246,12 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
       session_row = sign_in_session(visitor, space)
       sign_in_as(:regular)
       put "/staff_dashboard/remove_users", params: { dropped_users: [visitor.username] }, as: :json
-      expect(response).to redirect_to(root_path)
+      expect(response).to have_http_status(:forbidden)
       expect(session_row.reload.sign_out_time).to be > Time.zone.now
     end
   end
 
-  describe "GET /staff_dashboard/search" do
+  describe "GET /staff_dashboard/search", mutant_expression: "StaffDashboardController#search" do
     it "answers an array of users carrying name, username and email" do
       target = create(:user, :regular_user, name: "Zelda Findable")
 
@@ -264,7 +303,7 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
     end
   end
 
-  describe "PUT /staff_dashboard/change_space" do
+  describe "PUT /staff_dashboard/change_space", mutant_expression: "StaffDashboardController#change_space" do
     before { StaffSpace.create!(user: staff, space: other_space) }
 
     it "moves the staff member to the space and answers {status: ok}" do
@@ -386,7 +425,7 @@ RSpec.describe "Staff dashboard sign in/out (JSON contract)", type: :request do
     before do
       User.update_all(space_id: nil)
       LabSession.delete_all
-      Space.find_each { |s| s.destroy! }
+      Space.find_each(&:destroy!)
     end
 
     it "shows the no space page and refuses the JSON dashboard with a 403" do

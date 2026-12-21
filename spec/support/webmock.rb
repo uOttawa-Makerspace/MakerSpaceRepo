@@ -11,9 +11,9 @@ require "webmock/rspec"
 WebMock.disable_net_connect!(allow_localhost: true)
 
 # StaticPagesController#home calls two external services on every homepage
-# render (fetch_simpli_events and home_makerstore_links). Both fall back to an
-# empty list when the service is unreachable, so the default stubs answer with
-# empty lists: the page renders exactly as it does offline, without a socket.
+# render (fetch_simpli_events and home_makerstore_links). Both show an empty
+# list when the service cannot be reached or read, and the default stubs answer
+# with empty lists: the page renders without a socket.
 RSpec.configure do |config|
   config.before(:each) do
     # Calendar feed hosts in specs are made-up names: have them resolve to a public address (IcsFetcher's own spec

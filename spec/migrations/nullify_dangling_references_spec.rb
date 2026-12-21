@@ -55,64 +55,65 @@ RSpec.describe NullifyDanglingReferences do
     expect(value(:certifications, :training_session_id, id: certification.id)).to be_nil
   end
 
+  it "moves the four production sessions from space 0 to space 16" do
+    expect(described_class::REMAPPED_SESSION_IDS).to eq([1947, 1948, 1949, 1951])
+    expect([described_class::REMAPPED_FROM_SPACE, described_class::REMAPPED_TO_SPACE]).to eq([0, 16])
+  end
+
   describe "sessions that name space 0" do
-    # Space 16 is claimed by id, and the sequence is moved past it so later factory spaces
-    # cannot be handed the same id.
-    let!(:space_16) do
-      connection.execute("SELECT setval('spaces_id_seq', GREATEST((SELECT COALESCE(MAX(id), 0) FROM spaces), 16))")
-      Space.find_by(id: 16) || create(:space).tap { |space| connection.execute("UPDATE spaces SET id = 16 WHERE id = #{space.id}") }.then { Space.find(16) }
+    # The migration names its sessions and its target space by id. The examples point those
+    # ids at records they create, so they never claim an id by hand.
+    let(:target) { create(:space) }
+    let(:ids) { Array.new(4) { create(:training_session).id } }
+
+    before do
+      stub_const("#{described_class}::REMAPPED_SESSION_IDS", ids)
+      stub_const("#{described_class}::REMAPPED_TO_SPACE", target.id)
+      connection.remove_foreign_key(:training_sessions, column: :space_id)
     end
-    let(:ids) { described_class::REMAPPED_SESSION_IDS }
 
-    # The examples give sessions the ids 1945-1951 by hand. The sequence is moved far past
-    # them (it is not rolled back with the example), or a session created later could be
-    # handed an id already taken.
-    before { connection.execute("SELECT setval('training_sessions_id_seq', GREATEST((SELECT COALESCE(MAX(id), 0) FROM training_sessions), 100000))") }
-
-    def make_session(id, space_id)
-      session = create(:training_session)
-      connection.remove_foreign_key(:training_sessions, column: :space_id) if connection.foreign_key_exists?(:training_sessions, column: :space_id)
-      connection.execute("UPDATE training_sessions SET id = #{id}, space_id = #{space_id} WHERE id = #{session.id}")
+    def place(id, space_id)
+      connection.execute("UPDATE training_sessions SET space_id = #{space_id} WHERE id = #{id}")
       id
     end
 
-    it "points exactly the four listed sessions at space 16 and touches nothing else" do
-      ids.each { |id| make_session(id, 0) }
-      other_zero = make_session(1950, 0)
-      other_real = make_session(1946, space_16.id)
-      other_missing = make_session(1945, gone_id)
+    def session_in(space_id) = place(create(:training_session).id, space_id)
+
+    it "points exactly the listed sessions at the target space and touches nothing else" do
+      ids.each { |id| place(id, 0) }
+      other_zero = session_in(0)
+      other_real = session_in(target.id)
+      other_missing = session_in(gone_id)
 
       migrate
 
-      expect(ids.map { |id| value(:training_sessions, :space_id, id: id) }).to all(eq(16))
+      expect(ids.map { |id| value(:training_sessions, :space_id, id: id) }).to all(eq(target.id))
       expect(value(:training_sessions, :space_id, id: other_zero)).to eq(0)
-      expect(value(:training_sessions, :space_id, id: other_real)).to eq(16)
+      expect(value(:training_sessions, :space_id, id: other_real)).to eq(target.id)
       expect(value(:training_sessions, :space_id, id: other_missing)).to eq(gone_id)
     end
 
     it "does not move a listed session that is already in another space" do
-      make_session(ids.first, space_16.id)
       other = create(:space)
-      connection.execute("UPDATE training_sessions SET space_id = #{other.id} WHERE id = #{ids.first}")
+      place(ids.first, other.id)
       migrate
       expect(value(:training_sessions, :space_id, id: ids.first)).to eq(other.id)
     end
 
-    it "stops when space 16 does not exist" do
-      make_session(ids.first, 0)
-      connection.remove_foreign_key(:training_sessions, column: :space_id) if connection.foreign_key_exists?(:training_sessions, column: :space_id)
-      connection.execute("DELETE FROM spaces WHERE id = 16")
-      expect { migrate }.to raise_error(/space 16: that space does not exist/)
+    it "stops when the target space does not exist" do
+      place(ids.first, 0)
+      connection.execute("DELETE FROM spaces WHERE id = #{target.id}")
+      expect { migrate }.to raise_error(/space #{target.id}: that space does not exist/)
       expect(value(:training_sessions, :space_id, id: ids.first)).to eq(0)
     end
 
-    it "does nothing, even without space 16, when no listed session names space 0" do
-      connection.execute("DELETE FROM spaces WHERE id = 16")
+    it "does nothing, even without the target space, when no listed session names space 0" do
+      connection.execute("DELETE FROM spaces WHERE id = #{target.id}")
       expect { migrate }.not_to raise_error
     end
 
     it "is a no-op when run again, and rollback puts the sessions back in space 0" do
-      ids.each { |id| make_session(id, 0) }
+      ids.each { |id| place(id, 0) }
       migrate
       expect { migrate }.not_to change { ids.map { |id| value(:training_sessions, :space_id, id: id) } }
       rollback
@@ -120,10 +121,10 @@ RSpec.describe NullifyDanglingReferences do
     end
 
     it "keeps a session staff moved to another space since, and refuses the rollback" do
-      ids.each { |id| make_session(id, 0) }
+      ids.each { |id| place(id, 0) }
       migrate
       other = create(:space)
-      connection.execute("UPDATE training_sessions SET space_id = #{other.id} WHERE id = #{ids.first}")
+      place(ids.first, other.id)
       expect { ApplicationRecord.transaction(requires_new: true) { rollback } }.to raise_error(/put back 3 of 4/)
       expect(value(:training_sessions, :space_id, id: ids.first)).to eq(other.id)
     end

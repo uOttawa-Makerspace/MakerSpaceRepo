@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe "Membership check from a profile", type: :request do
+RSpec.describe "Membership check from a profile", type: :request, mutant_expression: "MembershipChecksController*" do
   include SpacesSpecHelpers
 
   let!(:tier) do
@@ -31,7 +31,7 @@ RSpec.describe "Membership check from a profile", type: :request do
     post user_membership_check_path(target.username)
   end
 
-  context "as staff" do
+  context "as staff", mutant_expression: "MembershipChecksController#create" do
     before { sign_in_as(:staff, space: space) }
 
     it "grants a faculty membership to an eligible user" do
@@ -142,7 +142,7 @@ RSpec.describe "Membership check from a profile", type: :request do
     end
   end
 
-  context "as a guest" do
+  context "as a guest", mutant_expression: "MembershipChecksController#create" do
     it "redirects to sign in and runs nothing" do
       run_check
       expect(response).to redirect_to(login_path)

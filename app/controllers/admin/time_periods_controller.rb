@@ -28,13 +28,13 @@ class Admin::TimePeriodsController < AdminAreaController
 
   def update
     time_period = TimePeriod.find(params[:id])
-    flash_write(time_period, "time_periods.not_updated", I18n.t("admin_pages.time_periods.flash.updated")) { time_period.update(time_period_params) }
+    write_flash(time_period, "errors.admin.time_periods.not_updated", I18n.t("admin_pages.time_periods.flash.updated")) { time_period.update(time_period_params) }
     redirect_to admin_time_periods_path
   end
 
   def destroy
     time_period = TimePeriod.find(params[:id])
-    flash_write(time_period, "time_periods.not_deleted", I18n.t("admin_pages.time_periods.flash.deleted"), destroy: true) { time_period.destroy }
+    write_flash(time_period, "errors.admin.time_periods.not_deleted", I18n.t("admin_pages.time_periods.flash.deleted"), destroy: true) { time_period.destroy }
     redirect_to admin_time_periods_path
   end
 

@@ -5,7 +5,8 @@ require "rails_helper"
 # a guest bounced to login only gets a back_to for
 # requests that can be replayed as a GET. POST/PATCH/DELETE targets (POST-only
 # actions) would 404 after login, so they fall back to a same-host referer.
-RSpec.describe "Login back_to for guests", type: :request do
+RSpec.describe "Login back_to for guests", type: :request,
+  mutant_expression: ["ApplicationController*", "SessionsController*"] do
   let(:user) { create(:user, :regular_user) }
 
   def back_to_of(response)
@@ -69,7 +70,7 @@ RSpec.describe "Login back_to for guests", type: :request do
     expect(modal["value"].to_s).not_to include("login_authentication")
   end
 
-  context "when logging in with a back_to" do
+  context "when logging in with a back_to", mutant_expression: "SessionsController#login_authentication" do
     def login_with(back_to)
       post login_authentication_path, params: { username_email: user.username, password: "asa32A353#", back_to: back_to }
     end
@@ -92,7 +93,8 @@ RSpec.describe "Login back_to for guests", type: :request do
     end
   end
 
-  describe "unsafe_redirect_path? (the one rule behind back_to and the stale-form referer)" do
+  describe "unsafe_redirect_path? (the one rule behind back_to and the stale-form referer)",
+    mutant_expression: "ApplicationController#unsafe_redirect_path?" do
     let(:controller) { ApplicationController.new }
 
     ["//evil.com", "\\evil.com", "/\\evil.com", "/a\\b", "/a\\b?x=1", "/a#x\x01", "\\/evil.com", "\\\\evil.com", "/\t/evil.com", "\t//evil.com",

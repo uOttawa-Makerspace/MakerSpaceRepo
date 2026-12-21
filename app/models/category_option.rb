@@ -1,5 +1,4 @@
 class CategoryOption < ApplicationRecord
-  belongs_to :admin, optional: true
   has_many :categories
   validates :name, presence: true
   def in_use?

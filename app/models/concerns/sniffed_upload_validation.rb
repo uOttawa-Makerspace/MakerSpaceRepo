@@ -17,6 +17,12 @@ module SniffedUploadValidation
 
   SNIFF_BYTES = 64.kilobytes
 
+  # The size limits of each kind of upload, named once. A rule with neither allow: nor deny: is a size-only rule
+  # and does not read the file.
+  IMAGE_MAX_SIZE = 10.megabytes
+  DOCUMENT_MAX_SIZE = 200.megabytes
+  VIDEO_MAX_SIZE = 1.gigabyte
+
   # Sniffed types refused for general user "project files" (repositories, project
   # proposals). These are open-ended (CAD, Illustrator, SolidWorks, EPS, HEIC, audio,
   # xml ...), so a denylist of dangerous types is used instead of an allow-list:
@@ -60,11 +66,9 @@ module SniffedUploadValidation
   def sniffed_upload_problems(name, upload)
     filename = upload_filename(upload)
     head = upload_leading_bytes(upload, nil)
-    sniffed_by_name = {}
-    sniffed_upload_rules.fetch(name.to_sym).select { |rule| sniffed_rule_applies?(rule) }.flat_map do |rule|
-      sniffed = sniffed_by_name[rule[:name_fallback]] ||= sniff_leading_bytes(head, filename, rule[:name_fallback])
-      upload_rule_problems(upload, filename, rule, sniffed)
-    end.uniq
+    sniffed_by_fallback = Hash.new { |known, fallback| known[fallback] = sniff_leading_bytes(head, filename, fallback) }
+    rules = sniffed_upload_rules.fetch(name.to_sym).select { |rule| sniffed_rule_applies?(rule) }
+    rules.flat_map { |rule| incoming_rule_problems(filename, upload_size(upload), rule, sniffed_by_fallback) }.uniq
   end
 
   private
@@ -73,29 +77,42 @@ module SniffedUploadValidation
     (upload.respond_to?(:original_filename) ? upload.original_filename : upload.class.name).to_s
   end
 
+  def incoming_rule_problems(filename, size, rule, sniffed_by_fallback)
+    violations = upload_violations(filename, size, rule) { sniffed_by_fallback[rule[:name_fallback]] }
+    violations.map { |key, options| upload_problem(key, options) }
+  end
+
+  def upload_size(upload)
+    upload.respond_to?(:size) ? upload.size : 0
+  end
+
   def sniff_leading_bytes(head, filename, name_fallback)
     head && Marcel::MimeType.for(StringIO.new(head), name: (filename if name_fallback))
-  end
-
-  # The problems one rule finds with an incoming upload: too large, then a refused type.
-  def upload_rule_problems(upload, filename, rule, sniffed)
-    max_size = sniffed_rule_max_size(rule)
-    problems = []
-    problems << upload_problem(:upload_too_large, **too_large_options(filename, max_size)) if upload_larger_than?(upload, max_size)
-    problems << upload_problem(:upload_type_not_allowed, **type_not_allowed_options(filename, sniffed)) unless sniffed_type_acceptable?(sniffed, rule[:allow], rule[:deny])
-    problems
-  end
-
-  def upload_larger_than?(upload, max_size)
-    upload.respond_to?(:size) && upload.size.to_i > max_size
   end
 
   def sniffed_rule_max_size(rule)
     rule[:max_size].respond_to?(:call) ? rule[:max_size].call : rule[:max_size]
   end
 
-  def upload_problem(type, **options)
-    I18n.t(type, scope: "activerecord.errors.messages", **options)
+  # The one place the size and type rules are applied, for a stored blob and for an incoming upload alike.
+  # Returns the [error key, options] pairs the rule finds: too large, then a refused type. The block gives the
+  # sniffed type and is called only when the rule looks at the type: a rule with neither allow: nor deny:
+  # limits the size only and the file is not read.
+  def upload_violations(filename, size, rule)
+    violations = []
+    max_size = sniffed_rule_max_size(rule)
+    violations << [:upload_too_large, too_large_options(filename, max_size)] if size.to_i > max_size
+    unless size_only_rule?(rule)
+      sniffed = yield
+      unless sniffed_type_acceptable?(sniffed, rule)
+        violations << [:upload_type_not_allowed, type_not_allowed_options(filename, sniffed)]
+      end
+    end
+    violations
+  end
+
+  def upload_problem(key, options)
+    I18n.t(key, scope: "activerecord.errors.messages", **options)
   end
 
   def too_large_options(filename, max_size)
@@ -106,8 +123,14 @@ module SniffedUploadValidation
     { filename: filename, detected_type: sniffed || I18n.t("activerecord.errors.upload_type_unreadable") }
   end
 
-  def sniffed_type_acceptable?(sniffed, allow, deny)
+  def sniffed_type_acceptable?(sniffed, rule)
+    allow, deny = rule.values_at(:allow, :deny)
     !(sniffed.nil? || (allow && Array(allow).none? { |type| type === sniffed }) || Array(deny).any? { |type| type === sniffed })
+  end
+
+  # A rule with neither allow: nor deny: limits the size only.
+  def size_only_rule?(rule)
+    rule[:allow].nil? && rule[:deny].nil?
   end
 
   def sniffed_rule_applies?(rule)
@@ -116,8 +139,6 @@ module SniffedUploadValidation
   end
 
   def validate_sniffed_upload(name, rule)
-    allow, deny, name_fallback = rule.values_at(:allow, :deny, :name_fallback)
-    max_size = sniffed_rule_max_size(rule)
     new_uploads_for(name).each do |attachable, blob|
       # A blob already attached under THIS policy (same record type and attachment name)
       # was validated when it was first attached, or is legacy. A rejected blob is never
@@ -126,14 +147,10 @@ module SniffedUploadValidation
       # an avatar) is inspected against this one.
       next if already_attached_upload?(name, blob)
 
-      filename = blob.filename.to_s
-      if blob.byte_size.to_i > max_size
-        errors.add(name, :upload_too_large, **too_large_options(filename, max_size))
+      violations = upload_violations(blob.filename.to_s, blob.byte_size, rule) do
+        sniffed_upload_types[blob] ||= sniff_upload(attachable, blob, rule[:name_fallback])
       end
-      sniffed = sniffed_upload_types[blob] ||= sniff_upload(attachable, blob, name_fallback)
-      unless sniffed_type_acceptable?(sniffed, allow, deny)
-        errors.add(name, :upload_type_not_allowed, **type_not_allowed_options(filename, sniffed))
-      end
+      violations.each { |key, options| errors.add(name, key, **options) }
     end
   end
 
@@ -174,10 +191,7 @@ module SniffedUploadValidation
   end
 
   def sniff_upload(attachable, blob, name_fallback)
-    chunk = upload_leading_bytes(attachable, blob)
-    return nil if chunk.nil?
-
-    Marcel::MimeType.for(StringIO.new(chunk), name: (blob.filename.to_s if name_fallback))
+    sniff_leading_bytes(upload_leading_bytes(attachable, blob), blob.filename.to_s, name_fallback)
   end
 
   def upload_leading_bytes(attachable, blob)
@@ -186,11 +200,15 @@ module SniffedUploadValidation
     when Hash then read_head(attachable[:io])
     when File then read_head(attachable)
     when Pathname then attachable.open { |file| read_head(file) }
-    else
-      download_leading_bytes(blob) if blob&.persisted?
+    else stored_leading_bytes(blob)
     end
   rescue Errno::ENOENT, IOError
     nil # a missing file or closed stream: unreadable
+  end
+
+  # Anything else is only readable once it is a stored blob.
+  def stored_leading_bytes(blob)
+    download_leading_bytes(blob) if blob&.persisted?
   end
 
   def read_head(io)
@@ -200,21 +218,12 @@ module SniffedUploadValidation
     data
   end
 
-  # Class names are matched at rescue time: aws-sdk-s3 is `require: false`, so the Aws
+  # Class names are matched at rescue time (StorageErrors): aws-sdk-s3 is `require: false`, so the Aws
   # constants may not exist when this module loads.
-  EMPTY_OBJECT_ERROR_NAMES = %w[Aws::S3::Errors::InvalidRange Aws::S3::Errors::NoSuchKey].freeze
-  AWS_ERROR_BASES = %w[Aws::Errors::ServiceError Seahorse::Client::NetworkingError].freeze
-
+  EMPTY_OBJECT_ERROR_NAMES = %w[Aws::S3::Errors::InvalidRange].freeze
   # An empty or missing stored object is an expected case: unreadable, not reported.
   def empty_object_error?(error)
-    error.is_a?(ActiveStorage::FileNotFoundError) || (error.class.ancestors.map(&:name) & EMPTY_OBJECT_ERROR_NAMES).any?
-  end
-
-  # Errors from the storage service or the network while reading the stored object.
-  # Anything else is a bug and is re-raised.
-  def storage_error?(error)
-    [ActiveStorage::Error, SystemCallError, IOError, Timeout::Error, SocketError, OpenSSL::SSL::SSLError].any? { |k| error.is_a?(k) } ||
-      (error.class.ancestors.map(&:name) & AWS_ERROR_BASES).any?
+    StorageErrors.missing_file?(error) || StorageErrors.named?(error, EMPTY_OBJECT_ERROR_NAMES)
   end
 
   # A missing or zero-byte object (S3 416 InvalidRange) is unreadable; a service/network
@@ -223,7 +232,7 @@ module SniffedUploadValidation
     blob.service.download_chunk(blob.key, 0...SNIFF_BYTES)
   rescue StandardError => e
     return nil if empty_object_error?(e)
-    raise unless storage_error?(e)
+    raise unless StorageErrors.failure?(e)
 
     Rails.error.report(e, handled: true, context: { blob_id: blob.id })
     nil

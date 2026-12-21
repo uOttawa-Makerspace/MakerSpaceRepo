@@ -209,6 +209,63 @@ RSpec.describe RecurringSeries do
         .to raise_error(described_class::UnsupportedRule, /HOURLY/)
     end
 
+    it "names the finer-than-daily frequency as the rule wrote it, and nothing else" do
+      expect { series("RRULE:freq=hourly;COUNT=3", at(2027, 11, 7, 0), at(2027, 11, 7, 0, 30)) }
+        .to raise_error(described_class::UnsupportedRule, "repeat rules finer than daily are not supported: hourly")
+      expect { series("RRULE:FREQ=MINUTELY", at(2027, 11, 7, 0), at(2027, 11, 7, 0, 30)) }
+        .to raise_error(described_class::UnsupportedRule, "repeat rules finer than daily are not supported: MINUTELY")
+    end
+
+    {
+      "an UNTIL that is not a date" => ["RRULE:FREQ=DAILY;UNTIL=garbage", 'no time information in "garbage"'],
+      "an empty UNTIL" => ["RRULE:FREQ=DAILY;UNTIL=", 'no time information in ""'],
+      "an UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345T000000Z", "argument out of range"],
+      "a local UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345T000000", "argument out of range"],
+      "a date UNTIL with a month 13" => ["RRULE:FREQ=DAILY;UNTIL=20271345", "argument out of range"],
+      "a local UNTIL with a time but no seconds" =>
+        ["RRULE:FREQ=DAILY;UNTIL=20271231T1200", "UNTIL=20271231T1200 is not a date or a date and time"],
+      "a local UNTIL with only an hour" =>
+        ["RRULE:FREQ=DAILY;UNTIL=20271231T12", "UNTIL=20271231T12 is not a date or a date and time"],
+      "a UNTIL with Z and a time but no seconds" =>
+        ["RRULE:FREQ=DAILY;UNTIL=20271231T1200Z", "UNTIL=20271231T1200Z is not a date or a date and time"],
+      "a date UNTIL with Z" =>
+        ["RRULE:FREQ=DAILY;UNTIL=20271231Z", "UNTIL=20271231Z is not a date or a date and time"],
+      "an EXDATE with a month 13" => ["RRULE:FREQ=DAILY\nEXDATE:20271345T000000Z", "argument out of range"]
+    }.each do |name, (rule, why)|
+      it "says why #{name} cannot be read" do
+        expect { starting(series(rule, at(2027, 3, 1), at(2027, 3, 2)), at(2027, 3, 1), at(2027, 4, 1)) }
+          .to raise_error(described_class::UnsupportedRule, "the repeat rule has a date that cannot be read: #{why}")
+      end
+    end
+
+    it "hands the repeat library an UNTIL in UTC: the end of a date, a wall time, or the instant as given" do
+      body = ->(rule) { series(rule, at(2027, 3, 1), at(2027, 3, 2)).send(:rule_body) }
+      expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303")).to eq("FREQ=DAILY;UNTIL=20270304T045959Z")
+      expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303T090000")).to eq("FREQ=DAILY;UNTIL=20270303T140000Z")
+      expect(body.call("RRULE:FREQ=DAILY;UNTIL=20270303T090000Z;COUNT=2"))
+        .to eq("FREQ=DAILY;UNTIL=20270303T090000Z;COUNT=2")
+    end
+
+    {
+      "an UNTIL that is not a date" => "RRULE:FREQ=DAILY;UNTIL=garbage",
+      "an empty UNTIL" => "RRULE:FREQ=DAILY;UNTIL=",
+      "an UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345T000000Z",
+      "a local UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345T000000",
+      "a date UNTIL with a month 13" => "RRULE:FREQ=DAILY;UNTIL=20271345",
+      "a local UNTIL with a time but no seconds" => "RRULE:FREQ=DAILY;UNTIL=20271231T1200",
+      "a UNTIL with Z and a time but no seconds" => "RRULE:FREQ=DAILY;UNTIL=20271231T1200Z",
+      "an EXDATE with a month 13" => "RRULE:FREQ=DAILY\nEXDATE:20271345T000000Z"
+    }.each do |name, rule|
+      it "refuses #{name} as an unsupported rule, not an argument error" do
+        expect { starting(series(rule, at(2027, 3, 1), at(2027, 3, 2)), at(2027, 3, 1), at(2027, 4, 1)) }
+          .to raise_error(described_class::UnsupportedRule)
+      end
+    end
+
+    it "names the rule errors a caller may fall back on, and not a bare ArgumentError" do
+      expect(described_class::UNREADABLE_RULE).to contain_exactly(RRule::InvalidRRule, described_class::UnsupportedRule)
+    end
+
     it "raises for a rule the library cannot read" do
       expect { starting(series("RRULE:FREQ=DAILY;COUNT=abc", at(2027, 3, 1), at(2027, 3, 2)), at(2027, 3, 1), at(2027, 4, 1)) }
         .to raise_error(RRule::InvalidRRule)
@@ -326,6 +383,25 @@ RSpec.describe RecurringSeries do
     it "reads a staff unavailability the same way" do
       unavailability = build(:staff_unavailability, start_time: at(2027, 3, 13, 9), end_time: at(2027, 3, 13, 10), recurrence_rule: "FREQ=DAILY;COUNT=2")
       expect(starting(described_class.for_record(unavailability), at(2027, 3, 1), at(2027, 4, 1)).occurrences.size).to eq(2)
+    end
+  end
+
+  describe "#first_occurrence" do
+    it "is the first start the rule makes from the series start, at the series' Toronto time of day and length" do
+      first = series("RRULE:FREQ=WEEKLY;BYDAY=MO", at(2027, 3, 12, 10), at(2027, 3, 12, 11)).first_occurrence
+      expect([first.starts_at.iso8601, first.ends_at.iso8601])
+        .to eq(%w[2027-03-15T10:00:00-04:00 2027-03-15T11:00:00-04:00])
+    end
+
+    it "is the series start when the rule makes it, even when it is excluded" do
+      rule = "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=3\nEXDATE:20270308T150000Z"
+      excluded = series(rule, at(2027, 3, 8, 10), at(2027, 3, 8, 11))
+      expect(excluded.first_occurrence.starts_at.iso8601).to eq("2027-03-08T10:00:00-05:00")
+    end
+
+    it "is nil when the rule ends before it makes an occurrence" do
+      ended = series("RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270309T000000Z", at(2027, 3, 10, 10), at(2027, 3, 10, 11))
+      expect(ended.first_occurrence).to be_nil
     end
   end
 end

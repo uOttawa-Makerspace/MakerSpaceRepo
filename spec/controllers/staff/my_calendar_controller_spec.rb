@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe Staff::MyCalendarController, type: :controller do
   before(:each) do
     @space = create(:space)
-    @user = create(:user, :staff, space_id: @space.id)
+    @user = create(:user, :staff, :assigned_to_space, space_id: @space.id)
     @staff_space = @user.staff_spaces.find_by!(space: @space)
     @staff_space.update!(color: '#FF5733')
     

@@ -12,7 +12,7 @@
 
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t("msr_mailer.account.hello", name: @user.name) %></p>
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
-  <%= t(".submitted", project: @pp.title) %>
+  <%= t(".submitted", project: @pp.localized_title) %>
   <br>
   <% if @pp.drop_off_location.present? %>
     <%= t(".drop_off_html", location: @pp.drop_off_location.name) %>

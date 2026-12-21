@@ -34,4 +34,15 @@ RSpec.describe JobTaskQuote, type: :model do
       expect(task.build_job_task_quote(price: 10, service_price: nil, service_quantity: 2).service_total).to eq(0)
     end
   end
+
+  describe "#total" do
+    it "adds the base fee and the parts fee as exact decimals, without rounding" do
+      task = create(:job_order).job_tasks.create!(title: "Task #1")
+      quote = task.build_job_task_quote(price: 10.1, service_price: 0.15, service_quantity: 146.5)
+      expect(quote.total).to eq(BigDecimal("32.075"))
+      expect(quote.total).to be_a(BigDecimal)
+      expect(task.build_job_task_quote(price: 4.35, service_price: 0.53, service_quantity: nil).total)
+        .to eq(BigDecimal("4.35"))
+    end
+  end
 end

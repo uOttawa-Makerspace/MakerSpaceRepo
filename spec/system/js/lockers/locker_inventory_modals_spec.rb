@@ -65,7 +65,7 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
         select "24x24", from: "locker_size_id", visible: :all
         find("input[type=submit]").click
       end
-      expect_flash("Some lockers were not created (the number may already exist): 1, 2, 3, and 7")
+      expect_flash("Some lockers were not created. 1, 2, 3, and 7: Specifier has already been taken.")
       expect(Locker.pluck(:specifier)).to match_array(%w[1 2 3 4 5 6 7 8 9])
       expect(Locker.find_by(specifier: "5").locker_size).to eq(size_large)
       expect(Locker.find_by(specifier: "1").locker_size).to eq(size_small)
@@ -200,7 +200,7 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
     it "deletes the selected lockers after confirmation" do
       select_rows(l2)
       open_modal "Bulk edit", "#lockerBulkEditModal"
-      accept_confirm { click_button "Delete Selected" }
+      accept_confirm_click "Delete Selected"
       expect_flash("Selected lockers deleted")
       expect(Locker.exists?(l2.id)).to be(false)
       expect(Locker.exists?(l1.id)).to be(true)
@@ -268,7 +268,7 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
     it "deletes an unused local size after confirmation" do
       open_size_controls
       within(:xpath, "//tr[td[normalize-space()='99x99']]") do
-        accept_confirm { find("button[aria-label='Delete']").click }
+        accept_confirm_click find_button("Delete", enable_aria_label: true)
       end
       wait_until("size not deleted") { !LockerSize.exists?(unused.id) }
     end

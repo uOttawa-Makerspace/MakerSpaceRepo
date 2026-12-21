@@ -2,14 +2,14 @@ require "rails_helper"
 
 # Chunk 12 characterization of QuestionsController (exam question bank).
 # Inherits AdminAreaController: every action is admin-only; guests go to
-# the login page; regular users AND staff are redirected to "/" with no flash
-# (ensure_admin).
+# the login page; regular users AND staff are sent to "/" with the no-access
+# message (ensure_admin).
 #
 # Creation rule worth knowing: the answer the admin marks correct is kept; when
 # no answer is marked (the new-question form has no flag) the first one is stored
 # as correct. A question must end up with exactly one correct answer.
 
-RSpec.describe "Questions (admin question bank)", type: :request do
+RSpec.describe "Questions (admin question bank)", type: :request, mutant_expression: "QuestionsController*" do
   let(:space) { create(:space) }
   let(:training) { create(:training, spaces: [space]) }
   let(:admin) { create(:user, :admin, space: space) }
@@ -26,7 +26,18 @@ RSpec.describe "Questions (admin question bank)", type: :request do
                                         "1" => { description: "second", correct: "true" } } }.merge(overrides) }
   end
 
-  describe "role matrix" do
+  describe "role matrix",
+    mutant_expression: [
+      "QuestionsController#index",
+      "QuestionsController#new",
+      "QuestionsController#show",
+      "QuestionsController#edit",
+      "QuestionsController#create",
+      "QuestionsController#update",
+      "QuestionsController#destroy",
+      "QuestionsController#remove_answer",
+      "QuestionsController#delete_individually",
+    ] do
     let(:requests) do
       {
         index: -> { get questions_path },
@@ -47,13 +58,12 @@ RSpec.describe "Questions (admin question bank)", type: :request do
         requests.each_value do |call|
           expect { instance_exec(&call) }.not_to change { [Question.count, Answer.count, question.reload.description] }
           expect_admin_area_bounce(guest: role == :guest)
-          expect(flash).to be_empty
         end
       end
     end
   end
 
-  describe "GET /questions (index)" do
+  describe "GET /questions (index)", mutant_expression: "QuestionsController#index" do
     before { log_in!(admin) }
 
     it "lists the questions of trainings available in the admin's space" do
@@ -63,6 +73,18 @@ RSpec.describe "Questions (admin question bank)", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("What is a kerf?")
       expect(response.body).not_to include("Other space question")
+    end
+
+    it "offers every space sorted by name with the admin's space selected" do
+      space.update!(name: "Mid space")
+      create(:space, name: "Zeta space")
+      create(:space, name: "Alpha space")
+      get questions_path
+      select_html = response.body[/<select[^>]*id="set_space_id".*?<\/select>/m]
+      options = select_html.scan(/<option(?: selected="selected")? value="(\d+)"(?: selected="selected")?>([^<]*)<\/option>/)
+      expect(options.map(&:last)).to eq(["Alpha space", "Mid space", "Zeta space"])
+      expect(options.map(&:first).map(&:to_i)).to eq(Space.order(:name).pluck(:id))
+      expect(select_html).to match(/<option selected="selected" value="#{space.id}">Mid space<\/option>/)
     end
 
     it "lists a question that has no author with the deleted user label" do
@@ -101,7 +123,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "GET /questions/new" do
+  describe "GET /questions/new", mutant_expression: "QuestionsController#new" do
     before { log_in!(admin) }
 
     it "builds 4 blank answers by default" do
@@ -116,7 +138,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "GET /questions/:id (show)" do
+  describe "GET /questions/:id (show)", mutant_expression: "QuestionsController#show" do
     it "renders the question and marks the correct answer to the admin" do
       log_in!(admin)
       get question_path(question)
@@ -143,7 +165,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "POST /questions (create)" do
+  describe "POST /questions (create)", mutant_expression: "QuestionsController#create" do
     before { log_in!(admin) }
 
     it "creates the question owned by the admin with its trainings and answers, then redirects with a notice" do
@@ -230,7 +252,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "GET /questions/:id/edit" do
+  describe "GET /questions/:id/edit", mutant_expression: "QuestionsController#edit" do
     before { log_in!(admin) }
 
     it "lists the answers with the correct one first" do
@@ -282,6 +304,53 @@ RSpec.describe "Questions (admin question bank)", type: :request do
       expect(flash[:notice]).to eq("Answer added. Please update its content!")
     end
 
+    def answer_fields(html)
+      Nokogiri::HTML5(html).css("input[type=hidden][name^='question[answers_attributes]'][name$='[description]']").size
+    end
+
+    def blank_answer_remove_links(html)
+      Nokogiri::HTML5(html).css("a.btn-danger[href*='n_answers=']").size
+    end
+
+    it "adds exactly the missing blank answers, each one removable, when n_answers is above the current count" do
+      expect(question.answers.count).to eq(2)
+
+      get edit_question_path(question, n_answers: 3)
+      expect(answer_fields(response.body)).to eq(3)
+      expect(blank_answer_remove_links(response.body)).to eq(1)
+
+      get edit_question_path(question, n_answers: 6)
+      expect(answer_fields(response.body)).to eq(6)
+      expect(blank_answer_remove_links(response.body)).to eq(4)
+      expect(question.answers.reload.count).to eq(2)
+    end
+
+    ["2", "1", "0", "", "abc"].each do |requested|
+      it "adds no blank answer and no notice when n_answers is #{requested.inspect}" do
+        get edit_question_path(question, n_answers: requested)
+        expect(response).to have_http_status(:ok)
+        expect(flash[:notice]).to be_nil
+        expect(response.body).not_to include("Answer added. Please update its content!")
+        expect(answer_fields(response.body)).to eq(2)
+        expect(blank_answer_remove_links(response.body)).to eq(0)
+      end
+    end
+
+    it "adds no blank answer and no notice when n_answers is not sent" do
+      get edit_question_path(question)
+      expect(flash[:notice]).to be_nil
+      expect(answer_fields(response.body)).to eq(2)
+    end
+
+    it "shows the added-answer notice on the edit page only, not on the next page" do
+      get edit_question_path(question, n_answers: 4)
+      expect(response.body).to include("Answer added. Please update its content!")
+
+      get questions_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("Answer added. Please update its content!")
+    end
+
     # GET /questions/:id/edit?remove_answer=ID does not destroy anything (removal is DELETE /questions/:id/answers/:answer_id)
     it "does not destroy the answer named by remove_answer on a plain GET" do
       victim = question.answers.where(correct: false).first
@@ -291,7 +360,8 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "DELETE /questions/:id/answers/:answer_id (remove_answer)" do
+  describe "DELETE /questions/:id/answers/:answer_id (remove_answer)",
+    mutant_expression: "QuestionsController#remove_answer" do
     before { log_in!(admin) }
 
     # removal is a DELETE scoped to the question's own answers
@@ -327,7 +397,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "PATCH /questions/:id (update)" do
+  describe "PATCH /questions/:id (update)", mutant_expression: "QuestionsController#update" do
     before { log_in!(admin) }
 
     it "updates the description and replaces the training links, redirecting with a notice" do
@@ -338,6 +408,41 @@ RSpec.describe "Questions (admin question bank)", type: :request do
       question.reload
       expect(question.description).to eq("Updated?")
       expect(question.trainings).to eq([other])
+    end
+
+    context "when the question already has images" do
+      def attach_image(name)
+        question.images.attach(io: File.open(Rails.root.join("spec/support/assets/test.png")), filename: name, content_type: "image/png")
+      end
+
+      before do
+        attach_image("first.png")
+        attach_image("second.png")
+      end
+
+      it "keeps the stored images and adds the new upload" do
+        img = fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png")
+        patch question_path(question), params: { question: { description: "Still here?", images: ["", img] } }
+        expect(flash[:notice]).to eq("Question updated")
+        expect(question.reload.images.map { |i| i.filename.to_s }).to contain_exactly("first.png", "second.png", "test.png")
+      end
+
+      it "keeps the stored images when the form is saved with no new file" do
+        patch question_path(question), params: { question: { description: "No upload", images: [""] } }
+        expect(question.reload.images.map { |i| i.filename.to_s }).to contain_exactly("first.png", "second.png")
+      end
+
+      it "keeps the stored images when the images field is not sent" do
+        patch question_path(question), params: { question: { description: "No field" } }
+        expect(question.reload.images.map { |i| i.filename.to_s }).to contain_exactly("first.png", "second.png")
+      end
+
+      it "keeps the stored images when the update is refused" do
+        img = fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png")
+        patch question_path(question), params: { question: { description: "", images: [img] } }
+        expect(flash[:alert]).to start_with("The question was not updated.")
+        expect(question.reload.images.map { |i| i.filename.to_s }).to contain_exactly("first.png", "second.png")
+      end
     end
 
     it "updates nested answers by id" do
@@ -404,7 +509,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "DELETE /questions/:id" do
+  describe "DELETE /questions/:id", mutant_expression: "QuestionsController#destroy" do
     before { log_in!(admin) }
 
     it "deletes the question and its answers" do
@@ -422,7 +527,7 @@ RSpec.describe "Questions (admin question bank)", type: :request do
     end
   end
 
-  describe "DELETE /questions/delete_individually" do
+  describe "DELETE /questions/delete_individually", mutant_expression: "QuestionsController#delete_individually" do
     before { log_in!(admin) }
 
     it "purges the image and redirects to the edit page with a notice" do

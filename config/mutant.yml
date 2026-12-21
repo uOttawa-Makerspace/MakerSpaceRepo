@@ -1,0 +1,24 @@
+# Mutation testing for Ruby (dev only, not run in CI). Run it through
+# bin/quality-mutant; see "Mutation testing" in doc/maintenance.md.
+#
+# MakerRepo is a public open-source repository, which is what mutant's free
+# opensource usage covers.
+usage: opensource
+integration:
+  name: rspec
+requires:
+  - ./config/environment
+environment_variables:
+  RAILS_ENV: test
+  # Bullet raises on N+1 and unused eager loading only under CI=1, as in CI
+  CI: "1"
+jobs: 2
+# every worker process uses its own test database
+hooks:
+  - config/mutant_hooks.rb
+mutation:
+  timeout: 20.0
+# A subject such as Repository#hide! runs the example groups whose description
+# starts with Repository (RSpec.describe Repository).
+selection:
+  strategy: expression

@@ -9,13 +9,15 @@ RSpec.describe VolunteerTaskJoinsController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
         task = create(:volunteer_task)
         expect {
-          post :create,
-               params: {
-                 volunteer_task_join: {
-                   user_id: volunteer.id,
-                   volunteer_task_id: task.id
+          perform_enqueued_jobs do
+            post :create,
+                 params: {
+                   volunteer_task_join: {
+                     user_id: volunteer.id,
+                     volunteer_task_id: task.id
+                   }
                  }
-               }
+          end
         }.to change(VolunteerTaskJoin, :count).by(1)
         expect(response).to have_http_status(302)
         expect(flash[:notice]).to eq(
@@ -31,13 +33,15 @@ RSpec.describe VolunteerTaskJoinsController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
         task = create(:volunteer_task)
         expect {
-          post :create,
-               params: {
-                 volunteer_task_join: {
-                   user_id: user.id,
-                   volunteer_task_id: task.id
+          perform_enqueued_jobs do
+            post :create,
+                 params: {
+                   volunteer_task_join: {
+                     user_id: user.id,
+                     volunteer_task_id: task.id
+                   }
                  }
-               }
+          end
         }.to change(VolunteerTaskJoin, :count).by(1)
         expect(response).to have_http_status(302)
         expect(flash[:notice]).to eq(

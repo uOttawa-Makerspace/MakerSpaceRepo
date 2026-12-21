@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The new/edit form's SCORM switch starts from whether the module has a package, and a failed save shows it as
 # submitted. Lists of modules do not look up each module's package unless the page shows it.
-RSpec.describe "Learning area SCORM switch", type: :request do
+RSpec.describe "Learning area SCORM switch", type: :request, mutant_expression: "LearningAreaController*" do
   let(:training) { create(:training) }
 
   def switch_checked?
@@ -14,7 +14,7 @@ RSpec.describe "Learning area SCORM switch", type: :request do
 
   def attachment_selects(&block) = selects_on("active_storage_attachments", &block)
 
-  describe "the edit form" do
+  describe "the edit form", mutant_expression: ["LearningAreaController#edit", "LearningAreaController#new"] do
     before { sign_in_as(:admin) }
 
     it "starts with the switch on for a module that has a package" do
@@ -35,7 +35,7 @@ RSpec.describe "Learning area SCORM switch", type: :request do
     end
   end
 
-  describe "a failed save" do
+  describe "a failed save", mutant_expression: ["LearningAreaController#update", "LearningAreaController#create"] do
     before { sign_in_as(:admin) }
 
     it "shows the switch on after a failed update that turned it on with a package" do
@@ -77,7 +77,7 @@ RSpec.describe "Learning area SCORM switch", type: :request do
     end
   end
 
-  describe "lists of modules" do
+  describe "lists of modules", mutant_expression: "LearningAreaController#index" do
     it "loads modules without looking up their packages" do
       create_list(:learning_module, 3, training: training)
       expect(attachment_selects { LearningModule.all.to_a }).to be_empty

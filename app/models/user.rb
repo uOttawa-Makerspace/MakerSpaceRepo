@@ -15,6 +15,8 @@ class User < ApplicationRecord
   include YearOfStudy
   include UottawaAffiliation
   include SniffedUploadValidation
+  include DateRangeFilterable
+  include SearchableByText
 
   # ============================================
   # Constants
@@ -66,12 +68,26 @@ class User < ApplicationRecord
   # Raised by User.change_roles! when the change would leave no usable admin.
   class LastAdminError < StandardError; end
 
+  # Raised by User.assign_spaces_to! when a space does not exist; `user` is the staff member it was meant for.
+  class SpacesNotAssignedError < StandardError
+    attr_reader :user
+
+    def initialize(user)
+      @user = user
+      super("No spaces were changed: a space chosen for #{user.name} does not exist.")
+    end
+  end
+
   # Raised by User.delete_account! when the acting user is no longer an admin.
   class NotAdminError < StandardError; end
 
   # The one wording, used by the admin UI and the API.
   LAST_ADMIN_MESSAGE = "You cannot remove the last admin."
   LAST_ADMIN_LOCK_MESSAGE = "You cannot lock the last admin."
+
+  # A user's last sign in is the newest sign_in_time of their lab sessions (nil when they never signed in).
+  # The admin lists sort by this SQL and show it through with_last_sign_in, so both use the same value.
+  LAST_SIGN_IN_SQL = "(SELECT MAX(lab_sessions.sign_in_time) FROM lab_sessions WHERE lab_sessions.user_id = users.id)"
 
   ACCOUNT_IDENTITIES = %w[
     undergrad
@@ -106,7 +122,12 @@ class User < ApplicationRecord
   has_one :rfid, dependent: :restrict_with_error
   has_one :key_request, class_name: 'KeyRequest', dependent: :destroy
   has_one :key_certification, dependent: :destroy
-  has_one_attached :avatar
+  # The avatar is shown as a small circle in the page header and as a larger picture elsewhere (profile, settings,
+  # home page); each is a variant made from the upload (see ImageVariants), so a page never loads the full-size file.
+  has_one_attached :avatar do |attachable|
+    attachable.variant :icon, ImageVariants.webp(128, 128)
+    attachable.variant :portrait, ImageVariants.webp(880, 880)
+  end
   
   has_many :upvotes, dependent: :destroy
   has_many :comments, dependent: :destroy
@@ -139,14 +160,15 @@ class User < ApplicationRecord
   has_many :questions
   has_many :exams
   has_many :exam_responses, through: :exams
-  has_many :print_orders
   has_many :volunteer_task_requests
+  # Who cancelled an order is kept: a user who cancelled orders cannot be hard-deleted (a user is soft-deleted).
+  has_many :cancelled_orders, class_name: "Order", foreign_key: :cancelled_by_id, inverse_of: :cancelled_by,
+                              dependent: :restrict_with_error
   has_many :cc_moneys, dependent: :destroy
-  # Cleanup only: legacy discount_codes rows (feature removed) have a FK to users.
-  has_many :discount_codes, dependent: :destroy
   has_many :programs, dependent: :destroy
   has_many :orders, dependent: :destroy
-  has_many :order_items, through: :orders
+  # Items of cancelled orders are not the user's (they give no access).
+  has_many :order_items, -> { merge(Order.standing) }, through: :orders
 
   # The user's open (In progress) shop cart: their latest order when it is still in progress, else nil.
   def open_cart
@@ -182,7 +204,6 @@ class User < ApplicationRecord
   has_many :memberships, dependent: :destroy
   
   has_and_belongs_to_many :repositories
-  has_and_belongs_to_many :proficient_projects
   # Cleanup only: removes shifts_users join rows on destroy (Shift is retired).
   has_and_belongs_to_many :shifts
   
@@ -251,6 +272,8 @@ class User < ApplicationRecord
   # A password set through pword= is stored as its hash, so the rules above skip it: they run on the plaintext
   # pword= was given instead.
   validate :pword_plaintext_strength, if: :own_password_hash_changing?
+  # Only a bcrypt hash is ever stored. A stored value that predates this check does not block saving other fields.
+  validate :password_stored_as_hash, if: -> { password_changed? && password.present? }
 
   validates :gender,
             presence: true,
@@ -338,6 +361,11 @@ class User < ApplicationRecord
   def approved_booking_request
     request = booking_access_request
     request if request&.approved?
+  end
+
+  # Someone else must grant booking access: a user may not grant it to their own account, an admin included.
+  def booking_access_grantable_by?(approver)
+    approver.id.present? && approver.id != id
   end
 
   # Grants booking access under the user row lock, so two approvals at once grant once. Approves the
@@ -440,6 +468,20 @@ class User < ApplicationRecord
     identity.nil? ? 'None' : identity.humanize
   end
 
+  # An identity as the report page charts name it: humanized, a missing one
+  # as Unknown, like the stored unknown identity.
+  def self.identity_chart_label(identity)
+    (identity || 'unknown').humanize
+  end
+
+  # { identity as the report page charts name it => number of users }, the
+  # users with no identity counted with the stored unknown ones.
+  def self.count_by_identity_chart_label
+    group(:identity).count.each_with_object(Hash.new(0)) do |(identity, count), counts|
+      counts[identity_chart_label(identity)] += count
+    end
+  end
+
   # Every user row, soft-deleted ones included. For admin views and reports, which see everything;
   # the default scope keeps deleted users out of everything else.
   def self.including_deleted
@@ -476,10 +518,6 @@ class User < ApplicationRecord
 
   scope :no_waiver_users, -> { where(read_and_accepted_waiver_form: false) }
   
-  scope :between_dates_picked, ->(start_date, end_date) {
-    where(created_at: start_date..end_date)
-  }
-  
   scope :frequency_between_dates, ->(start_date, end_date) {
     joins(lab_sessions: :space).where(
       lab_sessions: { sign_in_time: start_date..end_date },
@@ -501,6 +539,17 @@ class User < ApplicationRecord
   
   scope :staff, -> { where(role: %w[admin staff]) }
 
+  # Every list of people sorts this way: by name ignoring case ("alice" next to "Alice"), then by id so two
+  # people with the same name always keep the same order. Not usable under SELECT DISTINCT (the sort key is
+  # not a selected column): select the users with where(id: subquery) instead of joins + distinct.
+  def self.by_name
+    order("LOWER(users.name) ASC", id: :asc)
+  end
+
+  # Dropdown options as [name, id] pairs, sorted with by_name: every admin, and every admin or staff member.
+  def self.admin_options = where(role: "admin").by_name.pluck(:name, :id)
+  def self.staff_options = staff.by_name.pluck(:name, :id)
+
   # Everyone who may be offered a key: staff and admins (listed whether or not
   # they have filed a key request) plus anyone who has a key request, such as a
   # Teams program member. Whether the request is approved is checked on assign.
@@ -512,60 +561,32 @@ class User < ApplicationRecord
     joins(:programs).where(programs: { program_type: Program::VOLUNTEER })
   }
 
-  scope :search, ->(query) {
-    where(
-      'LOWER(UNACCENT(name)) LIKE LOWER(UNACCENT(:query)) OR LOWER(UNACCENT(username)) LIKE LOWER(UNACCENT(:query))',
-      query: "%#{sanitize_sql_like(query)}%"
-    ).limit(30)
-  }
+  PICKER_MIN_LENGTH = 2
+  PICKER_LIMIT = 10
 
-  # Name/username lookup for staff pickers: too-short terms match nothing, so a
-  # blank or wildcard-only search never lists everyone.
-  DIRECTORY_SEARCH_MIN_LENGTH = 3
-  scope :directory_search, ->(query) {
-    query = query.to_s.strip
-    query.length < DIRECTORY_SEARCH_MIN_LENGTH ? none : search(query)
-  }
+  # What a "choose a user" picker searches and shows of a user to this viewer: the name and username for
+  # staff (admins are staff), the username alone for everyone else.
+  def self.picker_fields(viewer)
+    viewer.staff? ? %i[name username] : %i[username]
+  end
 
-  scope :fuzzy_search, ->(query) {
-    where(
-      'LOWER(UNACCENT(name)) % LOWER(UNACCENT(:query)) OR LOWER(UNACCENT(username)) % LOWER(UNACCENT(:query))',
-      query: query
-    )
-    .order(
-      sanitize_sql_for_order([Arel.sql('similarity(name, ?) DESC'), query])
-    )
-    .limit(30)
-  }
+  # The users a "choose a user" picker offers for the text typed: part of the username, or for staff
+  # also part of the name (case, accents and surrounding spaces are ignored, % and _ match
+  # themselves). A term shorter than PICKER_MIN_LENGTH matches nobody. At most PICKER_LIMIT users, by
+  # name then id. Email is never searched.
+  def self.picker_search(term, viewer)
+    return none if term.to_s.strip.length < PICKER_MIN_LENGTH
 
-  scope :reduced_fuzzy_search, ->(query) {
-    where('LOWER(UNACCENT(username)) % LOWER(UNACCENT(:query))', query: query)
-      .order(sanitize_sql_for_order([Arel.sql('similarity(name, ?) DESC'), query]))
-      .limit(10)
-  }
-
-  # Rows for the user pickers (repository owner, team captain, new staff).
-  # Staff match on name and see it; everyone else matches on username and
-  # sees only the id and username, like the directory search.
-  def self.picker_entries(term, viewer)
-    fields = viewer.staff? ? %i[name username] : %i[username]
-    pattern = "%#{sanitize_sql_like(term.to_s)}%"
-    columns = [:id, *fields]
-    where(arel_table[fields.first].matches(pattern)).limit(10).pluck(*columns)
-      .map { |row| columns.zip(row).to_h }
+    columns = picker_fields(viewer).map { |field| "users.#{field}" }
+    matching_text(term, *columns).by_name.limit(PICKER_LIMIT)
   end
 
   # Staff-facing substring search over name, email and username (accent- and
   # case-insensitive). LIKE wildcards in the query match literally.
-  scope :text_search, ->(query) {
-    pattern = "%#{sanitize_sql_like(query.to_s)}%"
-    where(
-      "LOWER(UNACCENT(name)) like LOWER(UNACCENT(?)) OR
-                           LOWER(UNACCENT(email)) like LOWER(UNACCENT(?)) OR
-                           LOWER(UNACCENT(username)) like LOWER(UNACCENT(?))",
-      pattern, pattern, pattern
-    )
-  }
+  scope :text_search, ->(query) { matching_text(query, :name, :email, :username) }
+
+  # Loads each user with a last_sign_in_time attribute in the same query, without loading the lab sessions.
+  scope :with_last_sign_in, -> { select("users.*", "#{LAST_SIGN_IN_SQL} AS last_sign_in_time") }
 
   # Admins who can still sign in. A locked admin (admin lock, or too many failed
   # attempts) cannot sign in (CredentialAuthenticator), so does not count.
@@ -675,6 +696,18 @@ class User < ApplicationRecord
     end
   end
 
+  # Sets the spaces of several staff members in ONE transaction: every one of them changes or none does.
+  # `space_ids_by_user_id` maps a user id to the space ids chosen for them; users who are not staff are skipped.
+  # Raises SpacesNotAssignedError, naming the user, when a chosen space does not exist.
+  def self.assign_spaces_to!(space_ids_by_user_id)
+    transaction do
+      space_ids_by_user_id.each do |user_id, space_ids|
+        user = find_by(id: user_id)
+        user.assign_spaces!(clean_space_ids(space_ids)) if user&.staff?
+      end
+    end
+  end
+
   # Role change for several users in ONE transaction (all-or-nothing; the cable
   # disconnects fire after commit). Refuses, with LastAdminError, a change that
   # would leave no usable admin (see guarding_last_admin!). Promoting never removes
@@ -687,6 +720,34 @@ class User < ApplicationRecord
         Rails.logger.info "[ROLE_CHANGE] User##{user.id} role changed from '#{user.role}' to '#{new_role}' by Admin##{actor&.id}"
         user.change_role!(new_role)
       end
+    end
+  end
+
+  # The role change (when new_role is given) and the spaces assignment (when a hash is given) of one admin request,
+  # in ONE transaction: a refused space leaves every role as it was. The cable disconnects of a demotion wait for
+  # the outer commit (ActiveRecord.after_all_transactions_commit), so a rolled-back request closes no connection.
+  def self.change_roles_and_spaces!(user_ids, new_role, space_ids_by_user_id, actor: nil)
+    transaction do
+      change_roles!(user_ids, new_role, actor: actor) if new_role
+      assign_spaces_to!(space_ids_by_user_id) if space_ids_by_user_id
+    end
+  end
+
+  # Space ids as the forms send them, as integers: a blank value (an empty select option) is no space.
+  def self.clean_space_ids(space_ids)
+    Array(space_ids).map(&:to_i).reject(&:zero?)
+  end
+  private_class_method :clean_space_ids
+
+  # Promotes the users with these usernames to staff (an admin or staff member keeps their role) and adds the spaces
+  # to each, in ONE transaction: a space that does not exist (SpacesNotAssignedError) leaves everyone as they were.
+  # Names that match no user are skipped. Their existing spaces are kept.
+  def self.promote_and_add_spaces!(usernames, space_ids, actor: nil)
+    users = where(username: Array(usernames)).order(:id).to_a
+    space_ids = clean_space_ids(space_ids)
+    transaction do
+      promote_to_staff!(users.map(&:id), actor: actor)
+      users.each { |user| user.add_spaces!(space_ids) }
     end
   end
 
@@ -707,8 +768,9 @@ class User < ApplicationRecord
   # Class Methods
   # ============================================
 
+  # Case-insensitive; a missing name finds nobody.
   def self.find_by_username(username)
-    find_by('lower(username) = ?', username.downcase)
+    find_by('lower(username) = ?', username.to_s.downcase)
   end
 
   def self.username_or_email(username_email)
@@ -731,10 +793,6 @@ class User < ApplicationRecord
     end
   end
 
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
-  end
-
   # ============================================
   # Instance Methods - Authentication
   # ============================================
@@ -745,6 +803,29 @@ class User < ApplicationRecord
 
   def pword
     @pword ||= Password.new(password)
+  end
+
+  # Whether the stored hash was made at a lower bcrypt cost than the one new passwords get.
+  def password_hash_outdated?
+    pword.cost < BCrypt::Engine.cost
+  end
+
+  # After the correct plaintext was checked: stores it again at the current bcrypt cost when the stored hash
+  # is at a lower one (the old hash is replaced). Writes the password column only: no validations, no token
+  # version change, so sessions stay valid. The write only happens while the stored hash is still the one that
+  # was checked, so a password changed meanwhile is never overwritten. Returns whether a new hash was stored.
+  # A pending password-reset link stops working afterwards: that token is derived from the stored hash
+  # (generates_token_for :password_reset).
+  def rehash_password!(plain_password)
+    return false unless password_hash_outdated?
+
+    hashed = Password.create(plain_password)
+    return false unless self.class.where(id: id, password: password).update_all(password: hashed.to_s) == 1
+
+    self.password = hashed.to_s
+    clear_attribute_changes([:password])
+    @pword = hashed
+    true
   end
 
   # The memoized Password must not outlive the row it was built from
@@ -778,6 +859,10 @@ class User < ApplicationRecord
       .new(attributes: [:password], **PASSWORD_STRENGTH_OPTIONS)
       .validate_each(candidate, :password, @pword_plaintext)
     candidate.errors[:password].each { |message| errors.add(:password, message) }
+  end
+
+  def password_stored_as_hash
+    errors.add(:password, "is not stored as a hash") unless BCrypt::Password.valid_hash?(password)
   end
 
   # Problems with a candidate plaintext password (strength rules only; no other
@@ -897,6 +982,17 @@ class User < ApplicationRecord
     User.unscoped.exists?(["lower(email) = ?", email.to_s.strip.downcase])
   end
 
+  # Sets a password typed in a form, where password_confirmation holds what was typed again. Only the hash is
+  # kept; a confirmation that does not match stays as typed so the confirmation check reports it. A blank password
+  # is left unset, so it is reported as missing.
+  def choose_password(plain)
+    return if plain.blank?
+
+    typed_again = password_confirmation
+    self.pword = plain
+    self.password_confirmation = typed_again unless typed_again.nil? || typed_again == plain
+  end
+
   def pword=(new_password)
     @pword_plaintext = new_password.to_s
     @pword = Password.create(new_password)
@@ -909,18 +1005,34 @@ class User < ApplicationRecord
   # Secrets never leave the server: every JSON rendering of a user
   # (as_json/to_json/render json:) goes through serializable_hash.
   # The year-of-study reference point is not sent either: year_of_study is sent
-  # as the current year instead.
+  # as the current year instead. wallet is sent as the CC balance (the cc_moneys sum,
+  # get_total_cc), not the users.wallet column, which is no longer written. A caller
+  # serializing many users passes cc_balance: (from User.cc_balances) to spare a SUM per user.
   SERIALIZATION_EXCLUDED_ATTRIBUTES = %w[password access_token year_of_study_entered year_of_study_set_on
                                          year_of_study_set_by].freeze
 
+  # What the staff app reads of a user: at login and at the signed-in check, and on a profile page.
+  STAFF_APP_SESSION_FIELDS = %i[id username role].freeze
+  STAFF_APP_PROFILE_FIELDS = %i[id username name email faculty program year_of_study identity role].freeze
+
   def serializable_hash(options = nil)
     options = options ? options.dup : {}
+    cc_balance = options.delete(:cc_balance)
     # Rails ignores :except when :only is given, so filter both.
     options[:only] = Array(options[:only]).map(&:to_s) - SERIALIZATION_EXCLUDED_ATTRIBUTES if options[:only]
     options[:except] = Array(options[:except]).map(&:to_s) | SERIALIZATION_EXCLUDED_ATTRIBUTES
-    hash = super
-    hash["year_of_study"] = current_year_of_study if hash.key?("year_of_study")
-    hash
+    serialize_computed_values(super, cc_balance)
+  end
+
+  def staff_app_session_json
+    serializable_hash(only: STAFF_APP_SESSION_FIELDS)
+  end
+
+  # The profile fields, and the card number of the linked card when there is one.
+  def staff_app_profile_json
+    json = serializable_hash(only: STAFF_APP_PROFILE_FIELDS)
+    json["rfid"] = rfid.serializable_hash(only: [:card_number]) if rfid
+    json
   end
 
   # Lock bookkeeping uses update_columns: a validated update silently fails for a
@@ -979,7 +1091,9 @@ class User < ApplicationRecord
   # token_version (so a password change/reset or an admin lock ends a pending
   # change too); purpose-scoped, valid for 24 hours.
   def generate_email_change_token(new_email)
-    EMAIL_CHANGE_VERIFIER.call.generate([id, new_email, email, token_version], purpose: :email_change, expires_in: 24.hours)
+    EMAIL_CHANGE_VERIFIER.call.generate(
+      [id, new_email, email, token_version], purpose: :email_change, expires_in: 24.hours
+    )
   end
 
   # Returns [user, new_email] for a live token, nil otherwise.
@@ -1052,7 +1166,21 @@ class User < ApplicationRecord
   end
 
   def key_certification_visible_to?(viewer)
-    viewer.admin? || (viewer == self && (staff? || programs.exists?(program_type: Program::TEAMS)))
+    viewer.admin? || (viewer == self && can_request_keys?)
+  end
+
+  # The profile JSON (the user with their card, programs and certifications) is for the user,
+  # staff and admins.
+  def profile_json_visible_to?(viewer)
+    viewer.staff? || viewer == self
+  end
+
+  # Staff and Teams members keep an empty key certification, made the first time they open their
+  # own profile.
+  def ensure_key_certification
+    return unless key_certification.nil? && can_request_keys?
+
+    build_key_certification.save
   end
 
   # Admin lock: blocks new logins for 99 years AND ends every existing session and JWT
@@ -1165,16 +1293,17 @@ class User < ApplicationRecord
     programs.exists?(program_type: Program::VOLUNTEER)
   end
 
-  def volunteer_program?
-    programs.exists?(program_type: Program::VOLUNTEER)
-  end
-
   def dev_program?
     programs.exists?(program_type: Program::DEV_PROGRAM)
   end
 
   def teams_program?
     programs.exists?(program_type: Program::TEAMS)
+  end
+
+  # Staff, admins and Teams program members may request keys and keep a key certification.
+  def can_request_keys?
+    staff? || teams_program?
   end
 
   # Sets the development / volunteer / teams memberships. Each argument is true
@@ -1196,14 +1325,21 @@ class User < ApplicationRecord
     programs.reload.pluck(:program_type)
   end
 
-  def staff_in_space?
-    staff_spaces.exists?
-  end
-
   # The spaces this user may switch the staff dashboard to: every space for staff and admins, whatever spaces they
   # are assigned to (assignments set calendar colours and shift lists, not where staff may work).
   def workable_spaces
     staff? ? Space.all : Space.where(id: staff_spaces.select(:space_id))
+  end
+
+  # The spaces the user is staffed in: the ones the admin and staff calendars offer.
+  def calendar_spaces
+    Space.where(id: staff_spaces.select(:space_id))
+  end
+
+  # The space the calendars show: the saved space when the user is staffed in it, else the first space they are
+  # staffed in (the lowest id), else nil.
+  def calendar_space
+    calendar_spaces.find_by(id: space_id) || calendar_spaces.order(:id).first
   end
 
   # Whether this user may work in the space (switch to it, sign people in and out, open training sessions there):
@@ -1222,8 +1358,18 @@ class User < ApplicationRecord
   # saved space is kept: staff and admins work in any space.
   def assign_spaces!(space_ids)
     transaction do
-      space_ids.each { |id| StaffSpace.find_or_create_by(space_id: id, user: self) }
+      add_spaces!(space_ids)
       staff_spaces.where.not(space_id: space_ids).destroy_all
+    end
+  end
+
+  # Adds the spaces this staff member is not yet assigned to and keeps the others. Raises SpacesNotAssignedError,
+  # adding nothing, when a chosen space does not exist.
+  def add_spaces!(space_ids)
+    transaction do
+      raise SpacesNotAssignedError, self unless Space.where(id: space_ids).count == space_ids.uniq.size
+
+      add_missing_staff_spaces(space_ids)
     end
   end
 
@@ -1231,20 +1377,13 @@ class User < ApplicationRecord
     INTERNAL_IDENTITIES.include?(identity)
   end
 
-  def return_program_status
-    {
-      volunteer: volunteer_program?,
-      dev: dev_program?,
-      teams: teams_program?
-    }
-  end
-
   # ============================================
   # Instance Methods - Avatar
   # ============================================
 
-  def display_avatar
-    avatar.attached? ? avatar : '/default-avatar.png'
+  # The avatar at the given size (:icon or :portrait), or the default picture.
+  def display_avatar(size = :portrait)
+    avatar.attached? ? ImageVariants.at_size(avatar, size) : '/default-avatar.png'
   end
 
   def has_avatar?
@@ -1256,13 +1395,13 @@ class User < ApplicationRecord
   # ============================================
 
   def location
-    lab_sessions.last&.space&.name || 'no sign in yet'
+    latest_lab_session&.space&.name || 'no sign in yet'
   end
 
-  # The user's newest session in any space, from the loaded sessions so a listing of
-  # many users preloads them once.
+  # The user's newest session (highest id) in any space. Reads the loaded sessions, so a
+  # listing of many users preloads them once; otherwise asks the database for just that one.
   def latest_lab_session
-    lab_sessions.max_by(&:id)
+    lab_sessions.loaded? ? lab_sessions.max_by(&:id) : lab_sessions.newest_first.first
   end
 
   # The user's newest session in one space.
@@ -1280,19 +1419,15 @@ class User < ApplicationRecord
   # Instance Methods - Certifications & Training
   # ============================================
 
-  def get_certifications_names
-    certifications.map(&:get_name_en)
+  # Trainings with no active certification (see held_training_ids).
+  def remaining_trainings
+    Training.all.where.not(id: held_training_ids)
   end
 
-  # Trainings with no active certification, whether it was earned in a training
-  # session or through a proficient project. One query; a certification with
-  # neither (legacy/orphaned rows) simply holds no training.
-  def remaining_trainings
-    held = certifications
-           .left_joins(:training_session, proficient_project_session: :proficient_project)
-           .pluck("training_sessions.training_id", "proficient_projects.training_id")
-           .flatten.compact
-    Training.all.where.not(id: held)
+  # Holds an active certification in a training whose English name contains "Shop Fundamentals"
+  # (any case), earned in a training session or through a proficient project.
+  def shop_fundamentals_certified?
+    Training.where(id: held_training_ids).where("name_en ILIKE ?", "%shop fundamentals%").exists?
   end
 
   # The training requirements are all met by the given held [training_id, level] pairs; a page
@@ -1301,6 +1436,15 @@ class User < ApplicationRecord
     return training_reqs.all? { |treq| has_training?(treq.training_id, treq.level) } if held.nil?
 
     training_reqs.all? { |treq| held.include?([treq.training_id, treq.level]) }
+  end
+
+  # The certifications a dashboard row lists for this space: those for trainings given in the
+  # space, or in the CEED space all of them. Works on loaded certifications (see
+  # Space#with_signed_in_row_data), so a table reads them in a fixed number of queries.
+  def certifications_in(space)
+    return certifications if space.ceed?
+
+    certifications.select { |certification| certification.training.spaces.include?(space) }
   end
 
   def has_training?(training_id, level)
@@ -1314,40 +1458,19 @@ class User < ApplicationRecord
   # Instance Methods - Volunteer
   # ============================================
 
-  def get_volunteer_tasks_from_volunteer_joins
-    volunteer_task_joins.joined.includes(:volunteer_task).map(&:volunteer_task)
-  end
-
   def get_total_cc
     cc_moneys.sum(:cc)
   end
 
-  def get_total_hours
-    volunteer_hours.approved.sum(:total_time)
+  # The CC balances of many users in one query: { user_id => sum of cc_moneys.cc }, 0 for a
+  # user without rows (same values as get_total_cc).
+  def self.cc_balances(user_ids)
+    Hash.new(0).merge!(CcMoney.where(user_id: user_ids).group(:user_id).sum(:cc))
   end
 
-  # users.wallet is a CACHE of SUM(cc_moneys.cc). Written with update_columns, never a validated
-  # update: a user failing any validation (legacy data) still gets a fresh wallet.
-  # The sum is read under the user-row lock (the wallet lock every CC spend takes, same mode), so
-  # a refresh racing a spend cannot write back a sum read before that spend committed. As its own
-  # transaction its lock wait is bounded and, being only a cache refresh, a timeout skips it
-  # (logged); inside a caller's transaction it joins it and a timeout propagates.
-  # A guest (unsaved User.new) has nothing to cache.
-  # Returns true when the cache was written, false for a guest or a skipped refresh.
-  def update_wallet
-    return false unless persisted?
-
-    own = !self.class.caller_transaction_open?
-    refresh = proc do
-      self.class.unscoped.where(id: id).lock(GUARD_LOCK_MODE).take
-      update_columns(wallet: CcMoney.uncached { cc_moneys.sum(:cc) })
-    end
-    own ? self.class.own_transaction("User#update_wallet", &refresh) : self.class.transaction(&refresh)
-  rescue ActiveRecord::LockWaitTimeout
-    raise unless own
-
-    Rails.logger.warn("[User#update_wallet] wallet cache refresh skipped (lock timeout): user id=#{id}")
-    false
+  # Approved volunteer hours of the user; the rule lives in VolunteerHour.approved_hours_total.
+  def get_total_hours
+    volunteer_hours.approved_hours_total
   end
 
   # ============================================
@@ -1360,6 +1483,11 @@ class User < ApplicationRecord
 
   def has_active_membership?
     active_membership.present? && active_membership.active?
+  end
+
+  # Has signed the walk-in safety sheet of at least one space.
+  def signed_walk_in_safety_sheet?
+    walk_in_safety_sheets.exists?
   end
 
   # ============================================
@@ -1394,7 +1522,27 @@ class User < ApplicationRecord
     )
   end
 
+  # The user's web address when it starts with http:// or https:// followed by a host, or nil. The stored value is
+  # returned as it is (the url validation already refuses quotes, angle brackets and spaces).
+  def web_address
+    url if url.to_s.match?(%r{\Ahttps?://[^/\s]+}i)
+  end
+
   private
+
+  def serialize_computed_values(hash, cc_balance)
+    hash["year_of_study"] = current_year_of_study if hash.key?("year_of_study")
+    hash["wallet"] = cc_balance || get_total_cc if hash.key?("wallet")
+    hash
+  end
+
+  # One read for the spaces already assigned, then one row per missing space, so each new row still gets its
+  # calendar colour. A row another request adds at the same moment is found and reused.
+  def add_missing_staff_spaces(space_ids)
+    (space_ids.uniq - staff_spaces.where(space_id: space_ids).pluck(:space_id)).each do |id|
+      StaffSpace.create_or_find_by(space_id: id, user: self)
+    end
+  end
 
   def revoke_booking_access(by:, reason:)
     user_booking_approvals.approved.each { |other| other.revoke!(by: by, reason: reason) }
@@ -1513,6 +1661,16 @@ class User < ApplicationRecord
 
     apply_bumped_row(written, { deactivated_at: value })
     true
+  end
+
+  # The ids of the trainings the user holds an active certification in, whether it was earned in
+  # a training session or through a proficient project. One query; a certification with neither
+  # (legacy/orphaned rows) simply holds no training.
+  def held_training_ids
+    certifications
+      .left_joins(:training_session, proficient_project_session: :proficient_project)
+      .pluck("training_sessions.training_id", "proficient_projects.training_id")
+      .flatten.compact
   end
 
   def raise_missing_row!

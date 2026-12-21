@@ -27,4 +27,13 @@ namespace :shop_orders do
     puts "no refused orders" if orders.empty?
     orders.each { |o| puts "#{o.provider_ref} (#{o.order_name}) applied #{o.applied_at&.iso8601}: #{o.last_error}" }
   end
+
+  desc "Read only: list paid Shopify orders since a date (default 2025-09-01) for a membership, locker, CC Money or " \
+       "job order the app has no record of: rake shop_orders:audit_unapplied[2025-09-01]"
+  task :audit_unapplied, [:since] => :environment do |_task, args|
+    since = ShopOrderAudit.since_from(args[:since])
+    abort "usage: rake shop_orders:audit_unapplied[YYYY-MM-DD]" unless since
+
+    ShopOrderAudit.run(since: since)
+  end
 end

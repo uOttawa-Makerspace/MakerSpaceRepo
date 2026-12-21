@@ -44,8 +44,9 @@
           <div class="card h-100 shadow-sm repository-card border-0 bg-body-tertiary">
             
             <!-- Image Wrapper -->
+            <% thumbnail = repository.thumbnail_variant(:repo_display_wrapper) %>
             <div class="card-img-top repo-display-wrapper position-relative overflow-hidden" 
-                 style="background-image: url('<%= url_for(repository.photos.first.image) if repository.photos.first.present? %>'); background-color: var(--bs-secondary-bg);">
+                 style="background-image: url('<%= url_for(thumbnail) if thumbnail %>'); background-color: var(--bs-secondary-bg);">
               <%= link_to '', repository_path(repository.user_username, repository.slug), class: 'stretched-link' %>
             </div>
             
@@ -80,8 +81,6 @@
     </div>
 
     <!-- Pagination -->
-    <div class="d-flex justify-content-center">
-      <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-    </div>
+    <%= render PaginationComponent.new(pagy: @pagy) %>
   </section>
 </section>

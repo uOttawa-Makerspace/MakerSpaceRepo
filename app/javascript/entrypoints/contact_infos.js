@@ -1,5 +1,4 @@
 import { oncePerElement, onEveryPageLoad } from "../src/on_page.js";
-import { tomSelectFor } from "../src/tom_select.js";
 
 // A fieldset is disabled while any of the checkboxes it names is checked.
 const bindToggledFieldset = oncePerElement((fields) => {
@@ -50,15 +49,6 @@ const bindAddOpeningHour = oncePerElement((addNewOpeningHourButton) =>
 );
 
 onEveryPageLoad(() => {
-  const space = document.getElementById("contact_info_space_id");
-  if (space) {
-    tomSelectFor(space, {
-      plugins: ["remove_button", "restore_on_backspace", "clear_button"],
-      create: true,
-      persist: false,
-    });
-  }
-
   // Attach events to what's already on the page
   attachToggleEvents(document.querySelectorAll("fieldset[data-toggled-by]"));
   bindAddOpeningHour(document.querySelector("#addNewOpeningHour"));

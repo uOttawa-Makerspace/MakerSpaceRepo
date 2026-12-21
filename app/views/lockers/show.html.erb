@@ -8,6 +8,8 @@
 
 <h1 class="text-center mb-4"><%= t('lockers.locker_named', specifier: @locker.specifier_was) %></h1>
 
+<%= render 'shopify_unavailable' %>
+
 <% if current_user.staff? %>
     <div class="card mb-4 border shadow-sm">
         <div class="card-header bg-body-tertiary">
@@ -24,8 +26,8 @@
                     <div class="col-md-4">
                         <%= f.label :locker_size_id, t('lockers.show.locker_size'), class: 'form-label fw-bold' %>
                         <%= f.select :locker_size_id, @locker_sizes.map { |size|
-                            [ size.size, size.id, { 'data-data' => @locker_product_info[:variants][size.shopify_gid].to_json } ]},
-                         { include_blank: t('lockers.select_variant') }, { class: 'form-select locker-variant-select', aria: { label: t('common.names.locker_size') } } %>
+                            [ size.size, size.id, { 'data-data' => @locker_product.variant(size.shopify_gid).to_json } ]},
+                         { include_blank: t('lockers.select_variant') }, { class: 'form-select locker-variant-select', data: { controller: 'tom-select', tom_select_preset_value: 'locker-variant' }, aria: { label: t('common.names.locker_size') } } %>
                     </div>
 
                     <div class="col-md-4">

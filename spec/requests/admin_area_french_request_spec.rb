@@ -5,7 +5,17 @@ require "rails_helper"
 # The admin home, users, spaces, trainings, training sessions, demotions, skill types and
 # university programs pages in French, and the messages after their actions. The English
 # wording is pinned by the other admin specs and by the English examples here.
-RSpec.describe "Admin area in French", type: :request do
+RSpec.describe "Admin area in French", type: :request,
+  mutant_expression: [
+    "AdminController*",
+    "Admin::CertificationsController*",
+    "Admin::SkillsController*",
+    "Admin::SpacesController*",
+    "Admin::TrainingSessionsController*",
+    "Admin::TrainingsController*",
+    "Admin::UniProgramsController*",
+    "Admin::UsersController*",
+  ] do
   include SpacesSpecHelpers
 
   let(:fr) { { locale: "fr" } }
@@ -18,7 +28,7 @@ RSpec.describe "Admin area in French", type: :request do
 
   around { |example| travel_to(Time.zone.local(2026, 11, 13, 14, 30)) { example.run } }
 
-  it "shows the admin home links in French" do
+  it "shows the admin home links in French", mutant_expression: "AdminController*" do
     get admin_index_path(fr)
 
     expect(response.body).to include("<title>Paramètres")
@@ -26,7 +36,17 @@ RSpec.describe "Admin area in French", type: :request do
                                  "Gérer les rôles", "Dépôts supprimés", "CC non réclamés", "Programmes")
   end
 
-  describe "users" do
+  describe "users",
+    mutant_expression: [
+      "Admin::UsersController#index",
+      "Admin::UsersController#search",
+      "Admin::UsersController#show",
+      "Admin::UsersController#update",
+      "Admin::UsersController#change_email",
+      "Admin::UsersController#toggle_lock_user",
+      "Admin::UsersController#rename_user",
+      "Admin::UsersController*",
+    ] do
     let!(:member) { create(:user, :regular_user, faculty: "Engineering", use: "Prototyping", created_at: 3.days.ago) }
 
     before do
@@ -107,7 +127,14 @@ RSpec.describe "Admin area in French", type: :request do
     end
   end
 
-  describe "spaces" do
+  describe "spaces",
+    mutant_expression: [
+      "Admin::SpacesController#edit",
+      "Admin::SpacesController#update_max_capacity",
+      "Admin::SpacesController#add_space_manager",
+      "Admin::SpacesController#change_sub_space_approval",
+      "Admin::SpacesController*",
+    ] do
     before do
       create(:sub_space, space:, name: "Room A", approval_required: true)
       create(:training_session, training:, space:)
@@ -152,7 +179,14 @@ RSpec.describe "Admin area in French", type: :request do
     end
   end
 
-  describe "trainings, sessions and demotions" do
+  describe "trainings, sessions and demotions",
+    mutant_expression: [
+      "Admin::TrainingsController*",
+      "Admin::TrainingSessionsController#index",
+      "Admin::TrainingSessionsController#destroy",
+      "Admin::CertificationsController#demotions",
+      "Admin::CertificationsController#destroy",
+    ] do
     let(:trainer) { create(:user, :staff, name: "Trainer One") }
     let!(:training_session) { create(:training_session, training:, space:, user: trainer, level: "Beginner") }
 
@@ -195,13 +229,20 @@ RSpec.describe "Admin area in French", type: :request do
     end
   end
 
-  describe "skill types and programs" do
+  describe "skill types and programs",
+    mutant_expression: [
+      "Admin::SkillsController#index",
+      "Admin::SkillsController#create",
+      "Admin::SkillsController#edit",
+      "Admin::UniProgramsController#index",
+      "Admin::UniProgramsController#import_programs",
+    ] do
     it "shows the skill pages and messages in French" do
       skill
       get admin_skills_path(fr)
       expect(page_text).to include("Gestion des types de compétences", "Type de compétence", "Modifier")
 
-      post admin_skills_path(fr), params: { name: "Welding" }
+      post admin_skills_path(fr), params: { skill: { name: "Welding" } }
       expect(flash[:notice]).to eq("Le type de compétence a été ajouté!")
 
       get edit_admin_skill_path(Skill.find_by!(name: "Welding"), fr)

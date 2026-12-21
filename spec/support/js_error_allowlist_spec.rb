@@ -19,7 +19,12 @@ RSpec.describe JsErrorCheck do
       "js-error-cal-staff-option" => ["/admin/calendar", "http://127.0.0.1:3001/vite-test/assets/calendar-Ab1_c.js 10:5 Uncaught TypeError: Cannot read properties of undefined (reading 'split')"],
       "js-error-cal-copy-flatpickr" => ["/admin/calendar", "http://127.0.0.1:3001/vite-test/assets/calendar-Ab1_c.js 10:5 Uncaught TypeError: t.flatpickr is not a function"],
       "js-error-color-422" => ["/admin/calendar", "http://127.0.0.1:3001/admin/calendar/update_color - Failed to load resource: the server responded with a status of 422 (Unprocessable Content)"],
+      "js-error-chat-422" => ["/job_orders/12", "http://127.0.0.1:3001/chat_messages - Failed to load resource: the server responded with a status of 422 (Unprocessable Content)"],
       "js-error-booking-422" => ["/sub_space_booking", "http://127.0.0.1:3001/sub_space_booking - Failed to load resource: the server responded with a status of 422 (Unprocessable Content)"],
+      "js-error-access-request-422" => [
+        "/", "http://127.0.0.1:3001/sub_space_booking/request_access - Failed to load resource: " \
+             "the server responded with a status of 422 (Unprocessable Content)"
+      ],
       "js-error-booking-delete-404" => ["/sub_space_booking", "http://127.0.0.1:3001/sub_space_booking#booking-tab - Failed to load resource: the server responded with a status of 404 (Not Found)"],
       "js-error-12" => ["/lockers", "http://127.0.0.1:3001/vite-test/assets/bootstrap.esm-Ab1_c.js 4:7 Uncaught TypeError: Cannot convert undefined or null to object"],
       "js-error-13" => ["/lockers", "http://127.0.0.1:3001/lockers/5 - Failed to load resource: the server responded with a status of 422 (Unprocessable Content)"],

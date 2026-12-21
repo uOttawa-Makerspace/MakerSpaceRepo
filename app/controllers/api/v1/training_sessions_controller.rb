@@ -182,7 +182,7 @@ module Api
         def report_blank_level(candidate)
           return if @errors.key?(:level) || !candidate.errors.added?(:level, :blank)
 
-          error(:level, candidate.errors.generate_message(:level, :not_allowed, levels: candidate.levels.join(", ")))
+          error(:level, candidate.errors.generate_message(:level, :not_allowed, levels: TrainingLevel::ALL.join(", ")))
         end
 
         def find_instructor

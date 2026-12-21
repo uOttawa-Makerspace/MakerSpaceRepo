@@ -34,7 +34,7 @@ RSpec.describe UsersController, type: :controller do
       it "should confirm the user" do
         user = create(:user, :regular_user_not_confirmed)
         @hash = user.generate_token_for(:email_confirmation)
-        post :apply_confirmation, params: { token: @hash }
+        perform_enqueued_jobs { post :apply_confirmation, params: { token: @hash } }
         expect(response).to redirect_to root_path
         expect(flash[:notice]).to eq(
           "The email has been confirmed, you can now fully use your Makerepo Account !"
@@ -46,8 +46,9 @@ RSpec.describe UsersController, type: :controller do
 
       it "confirms and welcomes a user whose stored record no longer passes validation" do
         user = create(:user, :regular_user_not_confirmed)
-        user.update_column(:name, "")
-        post :apply_confirmation, params: { token: user.generate_token_for(:email_confirmation) }
+        user.update_column(:name, "Pat <b>Member</b>") # older rows predate the name format check
+        token = user.generate_token_for(:email_confirmation)
+        perform_enqueued_jobs { post :apply_confirmation, params: { token: token } }
         expect(User.find(user.id).confirmed?).to be(true)
         expect(ActionMailer::Base.deliveries.map(&:to).flatten).to eq([user.email])
       end
@@ -71,8 +72,10 @@ RSpec.describe UsersController, type: :controller do
         old_email = user.email
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
-        post :apply_edited_email,
-             params: { token: user.generate_email_change_token("bob@bob.ca") }
+        perform_enqueued_jobs do
+          post :apply_edited_email,
+               params: { token: user.generate_email_change_token("bob@bob.ca") }
+        end
         expect(response).to redirect_to root_path
         expect(ActionMailer::Base.deliveries.count).to eq(1)
         expect(ActionMailer::Base.deliveries.first.to.first).to eq(old_email)
@@ -132,7 +135,7 @@ RSpec.describe UsersController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
         post :flag, params: { flagged_user: user.id, flag: "flag" }
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -159,7 +162,7 @@ RSpec.describe UsersController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
         put :remove_flag, params: { repo_user_id: user.id, flag_msg: "abc" }
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
   end
@@ -332,15 +335,17 @@ RSpec.describe UsersController, type: :controller do
 
       it "should change the password" do
         @oldpass = User.last.password
-        patch :change_password,
-              params: {
-                username: User.last.username,
-                user: {
-                  old_password: "asa32A353#",
-                  password: "v3ryS3cur3P4ssw0rd",
-                  password_confirmation: "v3ryS3cur3P4ssw0rd"
+        perform_enqueued_jobs do
+          patch :change_password,
+                params: {
+                  username: User.last.username,
+                  user: {
+                    old_password: "asa32A353#",
+                    password: "v3ryS3cur3P4ssw0rd",
+                    password_confirmation: "v3ryS3cur3P4ssw0rd"
+                  }
                 }
-              }
+        end
         @newpass = User.find(User.last.id).password
         expect(@newpass).not_to eq(@oldpass)
         expect(ActionMailer::Base.deliveries.count).to eq(1)
@@ -360,6 +365,7 @@ RSpec.describe UsersController, type: :controller do
                   password_confirmation: "Password2"
                 }
               }
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries.count).to eq(0)
         expect(response).to have_http_status(:success)
         expect(flash[:alert]).to eq("Incorrect current password.")
@@ -377,6 +383,7 @@ RSpec.describe UsersController, type: :controller do
                 }
               }
         @newpass = User.find(User.last.id).password
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries.count).to eq(0)
         expect(@newpass).to eq(@oldpass)
         expect(response).to have_http_status(:success)
@@ -393,12 +400,14 @@ RSpec.describe UsersController, type: :controller do
       end
 
       it "should send confirmation email" do
-        post :change_email,
-             params: {
-               new_email: "bobbb@bobbb.ca",
-               confirm_new_email: "bobbb@bobbb.ca",
-               current_password: "asa32A353#"
-             }
+        perform_enqueued_jobs do
+          post :change_email,
+               params: {
+                 new_email: "bobbb@bobbb.ca",
+                 confirm_new_email: "bobbb@bobbb.ca",
+                 current_password: "asa32A353#"
+               }
+        end
         expect(response).to redirect_to settings_admin_path
         expect(flash[:notice]).to eq(
           "A confirmation email has been sent to the new email"
@@ -447,7 +456,7 @@ RSpec.describe UsersController, type: :controller do
           post :change_programs, params: { user_id: user.id, volunteer: 1 }
         }.to change(Program, :count).by(0)
         expect(response).to redirect_to root_path
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
       end
     end
 

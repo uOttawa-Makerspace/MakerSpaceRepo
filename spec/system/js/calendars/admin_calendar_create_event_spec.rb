@@ -387,9 +387,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
     open_add_modal
     fill_datetime("start_time_field", "2027-03-17T10:00")
 
-    dismiss_confirm("Are you sure you want to exit? All changes will be lost.") do
-      click_button "Cancel"
-    end
+    dismiss_confirm_click "Cancel", "Are you sure you want to exit? All changes will be lost."
 
     expect(page).to have_css("#eventModal[data-shown='true']")
     expect(field_value("start_time_field")).to eq("2027-03-17T10:00")
@@ -403,7 +401,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
     select "Weekly", from: "recurrence_frequency"
     check "all_day_checkbox"
 
-    accept_confirm { click_button "Cancel" }
+    accept_confirm_click "Cancel"
     confirm_modal_hidden
 
     expect(page).to have_css("#recurrence_options", visible: :hidden)
@@ -445,15 +443,30 @@ RSpec.describe "Admin calendar: creating events", type: :system do
 
     def start_modal_with_slot
       open_add_modal_on_week
-      fill_datetime("start_time_field", slot_start)
-      fill_datetime("end_time_field", slot_end)
+      fill_slot(slot_start, slot_end)
     end
 
-    # The list is read once it shows the server's answer for the times in the form.
-    def staff_options
-      expect(page).to have_css("#staff_select[data-ranked]", visible: :all)
+    # The times are applied when the end field loses focus (its change event).
+    def fill_slot(start, finish)
+      fill_datetime("start_time_field", start)
+      fill_datetime("end_time_field", finish)
+      find_by_id("end_time_field").send_keys(:tab)
+    end
+
+    # The list is read once it shows the server's answer for the slot, and for the
+    # recurrence rule when one is expected (an earlier answer, such as the one for the
+    # times the modal opens with, does not count).
+    def staff_options(start = slot_start, finish = slot_end, rule: nil)
+      wait_until("expected: ranked_for?(start, finish, rule)") { ranked_for?(start, finish, rule) }
       find("#staff_select + .ts-wrapper .ts-control").click
-      page.all(".ts-dropdown .option").map(&:text)
+      # Opening the list draws it again; an option replaced while it is read is read anew.
+      page.document.synchronize { page.all(".ts-dropdown .option", minimum: 2).map(&:text) }
+    end
+
+    def ranked_for?(start, finish, rule)
+      asked = Rack::Utils.parse_query(find_by_id("staff_select", visible: :all)["data-ranked"].to_s)
+      asked["start"] == toronto_utc(start).iso8601(3) && asked["end"] == toronto_utc(finish).iso8601(3) &&
+        (rule ? asked["recurrence_rule"].to_s.include?(rule) : asked["recurrence_rule"].blank?)
     end
 
     it "marks a staff member whose one-off unavailability overlaps the slot and lists them after the free ones", js: true, skip_bullet: true do
@@ -470,10 +483,9 @@ RSpec.describe "Admin calendar: creating events", type: :system do
     it "marks nobody when the slot is clear of the unavailability", js: true, skip_bullet: true do
       unavailability_around_slot
       open_add_modal_on_week
-      fill_datetime("start_time_field", "2027-03-19T09:00")
-      fill_datetime("end_time_field", "2027-03-19T10:00")
+      fill_slot("2027-03-19T09:00", "2027-03-19T10:00")
 
-      expect(staff_options.join).not_to include("Unavailable")
+      expect(staff_options("2027-03-19T09:00", "2027-03-19T10:00").join).not_to include("Unavailable")
     end
 
     it "marks a staff member with a repeating unavailability for a one-off slot on one of its days", js: true, skip_bullet: true do
@@ -488,7 +500,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
       start_modal_with_slot
       select "Daily", from: "recurrence_frequency"
 
-      expect(staff_options.last).to include("(Unavailable")
+      expect(staff_options(rule: "FREQ=DAILY").last).to include("(Unavailable")
     end
 
     # Two repeating rules are compared over the four weeks after the slot.
@@ -497,7 +509,7 @@ RSpec.describe "Admin calendar: creating events", type: :system do
       start_modal_with_slot
       select "Daily", from: "recurrence_frequency"
 
-      expect(staff_options.last).to include("(Unavailable")
+      expect(staff_options(rule: "FREQ=DAILY").last).to include("(Unavailable")
     end
   end
 end

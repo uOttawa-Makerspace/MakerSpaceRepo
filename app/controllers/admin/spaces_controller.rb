@@ -14,21 +14,17 @@ class Admin::SpacesController < AdminAreaController
 
   def create
     space = Space.new(space_params)
-    flash_write(space, "spaces.not_created", t("admin_area.spaces.flash.created")) { space.save_with_popular_hours }
+    write_flash(space, "errors.admin.spaces.not_created",
+                t("admin_area.spaces.flash.created")) { space.save_with_popular_hours }
     redirect_back(fallback_location: root_path)
   end
 
   def create_sub_space
     if params[:name].present?
-      sub_space =
-        SubSpace.create(
-          name: params[:name],
-          space: Space.find(params[:space_id])
-        )
-      sub_space.approval_required =
-        params[:approval_required] == "1"
-      sub_space.save
-      flash[:notice] = t("admin_area.spaces.flash.sub_space_created")
+      sub_space = SubSpace.new(name: params[:name], space: Space.find(params[:space_id]),
+                               approval_required: params[:approval_required] == "1")
+      write_flash(sub_space, "errors.admin.spaces.sub_space_not_created",
+                  t("admin_area.spaces.flash.sub_space_created")) { sub_space.save }
     else
       flash[:alert] = t("admin_area.spaces.flash.sub_space_name_missing")
     end
@@ -83,15 +79,13 @@ class Admin::SpacesController < AdminAreaController
   def edit
     @staff_needed_calendars = StaffNeededCalendar.where(space: params[:id])
     @new_training = Training.new
-    @sub_spaces = SubSpace.where(space: Space.find(params[:id]))
+    @sub_spaces = SubSpace.where(space_id: params[:id]).order(:name)
     # readers seen tapping but not registered (those already in pi_readers show in the tables above)
     registered = PiReader.pluck(:pi_mac_address).filter_map { |mac| PiReader.normalize_mac(mac) }.to_set
     unknown = TapBoxLog.unknown_readers_seen.reject { |mac, _seen| registered.include?(mac) }
     @unknown_readers = unknown.first(UNKNOWN_READERS_SHOWN)
     @unknown_readers_more = unknown.size - @unknown_readers.size
-    admins = User.where(role: "admin").order("LOWER(name) ASC")
-    @admin_options = admins.map { |admin| [admin.name, admin.id] }
-    @admin_options.unshift([t("admin_area.spaces.edit.select_admin"), -1])
+    @admin_options = User.admin_options.unshift([t("admin_area.spaces.edit.select_admin"), -1])
     @space = Space.find(params[:id])
     count_training_records
   end
@@ -110,13 +104,13 @@ class Admin::SpacesController < AdminAreaController
     @space = Space.find(params[:space_id])
     max_capacity = params[:max_capacity].to_i
     max_capacity = nil if max_capacity.zero? # 0 is no limit
-    flash_write(@space, "spaces.capacity_not_updated", t("admin_area.spaces.flash.capacity_updated")) { @space.update(max_capacity: max_capacity) }
+    write_flash(@space, "errors.admin.spaces.capacity_not_updated", t("admin_area.spaces.flash.capacity_updated")) { @space.update(max_capacity: max_capacity) }
     redirect_back(fallback_location: root_path)
   end
 
   def update_keycode
     @space = Space.find(params[:space_id])
-    flash_write(@space, "spaces.keycode_not_updated", t("admin_area.spaces.flash.keycode_updated")) { @space.update(keycode: params[:keycode]) }
+    write_flash(@space, "errors.admin.spaces.keycode_not_updated", t("admin_area.spaces.flash.keycode_updated")) { @space.update(keycode: params[:keycode]) }
     redirect_back(fallback_location: root_path)
   end
 
@@ -132,7 +126,7 @@ class Admin::SpacesController < AdminAreaController
     space_manager_join =
       SpaceManagerJoin.new(user_id: @space_manager.id, space_id: @space.id)
 
-    flash_write(space_manager_join, "spaces.manager_not_added", t("admin_area.spaces.flash.manager_added")) { space_manager_join.save }
+    write_flash(space_manager_join, "errors.admin.spaces.manager_not_added", t("admin_area.spaces.flash.manager_added")) { space_manager_join.save }
     redirect_to admin_spaces_path
   end
 

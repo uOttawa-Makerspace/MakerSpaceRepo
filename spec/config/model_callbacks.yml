@@ -1,0 +1,46 @@
+# Every Active Record callback whose code lives under app/, checked by spec/config/model_callbacks_spec.rb.
+#
+# A callback may only do work inside the app (AGENTS.md, "Model callbacks: internal yes, external no"):
+#   normalise        set the record's own attributes (may read other rows)
+#   refuse_delete    stop a destroy with an error (throw :abort)
+#   internal_record  write app-internal rows (activity or audit rows, clearing a reference)
+#   touch            touch a parent record
+#   counter          keep a counter column
+#   broadcast        broadcast a Turbo or Action Cable update
+#   internal_job     enqueue an idempotent internal job, after commit
+# Mail to people, Shopify, Google, payments and any other HTTP call are never done from a callback.
+#
+# method is the method name, "block" for a proc or lambda, or the class name of a callback object.
+# A callback with an if: or unless: condition also has covered_by: which step of
+# spec/config/model_callback_side_effects_spec.rb (create, update, touch, destroy) meets the condition, or why none does.
+# The event is the callback chain: after_create_commit is kind after, event commit.
+- { model: Certification, kind: before, event: validation, method: assign_share_token, category: normalise }
+- { model: CouponCode, kind: before, event: destroy, method: refuse_deletion_once_claimed, category: refuse_delete,
+    covered_by: "destroy (a direct destroy, not through an association)" }
+- { model: LearningModule, kind: before, event: save, method: block, category: normalise }
+- { model: LearningModule, kind: before, event: save, method: capitalize_title, category: normalise }
+- { model: LearningModule, kind: before, event: create, method: set_order, category: normalise }
+- { model: LearningModuleTrack, kind: before, event: save, method: check_scorm_status, category: normalise }
+- { model: LockerRental, kind: before, event: validation, method: set_cancellation_date, category: normalise,
+    covered_by: "none: the factory's rental is not cancelled; the callback only sets cancelled_at" }
+- { model: Membership, kind: before, event: create, method: set_dates, category: normalise }
+- { model: Order, kind: before, event: save, method: set_order_status, category: normalise }
+- { model: OrderItem, kind: before, event: save, method: finalize, category: normalise }
+- { model: PiReader, kind: before, event: validation, method: normalize_mac_address, category: normalise }
+- { model: ProficientProject, kind: before, event: validation, method: capitalize_title, category: normalise,
+    covered_by: "create (a new title)" }
+- { model: ProficientProjectSession, kind: before, event: destroy, method: refuse_destroy, category: refuse_delete }
+- { model: ProjectProposal, kind: before, event: save, method: block, category: normalise }
+- { model: ProjectProposal, kind: before, event: create, method: block, category: normalise }
+- { model: ProjectProposal, kind: before, event: update, method: block, category: normalise }
+- { model: Repository, kind: before, event: save, method: block, category: normalise }
+- { model: Repository, kind: before, event: create, method: block, category: normalise }
+- { model: Repository, kind: before, event: update, method: block, category: normalise }
+- { model: Space, kind: before, event: destroy, method: refuse_deletion_while_history_exists, category: refuse_delete }
+- { model: StaffSpace, kind: before, event: save, method: ensure_color, category: normalise }
+- { model: TrainingSession, kind: before, event: save, method: check_course, category: normalise }
+- { model: User, kind: before, event: validation, method: translate_faculty, category: normalise }
+- { model: UserBookingApproval, kind: before, event: save, method: mirror_status_in_approved_column, category: normalise }
+- { model: VolunteerTask, kind: before, event: destroy, method: refuse_deletion_while_awarded, category: refuse_delete }
+- { model: WalkInSafetySheet, kind: after, event: initialize, method: set_supervisor_information, category: normalise }
+- { model: WalkInSafetySheet, kind: before, event: create, method: set_supervisor_information, category: normalise }

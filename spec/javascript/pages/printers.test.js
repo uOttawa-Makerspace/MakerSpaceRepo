@@ -1,17 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const instances = [];
-vi.mock("tom-select", () => ({
-  default: class {
-    constructor(el, options) {
-      this.el = el;
-      this.options = options;
-      el.tomselect = this;
-      instances.push(this);
-    }
-  },
-}));
+import { describe, expect, it, vi } from "vitest";
 
 await import("../../../app/javascript/entrypoints/printers.js");
 
@@ -22,18 +10,13 @@ const page = `
     <option value="1">Ultimaker 2+ (UM2P)</option>
     <option value="2">Replicator 2 (RPL2)</option>
   </select>
-  <span id="newPrinterCode">PrinterCode</span>
-  <select id="remove_printer"><option value="">Select a printer...</option></select>`;
+  <span id="newPrinterCode">PrinterCode</span>`;
 
 // The page script runs on every Turbo page load.
 function load(html) {
   document.body.innerHTML = html;
   document.dispatchEvent(new Event("turbo:load"));
 }
-
-beforeEach(() => {
-  instances.length = 0;
-});
 
 describe("printers page script", () => {
   it("shows the code of the model picked first", () => {
@@ -54,12 +37,6 @@ describe("printers page script", () => {
     $("model_id").addEventListener("change", changes);
     document.dispatchEvent(new Event("turbo:load"));
     expect(changes).not.toHaveBeenCalled();
-  });
-
-  it("makes one picker for the printer to remove, also on a later load", () => {
-    load(page);
-    document.dispatchEvent(new Event("turbo:load"));
-    expect(instances.map((i) => i.el.id)).toEqual(["remove_printer"]);
   });
 
   it("shows no code when there are no printer models", () => {
@@ -92,6 +69,5 @@ describe("printers page script", () => {
 
   it("does nothing on a page without its fields", () => {
     expect(() => load("<p>elsewhere</p>")).not.toThrow();
-    expect(instances).toEqual([]);
   });
 });

@@ -1,0 +1,24 @@
+en:
+  pagination:
+    label: "Pagination"
+    displaying_html: "Displaying <b>%{from}</b> - <b>%{to}</b> of <b>%{total}</b> %{noun}"
+    nouns:
+      orders: "orders"
+      project_kits: "project kits"
+      badges: "badges"
+      training_sessions: "training sessions"
+      questions: "questions"
+      repositories: "repositories"
+      users: "users"
+fr:
+  pagination:
+    label: "Pagination"
+    displaying_html: "Affichage de <b>%{from}</b> à <b>%{to}</b> sur <b>%{total}</b> %{noun}"
+    nouns:
+      orders: "commandes"
+      project_kits: "trousses de projet"
+      badges: "badges"
+      training_sessions: "séances de formation"
+      questions: "questions"
+      repositories: "dépôts"
+      users: "utilisateurs"

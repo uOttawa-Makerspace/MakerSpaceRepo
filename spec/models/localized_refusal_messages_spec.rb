@@ -76,7 +76,7 @@ RSpec.describe "Localized refusal messages" do
       refusal = lambda do |locale|
         in_locale(locale) do
           hour = VolunteerHour.new(user: create(:user))
-          hour.save_hand_logged(volunteer_task_id: task.id, date_of_task: Date.current + 1, total_time: 2)
+          hour.save_hand_logged({ volunteer_task_id: task.id, date_of_task: Date.current + 1, total_time: 2 }, by: hour.user)
           hour.errors[:date_of_task]
         end
       end

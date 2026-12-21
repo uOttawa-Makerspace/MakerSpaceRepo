@@ -12,7 +12,15 @@ require "rails_helper"
 # Mon 2027-03-15 builds the nonexistent 2027-03-14 02:xx and raises
 # TZInfo::PeriodNotFound. The check now runs on TimeWithZone values, which shift
 # a nonexistent time forward instead.
-RSpec.describe "Calendar JSON across DST changes", type: :request do
+RSpec.describe "Calendar JSON across DST changes",
+  type: :request,
+  mutant_expression: [
+    "Staff::MyCalendarController*",
+    "Api::V1::ShiftsController*",
+    "Admin::EventsController*",
+    "Admin::CalendarController*",
+    "Staff::UnavailabilitiesController*",
+  ] do
   include SpacesSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 
@@ -32,7 +40,7 @@ RSpec.describe "Calendar JSON across DST changes", type: :request do
 
   after { travel_back }
 
-  describe "GET /staff/my_calendar/json/:id" do
+  describe "GET /staff/my_calendar/json/:id", mutant_expression: "Staff::MyCalendarController#json" do
     let(:feed) { "/staff/my_calendar/json/#{space.id}" }
 
     def rows_for(event) = response.parsed_body.select { |r| r["id"].start_with?("event-#{event.id}") }
@@ -152,7 +160,7 @@ RSpec.describe "Calendar JSON across DST changes", type: :request do
     end
   end
 
-  describe "GET /api/v1/spaces/:id/shifts" do
+  describe "GET /api/v1/spaces/:id/shifts", mutant_expression: "Api::V1::ShiftsController#index" do
     let(:staff) { create(:user, :staff).tap { |u| StaffSpace.create!(user: u, space: space) } }
 
     def shifts(from, to)
@@ -228,7 +236,12 @@ RSpec.describe "Calendar JSON across DST changes", type: :request do
 
   # These endpoints send the stored row or, for the unavailabilities feeds, its occurrence in the range asked for;
   # the allDay check runs on each row's own start/end.
-  describe "row endpoints with an event / unavailability ending on the day after a change" do
+  describe "row endpoints with an event / unavailability ending on the day after a change",
+    mutant_expression: [
+      "Admin::EventsController#json",
+      "Admin::CalendarController#unavailabilities_json",
+      "Staff::UnavailabilitiesController#json",
+    ] do
     let(:staff) { create(:user, :staff) }
 
     def unavailabilities_of(body, user) = body.find { |s| s["id"] == user.id }["unavailabilities"]

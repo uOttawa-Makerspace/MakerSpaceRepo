@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { disposeBootstrapComponents } from "../../../app/javascript/src/bootstrap_components.js";
 
 vi.mock("flatpickr", () => ({}));
 
@@ -18,6 +20,11 @@ vi.mock("../../../app/javascript/src/calendar_helper", () => ({
 vi.mock("../../../app/javascript/src/csrf", () => ({ csrfHeaders: (h) => h }));
 
 await import("../../../app/javascript/entrypoints/calendar.js");
+
+// A refused colour shows a toast, which fades in on a Bootstrap timer that
+// outlives the example. Leave the page as Turbo does, so the fade ends here and
+// not after the test file's window is gone.
+afterEach(disposeBootstrapComponents);
 
 describe("admin calendar entrypoint", () => {
   it("does nothing on a page without the calendar", () => {

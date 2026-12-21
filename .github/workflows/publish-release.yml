@@ -1,14 +1,14 @@
 name: Publish release
 
-# Recovery for the release step of CI & Deploy: tags a shipped release, publishes the GitHub
-# Release and opens the master -> staging sync PR. It builds and deploys nothing, and only
-# publishes a release whose production deploy succeeded. The image that is already deployed keeps
-# the CHANGELOG.md it was built with until the next deploy.
+# Recovery for the release step of CI & Deploy: tags a shipped release and publishes the GitHub
+# Release. It builds and deploys nothing, and only publishes a release whose production deploy
+# succeeded. The image that is already deployed keeps the CHANGELOG.md it was built with until
+# the next deploy.
 on:
   workflow_dispatch:
     inputs:
       sha:
-        description: "Master squash commit of the release (a short sha is accepted)"
+        description: "Master merge commit of the release (a short sha is accepted)"
         required: true
 
 permissions:
@@ -24,11 +24,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      pull-requests: write
+      pull-requests: read
       actions: read
     env:
-      # A PR opened with the built-in token runs no workflows; see RELEASE_BOT_TOKEN in main.yml.
-      GH_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN || github.token }}
+      GH_TOKEN: ${{ github.token }}
       TARGET_REF: refs/heads/master
       INPUT_SHA: ${{ inputs.sha }}
       NOTES_ONLY: "true"
@@ -89,6 +88,3 @@ jobs:
           VERSION: ${{ steps.target.outputs.version }}
           SHIPPED: ${{ steps.target.outputs.shipped }}
         run: .github/scripts/release-publish.sh
-
-      - name: Open the master -> staging sync PR
-        run: .github/scripts/release-sync.sh

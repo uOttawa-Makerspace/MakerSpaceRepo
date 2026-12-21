@@ -12,7 +12,7 @@
 
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t("msr_mailer.volunteer_task.hello") %></p>
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
-  <%= t(".new_request_html", task: tag.b(@volunteer_task.title.capitalize)) %> <br />
+  <%= t(".new_request_html", task: tag.b(@volunteer_task.localized_title.capitalize)) %> <br />
   <%= t("msr_mailer.volunteer_task.check_html", link: link_to(t("msr_mailer.volunteer_task.here"), "https://makerepo.com/volunteer_task_requests/")) %><br />
   <%= t("msr_mailer.volunteer_task.more_info", email: @email_staff) %>
 </p>

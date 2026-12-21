@@ -1,0 +1,26 @@
+<% content_for :preheader do %>
+  <%= t(".preheader") %>
+<% end %>
+
+<% content_for :team_name do %>
+  <%= t("layouts.mailer.makerrepo_team") %>
+<% end %>
+
+<% content_for :why_received do %>
+  <%= t(".why_received_html", site_link: link_to("makerepo.com", "https://makerepo.com", style: "text-decoration: underline; color: #999999; font-size: 12px; text-align: center;")) %>
+<% end %>
+
+<% profile_url = user_url(@user.username) %>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t("msr_mailer.account.hello", name: @user.name) %></p>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
+  <%= t(".from_to_html", previous: tag.b(@old_username), new: tag.b(@user.username)) %>
+</p>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
+  <%= t(".sign_in") %>
+</p>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
+  <%= t(".profile_html", link: link_to(profile_url, profile_url)) %>
+</p>
+<p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
+  <%= t(".questions_html", contact: mail_to("uottawa.makerepo@gmail.com")) %>
+</p>

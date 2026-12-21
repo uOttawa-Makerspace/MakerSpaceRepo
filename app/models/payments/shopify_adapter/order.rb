@@ -43,9 +43,10 @@ module Payments
       end
 
       # The line items that buy CC Money.
-      def self.cc_items(hook)
-        Array.wrap(hook["line_items"]).select { |i| i.is_a?(Hash) && i["product_id"].to_i == CC_PRODUCT_ID }
-      end
+      def self.cc_items(hook) = Array.wrap(hook["line_items"]).select { |item| cc_item?(item) }
+
+      # Whether one line item buys CC Money.
+      def self.cc_item?(item) = item.is_a?(Hash) && item["product_id"].to_i == CC_PRODUCT_ID
 
       def self.parse_time(value)
         Time.zone.parse(value.to_s) if value.present?

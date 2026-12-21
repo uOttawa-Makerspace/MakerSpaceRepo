@@ -1,53 +1,22 @@
-<% begin %>
-  <br>
-  <h2 style="text-align: center"><b>Badges</b></h2>
+<br>
+<h2 style="text-align: center"><b>Badges</b></h2>
 
-  <div class="apple_pagination text-center">
-    <% if @pagy.count > 0 %>
-      <small class="text-muted">
-        Displaying badges <b><%= @pagy.from %></b> - <b><%= @pagy.to %></b> of <b><%= @pagy.count %></b> in total
-      </small>
-    <% end %>
-    <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-  </div>
-  <br>
+<%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.badges')) %>
+<br>
 
-  <div style="width: 100%;" class="row">
-    <% @badge_data.each do |badges| %>
-      <div class="col-md-3">
-        <p style="text-align: center">
-          <% if badges.training.has_badge %>
-            <% if badges.user_id.present? %>
-              <%= link_to(badges.user.name, user_path(badges.user.username)) %>
-            <% else %>
-              <%= badges.user.name %>
-            <% end %>
-        </p>
+<div style="width: 100%;" class="row">
+  <% @badge_data.each do |badges| %>
+    <div class="col-md-3">
+      <p style="text-align: center">
+        <%= link_to(badges.user.name, user_path(badges.user.username)) %>
+      </p>
 
-            <a style="width: 150px;" class="mx-auto w-100!important d-block" target="_blank" href="<%= badge_path(badges.badge_param) %>">
-              <%= render "badge_icon", width: 150, height: 150, level: badges.level, name: badges.training.localized_name, skill: badges.training.skill_id %>
-            </a>
-          <% end %>
-      </div>
-    <% end %>
-  </div>
-  <br>
+      <a style="width: 150px;" class="mx-auto w-100!important d-block" target="_blank" href="<%= badge_path(badges.badge_param) %>">
+        <%= render "badge_icon", width: 150, height: 150, level: badges.level, name: badges.training.localized_name, skill: badges.training.skill_id %>
+      </a>
+    </div>
+  <% end %>
+</div>
+<br>
 
-  <div class="apple_pagination text-center">
-    <% if @pagy.count > 0 %>
-      <small class="text-muted">
-        Displaying badges <b><%= @pagy.from %></b> - <b><%= @pagy.to %></b> of <b><%= @pagy.count %></b> in total
-      </small>
-    <% end %>
-    <%== @pagy.series_nav(:bootstrap) if @pagy.pages > 1 %>
-  </div>
-
-<% rescue => e %>
-  <div class="alert alert-danger" style="width: 100%; text-align: center">
-    An error has occurred while getting the badges, try again later or contact technical support. Sorry for the
-    inconvenience.
-    <% if Rails.env.development? %>
-      <br><small><%= e.message %></small>
-    <% end %>
-  </div>
-<% end %>
+<%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.badges')) %>

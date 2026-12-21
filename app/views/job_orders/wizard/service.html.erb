@@ -33,7 +33,7 @@
               <%= f.file_field :user_files, required: is_required, multiple: false, name: 'job_task[user_files][]', class: 'form-control' %>
               <% unless is_required %>
                 <button class="btn btn-danger delete-file-button" type="button">
-                  <i class="fa fa-trash"></i>
+                  <i class="fa-solid fa-trash-can"></i>
                 </button>
               <% end %>
             </div>
@@ -104,9 +104,9 @@
                         aria-controls="collapse-<%= sg.id %>"
                         data-service-group="<%= sg.id %>">
                   <div>
-                    <strong><%= sg.name %></strong>
-                    <% if sg.description.present? %>
-                      <p class="text-muted small mt-1 mb-0"><%= sg.description %></p>
+                    <strong><%= sg.localized_name %></strong>
+                    <% if sg.localized_description.present? %>
+                      <p class="text-muted small mt-1 mb-0"><%= sg.localized_description %></p>
                     <% end %>
                   </div>
                 </button>
@@ -117,15 +117,7 @@
                   data-bs-parent="#serviceGroupsAccordion">
                 <div class="accordion-body text-start">
                   <% if sg.text_field_true? %>
-                    <div class="form-check mb-2">
-                      <%= f.radio_button :job_service_id, 'custom', 
-                          class: 'form-check-input service-radio', 
-                          id: "custom_service_radio_#{sg.id}",
-                          data: { service_group: sg.id } %>
-                      <%= f.label :job_service_id, t('job_orders.wizard.step_2.enter_custom_settings'), 
-                          value: 'custom', class: 'form-check-label', for: "custom_service_radio_#{sg.id}" %>
-                      <%= text_field_tag "job_service_name_#{sg.id}", @job_task.job_service&.user_created? ? @job_task.job_service.name : nil, class: 'form-control mt-2 service-name-field', data: { service_group: sg.id } %>
-                    </div>
+                    <%= render "job_orders/wizard/custom_service_option", f: f, service_group: sg, custom_service: @job_task.custom_service_in(sg) %>
                   <% else %>
                     <% sg.job_services.not_user_created.not_deleted.order(created_at: :asc).each do |service| %>
                       <div class="form-check mb-2">
@@ -135,22 +127,14 @@
                             data: { service_group: sg.id } %>
                         <%= f.label :job_service_id, job_service_label(service, @user), 
                             value: service.id, class: "form-check-label", for: "service_#{service.id}" %>
-                        <% if service.description.present? %>
-                          <p class="text-muted small mb-1"><%= service.description %></p>
+                        <% if service.localized_description.present? %>
+                          <p class="text-muted small mb-1"><%= service.localized_description %></p>
                         <% end %>
                       </div>
                     <% end %>
 
                     <% if sg.text_field_option? %>
-                      <div class="form-check mb-2">
-                        <%= f.radio_button :job_service_id, 'custom', 
-                            class: 'form-check-input service-radio', 
-                            id: "custom_service_radio_#{sg.id}",
-                            data: { service_group: sg.id } %>
-                        <%= f.label :job_service_id, t('job_orders.wizard.step_2.enter_custom_settings'), 
-                            value: 'custom', class: 'form-check-label', for: "custom_service_radio_#{sg.id}" %>
-                        <%= text_field_tag "job_service_name_#{sg.id}", @job_task.job_service&.user_created? ? @job_task.job_service.name : nil, class: 'form-control mt-2 service-name-field', data: { service_group: sg.id } %>
-                      </div>
+                      <%= render "job_orders/wizard/custom_service_option", f: f, service_group: sg, custom_service: @job_task.custom_service_in(sg) %>
                     <% end %>
                   <% end %>
                 </div>
@@ -160,11 +144,11 @@
         </div>
       <% end %>
 
-      <% if @job_type.comments.present? %>
+      <% if @job_type.localized_comments.present? %>
         <div class="form-group col-lg-6 mx-auto">
           <br>
           <div class="alert alert-warning">
-            <i class="fa fa-warning"></i> <%= sanitize @job_type.comments %>
+            <i class="fa-solid fa-triangle-exclamation"></i> <%= sanitize @job_type.localized_comments %>
           </div>
         </div>
       <% end %>
@@ -185,7 +169,7 @@
 <div class="upload-file-input mb-2 gap-2" id="new-file-input" style="display: none;">
   <input type="file" name="job_task[user_files][]" class="form-control" />
   <button class="btn btn-danger delete-file-button" type="button">
-    <i class="fa fa-trash"></i>
+    <i class="fa-solid fa-trash-can"></i>
   </button>
 </div>
 

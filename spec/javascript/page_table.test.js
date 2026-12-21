@@ -14,11 +14,12 @@ vi.mock("datatables.net-bs5", () => ({
       el.built = true;
       built.push({ el, options });
     },
-    { isDataTable: (el) => Boolean(el.built) },
+    { ext: {}, isDataTable: (el) => Boolean(el.built) },
   ),
 }));
 
 const { pageTable } = await import("../../app/javascript/src/page_table.js");
+const { default: DataTable } = await import("datatables.net-bs5");
 
 beforeEach(() => {
   built.length = 0;
@@ -48,6 +49,10 @@ describe("pageTable", () => {
     pageTable(table());
     expect(pageTable(table())).toBeNull();
     expect(built).toHaveLength(1);
+  });
+
+  it("makes a table that fails to build throw instead of showing an alert", () => {
+    expect(DataTable.ext.errMode).toBe("throw");
   });
 
   it("builds nothing and keeps the Turbo copy of a page without the table", () => {

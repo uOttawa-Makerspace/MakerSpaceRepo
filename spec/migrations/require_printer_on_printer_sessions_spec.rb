@@ -12,8 +12,6 @@ RSpec.describe RequirePrinterOnPrinterSessions do
     PrinterSession.reset_column_information
   end
 
-  after { PrinterSession.reset_column_information }
-
   def insert_session(printer_id)
     PrinterSession.insert_all!([{ printer_id: printer_id, in_use: true, created_at: Time.current, updated_at: Time.current }])
   end

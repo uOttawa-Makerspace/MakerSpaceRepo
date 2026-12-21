@@ -16,4 +16,9 @@ class JobTaskQuote < ApplicationRecord
   def service_total
     (service_quantity || 0) * (service_price || 0)
   end
+
+  # The base fee plus the parts fee, exact (not rounded to the cent).
+  def total
+    price + service_total
+  end
 end

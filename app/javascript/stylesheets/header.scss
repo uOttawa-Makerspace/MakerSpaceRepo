@@ -1,4 +1,4 @@
-@import "shared/variables";
+@import "tokens/bootstrap";
 
 @mixin collapsed-drawer {
   .navbar-collapse {
@@ -127,6 +127,29 @@
     outline: solid 2px;
     margin-right: 0.25rem;
     object-fit: cover;
+  }
+
+  // The guest's sign-in slot on the collapsed bar starts from zero width and takes the space
+  // left, so the brand, the sign-in link and the toggler always share one line: a flex item
+  // wraps by its starting size, and a wider font would otherwise push the toggler down.
+  .navbar-sign-in {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  // Phones narrower than 400px show "Sign in" alone; Register is in the sign-in dialog.
+  .navbar-sign-in-short {
+    display: none;
+  }
+
+  @media (max-width: 399.98px) {
+    .navbar-sign-in-full {
+      display: none;
+    }
+
+    .navbar-sign-in-short {
+      display: inline;
+    }
   }
 
   .navbar-brand {

@@ -5,7 +5,8 @@ require "rails_helper"
 # The learning area in French: page wording, level and status names, messages
 # after an action, and the skills track page. The English wording is pinned by
 # the other learning area specs and by the English examples here.
-RSpec.describe "Learning area in French", type: :request do
+RSpec.describe "Learning area in French", type: :request,
+  mutant_expression: ["LearningAreaController*", "LearningModuleTrackController*"] do
   include ActiveJob::TestHelper
 
   let(:training) { create(:training, name_en: "Laser", name_fr: "Découpe laser") }
@@ -21,7 +22,7 @@ RSpec.describe "Learning area in French", type: :request do
     end
   end
 
-  describe "the module list" do
+  describe "the module list", mutant_expression: "LearningAreaController#index" do
     it "shows headings, level names, progress counts and the admin tools in French" do
       create(:learning_module, training:, title: "Sub one", level: "Intermediate", subskill: "Cutting")
       sign_in_as(:admin)
@@ -53,7 +54,7 @@ RSpec.describe "Learning area in French", type: :request do
     end
   end
 
-  describe "a module page" do
+  describe "a module page", mutant_expression: ["LearningAreaController#show", "LearningAreaController#subskill"] do
     it "offers to start a module that is not begun" do
       sign_in_as(:regular)
       get learning_area_path(beginner, fr)
@@ -131,7 +132,7 @@ RSpec.describe "Learning area in French", type: :request do
     end
   end
 
-  describe "the module form" do
+  describe "the module form", mutant_expression: ["LearningAreaController#new", "LearningAreaController#edit"] do
     before { sign_in_as(:admin) }
 
     it "labels the new module form in French with the level keys as option values" do
@@ -214,7 +215,7 @@ RSpec.describe "Learning area in French", type: :request do
     end
   end
 
-  describe "the skills track page" do
+  describe "the skills track page", mutant_expression: "LearningModuleTrackController#index" do
     let!(:skill) { create(:skill, name: "Fabrication") }
 
     before { training.update!(skill:) }
@@ -237,5 +238,17 @@ RSpec.describe "Learning area in French", type: :request do
 
       expect(Nokogiri::HTML(response.body).at_css("p[style='float: right'] span").text).to eq("Maître")
     end
+  end
+
+  it "refuses a photo of another file type with a French message" do
+    sign_in_as(:admin)
+    pdf = Rack::Test::UploadedFile.new(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "image/png")
+
+    patch learning_area_path(beginner, fr), params: { learning_module: { photos: [pdf] } }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(flash[:alert]).to eq("Le module d'apprentissage n'a pas été modifié. " \
+                                "Photos RepoFile1.pdf a un type de fichier non autorisé (application/pdf)")
+    expect(beginner.reload.photos).to be_empty
   end
 end

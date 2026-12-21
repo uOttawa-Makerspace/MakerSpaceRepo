@@ -5,7 +5,9 @@ require "rails_helper"
 # GET /admin/calendar/staff_conflicts: the event dialog's staff ranking. The proposed event's occurrences over four
 # weeks (RecurringSeries) are checked against each staff member's stored and external-calendar unavailabilities, on
 # the server, in Toronto time whatever the zone of the browser that asks.
-RSpec.describe "Admin calendar staff conflicts", type: :request do
+RSpec.describe "Admin calendar staff conflicts",
+  type: :request,
+  mutant_expression: "Admin::Calendar::StaffConflictsController*" do
   include SpacesSpecHelpers
   include ActiveSupport::Testing::TimeHelpers
 

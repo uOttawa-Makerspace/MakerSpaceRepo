@@ -6,7 +6,7 @@ require "rails_helper"
 # variables its partials draw from), for populated, repeated and empty data,
 # with and without a date range. Templates are not rendered here; the rendered
 # pages are covered in spec/requests/admin_report_generator_request_spec.rb.
-RSpec.describe Admin::ReportGeneratorController, type: :controller, skip_bullet: true do
+RSpec.describe Admin::ReportGeneratorController, type: :controller do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:march_10) { Time.utc(2026, 3, 10, 15, 0, 0) }
@@ -189,6 +189,22 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller, skip_bullet:
     end
   end
 
+  describe "space order" do
+    # "Space One" is added first, so it comes first in the table; the reports
+    # list the spaces by name all the same.
+    before { create(:space, name: "Space Alpha") }
+
+    it "lists the spaces by name in the visitors, visits by hour and frequent visitors reports" do
+      report("visitors", range)
+      expect(ivar(:space_total_count).keys).to eq(["Space Alpha", "Space One"])
+      expect(ivar(:space_unique_count).keys).to eq(["Space Alpha", "Space One"])
+      report("visits_by_hour", range)
+      expect(ivar(:lab_hash).keys).to eq(%w[all Space-Alpha Space-One])
+      report("frequent_visitors", range)
+      expect(ivar(:lab_sessions).map(&:first)).to eq(["Space Alpha", "Space One"])
+    end
+  end
+
   describe "kit_purchased" do
     it "counts purchased kits per project title" do
       blinky = create(:proficient_project, title: "Blinky")
@@ -265,6 +281,14 @@ RSpec.describe Admin::ReportGeneratorController, type: :controller, skip_bullet:
       expect(ivar(:spaces).map(&:name)).to eq(["Space One", "Space Two"])
       expect(ivar(:weekdays)).to eq(Date::DAYNAMES)
       expect(ivar(:info)).to be_nil
+    end
+
+    it "without dates picks the space of the admin's highest-id visit, whatever its times" do
+      beta = create(:space, name: "Space Two")
+      create(:lab_session, space: alpha, user: admin, sign_in_time: 1.hour.ago, sign_out_time: 2.hours.from_now)
+      create(:lab_session, space: beta, user: admin, sign_in_time: 5.days.ago, sign_out_time: 4.days.ago)
+      report("popular_hours")
+      expect(ivar(:space)).to eq(beta)
     end
 
     it "with dates builds the per-weekday hourly averages and keeps the report type" do

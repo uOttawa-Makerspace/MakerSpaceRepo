@@ -23,15 +23,9 @@
                     <% photos.each_with_index do |p, i| %>
                         <div class="carousel-item <%= 'active' if i == 0 && !has_youtube %>">
                             <div class="carousel-slide-wrapper">
-                                <% if p.image.variable? %>
-                                    <%= image_tag url_for(p.image.variant(:photo_slide_first)),
-                                                class: 'carousel-main-image',
-                                                alt: t('common.names.titled_image_number', title: @repository.title, number: i + 1) %>
-                                <% else %>
-                                    <%= image_tag url_for(p.image),
-                                                class: 'carousel-main-image',
-                                                alt: t('common.names.titled_image_number', title: @repository.title, number: i + 1) %>
-                                <% end %>
+                                <%= image_tag url_for(image_at_size(p.image, :photo_slide_first)),
+                                            class: 'carousel-main-image',
+                                            alt: t('common.names.titled_image_number', title: @repository.title, number: i + 1) %>
                             </div>
                         </div>
                     <% end %>
@@ -72,7 +66,7 @@
                                 data-bs-target="#repositoryCarousel"
                                 data-bs-slide-to="<%= i + slide_offset %>"
                                 aria-label="<%= t('common.names.image_number', number: i + 1) %>">
-                            <%= image_tag url_for(p.image.variable? ? p.image.variant(:photo_slide) : p.image),
+                            <%= image_tag url_for(image_at_size(p.image, :photo_slide)),
                                         alt: t('common.names.thumbnail_number', number: i + 1) %>
                         </button>
                     <% end %>
@@ -217,7 +211,7 @@
                 <div class="mb-3 input-group">
                     <%= f.hidden_field :repository_id, value: @repository.id %>
                     <%= f.select(:project_proposal_id, @project_proposals, { prompt: t('repository.choose_proposal') },
-                                 { class: 'form-control', id: 'search_project_proposals', aria: { label: t('repository.choose_proposal') } }) %>
+                                 { class: 'form-control', id: 'search_project_proposals', data: { controller: 'tom-select', tom_select_preset_value: 'project-proposal' }, aria: { label: t('repository.choose_proposal') } }) %>
                     <%= f.submit t('repository.link_proj'), class: 'btn btn-primary' %>
                 </div>
             <% end %>
@@ -230,7 +224,7 @@
                     <%= f.label :owner_username, t('repository.add_member'), class: 'form-label' %>
                     <div class="mb-3 input-group">
                         <%= f.hidden_field :repository_id, value: @repository.id %>
-                        <%= f.select(:owner_username, '', { prompt: t('repository.search_user') }, { class: 'form-control', aria: { label: t('repository.search_user') }, data: {user_search_bar: ''} }) %>
+                        <%= f.select(:owner_username, '', { prompt: t('repository.search_user') }, { class: 'form-control', aria: { label: t('repository.search_user') }, data: { controller: 'tom-select', tom_select_preset_value: 'user-search' } }) %>
                         <%= f.submit t('repository.add'), class: 'btn btn-success' %>
                     </div>
                 <% end %>
@@ -239,7 +233,7 @@
                     <%= f.label :owner_id, t('repository.rem_mem'), for: 'search_users_remove', class: 'form-label' %>
                     <div class="mb-3 input-group">
                         <%= f.hidden_field :repository_id, value: @repository.id %>
-                        <%= f.select(:owner_id, @repository.users.pluck(:username, :id), { prompt: t('repository.search_user') }, { class: 'search_users_remove form-control', id: 'search_users_remove', aria: { label: t('repository.rem_mem') } }) %>
+                        <%= f.select(:owner_id, @repository.users.pluck(:username, :id), { prompt: t('repository.search_user') }, { class: 'search_users_remove form-control', id: 'search_users_remove', data: { controller: 'tom-select', tom_select_options_value: { searchField: ['username'], valueField: 'id', labelField: 'username', maxOptions: nil, searchOnKeyUp: true } }, aria: { label: t('repository.rem_mem') } }) %>
                         <%= f.submit t('repository.remove'), class: 'btn btn-danger' %>
                     </div>
                 <% end %>
@@ -251,7 +245,7 @@
                             <%= f.hidden_field :repository_id, value: @repository.id %>
                             <%= f.collection_select :owner_id, @repository.users, :id, :username,
                                 { prompt: t('repository.search_user') },
-                             { class: 'form-control', id: 'search_users_transfer', aria: { label: t('repository.search_user') } } %>
+                             { class: 'form-control', id: 'search_users_transfer', data: { controller: 'tom-select', tom_select_options_value: { searchField: ['username'], valueField: 'id', labelField: 'username', maxOptions: nil, searchOnKeyUp: true } }, aria: { label: t('repository.search_user') } } %>
                             <br> </br>
                             <%= f.submit t('repository.transfer'), class: 'btn btn-warning' %>
                         </div>
@@ -288,14 +282,12 @@
             <% @comments.each do |comment| %>
                 <div class="comment">
                     <div class="comment-upvote">
-                        <% color = @vote.include?([comment.id, false]) ? '#19c1a5' : '#999' %>
                         <%= button_to '<i class="fa-solid fa-angle-up"></i>'.html_safe, comments_vote_path(comment_id: comment.id, downvote: 'f'),
-                                      class: 'vote upvote border-0 bg-transparent', method: :post, style: "color: #{color}"
+                                      class: ['vote upvote border-0 bg-transparent', { voted: @vote.include?([comment.id, false]) }], method: :post
                         %>
                         <div class="upvote upvote-<%= comment.id %>"><%= comment.upvote %></div>
-                        <% color = @vote.include?([comment.id, true]) ? '#19c1a5' : '#999' %>
                         <%= button_to '<i class="fa-solid fa-angle-down"></i>'.html_safe, comments_vote_path(comment_id: comment.id, downvote: 't'),
-                                      class: 'vote upvote border-0 bg-transparent', method: :post, style: "color: #{color}"
+                                      class: ['vote upvote border-0 bg-transparent', { voted: @vote.include?([comment.id, true]) }], method: :post
                         %>
                     </div>
                     <div class="comment-header">
@@ -316,10 +308,9 @@
                     </div>
                 </div>
             <% end %>
-            <%== @pagy.series_nav(:bootstrap) if @pagy && @pagy.pages > 1 %>
+            <%= render PaginationComponent.new(pagy: @pagy) %>
         </div>
     </section>
 </section>
 
-<%= vite_javascript_tag 'staff_dashboard_search', 'data-turbo-track': 'reload' %>
 <%= vite_javascript_tag 'carousel_thumbnails', 'data-turbo-track': 'reload' %>

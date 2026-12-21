@@ -6,6 +6,12 @@ class ShopOrderApplier
   class MembershipHandler < Handler
     def self.metafield_key(hook) = ("membership_db_reference" if hook["line_items"].present?)
 
+    # The tier a line item's title names (English or French, any case), or nil.
+    def self.tier_named(item)
+      title = item.is_a?(Hash) ? item["title"].to_s.strip.downcase : ""
+      MembershipTier.where("LOWER(title_en) = ? OR LOWER(title_fr) = ?", title, title).first
+    end
+
     def call
       return unresolved("has no line items") if hook["line_items"].blank?
 
@@ -57,14 +63,9 @@ class ShopOrderApplier
 
     # Grants one membership per line item whose title names a tier; returns how many.
     def grant_tiers(user)
-      tiers = Array.wrap(hook["line_items"]).filter_map { |item| tier_named(item) }
+      tiers = Array.wrap(hook["line_items"]).filter_map { |item| self.class.tier_named(item) }
       tiers.each { |tier| Membership.grant!(user, tier) }
       tiers.size
-    end
-
-    def tier_named(item)
-      title = item.is_a?(Hash) ? item["title"].to_s.strip.downcase : ""
-      MembershipTier.where("LOWER(title_en) = ? OR LOWER(title_fr) = ?", title, title).first
     end
   end
 end

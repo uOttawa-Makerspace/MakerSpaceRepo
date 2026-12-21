@@ -39,7 +39,7 @@ RSpec.describe CcMoney, "correcting the purchase email while it is claimed", typ
       CcMoney.transaction do
         CcMoney.find(row.id).lock!
         parked << true
-        release.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+        ThreadPause.park(release)
         work.call
       end
     end

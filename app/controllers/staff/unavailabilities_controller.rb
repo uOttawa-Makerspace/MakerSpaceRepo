@@ -209,21 +209,11 @@ class Staff::UnavailabilitiesController < StaffAreaController
     return alert_unreadable_times if unreadable_times?
 
     excluded, start, finish = @staff_unavailability.occurrence_after_update(*dialog_times, keep: keep_dialog_times?)
-    updated_rule = series_rule(@staff_unavailability).appending_exdate(excluded)
-
-    unless @staff_unavailability.update(recurrence_rule: updated_rule)
-      return dialog_done(alert: validation_message(@staff_unavailability, "failed_saves.unavailability_update"))
-    end
-
-    StaffUnavailability.create!(
-      **dialog_fields,
-      start_time: start,
-      end_time: finish,
-      recurrence_rule: nil,
-      user_id: @staff_unavailability.user_id
-    )
+    @staff_unavailability.split_out_occurrence!(excluded, **dialog_fields, start_time: start, end_time: finish)
 
     dialog_done(notice: "This occurrence updated successfully.")
+  rescue ActiveRecord::RecordInvalid => e
+    dialog_done(alert: validation_message(e.record, "failed_saves.unavailability_update"))
   end
 
   def remove_unavailability(notice)

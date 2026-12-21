@@ -1,11 +1,11 @@
 <section>
-  <h3 class="text-center my-4 fw-bold text-primary">Booking Admin Panel</h3>
+  <h3 class="text-center my-4 fw-bold text-primary"><%= t("sub_space_booking.admin.title") %></h3>
   
   <div class="container-fluid px-0">
     <!-- PENDING BOOKINGS -->
     <div class="card shadow-sm mb-4 border-0 bg-body" id="pending-accordion">
       <div class="card-header text-bg-warning d-flex justify-content-between align-items-center" role="button" data-bs-toggle="collapse" data-bs-target="#pendingBody">
-        <h5 class="mb-0 fw-bold"><i class="fa-regular fa-clock"></i> Pending Bookings</h5>
+        <h5 class="mb-0 fw-bold"><i class="fa-regular fa-clock"></i> <%= t("sub_space_booking.admin.pending_bookings") %></h5>
         <span><i class="fa-solid fa-chevron-down"></i></span>
       </div>
       
@@ -14,13 +14,11 @@
           <div class="table-responsive">
             <div class="p-3 bg-body-tertiary border-bottom border-secondary-subtle d-flex justify-content-between align-items-center">
               <% if @pagy_pending && @pagy_pending.count > 0 %>
-                <span class="text-body-secondary small">Displaying <b><%= @pagy_pending.from %></b> - <b><%= @pagy_pending.to %></b> of <b><%= @pagy_pending.count %></b> bookings</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.displaying_html", from: @pagy_pending.from, to: @pagy_pending.to, count: @pagy_pending.count) %></span>
               <% else %>
-                <span class="text-body-secondary small">0 bookings found</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_pending.series_nav if @pagy_pending && @pagy_pending.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_pending) %>
             </div>
 
             <!-- Bulk Approve Form Handle -->
@@ -34,11 +32,11 @@
                       <%= check_box_tag :pending_bookings_select_all, '1', false, class: 'form-check-input', data: { action: 'change->select-all#toggle' }, aria: { label: t('common.names.select_all_pending') } %>
                     </div>
                   </th>
-                  <th>Room</th>
-                  <th>Event Details</th>
-                  <th>User</th>
-                  <th>Schedule</th>
-                  <th class="text-end pe-3">Actions</th>
+                  <th><%= t("sub_space_booking.columns.room") %></th>
+                  <th><%= t("sub_space_booking.columns.event_details") %></th>
+                  <th><%= t("sub_space_booking.columns.user") %></th>
+                  <th><%= t("sub_space_booking.columns.schedule") %></th>
+                  <th class="text-end pe-3"><%= t("sub_space_booking.columns.actions") %></th>
                 </tr>
               </thead>
               <tbody>
@@ -73,24 +71,24 @@
                     </td>
                     <td>
                       <% if bookings.length > 1 %>
-                        <span class="badge text-bg-info mb-1">Recurring (<%= bookings.length %>)</span><br>
-                        <small class="text-body-secondary">From: <%= bookings.first.start_time.strftime("%b %e, %Y") %></small>
+                        <span class="badge text-bg-info mb-1"><%= t("sub_space_booking.admin.recurring", count: bookings.length) %></span><br>
+                        <small class="text-body-secondary"><%= t("sub_space_booking.admin.from", date: l(bookings.first.start_time, format: :booking_day)) %></small>
                       <% else %>
-                        <strong class="text-body-emphasis"><%= booking.start_time.strftime("%b %e, %Y") %></strong><br>
-                        <small class="text-body-secondary"><%= booking.start_time.strftime("%l:%M %p") %> - <%= booking.end_time.strftime("%l:%M %p") %></small>
+                        <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
+                        <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
                       <% end %>
                     </td>
                     <td class="text-end pe-3">
                       <% if bookings.length > 1 %>
                         <div class="btn-group btn-group-sm">
                           <%= button_to bulk_approve_decline_sub_space_booking_index_path, method: :put, params: { bulk_status: 'approve', sub_space_booking_ids: bookings.map(&:id) }, class: 'btn btn-outline-success', title: t('sub_space_booking.series_actions.approve_all') do %><i class="fa-solid fa-check-double"></i><% end %>
-                          <%= button_tag type: 'button', class: 'btn btn-outline-primary', title: t('sub_space_booking.series_actions.select_specific'), data: { bs_toggle: 'modal', bs_target: '#approveRecurringModal', dates: bookings.map { |b| [b.id, "#{b.start_time.strftime("%b %e")} (#{b.start_time.strftime("%l:%M%P")}-#{b.end_time.strftime("%l:%M%P")})"] } } do %><i class="fa-solid fa-list"></i><% end %>
+                          <%= button_tag type: 'button', class: 'btn btn-outline-primary', title: t('sub_space_booking.series_actions.select_specific'), data: { bs_toggle: 'modal', bs_target: '#approveRecurringModal', dates: bookings.map { |b| [b.id, booking_series_label(b)] } } do %><i class="fa-solid fa-list"></i><% end %>
                           <%= button_to bulk_approve_decline_sub_space_booking_index_path, method: :put, params: { bulk_status: 'decline', sub_space_booking_ids: bookings.map(&:id) }, class: 'btn btn-outline-danger', title: t('sub_space_booking.series_actions.reject_all') do %><i class="fa-solid fa-xmark"></i><% end %>
                         </div>
                       <% else %>
                         <div class="d-flex gap-2 justify-content-end">
-                          <%= button_to sub_space_booking_approve_path(sub_space_booking_id: booking.id), method: :put, class: 'btn btn-sm btn-success' do %><i class="fa-solid fa-check"></i> Approve<% end %>
-                          <%= button_to sub_space_booking_decline_path(sub_space_booking_id: booking.id), method: :put, class: 'btn btn-sm btn-danger' do %><i class="fa-solid fa-xmark"></i> Reject<% end %>
+                          <%= button_to sub_space_booking_approve_path(sub_space_booking_id: booking.id), method: :put, class: 'btn btn-sm btn-success' do %><i class="fa-solid fa-check"></i> <%= t("sub_space_booking.admin.approve") %><% end %>
+                          <%= button_to sub_space_booking_decline_path(sub_space_booking_id: booking.id), method: :put, class: 'btn btn-sm btn-danger' do %><i class="fa-solid fa-xmark"></i> <%= t("sub_space_booking.admin.reject") %><% end %>
                         </div>
                       <% end %>
                     </td>
@@ -100,8 +98,8 @@
             </table>
             
             <div class="p-3 bg-body-tertiary border-top border-secondary-subtle d-flex gap-2">
-              <button type="submit" form="bulkApproveDeclineForm" name="bulk_status" value="approve" class="btn btn-success"><i class="fa-solid fa-check"></i> Bulk Approve Selected</button>
-              <button type="submit" form="bulkApproveDeclineForm" name="bulk_status" value="decline" class="btn btn-danger"><i class="fa-solid fa-xmark"></i> Bulk Reject Selected</button>
+              <button type="submit" form="bulkApproveDeclineForm" name="bulk_status" value="approve" class="btn btn-success"><i class="fa-solid fa-check"></i> <%= t("sub_space_booking.admin.bulk_approve") %></button>
+              <button type="submit" form="bulkApproveDeclineForm" name="bulk_status" value="decline" class="btn btn-danger"><i class="fa-solid fa-xmark"></i> <%= t("sub_space_booking.admin.bulk_reject") %></button>
             </div>
           </div>
         </div>
@@ -111,7 +109,7 @@
     <!-- ACCEPTED BOOKINGS -->
     <div class="card shadow-sm mb-4 border-0 bg-body" id="approved-accordion">
       <div class="card-header text-bg-success d-flex justify-content-between align-items-center" role="button" data-bs-toggle="collapse" data-bs-target="#approvedBody">
-        <h5 class="mb-0 fw-bold"><i class="fa-regular fa-calendar-check"></i> Accepted Bookings</h5>
+        <h5 class="mb-0 fw-bold"><i class="fa-regular fa-calendar-check"></i> <%= t("sub_space_booking.admin.accepted_bookings") %></h5>
         <i class="fa-solid fa-chevron-down"></i>
       </div>
       <div id="approvedBody" class="collapse show">
@@ -119,24 +117,22 @@
           <div class="table-responsive">
             <div class="p-3 bg-body-tertiary border-bottom border-secondary-subtle d-flex justify-content-between align-items-center">
               <% if @pagy_approved && @pagy_approved.count > 0 %>
-                <span class="text-body-secondary small">Displaying <b><%= @pagy_approved.from %></b> - <b><%= @pagy_approved.to %></b> of <b><%= @pagy_approved.count %></b> bookings</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.displaying_html", from: @pagy_approved.from, to: @pagy_approved.to, count: @pagy_approved.count) %></span>
               <% else %>
-                <span class="text-body-secondary small">0 bookings found</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_approved.series_nav if @pagy_approved && @pagy_approved.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_approved) %>
             </div>
             
             <table class="table table-hover align-middle mb-0 table-sub-space-booking-accepted">
               <thead class="table-secondary">
                 <tr>
-                  <th class="ps-3">Room</th>
-                  <th>Event Details</th>
-                  <th>User</th>
-                  <th>Schedule</th>
-                  <th>Status</th>
-                  <th class="text-end pe-3">Actions</th>
+                  <th class="ps-3"><%= t("sub_space_booking.columns.room") %></th>
+                  <th><%= t("sub_space_booking.columns.event_details") %></th>
+                  <th><%= t("sub_space_booking.columns.user") %></th>
+                  <th><%= t("sub_space_booking.columns.schedule") %></th>
+                  <th><%= t("sub_space_booking.columns.status") %></th>
+                  <th class="text-end pe-3"><%= t("sub_space_booking.columns.actions") %></th>
                 </tr>
               </thead>
               <tbody>
@@ -148,16 +144,16 @@
                     <td><strong class="text-body-emphasis"><%= booking.name %></strong></td>
                     <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
                     <td>
-                      <strong class="text-body-emphasis"><%= booking.start_time.strftime("%b %e, %Y") %></strong><br>
-                      <small class="text-body-secondary"><%= booking.start_time.strftime("%l:%M %p") %> - <%= booking.end_time.strftime("%l:%M %p") %></small>
+                      <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
+                      <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
                     </td>
                     <td>
-                      <span class="badge <%= booking.public ? 'text-bg-info' : 'text-bg-dark' %>"><%= booking.public ? 'Public' : 'Private' %></span>
+                      <span class="badge <%= booking.public ? 'text-bg-info' : 'text-bg-dark' %>"><%= booking.public ? t("sub_space_booking.admin.public") : t("sub_space_booking.admin.private") %></span>
                     </td>
                     <td class="text-end pe-3">
                       <div class="btn-group btn-group-sm">
                         <%= button_to sub_space_booking_publish_path(sub_space_booking_id: booking.id), method: :put, class: "btn #{booking.public ? 'btn-outline-secondary' : 'btn-outline-primary'}" do %>
-                          <%= booking.public ? 'Make Private' : 'Make Public' %>
+                          <%= booking.public ? t("sub_space_booking.admin.make_private") : t("sub_space_booking.admin.make_public") %>
                         <% end %>
                       </div>
                     </td>
@@ -173,7 +169,7 @@
     <!-- DECLINED BOOKINGS -->
     <div class="card shadow-sm mb-4 border-0 bg-body" id="declined-accordion">
       <div class="card-header text-bg-danger d-flex justify-content-between align-items-center" role="button" data-bs-toggle="collapse" data-bs-target="#declinedBody">
-        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-ban"></i> Declined Bookings</h5>
+        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-ban"></i> <%= t("sub_space_booking.admin.declined_bookings") %></h5>
         <i class="fa-solid fa-chevron-down"></i>
       </div>
       <div id="declinedBody" class="collapse show">
@@ -181,22 +177,20 @@
           <div class="table-responsive">
             <div class="p-3 bg-body-tertiary border-bottom border-secondary-subtle d-flex justify-content-between align-items-center">
               <% if @pagy_declined && @pagy_declined.count > 0 %>
-                <span class="text-body-secondary small">Displaying <b><%= @pagy_declined.from %></b> - <b><%= @pagy_declined.to %></b> of <b><%= @pagy_declined.count %></b> bookings</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.displaying_html", from: @pagy_declined.from, to: @pagy_declined.to, count: @pagy_declined.count) %></span>
               <% else %>
-                <span class="text-body-secondary small">0 bookings found</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_declined.series_nav if @pagy_declined && @pagy_declined.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_declined) %>
             </div>
             
             <table class="table table-hover align-middle mb-0 table-sub-space-booking-declined">
               <thead class="table-secondary">
                 <tr>
-                  <th class="ps-3">Room</th>
-                  <th>Event Details</th>
-                  <th>User</th>
-                  <th>Schedule</th>
+                  <th class="ps-3"><%= t("sub_space_booking.columns.room") %></th>
+                  <th><%= t("sub_space_booking.columns.event_details") %></th>
+                  <th><%= t("sub_space_booking.columns.user") %></th>
+                  <th><%= t("sub_space_booking.columns.schedule") %></th>
                 </tr>
               </thead>
               <tbody>
@@ -211,8 +205,8 @@
                     </td>
                     <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
                     <td>
-                      <strong class="text-body-emphasis"><%= booking.start_time.strftime("%b %e, %Y") %></strong><br>
-                      <small class="text-body-secondary"><%= booking.start_time.strftime("%l:%M %p") %> - <%= booking.end_time.strftime("%l:%M %p") %></small>
+                      <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
+                      <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
                     </td>
                   </tr>
                 <% end %>
@@ -226,19 +220,19 @@
     <!-- USER PERMISSIONS -->
     <div class="card shadow-sm mb-4 border-0 bg-body" id="user-card">
       <div class="card-header text-bg-primary d-flex justify-content-between align-items-center" role="button" data-bs-toggle="collapse" data-bs-target="#userPermsBody">
-        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-users"></i> Manage User Permissions</h5>
+        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-users"></i> <%= t("sub_space_booking.admin.manage_permissions") %></h5>
         <i class="fa-solid fa-chevron-down"></i>
       </div>
       <div id="userPermsBody" class="collapse show">
         <div class="card-body p-4 bg-body">
           <%= form_with url: approve_access_sub_space_booking_index_path, method: :put, class: 'mb-4' do |f| %>
             <div class="input-group">
-              <%= f.select :user_id, [], {}, { class: 'form-select', id: 'user_booking_select', aria: { label: t('common.names.user_to_permit') }, data: { controller: 'booking-user-picker', min_length: User::DIRECTORY_SEARCH_MIN_LENGTH, hint: t('sub_space_booking.picker.min_length', count: User::DIRECTORY_SEARCH_MIN_LENGTH) } } %>
-              <%= f.submit 'Permit Access', class: 'btn btn-primary fw-bold' %>
+              <%= f.select :user_id, [], {}, { class: 'form-select', id: 'user_booking_select', aria: { label: t('common.names.user_to_permit') }, data: { controller: 'booking-user-picker', min_length: User::PICKER_MIN_LENGTH, hint: t('sub_space_booking.picker.min_length', count: User::PICKER_MIN_LENGTH) } } %>
+              <%= f.submit t('sub_space_booking.admin.permit_access'), class: 'btn btn-primary fw-bold' %>
             </div>
           <% end %>
 
-          <h5 class="mt-4 text-warning border-bottom border-warning-subtle pb-2">Pending Requests</h5>
+          <h5 class="mt-4 text-warning border-bottom border-warning-subtle pb-2"><%= t("sub_space_booking.admin.pending_requests") %></h5>
           <%# One approve and one decline form per request, all outside the bulk form; each row's controls name their form. %>
           <% @pending_access_requests.each do |req| %>
             <%= form_with url: approve_access_sub_space_booking_index_path(id: req.id), method: :put, id: "approve-access-#{req.id}" do %><% end %>
@@ -251,10 +245,10 @@
                 <thead class="table-secondary">
                   <tr>
                     <th class="ps-3"><input type="checkbox" id="userRequestSelectAll" class="form-check-input" data-action="change->select-all#toggle" aria-label="<%= t('common.names.select_all_requests') %>" /></th>
-                    <th>Name</th>
-                    <th>Reason</th>
-                    <th>Date</th>
-                    <th class="text-end pe-3">Actions</th>
+                    <th><%= t("sub_space_booking.columns.name") %></th>
+                    <th><%= t("sub_space_booking.columns.reason") %></th>
+                    <th><%= t("sub_space_booking.columns.date") %></th>
+                    <th class="text-end pe-3"><%= t("sub_space_booking.columns.actions") %></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -266,7 +260,7 @@
                         <small class="text-body-secondary"><%= req.user.email %></small>
                       </td>
                       <td class="text-body-emphasis"><%= req.comments %></td>
-                      <td class="text-body-secondary"><%= req.created_at.strftime("%b %e, %Y") %></td>
+                      <td class="text-body-secondary"><%= l(req.created_at, format: :booking_day) %></td>
                       <td class="text-end pe-3">
                         <div class="d-flex justify-content-end align-items-center gap-2">
                           <%= text_field_tag :reason, nil, form: "deny-access-#{req.id}", id: "decline_reason_#{req.id}", class: 'form-control form-control-sm', maxlength: UserBookingApproval::REASON_MAX_LENGTH, placeholder: t('sub_space_booking.deny.reason_placeholder'), aria: { label: t('sub_space_booking.deny.decline_reason_label', name: req.user.name) } %>
@@ -281,18 +275,18 @@
                 </tbody>
               </table>
             </div>
-            <button type="submit" form="bulkApproveAccessForm" class="btn btn-success btn-sm mt-2">Bulk Approve Selected</button>
+            <button type="submit" form="bulkApproveAccessForm" class="btn btn-success btn-sm mt-2"><%= t("sub_space_booking.admin.bulk_approve") %></button>
           </div>
 
-          <h5 class="mt-5 text-success border-bottom border-success-subtle pb-2">Approved Users</h5>
+          <h5 class="mt-5 text-success border-bottom border-success-subtle pb-2"><%= t("sub_space_booking.admin.approved_users") %></h5>
           <div class="table-responsive">
             <table class="table table-hover align-middle border border-secondary-subtle">
               <thead class="table-secondary">
                 <tr>
-                  <th class="ps-3">Name</th>
-                  <th>Reason</th>
-                  <th>Approved By</th>
-                  <th class="text-end pe-3">Actions</th>
+                  <th class="ps-3"><%= t("sub_space_booking.columns.name") %></th>
+                  <th><%= t("sub_space_booking.columns.reason") %></th>
+                  <th><%= t("sub_space_booking.columns.approved_by") %></th>
+                  <th class="text-end pe-3"><%= t("sub_space_booking.columns.actions") %></th>
                 </tr>
               </thead>
               <tbody>
@@ -307,7 +301,7 @@
                     <td class="text-end pe-3">
                       <%= form_with url: deny_access_sub_space_booking_index_path(id: req.id), method: :put, class: 'd-flex justify-content-end align-items-center gap-2' do |f| %>
                         <%= f.text_field :reason, id: "revoke_reason_#{req.id}", class: 'form-control form-control-sm', maxlength: UserBookingApproval::REASON_MAX_LENGTH, placeholder: t('sub_space_booking.deny.reason_placeholder'), aria: { label: t('sub_space_booking.deny.revoke_reason_label', name: req.user.name) } %>
-                        <%= f.button 'Revoke', type: 'submit', class: 'btn btn-sm btn-outline-danger' %>
+                        <%= f.button t('sub_space_booking.admin.revoke'), type: 'submit', class: 'btn btn-sm btn-outline-danger' %>
                       <% end %>
                     </td>
                   </tr>
@@ -322,7 +316,7 @@
     <!-- EXPIRED PENDING -->
     <div class="card shadow-sm border-0 bg-body mb-4" id="past-pending-accordion">
       <div class="card-header text-bg-secondary d-flex justify-content-between align-items-center" role="button" data-bs-toggle="collapse" data-bs-target="#pastPendingBody">
-        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left"></i> Expired Pending Bookings</h5>
+        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left"></i> <%= t("sub_space_booking.admin.expired_pending") %></h5>
         <i class="fa-solid fa-chevron-down"></i>
       </div>
       <div id="pastPendingBody" class="collapse show">
@@ -330,21 +324,19 @@
           <div class="table-responsive">
             <div class="p-3 bg-body-tertiary border-bottom border-secondary-subtle d-flex justify-content-between align-items-center">
               <% if @pagy_old_pending && @pagy_old_pending.count > 0 %>
-                <span class="text-body-secondary small">Displaying <b><%= @pagy_old_pending.from %></b> - <b><%= @pagy_old_pending.to %></b> of <b><%= @pagy_old_pending.count %></b> bookings</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.displaying_html", from: @pagy_old_pending.from, to: @pagy_old_pending.to, count: @pagy_old_pending.count) %></span>
               <% else %>
-                <span class="text-body-secondary small">0 bookings found</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_old_pending.series_nav if @pagy_old_pending && @pagy_old_pending.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_old_pending) %>
             </div>
             <table class="table table-hover align-middle mb-0">
               <thead class="table-secondary">
                 <tr>
-                  <th class="ps-3">Room</th>
-                  <th>Event Details</th>
-                  <th>User</th>
-                  <th>Schedule</th>
+                  <th class="ps-3"><%= t("sub_space_booking.columns.room") %></th>
+                  <th><%= t("sub_space_booking.columns.event_details") %></th>
+                  <th><%= t("sub_space_booking.columns.user") %></th>
+                  <th><%= t("sub_space_booking.columns.schedule") %></th>
                 </tr>
               </thead>
               <tbody>
@@ -359,8 +351,8 @@
                     </td>
                     <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
                     <td>
-                      <strong class="text-body-emphasis"><%= booking.start_time.strftime("%b %e, %Y") %></strong><br>
-                      <small class="text-body-secondary"><%= booking.start_time.strftime("%l:%M %p") %> - <%= booking.end_time.strftime("%l:%M %p") %></small>
+                      <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
+                      <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
                     </td>
                   </tr>
                 <% end %>
@@ -374,7 +366,7 @@
     <!-- EXPIRED APPROVED -->
     <div class="card shadow-sm border-0 bg-body mb-4" id="past-approved-accordion">
       <div class="card-header text-bg-secondary d-flex justify-content-between align-items-center" role="button" data-bs-toggle="collapse" data-bs-target="#pastApprovedBody">
-        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left"></i> Expired Accepted Bookings</h5>
+        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left"></i> <%= t("sub_space_booking.admin.expired_accepted") %></h5>
         <i class="fa-solid fa-chevron-down"></i>
       </div>
       <div id="pastApprovedBody" class="collapse show">
@@ -382,21 +374,19 @@
           <div class="table-responsive">
             <div class="p-3 bg-body-tertiary border-bottom border-secondary-subtle d-flex justify-content-between align-items-center">
               <% if @pagy_old_approved && @pagy_old_approved.count > 0 %>
-                <span class="text-body-secondary small">Displaying <b><%= @pagy_old_approved.from %></b> - <b><%= @pagy_old_approved.to %></b> of <b><%= @pagy_old_approved.count %></b> bookings</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.displaying_html", from: @pagy_old_approved.from, to: @pagy_old_approved.to, count: @pagy_old_approved.count) %></span>
               <% else %>
-                <span class="text-body-secondary small">0 bookings found</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_old_approved.series_nav if @pagy_old_approved && @pagy_old_approved.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_old_approved) %>
             </div>
             <table class="table table-hover align-middle mb-0">
               <thead class="table-secondary">
                 <tr>
-                  <th class="ps-3">Room</th>
-                  <th>Event Details</th>
-                  <th>User</th>
-                  <th>Schedule</th>
+                  <th class="ps-3"><%= t("sub_space_booking.columns.room") %></th>
+                  <th><%= t("sub_space_booking.columns.event_details") %></th>
+                  <th><%= t("sub_space_booking.columns.user") %></th>
+                  <th><%= t("sub_space_booking.columns.schedule") %></th>
                 </tr>
               </thead>
               <tbody>
@@ -411,8 +401,8 @@
                     </td>
                     <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
                     <td>
-                      <strong class="text-body-emphasis"><%= booking.start_time.strftime("%b %e, %Y") %></strong><br>
-                      <small class="text-body-secondary"><%= booking.start_time.strftime("%l:%M %p") %> - <%= booking.end_time.strftime("%l:%M %p") %></small>
+                      <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
+                      <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
                     </td>
                   </tr>
                 <% end %>
@@ -426,7 +416,7 @@
     <!-- EXPIRED DECLINED -->
     <div class="card shadow-sm border-0 bg-body" id="past-declined-accordion">
       <div class="card-header text-bg-secondary d-flex justify-content-between align-items-center" role="button" data-bs-toggle="collapse" data-bs-target="#pastDeclinedBody">
-        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left"></i> Expired Declined Bookings</h5>
+        <h5 class="mb-0 fw-bold"><i class="fa-solid fa-clock-rotate-left"></i> <%= t("sub_space_booking.admin.expired_declined") %></h5>
         <i class="fa-solid fa-chevron-down"></i>
       </div>
       <div id="pastDeclinedBody" class="collapse show">
@@ -434,21 +424,19 @@
           <div class="table-responsive">
             <div class="p-3 bg-body-tertiary border-bottom border-secondary-subtle d-flex justify-content-between align-items-center">
               <% if @pagy_old_declined && @pagy_old_declined.count > 0 %>
-                <span class="text-body-secondary small">Displaying <b><%= @pagy_old_declined.from %></b> - <b><%= @pagy_old_declined.to %></b> of <b><%= @pagy_old_declined.count %></b> bookings</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.displaying_html", from: @pagy_old_declined.from, to: @pagy_old_declined.to, count: @pagy_old_declined.count) %></span>
               <% else %>
-                <span class="text-body-secondary small">0 bookings found</span>
+                <span class="text-body-secondary small"><%= t("sub_space_booking.admin.none_found") %></span>
               <% end %>
-              <div class="m-0">
-                <%== @pagy_old_declined.series_nav if @pagy_old_declined && @pagy_old_declined.pages > 1 %>
-              </div>
+              <%= render PaginationComponent.new(pagy: @pagy_old_declined) %>
             </div>
             <table class="table table-hover align-middle mb-0">
               <thead class="table-secondary">
                 <tr>
-                  <th class="ps-3">Room</th>
-                  <th>Event Details</th>
-                  <th>User</th>
-                  <th>Schedule</th>
+                  <th class="ps-3"><%= t("sub_space_booking.columns.room") %></th>
+                  <th><%= t("sub_space_booking.columns.event_details") %></th>
+                  <th><%= t("sub_space_booking.columns.user") %></th>
+                  <th><%= t("sub_space_booking.columns.schedule") %></th>
                 </tr>
               </thead>
               <tbody>
@@ -463,8 +451,8 @@
                     </td>
                     <td><%= staff_user_link(booking.display_user, class: 'text-decoration-none text-primary') %></td>
                     <td>
-                      <strong class="text-body-emphasis"><%= booking.start_time.strftime("%b %e, %Y") %></strong><br>
-                      <small class="text-body-secondary"><%= booking.start_time.strftime("%l:%M %p") %> - <%= booking.end_time.strftime("%l:%M %p") %></small>
+                      <strong class="text-body-emphasis"><%= l(booking.start_time, format: :booking_day) %></strong><br>
+                      <small class="text-body-secondary"><%= l(booking.start_time, format: :time_only) %> - <%= l(booking.end_time, format: :time_only) %></small>
                     </td>
                   </tr>
                 <% end %>

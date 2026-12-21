@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The order lists read each order's latest status from a preload (index, admin), and /pay reads it with one
 # ORDER BY id DESC LIMIT 1 query instead of reloading the history.
-RSpec.describe "Job order lists: status queries", type: :request do
+RSpec.describe "Job order lists: status queries", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:admin) { create(:user, :admin) }
   let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/invoice" } }
@@ -15,11 +15,8 @@ RSpec.describe "Job order lists: status queries", type: :request do
     seed_job_types!
   end
 
-  def status_selects
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].match?(/\ASELECT .*FROM "?job_order_statuses"?[ )]/m) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    sqls
+  def status_selects(&)
+    capture_queries(ignore: [], cached: true, &).grep(/\ASELECT .*FROM "?job_order_statuses"?[ )]/m)
   end
 
   def orders!(count, owner:)
@@ -51,7 +48,7 @@ RSpec.describe "Job order lists: status queries", type: :request do
     expect_flat(admin_job_orders_path, admin)
   end
 
-  describe "admin list flags" do
+  describe "admin list flags", mutant_expression: "JobOrdersController#admin" do
     let(:staff) { create(:user, :staff) }
     let(:expedited) { JobOption.create!(name: "Expedited Resin", fee: 2) }
 
@@ -97,7 +94,7 @@ RSpec.describe "Job order lists: status queries", type: :request do
     end
   end
 
-  describe "owner list unread messages" do
+  describe "owner list unread messages", mutant_expression: "JobOrdersController#index" do
     let(:staff) { create(:user, :staff) }
 
     def message!(order, sender, read: false)
@@ -146,7 +143,7 @@ RSpec.describe "Job order lists: status queries", type: :request do
     end
   end
 
-  describe "settings option list" do
+  describe "settings option list", mutant_expression: "JobOrdersController#settings" do
     let(:staff) { create(:user, :staff) }
 
     # Each option of its own with the job types it applies to: every other one applies to two, the rest to none.
@@ -173,6 +170,17 @@ RSpec.describe "Job order lists: status queries", type: :request do
       expect(option_rows).to eq([["Setting option 0", "3D Print Laser Cut"], ["Setting option 1", "Not assigned"]])
     end
 
+    # Rows stored out of id order (as the table holds them after updates and vacuums): the list still follows the ids.
+    it "lists the options in id order whatever order the table stores them in" do
+      session_login!(staff)
+      JobOption.create!(id: 1_000_002, name: "Later option", fee: 3)
+      JobOption.create!(id: 1_000_001, name: "Earlier option", fee: 3)
+
+      get settings_job_orders_path
+
+      expect(option_rows.map(&:first)).to eq(["Earlier option", "Later option"])
+    end
+
     it "reads the options' job types in a number of queries that does not grow with the options" do
       session_login!(staff)
       options!(2)
@@ -186,7 +194,7 @@ RSpec.describe "Job order lists: status queries", type: :request do
     end
   end
 
-  describe "settings service groups" do
+  describe "settings service groups", mutant_expression: "JobOrdersController#settings" do
     let(:staff) { create(:user, :staff) }
 
     # Each group with two services, on the job types in turn.
@@ -248,9 +256,7 @@ RSpec.describe "Job order lists: status queries", type: :request do
   it "does not load the services of the orders on admin, which the list never shows" do
     session_login!(admin)
     orders!(2, owner: owner)
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] if payload[:sql].include?("job_orders_services") }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { get admin_job_orders_path }
+    sqls = capture_queries(ignore: [], cached: true) { get admin_job_orders_path }.grep(/job_orders_services/)
 
     expect(response).to have_http_status(:ok)
     expect(sqls).to eq([])

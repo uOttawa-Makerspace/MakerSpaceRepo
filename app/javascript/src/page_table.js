@@ -1,6 +1,10 @@
 import { Turbo } from "@hotwired/turbo-rails";
 import DataTable from "datatables.net-bs5";
+import "datatables.net-bs5/css/dataTables.bootstrap5.min.css";
 import { dataTableOptions } from "./page_locale.js";
+
+// A table that fails to build throws instead of showing an alert.
+DataTable.ext.errMode = "throw";
 
 // The DataTable of a page script's own table, with its texts in the page's
 // language. A copy of the page, as Turbo keeps for going back to it, holds

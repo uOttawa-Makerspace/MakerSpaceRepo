@@ -1,24 +1,78 @@
-div.help-grid {
+.help-grid {
   max-width: 70rem;
   margin-left: auto;
   margin-right: auto;
 
-  background-color: #fff;
+  background-color: var(--mr-color-surface);
+  color: var(--mr-color-text);
   padding-bottom: 1rem;
 
   /* Add Grid for layout */
   display: grid;
   grid-template-columns: repeat(12, 1fr);
-  gap: 3%;
+  column-gap: 3%;
 
   div.contact {
-    float: left;
+    grid-column: 1 / -1;
     padding-top: 2rem;
-    margin-left: 3%;
-    font-size: 0.7rem;
+    font-size: 0.875rem;
+    color: var(--mr-color-text-muted);
 
     a {
-      color: #4682b4;
+      color: var(--mr-color-action-text);
+      text-decoration: underline;
+    }
+  }
+}
+
+.help-side-panel {
+  grid-column: span 4; /* 3.5 rounded to 4 */
+
+  position: relative;
+  padding: 3rem 0;
+  color: var(--mr-color-text);
+  border-left: 1px solid var(--mr-color-border);
+
+  div.title {
+    color: var(--mr-color-text-muted);
+    font:
+      700 1.2rem "Roboto",
+      helvetica,
+      sans-serif;
+    border-bottom: 1px solid var(--mr-color-border);
+    padding-left: 1rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+
+    a {
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  li {
+    font:
+      400 1rem "Roboto",
+      helvetica,
+      sans-serif;
+    padding: 0.5rem 0;
+    padding-left: 1rem;
+    color: var(--mr-color-text-muted);
+    display: block;
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    a[aria-current="page"] {
+      font-weight: 700;
+      color: var(--mr-color-text);
+    }
+
+    &:last-child {
+      /*border-bottom: 1px solid #aaa;*/
+      padding-bottom: 1.2rem;
     }
   }
 }
@@ -26,14 +80,13 @@ div.help-grid {
 section#help {
   grid-column: span 8;
 
-  background-color: #fff;
+  background-color: var(--mr-color-surface);
   /*padding: 2rem 0;*/
-  color: #555;
 
   div.title {
-    color: #366;
+    color: var(--mr-color-text);
     max-width: 40vmax;
-    border-bottom: 2px solid #366;
+    border-bottom: 2px solid var(--mr-color-action-text);
     font-size: 1.5rem;
     font-weight: 700;
     padding: 3rem 0 0.75rem;
@@ -45,81 +98,69 @@ section#help {
       400 1.5rem "Roboto",
       helvetica,
       sans-serif;
-    color: #366;
+    color: var(--mr-color-text);
     padding: 2rem 0 1rem;
   }
 
+  // Links in the running text are underlined: colour alone does not set them apart
+  // (WCAG 1.4.1).
   a {
-    color: #4682b4;
+    color: var(--mr-color-action-text);
+    text-decoration: underline;
   }
 
-  div.content {
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  ol.steps {
+    list-style: decimal outside;
+    padding-left: 1.75rem;
+
+    > li {
+      margin-bottom: 1.5rem;
+      padding-left: 0.25rem;
+    }
+
     img {
-      max-width: 100%;
-      margin: 2rem 0;
-      border: 1px solid #366;
-    }
-  }
-}
-
-div.help-side-panel {
-  grid-column: span 4; /* 3.5 rounded to 4 */
-
-  position: relative;
-  padding: 3rem 0;
-  color: #333;
-  border-left: 1px solid #aaa;
-
-  div.title {
-    color: #555;
-    font:
-      700 1.2rem "Roboto",
-      helvetica,
-      sans-serif;
-    border-bottom: 1px solid #aaa;
-    padding-left: 1rem;
-    padding-bottom: 1rem;
-    margin-bottom: 1rem;
-
-    a {
-      transition: 200ms linear;
-
-      &:hover {
-        color: #5f9ea0;
-      }
-    }
-  }
-
-  li {
-    transition: 200ms linear;
-    font:
-      700 0.7rem "Roboto",
-      helvetica,
-      sans-serif;
-    padding: 0.5rem 0;
-    padding-left: 1rem;
-    color: #777;
-    text-transform: uppercase;
-    display: block;
-
-    a:hover {
-      color: #5f9ea0;
-    }
-
-    &:last-child {
-      /*border-bottom: 1px solid #aaa;*/
-      padding-bottom: 1.2rem;
+      display: block;
+      margin-top: 0.75rem;
     }
   }
 }
 
 @media screen and (max-width: 700px) {
-  div.help-side-panel {
-    display: none;
+  /* The side list follows the content, full width, with links tall enough to tap. */
+  .help-side-panel {
+    grid-column: span 12;
+    padding: 2rem 0 0;
+    border-left: none;
+
+    ul {
+      padding-left: 0;
+    }
+
+    li {
+      padding: 0 1rem;
+
+      &:last-child {
+        padding-bottom: 0;
+      }
+
+      a {
+        display: flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0.5rem 0;
+      }
+    }
   }
 
-  section#help {
+  section#help,
+  .help-grid div.contact {
     grid-column: span 12;
-    padding: 0;
+    padding-left: 1rem;
+    padding-right: 1rem;
   }
 }

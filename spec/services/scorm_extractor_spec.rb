@@ -506,11 +506,4 @@ RSpec.describe ScormExtractor do
       expect(ExtractScormJob.enqueue_after_transaction_commit).to eq(:always)
     end
   end
-
-  describe "LearningModule#scorm_asset_url" do
-    it "refuses path traversal" do
-      lm = create(:learning_module)
-      expect { lm.scorm_asset_url("../secret") }.to raise_error(ArgumentError, "Path traversal detected")
-    end
-  end
 end

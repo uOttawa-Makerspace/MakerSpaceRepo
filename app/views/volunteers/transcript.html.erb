@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Volunteer Service Record & Transcript - <%= @volunteer.name %></title>
+  <title><%= t('volunteer_area.transcript.page_title', name: @volunteer.name) %></title>
   <%= vite_client_tag %>
   <%= vite_stylesheet_tag 'volunteer_transcript.scss' %>
   <%= vite_javascript_tag 'volunteer_transcript' %>
@@ -25,12 +25,10 @@
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
     }
     .brand-border {
-      border-bottom: 3px solid #8f001a; /* uOttawa Garnet */
       padding-bottom: 20px;
       margin-bottom: 28px;
     }
     .institution-name {
-      color: #8f001a;
       font-weight: 800;
       font-size: 1.55rem;
       letter-spacing: 0.5px;
@@ -94,15 +92,15 @@
   <div class="container-xl d-flex flex-wrap align-items-center justify-content-between gap-2">
     <div class="d-flex align-items-center gap-2">
       <i class="fa-solid fa-file-invoice text-warning fs-5"></i>
-      <span class="fw-semibold">Volunteer Service Record &amp; Official Transcript</span>
+      <span class="fw-semibold"><%= t('volunteer_area.transcript.bar_title') %></span>
     </div>
     <div class="d-flex align-items-center gap-2" data-controller="print-window">
       <button type="button" data-action="print-window#print" class="btn btn-primary btn-sm px-3 fw-bold d-inline-flex align-items-center gap-2">
         <i class="fa-solid fa-print"></i>
-        <span>Print or Save as PDF</span>
+        <span><%= t('volunteer_area.transcript.print') %></span>
       </button>
       <button type="button" data-action="print-window#close" class="btn btn-outline-light btn-sm px-3">
-        Close Window
+        <%= t('volunteer_area.transcript.close') %>
       </button>
     </div>
   </div>
@@ -112,14 +110,14 @@
   <!-- Header -->
   <div class="brand-border d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-3">
     <div>
-      <div class="institution-name">University of Ottawa Makerspace</div>
-      <div class="document-title">Official Volunteer Service Record &amp; Transcript</div>
-      <div class="text-body-secondary small mt-1">Richard L’Abbé Makerspace &amp; Brunsfield Centre</div>
+      <%= vite_image_tag 'images/ceed.png', alt: t('volunteer_area.transcript.logo_alt'), height: 44, class: 'mb-2 d-block' %>
+      <div class="institution-name"><%= t('volunteer_area.transcript.institution') %></div>
+      <div class="document-title"><%= t('volunteer_area.transcript.document_title') %></div>
     </div>
     <div class="text-sm-end text-body-secondary small">
-      <div><strong>Date Issued:</strong> <%= Date.current.strftime('%B %d, %Y') %></div>
-      <div><strong>Verification Handle:</strong> @<%= @volunteer.username %></div>
-      <div><strong>Status:</strong> <span class="badge bg-success-subtle text-success border border-success-subtle">Verified Member</span></div>
+      <div><strong><%= t('volunteer_area.transcript.date_issued') %></strong> <%= l(Date.current, format: t('volunteer_area.transcript.date_format')) %></div>
+      <div><strong><%= t('volunteer_area.transcript.handle') %></strong> @<%= @volunteer.username %></div>
+      <div><strong><%= t('volunteer_area.transcript.status') %></strong> <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><%= t('volunteer_area.transcript.verified_member') %></span></div>
     </div>
   </div>
 
@@ -129,20 +127,20 @@
       <table class="table table-sm table-borderless mb-0">
         <tbody>
           <tr>
-            <td class="text-secondary small text-uppercase fw-semibold" style="width: 140px;">Volunteer Name:</td>
+            <td class="text-secondary small text-uppercase fw-semibold" style="width: 140px;"><%= t('volunteer_area.transcript.volunteer_name') %></td>
             <td class="fw-bold fs-5 text-body-emphasis"><%= @volunteer.name %></td>
           </tr>
           <tr>
-            <td class="text-secondary small text-uppercase fw-semibold">Username:</td>
+            <td class="text-secondary small text-uppercase fw-semibold"><%= t('volunteer_area.transcript.username') %></td>
             <td class="font-monospace text-body-secondary">@<%= @volunteer.username %></td>
           </tr>
           <tr>
-            <td class="text-secondary small text-uppercase fw-semibold">Email:</td>
+            <td class="text-secondary small text-uppercase fw-semibold"><%= t('volunteer_area.transcript.email') %></td>
             <td><%= @volunteer.email %></td>
           </tr>
           <% if @volunteer.faculty.present? || @volunteer.program.present? %>
             <tr>
-              <td class="text-secondary small text-uppercase fw-semibold">Program:</td>
+              <td class="text-secondary small text-uppercase fw-semibold"><%= t('volunteer_area.transcript.program') %></td>
               <td><%= [@volunteer.faculty, @volunteer.program].compact_blank.join(' · ') %></td>
             </tr>
           <% end %>
@@ -153,16 +151,16 @@
       <div class="row g-2">
         <div class="col-6">
           <div class="kpi-box">
-            <div class="text-secondary small text-uppercase fw-semibold mb-1" style="font-size: 0.72rem;">Verified Hours</div>
-            <div class="fs-3 fw-bold text-success"><%= @total_hours %></div>
-            <div class="text-muted small">Hours Logged</div>
+            <div class="text-secondary small text-uppercase fw-semibold mb-1" style="font-size: 0.72rem;"><%= t('volunteer_area.transcript.verified_hours') %></div>
+            <div class="fs-3 fw-bold text-primary"><%= @total_hours %></div>
+            <div class="text-muted small"><%= t('volunteer_area.transcript.hours_logged') %></div>
           </div>
         </div>
         <div class="col-6">
           <div class="kpi-box">
-            <div class="text-secondary small text-uppercase fw-semibold mb-1" style="font-size: 0.72rem;">Total Rewards</div>
+            <div class="text-secondary small text-uppercase fw-semibold mb-1" style="font-size: 0.72rem;"><%= t('volunteer_area.transcript.total_rewards') %></div>
             <div class="fs-3 fw-bold text-primary"><%= @total_cc %></div>
-            <div class="text-muted small">CCs Earned</div>
+            <div class="text-muted small"><%= t('volunteer_area.transcript.ccs_earned') %></div>
           </div>
         </div>
       </div>
@@ -172,9 +170,9 @@
   <!-- Completed Volunteer Tasks & Contributions -->
   <div class="mb-4">
     <h6 class="fw-bold text-uppercase text-body-emphasis border-bottom pb-2 mb-3 d-flex align-items-center justify-content-between">
-      <span>Completed Volunteer Tasks &amp; Responsibilities</span>
+      <span><%= t('volunteer_area.transcript.tasks_heading') %></span>
       <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle rounded-pill small">
-        <%= @approved_task_requests.size %> <%= "Task".pluralize(@approved_task_requests.size) %> Completed
+        <%= t('volunteer_area.transcript.tasks_completed', count: @approved_task_requests.size) %>
       </span>
     </h6>
 
@@ -183,11 +181,11 @@
         <table class="table table-bordered table-custom align-middle mb-0">
           <thead>
             <tr>
-              <th scope="col" class="ps-3 py-2">Task Title &amp; Category</th>
-              <th scope="col" class="py-2">Facility / Space</th>
-              <th scope="col" class="py-2">Completion Date</th>
-              <th scope="col" class="py-2 text-center">Reward (CC)</th>
-              <th scope="col" class="pe-3 py-2 text-end">Service Hours</th>
+              <th scope="col" class="ps-3 py-2"><%= t('volunteer_area.transcript.task_title') %></th>
+              <th scope="col" class="py-2"><%= t('volunteer_area.transcript.facility') %></th>
+              <th scope="col" class="py-2"><%= t('volunteer_area.transcript.completion_date') %></th>
+              <th scope="col" class="py-2 text-center"><%= t('volunteer_area.transcript.reward') %></th>
+              <th scope="col" class="pe-3 py-2 text-end"><%= t('volunteer_area.transcript.service_hours') %></th>
             </tr>
           </thead>
           <tbody>
@@ -200,31 +198,31 @@
                   <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle small mt-1"><%= vt.category %></span>
                 </td>
                 <td class="py-2">
-                  <%= vt.space&.name || "Makerspace" %>
+                  <%= vt.space&.name || t('volunteer_area.transcript.default_space') %>
                 </td>
                 <td class="py-2 small text-nowrap">
-                  <%= req.updated_at.strftime('%B %d, %Y') %>
+                  <%= l(req.updated_at.to_date, format: t('volunteer_area.transcript.date_format')) %>
                 </td>
                 <td class="py-2 text-center fw-semibold text-warning-emphasis">
-                  <%= vt.cc %> CC
+                  <%= t('volunteer_area.transcript.cc_value', count: vt.cc) %>
                 </td>
-                <td class="pe-3 py-2 text-end fw-bold text-success">
-                  <%= vt.hours %> hrs
+                <td class="pe-3 py-2 text-end fw-bold text-primary">
+                  <%= t('volunteer_area.transcript.hours_value', count: vt.hours) %>
                 </td>
               </tr>
             <% end %>
           </tbody>
           <tfoot>
             <tr class="table-light fw-bold">
-              <td colspan="4" class="text-end text-uppercase py-2">Total Verified Volunteer Hours:</td>
-              <td class="pe-3 text-end text-success py-2 fs-6"><%= @total_hours %> hrs</td>
+              <td colspan="4" class="text-end text-uppercase py-2"><%= t('volunteer_area.transcript.total_row') %></td>
+              <td class="pe-3 text-end text-primary py-2 fs-6"><%= t('volunteer_area.transcript.hours_value', count: @total_hours) %></td>
             </tr>
           </tfoot>
         </table>
       </div>
     <% else %>
       <div class="p-4 border rounded text-center text-muted bg-light">
-        No completed volunteer tasks are on record for this user.
+        <%= t('volunteer_area.transcript.none') %>
       </div>
     <% end %>
   </div>
@@ -233,14 +231,14 @@
   <% if @certifications.present? %>
     <div class="mb-4">
       <h6 class="fw-bold text-uppercase text-body-emphasis border-bottom pb-2 mb-3">
-        Machine &amp; Tool Qualifications (Certifications)
+        <%= t('volunteer_area.transcript.certifications_heading') %>
       </h6>
       <div class="row g-2">
         <% @certifications.each do |cert| %>
           <div class="col-6 col-sm-4">
             <div class="border rounded p-2 bg-light">
               <div class="fw-bold small text-body-emphasis"><%= cert.training.localized_name %></div>
-              <div class="text-body-secondary small">Level <%= cert.level %> · <%= cert.created_at.strftime('%b %Y') %></div>
+              <div class="text-body-secondary small"><%= t('volunteer_area.transcript.level', level: cert.level) %> · <%= l(cert.created_at.to_date, format: t('volunteer_area.transcript.month_format')) %></div>
             </div>
           </div>
         <% end %>
@@ -251,16 +249,16 @@
   <!-- Verification Note & Signatures -->
   <div class="mt-5 pt-3">
     <div class="small text-muted mb-4 fst-italic">
-      This document certifies that the individual named above has actively completed the recorded volunteer service tasks and training milestones under the supervision of Makerspace staff at the University of Ottawa.
+      <%= t('volunteer_area.transcript.note') %>
     </div>
     <div class="d-flex justify-content-between align-items-end pt-3">
       <div class="signature-line">
-        <strong>Richard L'Abbé Makerspace</strong>
-        <div>Faculty of Engineering</div>
+        <strong><%= t('volunteer_area.transcript.institution') %></strong>
+        <div><%= t('volunteer_area.transcript.faculty') %></div>
       </div>
       <div class="signature-line">
-        <strong>Authorized Signatory / Staff</strong>
-        <div>University of Ottawa</div>
+        <strong><%= t('volunteer_area.transcript.signatory') %></strong>
+        <div><%= t('volunteer_area.transcript.university') %></div>
       </div>
     </div>
   </div>

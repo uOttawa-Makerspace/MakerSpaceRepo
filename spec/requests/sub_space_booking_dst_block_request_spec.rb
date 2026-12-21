@@ -4,7 +4,9 @@ require "rails_helper"
 
 # A blocked timeslot booked on one side of a daylight-saving change, for a date on the other side,
 # keeps its Toronto wall-clock time and blocks bookings that overlap it.
-RSpec.describe "Sub space bookings: blocked timeslots across a DST change", type: :request do
+RSpec.describe "Sub space bookings: blocked timeslots across a DST change",
+  type: :request,
+  mutant_expression: ["SubSpaceBookingController*", "SubSpaceBookingController#create"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:toronto) { ActiveSupport::TimeZone["Eastern Time (US & Canada)"] }

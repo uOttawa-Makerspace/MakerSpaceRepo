@@ -14,4 +14,9 @@ class MembershipTier < ApplicationRecord
   def price(user)
     user.internal? ? internal_price : external_price
   end
+
+  # The end of a membership of this tier that starts at `start`.
+  def end_from(start)
+    start + duration.days
+  end
 end

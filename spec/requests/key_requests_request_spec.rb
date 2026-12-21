@@ -1,11 +1,11 @@
 require "rails_helper"
 
 # Chunk 15: KeyRequestsController (wizard staff / Teams members fill in to
-# request a physical key). Gate `ensure_staff_or_teams_program`: staff, admin
+# request a physical key). Gate `ensure_can_request_keys`: staff, admin
 # or Teams-program members; guests go to the sign-in page, everyone else to root with
-# "You cannot access this area.". The wizard is an in-place status machine:
+# "You don't have access to that page.". The wizard is an in-place status machine:
 # in_progress -> (step 6) waiting_for_approval -> (admin) approved.
-RSpec.describe "Key requests", type: :request do
+RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsController*" do
   let!(:space) { create(:space) }
   let!(:supervisor) { create(:user, :admin) }
   let(:valid_attrs) do
@@ -26,7 +26,7 @@ RSpec.describe "Key requests", type: :request do
     create(:user, :regular_user).tap { |u| Program.create!(user: u, program_type: Program::TEAMS) }
   end
 
-  describe "auth matrix" do
+  describe "auth matrix", mutant_expression: ["KeyRequestsController*", "KeyAreaAccess#ensure_can_request_keys"] do
     paths = {
       index: -> { get key_requests_path },
       new: -> { get new_key_request_path },
@@ -40,7 +40,7 @@ RSpec.describe "Key requests", type: :request do
           sign_in_as(role)
           instance_exec(&call)
           expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq("You cannot access this area.")
+          expect(flash[:alert]).to eq("You don't have access to that page.")
         end
       end
     end
@@ -63,6 +63,13 @@ RSpec.describe "Key requests", type: :request do
       expect { post key_requests_path, params: { key_request: valid_attrs } }.not_to change(KeyRequest, :count)
     end
 
+    it "refuses a user status outside the list with a message and creates nothing" do
+      log_in!(teams_member)
+      expect { post key_requests_path, params: { key_request: valid_attrs.merge(user_status: "bogus") } }
+        .not_to change(KeyRequest, :count)
+      expect(flash[:alert]).to include("Selection is not valid.")
+    end
+
     it "admits a Teams-program member" do
       log_in!(teams_member)
       get new_key_request_path
@@ -76,7 +83,18 @@ RSpec.describe "Key requests", type: :request do
     end
   end
 
-  describe "index routing" do
+  describe "finding the request", mutant_expression: "KeyRequestsController*" do
+    let!(:staff) { sign_in_as(:staff) }
+    let!(:key_request) { create(:key_request, :status_in_progress, user: staff, supervisor: supervisor, space: space) }
+
+    it "uses the request in the path when the query string carries an empty id as well" do
+      get key_request_steps_path(key_request_id: key_request.id, step: 1, id: "")
+      expect(response).to have_http_status(:ok)
+      expect(flash[:alert]).to be_nil
+    end
+  end
+
+  describe "index routing", mutant_expression: "KeyRequestsController#index" do
     let!(:staff) { sign_in_as(:staff) }
 
     it "sends a user without a request to the new form" do
@@ -94,7 +112,7 @@ RSpec.describe "Key requests", type: :request do
     end
   end
 
-  describe "POST create" do
+  describe "POST create", mutant_expression: "KeyRequestsController#create" do
     let!(:staff) { sign_in_as(:staff) }
 
     it "creates an in_progress request for the current user and goes to step 2" do
@@ -125,7 +143,7 @@ RSpec.describe "Key requests", type: :request do
     end
   end
 
-  describe "wizard steps" do
+  describe "wizard steps", mutant_expression: ["KeyRequestsController#steps", "KeyRequestsController#update_steps"] do
     let!(:staff) { sign_in_as(:staff) }
     let!(:kr) { create(:key_request, :status_in_progress, user: staff, supervisor: supervisor, space: space) }
 
@@ -281,7 +299,7 @@ RSpec.describe "Key requests", type: :request do
     end
   end
 
-  describe "GET show" do
+  describe "GET show", mutant_expression: "KeyRequestsController#show" do
     let!(:owner) { create(:user, :staff) }
     let!(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: owner, supervisor: supervisor, space: space) }
 

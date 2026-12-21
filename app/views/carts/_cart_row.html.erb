@@ -1,5 +1,5 @@
 <tr>
-  <td class="border-0 align-middle"><span style="font-size: 18px">Proficient Project: <strong><%= link_to proficient_project.title, proficient_project %></strong></span></td>
+  <td class="border-0 align-middle"><span style="font-size: 18px">Proficient Project: <strong><%= link_to proficient_project.localized_title, proficient_project %></strong></span></td>
   <td class="border-0 align-middle"><strong><%= order_item.quantity.to_i %></strong></td>
   <% if charge %>
     <td class="border-0 align-middle"><strong><%= vite_image_tag 'images/cc.png', alt: 'CC', class: 'ccs hidden', id: 'myCcBlack' %><%= order_item.unit_price.to_i %></strong></td>
@@ -12,7 +12,7 @@
         <%= f.hidden_field :quantity, value: order_item.quantity.to_i %>
         <%= f.hidden_field :proficient_project_id, value: proficient_project.id %>
         <%= f.button '', class: 'btn btn-danger' do %>
-          <i class="fa fa-trash"></i>
+          <i class="fa-solid fa-trash-can"></i>
         <% end %>
     <% end %>
   </td>

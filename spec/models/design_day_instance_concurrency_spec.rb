@@ -25,7 +25,7 @@ RSpec.describe DesignDay, ".instance when two first visits overlap", type: :mode
         described_class.transaction do
           described_class.create!(day: Date.new(2026, 5, 5), sheet_key: "winner", is_live: true)
           paused << true
-          resume.pop(timeout: ThreadPause::PARKED_TIMEOUT)
+          ThreadPause.park(resume)
         end
       end
       ThreadPause.await(paused, "the first insert")

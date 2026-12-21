@@ -19,7 +19,7 @@ RSpec.describe KeyCertification, type: :model do
       end
 
       it "should be invalid since user is not present" do
-        sc = build(:key_certification)
+        sc = build(:key_certification, user: nil)
         expect(sc.valid?).to be_falsey
       end
     end
@@ -57,6 +57,14 @@ RSpec.describe KeyCertification, type: :model do
       @key_cert = create(:key_certification, user_id: @user.id)
     end
 
+    context ".file_label" do
+      it "is the file name with spaces, as the forms showed it before" do
+        labels = (1..KeyCertification::TOTAL_NUMBER_OF_FILES).map { |i| KeyCertification.file_label(i) }
+        expect(labels).to eq(KeyCertification::FILE_NAMES.map { |name| name.gsub("-", " ").humanize })
+        expect(labels.first(2)).to eq(["Whmis", "Worker health and safety awareness"])
+      end
+    end
+
     context "#generate_filename" do
       it "should return the right filename" do
         expect(@key_cert.generate_filename(1)).to eq("john-doe-WHMIS.pdf")
@@ -82,6 +90,66 @@ RSpec.describe KeyCertification, type: :model do
         expect(@key_cert.send("pdf_file_1").blob.filename).to eq(
           "john-doe-WHMIS.pdf"
         )
+      end
+    end
+
+    context "#attach_pdf_file with a refused upload" do
+      it "returns false, explains why and keeps the stored file" do
+        pdf = fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf")
+        png = fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png")
+        expect(@key_cert.attach_pdf_file(1, pdf)).to be(true)
+        stored = @key_cert.pdf_file_1.blob
+        expect(@key_cert.attach_pdf_file(1, png)).to be(false)
+        expect(@key_cert.errors[:base]).to eq(
+          ["The Whmis file must be a PDF file. Delete it, then upload a PDF file instead."]
+        )
+        expect(@key_cert.reload.pdf_file_1.blob).to eq(stored)
+      end
+    end
+
+    context "#attach_pdf_uploads inside a caller's transaction" do
+      let(:pdf) { fixture_file_upload(Rails.root.join("spec/support/assets/RepoFile1.pdf"), "application/pdf") }
+      let(:png) { fixture_file_upload(Rails.root.join("spec/support/assets/test.png"), "image/png") }
+
+      def uploads(slots)
+        slots.with_indifferent_access
+      end
+
+      before { @key_cert.attach_pdf_uploads(uploads("pdf_file_1" => pdf, "pdf_file_2" => pdf)) }
+
+      it "replaces none of the slots when a later one is refused and the caller commits" do
+        stored = [1, 2].map { |slot| @key_cert.pdf_file_at(slot).blob }
+        rows = -> { [ActiveStorage::Blob.count, ActiveStorage::Attachment.count] }
+        expect do
+          KeyCertification.transaction do
+            expect(@key_cert.attach_pdf_uploads(uploads("pdf_file_1" => pdf, "pdf_file_2" => png))).to be(false)
+          end
+        end.not_to change(&rows)
+        perform_enqueued_jobs
+        expect([1, 2].map { |slot| @key_cert.reload.pdf_file_at(slot).blob }).to eq(stored)
+        expect(stored.map { |blob| blob.service.exist?(blob.key) }).to eq([true, true])
+      end
+
+      it "purges the replaced blobs only after the caller's transaction commits" do
+        stored = [1, 2].map { |slot| @key_cert.pdf_file_at(slot).blob }
+        KeyCertification.transaction do
+          expect(@key_cert.attach_pdf_uploads(uploads("pdf_file_1" => pdf))).to be(true)
+          perform_enqueued_jobs
+          expect(ActiveStorage::Blob.exists?(stored.first.id)).to be(true)
+        end
+        perform_enqueued_jobs
+        expect(ActiveStorage::Blob.exists?(stored.first.id)).to be(false)
+      end
+
+      it "never purges the replaced blobs when the caller's transaction rolls back" do
+        stored = @key_cert.pdf_file_1.blob
+        KeyCertification.transaction do
+          @key_cert.attach_pdf_uploads(uploads("pdf_file_1" => pdf))
+          raise ActiveRecord::Rollback
+        end
+        perform_enqueued_jobs
+        expect(ActiveStorage::Blob.exists?(stored.id)).to be(true)
+        expect(stored.service.exist?(stored.key)).to be(true)
       end
     end
 

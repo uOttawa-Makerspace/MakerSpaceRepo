@@ -43,4 +43,6 @@ resources :order_items, only: %i[create update destroy] do
   get :revoke_order_item_modal
 end
 
-resources :orders, only: %i[index create destroy]
+resources :orders, only: %i[index create] do
+  resource :cancellation, only: :create, module: :orders
+end

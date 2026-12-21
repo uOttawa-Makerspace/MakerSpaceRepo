@@ -38,6 +38,9 @@ class Space < ApplicationRecord
             presence: true,
             uniqueness: { case_sensitive: false }
 
+  # Dropdown options as [name, id] pairs, sorted by name like the other space lists.
+  def self.options = order(:name).pluck(:name, :id)
+
   # The records this space still has, as the associations that block its deletion. Empty when it can be deleted.
   def blocking_records
     BLOCKING_ASSOCIATIONS.select { |association| public_send(association).exists? }
@@ -54,7 +57,7 @@ class Space < ApplicationRecord
   # user's deleted flag in the same query (the association itself reaches deleted users).
   def signed_in_users
     visible_lab_sessions
-      .where("sign_out_time > ?", Time.zone.now)
+      .merge(LabSession.active)
       .order(sign_out_time: :desc)
       .map(&:user)
       .uniq
@@ -67,15 +70,15 @@ class Space < ApplicationRecord
   end
 
   # For tables that show each user's previous visit.
-  def signed_in_users_with_history(with_sheets: false)
-    with_visit_history(signed_in_users, with_sheets: with_sheets)
+  def signed_in_users_with_history
+    with_visit_history(signed_in_users)
   end
 
   def recently_signed_out_users
     users =
       visible_lab_sessions
-        .where("sign_out_time < ?", Time.zone.now)
-        .where.not(user_id: lab_sessions.where("sign_out_time > ?", Time.zone.now).where.not(user_id: nil).select(:user_id))
+        .merge(LabSession.ended)
+        .where.not(user_id: lab_sessions.active.where.not(user_id: nil).select(:user_id))
         .order(sign_out_time: :asc)
         .last(20)
         .map(&:user)
@@ -83,7 +86,7 @@ class Space < ApplicationRecord
 
     users
         .sort_by do |user|
-          user.lab_sessions.where(space: self).last.sign_out_time
+          user.latest_lab_session_in(self).sign_out_time
         end
         .reverse
   end
@@ -98,18 +101,47 @@ class Space < ApplicationRecord
   end
   private :visible_lab_sessions
 
-  # A user query for this space's dashboard rows: spaces that ask for a walk-in safety sheet show
-  # whether each user has signed one, so those rows load the sheets with the users.
-  def including_walk_in_sheets(users)
-    needs_walk_in_safety_sheet? ? users.includes(:walk_in_safety_sheets) : users
+  # The users (a relation or a list) loaded with everything a signed-in row reads, in a fixed
+  # number of queries: their visits, their certifications with each training and, outside the CEED
+  # space, the spaces that training is given in (which decide whether a certification is listed),
+  # the trainer of each listed certification, and, in a space that asks for a walk-in safety
+  # sheet, their sheets. A certification earned through a proficient project reaches its training
+  # through that project. Returns the list.
+  def with_signed_in_row_data(users)
+    users = users.to_a
+    associations = [:lab_sessions, { certifications: { training_session: row_training_associations } }]
+    associations << :walk_in_safety_sheets if needs_walk_in_safety_sheet?
+    preload_row_data(users, associations)
+    project_certifications = users.flat_map(&:certifications).select { |certification| certification.training_session.nil? }
+    preload_row_data(project_certifications, proficient_project_session: { proficient_project: row_training_associations })
+    listed = users.flat_map { |user| user.certifications_in(self) }.partition { |certification| certification.training_session }
+    preload_row_data(listed.first, training_session: :user)
+    preload_row_data(listed.last, proficient_project_session: :user)
+    users
   end
 
-  # Loads what the dashboard rows read: each user's visits and, with with_sheets in a space that
-  # asks for a walk-in sheet, their sheets (only signed-in rows show those).
-  def with_visit_history(users, with_sheets: false)
-    associations = [:lab_sessions]
-    associations << :walk_in_safety_sheets if with_sheets && needs_walk_in_safety_sheet?
-    ActiveRecord::Associations::Preloader.new(records: users, associations: associations).call
+  def row_training_associations
+    ceed? ? :training : { training: :spaces }
+  end
+  private :row_training_associations
+
+  def preload_row_data(records, associations)
+    ActiveRecord::Associations::Preloader.new(records: records, associations: associations).call
+  end
+  private :preload_row_data
+
+  # The unlinked cards offered to the rows of these users who have no card
+  # (Rfid.recent_unset_with_space, the cards seen in this space first); none, and no query, when
+  # every user has a card. Reads each user's card, so preload :rfid.
+  def unlinked_cards_for(users)
+    return [] if users.all?(&:rfid)
+
+    Rfid.recent_unset_with_space(first_space: self)
+  end
+
+  # Loads what the signed-out dashboard rows read: each user's visits.
+  def with_visit_history(users)
+    preload_row_data(users, [:lab_sessions])
     users
   end
   private :with_visit_history

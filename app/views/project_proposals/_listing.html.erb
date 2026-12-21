@@ -1,10 +1,5 @@
 <% if project_proposals.present? %>
-    <% pagy_obj = local_assigns[:pagy] || @pagy %>
-    <% if pagy_obj && pagy_obj.pages > 1 %>
-    <div class="d-flex justify-content-center mb-2">
-        <%== pagy_obj.series_nav(:bootstrap) %>
-    </div>
-    <% end %>
+    <%= render PaginationComponent.new(pagy: pagy) %>
 
     <table class="text-center table table-striped table-hover">
         <thead class="table-primary">
@@ -21,7 +16,7 @@
                 <th>Title</th>
                 <th>Categories</th>
                 <th>Proposed on</th>
-                <% if @user.admin? && title == "Pending Project Proposals" %>
+                <% if @user.admin? && local_assigns[:pending] %>
                     <th>Approval</th>
                 <% end %>
                 <th>Action</th>
@@ -48,7 +43,7 @@
                     <td><% project_proposal.categories.sort_by(&:id).each do |c| %> <%= c.name %> <% end %></td>
                     <td><%= project_proposal.created_at.strftime('%Y/%m/%d - %H:%M') %></td>
                     <% if @user.admin? %>
-                        <% if title == "Pending Project Proposals" %>
+                        <% if local_assigns[:pending] %>
                             <td>
                                 <%= button_to 'Approve', approve_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-success d-block w-100 btn-sm my-2', **confirmation_options(t('confirmations.project_proposals.approve_titled', title: project_proposal.title)) %>
                                 <%= button_to 'Disapprove', decline_project_proposals_path(id: project_proposal.id), method: :post, class: 'btn btn-danger d-block w-100 btn-sm', **confirmation_options(t('confirmations.project_proposals.disapprove_titled', title: project_proposal.title)) %>
@@ -60,7 +55,7 @@
                             <%= button_to 'Delete', project_proposal, method: :delete,
                                           class: 'btn btn-danger d-block w-100 btn-sm my-2', **confirmation_options(t('confirmations.project_proposals.delete_titled', title: project_proposal.title)) %>
                         </td>
-                    <% elsif project_proposal.user.eql?(@user) || project_proposal.approved == 1 %>
+                    <% elsif project_proposal.editable_by?(current_user) || project_proposal.approved? %>
                         <td><%= link_to 'Show', project_proposal, class: 'btn btn-success d-block w-100 btn-sm' %></td>
                     <% else %>
                         <td></td>

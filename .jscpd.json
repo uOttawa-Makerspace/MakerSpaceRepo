@@ -1,0 +1,15 @@
+{
+  "path": ["app/javascript"],
+  "format": ["javascript"],
+  "minTokens": 50,
+  "ignore": [
+    "**/node_modules/**",
+    "**/vendor/**",
+    "**/*.min.js",
+    "**/fonts/**",
+    "**/images/**",
+    "**/stylesheets/**"
+  ],
+  "reporters": ["console"],
+  "gitignore": true
+}

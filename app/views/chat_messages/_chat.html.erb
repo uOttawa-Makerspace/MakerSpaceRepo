@@ -1,9 +1,12 @@
-<div class="card mb-3" id="chat-box" data-job-order-id="<%= jo.id %>">
+<%# The job-order-chat controller reloads the messages every minute while the box is on the page and after each sent message. %>
+<div class="card mb-3" id="chat-box" data-controller="job-order-chat"
+     data-job-order-chat-url-value="<%= chat_messages_path(job_order_id: jo.id) %>"
+     data-action="turbo:submit-start->job-order-chat#sending turbo:submit-end->job-order-chat#sent">
   <div class="card-header fw-bold">
     Chat
   </div>
 
-  <div class="card-body d-flex flex-column-reverse" style="max-height: 300px; overflow-y: auto;" id="chat-messages">
+  <div class="card-body d-flex flex-column-reverse" style="max-height: 300px; overflow-y: auto;" id="chat-messages" data-job-order-chat-target="messages">
     <% if chat_messages.any? %>
       <%= render partial: 'chat_messages/message', collection: chat_messages, as: :chat_message %>
     <% else %>
@@ -12,52 +15,12 @@
   </div>
 
   <div class="card-footer">
-    <%= form_with url: chat_messages_path, method: :post, scope: :chat_message, html: { class: 'useTurbo', id: "new-message-form" } do |f| %>
+    <%= form_with url: chat_messages_path, method: :post, scope: :chat_message, html: { class: 'useTurbo', id: "new-message-form", data: { job_order_chat_target: "form" } } do |f| %>
       <%= f.hidden_field :job_order_id, value: jo.id %>
       <div class="input-group">
         <%= f.text_field :message, class: "form-control", placeholder: t("job_orders.order.type") %>
-        <button id="send" class="btn btn-primary" type="submit"><%= t("job_orders.order.send") %></button>
+        <button id="send" class="btn btn-primary" type="submit" data-job-order-chat-target="send"><%= t("job_orders.order.send") %></button>
       </div>
     <% end %>
   </div>
 </div>
-
-<script>
-  function loadMessages() {
-    const chatBox = document.getElementById('chat-box');
-    if (!chatBox) return;
-
-    const jobOrderId = chatBox.dataset.jobOrderId;
-    fetch(`/chat_messages?job_order_id=${jobOrderId}`, { headers: { Accept: "text/html" } })
-      .then(response => response.text())
-      .then(html => {
-        const container = document.getElementById('chat-messages');
-        if (!container) return;
-        const shouldScroll = container.scrollTop + container.clientHeight === container.scrollHeight;
-
-        if (html && html.trim() !== "") {
-          container.innerHTML = html;
-        }
-
-        if (shouldScroll) {
-          container.scrollTop = container.scrollHeight;
-        }
-      });
-  }
-
-  setInterval(loadMessages, 60000);
-
-  document.getElementById("new-message-form")?.addEventListener("turbo:submit-start", () => {
-    const sendBtn = document.getElementById("send");
-    if (sendBtn) sendBtn.disabled = true;
-  });
-
-  document.getElementById("new-message-form")?.addEventListener("turbo:submit-end", () => {
-    const sendBtn = document.getElementById("send");
-    if (sendBtn) sendBtn.disabled = false;
-
-    const form = document.getElementById('new-message-form');
-    if (form) form.reset();
-    loadMessages();
-  });
-</script>

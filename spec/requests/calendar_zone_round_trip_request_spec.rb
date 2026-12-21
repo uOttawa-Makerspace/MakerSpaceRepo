@@ -8,7 +8,12 @@ require "rails_helper"
 # process, so every example runs with the process clock in Toronto, in UTC and
 # in Tokyo. The cases come from spec/fixtures/calendar_dst_cases.json, which
 # the Vitest calendar specs also read.
-RSpec.describe "Calendar times whatever the server process zone", type: :request do
+RSpec.describe "Calendar times whatever the server process zone",
+  type: :request,
+  mutant_expression: [
+    "Admin::EventsController*",
+    "Staff::UnavailabilitiesController*",
+  ] do
   include SpacesSpecHelpers
 
   cases = JSON.parse(Rails.root.join("spec/fixtures/calendar_dst_cases.json").read)

@@ -14,8 +14,11 @@ require "rails_helper"
 #   1) while the order is still Draft and
 #   2) when the same sender already posted within the last hour,
 #   and enqueues ChatMessageMailer.new_message for the OTHER participants plus
-#   the hardcoded admin ids 25 and 1607 (absent in a bare test DB).
-RSpec.describe "ChatMessages (HTTP contract)", type: :request do
+#   the extra recipients in Setting.chat_extra_recipients (saved empty here; the
+#   default ids are covered in chat_messages_gaps_request_spec.rb).
+RSpec.describe "ChatMessages (HTTP contract)", type: :request, mutant_expression: "ChatMessagesController*" do
+  include_context "with no chat extra recipients"
+
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:other) { create(:user, :regular_user) }
@@ -34,7 +37,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
   # ------------------------------------------------------------- GET index
 
   # index requires sign-in plus owner/staff/admin of the order.
-  describe "GET /chat_messages (index)" do
+  describe "GET /chat_messages (index)", mutant_expression: "ChatMessagesController#index" do
     it "redirects a GUEST to login and renders nothing" do
       order = active_order!
       ChatMessage.create!(job_order: order, sender: owner, message: "private")
@@ -131,9 +134,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
           get chat_messages_path(job_order_id: order.id) # warm caches
           counts = []
           2.times do
-            queries = 0
-            counter = ->(*, payload) { queries += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
-            ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+            queries = count_queries(ignore: %w[SCHEMA]) do
               get chat_messages_path(job_order_id: order.id)
             end
             counts << queries
@@ -201,7 +202,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
 
   # ------------------------------------------------------------- POST create
 
-  describe "POST /chat_messages (create)" do
+  describe "POST /chat_messages (create)", mutant_expression: "ChatMessagesController#create" do
     it "persists the message for the signed-in sender and answers an empty 204" do
       order = active_order!
       session_login!(owner)
@@ -257,10 +258,10 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
 
       post chat_messages_path(locale: "fr"), params: { chat_message: { message: "", job_order_id: order.id } }
 
-      expect(flash[:error]).to start_with("Impossible d'envoyer le message :")
+      expect(CGI.unescapeHTML(response.body)).to include("Impossible d'envoyer le message :")
     end
 
-    it "204s with a failure flash for an empty message body" do
+    it "refuses an empty message body with 422 and shows why in the flash area" do
       order = active_order!
       session_login!(owner)
 
@@ -268,9 +269,11 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
         post chat_messages_path, params: { chat_message: { message: "", job_order_id: order.id } }
       end.not_to change { ChatMessage.count }
 
-      expect(response).to have_http_status(:no_content)
-      expect(response.body).to be_blank
-      expect(flash[:error]).to start_with("Failed to send message")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      stream = Capybara.string(response.body)
+      expect(stream).to have_css('turbo-stream[action="update"][target="flash"]', visible: :all)
+      expect(response.body).to include("Failed to send message")
     end
 
     # an unknown or deleted order gets a 404 and no flash
@@ -305,9 +308,8 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
 
     it "delivers the notification mail to the other participant when a participant posts on a past-draft order" do
       order = active_order!
-      # The owner's existing message establishes a participant; the hardcoded
-      # admin ids (25, 1607) have no rows in the test DB, so the mail goes only
-      # to the actual participants.
+      # The owner's existing message establishes a participant; with no extra
+      # recipients saved, the mail goes only to the actual participants.
       ChatMessage.create!(job_order: order, sender: owner, message: "owner starts the thread")
       session_login!(staff)
 
@@ -337,7 +339,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
       order = active_order!
       ChatMessage.create!(job_order: order, sender: owner, message: "owner starts the thread")
       session_login!(staff)
-      travel_to(Time.zone.now.change(usec: 0))
+      travel_to(whole_second_now)
 
       perform_enqueued_jobs { post_message(order, "first") }
       expect(ActionMailer::Base.deliveries.size).to eq(1)
@@ -352,7 +354,7 @@ RSpec.describe "ChatMessages (HTTP contract)", type: :request do
       order = active_order!
       ChatMessage.create!(job_order: order, sender: owner, message: "owner starts the thread")
       session_login!(staff)
-      frozen_now = Time.zone.now.change(usec: 0)
+      frozen_now = whole_second_now
       travel_to(frozen_now)
 
       # (its own notification is only ENQUEUED here, outside perform_enqueued_jobs)

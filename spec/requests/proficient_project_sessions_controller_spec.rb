@@ -6,7 +6,8 @@ require "rails_helper"
 # staff/admin before the action runs, so the action's own `staff?` redirect to
 # development_programs_path is unreachable. Only show exists.
 
-RSpec.describe "Staff proficient project sessions", type: :request do
+RSpec.describe "Staff proficient project sessions", type: :request,
+  mutant_expression: "Staff::ProficientProjectSessionsController*" do
   include SpacesSpecHelpers
 
   let!(:pps) { create(:proficient_project_session, level: "Beginner") }
@@ -20,7 +21,7 @@ RSpec.describe "Staff proficient project sessions", type: :request do
     sign_in_as(:regular)
     get staff_proficient_project_session_path(pps)
     expect(response).to redirect_to(root_path)
-    expect(flash[:alert]).to eq("You cannot access this area.")
+    expect(flash[:alert]).to eq("You don't have access to that page.")
   end
 
   %i[staff admin].each do |role|

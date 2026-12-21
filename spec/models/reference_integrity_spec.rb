@@ -1,5 +1,6 @@
 require "rails_helper"
 require Rails.root.join("db/migrate/20261104000004_add_foreign_keys_to_unenforced_references")
+require Rails.root.join("db/migrate/20261116200000_archive_unused_legacy_tables")
 
 # Every belongs_to the app relies on is enforced by the database, and deleting a
 # parent from the app either clears, removes or refuses its dependants the way the
@@ -8,8 +9,11 @@ RSpec.describe "Reference integrity" do
   let(:connection) { ActiveRecord::Base.connection }
 
   describe "foreign keys" do
-    it "exist for every reference listed by the migration, with the declared on_delete" do
+    # References whose table was later moved to the archive schema are no longer live.
+    it "exist for every live reference listed by the migration, with the declared on_delete" do
+      archived = ArchiveUnusedLegacyTables::TABLES
       AddForeignKeysToUnenforcedReferences::REFERENCES.each do |table, parent, column, on_delete|
+        next if archived.include?(table.to_s) || archived.include?(parent.to_s)
         key = connection.foreign_keys(table).find { |fk| fk.column == column.to_s }
         expect(key).to be_present, "no foreign key on #{table}.#{column}"
         expect(key.to_table).to eq(parent.to_s)

@@ -12,8 +12,6 @@ RSpec.describe RequireCardNumberOnRfids do
     Rfid.reset_column_information
   end
 
-  after { Rfid.reset_column_information }
-
   def insert_card(number)
     Rfid.insert_all!([{ card_number: number, created_at: Time.current, updated_at: Time.current }])
   end

@@ -3,7 +3,15 @@
 require "rails_helper"
 
 # Every embedded frame carries a title, so screen readers announce what it holds.
-RSpec.describe "Frame titles", type: :request do
+RSpec.describe "Frame titles",
+  type: :request,
+  mutant_expression: [
+    "StaticPagesController*",
+    "RepositoriesController*",
+    "KeyCertificationsController*",
+    "Admin::KeysController*",
+    "ProficientProjectsController*",
+  ] do
   include ContentSpecHelpers
 
   def frame_titles
@@ -52,7 +60,7 @@ RSpec.describe "Frame titles", type: :request do
     expect(frame_titles).to eq([KeyCertification::FILE_NAMES.second.gsub("-", " ").humanize])
   end
 
-  describe "proficient project" do
+  describe "proficient project", mutant_expression: "ProficientProjectsController#show" do
     let(:project) { create(:proficient_project, training: create(:training), description: "See https://wiki.makerepo.com/en/page") }
 
     before do

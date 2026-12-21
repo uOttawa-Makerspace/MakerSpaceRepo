@@ -69,10 +69,6 @@ class Training < ApplicationRecord
       proficient_projects.select { |p| wanted.include?(p.level) }.size
   end
 
-  def self.all_training_names
-    order(name: :asc).pluck(:name)
-  end
-
   # list_of_skills in the current language as an array of trimmed, non-empty skill names.
   def skill_list
     Training.split_skills(list_of_skills)

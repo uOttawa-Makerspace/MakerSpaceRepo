@@ -37,14 +37,15 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
     token
   end
 
-  def wait_until_blocked_on_lock(release, timeout: 5)
+  # Returns once +waiter+ is blocked on a lock; a waiter that finished instead fails the example at once.
+  def wait_until_blocked_on_lock(waiter, release, timeout: 5)
     deadline = Time.current + timeout
     loop do
       blocked = ActiveRecord::Base.connection.select_value(
         "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
       ).to_i
       return if blocked.positive?
-      (release << true; raise "no backend became blocked") if Time.current > deadline
+      (release << true; raise "no backend became blocked") if Time.current > deadline || !waiter.alive?
 
       Thread.pass
     end
@@ -57,7 +58,7 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
     allow(CcMoney).to receive(:create!).and_wrap_original do |original, *args|
       if failed_once.make_true
         first_in << true
-        resume.pop
+        ThreadPause.park(resume)
         raise ActiveRecord::StatementInvalid, "boom"
       end
       original.call(*args)
@@ -72,7 +73,7 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
     allow(CcMoney).to receive(:create!).and_wrap_original do |original, *args|
       if paused_once.make_true
         first_in << true # the first run holds the order's row lock, uncommitted
-        resume.pop
+        ThreadPause.park(resume)
       end
       original.call(*args)
     end
@@ -87,24 +88,25 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
     allow_any_instance_of(ShopOrderApplier).to receive(:resolve_references).and_wrap_original do |original, *args|
       if paused_once.make_true
         reached << true
-        go.pop
+        ThreadPause.park(go)
       end
       original.call(*args)
     end
     [reached, go]
   end
 
-  it "applies one order once when a run outlives its lease and the order is handed out again" do
+  it "applies one order once when a run outlives its lease and the order is handed out again",
+     mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier"] do
     reached, go = pause_first_run_before_lock
     first_in, resume = pause_first_credit
     token = lease!(stored)
     first = in_thread { described_class.perform_now(stored.id, token) }
-    reached.pop
+    ThreadPause.await(reached, "the first run")
     newer = lease!(stored) # the first run outlived its lease: the order is handed out again
     go << true
-    first_in.pop # the first run holds the order's row lock
+    ThreadPause.await(first_in, "the first run") # the first run holds the order's row lock
     second = in_thread { described_class.perform_now(stored.id, newer) }
-    wait_until_blocked_on_lock(resume) # the newer run waits to start
+    wait_until_blocked_on_lock(second, resume) # the newer run waits to start
     resume << true
 
     expect([first.value, second.value]).not_to include(a_kind_of(StandardError))
@@ -117,7 +119,7 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
     token = lease!(stored)
     allow(Rails.error).to receive(:report)
     first = in_thread { described_class.perform_now(stored.id, token) }
-    first_in.pop
+    ThreadPause.await(first_in, "the first run")
     resume << true
     first.join
 
@@ -128,16 +130,17 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
     expect(stored.reload).to have_attributes(status: "applied", attempts: 2)
   end
 
-  it "gives up waiting for a run that holds the order longer than the lock bound, and the order is retried" do
+  it "gives up waiting for a run that holds the order longer than the lock bound, and the order is retried",
+     mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier"] do
     stub_const("ApplicationRecord::LOCK_TIMEOUT", "300ms")
     allow(Rails.error).to receive(:report)
     first_in, resume = pause_first_credit
     token = lease!(stored)
     first = in_thread { described_class.perform_now(stored.id, token) }
-    first_in.pop
+    ThreadPause.await(first_in, "the first run")
     running = stored.reload.leased_until # the lease the first run took when it started
     second = in_thread { described_class.perform_now(stored.id, running) } # a job that would start on that lease
-    wait_until_blocked_on_lock(resume)
+    wait_until_blocked_on_lock(second, resume)
     finished = second.join(5)
     resume << true
     first.join
@@ -158,10 +161,10 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
       ProcessedOrder.transaction do
         ProcessedOrder.lock.find(stored.id)
         held << true
-        release.pop
+        ThreadPause.park(release)
       end
     end
-    held.pop
+    ThreadPause.await(held, "the lock holder")
     begin
       skipped = Timeout.timeout(5) { ProcessedOrder.fail_exhausted }
       handed_out = Timeout.timeout(5) { ProcessedOrder.dispatch_due }
@@ -177,24 +180,21 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
   end
 
   describe "a locker order whose rental row is held by someone else" do
+    let(:locker_order_id) { 8_100_000_000_002 }
+    # Declared above the let!s, so it runs first: see delete_locker_records_since_mark.
+    before { mark_ids(LockerRental, Locker, LockerSize, User) }
     let!(:rental) { create(:locker_rental, :await_payment) }
     let!(:locker_stored) do
       ProcessedOrder.receive!(
-        provider: "shopify", order_id: 8_100_000_000_002, topic: "orders/paid",
-        payload: JSON.parse({ id: 8_100_000_000_002, tags: [LockerRental.draft_order_operating_tag],
+        provider: "shopify", order_id: locker_order_id, topic: "orders/paid",
+        payload: JSON.parse({ id: locker_order_id, tags: [LockerRental.draft_order_operating_tag],
                               metafields: [{ namespace: "makerepo", key: "locker_db_reference", value: rental.id.to_s }] }.to_json)
       ).first
     end
 
     after do
-      delete_locker_payment_records([rental.id])
-      LockerRental.where(id: rental.id).delete_all
-      ProcessedOrder.where(id: locker_stored.id).delete_all
-      locker = Locker.find_by(id: rental.locker_id)
-      decider = User.unscoped.where(id: rental.decided_by_id).pluck(:id)
-      locker&.destroy
-      locker&.locker_size&.destroy
-      User.unscoped.where(id: [rental.rented_by_id, *decider]).delete_all
+      ProcessedOrder.where(provider_ref: locker_order_id.to_s).delete_all
+      delete_locker_records_since_mark
     end
 
     it "times out instead of pinning the worker: the attempt is recorded and the order stays received" do
@@ -205,10 +205,10 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
         LockerRental.transaction do
           LockerRental.lock.find(rental.id)
           held << true
-          release.pop
+          ThreadPause.park(release)
         end
       end
-      held.pop
+      ThreadPause.await(held, "the lock holder")
       begin
         described_class.perform_now(locker_stored.id, lease!(locker_stored))
       ensure

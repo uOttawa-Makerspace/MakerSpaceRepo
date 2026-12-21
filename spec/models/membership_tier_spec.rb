@@ -43,6 +43,13 @@ RSpec.describe MembershipTier, type: :model do
     end
   end
 
+  describe "#end_from" do
+    it "is the start plus the tier's duration in days" do
+      tier = MembershipTier.new(duration: 120)
+      expect(tier.end_from(Time.zone.local(2027, 1, 1))).to eq(Time.zone.local(2027, 5, 1))
+    end
+  end
+
   describe ".visible" do
     it "hides hidden tiers" do
       shown = create(:membership_tier, hidden: false)

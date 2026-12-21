@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The profile badges tab shows a badge for every active certification whose training has badges, linked by the
 # certification's share token. The trainings behind the badges are loaded together, not one query per certificate.
-RSpec.describe "Profile badges tab", type: :request do
+RSpec.describe "Profile badges tab", type: :request, mutant_expression: "UsersController*" do
   include ContentSpecHelpers
 
   let(:user) { create(:user, :regular_user) }

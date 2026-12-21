@@ -3,7 +3,9 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/support_requests.md
-RSpec.describe "POST /api/v1/support_requests", type: :request do
+RSpec.describe "POST /api/v1/support_requests",
+  type: :request,
+  mutant_expression: "Api::V1::SupportRequestsController*" do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:user) { create(:user, :regular_user, name: "Account Owner", email: "owner@example.com") }
   let(:payload) do

@@ -2,8 +2,7 @@
 
 require "rails_helper"
 
-# Page script app/javascript/entrypoints/volunteer_tasks.js: the card search on
-# the task index and the image removal on the task edit form.
+# The card search on the task index and the image removal on the task edit form.
 RSpec.describe "Volunteer task pages", type: :system, skip_bullet: true do
   # The page script runs again on turbo:load; a second run over the same page
   # must not bind its controls twice.
@@ -77,8 +76,8 @@ RSpec.describe "Volunteer task pages", type: :system, skip_bullet: true do
       wait_for_app_js
     end
 
-    it "records a removed image's id once when the script has run again over the same page" do
-      run_page_script_again
+    it "records a removed image's id once, on a page restored from the Turbo cache" do
+      leave_and_restore(edit_volunteer_task_path(task))
       find(".image-remove").click
       expect(page).to have_no_css(".image-remove")
       expect(find_by_id("deleteimages", visible: :hidden).value).to eq("#{task.photos.first.id},")
@@ -107,7 +106,7 @@ RSpec.describe "Volunteer task pages", type: :system, skip_bullet: true do
       log_in_as(create(:user, :staff), to: edit_volunteer_task_path(task))
       expect(page).to have_css(".image-remove", count: 2)
       wait_for_app_js
-      find(".image-remove[data-photo-id='#{comma.id}']").click
+      find(".image-remove[data-removal-list-id-param='#{comma.id}']").click
       expect(page).to have_css(".image-remove", count: 1)
       find("#volunteerForm button[type=submit]").click
       expect(page).to have_current_path(volunteer_tasks_path)

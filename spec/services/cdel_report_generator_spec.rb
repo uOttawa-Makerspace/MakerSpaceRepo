@@ -88,4 +88,110 @@ RSpec.describe CdelReportGenerator do
     expect(certifications.size).to eq(2)
     expect(new_users.flatten).to include(user.username)
   end
+
+  describe "the columns of each report" do
+    let(:user_columns) { %w[users.id users.name users.email users.identity users.student_id users.program] }
+    let(:person) do
+      create(:user, :student, name: "Report Person", email: "report.person@uottawa.ca", student_id: "100000001",
+                              program: "Test Program", created_at: march_10)
+    end
+
+    def header_and_row(report)
+      header, row = CSV.parse(report[:data])
+      [header, header.zip(row).to_h]
+    end
+
+    it "visitors has the user columns, then the space name and the sign in and sign out times" do
+      space = create(:space, name: "Space One")
+      create(:lab_session, space: space, user: person, created_at: march_10,
+                           sign_in_time: Time.utc(2026, 3, 10, 14), sign_out_time: Time.utc(2026, 3, 10, 16))
+      lab = LabSession.sole
+      header, field = header_and_row(described_class.generate_visitors_report(from, to))
+      expect(header).to eq(user_columns + %w[spaces.name lab_sessions.sign_in_time lab_sessions.sign_out_time])
+      expect(field).to include(
+        "users.id" => person.id.to_s, "users.name" => "Report Person", "users.email" => "report.person@uottawa.ca",
+        "users.identity" => "undergrad", "users.student_id" => "100000001", "users.program" => "Test Program",
+        "spaces.name" => "Space One", "lab_sessions.sign_in_time" => lab.sign_in_time.to_s,
+        "lab_sessions.sign_out_time" => lab.sign_out_time.to_s
+      )
+    end
+
+    it "certifications has the user columns, then the space, course, level, session date, training and skill" do
+      session = create(:training_session, :basic_training, course: "Course One", level: "Beginner",
+                                                           created_at: march_10)
+      create(:certification, user: person, training_session: session, training: session.training, created_at: march_10)
+      header, field = header_and_row(described_class.generate_certifications_report(from, to))
+      expect(header).to eq(
+        user_columns + %w[spaces.name training_sessions.course training_sessions.level training_sessions.created_at
+                          trainings.name skills.name]
+      )
+      expect(field).to include(
+        "users.id" => person.id.to_s, "users.name" => "Report Person", "users.email" => "report.person@uottawa.ca",
+        "users.identity" => "undergrad", "users.student_id" => "100000001", "users.program" => "Test Program",
+        "spaces.name" => session.space.name, "training_sessions.course" => "Course One",
+        "training_sessions.level" => "Beginner", "training_sessions.created_at" => session.created_at.to_s,
+        "trainings.name" => session.training.name, "skills.name" => session.training.skill.name
+      )
+    end
+
+    it "new users has the user columns, then username, dates, use, how they heard and confirmed" do
+      person.update!(last_signed_in_time: Time.utc(2026, 3, 11, 12), last_seen_at: Time.utc(2026, 3, 12, 12),
+                     use: "personal", how_heard_about_us: "a friend", confirmed: true)
+      header, field = header_and_row(described_class.generate_new_users_report(from, to))
+      person.reload
+      expect(header).to eq(
+        user_columns + %w[users.username users.created_at users.last_signed_in_time users.last_seen_at users.use
+                          users.how_heard_about_us users.confirmed]
+      )
+      expect(field).to include(
+        "users.id" => person.id.to_s, "users.name" => "Report Person", "users.email" => "report.person@uottawa.ca",
+        "users.identity" => "undergrad", "users.student_id" => "100000001", "users.program" => "Test Program",
+        "users.username" => person.username, "users.created_at" => person.created_at.to_s,
+        "users.last_signed_in_time" => person.last_signed_in_time.to_s,
+        "users.last_seen_at" => person.last_seen_at.to_s,
+        "users.use" => "personal", "users.how_heard_about_us" => "a friend", "users.confirmed" => "true"
+      )
+    end
+  end
+
+  describe "which rows each report lists, and in what order" do
+    let(:names) { ->(report, column = 1) { CSV.parse(report[:data]).drop(1).map { |row| row[column] } } }
+
+    it "visitors lists only the visits made in the period" do
+      space = create(:space)
+      inside = create(:user, :student, name: "Inside Visitor")
+      outside = create(:user, :student, name: "Outside Visitor")
+      create(:lab_session, space: space, user: inside, created_at: march_10)
+      create(:lab_session, space: space, user: outside, created_at: Time.utc(2026, 5, 10))
+      expect(names.call(described_class.generate_visitors_report(from, to))).to eq(["Inside Visitor"])
+    end
+
+    it "certifications lists only those made in the period, oldest first" do
+      session = create(:training_session, :basic_training)
+      make = lambda do |name, at|
+        user = create(:user, :student, name: name)
+        create(:certification, user: user, training_session: session, training: session.training, created_at: at)
+      end
+      make.call("Second Certified", march_10 + 1.day)
+      make.call("First Certified", march_10)
+      make.call("Outside Certified", Time.utc(2026, 5, 10))
+      expect(names.call(described_class.generate_certifications_report(from, to)))
+        .to eq(["First Certified", "Second Certified"])
+    end
+
+    it "certifications drops a certification whose session has no space (inner join)" do
+      session = build(:training_session, :basic_training, space: nil)
+      session.save!(validate: false)
+      create(:certification, user: create(:user, :student), training_session: session, training: session.training,
+                             created_at: march_10)
+      expect(CSV.parse(described_class.generate_certifications_report(from, to)[:data]).size).to eq(1)
+    end
+
+    it "new users lists the sign-ups of the period, oldest first" do
+      create(:user, :student, name: "Second Signup", created_at: march_10 + 1.day)
+      create(:user, :student, name: "First Signup", created_at: march_10)
+      create(:user, :student, name: "Outside Signup", created_at: Time.utc(2026, 5, 10))
+      expect(names.call(described_class.generate_new_users_report(from, to))).to eq(["First Signup", "Second Signup"])
+    end
+  end
 end

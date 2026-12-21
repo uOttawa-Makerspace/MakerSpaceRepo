@@ -5,7 +5,7 @@ require "rails_helper"
 # A real burst: several requests of one user, every one over the re-authentication
 # limit, each with a @user loaded BEFORE any of them revokes. Exactly one changes
 # token_version (+1) and every credential is dead afterwards.
-RSpec.describe "Current-password exhaustion under concurrency", type: :request do
+RSpec.describe "Current-password exhaustion under concurrency", type: :request, mutant_expression: "UsersController*" do
   self.use_transactional_tests = false
 
   let(:password) { "asa32A353#" }

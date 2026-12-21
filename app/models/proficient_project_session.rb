@@ -7,26 +7,7 @@ class ProficientProjectSession < ApplicationRecord
   # so a session is never deleted.
   before_destroy :refuse_destroy
 
-  enum :level, {
-         beginner: "Beginner",
-         intermediate: "Intermediate",
-         advanced: "Advanced",
-       }, validate: true
-
-  scope :between_dates_picked,
-        ->(start_date, end_date) {
-
-          where(
-            "training_sessions.created_at BETWEEN ? AND ?",
-            start_date,
-            end_date
-          )
-
-        }
-
-  def levels
-    %w[Beginner Intermediate Advanced]
-  end
+  enum :level, TrainingLevel.enum_values, validate: true
 
   def completed?
     certification.present?

@@ -1,17 +1,23 @@
 class KeyRequest < ApplicationRecord
+  include Ownable
   include DisplayUser
   belongs_to :user, class_name: "User", optional: true
   belongs_to :supervisor, class_name: "User", optional: true
   belongs_to :space, optional: true
   display_user_for :user, :supervisor
 
-  enum :user_status, %i[student professor staff], prefix: true
+  enum :user_status, %i[student professor staff], prefix: true, validate: { allow_nil: true }
   # New statuses are appended: the stored integers 0 to 2 must not change.
   enum :status, %i[in_progress waiting_for_approval approved denied], prefix: true
 
   MAX_DENIAL_REASON_LENGTH = 1000
 
   validates :denial_reason, length: { maximum: MAX_DENIAL_REASON_LENGTH }
+
+  # Whether the user may open the request page: its owner or an admin.
+  def viewable_by?(user)
+    owned_or_administered_by?(user)
+  end
 
   # The owner may change a request while it is being filled in, or after an admin denied it.
   def editable_by_owner?

@@ -7,7 +7,9 @@ require "rails_helper"
 # soft-delete / inactive visibility rules (`default_scope { where(deleted: false) }`).
 # Chunk 9 "Identity".
 
-RSpec.describe "Users profile (HTTP contract)", type: :request do
+RSpec.describe "Users profile (HTTP contract)",
+  type: :request,
+  mutant_expression: ["UsersController*", "SettingsController*"] do
   let(:password) { "asa32A353#" }
   let(:user) { create(:user, :regular_user) }
   let(:other) { create(:user, :regular_user) }
@@ -31,7 +33,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     JSON.parse(response.body)
   end
 
-  describe "settings pages" do
+  describe "settings pages", mutant_expression: ["SettingsController#profile", "SettingsController#admin"] do
     it "guest is redirected to login with back_to" do
       get settings_profile_path
       expect(response).to redirect_to(login_path(back_to: "/settings/profile"))
@@ -61,7 +63,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "saving the profile form with legacy stored values" do
+  describe "saving the profile form with legacy stored values", mutant_expression: "UsersController#update" do
     let(:student) { create(:user, :regular_user, :student) }
 
     before do
@@ -87,7 +89,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "student id is required for students" do
+  describe "student id is required for students", mutant_expression: "UsersController#update" do
     let(:student) { create(:user, :regular_user, :student) }
 
     before { login!(student) }
@@ -122,7 +124,28 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /:username CC balance" do
+  describe "GET /:username web address", mutant_expression: "UsersController#show" do
+    it "links an http(s) address without its scheme, and shows no link for any other value" do
+      user.url = "https://example.org/me"
+      user.save!(validate: false)
+      get user_path(user.username)
+      link = Nokogiri::HTML(response.body).at_css("a[href='https://example.org/me']")
+      expect(link.text).to eq("example.org/me")
+
+      user.url = "https://m\u00fcnchen.de/\u00e9"
+      user.save!(validate: false)
+      get user_path(user.username)
+      expect(Nokogiri::HTML(response.body).at_css("a[href='https://m\u00fcnchen.de/\u00e9']")).to be_present
+
+      user.url = "javascript:alert(1)"
+      user.save!(validate: false)
+      get user_path(user.username)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("javascript:alert")
+    end
+  end
+
+  describe "GET /:username CC balance", mutant_expression: "UsersController#show" do
     before { create(:cc_money, user: user, cc: 37) }
 
     def balance_shown?
@@ -148,7 +171,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /:username private sections" do
+  describe "GET /:username private sections", mutant_expression: "UsersController#show" do
     let(:tabs) { %w[keys-manager profile-lockers key-certs-manager adminTabPane] }
 
     def tabs_shown
@@ -198,7 +221,54 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /:username (show)" do
+  # A staff member or Teams member opening their own profile gets an empty key certification row,
+  # once; nobody else's visit creates one.
+  describe "GET /:username key certification row", mutant_expression: "UsersController#show" do
+    it "is created once for staff on their own profile" do
+      login!(staff)
+      expect { get user_path(staff.username) }.to change { KeyCertification.where(user_id: staff.id).count }.from(0).to(1)
+      expect { get user_path(staff.username) }.not_to(change(KeyCertification, :count))
+    end
+
+    it "is created for a Teams member on their own profile" do
+      user.programs.create!(program_type: Program::TEAMS)
+      login!(user)
+      expect { get user_path(user.username) }.to change { KeyCertification.where(user_id: user.id).count }.from(0).to(1)
+    end
+
+    it "is not created for a regular user on their own profile, nor for staff on someone else's" do
+      login!(user)
+      expect { get user_path(user.username) }.not_to(change(KeyCertification, :count))
+      login!(staff)
+      expect { get user_path(user.username) }.not_to(change(KeyCertification, :count))
+      expect(staff.reload.key_certification).to be_nil
+    end
+  end
+
+  describe "GET /:username.json body", mutant_expression: "UsersController#show" do
+    it "gives staff the user with its card, the program types and the certifications without share tokens" do
+      user.programs.create!(program_type: Program::TEAMS)
+      cert = create(:certification, user: user)
+      card = create(:rfid, user: user)
+      login!(staff)
+      get user_path(user.username), as: :json
+      expect(json["user"]).to include("id" => user.id, "username" => user.username)
+      expect(json["user"]["rfid"]).to eq("card_number" => card.card_number)
+      expect(json["programs"]).to eq([Program::TEAMS])
+      expect(json["certifications"].map { |c| c["id"] }).to eq([cert.id])
+      expect(json["certifications"].first).to include("training")
+      expect(json["certifications"].first).not_to have_key("share_token")
+    end
+
+    it "is a 401 with an empty body for a regular user reading someone else" do
+      login!(other)
+      get user_path(user.username), as: :json
+      expect(response).to have_http_status(:unauthorized)
+      expect(response.body).to be_blank
+    end
+  end
+
+  describe "GET /:username (show)", mutant_expression: "UsersController#show" do
     it "guest: 200 public profile page" do
       get user_path(user.username)
       expect(response).to have_http_status(:ok)
@@ -228,7 +298,8 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
 
     it "does not link a stored address that is not http(s)" do
-      user.update_columns(url: "javascript:alert(1)")
+      user.url = "javascript:alert(1)"
+      user.save!(validate: false)
       get user_path(user.username)
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("javascript:alert(1)")
@@ -310,6 +381,16 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
         get user_path(gone.username)
         expect(response).to have_http_status(:ok)
       end
+
+      it "gives an admin the deleted user's profile page and JSON, found case-insensitively" do
+        login!(admin)
+        get user_path(gone.username.upcase)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(CGI.escapeHTML(gone.name))
+        get user_path(gone.username), as: :json
+        expect(response).to have_http_status(:ok)
+        expect(json["user"]).to include("id" => gone.id, "username" => gone.username)
+      end
     end
 
     it "private repos are hidden from non-owners and shown to the owner, staff and admin" do
@@ -349,7 +430,8 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
 
     it "shows the profile's repository cards 18 to a page, newest first" do
       repos = Array.new(19) do |i|
-        create(:repository, owner: user, users: [user], title: format("Paged Repo %02d", i), created_at: (i + 1).minutes.ago)
+        create(:repository, owner: user, users: [user], title: format("Paged Repo %02d", i),
+                            created_at: (i + 1).minutes.ago)
       end
       card_titles = -> { Nokogiri::HTML(response.body).css(".card .fs-5").map { |t| t.text.strip } }
 
@@ -378,7 +460,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /:username (update)" do
+  describe "PATCH /:username (update)", mutant_expression: "UsersController#update" do
     it "guest is redirected to login" do
       patch user_path(user.username), params: { user: { name: "X" } }
       expect(response).to have_http_status(:found)
@@ -463,6 +545,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       expect(response).to redirect_to(settings_profile_path)
       expect(user.reload.email).to eq(original)
       expect(user.name).to eq("Still Works")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -497,7 +580,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "avatar" do
+  describe "avatar", mutant_expression: ["UsersController#update", "UsersController#remove_avatar"] do
     it "accepts a png upload" do
       login!(user)
       patch user_path(user.username), params: { user: { avatar: AvatarTestHelper.png } }
@@ -585,7 +668,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /:username/change_password" do
+  describe "PATCH /:username/change_password", mutant_expression: "UsersController#change_password" do
     let(:new_pw) { "NewPassw0rd!x#9" }
 
     def change!(old: password, pw: new_pw, confirm: pw)
@@ -606,6 +689,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       perform_enqueued_jobs { change! }
       expect(response).to have_http_status(:ok)
       expect(flash[:alert]).to start_with("Your new password could not be saved because of a problem on our side. Nothing was changed.")
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
       user.reload
       expect(user.authenticate_password(password)).to be(true)
@@ -691,6 +775,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       user.reload
       expect(user.authenticate_password(password)).to be(true)
       expect(user.pword).to eq(password)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -700,6 +785,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Incorrect current password.")
       expect(user.reload.authenticate_password(password)).to be(true)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -724,6 +810,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       expect(flash[:alert]).to eq("Please enter your current password.")
       expect(user.reload.authenticate_password(password)).to be(true)
       expect(user.token_version).to eq(0)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -749,6 +836,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       expect(flash[:alert]).to be_nil
       expect(response.body).to include(CGI.escapeHTML(checked.errors[:password].first))
       expect(user.reload.token_version).to eq(0)
+      perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
 
@@ -776,7 +864,8 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "flags (staff moderation)" do
+  describe "flags (staff moderation)",
+    mutant_expression: ["UsersController#flag", "UsersController#unflag", "UsersController#remove_flag"] do
     it "staff can flag, appending messages" do
       login!(staff)
       post flag_users_path, params: { flagged_user: user.id, flag_message: "late" }
@@ -787,11 +876,11 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       expect(user.flag_message).to eq("; late; again")
     end
 
-    it "regular user cannot flag: redirected to own profile, nothing changes" do
+    it "regular user cannot flag: sent home, nothing changes" do
       login!(other)
       post flag_users_path, params: { flagged_user: user.id, flag_message: "x" }
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(user.reload.flagged).to be_falsey
     end
 
@@ -805,7 +894,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       login!(other)
       post unflag_users_path, params: { flagged_user: user.id }
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(user.reload.flagged).to be(true)
       login!(staff)
       post unflag_users_path, params: { flagged_user: user.id }
@@ -821,7 +910,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       login!(other)
       put remove_flag_users_path, params: { repo_user_id: user.id, flag_msg: "bad" }
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       user.reload
       expect(user.flagged).to be(true)
       expect(user.flag_message).to eq("; bad")
@@ -846,7 +935,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /change_programs" do
+  describe "POST /change_programs", mutant_expression: "UsersController#change_programs" do
     it "guest is redirected to login" do
       post change_programs_users_path, params: { user_id: user.id, volunteer: "1" }
       expect(response.location).to start_with("http://www.example.com/login")
@@ -856,7 +945,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
       login!(other)
       post change_programs_users_path, params: { user_id: user.id, volunteer: "1" }
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("You cannot access this area.")
+      expect(flash[:alert]).to eq("You don't have access to that page.")
       expect(user.programs).to be_empty
     end
 
@@ -888,7 +977,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
   end
 
   # the React app sends PATCH /change_programs with JSON; the route now accepts PATCH and answers JSON.
-  describe "PATCH /change_programs (JSON, React app)" do
+  describe "PATCH /change_programs (JSON, React app)", mutant_expression: "UsersController#change_programs" do
     let(:body) { { user_id: user.id, dev_program: true, volunteer: false } }
 
     def patch_programs(as_user, payload = body)
@@ -950,7 +1039,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /users/search" do
+  describe "GET /users/search", mutant_expression: "UsersController#search" do
     before do
       create(:user, :regular_user, name: "Zebulon Quasar", username: "zebulonq")
     end
@@ -988,7 +1077,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /:username/likes" do
+  describe "GET /:username/likes", mutant_expression: "UsersController#likes" do
     it "guest is redirected to login" do
       get likes_user_path(user.username)
       expect(response.location).to start_with("http://www.example.com/login")
@@ -1004,7 +1093,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /:username/likes with private repositories" do
+  describe "GET /:username/likes with private repositories", mutant_expression: "UsersController#likes" do
     let!(:private_repo) do
       create(:repository, user_id: other.id, title: "Hidden Thing", share_type: "private", pword: "secret")
     end
@@ -1064,7 +1153,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /:username/likes filtered by category" do
+  describe "GET /:username/likes filtered by category", mutant_expression: "UsersController#likes" do
     let!(:tagged) { create(:repository, user_id: other.id, title: "Tagged Thing", share_type: "public") }
     let!(:untagged) { create(:repository, user_id: other.id, title: "Plain Thing", share_type: "public") }
 
@@ -1109,12 +1198,16 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "the other pages under a deleted user's path" do
+  describe "the other pages under a deleted user's path",
+    mutant_expression: ["UsersController#likes", "UsersController#update"] do
     let!(:gone) { create(:user, :regular_user, deleted: true) }
 
     it "likes lists the signed-in user's own likes, never the deleted user's, for staff and admin too" do
       theirs = create(:repository, user_id: other.id, title: "Deleted Fan Pick", share_type: "public")
+      # Liked while the account was active, deleted after: a deleted account cannot like anything.
+      gone.restore!
       Like.create!(user_id: gone.id, repository_id: theirs.id)
+      gone.soft_delete!
       mine = create(:repository, user_id: other.id, title: "Staff Pick", share_type: "public")
       [staff, admin].each do |viewer|
         Like.create!(user_id: viewer.id, repository_id: mine.id)
@@ -1143,7 +1236,7 @@ RSpec.describe "Users profile (HTTP contract)", type: :request do
     end
   end
 
-  describe "makes tab privacy" do
+  describe "makes tab privacy", mutant_expression: "UsersController#show" do
     let!(:original) { create(:repository, user_id: other.id, title: "Original Thing", share_type: "public") }
     let!(:public_make) do
       create(:repository, owner: user, users: [user], title: "Public Make", share_type: "public", make_id: original.id)

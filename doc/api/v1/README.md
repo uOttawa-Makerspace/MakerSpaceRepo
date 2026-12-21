@@ -1,6 +1,6 @@
 # /api/v1 conventions
 
-JSON API for the React frontends (app.makerepo.com, designday.makerepo.com). Contracts live next to this file, one per resource (`session.md`, `users.md`, `spaces.md`, `presence.md`, `rfid.md`, `training_sessions.md`, `printers.md`, `shifts.md`, `design_day.md`, `support_requests.md`, `contact_infos.md`). The legacy HTML/JSON routes keep working until both frontends switch.
+JSON API for the React frontends (app.makerepo.com, designday.makerepo.com). Contracts live next to this file, one per resource (`session.md`, `users.md`, `spaces.md`, `presence.md`, `rfid.md`, `training_sessions.md`, `printers.md`, `shifts.md`, `design_day.md` (with `design_day/sheet`), `support_requests.md`, `contact_infos.md`). The legacy HTML/JSON routes keep working until both frontends switch.
 
 ## Auth
 
@@ -46,7 +46,7 @@ Always JSON, always a real status:
 | 429    | Rate limited                                                       | `rate_limited`                                                                   |
 | 503    | Upstream unavailable, nothing saved                                | `service_unavailable`                                                            |
 
-`space_not_assigned` (403, message "You are not assigned to that space"): reserved for a staff member naming a space they may not work in. Staff and admins currently work in any space, whatever spaces they are assigned to (assignments set calendar colours and shift lists), so no endpoint returns it today.
+`space_not_assigned` (403, message "You are not assigned to that space"): `GET /training_session_options` returns it when no `space_id` is sent and no space exists, so the caller has no current space. It is also reserved for a staff member naming a space they may not work in; staff and admins currently work in any space, whatever spaces they are assigned to (assignments set calendar colours and shift lists), so no other endpoint returns it today.
 
 401 responses carry `WWW-Authenticate: Bearer realm="makerepo"`.
 

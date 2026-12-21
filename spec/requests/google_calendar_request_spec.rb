@@ -8,7 +8,7 @@ require "rails_helper"
 #   unknown channel/resource pair    → 401
 #   live channel row with its token  → 200 + enqueues GoogleCalendarSyncJob
 
-RSpec.describe "Google calendar webhook", type: :request do
+RSpec.describe "Google calendar webhook", type: :request, mutant_expression: "GoogleCalendarController*" do
   let(:webhook_path) { "/google/calendar/webhook" }
 
   def post_webhook(headers)

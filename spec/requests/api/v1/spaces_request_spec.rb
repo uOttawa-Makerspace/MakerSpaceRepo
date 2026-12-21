@@ -3,7 +3,12 @@
 require "rails_helper"
 
 # Contract: doc/api/v1/spaces.md
-RSpec.describe "/api/v1 spaces and /api/v1/me/space", type: :request do
+RSpec.describe "/api/v1 spaces and /api/v1/me/space",
+  type: :request,
+  mutant_expression: [
+    "Api::V1::SpacesController*",
+    "Api::V1::MySpacesController*",
+  ] do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:admin) { create(:user, :admin) }
   let!(:space_a) { create(:space, name: "Alpha Lab") }
@@ -19,7 +24,7 @@ RSpec.describe "/api/v1 spaces and /api/v1/me/space", type: :request do
   def api_get(path, as: nil) = get(path, headers: json_headers.merge(as ? auth(as) : {}))
   def api_send(verb, path, payload, as: nil) = public_send(verb, path, params: payload.to_json, headers: json_headers.merge(as ? auth(as) : {}))
 
-  describe "GET /api/v1/spaces" do
+  describe "GET /api/v1/spaces", mutant_expression: "Api::V1::SpacesController#index" do
     it "401s a guest and 403s a regular user" do
       api_get "/api/v1/spaces"
       expect(response).to have_http_status(:unauthorized)
@@ -40,7 +45,7 @@ RSpec.describe "/api/v1 spaces and /api/v1/me/space", type: :request do
     end
   end
 
-  describe "GET /api/v1/me/space" do
+  describe "GET /api/v1/me/space", mutant_expression: "Api::V1::MySpacesController#show" do
     it "401s a guest and 403s a regular user" do
       api_get "/api/v1/me/space"
       expect(response).to have_http_status(:unauthorized)
@@ -93,7 +98,7 @@ RSpec.describe "/api/v1 spaces and /api/v1/me/space", type: :request do
     end
   end
 
-  describe "PUT /api/v1/me/space" do
+  describe "PUT /api/v1/me/space", mutant_expression: "Api::V1::MySpacesController#update" do
     it "401s a guest and 403s a regular user, changing nothing" do
       api_send :put, "/api/v1/me/space", { space_id: space_a.id }
       expect(response).to have_http_status(:unauthorized)

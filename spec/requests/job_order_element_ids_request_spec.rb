@@ -4,7 +4,7 @@ require "rails_helper"
 
 # The staff job order page carries two comment fields (quote modal and decline
 # form); each needs its own id so labels and scripts reach the right one.
-RSpec.describe "Job order page element ids", type: :request do
+RSpec.describe "Job order page element ids", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:admin) { create(:user, :admin) }
 

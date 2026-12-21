@@ -8,29 +8,13 @@
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'hasTitleTarget' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2339	Property 'titleTargets' does not exist on type 'default'.
 1	app/javascript/controllers/launch-modal_controller.js	TS2551	Property 'idTargets' does not exist on type 'default'. Did you mean 'targets'?
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'activeCountTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'activeEmptyTarget' does not exist on type 'default'.
-2	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'activeRowTargets' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'activeTableContainerTarget' does not exist on type 'default'.
 1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'clearButtonTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'hasActiveCountTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'hasActiveEmptyTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'hasActiveTableContainerTarget' does not exist on type 'default'.
 1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'hasClearButtonTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'hasInactiveCountTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'hasInactiveEmptyTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'hasInactiveTableContainerTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'inactiveCountTarget' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'inactiveEmptyTarget' does not exist on type 'default'.
-2	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'inactiveRowTargets' does not exist on type 'default'.
-1	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'inactiveTableContainerTarget' does not exist on type 'default'.
 3	app/javascript/controllers/volunteer_search_controller.js	TS2339	Property 'inputTarget' does not exist on type 'default'.
 1	app/javascript/entrypoints/application.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 1	app/javascript/entrypoints/application.js	TS2339	Property 'detail' does not exist on type 'Event'.
 1	app/javascript/entrypoints/application.js	TS2339	Property 'dragndrop' does not exist on type 'Window & typeof globalThis'.
 2	app/javascript/entrypoints/application.js	TS2339	Property 'files' does not exist on type 'Element'.
-1	app/javascript/entrypoints/application.js	TS2339	Property 'setSpace' does not exist on type 'Window & typeof globalThis'.
-1	app/javascript/entrypoints/application.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/application.js	TS2551	Property 'dragover' does not exist on type 'Window & typeof globalThis'. Did you mean 'ondragover'?
 1	app/javascript/entrypoints/application.js	TS2551	Property 'examResponse' does not exist on type 'Window & typeof globalThis'. Did you mean 'Response'?
 1	app/javascript/entrypoints/badges.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
@@ -64,15 +48,14 @@
 1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'style' does not exist on type 'Element'.
 1	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'style' does not exist on type 'Node'.
 2	app/javascript/entrypoints/job_orders_wizard.js	TS2339	Property 'value' does not exist on type 'Element'.
-3	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'Element'.
+1	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/job_orders.js	TS2339	Property 'checked' does not exist on type 'HTMLElement'.
-4	app/javascript/entrypoints/job_orders.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-3	app/javascript/entrypoints/job_orders.js	TS2362	The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
-3	app/javascript/entrypoints/job_orders.js	TS2363	The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+2	app/javascript/entrypoints/job_orders.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
+2	app/javascript/entrypoints/job_orders.js	TS2362	The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+2	app/javascript/entrypoints/job_orders.js	TS2363	The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
 1	app/javascript/entrypoints/key_transactions.js	TS2339	Property 'flatpickr' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/keys.js	TS2339	Property 'src' does not exist on type 'Element'.
 2	app/javascript/entrypoints/keys.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
-1	app/javascript/entrypoints/keys.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
 1	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'API_1484_11' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'API' does not exist on type 'Window & typeof globalThis'.
 5	app/javascript/entrypoints/learning_modules_scorm.js	TS2339	Property 'dataset' does not exist on type 'Element'.
@@ -87,8 +70,8 @@
 1	app/javascript/entrypoints/locker_admin.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/locker_rentals.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/lockers.js	TS2339	Property 'checked' does not exist on type 'Element'.
-3	app/javascript/entrypoints/lockers.js	TS2339	Property 'disabled' does not exist on type 'Element'.
-6	app/javascript/entrypoints/lockers.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
+2	app/javascript/entrypoints/lockers.js	TS2339	Property 'disabled' does not exist on type 'Element'.
+3	app/javascript/entrypoints/lockers.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
 1	app/javascript/entrypoints/lockers.js	TS2339	Property 'value' does not exist on type 'Element'.
 1	app/javascript/entrypoints/lockers.js	TS2550	Property 'difference' does not exist on type 'Set<string>'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2025' or later.
 1	app/javascript/entrypoints/lockers.js	TS2550	Property 'intersection' does not exist on type 'Set<any>'. Do you need to change your target library? Try changing the 'lib' compiler option to 'es2025' or later.
@@ -98,52 +81,32 @@
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
 1	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'style' does not exist on type 'Node'.
-2	app/javascript/entrypoints/proficient_projects.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'focus' does not exist on type 'Element'.
 2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'style' does not exist on type 'Element'.
 1	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'ChildNode'.
 2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'Element'.
 2	app/javascript/entrypoints/project_proposals.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/questions.js	TS2322	Type 'string | ArrayBuffer' is not assignable to type 'string'.
-1	app/javascript/entrypoints/questions.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
-1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'innerHTML' does not exist on type 'Node'.
 1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
 2	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
 1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
 1	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'style' does not exist on type 'Node'.
-2	app/javascript/entrypoints/quote_modal.js	TS2339	Property 'value' does not exist on type 'Element'.
 1	app/javascript/entrypoints/report_generator.js	TS2304	Cannot find name 'Chartkick'.
 1	app/javascript/entrypoints/report_generator.js	TS2339	Property 'AChart' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/repositories.js	TS2339	Property 'hidePass' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/repositories.js	TS2339	Property 'showPass' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/repositories.js	TS2339	Property 'togglePass' does not exist on type 'Window & typeof globalThis'.
-1	app/javascript/entrypoints/repositories.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'querySelector' does not exist on type 'Node'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'removeAttribute' does not exist on type 'Node'.
 1	app/javascript/entrypoints/space_staff_needed_calendar.js	TS2339	Property 'style' does not exist on type 'Node'.
-1	app/javascript/entrypoints/staff_dashboard_search.js	TS2339	Property 'multiple' does not exist on type 'Element'.
-2	app/javascript/entrypoints/staff_dashboard_search.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'checked' does not exist on type 'Element'.
-2	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'detail' does not exist on type 'Event'.
-2	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'files' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'href' does not exist on type 'HTMLElement'.
-2	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'nextElementSibling' does not exist on type 'EventTarget'.
-2	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
-1	app/javascript/entrypoints/staff_printers_updates.js	TS2304	Cannot find name 'populateMessageModal'.
-1	app/javascript/entrypoints/staff_printers_updates.js	TS2339	Property 'populateMessageModal' does not exist on type 'Window & typeof globalThis'.
-2	app/javascript/entrypoints/staff_printers_updates.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-1	app/javascript/entrypoints/staff_printers_updates.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
-1	app/javascript/entrypoints/staff_printers.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
-1	app/javascript/entrypoints/staff_training_sessions.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
+1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'files' does not exist on type 'HTMLElement'.
+1	app/javascript/entrypoints/staff_dashboard.js	TS2339	Property 'tomselect' does not exist on type 'Element'.
 2	app/javascript/entrypoints/tap_box_console.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-2	app/javascript/entrypoints/users.js	TS2339	Property 'checked' does not exist on type 'Element'.
-2	app/javascript/entrypoints/users.js	TS2339	Property 'click' does not exist on type 'Element'.
-3	app/javascript/entrypoints/users.js	TS2339	Property 'dataset' does not exist on type 'Element'.
-1	app/javascript/entrypoints/users.js	TS2339	Property 'files' does not exist on type 'Element'.
-4	app/javascript/entrypoints/users.js	TS2339	Property 'id' does not exist on type 'EventTarget'.
+1	app/javascript/entrypoints/users.js	TS2339	Property 'checked' does not exist on type 'Element'.
 1	app/javascript/entrypoints/users.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 1	app/javascript/entrypoints/videos.js	TS2304	Cannot find name 'check_learning_module'.
 1	app/javascript/entrypoints/videos.js	TS2339	Property 'check_learning_module' does not exist on type 'Window & typeof globalThis'.
@@ -157,49 +120,41 @@
 1	app/javascript/entrypoints/volunteer_task_requests.js	TS2339	Property 'getAttribute' does not exist on type 'EventTarget'.
 2	app/javascript/entrypoints/volunteer_task_requests.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
 1	app/javascript/entrypoints/volunteer_task_requests.js	TS2345	Argument of type 'Location' is not assignable to parameter of type 'string | URL'.
-1	app/javascript/entrypoints/volunteer_tasks.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 2	app/javascript/entrypoints/volunteers.js	TS2304	Cannot find name 'flatpickr'.
-2	app/javascript/entrypoints/volunteers.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
 2	app/javascript/src/accordion-load.js	TS2339	Property 'id' does not exist on type 'EventTarget'.
-6	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'Element'.
-4	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'HTMLElement'.
+4	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'Element'.
+2	app/javascript/src/calendar_helper.js	TS2339	Property 'action' does not exist on type 'HTMLElement'.
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'checked' does not exist on type 'Element'.
 5	app/javascript/src/calendar_helper.js	TS2339	Property 'checked' does not exist on type 'HTMLElement'.
-5	app/javascript/src/calendar_helper.js	TS2339	Property 'disabled' does not exist on type 'HTMLElement'.
-2	app/javascript/src/calendar_helper.js	TS2339	Property 'name' does not exist on type 'Element'.
-6	app/javascript/src/calendar_helper.js	TS2339	Property 'name' does not exist on type 'HTMLElement'.
-4	app/javascript/src/calendar_helper.js	TS2339	Property 'style' does not exist on type 'Element'.
-1	app/javascript/src/calendar_helper.js	TS2339	Property 'type' does not exist on type 'Element'.
-8	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'Element'.
-2	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
-18	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
+4	app/javascript/src/calendar_helper.js	TS2339	Property 'disabled' does not exist on type 'HTMLElement'.
+1	app/javascript/src/calendar_helper.js	TS2339	Property 'name' does not exist on type 'Element'.
+3	app/javascript/src/calendar_helper.js	TS2339	Property 'name' does not exist on type 'HTMLElement'.
+2	app/javascript/src/calendar_helper.js	TS2339	Property 'style' does not exist on type 'Element'.
+4	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'Element'.
+1	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'EventTarget'.
+15	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/src/calendar_helper.js	TS2339	Property 'value' does not exist on type 'Node'.
 1	app/javascript/src/clipboard.js	TS2339	Property 'copyField' does not exist on type 'Window & typeof globalThis'.
 2	app/javascript/src/csrf.js	TS2339	Property 'content' does not exist on type 'Element'.
 1	app/javascript/src/direct_uploads.js	TS2339	Property 'attachment' does not exist on type 'Event'.
-3	app/javascript/src/direct_uploads.js	TS2339	Property 'closest' does not exist on type 'EventTarget'.
 5	app/javascript/src/direct_uploads.js	TS2339	Property 'detail' does not exist on type 'Event'.
-2	app/javascript/src/direct_uploads.js	TS2339	Property 'file' does not exist on type 'Event'.
+1	app/javascript/src/direct_uploads.js	TS2339	Property 'file' does not exist on type 'Event'.
 1	app/javascript/src/direct_uploads.js	TS2339	Property 'insertAdjacentHTML' does not exist on type 'EventTarget'.
 1	app/javascript/src/effects.js	TS2339	Property 'style' does not exist on type 'Element'.
-1	app/javascript/src/file_upload.js	TS2339	Property 'replaceWith' does not exist on type 'EventTarget'.
 4	app/javascript/src/forms.js	TS2339	Property 'checked' does not exist on type 'Element'.
 4	app/javascript/src/forms.js	TS2339	Property 'dataset' does not exist on type 'Element'.
 1	app/javascript/src/header.js	TS2339	Property 'focus' does not exist on type 'Element'.
 1	app/javascript/src/manage_calendar_events.js	TS2339	Property 'add' does not exist on type 'HTMLElement'.
-5	app/javascript/src/manage_calendar_events.js	TS2339	Property 'checked' does not exist on type 'Element'.
+4	app/javascript/src/manage_calendar_events.js	TS2339	Property 'checked' does not exist on type 'Element'.
 3	app/javascript/src/manage_calendar_events.js	TS2339	Property 'checked' does not exist on type 'HTMLElement'.
 6	app/javascript/src/manage_calendar_events.js	TS2339	Property 'disabled' does not exist on type 'HTMLElement'.
 1	app/javascript/src/manage_calendar_events.js	TS2339	Property 'options' does not exist on type 'HTMLElement'.
 1	app/javascript/src/manage_calendar_events.js	TS2339	Property 'selectedOptions' does not exist on type 'HTMLElement'.
 4	app/javascript/src/manage_calendar_events.js	TS2339	Property 'style' does not exist on type 'Element'.
 9	app/javascript/src/manage_calendar_events.js	TS2339	Property 'value' does not exist on type 'Element'.
-23	app/javascript/src/manage_calendar_events.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
-1	app/javascript/src/manage_calendar_events.js	TS2345	Argument of type 'HTMLElement' is not assignable to parameter of type 'string | TomInput'.
+21	app/javascript/src/manage_calendar_events.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
 1	app/javascript/src/photo_gallery.js	TS2339	Property 'src' does not exist on type 'HTMLElement'.
-1	app/javascript/src/photo_gallery.js	TS2345	Argument of type '(itemData: SlideData, index: number) => { src: any; width: string; height: string; }' is not assignable to parameter of type '(itemData: SlideData, index: number) => SlideData'.
-1	app/javascript/src/settings.js	TS2345	Argument of type 'HTMLElement' is not assignable to parameter of type 'string | TomInput'.
-4	app/javascript/src/settings.js	TS2551	Property 'tomselect' does not exist on type 'HTMLElement'. Did you mean 'onselect'?
+1	app/javascript/src/photo_gallery.js	TS2345	Argument of type '(itemData: SlideData) => { src: any; width: string; height: string; }' is not assignable to parameter of type '(itemData: SlideData, index: number) => SlideData'.
 1	app/javascript/src/sorting.js	TS2339	Property 'findSession' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/src/sorting.js	TS2339	Property 'selectAll' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/src/sorting.js	TS2339	Property 'sortTable' does not exist on type 'Window & typeof globalThis'.

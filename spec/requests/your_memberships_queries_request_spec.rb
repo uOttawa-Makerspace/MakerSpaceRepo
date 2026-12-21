@@ -5,7 +5,9 @@ require "rails_helper"
 # /memberships/your_memberships lists the member's active memberships and their paid history, each with its tier's
 # title. The tiers are loaded once for each list, so the number of queries does not grow with the memberships. The
 # tiers here are hidden, so the purchase cards stay the same while the lists grow.
-RSpec.describe "Your memberships: queries", type: :request do
+RSpec.describe "Your memberships: queries",
+  type: :request,
+  mutant_expression: ["MembershipsController*", "MembershipsController#your_memberships"] do
   let(:member) { create(:user, :regular_user) }
 
   def log_in!(user)

@@ -147,8 +147,9 @@ RSpec.describe ApiRefreshToken, type: :model do
     end
 
     it "slides by 30 days when the cap is far away" do
+      freeze_time
       first = described_class.issue!(user, now: 10.days.ago)
-      expect(first.rotate!.expires_at).to be_within(2.seconds).of(30.days.from_now)
+      expect(first.rotate!.expires_at).to eq(30.days.from_now)
     end
 
     it "returns nil for a token past the family cap (its expiry is capped by the invariant)" do

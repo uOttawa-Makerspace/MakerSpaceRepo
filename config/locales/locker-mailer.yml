@@ -10,6 +10,18 @@ en:
       hello: "Hello %{name},"
       view_rental: "View Locker Rental"
       requested_why_received: "You have received this email because you have requested a locker."
+    payment_voided:
+      subject: "Cash payment voided for locker rental %{id}"
+      preheader: "MakerRepo - Cash payment voided for locker rental %{id}"
+      why_received: "You have received this email because a cash payment for a locker was voided in Shopify."
+      body: "The Shopify order %{order}, which paid this locker rental in cash, was cancelled and its payment voided. The payment is reversed in MakerRepo."
+      outcomes:
+        returned: "The rental is back to awaiting payment, and the renter was sent a new pay link."
+        payment_not_applied: "The rental was not changed: the payment was never applied to it. If it is still held, dismiss it on the rental page."
+        rental_not_active: "The rental was not changed: it is no longer active. Check the rental page."
+        later_payment: "The rental was not changed: a later payment pays for it. Check the rental page."
+        not_returnable: "The rental could not be sent back to awaiting payment (for example, another payment is held or the renter's account is deactivated). Check the rental page and decide what to do."
+      view_rental: "View the rental here."
     locker_requested:
       subject: "New locker request"
       subject_student: "New locker request for a GNG project"
@@ -62,6 +74,18 @@ fr:
       hello: "Bonjour %{name},"
       view_rental: "Voir la location de casier"
       requested_why_received: "Vous avez reçu ce courriel parce que vous avez demandé un casier."
+    payment_voided:
+      subject: "Paiement en argent comptant annulé pour la location de casier %{id}"
+      preheader: "MakerRepo - Paiement en argent comptant annulé pour la location de casier %{id}"
+      why_received: "Vous avez reçu ce courriel parce qu'un paiement en argent comptant pour un casier a été annulé dans Shopify."
+      body: "La commande Shopify %{order}, qui payait cette location de casier en argent comptant, a été annulée et son paiement annulé. Le paiement est contrepassé dans MakerRepo."
+      outcomes:
+        returned: "La location attend de nouveau un paiement, et un nouveau lien de paiement a été envoyé au locataire."
+        payment_not_applied: "La location n'a pas été modifiée : le paiement ne lui a jamais été appliqué. S'il est encore retenu, écartez-le sur la page de la location."
+        rental_not_active: "La location n'a pas été modifiée : elle n'est plus active. Vérifiez la page de la location."
+        later_payment: "La location n'a pas été modifiée : un paiement plus récent la paie. Vérifiez la page de la location."
+        not_returnable: "La location n'a pas pu être remise en attente de paiement (par exemple, un autre paiement est retenu ou le compte du locataire est désactivé). Vérifiez la page de la location et décidez quoi faire."
+      view_rental: "Voir la location ici."
     locker_requested:
       subject: "Nouvelle demande de casier"
       subject_student: "Nouvelle demande de casier pour un projet GNG"

@@ -9,9 +9,9 @@
             <p><%= t('.more_info') %></p>
             <i class="fa-solid fa-location-arrow"></i> <%= @repo_user.location.presence %><br />
             <i class="fa-regular fa-clock"></i> <%= t('.joined_on') %> <%= @repo_user.created_at.to_date.to_fs :long %><br />
-            <% if @repo_user.url.present? && @repo_user.url.match?(%r{\Ahttps?://}i) %>
+            <% if (web_address = @repo_user.web_address) %>
                 <i class="fa-solid fa-link"></i>
-                <%= link_to @repo_user.url.sub(%r{\Ahttps?://}i, ''), @repo_user.url, target: '_blank', rel: 'noopener noreferrer' %><br />
+                <%= link_to web_address.sub(%r{\Ahttps?://}i, ''), web_address, target: '_blank', rel: 'noopener noreferrer' %><br />
             <% end %>
             <p><%= t('.skills') %></p>
             <% @certifications.each do |certification| %>
@@ -114,24 +114,8 @@
                                     </div>
                                 </div>
                             <% else %>
-                                <div class="dropdown btn-group">
-                                    <button class="btn btn-outline-danger dropdown-toggle" type="button"
-                                            id="rfidUnregisterMenu" data-bs-toggle="dropdown" aria-haspopup="true"
-                                            aria-expanded="false">
-                                        <i class="fa-solid fa-ban"></i> <%= t('.rfid_card_not_set') %>
-                                    </button>
-                                    <div class="dropdown-menu" aria-labelledby="rfidUnregisterMenu">
-                                        <h5 class="dropdown-header text-center"><%= t('.unregistered_cards') %></h5>
-                                        <% unset_rfids = Rfid.recent_unset.first(5) %>
-                                        <% readers = PiReader.includes(:space).readers_by_mac(unset_rfids.map(&:mac_address)) %>
-                                        <% unset_rfids.each do |rfid| %>
-                                            <% space = readers[rfid.mac_address]&.space&.name || 'unknown' %>
-                                            <%= button_to "Tapped at #{space} #{time_ago_in_words(rfid.updated_at)} ago",
-                                                          staff_dashboard_link_rfid_path(user_id: @repo_user.id, card_number: rfid.card_number),
-                                                          action: :link_rfid, method: :put, class: 'dropdown-item' %>
-                                        <% end %>
-                                    </div>
-                                </div>
+                                <%= render UnlinkedCardMenuComponent.new(user: @repo_user, cards: Rfid.recent_unset_with_space,
+                                                                         menu_id: 'rfidUnregisterMenu') %>
                             <% end %>
                     </div>
                         <% end %>

@@ -30,15 +30,14 @@
   <% @job_order.job_tasks.each do |task| %>
     - <%= task.title %>
     <% if task.job_service.present? %>
-      (<%= task.job_service.name %>
+      (<%= task.job_service.localized_name(:fr) %>
       <% if task.job_service.job_service_group.present? %>
-        - <%= task.job_service.job_service_group.name %>
+        - <%= task.job_service.job_service_group.localized_name(:fr) %>
       <% end %>)
     <% end %>
 
-    <% base_fee = task.job_task_quote&.price.to_f %>
-    <% task_price = task.job_task_quote&.service_price.to_f * (task.job_task_quote&.service_quantity || 0) %>
-    <% total_task_price = base_fee + task_price %>
+    <% base_fee = task.job_task_quote&.price || 0 %>
+    <% total_task_price = task.job_task_quote&.total || 0 %>
 
     : 
     <% if total_task_price > 0 %>
@@ -55,7 +54,7 @@
     <br>
 
     <% task.job_task_options.each do |opt| %>
-      &nbsp;&nbsp;• <%= opt.job_option.name %>
+      &nbsp;&nbsp;• <%= opt.job_option.localized_name(:fr) %>
       : <%= t(".amount", amount: number_to_currency(task.job_task_quote&.price_for_option(opt.job_option_id) || 0, locale: :fr), locale: :fr) %>
       <br>
     <% end %>
@@ -99,15 +98,14 @@
   <% @job_order.job_tasks.each do |task| %>
     - <%= task.title %>
     <% if task.job_service.present? %>
-      (<%= task.job_service.name %>
+      (<%= task.job_service.localized_name(:en) %>
       <% if task.job_service.job_service_group.present? %>
-        - <%= task.job_service.job_service_group.name %>
+        - <%= task.job_service.job_service_group.localized_name(:en) %>
       <% end %>)
     <% end %>
 
-    <% base_fee = task.job_task_quote&.price.to_f %>
-    <% task_price = task.job_task_quote&.service_price.to_f * (task.job_task_quote&.service_quantity || 0) %>
-    <% total_task_price = base_fee + task_price %>
+    <% base_fee = task.job_task_quote&.price || 0 %>
+    <% total_task_price = task.job_task_quote&.total || 0 %>
 
     : 
     <% if total_task_price > 0 %>
@@ -124,7 +122,7 @@
     <br>
 
     <% task.job_task_options.each do |opt| %>
-      &nbsp;&nbsp;• <%= opt.job_option.name %>
+      &nbsp;&nbsp;• <%= opt.job_option.localized_name(:en) %>
       : <%= t(".amount", amount: number_to_currency(task.job_task_quote&.price_for_option(opt.job_option_id) || 0, locale: :en), locale: :en) %>
       <br>
     <% end %>

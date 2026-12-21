@@ -49,7 +49,7 @@
         <div class="row row-cols-lg-3 g-3">
           <% SubSpace.all.pluck(:name, :id).each do |space, id| %>
             <div class="">
-              <%= link_to space, sub_space_booking_index_path(room: id), class: 'room-pill btn' %>
+              <%= link_to space, sub_space_booking_index_path(room: id), class: 'room-pill btn btn-primary' %>
             </div>
           <% end %>
         </div>

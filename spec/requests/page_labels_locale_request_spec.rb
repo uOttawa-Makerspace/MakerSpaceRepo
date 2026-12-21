@@ -4,7 +4,8 @@ require "rails_helper"
 
 # Labels on the job order page, the account settings page and the profile tabs follow the
 # chosen language.
-RSpec.describe "Page labels in English and French", type: :request do
+RSpec.describe "Page labels in English and French", type: :request,
+  mutant_expression: ["JobOrdersController*", "SettingsController*", "UsersController*"] do
   let(:owner) { create(:user, :regular_user) }
 
   def log_in!(user)
@@ -15,7 +16,7 @@ RSpec.describe "Page labels in English and French", type: :request do
 
   before { log_in!(owner) }
 
-  describe "job order page" do
+  describe "job order page", mutant_expression: "JobOrdersController#show" do
     before do
       seed_job_statuses!
       seed_job_order_message!
@@ -39,7 +40,7 @@ RSpec.describe "Page labels in English and French", type: :request do
     end
   end
 
-  describe "account settings page" do
+  describe "account settings page", mutant_expression: "SettingsController#admin" do
     it "is titled 'Account Settings' in English" do
       get settings_admin_path, params: { locale: "en" }
 
@@ -53,7 +54,7 @@ RSpec.describe "Page labels in English and French", type: :request do
     end
   end
 
-  describe "profile tabs" do
+  describe "profile tabs", mutant_expression: "UsersController#show" do
     def first_tab = Nokogiri::HTML(response.body).at_css("#home-tab").text.strip
 
     it "labels the first tab 'About' in English" do

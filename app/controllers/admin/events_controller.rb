@@ -3,35 +3,39 @@ class Admin::EventsController < AdminAreaController
   include CalendarDialog
   layout "admin_area"
 
+  # What destroying an event raises when it is refused or something else still refers to it.
+  UNDELETABLE = [ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey].freeze
+
   before_action :parse_event_times, only: %i[create update]
   before_action :parse_view_range, if: :view_range_action?
 
   def create
-    @event = Event.new(**dialog_fields, space_id: event_params[:space_id], recurrence_rule: event_params[:recurrence_rule].presence,
-                                        start_time: @start_time, end_time: @end_time, created_by_id: current_user.id)
-    assignments = Array.wrap(params[:staff_select].presence).map { |staff_id| EventAssignment.new(event: @event, user_id: staff_id) }
+    created = refusing_invalid("failed_saves.event_create") do
+      @event = Event.create_with_staff!(
+        { **dialog_fields, space_id: event_params[:space_id], recurrence_rule: event_params[:recurrence_rule].presence,
+          start_time: @start_time, end_time: @end_time, created_by_id: current_user.id }, staff_ids
+      )
+    end
+    return unless created
 
-    saved = @event.save && assignments.all?(&:save)
-    @event.push_to_google_later if @event.persisted?
-
-    dialog_saved(saved, "Event created successfully.", @event, "failed_saves.event_create")
+    @event.push_to_google_later
+    dialog_done(notice: "Event created successfully.")
   end
 
   def update
     @event = Event.find(params[:id])
-    participants = Array.wrap(params[:staff_select].presence)
     update_scope = @event.recurrence_rule.present? ? params[:update_scope] : "non-recurring"
 
     case update_scope
     when "non-recurring"
       start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?)
-      save_edit(participants, start_time: start_time, end_time: end_time, space_id: event_params[:space_id],
+      save_edit(start_time: start_time, end_time: end_time, space_id: event_params[:space_id],
                               recurrence_rule: event_params[:recurrence_rule].presence)
     when "all"
       start_time, end_time = @event.times_after_update(@start_time, @end_time, keep: keep_dialog_times?, series: true)
-      save_edit(participants, start_time: start_time, end_time: end_time,
+      save_edit(start_time: start_time, end_time: end_time,
                               recurrence_rule: series_rule.with_time_from(event_params[:recurrence_rule], at: start_time))
-    when "this" then update_this_occurrence(participants)
+    when "this" then update_this_occurrence
     else dialog_done(alert: "Invalid update scope.")
     end
   end
@@ -71,12 +75,12 @@ class Admin::EventsController < AdminAreaController
     space_id = params[:space_id]
     return redirect_back(fallback_location: admin_calendar_index_path, alert: "Space ID is required.") if space_id.blank?
 
-    draft_events = Event.where(space_id: space_id, start_time: @view_start..@view_end, draft: true, recurrence_rule: [nil, ""]).includes(:space).to_a
-    draft_events.each { |event| destroy_event(event) }
-    deleted_count = draft_events.size
-        
-    redirect_back(fallback_location: admin_calendar_index_path, 
-      notice: "#{deleted_count} draft event(s) deleted. Any recurring events were untouched and must be deleted separately.")
+    removals = Event.destroy_drafts!(space_id, @view_start..@view_end)
+    removals.each { |copy| Event.remove_from_google_later(copy) }
+    redirect_back(fallback_location: admin_calendar_index_path,
+      notice: "#{removals.size} draft event(s) deleted. Any recurring events were untouched and must be deleted separately.")
+  rescue *UNDELETABLE
+    redirect_back(fallback_location: admin_calendar_index_path, alert: t("errors.admin.events.not_deleted"))
   end
 
   def copy
@@ -102,15 +106,19 @@ class Admin::EventsController < AdminAreaController
 
   private
 
-  # Publishes the space's drafts that start in the shown range; each one that cannot be saved is named in an alert.
+  # Publishes the space's drafts that start in the shown range, all or none; each one that cannot be saved is named in
+  # an alert. The Google pushes are queued once the publish has committed.
   def publish_range
     space_id = params[:space_id]
     return redirect_back(fallback_location: admin_calendar_index_path, alert: "Space ID is required.") if space_id.blank?
 
-    published, failed = Event.publish_drafts(space_id, @view_start..@view_end, by: current_user, &:push_to_google_later)
-    failures = failed.map { |event| publish_failure(event) }
-    flash[:alert] = "Failed to publish #{failures.size} event(s): #{failures.to_sentence}" if failures.any?
-    redirect_back(fallback_location: admin_calendar_index_path, notice: "#{published.size} event(s) published.")
+    published, failed = Event.publish_drafts(space_id, @view_start..@view_end, by: current_user)
+    published.each(&:push_to_google_later)
+    if failed.any?
+      redirect_back(fallback_location: admin_calendar_index_path, alert: publish_range_alert(failed))
+    else
+      redirect_back(fallback_location: admin_calendar_index_path, notice: "#{published.size} event(s) published.")
+    end
   end
 
   def publish_one
@@ -121,6 +129,11 @@ class Admin::EventsController < AdminAreaController
 
     @event.push_to_google_later
     dialog_done(notice: "Event published successfully.")
+  end
+
+  def publish_range_alert(failed)
+    failures = failed.map { |event| publish_failure(event) }
+    I18n.t("errors.admin.events.publish_range_failed", count: failures.size, failures: failures.to_sentence)
   end
 
   def publish_failure(event)
@@ -187,33 +200,23 @@ class Admin::EventsController < AdminAreaController
     RecurrenceRule.new(@event.recurrence_rule, @event.start_time)
   end
 
-  # Excludes the occurrence from the series and creates it as its own event. Both happen in one
-  # transaction, so a failure leaves the series as it was.
-  def update_this_occurrence(participants)
+  # Excludes the occurrence from the series and creates it as its own event, in one transaction (Event#split_occurrence!),
+  # so a refusal leaves the series and its events as they were. Both are pushed to Google once it has committed.
+  # A replacement that is not valid is not answered here: it raises, as it always has, and the request answers 422.
+  def update_this_occurrence
     excluded, start_time, end_time = @event.occurrence_after_update(@start_time, @end_time, keep: keep_dialog_times?)
-    updated_rule = series_rule.appending_exdate(excluded)
+    replacement = Event.new(**dialog_fields, space_id: event_params[:space_id], start_time: start_time, end_time: end_time,
+                            recurrence_rule: nil, created_by_id: current_user.id)
+    raise ActiveRecord::RecordInvalid, replacement unless replacement.valid?
 
-    # The replacement is checked before anything is saved: saving the series pushes to Google, which a
-    # rollback cannot undo. A failure after this point (a database error) can still leave Google ahead.
-    @new_event = Event.new(**dialog_fields, space_id: event_params[:space_id], start_time: start_time, end_time: end_time,
-                           recurrence_rule: nil, created_by_id: current_user.id)
-    raise ActiveRecord::RecordInvalid, @new_event unless @new_event.valid?
-
-    series_updated = Event.transaction do
-      next false unless @event.update(recurrence_rule: updated_rule, updated_by: current_user)
-
-      @new_event.save!
-      attach_participants(@new_event, participants)
-      true
+    saved = refusing_invalid("failed_saves.event_update") do
+      @event.split_occurrence!(series_rule.appending_exdate(excluded), replacement, staff_ids, by: current_user)
     end
+    return unless saved
 
-    if series_updated
-      @event.push_to_google_later
-      @new_event.push_to_google_later
-      dialog_done(notice: "This event occurrence updated successfully.")
-    else
-      dialog_done(alert: validation_message(@event, "failed_saves.event_update"))
-    end
+    @event.push_to_google_later
+    replacement.push_to_google_later
+    dialog_done(notice: "This event occurrence updated successfully.")
   end
 
   # Copies one event (and its assignments) as a draft on the matching day of the target week, at the same wall
@@ -250,15 +253,10 @@ class Admin::EventsController < AdminAreaController
   end
 
   def remove_event(notice)
-    destroy_event(@event)
+    Event.remove_from_google_later(@event.destroy_for_google_removal!)
     dialog_done(notice: notice)
-  end
-
-  # Destroys the event, then queues the removal of its Google copy (read before the row is gone).
-  def destroy_event(event)
-    google_event_id = event.google_event_id
-    calendar_id = event.google_calendar
-    Event.remove_from_google_later(google_event_id, calendar_id, event.id) if event.destroy
+  rescue *UNDELETABLE
+    dialog_done(alert: t("errors.admin.events.not_deleted"))
   end
 
   # Whether the dialog sent its time fields as it filled them from the clicked entry.
@@ -274,21 +272,28 @@ class Admin::EventsController < AdminAreaController
   end
 
   # Updates the event with the dialog's fields and `changes`, then replaces its staff and pushes it to Google.
-  def save_edit(participants, **changes)
-    if @event.update(**dialog_fields, **changes, updated_by: current_user)
-      @event.event_assignments.destroy_all
-      attach_participants(@event, participants)
-      @event.push_to_google_later
-      dialog_done(notice: "Event updated successfully.")
-    else
-      dialog_done(alert: validation_message(@event, "failed_saves.event_update"))
+  def save_edit(**changes)
+    saved = refusing_invalid("failed_saves.event_update") do
+      @event.update_with_staff!({ **dialog_fields, **changes, updated_by: current_user }, staff_ids)
     end
+    return unless saved
+
+    @event.push_to_google_later
+    dialog_done(notice: "Event updated successfully.")
   end
 
-  def attach_participants(event, participants)
-    return if participants.empty?
+  def staff_ids
+    Array.wrap(params[:staff_select].presence)
+  end
 
-    event.event_assignments << participants.map { |staff_id| EventAssignment.new(event: event, user_id: staff_id) }
+  # Runs the write and returns true; when a record in it is refused, answers with the refusal (the text at `key`
+  # and the record's messages) and returns false. The write is all or none, so nothing was kept.
+  def refusing_invalid(key)
+    yield
+    true
+  rescue ActiveRecord::RecordInvalid => e
+    dialog_done(alert: validation_message(e.record, key))
+    false
   end
 
   def event_params

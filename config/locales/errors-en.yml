@@ -18,6 +18,7 @@ en:
       request_failed: "The request failed and the server gave no reason. Reload the page and try again. If it keeps happening, contact the makerspace staff."
       copy_failed: "The text could not be copied. Select it and copy it by hand."
       network: "The server could not be reached. Check your connection and try again."
+      no_access: "You don't have access to that page."
     staff:
       space_not_assigned: "You are not assigned to that space."
       dashboard:
@@ -30,6 +31,9 @@ en:
         not_updated: "The training session was not updated."
         not_deleted: "The training session was not deleted."
         certification_not_revoked: "The certification was not removed."
+        certify_failed: "No one was certified. %{failures}"
+        certify_failure: "%{username}: %{reason}"
+        roster_certification_failed: "The training session was not updated and nothing was changed. The certification of %{username} could not be removed."
         locked_once_awarded: "The training, level and trainer of a completed training session cannot be changed."
         instructor_not_assignable: "Only an admin can choose another instructor."
         space_not_assigned: "You are not assigned to this space."
@@ -44,11 +48,13 @@ en:
         not_deleted: "The volunteer hour was not deleted."
         approval_not_saved: "The volunteer hour was not updated."
         approval_invalid: "The approval must be true or false; nothing was changed."
+        own_approval: "You cannot approve your own volunteer hours; someone else must approve them."
       tasks:
         photos_refused: "The volunteer task was not saved."
       task_requests:
         not_created: "Your request for this task was not sent."
         not_updated: "The task request was not updated."
+        own_approval: "You cannot approve your own task request; someone else must approve it."
     volunteers:
       no_space: "Choose a space (Makerspace or Brunsfield Centre) for the shadowing shift."
       no_dates: "Choose a valid start and end date and time for the shadowing shift."
@@ -72,6 +78,7 @@ en:
         text: "An unexpected error stopped this page. Please try again. If it keeps happening, contact the makerspace staff and quote the reference below."
     faqs:
       not_created: "The FAQ entry was not created."
+      not_updated: "The FAQ entry was not updated."
     admin:
       still_in_use: "Other records still use it, so it was left as it is."
       record_missing: "A record it refers to no longer exists. Reload the page and try again."
@@ -100,7 +107,16 @@ en:
         not_updated: "The training session was not updated."
         not_deleted: "The training session was not deleted."
       trainings:
+        not_created: "The training was not created."
+        not_updated: "The training was not updated."
         not_deleted: "The training was not deleted."
+      skills:
+        not_created: "The skill type was not created."
+        not_updated: "The skill type was not renamed."
+      drop_off_locations:
+        not_created: "The drop-off location was not added."
+        not_updated: "The drop-off location was not renamed."
+        not_deleted: "The drop-off location was not deleted."
       certifications:
         not_updated: "The certification was not updated."
         not_deleted: "The certification was not deleted."
@@ -125,6 +141,7 @@ en:
         capacity_not_updated: "The space capacity was not updated."
         keycode_not_updated: "The space keycode was not updated."
         manager_not_added: "The space manager was not added."
+        sub_space_not_created: "The sub space was not created."
         sub_space_not_renamed: "The sub space was not renamed."
         booking_limit_missing: "Choose a sub space and enter the number of hours for the limit you want to change."
         approval_limit_missing: "Choose a sub space and enter the number of hours for the automatic approval limit."
@@ -157,17 +174,22 @@ en:
       pi_readers:
         not_registered: "The reader was not registered."
         not_updated: "The reader was not updated."
+        space_missing: "Space must exist"
       settings:
         category_in_use: "The category is used by projects, so it was not removed."
         course_not_added: "The course was not added."
         course_not_removed: "The course was not removed."
         course_not_renamed: "The course was not renamed."
+        equipment_not_added: "The equipment was not added."
+        equipment_not_renamed: "The equipment was not renamed."
         message_not_updated: "The message was not updated."
         message_missing: "Please enter a message."
         repository_not_updated: "The featured status of the project was not changed."
       events:
         copy_dates_invalid: "The events were not copied. Choose the dates to copy from and the date to copy to from the calendar pickers."
         copy_failed: "No events were copied."
+        publish_range_failed: "%{count} event(s) could not be published, so none of the drafts were published: %{failures}"
+        not_deleted: "The event could not be deleted, so nothing was deleted."
     bookings:
       bulk_status_invalid: "Choose Approve or Decline for the selected bookings, then submit again."
       recurring_invalid: "A repeating booking needs a repeat frequency and a valid end date."
@@ -176,7 +198,6 @@ en:
       js:
         failed_title: "Booking failed"
         updated_title: "Booking updated"
-        partly_done_title: "Booking partly done"
         updated: "The booking was saved."
         feed: "The bookings could not be loaded. Reload the page to try again."
         unavailable_title: "Booking unavailable"
@@ -198,7 +219,6 @@ en:
       checkout_busy: "The shop is busy right now. Nothing was charged. Please try again in a moment."
       checkout_item_removed: "An item in your cart was removed while you were checking out. Nothing was charged. Review your cart and try again."
       checkout_not_saved: "Your order could not be saved, so nothing was charged."
-      checkout_cart_closed: "This cart was already checked out or can no longer be changed. Nothing was charged. Check your orders, or start a new cart."
       cart_closed: "This cart was just checked out; it can no longer be changed."
       cart_busy: "Your cart is being updated elsewhere; please try again."
       item_already_ordered: "You have already ordered this item"
@@ -222,9 +242,12 @@ en:
         not_in_progress: "This project can only be submitted while it is in progress."
         submit_invalid: "The submission could not be saved. Check the allowed file types:"
         submission_not_found: "That project submission was not found. It may have been removed."
+        order_cancelled: "That submission belongs to a cancelled order, so it was left as it is."
         not_waiting: "That submission is no longer waiting for approval; it may already have been approved or revoked."
         approve_invalid: "The approval could not be saved, so no badge was awarded:"
         revoke_invalid: "The submission could not be revoked:"
+        no_access: "You cannot access this area."
+        staff_only: "Only staff members can access this area."
     lockers:
       range_invalid: "Enter a first and last locker number, the last not smaller than the first"
       not_accepted: "New locker rentals are not currently accepted."
@@ -241,9 +264,9 @@ en:
       locker_not_saved: "The locker could not be saved:"
       locker_not_deleted: "Locker %{specifier} was not deleted:"
       bulk_not_deleted: "Not deleted, they have rental history (mark them not available instead): %{lockers}"
-      range_not_created: "Some lockers were not created (the number may already exist): %{lockers}"
+      range_not_created: "Some lockers were not created. %{refusals}."
       bulk_none_selected: "Select at least one locker."
-      bulk_not_updated: "Some lockers were not updated: %{lockers}"
+      bulk_not_updated: "Some lockers were not updated. %{refusals}."
       size_not_saved: "The locker size could not be saved:"
       size_not_deleted: "The locker size could not be deleted:"
     training:
@@ -265,6 +288,7 @@ en:
       not_created: "The make was not saved."
     videos:
       not_uploaded: "The video was not uploaded."
+      not_deleted: "The video could not be deleted. Nothing was removed."
     learning_area:
       not_created: "The learning module was not created."
       not_updated: "The learning module was not updated."
@@ -280,6 +304,8 @@ en:
       issue_not_deleted: "The printer issue was not deleted."
       issue_delete_admin_only: "Only admins can delete printer issues."
       printer_not_removed: "The printer was not removed."
+      printer_not_updated: "The printer was not updated."
+      model_not_updated: "The printer model was not updated."
       notification_not_sent: "The printer issue was created, but the maintenance notification email could not be queued, so it was not sent."
     help:
       not_received: "Your issue was not submitted."
@@ -287,7 +313,6 @@ en:
       password_not_changed: "Your password was not changed:"
       password_not_saved: "Your new password could not be saved because of a problem on our side. Nothing was changed. Please try again. If it keeps happening, contact the makerspace staff and quote reference %{reference}."
       programs_not_updated: "The programs were not updated."
-      staff_only: "You cannot access this area."
     repositories:
       not_created: "The project was not created."
       not_updated: "The project was not updated."
@@ -311,6 +336,8 @@ en:
       step_not_saved: "This step of the key request was not saved."
       not_submitted: "The key request was not submitted. Fill in every required field."
       already_submitted: "This key request was already submitted, so it cannot be submitted again."
+    key_certifications:
+      not_owner: "You can't change this certification. Only its owner can upload or delete its files."
     memberships:
       not_created: "The membership was not created."
       checkout_failed: "Your membership could not be set up because the payment page could not be created. Nothing was charged. Please try again. If it keeps happening, contact the makerspace staff and quote reference %{reference}."

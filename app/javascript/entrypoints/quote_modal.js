@@ -6,91 +6,114 @@ function parseVal(el) {
   return isNaN(val) ? 0.0 : val;
 }
 
-// The running total as the page's language writes it, rounded by toFixed and
-// without thousands separators: "1234.50" on an English page, "1234,50" on a
-// French one.
-function totalText(total, target) {
-  const text = total.toFixed(2);
+// Amounts are added as whole numbers, never as floats: as floats 0.53 x 148.5
+// is 78.70499..., which rounds to 78.70 where the saved quote shows 78.71.
+// Prices count in cents and quantities in ten-thousandths, the scales the quote
+// is saved at; so a parts fee counts in millionths of a dollar.
+const MILLIONTHS_PER_CENT = 10000;
+
+function roundHalfAwayFromZero(value) {
+  return Math.sign(value) * Math.round(Math.abs(value));
+}
+
+// A typed value in whole units of 10^-places, rounded half away from zero as
+// the database rounds it when the quote is saved. The decimal digits are
+// shifted as text, so 1.005 is 100.5 hundredths, not 100.49999...
+function toUnits(value, places) {
+  if (!Number.isFinite(value)) return value;
+  const [digits, exponent = "0"] = String(value).split("e");
+  return roundHalfAwayFromZero(
+    Number(`${digits}e${Number(exponent) + places}`),
+  );
+}
+
+const cents = (el) => toUnits(parseVal(el), 2);
+
+// A whole number of cents as the page's language writes it, without thousands
+// separators: "1234.50" on an English page, "1234,50" on a French one.
+function centsText(amount, target) {
+  const text = (amount / 100).toFixed(2);
   return pageLanguage(target) === "fr" ? text.replace(".", ",") : text;
 }
 
+const NONE = { value: 0 };
+
+const sum = (amounts) => amounts.reduce((total, amount) => total + amount, 0);
+const feeMillionths = (el) => cents(el) * MILLIONTHS_PER_CENT;
+
+// One task card in millionths: the base fee, quantity times price, and options.
+function cardMillionths(card) {
+  const field = (selector) => card.querySelector(selector) || NONE;
+  const qty = toUnits(parseVal(field(".service-qty")), 4);
+  const price = cents(field(".service-price"));
+  const options = [...card.querySelectorAll(".option-price")];
+  return sum([
+    feeMillionths(field(".base-fee")),
+    qty * price,
+    ...options.map(feeMillionths),
+  ]);
+}
+
 function calculateTotal() {
-  let total = 0.0;
-
-  document.querySelectorAll(".card").forEach((card) => {
-    let baseFee = parseVal(card.querySelector(".base-fee") || { value: 0 });
-    let qty = parseVal(card.querySelector(".service-qty") || { value: 0 });
-    let pricePer = parseVal(
-      card.querySelector(".service-price") || { value: 0 },
-    );
-
-    let serviceTotal = qty * pricePer;
-    total += baseFee + serviceTotal;
-
-    card.querySelectorAll(".option-price").forEach((opt) => {
-      total += parseVal(opt);
-    });
-  });
-
-  document.querySelectorAll(".line-item").forEach((row) => {
-    const priceInput = row.querySelector(".line-item-price");
-    if (priceInput) {
-      total += parseVal(priceInput);
-    }
-  });
+  const cards = [...document.querySelectorAll(".card")];
+  const lineItems = [
+    ...document.querySelectorAll(".line-item .line-item-price"),
+  ];
+  const total = sum([
+    ...cards.map(cardMillionths),
+    ...lineItems.map(feeMillionths),
+  ]);
 
   const totalValue = document.getElementById("quote-total-value");
-  totalValue.textContent = totalText(total, totalValue);
+  totalValue.textContent = centsText(
+    roundHalfAwayFromZero(total / MILLIONTHS_PER_CENT),
+    totalValue,
+  );
+}
+
+// A typed amount written back to two places when the field loses focus.
+function formatField(el) {
+  if (el.value !== "") el.value = (cents(el) / 100).toFixed(2);
+}
+
+// An amount field recomputes the total as it is typed, and is written back to
+// two places when it loses focus.
+function watchAmount(el) {
+  el.addEventListener("input", calculateTotal);
+  el.addEventListener("blur", () => {
+    formatField(el);
+    calculateTotal();
+  });
+}
+
+function watchDelete(btn) {
+  btn.addEventListener("click", (e) => {
+    e.target.closest(".line-item").remove();
+    calculateTotal();
+  });
+}
+
+// A new, empty line item from the hidden template, numbered by the time.
+function addLineItem() {
+  const template = document.getElementById("new-line-item-template");
+  if (!template) return;
+
+  const clone = template.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.style.display = "flex";
+  clone.innerHTML = clone.innerHTML.replace(/__INDEX__/g, Date.now());
+  clone.querySelectorAll("input").forEach((input) => (input.value = ""));
+  watchDelete(clone.querySelector(".line-item-delete"));
+  document.getElementById("line-items-container").appendChild(clone);
+  clone.querySelectorAll(".line-item-price").forEach(watchAmount);
 }
 
 function initEventListeners() {
-  document.querySelectorAll(".money-input, .service-qty").forEach((el) => {
-    el.addEventListener("input", calculateTotal);
-    el.addEventListener("blur", () => {
-      if (el.value !== "") el.value = parseVal(el).toFixed(2);
-      calculateTotal();
-    });
-  });
-
-  document.querySelectorAll(".line-item-delete").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.target.closest(".line-item").remove();
-      calculateTotal();
-    });
-  });
-
-  const newLineItemBtn = document.getElementById("new-line-item");
-  if (newLineItemBtn) {
-    newLineItemBtn.addEventListener("click", () => {
-      const template = document.getElementById("new-line-item-template");
-      if (template) {
-        const clone = template.cloneNode(true);
-        clone.removeAttribute("id");
-        clone.style.display = "flex";
-
-        clone.innerHTML = clone.innerHTML.replace(/__INDEX__/g, Date.now());
-
-        clone.querySelectorAll("input").forEach((input) => (input.value = ""));
-
-        clone
-          .querySelector(".line-item-delete")
-          .addEventListener("click", (e) => {
-            e.target.closest(".line-item").remove();
-            calculateTotal();
-          });
-
-        document.getElementById("line-items-container").appendChild(clone);
-
-        clone.querySelectorAll(".line-item-price").forEach((input) => {
-          input.addEventListener("input", calculateTotal);
-          input.addEventListener("blur", () => {
-            if (input.value !== "") input.value = parseVal(input).toFixed(2);
-            calculateTotal();
-          });
-        });
-      }
-    });
-  }
+  document.querySelectorAll(".money-input, .service-qty").forEach(watchAmount);
+  document.querySelectorAll(".line-item-delete").forEach(watchDelete);
+  document
+    .getElementById("new-line-item")
+    ?.addEventListener("click", addLineItem);
 }
 
 // The modal DOM is static, so wire it up as soon as the script runs rather

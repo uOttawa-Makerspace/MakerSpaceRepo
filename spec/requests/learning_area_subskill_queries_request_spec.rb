@@ -4,16 +4,12 @@ require "rails_helper"
 
 # The subskill page lists every module of a subskill with its photos, video and project files. Those attachments are
 # loaded once for the whole list, so the number of attachment queries does not grow with the number of modules.
-RSpec.describe "Learning area subskill page attachments", type: :request do
+RSpec.describe "Learning area subskill page attachments", type: :request,
+  mutant_expression: "LearningAreaController*" do
   let!(:user) { sign_in_as(:regular) }
   let(:training) { create(:training) }
 
-  def sql_during
-    sqls = []
-    callback = ->(*, payload) { sqls << payload[:sql] unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
-    ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
-    sqls
-  end
+  def sql_during(&) = capture_queries(cached: true, &)
 
   def asset(name, type)
     Rack::Test::UploadedFile.new(Rails.root.join("spec/support/assets", name), type)

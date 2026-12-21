@@ -18,7 +18,7 @@
       },
       "user_input": "Membership.begin_purchase(current_user, membership_params[:membership_tier_id])",
       "confidence": "Weak",
-      "note": "The destination is the payment page address returned by the payment provider for the member own pending membership."
+      "note": "The address comes from the model, which accepts only an https address with a host (Payments::PayLink.https, pinned by spec/models/payments/pay_link_spec.rb and spec/requests/memberships_request_spec.rb:175)."
     },
     {
       "warning_type": "Cross-Site Scripting",
@@ -49,38 +49,7 @@
       },
       "user_input": "LockerRental.find(params[:id]).checkout_link",
       "confidence": "Weak",
-      "note": "The link is the payment page address returned by the payment provider for this rental."
-    },
-    {
-      "warning_type": "Cross-Site Scripting",
-      "warning_code": 4,
-      "fingerprint": "d2084acd5a3bc14b0cad602e3a864c3a09783c9bc7e176ccc56b508c9264822b",
-      "check_name": "LinkToHref",
-      "message": "Potentially unsafe model attribute in `link_to` href",
-      "file": "app/views/admin/users/show.html.erb",
-      "line": 47,
-      "link": "https://brakemanscanner.org/docs/warning_types/link_to_href",
-      "code": "link_to(User.find(params[:id]).url.sub(/\\Ahttps?:\\/\\//i, \"\").to_s, User.find(params[:id]).url)",
-      "render_path": [
-        {
-          "type": "controller",
-          "class": "Admin::UsersController",
-          "method": "show",
-          "line": 64,
-          "file": "app/controllers/admin/users_controller.rb",
-          "rendered": {
-            "name": "admin/users/show",
-            "file": "app/views/admin/users/show.html.erb"
-          }
-        }
-      ],
-      "location": {
-        "type": "template",
-        "template": "admin/users/show"
-      },
-      "user_input": "User.find(params[:id]).url",
-      "confidence": "Weak",
-      "note": "The link is only rendered when the address starts with http or https."
+      "note": "The address comes from the model, which accepts only an https address with a host (Payments::PayLink.https, pinned by spec/models/payments/pay_link_spec.rb and spec/requests/locker_checkout_link_request_spec.rb:261)."
     }
   ],
   "updated": "2026-11-11 17:31:26 +0000",

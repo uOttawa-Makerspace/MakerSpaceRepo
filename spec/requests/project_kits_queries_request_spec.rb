@@ -5,7 +5,7 @@ require "rails_helper"
 # /project_kits lists the viewer's kits with each kit's project, and for an admin every kit with its project and
 # holder. Those are loaded once for each list, so the number of queries does not grow with the number of kits. The
 # counts start at two kits: with one, the query cache can hide a repeated read.
-RSpec.describe "Project kits: queries", type: :request do
+RSpec.describe "Project kits: queries", type: :request, mutant_expression: "ProjectKitsController*" do
   include ContentSpecHelpers
 
   # Each kit with its own project (and holder), so no read of one is answered from the query cache.

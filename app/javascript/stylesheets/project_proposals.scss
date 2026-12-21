@@ -104,44 +104,15 @@
 //   }
 // }
 
-div.approved {
-  color: #19c1a5;
-  font-weight: 500;
-  i {
-    padding-right: 5px;
-    color: #777;
-  }
-}
-
 div.declined {
-  color: #ff0000;
+  color: var(--mr-color-danger-text);
   font-weight: 500;
   i {
     padding-right: 5px;
-    color: #777;
+    color: var(--mr-color-text-muted);
   }
 }
 
-.username {
-  transition: 100ms linear;
-  color: #19c1a5 !important;
-  font-weight: 500;
-
-  i {
-    padding-right: 5px;
-    color: #777;
-  }
-
-  &:hover {
-    color: #5f9ea0;
-  }
-}
-
-.spacing_table td {
-  padding: 10px;
-}
-
-#new-repo .required .form-label:after,
 #new_proficient_project .required .form-label:after {
   content: "*";
   color: red;

@@ -1,7 +1,7 @@
 <% if volunteer_tasks.empty? %>
   <div class="text-center py-5 card bg-body border shadow-sm rounded-4 p-4">
     <div class="mb-3 text-body-secondary">
-      <i class="fa fa-folder-open-o fa-3x"></i>
+      <i class="fa-regular fa-folder-open fa-3x"></i>
     </div>
     <p class="fs-6 text-body-secondary mb-0"><%= empty_message %></p>
   </div>
@@ -14,7 +14,7 @@
         responsible_staff = vt.responsible_staff_joins
         cert_names = vt.require_trainings.map { |r| r.training&.localized_name }.compact.join(', ')
         categories = [vt.category, task_category_name(vt.category)].uniq.join(" ")
-        searchable_text = "#{vt.title} #{categories} #{vt.space.try(:name)} #{vt.description} #{cert_names}".downcase
+        searchable_text = "#{vt.localized_title} #{categories} #{vt.space.try(:name)} #{vt.localized_description} #{cert_names}".downcase
       %>
       <div class="col-12 col-md-6 col-lg-4 task-item-card-col"
            data-searchable-text="<%= searchable_text %>"
@@ -29,13 +29,13 @@
             <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
               <span class="badge bg-body-secondary text-body-secondary border text-uppercase"><%= task_category_name(vt.category, vt.category.capitalize) %></span>
               <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                <i class="fa fa-map-marker me-1"></i><%= vt.space.try(:name)&.capitalize || t('volunteer_area.shared.general') %>
+                <i class="fa-solid fa-location-dot me-1"></i><%= vt.space.try(:name)&.capitalize || t('volunteer_area.shared.general') %>
               </span>
             </div>
 
             <!-- Title -->
             <h5 class="fw-bold mb-2">
-              <%= link_to vt.title.capitalize, volunteer_task_path(vt.id), class: 'text-decoration-none text-body hover-orange' %>
+              <%= link_to vt.localized_title.capitalize, volunteer_task_path(vt.id), class: 'text-decoration-none text-body hover-orange' %>
             </h5>
 
             <!-- CC & Hours Badge -->
@@ -119,9 +119,5 @@
   </div>
 
   <!-- Pagination -->
-  <% if pagy && pagy.pages > 1 %>
-    <div class="d-flex justify-content-center mt-5">
-      <%== pagy.series_nav(:bootstrap) %>
-    </div>
-  <% end %>
+  <%= render PaginationComponent.new(pagy: pagy) %>
 <% end %>

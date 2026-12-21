@@ -23,13 +23,13 @@ RSpec.describe ProficientProjectsController, type: :controller do
         expect(response).to have_http_status(:success)
       end
 
-      it "should redirect to development_programs_path" do
+      it "should redirect home" do
         user = create(:user, :regular_user)
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         get :new
         # expect(flash[:alert]).to eq("You must be a part of the Development Program to access this area.")
-        expect(response).to redirect_to proficient_projects_path
+        expect(response).to redirect_to root_path
       end
     end
   end
@@ -300,15 +300,17 @@ RSpec.describe ProficientProjectsController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
         create(:order, :completed, :with_item, user_id: user.id)
         proficient_project = ProficientProject.last
-        put :complete_project,
-            format: "js",
-            params: {
-              id: proficient_project.id,
-              order_item: {
-                user_comments: "",
-                files: []
+        perform_enqueued_jobs do
+          put :complete_project,
+              format: "js",
+              params: {
+                id: proficient_project.id,
+                order_item: {
+                  user_comments: "",
+                  files: []
+                }
               }
-            }
+        end
         expect(response).to redirect_to proficient_project
         expect(proficient_project.order_items.last.status).to eq(
           "Waiting for approval"
@@ -329,15 +331,17 @@ RSpec.describe ProficientProjectsController, type: :controller do
         session[:expires_at] = Time.zone.now + 10_000
         create(:order, :completed, :with_item, user_id: @user.id)
         @proficient_project = ProficientProject.last
-        put :complete_project,
-            format: "js",
-            params: {
-              id: @proficient_project.id,
-              order_item: {
-                user_comments: "",
-                files: []
+        perform_enqueued_jobs do
+          put :complete_project,
+              format: "js",
+              params: {
+                id: @proficient_project.id,
+                order_item: {
+                  user_comments: "",
+                  files: []
+                }
               }
-            }
+        end
       end
 
       it "should allow a staff member to approve the project" do
@@ -379,9 +383,8 @@ RSpec.describe ProficientProjectsController, type: :controller do
         session[:user_id] = user.id
         session[:expires_at] = Time.zone.now + 10_000
         post :approve_project, format: "js"
-        expect(response).to redirect_to development_programs_path
+        expect(response).to have_http_status(:forbidden)
         expect(OrderItem.last.status).to eq("Waiting for approval")
-        expect(flash[:alert]).to eq("Only staff members can access this area.")
       end
 
       it "should create a new Certification" do
@@ -424,15 +427,17 @@ level: @proficient_project.level)
         session[:expires_at] = Time.zone.now + 10_000
         create(:order, :completed, :with_item, user_id: @user.id)
         @proficient_project = ProficientProject.last
-        put :complete_project,
-            format: "js",
-            params: {
-              id: @proficient_project.id,
-              order_item: {
-                user_comments: "",
-                files: []
+        perform_enqueued_jobs do
+          put :complete_project,
+              format: "js",
+              params: {
+                id: @proficient_project.id,
+                order_item: {
+                  user_comments: "",
+                  files: []
+                }
               }
-            }
+        end
       end
 
       it "should set the oi as Revoked" do
@@ -459,7 +464,7 @@ level: @proficient_project.level)
         expect(OrderItem.order(updated_at: :desc).first.status).to eq(
           "Waiting for approval"
         )
-        expect(flash[:error]).to eq(
+        expect(flash[:alert]).to eq(
           "That project submission was not found. It may have been removed."
         )
       end

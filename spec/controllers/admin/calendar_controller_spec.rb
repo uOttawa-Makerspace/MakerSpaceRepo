@@ -88,6 +88,8 @@ RSpec.describe Admin::CalendarController, type: :controller do
 
   describe "POST #update_color" do
     it "updates the staff color if valid" do
+      # colours are saved in the space the calendar shows, which must be one the admin is staffed in
+      create(:staff_space, user: admin_user, space: space)
       post :update_color, params: {
         user_id: staff_members.first.id,
         color: "#00FF00"

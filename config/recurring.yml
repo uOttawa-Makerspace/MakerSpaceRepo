@@ -15,6 +15,12 @@ shared: &shared
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
 
+  # Discards the failed jobs that failed more than 30 days ago (the job and its failed execution, as the queue
+  # dashboard's discard does) and logs a count per job class; younger failures stay (FailedJobCleanupJob).
+  clear_solid_queue_failed_jobs:
+    class: FailedJobCleanupJob
+    schedule: every day at 3:45am
+
   tap_box_log_cleanup:
     class: TapBoxLogCleanupJob
     schedule: every day at 3am
@@ -31,12 +37,19 @@ shared: &shared
     command: "RateLimitCounter.prune!"
     schedule: every 5 minutes
 
-  # Reclaims Shopify drafts no job order and no locker rental points at (orphans of a rollback or a crash after a
-  # Shopify create). The job-order part is the code of `rake job_orders:sweep_orphan_drafts` (JobOrder::DraftSweep);
-  # the locker part is LockerRental::DraftSweep.
+  # Reclaims Shopify drafts no job order, no locker rental and no membership points at (orphans of a rollback or a
+  # crash after a Shopify create). The job-order part is the code of `rake job_orders:sweep_orphan_drafts`
+  # (JobOrder::DraftSweep); the locker part is LockerRental::DraftSweep; the membership part is Membership::DraftSweep
+  # (`rake memberships:sweep_orphan_drafts`).
   job_order_draft_sweep:
     class: JobOrderDraftSweepJob
     schedule: every hour at minute 42
+
+  # Removes at Shopify the drafts of voided locker checkouts (last term's checkout at a new term) that are still
+  # queued, and records each outcome on the checkout; a paid draft is never deleted (LockerRental::VoidedDraftCleanup).
+  locker_voided_draft_cleanup:
+    class: LockerVoidedDraftCleanupJob
+    schedule: every hour at minute 32
 
   # Hands out the stored Shopify orders that are due (new ones, retries, expired leases) and reports the ones
   # nothing has dispatched for hours. ProcessedOrder is the schedule.

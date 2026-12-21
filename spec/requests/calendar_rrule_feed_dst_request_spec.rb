@@ -11,7 +11,13 @@ require "rails_helper"
 # server's own expansion (RecurringSeries, also used by the staff calendar and
 # the shifts API), so they draw what the server stores. The imported calendar
 # feeds do the same.
-RSpec.describe "Repeat rules sent by the calendar feeds across clock changes", type: :request do
+RSpec.describe "Repeat rules sent by the calendar feeds across clock changes",
+  type: :request,
+  mutant_expression: [
+    "Admin::EventsController*",
+    "Admin::CalendarController*",
+    "Staff::UnavailabilitiesController*",
+  ] do
   include SpacesSpecHelpers
 
   let(:zone) { ActiveSupport::TimeZone["America/Toronto"] }

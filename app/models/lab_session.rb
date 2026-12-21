@@ -1,14 +1,11 @@
 # frozen_string_literal: true
 
 class LabSession < ApplicationRecord
+  include DateRangeFilterable
+
   # A visit belongs to its user even after the account was soft-deleted: the history stays complete.
   belongs_to :user, -> { including_deleted }, optional: true
   belongs_to :space, optional: true
-
-  scope :between_dates_picked,
-        ->(start_date, end_date) {
-          where("created_at BETWEEN ? AND ? ", start_date, end_date)
-        }
 
   # Gets most recent active session for a user id
   # for all spaces. For a specific space scope it with .where(space_id:)
@@ -19,27 +16,41 @@ class LabSession < ApplicationRecord
         ->(user) { active.where(user: user) }
 
   # A session is active while its sign out time is still ahead; one signed out at exactly now is over.
-  scope :active, -> { where(arel_table[:sign_out_time].gt(Time.zone.now)) }
+  scope :active, -> { active_at(Time.zone.now) }
+
+  # Sessions whose sign out time is after the given moment.
+  scope :active_at, ->(time) { where(arel_table[:sign_out_time].gt(time)) }
+
+  # A session that is over ended before now. One that ends at exactly now is neither active nor ended.
+  scope :ended, -> { where(arel_table[:sign_out_time].lt(Time.zone.now)) }
 
   # A user's newest session is the one created last (highest id), whichever space it was in.
   scope :newest_first, -> { order(id: :desc) }
 
   # { the visitor's shown faculty (see User#shown_faculty) => number of visits }, in one query. A
-  # visit with no user counts as unknown.
+  # visit with no user counts as unknown. In alphabetical order of the faculty, a missing one last.
   def self.count_by_shown_faculty
-    left_joins(user: :uoeng_profile)
-      .group(Arel.sql("CASE WHEN users.id IS NULL THEN 'unknown' ELSE #{User.shown_faculty_sql} END"))
-      .count
+    faculty = Arel::Nodes::Case.new.when(User.arel_table[:id].eq(nil)).then("unknown").else(User.shown_faculty_sql)
+    left_joins(user: :uoeng_profile).group(faculty).order(faculty).count
   end
 
-  def self.to_csv(attributes)
-    CSV.generate { |csv| attributes.each { |row| csv << row } }
+  # Whether this session is still running (the same rule as the active scope).
+  def active?
+    sign_out_time > Time.zone.now
+  end
+
+  # Whether this session is over: it ended before now (the pair of active?; one ending exactly now is neither).
+  def ended?
+    sign_out_time < Time.zone.now
+  end
+
+  # Whether this is a running session in the given space.
+  def active_in?(space)
+    active? && space_id == space.id
   end
 
   def sign_out
-    if sign_out_time > Time.zone.now
-      self.update(sign_out_time: Time.zone.now)
-    end
+    update(sign_out_time: Time.zone.now) if active?
   end
 
   # How long a sign in lasts, whichever way it happened (dashboard, API, import, card tap).

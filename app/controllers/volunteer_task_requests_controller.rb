@@ -3,6 +3,7 @@
 class VolunteerTaskRequestsController < SessionsController
   before_action -> { @with_volunteer_header = true }
   include VolunteerAreaAccess
+  include StaffOnly
 
   before_action :signed_in, only: :update_approval
   before_action :volunteer_access, only: %i[index search_pending search_processed create_request]
@@ -104,7 +105,7 @@ class VolunteerTaskRequestsController < SessionsController
       MsrMailer.send_notification_for_task_request(
         volunteer_task.id,
         volunteer_task_request.user_id
-      ).deliver
+      ).deliver_later
       flash[:notice] = I18n.t("volunteer_area.flash.request_sent")
     else
       flash[:alert] = validation_message(volunteer_task_request, "errors.volunteer.task_requests.not_created")
@@ -114,6 +115,11 @@ class VolunteerTaskRequestsController < SessionsController
 
   def update_approval
     volunteer_task_request = VolunteerTaskRequest.find(params[:id])
+    if own_approval?(volunteer_task_request)
+      flash[:alert] = I18n.t("errors.volunteer.task_requests.own_approval")
+      return redirect_to volunteer_task_requests_path
+    end
+
     result = apply_approval(volunteer_task_request)
 
     case result
@@ -122,7 +128,7 @@ class VolunteerTaskRequestsController < SessionsController
     when :updated
       MsrMailer.send_notification_for_task_request_update(
         volunteer_task_request.id
-      ).deliver
+      ).deliver_later
       flash[:notice] = I18n.t("volunteer_area.flash.request_updated")
     when :unchanged
       flash[:notice] = I18n.t("volunteer_area.flash.request_unchanged")
@@ -139,15 +145,29 @@ class VolunteerTaskRequestsController < SessionsController
   def apply_approval(volunteer_task_request)
     volunteer_task_request.with_lock do
       next :already_approved if already_approved?(volunteer_task_request)
-      next :failed unless volunteer_task_request.update(approval: params[:approval])
+      next :failed unless volunteer_task_request.update(approval: submitted_approval)
 
       award_approval(volunteer_task_request) if volunteer_task_request.approval
       volunteer_task_request.saved_change_to_approval? ? :updated : :unchanged
     end
+  rescue ActiveRecord::RecordInvalid => e
+    # The award raised: the lock's transaction rolled the approval back with it, so nothing was decided.
+    volunteer_task_request.errors.merge!(e.record.errors)
+    :failed
+  end
+
+  # Declining one's own request stays allowed (withdrawing it); approving it does not.
+  def own_approval?(volunteer_task_request)
+    submitted_approval == true && !volunteer_task_request.approvable_by?(current_user)
+  end
+
+  # The decision as the model stores it; the own-request check and the write both read this one value.
+  def submitted_approval
+    ActiveModel::Type::Boolean.new.cast(params[:approval])
   end
 
   def already_approved?(volunteer_task_request)
-    volunteer_task_request.approval == true && ActiveModel::Type::Boolean.new.cast(params[:approval]) == true
+    volunteer_task_request.approval == true && submitted_approval == true
   end
 
   # Completes the join and pays the volunteer's wallet and hours (see VolunteerTaskRequest#pay_award).
@@ -162,15 +182,5 @@ class VolunteerTaskRequestsController < SessionsController
     volunteer_task_request.volunteer_task_join&.finish!(:completed, by: current_user)
   rescue VolunteerTaskJoin::NotJoined
     nil
-  end
-
-  def ensure_staff
-    if current_user.staff?
-      record_authorization!(:staff)
-      return
-    end
-
-    flash[:alert] = I18n.t("volunteer_area.flash.no_access")
-    redirect_to root_path
   end
 end

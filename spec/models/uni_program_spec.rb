@@ -45,16 +45,8 @@ RSpec.describe UniProgram, type: :model do
       create(:uni_program, faculty: "", department: "None", program: "Undeclared")
     end
 
-    it ".unique_programs returns each program once and skips the faculty-less row" do
-      expect(UniProgram.unique_programs).to contain_exactly("CS", "SE")
-    end
-
     it ".all_faculties returns each faculty once and skips the empty faculty" do
       expect(UniProgram.all_faculties).to contain_exactly("Engineering", "Science")
-    end
-
-    it ".all_departments returns each department once and skips the faculty-less row" do
-      expect(UniProgram.all_departments).to contain_exactly("Computing", "Math")
     end
   end
 

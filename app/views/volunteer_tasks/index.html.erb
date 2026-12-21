@@ -1,4 +1,4 @@
-<div class="py-3 py-md-4" id="volunteerTasksIndex">
+<div class="py-3 py-md-4" id="volunteerTasksIndex" data-controller="task-filters">
   <!-- Top Navigation & Header -->
   <div class="row align-items-center justify-content-between mb-4 g-3">
     <div class="col-12 col-md-auto">
@@ -92,6 +92,8 @@
             </span>
             <input type="text"
                    id="taskSearchInput"
+                   data-task-filters-target="search"
+                   data-action="input->task-filters#filter"
                    class="form-control"
                    placeholder="<%= t('volunteer_area.tasks.index.search_placeholder') %>"
                    autocomplete="off"
@@ -102,7 +104,7 @@
         <!-- Space Filter -->
         <div class="col-6 col-md-3 col-lg-2">
           <label for="spaceFilter" id="spaceFilterLabel" class="visually-hidden"><%= t('common.names.filter_space') %></label>
-          <select id="spaceFilter" aria-labelledby="spaceFilterLabel" class="form-select tom-select-filter" placeholder="<%= t('volunteer_area.tasks.index.filter_space') %>">
+          <select id="spaceFilter" data-controller="tom-select" data-tom-select-options-value='{"allowEmptyOption":true,"create":false,"controlInput":null}' data-action="change->task-filters#filter" data-task-filters-target="space" aria-labelledby="spaceFilterLabel" class="form-select tom-select-filter" placeholder="<%= t('volunteer_area.tasks.index.filter_space') %>">
             <option value=""><%= t('volunteer_area.tasks.index.all_spaces') %></option>
             <% Space.all.order(name: :asc).each do |s| %>
               <option value="<%= s.name.downcase %>"><%= s.name.capitalize %></option>
@@ -113,7 +115,7 @@
         <!-- Category Filter -->
         <div class="col-6 col-md-3 col-lg-2">
           <label for="categoryFilter" id="categoryFilterLabel" class="visually-hidden"><%= t('common.names.filter_category') %></label>
-          <select id="categoryFilter" aria-labelledby="categoryFilterLabel" class="form-select tom-select-filter" placeholder="<%= t('volunteer_area.tasks.index.filter_category') %>">
+          <select id="categoryFilter" data-controller="tom-select" data-tom-select-options-value='{"allowEmptyOption":true,"create":false,"controlInput":null}' data-action="change->task-filters#filter" data-task-filters-target="category" aria-labelledby="categoryFilterLabel" class="form-select tom-select-filter" placeholder="<%= t('volunteer_area.tasks.index.filter_category') %>">
             <option value=""><%= t('volunteer_area.tasks.index.all_categories') %></option>
             <option value="events"><%= t('volunteer_area.tasks.categories.events') %></option>
             <option value="projects"><%= t('volunteer_area.tasks.categories.projects') %></option>
@@ -126,7 +128,7 @@
         <!-- Certifications Filter -->
         <div class="col-12 col-lg-4">
           <label for="certFilter" id="certFilterLabel" class="visually-hidden"><%= t('common.names.filter_certifications') %></label>
-          <select id="certFilter" aria-labelledby="certFilterLabel" class="form-select tom-select-filter" multiple placeholder="<%= t('volunteer_area.tasks.index.filter_certifications') %>">
+          <select id="certFilter" data-controller="tom-select" data-tom-select-options-value='{"plugins":["remove_button"],"create":false}' data-action="change->task-filters#filter" data-task-filters-target="certs" aria-labelledby="certFilterLabel" class="form-select tom-select-filter" multiple placeholder="<%= t('volunteer_area.tasks.index.filter_certifications') %>">
             <% Training.all.order(name: :asc).each do |t| %>
               <option value="<%= t.localized_name.downcase %>"><%= t.localized_name.capitalize %></option>
             <% end %>
@@ -142,7 +144,7 @@
     <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4">
       <ul class="nav nav-pills gap-2" id="taskStatusTabs" role="tablist">
         <li class="nav-item" role="presentation">
-          <button class="nav-link active fw-semibold d-inline-flex align-items-center gap-2"
+          <button class="nav-link active d-inline-flex align-items-center gap-2"
                   id="available-tab"
                   data-bs-toggle="pill"
                   data-bs-target="#available-pane"
@@ -158,7 +160,7 @@
           </button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2"
+          <button class="nav-link d-inline-flex align-items-center gap-2"
                   id="assigned-tab"
                   data-bs-toggle="pill"
                   data-bs-target="#assigned-pane"
@@ -174,7 +176,7 @@
           </button>
         </li>
         <li class="nav-item" role="presentation">
-          <button class="nav-link fw-semibold d-inline-flex align-items-center gap-2"
+          <button class="nav-link d-inline-flex align-items-center gap-2"
                   id="completed-tab"
                   data-bs-toggle="pill"
                   data-bs-target="#completed-pane"

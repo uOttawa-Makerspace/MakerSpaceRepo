@@ -32,7 +32,7 @@ class HelpController < SessionsController
                          source: Help::HELP_PAGE)
 
     unless verify_turnstile
-      flash[:alert] = 'Captcha check failed, please try again.'
+      flash.now[:alert] = 'Captcha check failed, please try again.'
       render :show, status: :unprocessable_entity and return
     end
 
@@ -42,7 +42,9 @@ class HelpController < SessionsController
       flash.now[:alert] = validation_message(@help, 'errors.help.not_received')
       render :show, status: :unprocessable_entity
     end
-  rescue StandardError => e
+  rescue ActiveRecord::ActiveRecordError => e
+    # The row could not be saved (the database failed): the form is shown again with what was typed. Any other error
+    # is a bug and is not rescued.
     report_unexpected(e, source: 'help#create')
     flash.now[:alert] = unexpected_error_message
     render :show, status: :unprocessable_entity

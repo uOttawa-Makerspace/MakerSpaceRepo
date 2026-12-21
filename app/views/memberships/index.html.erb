@@ -81,13 +81,13 @@
         </tr>
         <tr>
           <th scope="row"><%= t('memberships.index.row4') %></th>
-          <td>$<%= @membership_day.internal_price %>0</td>
-          <td>$<%= @membership_sem.internal_price %>0</td>
+          <td><%= number_to_currency(@membership_day.internal_price) %></td>
+          <td><%= number_to_currency(@membership_sem.internal_price) %></td>
         </tr>
         <tr>
           <th scope="row"><%= t('memberships.index.row5') %></th>
-          <td>$<%= @membership_day.external_price %>0</td>
-          <td>$<%= @membership_sem.external_price %>0</td>
+          <td><%= number_to_currency(@membership_day.external_price) %></td>
+          <td><%= number_to_currency(@membership_sem.external_price) %></td>
         </tr>
       </tbody>
     </table>

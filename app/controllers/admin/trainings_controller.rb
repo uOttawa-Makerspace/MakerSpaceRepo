@@ -2,7 +2,7 @@ class Admin::TrainingsController < AdminAreaController
   SKILL_LIST_KEYS = %i[list_of_skills_en list_of_skills_fr].freeze
 
   layout "admin_area"
-  before_action :set_spaces, only: %i[new edit update create]
+  before_action :set_space_options, only: %i[new edit update create]
   before_action :set_skills, only: %i[new edit update create]
   before_action :require_training_params, only: %i[create update]
 
@@ -30,7 +30,7 @@ class Admin::TrainingsController < AdminAreaController
       flash[:notice] = t("admin_area.trainings.flash.created")
       redirect_to admin_trainings_path
     else
-      flash[:alert] = t("admin_area.input_invalid")
+      flash.now[:alert] = validation_message(@training, "errors.admin.trainings.not_created")
       render :new, status: :unprocessable_content
     end
   end
@@ -40,8 +40,8 @@ class Admin::TrainingsController < AdminAreaController
     if @training.update(training_params)
       flash[:notice] = t("admin_area.trainings.flash.updated")
       redirect_to admin_trainings_path
-    else      
-      flash[:alert] = t("admin_area.input_invalid")
+    else
+      flash.now[:alert] = validation_message(@training, "errors.admin.trainings.not_updated")
       render :edit, status: :unprocessable_content
     end
     
@@ -49,7 +49,7 @@ class Admin::TrainingsController < AdminAreaController
 
   def destroy
     @changed_training = Training.find(params["id"])
-    flash_write(@changed_training, "trainings.not_deleted", t("admin_area.trainings.flash.deleted"), destroy: true) { @changed_training.destroy }
+    write_flash(@changed_training, "errors.admin.trainings.not_deleted", t("admin_area.trainings.flash.deleted"), destroy: true) { @changed_training.destroy }
     redirect_to admin_trainings_path
   end
 
@@ -98,8 +98,8 @@ class Admin::TrainingsController < AdminAreaController
     @skills_fr = Training.split_skills(@training.list_of_skills_fr)
   end
 
-  def set_spaces
-    @spaces ||= Space.order(:name)
+  def set_space_options
+    @space_options = Space.options
   end
 
   def set_skills

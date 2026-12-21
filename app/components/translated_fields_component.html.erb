@@ -1,0 +1,13 @@
+<div class="row">
+  <div class="col-lg-6 mb-3">
+    <%= english_label %>
+    <%= english_input %>
+    <% if invalid_feedback %>
+      <div class="invalid-feedback"><%= invalid_feedback %></div>
+    <% end %>
+  </div>
+  <div class="col-lg-6 mb-3">
+    <%= label_for(french_attribute, french_label) %>
+    <%= french_input %>
+  </div>
+</div>

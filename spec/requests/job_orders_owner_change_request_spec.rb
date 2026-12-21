@@ -15,7 +15,8 @@ require "rails_helper"
 #                                the commit
 #   PAID, PICKED_UP              refused, nothing changes
 #   DECLINED                     applied, status unchanged (as before)
-RSpec.describe "Owner changes after the quote", type: :request do
+RSpec.describe "Owner changes after the quote", type: :request,
+  mutant_expression: ["JobTasksController*", "JobOrdersController*"] do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -238,7 +239,8 @@ RSpec.describe "Owner changes after the quote", type: :request do
 
   # ------------------------------------------------------------ every path
 
-  describe "every wizard write on a quoted order with a live invoice" do
+  describe "every wizard write on a quoted order with a live invoice",
+    mutant_expression: ["JobTasksController#create", "JobTasksController#update", "JobTasksController#destroy"] do
     wizard_paths.each_key do |name|
       sends_back = wizard_paths.fetch(name).fetch(:sends_back, true)
       it "#{name}: applied, #{sends_back ? 'back to staff, invoice voided, staff mailed' : 'quote and invoice kept'}" do
@@ -341,7 +343,7 @@ RSpec.describe "Owner changes after the quote", type: :request do
 
   # ------------------------------------------------------------ what staff see
 
-  describe "pages" do
+  describe "pages", mutant_expression: ["JobOrdersController#timeline_modal", "JobOrdersController#show"] do
     it "shows staff in the timeline who sent the order back and why" do
       order = order_in!(:completed)
       session_login!(owner)

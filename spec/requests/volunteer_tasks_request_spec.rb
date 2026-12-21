@@ -4,10 +4,10 @@ require "rails_helper"
 
 # Chunk 13: VolunteerTasksController.
 #   index, show         staff or volunteer-program member (`volunteer_access`)
-#   new/create/edit/update/destroy   staff or admin only (`VolunteerAreaAccess#staff_access`)
+#   new/create/edit/update/destroy   staff or admin only (`StaffOnly#ensure_staff`)
 #   my_tasks                         staff or volunteer-program member (`volunteer_access`)
 #   complete_task (POST)             sign-in + staff or the task's creator
-RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
+RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_expression: "VolunteerTasksController*" do
   include ContentSpecHelpers
 
   let(:space) { create(:space) }
@@ -23,7 +23,12 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     { volunteer_task: { title: "New task", description: "d", space_id: space.id, joins: 3, category: "Events", cc: 5, hours: 1.5 }.merge(overrides) }
   end
 
-  describe "index and show gate" do
+  describe "index and show gate",
+    mutant_expression: [
+      "VolunteerTasksController#index",
+      "VolunteerTasksController#show",
+      "VolunteerAreaAccess#deny_volunteer_area",
+    ] do
     it "guest: index and show redirect to login" do
       get volunteer_tasks_path
       expect(response).to redirect_to(login_path(back_to: "/volunteer_tasks"))
@@ -59,7 +64,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteer_tasks (index partitions)" do
+  describe "GET /volunteer_tasks (index partitions)", mutant_expression: "VolunteerTasksController#index" do
     it "splits open tasks by active Volunteer joins, plus completed tasks" do
       assigned = create(:volunteer_task, title: "assigned")
       create(:volunteer_task_join, :active, volunteer_task: assigned)
@@ -76,29 +81,24 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "show for staff" do
-    it "lists joinable volunteers/staff and those already in the task" do
-      joined = create(:volunteer_task_join, :active, volunteer_task: task, user: volunteer)
-      free_volunteer = create(:user, :volunteer_with_volunteer_program)
-      vol_login!(staff)
-      get volunteer_task_path(task)
-      expect(ivar(:@volunteers_in_task).map(&:last)).to eq([joined.user_id])
-      expect(ivar(:@volunteers).map(&:last)).to include(free_volunteer.id)
-      expect(ivar(:@volunteers).map(&:last)).not_to include(joined.user_id)
-      expect(ivar(:@staff).map(&:last)).to include(staff.id)
-    end
-
+  describe "show", mutant_expression: "VolunteerTasksController#show" do
     it "shows a volunteer their own pending request for the task" do
       req = create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: task)
       create(:volunteer_task_request, :approved, user: volunteer, volunteer_task: task)
       vol_login!(volunteer)
       get volunteer_task_path(task)
       expect(ivar(:@volunteer_task_request)).to eq(req)
-      expect(ivar(:@volunteers)).to be_nil
     end
   end
 
-  describe "staff-only actions: role matrix" do
+  describe "staff-only actions: role matrix",
+    mutant_expression: [
+      "VolunteerTasksController#new",
+      "VolunteerTasksController#create",
+      "VolunteerTasksController#edit",
+      "VolunteerTasksController#update",
+      "VolunteerTasksController#destroy",
+    ] do
     it "guest: new/create/edit/update/destroy redirect to login and change nothing" do
       get new_volunteer_task_path
       expect(response).to redirect_to(login_path(back_to: "/volunteer_tasks/new"))
@@ -118,7 +118,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
         vol_sign_in_as(role)
         get new_volunteer_task_path
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("You cannot access this area.")
+        expect(flash[:alert]).to eq("You don't have access to that page.")
         expect { post volunteer_tasks_path, params: task_params }.not_to change(VolunteerTask, :count)
         expect(response).to redirect_to(root_path)
         get edit_volunteer_task_path(task)
@@ -142,7 +142,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "POST /volunteer_tasks (create)" do
+  describe "POST /volunteer_tasks (create)", mutant_expression: "VolunteerTasksController#create" do
     before { vol_login!(staff) }
 
     it "creates the task owned by the staff user, redirects with a notice" do
@@ -235,7 +235,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "PATCH /volunteer_tasks/:id (update)" do
+  describe "PATCH /volunteer_tasks/:id (update)", mutant_expression: "VolunteerTasksController#update" do
     before { vol_login!(staff) }
 
     it "updates attributes, redirects to the list with a notice" do
@@ -326,7 +326,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
 
       it "removes nothing for an id of another task's photo or one that does not exist" do
         other = named_photo("a.png", on: create(:volunteer_task))
-        missing = Photo.maximum(:id) + 1
+        missing = reserve_id(Photo)
         expect { patch volunteer_task_path(task), params: task_params.merge(deleteimages: "#{other.id},#{missing},") }
           .not_to change(Photo, :count)
         expect(other.reload.image).to be_attached
@@ -477,8 +477,8 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
       expect(ivar(:@volunteers_in_task)).to contain_exactly(kept.user)
       expect(ivar(:@volunteers_available)).to include(gone.user)
       get volunteer_task_path(task)
-      expect(ivar(:@volunteers_in_task).map(&:last)).to eq([kept.user_id])
-      expect(ivar(:@volunteers).map(&:last)).to include(gone.user_id)
+      expect(response.body).to include(kept.user.name.titleize)
+      expect(response.body).not_to include(gone.user.name.titleize)
     end
 
     it "shows the failing record's message when a join cannot be saved" do
@@ -509,7 +509,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "DELETE /volunteer_tasks/:id" do
+  describe "DELETE /volunteer_tasks/:id", mutant_expression: "VolunteerTasksController#destroy" do
     before { vol_login!(staff) }
 
     it "destroys a task with nothing awarded, with its required trainings, joins, requests and pending hours" do
@@ -531,14 +531,15 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
       create(:volunteer_task_join, :active, volunteer_task: task)
       create(:volunteer_hour, :approved1, user: awardee, volunteer_task: task)
       create(:cc_money, user: awardee, volunteer_task: task, cc: 40)
-      awardee.update_wallet
       counts = -> { [VolunteerTask, RequireTraining, VolunteerTaskJoin, VolunteerHour, CcMoney].map(&:count) }
       expect { delete volunteer_task_path(task) }.not_to change(&counts)
       expect(response).to redirect_to(volunteer_tasks_path)
-      expect(flash[:alert]).to eq("This task has approved hours or CC awarded and cannot be deleted.")
+      expect(flash[:alert]).to eq(
+        "The volunteer task was not deleted. This task has approved hours or CC awarded and cannot be deleted."
+      )
       expect(awardee.get_total_hours).to eq(10)
       expect(awardee.get_total_cc).to eq(40)
-      expect(awardee.reload.wallet).to eq(40)
+      expect(awardee.reload.get_total_cc).to eq(40)
     end
 
     it "refuses to delete a task with only a CC money row" do
@@ -547,13 +548,22 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
       expect(flash[:alert]).to include("cannot be deleted")
     end
 
+    it "says in French why the task was not deleted" do
+      create(:cc_money, volunteer_task: task)
+      delete volunteer_task_path(task, locale: "fr")
+      expect(flash[:alert]).to eq(
+        "La tâche de bénévolat n'a pas été supprimée. " \
+        "Cette tâche a des heures approuvées ou des CC attribués et ne peut pas être supprimée."
+      )
+    end
+
     it "404s for a missing task" do
       delete volunteer_task_path(id: 999_999)
       expect(response).to have_http_status(:not_found)
     end
   end
 
-  describe "POST /volunteer_tasks/complete_task" do
+  describe "POST /volunteer_tasks/complete_task", mutant_expression: "VolunteerTasksController#complete_task" do
     # POST only, and only staff/admin or the task's creator may complete a task
     it "is not reachable by GET" do
       vol_login!(staff)
@@ -616,7 +626,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
     end
   end
 
-  describe "GET /volunteer_tasks/my_tasks" do
+  describe "GET /volunteer_tasks/my_tasks", mutant_expression: "VolunteerTasksController#my_tasks" do
     it "guest: redirects to login" do
       get my_tasks_volunteer_tasks_path
       expect(response).to redirect_to(login_path(back_to: "/volunteer_tasks/my_tasks"))
@@ -649,6 +659,20 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request do
       get my_tasks_volunteer_tasks_path
       expect(ivar(:@your_volunteer_tasks)).to eq([task])
       expect(ivar(:@completed_task_requests)).to contain_exactly(done)
+    end
+  end
+
+  describe "who the staff pickers offer", mutant_expression: "VolunteerTasksController#edit" do
+    let!(:other_admin) { create(:user, :admin) }
+    let!(:regular) { create(:user, :regular_user) }
+    let!(:gone_staff) { create(:user, :staff, deleted: true) }
+
+    it "offers staff and admins who are not on the task, never regular users or deleted staff" do
+      vol_login!(staff)
+      get edit_volunteer_task_path(task)
+      available = ivar(:@staff_available).pluck(:id)
+      expect(available).to include(other_admin.id, staff.id)
+      expect(available).not_to include(regular.id, gone_staff.id)
     end
   end
 end

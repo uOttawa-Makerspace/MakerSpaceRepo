@@ -5,7 +5,7 @@ require "rails_helper"
 # Admin::TeamsController (teams + memberships). Guests go to the login page, other non-admins to "/".
 # Note: there is no destroy route/action for teams.
 
-RSpec.describe "Admin teams", type: :request do
+RSpec.describe "Admin teams", type: :request, mutant_expression: "Admin::TeamsController*" do
   include SpacesSpecHelpers
 
   let!(:captain) { create(:user, :staff) }
@@ -58,13 +58,156 @@ RSpec.describe "Admin teams", type: :request do
       expect(response.body).to include("#{captain.name} (#{captain.username})")
     end
 
+    describe "index", mutant_expression: "Admin::TeamsController#index" do
+      def captain_cells
+        Nokogiri::HTML5(response.body).css(".card").map do |card|
+          [card.at_css(".card-title").text.strip, card.css(".card-text a").map { |a| [a.text, a["href"]] }]
+        end
+      end
+
+      it "shows each team with its captain's linked name, or none, by team name" do
+        gone = create(:user, :regular_user)
+        TeamMembership.create!(team: Team.create!(name: "Charlie"), user: gone, role: :captain)
+        TeamMembership.create!(team: Team.create!(name: "Bravo"), user: member, role: :lead)
+        gone.update_columns(deleted: true)
+
+        get admin_teams_path
+
+        expect(captain_cells).to eq(
+          [["Alpha", [[captain.name, user_path(captain.username)]]], ["Bravo", []], ["Charlie", []]]
+        )
+      end
+
+      def member_texts
+        Nokogiri::HTML5(response.body).css(".card").map do |card|
+          [card.at_css(".card-title").text.strip, card.css(".card-text")[1].text.strip]
+        end
+      end
+
+      it "counts each team's members, leaving out soft-deleted accounts, and a captain-only team counts one" do
+        bravo = Team.create!(name: "Bravo")
+        TeamMembership.create!(team: bravo, user: member, role: :lead)
+        TeamMembership.create!(team: bravo, user: create(:user, :regular_user), role: :regular_member)
+        gone = create(:user, :regular_user)
+        TeamMembership.create!(team: bravo, user: gone, role: :regular_member)
+        gone.update!(deleted: true)
+        TeamMembership.create!(team: team, user: create(:user, :regular_user), role: :regular_member)
+
+        get admin_teams_path
+
+        expect(member_texts.map { |name, text| [name, text[/\d+/].to_i] }).to eq([["Alpha", 2], ["Bravo", 2]])
+      end
+
+      it "counts one member for a team with only a captain" do
+        get admin_teams_path
+
+        expect(member_texts.map { |name, text| [name, text[/\d+/].to_i] }).to eq([["Alpha", 1]])
+      end
+
+      it "runs the same number of queries however many teams there are" do
+        add_team = lambda do |name|
+          other = Team.create!(name: name)
+          TeamMembership.create!(team: other, user: create(:user), role: :captain)
+          TeamMembership.create!(team: other, user: create(:user), role: :lead)
+        end
+        add_team.call("More 0")
+        get admin_teams_path
+        two_teams = capture_queries { get admin_teams_path }.size
+
+        2.times { |i| add_team.call("More #{i + 1}") }
+        four_teams = capture_queries { get admin_teams_path }.size
+
+        expect(four_teams).to eq(two_teams)
+      end
+    end
+
+    describe "edit", mutant_expression: "Admin::TeamsController#edit" do
+      def captain_options
+        Nokogiri::HTML5(response.body).css("select#edit_captain_select option").map { |o| [o.text, o["value"].to_i] }
+      end
+
+      it "offers the captain first, then the team's other people by name ignoring case" do
+        zed = create(:user, :regular_user, name: "Zed Member", username: "zedm")
+        amy = create(:user, :regular_user, name: "amy Member", username: "amym")
+        TeamMembership.create!(team: team, user: zed, role: :lead)
+        TeamMembership.create!(team: team, user: amy, role: :regular_member)
+        outsider = create(:user, :regular_user, name: "Elsewhere Person", username: "elsewhere")
+        TeamMembership.create!(team: Team.create!(name: "Other"), user: outsider, role: :captain)
+
+        get edit_admin_team_path(team)
+
+        options = captain_options
+        expect(options.first).to eq(["#{captain.name} (#{captain.username})", captain.id])
+        others = options.reject { |_, id| id == captain.id }
+        expect(others).to eq([["amy Member (amym)", amy.id], ["Zed Member (zedm)", zed.id]])
+        expect(options.map(&:last)).not_to include(outsider.id)
+      end
+
+      it "lists the captain exactly once, first" do
+        TeamMembership.create!(team: team, user: member, role: :regular_member)
+
+        get edit_admin_team_path(team)
+
+        expect(captain_options.map(&:last)).to eq([captain.id, member.id])
+      end
+
+      it "renders for a team with no captain, offering its members" do
+        TeamMembership.where(team: team).delete_all
+        TeamMembership.create!(team: team, user: member, role: :lead)
+
+        get edit_admin_team_path(team)
+
+        expect(response).to have_http_status(:ok)
+        expect(captain_options).to eq([["#{member.name} (#{member.username})", member.id]])
+      end
+    end
+
+    describe "show", mutant_expression: "Admin::TeamsController#show" do
+      def listed_names
+        Nokogiri::HTML5(response.body).css("tbody tr td:first-child").map { |td| td.text.strip }
+      end
+
+      it "lists captain, then leads, then regular members, each group by name ignoring case" do
+        { "Zed Lead" => :lead, "adam Lead" => :lead,
+          "Bob Regular" => :regular_member, "amy Regular" => :regular_member }
+          .each do |name, role|
+            TeamMembership.create!(team: team, user: create(:user, :regular_user, name: name), role: role)
+          end
+
+        get admin_team_path(team)
+
+        expect(listed_names).to eq([captain.name, "adam Lead", "Zed Lead", "amy Regular", "Bob Regular"])
+      end
+
+      it "renders a team with a soft-deleted member" do
+        gone = create(:user, :regular_user, name: "Gone Member")
+        TeamMembership.create!(team: team, user: gone, role: :regular_member)
+        gone.update_columns(deleted: true)
+
+        get admin_team_path(team)
+
+        expect(response).to have_http_status(:ok)
+        expect(listed_names).to eq([captain.name])
+      end
+
+      it "renders a team whose captain has a soft-deleted account, listing the other members" do
+        TeamMembership.create!(team: team, user: member, role: :lead)
+        captain.update_columns(deleted: true)
+
+        get admin_team_path(team)
+
+        expect(response).to have_http_status(:ok)
+        expect(listed_names).to eq([member.name])
+      end
+    end
+
     it "show redirects to the index when the team is unknown" do
       get admin_team_path(0)
       expect(response).to redirect_to(admin_teams_path)
       expect(flash[:alert]).to eq("Could not find team")
     end
 
-    describe "create" do
+    describe "create", mutant_expression: "Admin::TeamsController#create" do
       it "creates the team and makes the chosen user its captain" do
         expect { post admin_teams_path, params: { team: { name: "Beta" }, captain: member.id } }
           .to change(Team, :count).by(1).and change(TeamMembership, :count).by(1)
@@ -79,6 +222,18 @@ RSpec.describe "Admin teams", type: :request do
         expect(flash[:alert]).to eq("Please select a captain")
       end
 
+      # A refused captain membership has no natural trigger for a new team, so the class-level writers are stubbed
+      # to refuse it (the writer name is not part of the contract).
+      it "creates neither the team nor a captainless team when the captain membership is refused" do
+        refused = ActiveRecord::RecordInvalid.new(TeamMembership.new.tap { |tm| tm.errors.add(:user, "is refused") })
+        allow(TeamMembership).to receive(:create!).and_raise(refused)
+        allow(TeamMembership).to receive(:create).and_return(TeamMembership.new)
+        expect { post admin_teams_path, params: { team: { name: "Beta" }, captain: member.id } }
+          .to not_change(Team, :count).and not_change(TeamMembership, :count)
+        expect(response).to redirect_to(new_admin_team_path)
+        expect(flash[:alert]).to eq("The team was not created. User is refused")
+      end
+
       it "rejects a blank name" do
         expect { post admin_teams_path, params: { team: { name: "" }, captain: member.id } }.not_to change(Team, :count)
         expect(response).to redirect_to(new_admin_team_path)
@@ -86,7 +241,7 @@ RSpec.describe "Admin teams", type: :request do
       end
     end
 
-    describe "update" do
+    describe "update", mutant_expression: "Admin::TeamsController#update" do
       it "renames and hands the captaincy over, demoting the old captain to lead" do
         TeamMembership.create!(team: team, user: member, role: :regular_member)
         patch admin_team_path(team), params: { team: { name: "Alpha2" }, captain: member.id }
@@ -95,6 +250,14 @@ RSpec.describe "Admin teams", type: :request do
         expect(team.reload.name).to eq("Alpha2")
         expect(role_of(member)).to eq("captain")
         expect(role_of(captain)).to eq("lead")
+      end
+
+      it "promotes the chosen member when the team has no captain" do
+        TeamMembership.where(team: team).destroy_all
+        TeamMembership.create!(team: team, user: member, role: :lead)
+        patch admin_team_path(team), params: { team: { name: "Alpha6" }, captain: member.id }
+        expect(role_of(member)).to eq("captain")
+        expect(team.reload.name).to eq("Alpha6")
       end
 
       it "keeps roles when the captain is unchanged" do
@@ -129,7 +292,13 @@ RSpec.describe "Admin teams", type: :request do
       end
     end
 
-    describe "members" do
+    describe "members",
+      mutant_expression: [
+        "Admin::TeamsController#add_member",
+        "Admin::TeamsController#promote_member",
+        "Admin::TeamsController#demote_member",
+        "Admin::TeamsController#remove_member",
+      ] do
       it "adds a member with the given role" do
         patch add_member_admin_team_path(team, member_id: member.id), params: { role: "lead" }
         expect(response).to redirect_to(admin_team_path(team.id))
@@ -145,8 +314,28 @@ RSpec.describe "Admin teams", type: :request do
         expect(flash[:alert]).to eq("The user was not added to the team. User has already been taken")
       end
 
+      # Two requests can both pass the uniqueness check; the database then refuses the second captain. The check is
+      # skipped on the membership the controller builds so that the index is what refuses it.
+      it "refuses a captain the database refuses, with the same message as the check" do
+        membership = TeamMembership.new(team: team, user: member, role: :captain)
+        allow(membership).to receive(:valid?).and_return(true)
+        allow(TeamMembership).to receive(:new).and_return(membership)
+        patch add_member_admin_team_path(team, member_id: member.id), params: { role: "captain" }
+        expect(response).to redirect_to(admin_team_path(team.id))
+        expect(flash[:alert]).to eq("The user was not added to the team. Role has already been taken")
+        expect(role_of(member)).to be_nil
+        expect(role_of(captain)).to eq("captain")
+      end
+
       it "asks for a known role when the role is unknown" do
         patch add_member_admin_team_path(team, member_id: member.id), params: { role: "boss" }
+        expect(flash[:alert]).to eq("Choose a role for the new member: regular member, lead or captain.")
+        expect(role_of(member)).to be_nil
+      end
+
+      it "asks for a role when none is sent" do
+        patch add_member_admin_team_path(team, member_id: member.id)
+        expect(response).to redirect_to(admin_team_path(team.id))
         expect(flash[:alert]).to eq("Choose a role for the new member: regular member, lead or captain.")
         expect(role_of(member)).to be_nil
       end

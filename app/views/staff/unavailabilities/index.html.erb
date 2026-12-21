@@ -32,7 +32,7 @@
                 <div class="d-flex mb-2 gap-1" data-ics-links-row>
                     <%= text_field_tag 'external_calendar[]', calendar.ics_url, { class: 'form-control', placeholder: 'Enter ICS URL...' } %>
                     <button class="btn btn-danger calendar-delete-button ms-2" type="button" data-action="click->ics-links#remove">
-                        <i class="fa fa-trash"></i>
+                        <i class="fa-solid fa-trash-can"></i>
                     </button>
                 </div>
             <% end %>
@@ -44,7 +44,7 @@
         <div class="d-flex mb-2 gap-1" data-ics-links-row>
             <%= text_field_tag 'external_calendar[]', nil, { class: 'form-control', placeholder: 'Enter ICS URL...', id: nil } %>
             <button class="btn btn-danger calendar-delete-button ms-2" type="button" data-action="click->ics-links#remove">
-                <i class="fa fa-trash"></i>
+                <i class="fa-solid fa-trash-can"></i>
             </button>
         </div>
     </template>

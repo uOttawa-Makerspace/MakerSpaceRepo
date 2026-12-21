@@ -9,7 +9,7 @@ require "rails_helper"
 #
 # Mail is asserted by delivered outcome (recipient + subject).
 
-RSpec.describe "JobOrders gaps", type: :request do
+RSpec.describe "JobOrders gaps", type: :request, mutant_expression: "JobOrdersController*" do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:admin) { create(:user, :admin) }
@@ -76,6 +76,7 @@ RSpec.describe "JobOrders gaps", type: :request do
         expect(JobOrderStatus.count).to eq(statuses_before)
         expect(JobOrder.count).to eq(orders_before)
         expect(order.reload.is_deleted).to be(false)
+        perform_enqueued_jobs
         expect(ActionMailer::Base.deliveries).to be_empty
       end
     end
@@ -95,7 +96,14 @@ RSpec.describe "JobOrders gaps", type: :request do
     end
   end
 
-  describe "grant_access on the staff-only actions the first pass skipped" do
+  describe "the staff gate on the staff-only actions the first pass skipped",
+    mutant_expression: [
+      "JobOrdersController#processed",
+      "JobOrdersController#resend_quote_email",
+      "JobOrdersController#start_processing",
+      "JobOrdersController#paid",
+      "JobOrdersController#picked_up",
+    ] do
     let!(:order) { order_with_task!(status_key: :being_processed) }
 
     {
@@ -107,7 +115,7 @@ RSpec.describe "JobOrders gaps", type: :request do
         statuses_before = JobOrderStatus.count
         instance_exec(&request)
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+        expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
         expect(JobOrderStatus.count).to eq(statuses_before)
       end
 
@@ -247,7 +255,7 @@ RSpec.describe "JobOrders gaps", type: :request do
         public_send(verb, instance_exec(order.id, &path))
         if staff_only
           expect(response).to redirect_to(root_path)
-          expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.cannot_access_area"))
+          expect(flash[:alert]).to eq(I18n.t("errors.generic.no_access"))
         else
           expect(response).to redirect_to(new_job_orders_path)
           expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.no_permission"))
@@ -332,7 +340,7 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- index
 
-  describe "GET /job_orders (index) corners" do
+  describe "GET /job_orders (index) corners", mutant_expression: "JobOrdersController#index" do
     it "lists only the viewer's own, non-deleted orders and skips orders without status rows" do
       mine = order_with_task!(status_key: :staff_approval)
       deleted = order_with_task!(status_key: :staff_approval)
@@ -359,7 +367,8 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- show
 
-  describe "GET /job_orders/:id (show) corners" do
+  describe "GET /job_orders/:id (show) corners",
+    mutant_expression: ["JobOrdersController#show", "JobOrdersController#landing"] do
     it "shows the action-required notice for SENT_REMINDER and COMPLETED orders to the owner" do
       reminder = order_with_task!(status_key: :sent_reminder)
       completed = order_with_task!(status_key: :completed)
@@ -442,7 +451,7 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- create
 
-  describe "POST /job_orders (create) corners" do
+  describe "POST /job_orders (create) corners", mutant_expression: "JobOrdersController#create" do
     before { session_login!(owner) }
 
     it "prefixes the stored name of a user file sent with the new order with the order id" do
@@ -482,6 +491,22 @@ RSpec.describe "JobOrders gaps", type: :request do
       expect(response).to have_http_status(:internal_server_error)
       expect(JobOrder.where(user: owner).count).to eq(0)
       expect(JobTask.count).to eq(0)
+    end
+
+    # The database refuses a stored file name that starts with an order id (a check constraint, undone with the test
+    # transaction): the order is saved first and the files are renamed afterwards, so a refused rename must leave no
+    # order behind either.
+    it "leaves no order behind when the stored name of its file cannot be prefixed" do
+      ActiveRecord::Base.connection.execute(
+        "ALTER TABLE active_storage_blobs ADD CONSTRAINT refuse_prefixed_names_in_spec " \
+        "CHECK (filename !~ '^[0-9]+_') NOT VALID"
+      )
+
+      post job_orders_path, params: { job_order: { user_files: [FilesTestHelper.stl] }, redirect_step: "1" }
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(JobOrder.where(user: owner).count).to eq(0)
+      expect(ActiveStorage::Attachment.where(record_type: "JobOrder").count).to eq(0)
     end
 
     # The first task is saved with the order and its Draft status: a task that fails validation leaves no order and
@@ -527,7 +552,7 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- destroy
 
-  describe "DELETE /job_orders/:id (destroy) corners" do
+  describe "DELETE /job_orders/:id (destroy) corners", mutant_expression: "JobOrdersController#destroy" do
     it "lets an admin soft-delete another user's order (and sends them to the admin list)" do
       order = order_with_task!
       session_login!(admin)
@@ -568,7 +593,7 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- assign_staff
 
-  describe "PATCH assign_staff corners" do
+  describe "PATCH assign_staff corners", mutant_expression: "JobOrdersController#assign_staff" do
     let!(:order) { order_with_task!(status_key: :staff_approval) }
 
     it "refuses to assign a non-staff user, with a message, and mails nobody" do
@@ -578,6 +603,7 @@ RSpec.describe "JobOrders gaps", type: :request do
       expect(order.reload.assigned_staff).to be_nil
       expect(flash[:alert]).to eq(I18n.t("job_orders.alerts.assign_staff_not_staff"))
       expect(flash[:notice]).to be_nil
+      perform_enqueued_jobs
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -652,7 +678,13 @@ RSpec.describe "JobOrders gaps", type: :request do
 
   # ------------------------------------------------------------- admin / settings / invoice / timeline
 
-  describe "admin, settings, invoice and timeline corners" do
+  describe "admin, settings, invoice and timeline corners",
+    mutant_expression: [
+      "JobOrdersController#admin",
+      "JobOrdersController#settings",
+      "JobOrdersController#invoice",
+      "JobOrdersController#timeline_modal",
+    ] do
     it "renders the admin list for the admin role, newest first, hiding drafts and deleted orders" do
       older = order_with_task!(status_key: :staff_approval)
       newer = nil

@@ -21,7 +21,7 @@
 
           <div class="mb-3 col-md-6">
             <%= label_tag(:year, 'Year', class: 'form-label') %>
-            <%= number_field_tag(:year, params[:range_type] == 'semester' ? params[:year].to_i : DateTime.now.year, class: %w[form-control]) %>
+            <%= number_field_tag(:year, params[:range_type] == 'semester' ? params[:year].to_i : Date.current.year, class: %w[form-control]) %>
           </div>
         </div>
       </div>

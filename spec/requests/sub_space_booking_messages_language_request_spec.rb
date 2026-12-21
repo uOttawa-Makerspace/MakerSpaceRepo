@@ -4,7 +4,10 @@ require "rails_helper"
 
 # The flash messages of the booking pages, answered in the request's language. Each case runs once in English
 # (the wording as it always was) and once in French.
-RSpec.describe "Sub space booking messages by language", :booking_clock, type: :request do
+RSpec.describe "Sub space booking messages by language",
+  :booking_clock,
+  type: :request,
+  mutant_expression: "SubSpaceBookingController*" do
   before do
     @pending_status = create(:booking_status, :pending)
     @approved_status = create(:booking_status, :approved)
@@ -47,19 +50,20 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
   end
 
-  describe "access requests" do
+  describe "access requests", mutant_expression: "SubSpaceBookingController#request_access" do
     before { log_in!(create(:user, :regular_user, booking_approval: false)) }
 
-    both_languages "asks for a reason", :alert,
-                   "Please provide a reason for booking access.",
-                   "Veuillez indiquer la raison de votre demande d'accès aux réservations." do |locale|
-      put request_access_sub_space_booking_index_path(locale: locale), params: { comments: "" }
-    end
-
-    both_languages "asks for a supervisor", :alert,
-                   "Please choose a staff member as your supervisor.",
-                   "Veuillez choisir un membre du personnel comme superviseur." do |locale|
-      put request_access_sub_space_booking_index_path(locale: locale), params: { comments: "c", identity: "Staff" }
+    {
+      "en" => ["Please provide a reason for booking access.", "Please choose a staff member as your supervisor."],
+      "fr" => ["Veuillez indiquer la raison de votre demande d'accès aux réservations.",
+               "Veuillez choisir un membre du personnel comme superviseur."]
+    }.each do |locale, (reason, supervisor)|
+      it "asks for a reason and a supervisor beside their fields (#{locale})" do
+        put request_access_sub_space_booking_index_path(locale: locale), params: { comments: " ", identity: "Staff" }
+        form = Nokogiri::HTML(response.body)
+        expect(form.at_css("#comments_error:not([hidden])").text).to eq(reason)
+        expect(form.at_css("#supervisor_error").text).to eq(supervisor)
+      end
     end
 
     both_languages "confirms the request", :notice,
@@ -68,7 +72,13 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
   end
 
-  describe "access decisions" do
+  describe "access decisions",
+    mutant_expression: [
+      "SubSpaceBookingController#approve_access",
+      "SubSpaceBookingController#deny_access",
+      "SubSpaceBookingController#bulk_approve_access",
+      "SubSpaceBookingController#bulk_approve_decline",
+    ] do
     before { log_in!(admin) }
 
     both_languages "grants access", :notice, "Access granted successfully.", "L'accès a été accordé." do |locale|
@@ -107,7 +117,12 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
   end
 
-  describe "booking decisions" do
+  describe "booking decisions",
+    mutant_expression: [
+      "SubSpaceBookingController#approve",
+      "SubSpaceBookingController#decline",
+      "SubSpaceBookingController#publish",
+    ] do
     before { log_in!(admin) }
 
     both_languages "approves a booking", :notice,
@@ -137,7 +152,14 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
   end
 
-  describe "an owner's bookings" do
+  describe "an owner's bookings",
+    mutant_expression: [
+      "SubSpaceBookingController#create",
+      "SubSpaceBookingController#update",
+      "SubSpaceBookingController#edit",
+      "SubSpaceBookingController#delete",
+      "SubSpaceBookingController#delete_remaining_recurring",
+    ] do
     before { log_in!(owner) }
 
     both_languages "creates a booking", :notice,
@@ -204,15 +226,15 @@ RSpec.describe "Sub space booking messages by language", :booking_clock, type: :
     end
 
     both_languages "needs staff to decide", :alert,
-                   "You must be an admin or staff to view this page.",
-                   "Vous devez être administrateur ou membre du personnel pour voir cette page." do |locale|
+                   "You don't have access to that page.",
+                   "Vous n'avez pas accès à cette page." do |locale|
       log_in!(stranger)
       put sub_space_booking_approve_path(sub_space_booking_id: booking.id, locale: locale)
     end
 
     both_languages "needs an admin to publish", :alert,
-                   "You must be an admin to view this page.",
-                   "Vous devez être administrateur pour voir cette page." do |locale|
+                   "You don't have access to that page.",
+                   "Vous n'avez pas accès à cette page." do |locale|
       log_in!(stranger)
       put sub_space_booking_publish_path(sub_space_booking_id: booking.id, locale: locale)
     end

@@ -11,8 +11,11 @@
 class RecurringSeries
   ZONE = RecurrenceRule::ZONE
   SUB_DAILY = /FREQ=(SECONDLY|MINUTELY|HOURLY)/i
-  # An UNTIL with no Z: a date, or a date and a time.
-  LOCAL_UNTIL = /UNTIL=(?<date>\d{8})(?<time>(?>(?:T\d{6})?))(?![\dZ])/i
+  # An UNTIL with no Z: a date, or a date and a time, and nothing after it.
+  UNTIL_VALUE = /UNTIL=([^;]*)/i
+  LOCAL_UNTIL = /UNTIL=(?<date>\d{8})(?<time>T\d{6})?(?=;|\z)/i
+  # The only UNTIL values a rule may hold: a date, or a date and a time (seconds included) with or without Z.
+  UNTIL_SHAPE = /\A\d{8}(?:T\d{6}Z?)?\z/i
 
   # A walk never goes on longer than this past where it starts (and never past the window): it bounds a rule that
   # never matches (a 30th of February), whatever window was asked for.
@@ -25,6 +28,11 @@ class RecurringSeries
   NO_SHIFT = [:days, 1, ->(*) { 0 }].freeze
 
   class UnsupportedRule < ArgumentError; end
+
+  # What a stored rule that cannot be expanded raises: the repeat library's InvalidRRule (COUNT, INTERVAL, an unknown
+  # FREQ) and UnsupportedRule (a rule finer than daily, or an UNTIL or EXDATE that is not a date). Anything else,
+  # an ArgumentError included, is a bug.
+  UNREADABLE_RULE = [RRule::InvalidRRule, UnsupportedRule].freeze
 
   Occurrence = Data.define(:starts_at, :ends_at, :all_day, :entry) do # entry: its ImportedCalendar::Entry, if imported
     # The occurrence as a calendar page draws it: `row` with its start, end and all-day flag (Toronto times with their
@@ -77,7 +85,7 @@ class RecurringSeries
     @rule = rule
     @starts_at = starts_at
     @zone = starts_at.time_zone
-    @excluded = RecurrenceRule.exdate_instants(rule)
+    @excluded = reading_dates { RecurrenceRule.exdate_instants(rule) }
     measure(ends_at.in_time_zone(@zone))
     # The gem repeats wall times and resolves the second of two equal ones to the first instant.
     @gem_start = @zone.local(*starts_at.to_a[0, 6].reverse)
@@ -93,6 +101,14 @@ class RecurringSeries
   def occurrences_in(window, entry: nil)
     starts = @rule.blank? ? [@starts_at] : starts_between(window.from - @span.fetch(:seconds, 25.hours), window.to)
     starts.map { |start| occurrence_at(start, entry) }.select { |occurrence| window.overlaps?(occurrence.starts_at, occurrence.ends_at) }.to_a
+  end
+
+  # The first occurrence the rule makes from the series start on, an excluded one included: where an iCalendar copy
+  # of the series must start, since iCalendar counts its start as an occurrence even when the rule does not make it
+  # (a series moved to another weekday keeps its old start date). Nil when the rule makes none.
+  def first_occurrence
+    start = starts_between(@starts_at, @starts_at.advance(years: MAX_YEARS), Set.new).first
+    start && occurrence_at(start, nil)
   end
 
   private
@@ -115,14 +131,14 @@ class RecurringSeries
   # series start is the gem's; only a series that starts at the second 01:30 of a
   # fall-back night needs the explicit mapping below, because the gem resolves
   # that wall time to the first instant and would otherwise drop the start.
-  def starts_between(from, to)
+  def starts_between(from, to, excluded = @excluded)
     body = rule_body
     start = walk_start(from, body)
     rule = RRule::Rule.new(body, dtstart: start, tzid: @zone.tzinfo.name, max_year: [start.year + MAX_YEARS, to.year + 1].min)
     rule.each(floor_date: from + (@gem_start - @starts_at)).lazy
         .take_while { |time| time <= to }
         .map { |time| time == @gem_start ? @starts_at : time.in_time_zone(@zone) }
-        .select { |time| time >= from && !@excluded.include?(time.to_i) }
+        .select { |time| time >= from && !excluded.include?(time.to_i) }
   end
 
   # Where the gem starts walking: the series start with COUNT (the count is taken from it). Without, the
@@ -140,11 +156,31 @@ class RecurringSeries
   end
 
   # The bare rule body, with a UNTIL that has no Z read in the series zone: a date
-  # means the end of that day, a time is wall time.
+  # means the end of that day, a time is wall time. An UNTIL that is not a date is refused here, not in the library.
   def rule_body
-    RecurrenceRule.rule_body(@rule).sub(LOCAL_UNTIL) do
+    body = RecurrenceRule.rule_body(@rule).sub(LOCAL_UNTIL) do
       match = Regexp.last_match
-      "UNTIL=#{@zone.parse("#{match[:date]}#{match[:time].presence || 'T235959'}").utc.strftime(RecurrenceRule::STAMP)}"
+      "UNTIL=#{reading_dates { @zone.parse("#{match[:date]}#{match[:time] || 'T235959'}") }.utc.strftime(RecurrenceRule::STAMP)}"
     end
+    check_until(body)
+    body
+  end
+
+  # An UNTIL the library would read loosely (a time with no seconds, a Z after a date) is as unreadable as one it
+  # rejects.
+  def check_until(body)
+    value = body[UNTIL_VALUE, 1] or return
+    reading_dates do
+      Time.parse(value).utc
+      raise ArgumentError, "UNTIL=#{value} is not a date or a date and time" unless value.match?(UNTIL_SHAPE)
+    end
+  end
+
+  # Stored dates are read here; one that is not a date is an UnsupportedRule, so an ArgumentError raised anywhere else
+  # in an expansion stays what it is: a bug.
+  def reading_dates
+    yield
+  rescue ArgumentError => e
+    raise UnsupportedRule, "the repeat rule has a date that cannot be read: #{e.message}"
   end
 end

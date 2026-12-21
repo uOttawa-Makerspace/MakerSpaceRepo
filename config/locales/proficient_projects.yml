@@ -3,9 +3,21 @@ en:
     free: Free
     form:
       cc: "Cost in CCs"
+    flash:
+      created: "Proficient Project successfully created."
+      updated: "Proficient Project successfully updated."
+      deleted: "Proficient Project has been successfully deleted."
+      approved: "The project has been approved!"
+      revoked: "The project has been revoked."
 
 fr:
   proficient_projects:
     free: Gratuit
     form:
       cc: "Coût en CC"
+    flash:
+      created: "Le projet de compétence a été créé."
+      updated: "Le projet de compétence a été mis à jour."
+      deleted: "Le projet de compétence a été supprimé."
+      approved: "Le projet a été approuvé !"
+      revoked: "Le projet a été révoqué."

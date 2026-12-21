@@ -36,6 +36,20 @@ RSpec.describe GoogleCalendar::EventPayload do
     expect(payload[:start]).to eq(date_time: "2027-04-01T10:00:00-04:00", time_zone: "America/Toronto")
   end
 
+  it "starts a series at the first occurrence its rule makes, with the event's length" do
+    payload = payload_for(title: "Weekly", description: "d", start_time: Time.utc(2027, 4, 5, 14),
+                          end_time: Time.utc(2027, 4, 5, 15, 30), recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=TH")
+    expect(payload.values_at(:start, :end).pluck(:date_time))
+      .to eq(%w[2027-04-08T10:00:00-04:00 2027-04-08T11:30:00-04:00])
+  end
+
+  it "keeps the event's own times for a series whose rule ends before it makes an occurrence" do
+    event = build_stubbed(:event, space: space, created_by: creator, start_time: Time.utc(2027, 4, 5, 14),
+                                  end_time: Time.utc(2027, 4, 5, 15),
+                                  recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=TH;UNTIL=20270406T000000Z")
+    expect(described_class.new(event).build.start.date_time).to eq("2027-04-05T10:00:00-04:00")
+  end
+
   it "builds an all-day style event from midnight to midnight" do
     expect(payload_for(title: "Closed", description: "", start_time: Time.utc(2027, 4, 2, 4),
                        end_time: Time.utc(2027, 4, 3, 4))).to eq(

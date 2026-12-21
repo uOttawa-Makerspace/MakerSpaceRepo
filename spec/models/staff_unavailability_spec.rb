@@ -102,3 +102,39 @@ RSpec.describe StaffUnavailability, ".occurrences_for", type: :model do
     expect(found).to eq(ann.id => ["2027-03-15T09:00:00-04:00"], bob.id => ["2027-03-16T09:00:00-04:00"])
   end
 end
+
+RSpec.describe StaffUnavailability, "#split_out_occurrence!", type: :model do
+  let(:rule) { "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+  let(:series) do
+    create(:staff_unavailability, recurrence_rule: rule,
+                                  start_time: Time.utc(2027, 3, 1, 15), end_time: Time.utc(2027, 3, 1, 16))
+  end
+  let(:excluded) { Time.utc(2027, 3, 8, 14) }
+
+  def split_out(record, from: Time.utc(2027, 3, 8, 18), to: Time.utc(2027, 3, 8, 19))
+    record.split_out_occurrence!(excluded, title: "Once", description: "", start_time: from, end_time: to)
+  end
+
+  it "excludes the occurrence and saves a one-off entry for the same user" do
+    split_out(series)
+
+    expect(series.reload.recurrence_rule).to eq("#{rule}\nEXDATE:20270308T140000Z")
+    expect(described_class.last).to have_attributes(title: "Once", recurrence_rule: nil, user_id: series.user_id)
+  end
+
+  it "changes nothing when the one-off entry is refused" do
+    series
+    expect { split_out(series, from: Time.utc(2027, 3, 8, 19), to: Time.utc(2027, 3, 8, 18)) }
+      .to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record).to be_a_new(described_class) }
+
+    expect(series.reload.recurrence_rule).to eq(rule)
+    expect(described_class.count).to eq(1)
+  end
+
+  it "changes nothing when the series itself is refused" do
+    series.recurrence_rule = "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY"
+    expect { split_out(series) }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record).to eq(series) }
+
+    expect(described_class.count).to eq(1)
+  end
+end

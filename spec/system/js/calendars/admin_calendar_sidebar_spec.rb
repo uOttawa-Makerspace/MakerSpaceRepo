@@ -374,7 +374,7 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
       JS
 
       expect(page).to have_css("#color-#{worker.id}")
-      eventually { StaffSpace.find_by(user: worker, space: space).color == "#112233" }
+      wait_until("expected: StaffSpace.find_by(user: worker, space: space).color == \"\#112233\"") { StaffSpace.find_by(user: worker, space: space).color == "#112233" }
       expect(StaffSpace.find_by(user: worker, space: space).color).to eq("#112233")
     end
 

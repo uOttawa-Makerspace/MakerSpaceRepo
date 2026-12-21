@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
 class ProjectProposal < ApplicationRecord
+  include Ownable
   include SniffedUploadValidation
   include DisplayUser
   include Categorizable
+  include SearchableByText
+  include RemovableAttachments
 
   belongs_to :user, optional: true
   belongs_to :admin, class_name: 'User', foreign_key: 'admin_id', optional: true
@@ -19,13 +22,15 @@ class ProjectProposal < ApplicationRecord
              foreign_key: 'linked_project_proposal_id',
              optional: true
 
-  # Attachments with carousel thumbnail variants
+  # Attachments with carousel thumbnail variants, the same sizes as Photo's (see ImageVariants).
   has_many_attached :photos do |attachable|
-    attachable.variant :explore, resize_to_limit: [210 * 2, 230 * 2]
-    attachable.variant :photo_slide, resize_to_limit: [65 * 3, 65]
-    attachable.variant :photo_slide_first, resize_to_limit: [500 * 2, 500]
-    attachable.variant :repo_display_wrapper, resize_to_fill: [225 * 2, 225 * 2]
+    attachable.variant :explore, ImageVariants.webp(210 * 2, 230 * 2)
+    attachable.variant :photo_slide, ImageVariants.webp(65 * 3, 65)
+    attachable.variant :photo_slide_first, ImageVariants.webp(500 * 2, 500)
+    attachable.variant :repo_display_wrapper, ImageVariants.webp(450 * 2, 450 * 2)
   end
+
+  validates_sniffed_upload :photos, max_size: IMAGE_MAX_SIZE
 
   has_many_attached :project_files
 
@@ -40,10 +45,19 @@ class ProjectProposal < ApplicationRecord
   # The scopes are written out below: the generated negative scope for "approved" would clash with the
   # "not_approved" value and Rails warns about it at every boot.
   enum :approved, { not_approved: 0, approved: 1 }, scopes: false
-  enum :season, { fall: 0, summer: 1, winter: 2 }
+  enum :season, { fall: 0, summer: 1, winter: 2 }, validate: { allow_nil: true }
+
+  # The types the form offers. A proposal sent without a type keeps none.
+  PROJECT_TYPES = ["General", "Spécifique au client / Client Specific", "N/A | S/O"].freeze
+  validates :project_type, inclusion: { in: PROJECT_TYPES }, allow_nil: true
+  # The client types the form offers. A proposal sent without one keeps none.
+  CLIENT_TYPES = ["Organization / Organisation", "Individual / Individuel"].freeze
+  validates :client_type, inclusion: { in: CLIENT_TYPES }, allow_nil: true
 
   scope :approved, -> { where(approved: :approved) }
   scope :not_approved, -> { where(approved: :not_approved) }
+  # No decision yet: the column is NULL for new proposals and for edited ones sent back for review.
+  scope :pending, -> { where(approved: nil) }
   scope :for_year, ->(year) { where(year:) }
   scope :for_season, ->(season) { where(season:) }
 
@@ -61,23 +75,21 @@ class ProjectProposal < ApplicationRecord
           normalized = query&.strip&.downcase
           return all if normalized.blank?
 
-          q = ActiveRecord::Base.connection.quote("%#{normalized}%")
           n = ActiveRecord::Base.connection.quote(normalized)
 
-          where(<<~SQL, term: "%#{normalized}%", normalized: normalized)
-            LOWER(title) ILIKE :term
-            OR LOWER(client) ILIKE :term
-            OR LOWER(description) ILIKE :term
-            OR LOWER(username) ILIKE :term
-            OR similarity(LOWER(title), :normalized) > 0.15
+          similar = where(<<~SQL, normalized: normalized)
+            similarity(LOWER(title), :normalized) > 0.15
             OR similarity(LOWER(client), :normalized) > 0.15
             OR similarity(LOWER(description), :normalized) > 0.15
             OR similarity(LOWER(username), :normalized) > 0.15
           SQL
-            .order(Arel.sql("LOWER(title)       ILIKE #{q} DESC"))
-            .order(Arel.sql("LOWER(client)      ILIKE #{q} DESC"))
-            .order(Arel.sql("LOWER(username)    ILIKE #{q} DESC"))
-            .order(Arel.sql("LOWER(description) ILIKE #{q} DESC"))
+
+          matching_text(normalized, :title, :client, :description, :username)
+            .or(similar)
+            .order(Arel.sql("#{text_contains_sql(:title, normalized)} DESC"))
+            .order(Arel.sql("#{text_contains_sql(:client, normalized)} DESC"))
+            .order(Arel.sql("#{text_contains_sql(:username, normalized)} DESC"))
+            .order(Arel.sql("#{text_contains_sql(:description, normalized)} DESC"))
             .order(Arel.sql("similarity(LOWER(title),       #{n}) DESC"))
             .order(Arel.sql("similarity(LOWER(client),      #{n}) DESC"))
             .order(Arel.sql("similarity(LOWER(username),    #{n}) DESC"))
@@ -128,6 +140,11 @@ class ProjectProposal < ApplicationRecord
     self.slug = id_slug
   end
 
+  # Whether the user may change the proposal, and see it before it is approved: its owner or an admin.
+  def editable_by?(user)
+    owned_or_administered_by?(user)
+  end
+
   # The stored slug is "<id>.<title>". A new record has no id until its row is inserted, so the create path calls
   # this inside its transaction once the record is saved. An edit already stores it (before_update).
   def store_id_slug!
@@ -158,6 +175,18 @@ class ProjectProposal < ApplicationRecord
     "#{season.capitalize} #{year}" if season && year
   end
 
+  # Saves this new proposal as a revision of +original+. It shares the original's photo and file blobs (nothing is
+  # copied, uploaded or moved, so the original keeps every file) and gets a copy of each of its categories. All of it
+  # is stored or none of it: a refused step raises ActiveRecord::RecordInvalid and the whole save rolls back.
+  def save_as_revision_of!(original)
+    transaction do
+      save!
+      attach_blobs_from!(original.photos, photos)
+      attach_blobs_from!(original.project_files, project_files)
+      original.categories.each { |category| Category.create!(name: category.name, project_proposal_id: id) }
+    end
+  end
+
   def clear_semester
     update(season: nil, year: nil)
   end
@@ -176,7 +205,21 @@ class ProjectProposal < ApplicationRecord
     end
   end
 
+  # The photos in upload order (by attachment id). Sorts the attachments already loaded when they
+  # were preloaded, so a page that preloads them adds no query. Photos not saved yet (a refused
+  # form shown again) follow in the order they were sent.
+  def photos_in_upload_order
+    stored, added = photos.attachments.partition(&:persisted?)
+    stored.sort_by(&:id) + added
+  end
+
   private
+
+  def attach_blobs_from!(old_attachments, attachments)
+    return unless old_attachments.attached?
+
+    attachments.attach(old_attachments.map(&:blob)) || raise(ActiveRecord::RecordInvalid, self)
+  end
 
   # A semester is a season and a year together. Proposals saved before this rule may hold only one of
   # them; they are checked when either value is changed, so their other edits are not blocked.

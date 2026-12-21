@@ -1,0 +1,58 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Mutation testing for app/javascript with Stryker and the Vitest unit tests
+# (stryker.config.json). Dev only, not a CI check.
+#
+#   bin/quality-stryker app/javascript/src/range_source.js [more files or globs]
+#   bin/quality-stryker --since staging     the app/javascript files changed since staging
+#
+# Only code the unit tests under spec/javascript reach can be killed; the rest
+# shows as "no coverage". Stryker prints each survivor; the JSON report is kept
+# in tmp/stryker/mutation.json and the last line printed is the score.
+# STRYKER_CONCURRENCY sets the number of workers (default 2).
+require "fileutils"
+require "json"
+require "open3"
+
+ROOT = File.expand_path("..", __dir__)
+
+def changed_files(ref)
+  out, status = Open3.capture2("git", "diff", "--name-only", "--diff-filter=AMR", "#{ref}...HEAD", "--", "app/javascript",
+                               chdir: ROOT)
+  abort "quality-stryker: git diff against #{ref} failed" unless status.success?
+  out.split("\n").grep(/\.js\z/).grep_v(/\.min\.js\z/)
+end
+
+files = if ARGV.first == "--since"
+          abort "usage: bin/quality-stryker --since REF" unless ARGV.size == 2
+          changed_files(ARGV[1]).tap { |f| abort "quality-stryker: no JavaScript file changed since #{ARGV[1]}" if f.empty? }
+        else
+          ARGV
+        end
+abort "usage: bin/quality-stryker FILE_OR_GLOB... | --since REF" if files.empty?
+
+json = File.join(ROOT, "tmp/stryker/mutation.json")
+FileUtils.rm_f(json)
+# The command line splits --mutate on commas, which breaks brace globs, so the
+# files go into a generated copy of the config as a list.
+FileUtils.mkdir_p(File.dirname(json))
+config = JSON.parse(File.read(File.join(ROOT, "stryker.config.json")))
+# keep the exclusions of the base config (files Vite must read as written)
+config["mutate"] = files + config["mutate"].grep(/\A!/)
+config.delete("$schema")
+config_path = File.join(ROOT, "tmp/stryker/config.json")
+File.write(config_path, JSON.pretty_generate(config))
+cmd = ["node_modules/.bin/stryker", "run", config_path]
+cmd += ["--concurrency", ENV.fetch("STRYKER_CONCURRENCY", "2")]
+system(*cmd, chdir: ROOT)
+abort "quality-stryker: stryker produced no report" unless File.exist?(json)
+
+counts = Hash.new(0)
+JSON.parse(File.read(json))["files"].each_value { |file| file["mutants"].each { |m| counts[m["status"]] += 1 } }
+killed = counts["Killed"] + counts["Timeout"]
+covered = killed + counts["Survived"]
+score = covered.zero? ? 0.0 : (100.0 * killed / covered).round(2)
+puts "stryker: score #{score}% of covered mutants (#{killed} killed, #{counts['Survived']} survived, " \
+     "#{counts['NoCoverage']} not covered by any test)"
+exit(counts["Survived"].zero? && counts["NoCoverage"].zero? ? 0 : 1)

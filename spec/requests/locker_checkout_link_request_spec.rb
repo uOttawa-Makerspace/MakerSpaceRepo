@@ -5,7 +5,8 @@ require "rails_helper"
 # Where a locker rental's pay link comes from: its one open checkout record, claimed before Shopify is asked for a
 # draft and tagged on the draft, so a later attempt reuses the draft an earlier one made. Also when a rental starts a
 # new term, when Shopify could not settle last term's draft, and when a draft has a status nobody expects.
-RSpec.describe "Locker checkout link", type: :request do
+RSpec.describe "Locker checkout link", type: :request,
+  mutant_expression: ["LockerRentalsController*", "LockerRental#checkout_link"] do
   let(:owner) { create(:user, :regular_user) }
   let(:staff) { create(:user, :staff) }
   let(:old_id) { "gid://shopify/DraftOrder/last-term" }
@@ -40,7 +41,7 @@ RSpec.describe "Locker checkout link", type: :request do
 
   def lookups = fake.calls.count { |c| c[:query].include?("paymentsOpenCheckout") }
 
-  describe "claim first" do
+  describe "claim first", mutant_expression: "LockerRental#checkout_link" do
     let(:rental) { create(:locker_rental, :await_payment, rented_by: owner) }
 
     it "claims the checkout before Shopify is asked, tags the draft with it, and the claim takes the draft" do
@@ -177,6 +178,7 @@ RSpec.describe "Locker checkout link", type: :request do
     patch renew_locker_rental_path(rental)
     expect(rental.reload.state).to eq("await_payment")
     expect(checkouts(rental)).to eq([[nil, "void"]])
+    expect(PaymentCheckout.find_by!(reference: rental).cleanup_status).to be_nil # no draft to remove
   end
 
   it "a save that starts no new term keeps the open checkout" do
@@ -207,11 +209,13 @@ RSpec.describe "Locker checkout link", type: :request do
   it "staff sending a cancelled rental back to payment: last term's open draft is not served, even before Shopify removes it" do
     rental = with_checkout(create(:locker_rental, :await_payment, rented_by: owner), old_id, :open)
     rental.update_columns(state: "cancelled", cancelled_at: Time.current)
-    served = :not_asked
+    fake.draft_pages = [[{ "id" => old_id, "status" => "OPEN", "tags" => [LockerRental.draft_order_operating_tag] }]]
+    served = nil
+    asked = false
     fake.on_query = lambda do |query, _|
-      next unless query.include?("draftOrderDelete") && served == :not_asked
+      next if asked || !query.include?("draftOrderDelete")
 
-      served = nil
+      asked = true # before asking: checkout_link may query Shopify again
       served = LockerRental.find(rental.id).checkout_link # the commit is done, the sync has not finished
     end
     log_in!(staff)
@@ -222,6 +226,7 @@ RSpec.describe "Locker checkout link", type: :request do
     expect(served).to eq(new_url)
     expect(rental.reload.shopify_draft_order_id).to eq(new_id)
     expect(checkouts(rental)).to eq([[old_id, "void"], [new_id, "open"]])
+    expect(PaymentCheckout.find_by!(provider_id: old_id).cleanup_status).to eq("deleted")
   end
 
   it "an unknown draft status is reported even when the cache cannot record the report" do
@@ -239,5 +244,31 @@ RSpec.describe "Locker checkout link", type: :request do
     expect(rental.checkout_state).to eq(:unexpected_status)
     expect(rental.checkout_link).to be_nil
     expect(reports).to contain_exactly(be_a(LockerRental::UnknownDraftStatus), be_a(LockerRental::UnknownDraftStatus))
+  end
+
+  describe "the rental page" do
+    let(:rental) { create(:locker_rental, :await_payment, rented_by: owner) }
+
+    before { log_in!(owner) }
+
+    it "links the pay button to the draft's invoice address" do
+      get locker_rental_path(rental)
+
+      button = Nokogiri::HTML(response.body).at_css("a.btn.btn-info.w-100")
+      expect(button["href"]).to eq(new_url)
+    end
+
+    it "shows no pay button, and reports it, when the invoice address is not an https address" do
+      fake.invoice_urls[new_id] = "javascript:alert(1)"
+      reports = []
+      allow(Rails.error).to receive(:report) { |error, **| reports << error }
+
+      get locker_rental_path(rental)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("javascript:alert")
+      expect(Nokogiri::HTML(response.body).at_css("a.btn.btn-info.w-100")).to be_nil
+      expect(reports).to contain_exactly(be_a(Payments::PayLink::Refused))
+    end
   end
 end

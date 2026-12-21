@@ -3,6 +3,8 @@
 class UsersController < SessionsController
   include TurnstileHelper
   include RepositorySorting
+  include StaffOnly
+  include AnswersUserPicker
   
   before_action :current_user,
                 except: %i[
@@ -57,19 +59,20 @@ class UsersController < SessionsController
   # The new account keeps the language the sign-up page was shown in (always a supported one, see RequestLocale),
   # so its confirmation and welcome mails are written in it.
   def create
-    @new_user = User.new(user_params.merge(locale: I18n.locale.to_s))
-    hash_sign_up_password if @new_user.valid?
+    @new_user = User.new(user_params.except(:password).merge(locale: I18n.locale.to_s))
+    @new_user.choose_password(user_params[:password])
 
     if !verify_turnstile
-      flash[:alert] = 'Captcha error, try again.'
+      @new_user.validate
+      flash.now[:alert] = 'Captcha error, try again.'
       respond_to do |format|
         format.html { render :new, status: :unprocessable_content }
         format.json { render json: {errors: 'captcha failure'}, status: :unprocessable_content }
       end 
-    elsif @new_user.only_email_taken?
-      answer_taken_email_sign_up
     else
-      create_account_or_show_errors
+      answer_sign_up
+      # Once a sign-up has submitted a domain, the provider-typo hint trusts it for the day.
+      EmailValidator.note_sign_up_domain(@new_user.email)
     end
   end
 
@@ -113,7 +116,7 @@ class UsersController < SessionsController
     user = User.find_by_token_for(:email_confirmation, params[:token])
     if user
       user.confirm_email!
-      MsrMailer.welcome_email(user).deliver_now
+      MsrMailer.welcome_email(user).deliver_later
       flash[
         :notice
       ] = 'The email has been confirmed, you can now fully use your Makerepo Account !'
@@ -141,7 +144,7 @@ class UsersController < SessionsController
     if !email_change_token_for_current_user?(user)
       nil # the alert is set
     elsif change_email_to(user, new_email)
-      MsrMailer.email_changed_email(user, @old_email).deliver_now
+      MsrMailer.email_changed_email(user, @old_email).deliver_later
       flash[:notice] = "The email has been updated to #{user.email} !"
     else
       flash[:alert] = email_update_failure_alert(user)
@@ -171,12 +174,7 @@ class UsersController < SessionsController
   end
 
   def search
-    search_results = if current_user.staff?
-                       User.fuzzy_search(params[:search]).as_json(only: %i[name username])
-                     else
-                       User.reduced_fuzzy_search(params[:search]).as_json(only: :username)
-                     end
-    render json: { users: search_results }
+    render_user_picker(params[:search], *viewer_picker_columns)
   end
 
   def new
@@ -269,7 +267,7 @@ class UsersController < SessionsController
           params[:new_email],
           @user,
           @user.generate_email_change_token(params[:new_email])
-        ).deliver_now
+        ).deliver_later
         flash[:notice] = 'A confirmation email has been sent to the new email'
       end
     else
@@ -334,56 +332,21 @@ class UsersController < SessionsController
   private :sees_private_repos?
 
   def show
-    # A deleted account's profile is shown to admins only (like its badges).
-    @repo_user =
-      if @user.admin?
-        User.unscoped.find_by_username params[:username]
-      else
-        User.find_by_username params[:username]
-      end
-
-    raise ActiveRecord::RecordNotFound if @repo_user.nil?
-
+    @repo_user = find_profile_user
     @programs = @repo_user.programs.pluck(:program_type)
-
-    # Get repositories owned by user
-    repo_scope = @repo_user.repositories.with_card_data.where(make_id: nil).order(created_at: :desc)
-    repo_scope = repo_scope.public_repos unless sees_private_repos?(@repo_user)
-    @pagy, @repositories = pagy(repo_scope, limit: 18)
-
+    # The repositories the user owns, then the makes of other repositories.
+    @pagy, @repositories = pagy(profile_repositories.where(make_id: nil), limit: 18)
     @acclaim_data = @repo_user.certifications_with_training
-    
-    makes_scope = @repo_user.repositories.with_card_data.where.not(make_id: nil).order(created_at: :desc)
-    makes_scope = makes_scope.public_repos unless sees_private_repos?(@repo_user)
-    @pagy_makes, @makes = pagy(makes_scope, page_key: 'page_makes', limit: 18)
-
+    @pagy_makes, @makes = pagy(profile_repositories.where.not(make_id: nil), page_key: 'page_makes', limit: 18)
     @joined_projects = joined_projects_of(@repo_user)
     @certifications = @repo_user.certifications.highest_level
     @skills = Skill.includes(trainings: %i[proficient_projects learning_modules])
-    if @user.key_certification.nil? && @user.eql?(@repo_user) &&
-         (
-           @user.staff? ||
-             @user.programs.pluck(:program_type).include?(Program::TEAMS)
-         )
-      key_cert = @user.build_key_certification
-      key_cert.save
-    end
-
+    @user.ensure_key_certification if @user.eql?(@repo_user)
     load_private_profile_sections
 
     respond_to do |format|
       format.html
-      format.json do
-        if @user.staff? || @user.admin? || @repo_user == @user
-          render json: {
-                   user: @repo_user.as_json(include: :rfid),
-                   programs: @programs.as_json,
-                   certifications: @certifications.as_json(include: :training, except: :share_token)
-                 }
-        else
-          head :unauthorized
-        end
-      end
+      format.json { render_profile_json }
     end
   end
 
@@ -408,6 +371,29 @@ class UsersController < SessionsController
     user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }])
   end
 
+  # A deleted account's profile is shown to admins only (like its badges).
+  def find_profile_user
+    users = @user.admin? ? User.unscoped : User
+    users.find_by_username(params[:username]) || raise(ActiveRecord::RecordNotFound)
+  end
+
+  # The profile user's repositories, newest first; private ones only for a viewer who may see them.
+  def profile_repositories
+    repositories = @repo_user.repositories.with_card_data.order(created_at: :desc)
+    sees_private_repos?(@repo_user) ? repositories : repositories.public_repos
+  end
+
+  # The profile as JSON, for the profile owner, staff and admins only.
+  def render_profile_json
+    return head(:unauthorized) unless @repo_user.profile_json_visible_to?(@user)
+
+    render json: {
+             user: @repo_user.staff_app_profile_json,
+             programs: @programs.as_json,
+             certifications: @certifications.as_json(include: :training, except: :share_token)
+           }
+  end
+
   # Each private section is loaded only for a viewer who may see it.
   def load_private_profile_sections
     if @repo_user.roles_visible_to?(@user)
@@ -415,21 +401,11 @@ class UsersController < SessionsController
       @staff_spaces = @repo_user.staff_spaces.pluck(:space_id)
     end
     if @repo_user.keys_visible_to?(@user)
-      @keys_owned = @repo_user.keys
-      @keys_supervising = Key.where(supervisor_id: @repo_user.id)
+      @keys_owned = @repo_user.keys.with_keycodes
+      @keys_supervising = Key.where(supervisor_id: @repo_user.id).with_keycodes
     end
     @key_cert = @repo_user.key_certification if @repo_user.key_certification_visible_to?(@user)
-    @locker_rentals = @repo_user.locker_rentals if @repo_user.lockers_visible_to?(@user)
-  end
-
-  def ensure_staff
-    return if @user.staff?
-
-    if json_request?
-      head :forbidden
-    else
-      redirect_to root_path, alert: I18n.t('errors.users.staff_only')
-    end
+    @locker_rentals = @repo_user.locker_rentals.active.includes(:locker).order(:id) if @repo_user.lockers_visible_to?(@user)
   end
 
   # Keeps the repositories filed under the requested category slugs (one slug or a list). Slugs that are
@@ -459,20 +435,15 @@ class UsersController < SessionsController
     end
   end
 
-  # The visitor is answered as for a real sign-up, and the same password hashing is done so the
-  # answer takes as long. Nothing is saved; the owner of a live account is told by mail.
-  def answer_taken_email_sign_up
-    hash_sign_up_password
-    notify_existing_account_of_sign_up(@new_user.email)
-    sign_up_accepted_response
+  def answer_sign_up
+    @new_user.only_email_taken? ? answer_taken_email_sign_up : create_account_or_show_errors
   end
 
-  # The password is hashed once per request, whichever way the sign-up goes.
-  def hash_sign_up_password
-    return if @sign_up_password_hashed
-
-    @new_user.pword = params[:user][:password]
-    @sign_up_password_hashed = true
+  # The visitor is answered as for a real sign-up (the password was hashed all the same, so the answer
+  # takes as long). Nothing is saved; the owner of a live account is told by mail.
+  def answer_taken_email_sign_up
+    notify_existing_account_of_sign_up(@new_user.email)
+    sign_up_accepted_response
   end
 
   def create_account_or_show_errors
@@ -561,7 +532,7 @@ class UsersController < SessionsController
     render_password_settings
   else
     session[:token_version] = @user.token_version if session[:user_id] # this session stays signed in
-    MsrMailer.confirm_password_change(@user).deliver_now
+    MsrMailer.confirm_password_change(@user).deliver_later
     redirect_to settings_admin_path,
                 notice:
                   'Password changed successfully, an email will be sent to confirm.'
@@ -591,7 +562,7 @@ class UsersController < SessionsController
     redirect_to root_path
   else
     session[:token_version] = user.token_version if session[:user_id] == user.id
-    MsrMailer.confirm_password_change(user).deliver_now
+    MsrMailer.confirm_password_change(user).deliver_later
     flash[
       :notice
     ] = 'Your password has been updated, an email will be sent to confirm!'

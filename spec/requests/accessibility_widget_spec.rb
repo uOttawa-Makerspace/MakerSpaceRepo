@@ -5,7 +5,11 @@ require "rails_helper"
 # The UserWay accessibility widget loads for visitors and members on every layout. Staff and
 # admins see member records, so for them no page loads it, and every page carries a
 # Turbo-tracked marker instead: a Turbo visit made before they signed in starts a fresh page.
-RSpec.describe "The accessibility widget by viewer", type: :request do
+RSpec.describe "The accessibility widget by viewer", type: :request,
+  mutant_expression: [
+    "ApplicationHelper#accessibility_widget?",
+    "ApplicationHelper*",
+  ] do
   let(:password) { "asa32A353#" }
 
   before { block_external_http! }

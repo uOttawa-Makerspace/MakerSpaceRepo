@@ -5,8 +5,9 @@ require "rails_helper"
 # The home page is fragment-cached per user for 10 minutes. The cached cards
 # branch on the viewer's role and programs (staff?, admin?, volunteer?,
 # dev_program?), so those flags are part of the key: a role or program change shows
-# on the next page view, not after the fragment expires.
-RSpec.describe "Home page fragment cache and roles", type: :request do
+# on the next page view, not after the fragment expires. The cached cards also hold
+# full image URLs built from the request's host, so the host is part of the key too.
+RSpec.describe "Home page fragment cache key", type: :request, mutant_expression: "StaticPagesController*" do
   let(:password) { "asa32A353#" }
   let!(:user) { create(:user, :regular_user) }
 
@@ -65,5 +66,20 @@ RSpec.describe "Home page fragment cache and roles", type: :request do
     expect(home).to include("No tasks assigned")
     user.programs.create!(program_type: Program::DEV_PROGRAM)
     expect(home).to include("No lessons completed")
+  end
+
+  # Image URLs in the cached cards are built from the request's scheme and host. A copy cached for a request
+  # made to the server's own address must never be served to visitors of the public host.
+  it "keeps the cached cards of one host away from another host" do
+    create(:repository)
+    image_sources = -> { Nokogiri::HTML(response.body).css("img").filter_map { |img| img["src"] }.grep(%r{/rails/active_storage/}) }
+
+    host! "127.0.0.1:3005"
+    get root_path
+    expect(image_sources.call).to be_present.and all(start_with("http://127.0.0.1:3005/"))
+
+    host! "staging.example.com"
+    get root_path
+    expect(image_sources.call).to be_present.and all(start_with("http://staging.example.com/"))
   end
 end

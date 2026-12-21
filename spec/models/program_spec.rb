@@ -51,12 +51,10 @@ RSpec.describe Program, type: :model do
     end
 
     it "names no index, so it works before the unique index exists and is still safe to repeat" do
-      sql = []
-      listener = ->(*, payload) { sql << payload[:sql] if payload[:sql].start_with?("INSERT INTO \"programs\"") }
-      ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
+      sql = capture_queries(ignore: [], cached: true) do
         Program.join(user, Program::TEAMS)
         Program.join(user, Program::TEAMS)
-      end
+      end.grep(/\AINSERT INTO "programs"/)
 
       expect(sql.size).to eq(2)
       expect(sql).to all(match(/ON CONFLICT\s+DO NOTHING/))

@@ -19,7 +19,7 @@ en:
       what:
         title: "What Are CEED Credits?"
         # %{store_link} = link to the MakerStore
-        body_html: "CEED Credits (CCs) are CEED's way of recognizing and rewarding participation in our community. Whether by helping peers, volunteering, or taking part in events, earning CC points can get you discounts at our %{store_link}."
+        body_html: "CEED Credits (CCs) are CEED's way of recognizing and rewarding participation in our community. Whether by helping peers, volunteering, or taking part in events, earning CCs can get you discounts at our %{store_link}."
       earn:
         title: "How to Earn CCs"
         events:

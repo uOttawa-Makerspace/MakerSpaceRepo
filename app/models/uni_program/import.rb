@@ -8,7 +8,13 @@ require "csv"
 # whose department changed are updated in place, and active programs the file no longer lists are marked inactive;
 # nothing is deleted. Importing the same file again changes nothing. A program listed twice in the file counts once.
 class UniProgram::Import
-  class Invalid < StandardError; end
+  # A file that cannot be imported. The message names the problem in the current language
+  # (admin_area.uni_programs.import_errors).
+  class Invalid < StandardError
+    def initialize(problem, **details)
+      super(I18n.t(problem, scope: "admin_area.uni_programs.import_errors", **details))
+    end
+  end
 
   HEADER = %w[program level faculty department].freeze
   KEY = %w[program level faculty].freeze
@@ -34,19 +40,21 @@ class UniProgram::Import
   def parse(csv)
     table = CSV.parse(csv.dup.force_encoding(Encoding::UTF_8), headers: true)
     unless table.headers == HEADER
-      raise Invalid, "Wrong header, expecting #{HEADER} but found #{table.headers}"
+      raise Invalid.new(:wrong_header, expected: HEADER.join(", "), found: table.headers.join(", "))
     end
 
     table.each_with_index.map { |row, index| [row.to_h.transform_values { |v| v&.squish }, index + 2] }
+  rescue CSV::MalformedCSVError => e # also a file that is not UTF-8 text
+    raise Invalid.new(:malformed, line: e.line_number)
   end
 
   def check_rows
     faculties = UniProgram.all_faculties
     @rows.each do |row, lineno|
-      HEADER.each { |column| raise Invalid, "Error line number #{lineno}, column #{column} is empty" if row[column].blank? }
+      HEADER.each { |column| raise Invalid.new(:empty_value, line: lineno, column:) if row[column].blank? }
       next if @allow_new_faculties || faculties.include?(row["faculty"])
 
-      raise Invalid, "Unknown faculty #{row["faculty"]} at line number #{lineno}"
+      raise Invalid.new(:unknown_faculty, faculty: row["faculty"], line: lineno)
     end
   end
 

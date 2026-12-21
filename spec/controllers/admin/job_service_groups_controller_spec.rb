@@ -42,7 +42,7 @@ RSpec.describe Admin::JobServiceGroupsController, type: :controller do
 
   describe "PATCH /update" do
     context "logged as admin" do
-      it "soft updates the job service group by duplicating it with new attributes" do
+      it "updates the job service group in place" do
         original_id = @job_service_group.id
 
         expect do
@@ -53,15 +53,10 @@ RSpec.describe Admin::JobServiceGroupsController, type: :controller do
                     name: "abc123"
                   }
                 }
-        end.to change(JobServiceGroup, :count).by(1)
+        end.not_to change(JobServiceGroup, :count)
 
         expect(response).to redirect_to(settings_job_orders_path)
-
-        expect(JobServiceGroup.find(original_id).is_deleted).to be true
-
-        new_record = JobServiceGroup.order(:created_at).last
-        expect(new_record.name).to eq("abc123")
-        expect(new_record.is_deleted).to be false
+        expect(JobServiceGroup.find(original_id)).to have_attributes(name: "abc123", is_deleted: false)
       end
     end
   end

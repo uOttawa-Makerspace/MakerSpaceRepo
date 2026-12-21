@@ -2,7 +2,7 @@
 
 <section class="row">
     <section class="col-lg-8 order-lg-first order-last">
-        <% photos = @project_proposal.photos.to_a %>
+        <% photos = @project_proposal.photos_in_upload_order %>
         <% has_youtube = @project_proposal.youtube_link.present? %>
         <% has_media = has_youtube || photos.any? %>
         <% total_slides = photos.size + (has_youtube ? 1 : 0) %>
@@ -23,15 +23,9 @@
                     <% photos.each_with_index do |p, i| %>
                         <div class="carousel-item <%= 'active' if i == 0 && !has_youtube %>">
                             <div class="carousel-slide-wrapper">
-                                <% if p.variable? %>
-                                    <%= image_tag url_for(p.variant(:photo_slide_first)),
-                                                class: 'carousel-main-image',
-                                                alt: t('common.names.titled_image_number', title: @project_proposal.title, number: i + 1) %>
-                                <% else %>
-                                    <%= image_tag url_for(p),
-                                                class: 'carousel-main-image',
-                                                alt: t('common.names.titled_image_number', title: @project_proposal.title, number: i + 1) %>
-                                <% end %>
+                                <%= image_tag url_for(image_at_size(p, :photo_slide_first)),
+                                            class: 'carousel-main-image',
+                                            alt: t('common.names.titled_image_number', title: @project_proposal.title, number: i + 1) %>
                             </div>
                         </div>
                     <% end %>
@@ -72,7 +66,7 @@
                                 data-bs-target="#proposalCarousel"
                                 data-bs-slide-to="<%= i + slide_offset %>"
                                 aria-label="<%= t('common.names.image_number', number: i + 1) %>">
-                            <%= image_tag url_for(p.variable? ? p.variant(:photo_slide) : p),
+                            <%= image_tag url_for(image_at_size(p, :photo_slide)),
                                         alt: t('common.names.thumbnail_number', number: i + 1) %>
                         </button>
                     <% end %>
@@ -337,11 +331,7 @@
         <% end %>
     </div>
 
-    <% if @pagy && @pagy.pages > 1 %>
-        <div class="d-flex justify-content-center mb-4">
-            <%== @pagy.series_nav(:bootstrap) %>
-        </div>
-    <% end %>
+    <%= render PaginationComponent.new(pagy: @pagy) %>
 <% end %>
 
 <%= vite_javascript_tag 'carousel_thumbnails', 'data-turbo-track': 'reload' %>

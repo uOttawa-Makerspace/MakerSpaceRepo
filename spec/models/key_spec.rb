@@ -67,7 +67,7 @@ RSpec.describe Key, type: :model do
       end
 
       it "should not be valid because it's a regular key" do
-        key = build(:key, :inventory_status, :regular_key_type)
+        key = build(:key, :inventory_status, :regular_key_type, space: nil)
         expect(key.valid?).to be_falsey
       end
     end
@@ -201,6 +201,21 @@ RSpec.describe Key, type: :model do
       allow_any_instance_of(KeyTransaction).to receive(:close!).and_raise(ActiveRecord::RecordInvalid)
       expect { key.revoke! }.to raise_error(ActiveRecord::RecordInvalid)
       expect(key.reload).to have_attributes(status: "held", user_id: holder.id)
+    end
+  end
+
+  describe ".with_keycodes" do
+    it "returns the keys with the spaces of the regular ones already read, giving each its keycode" do
+      regular = create(:key, :regular_key_type, space: create(:space))
+      # a keycard with a space, so the spec shows that space is left unread
+      keycard = create(:key, :keycard_key_type, space: create(:space))
+
+      keys = Key.where(id: [regular.id, keycard.id]).order(:id).with_keycodes
+
+      expect(keys).to eq([regular, keycard])
+      expect(keys.first.association(:space)).to be_loaded
+      expect(keys.last.association(:space)).not_to be_loaded
+      expect(keys.map(&:get_keycode)).to eq([regular.space.keycode, keycard.custom_keycode])
     end
   end
 end

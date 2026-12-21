@@ -6,8 +6,6 @@
 module User::TrainingProgress
   extend ActiveSupport::Concern
 
-  TRAINING_LEVELS = %w[Beginner Intermediate Advanced].freeze
-
   MEMOS = %i[@certified_levels_by_training @started_training_ids @highest_badges @awarded_proficient_project_ids @completed_learning_module_ids].freeze
 
   def reload(*)
@@ -41,7 +39,7 @@ module User::TrainingProgress
   # The highest level the user is certified at in the training, or nil.
   def certified_level(training_id)
     held = certified_levels_by_training.fetch(training_id, [])
-    TRAINING_LEVELS.reverse.find { |level| held.include?(level) }
+    TrainingLevel.highest(held)
   end
 
   # The ids of the trainings in which the user completed a learning module or was awarded a
@@ -60,7 +58,7 @@ module User::TrainingProgress
 
   # The levels whose recommended hours count before moving on: Beginner up to the certified level.
   def recommended_levels(training_id)
-    TRAINING_LEVELS.first(TRAINING_LEVELS.index(certified_level(training_id) || "Beginner") + 1)
+    TrainingLevel.up_to(certified_level(training_id))
   end
 
   # The certification the user's badge for the training shows: the one from a session of the
@@ -97,7 +95,7 @@ module User::TrainingProgress
 
   # The first certification from a session of the highest level.
   def highest_session_level_certification(certs)
-    TRAINING_LEVELS.reverse.each do |level|
+    TrainingLevel::ALL.reverse_each do |level|
       cert = certs.find { |candidate| candidate.training_session.level == level }
       return cert if cert
     end

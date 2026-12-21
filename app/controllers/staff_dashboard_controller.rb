@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
 class StaffDashboardController < StaffAreaController
+  include AnswersUserPicker
   # The only user fields the search JSON sends (what the staff app reads, plus id).
   SEARCH_JSON_FIELDS = %i[id name username email].freeze
+
+  # The only user fields each signed-in user carries in the index JSON (what the staff app reads).
+  INDEX_JSON_FIELDS = %i[id username name email flagged].freeze
 
   # NOTE: @space is set by StaffAreaController, and is always a space the user may work in.
   before_action :require_space, only: %i[
@@ -11,20 +15,14 @@ class StaffDashboardController < StaffAreaController
   ]
   
   def index
-    # Strict loading because this is used in table views
-    # FIXME: Temporarily disabled because of space 119
-    @signed_in_users = @space.including_walk_in_sheets(
-      User
-        .where(id: LabSession.active.where(space: @space).select(:user_id))
-        .includes(certifications: {training_session: [:training, :user]})
-        .includes(:lab_sessions)
-    )
-
     respond_to do |format|
       format.html do
+        @signed_in_users = @space.with_signed_in_row_data(
+          User.includes(:rfid).where(id: LabSession.active.where(space: @space).select(:user_id))
+        )
+        @unlinked_cards = @space.unlinked_cards_for(@signed_in_users)
         @signed_out_users = @space.recently_signed_out_users_with_history
         load_table_context
-        @table_column_count = 0
       end
       format.json do
         signed_in_user_ids = @space.signed_in_users.map(&:id)
@@ -35,11 +33,11 @@ class StaffDashboardController < StaffAreaController
         with_sheet = WalkInSafetySheet.where(user_id: signed_in_user_ids).distinct.pluck(:user_id)
 
         render json: {
-          space: @space.as_json,
+          space: @space.as_json(only: %i[id name]),
           space_users:
             users_with_certs
               .map do |u|
-                u.serializable_hash.merge({
+                u.serializable_hash(only: INDEX_JSON_FIELDS).merge({
                   "certifications" => u.certifications.map do |c|
                     {
                       id: c.id,
@@ -52,7 +50,7 @@ class StaffDashboardController < StaffAreaController
                 )
               end
               .as_json,
-          space_list: @all_spaces.pluck(:name, :id)
+          space_list: space_options
         }
       end
     end
@@ -64,34 +62,25 @@ class StaffDashboardController < StaffAreaController
     end
   end
 
+  # The dashboard's tables. A Turbo Stream request, which the dashboard sends once
+  # its live subscription is confirmed, gets the same update a broadcast carries;
+  # any other request gets the rows as JSON.
   def refresh_tables
+    return render_table_stream if request.format.turbo_stream?
+
     signed_in_users = @space.signed_in_users
     return head :not_modified if params[:token] == signed_in_users.map(&:id).join(",")
 
-    load_table_context
-    @all_user_memberships = Membership.where(user_id: signed_in_users.map(&:id)).active.pluck(:user_id)
-    @all_sign_out_memberships = Membership.where(user_id: @space.recently_signed_out_users.pluck(:id)).active.pluck(:user_id)
     render json: latest_sign_in_details(signed_in_users).merge(
              signed_out:
                render_to_string(
                  partial: "staff_dashboard/signed_out_table",
-                 locals: {
-                   space: @space,
-                   all_user_certs: @all_user_certs,
-                   certifications_on_space: @certifications_on_space,
-                   all_user_memberships: @all_sign_out_memberships
-                 },
                  formats: [:html]
                ),
              signed_in:
                render_to_string(
                  partial: "staff_dashboard/signed_in_table",
-                 locals: {
-                   space: @space,
-                   all_user_certs: @all_user_certs,
-                   certifications_on_space: @certifications_on_space,
-                   all_user_memberships: @all_user_memberships
-                 },
+                 locals: { space: @space },
                  formats: [:html]
                )
            )
@@ -104,17 +93,18 @@ class StaffDashboardController < StaffAreaController
       return refuse_import(:file_type, name: file.original_filename)
     end
 
-    faulty_user_data = sign_in_listed_users(read_spreadsheet(file))
+    labels = listed_labels(file)
+    return refuse_import(:unreadable) if labels.nil?
+
+    faulty_user_data = sign_in_listed_users(labels)
     flash[:notice] = I18n.t("staff_dashboard.flash.import_done")
     if faulty_user_data.any?
       flash[:alert_yellow] = I18n.t("staff_dashboard.flash.import_not_found", count: faulty_user_data.size)
       flash[:alert] = I18n.t("staff_dashboard.flash.import_errors", users: faulty_user_data.join(", "))
     end
     redirect_to staff_dashboard_index_path
-  rescue Zip::Error, Roo::Error, Ole::Storage::FormatError
-    # The file is not a readable spreadsheet of the type its name says.
-    refuse_import(:unreadable)
-  rescue StandardError => e
+  rescue ActiveRecord::ActiveRecordError => e
+    # Signing in a listed user failed in the database. Any other error is a bug and is not rescued.
     report_unexpected(e, source: "staff_dashboard#import_excel")
     flash[:alert] = unexpected_error_message
     redirect_to staff_dashboard_index_path
@@ -127,19 +117,14 @@ class StaffDashboardController < StaffAreaController
     usernames = dropped_usernames
     users = User.where(username: usernames).to_a
     signed_out, not_signed_in = users.partition { |user| LabSession.sign_out(user, @space).positive? }
-    # users.username is case-insensitive (citext), so compare the same way.
-    found = users.map { |user| user.username.downcase }
-    not_found = usernames.reject { |name| found.include?(name.downcase) }
+    not_found = unknown_usernames(usernames, users)
 
     respond_to do |format|
       format.html do
-        notes = []
-        notes << I18n.t("staff_dashboard.flash.not_signed_in", names: not_signed_in.map(&:name).join(", ")) if not_signed_in.any?
-        notes << I18n.t("staff_dashboard.flash.unknown_username", names: not_found.join(", ")) if not_found.any?
-        flash[:alert] = notes.join(". ") if notes.any?
+        alert = sign_out_alert(not_signed_in, not_found)
+        flash[:alert] = alert if alert
         redirect_to staff_dashboard_index_path
       end
-      format.js { load_table_context }
       format.json do
         render json: {
           status: "ok",
@@ -183,7 +168,6 @@ class StaffDashboardController < StaffAreaController
 
     respond_to do |format|
       format.html { redirect_to staff_dashboard_index_path(space_id: @space.id) }
-      format.js { load_table_context }
       format.json { render json: { status: 'ok' } }
     end
   end
@@ -296,7 +280,10 @@ class StaffDashboardController < StaffAreaController
       @users = User.text_search(@query).order(:updated_at)
     end
     respond_to do |format|
-      format.html { @users = @users.includes(:lab_sessions) if @query.present? }
+      format.html do
+        @users = @users.includes(:rfid, :lab_sessions)
+        @unlinked_cards = @space.unlinked_cards_for(@users)
+      end
       format.json { render json: @users.as_json(only: SEARCH_JSON_FIELDS) }
     end
   end
@@ -309,19 +296,17 @@ class StaffDashboardController < StaffAreaController
   def present_users_report
     respond_to do |format|
       format.xlsx do
-        send_data ReportGenerator
-                    .generate_space_present_users_report(@space.id)
-                    .to_stream
-                    .read,
-                  filename:
-                    "#{@space.name}_#{Time.current.strftime("%Y-%m-%d_%Hh%M")}_present_users_report.xlsx"
+        file = SpreadsheetFile.new(
+          ReportGenerator.generate_space_present_users_report(@space.id),
+          "#{@space.name}_#{Time.current.strftime("%Y-%m-%d_%Hh%M")}_present_users_report.xlsx"
+        )
+        send_data file.bytes, **file.download_options
       end
     end
   end
 
   def populate_users
-    json_data = User.fuzzy_search(params[:search]).as_json(only: %i[name username])
-    render json: { users: json_data }
+    render_user_picker(params[:search], :name, :username)
   end
 
   private
@@ -362,6 +347,21 @@ class StaffDashboardController < StaffAreaController
     [nil, I18n.t("errors.staff.dashboard.card_changing"), :conflict]
   end
 
+  # The usernames that match none of the users. users.username is case-insensitive (citext), so
+  # compare the same way.
+  def unknown_usernames(usernames, users)
+    found = users.map { |user| user.username.downcase }
+    usernames.reject { |name| found.include?(name.downcase) }
+  end
+
+  # One alert naming the users who were not signed in, then the unknown usernames; nil when there are neither.
+  def sign_out_alert(not_signed_in, not_found)
+    notes = []
+    notes << I18n.t("staff_dashboard.flash.not_signed_in", names: not_signed_in.map(&:name).join(", ")) if not_signed_in.any?
+    notes << I18n.t("staff_dashboard.flash.unknown_username", names: not_found.join(", ")) if not_found.any?
+    notes.join(". ") if notes.any?
+  end
+
   # An array of strings, or a single string, is accepted; blanks, hashes and repeats are ignored.
   def dropped_usernames
     dropped = params[:dropped_users]
@@ -372,6 +372,9 @@ class StaffDashboardController < StaffAreaController
   end
 
   IMPORT_EXTENSIONS = %w[.xls .xlsx].freeze
+
+  # Raised only to be reported (Rails.error.report): an uploaded spreadsheet could not be read.
+  UnreadableSpreadsheet = Class.new(StandardError)
 
   def refuse_import(cause, **options)
     flash[:alert] = I18n.t("errors.staff.dashboard.import_#{cause}", **options)
@@ -386,35 +389,52 @@ class StaffDashboardController < StaffAreaController
     end
   end
 
-  # Signs in the user named on each row (by email, name or username, first column) for the standard session length;
-  # returns the cell values that matched no user.
-  def sign_in_listed_users(spreadsheet)
-    not_found = []
-    (1..spreadsheet.last_row).each do |i|
-      user_data = spreadsheet.row(i)[0].to_s.downcase
-      next if user_data.blank?
+  # The first column of the uploaded sheet, lower-cased, one entry per row; nil when the file cannot be read as a
+  # spreadsheet. The file is arbitrary uploaded bytes: Roo, with the zip, XML and OLE readers under it, raises its own
+  # errors for a file of the wrong kind (quietly nil), and whatever else the damage hits (RuntimeError, ArgumentError,
+  # NoMethodError), so every error from reading it means "not a readable spreadsheet". That second kind is reported as a
+  # warning by class only, so a Roo bug would show up there.
+  def listed_labels(file)
+    sheet = read_spreadsheet(file)
+    (1..sheet.last_row.to_i).map { |i| sheet.row(i)[0].to_s.downcase }
+  rescue Zip::Error, Roo::Error, Ole::Storage::FormatError
+    nil
+  rescue StandardError => e
+    Rails.error.report(UnreadableSpreadsheet.new("the upload could not be read (#{e.class})"), handled: true,
+                                                                                               severity: :warning,
+                                                                                               context: { source: "staff_dashboard#import_excel" })
+    nil
+  end
 
-      user = User.where("lower(email) = ? OR lower(name) = ? OR lower(username) = ?", user_data, user_data, user_data)
-      if user.blank?
-        not_found << user_data
+  # Signs in the user named on each label (by email, name or username) for the standard session length; returns the
+  # labels that matched no user.
+  def sign_in_listed_users(labels)
+    not_found = []
+    labels.each do |label|
+      next if label.blank?
+
+      user = newest_user_matching(label)
+      if user.nil?
+        not_found << label
         next
       end
-      LabSession.sign_in(user.last, @space)
+      LabSession.sign_in(user, @space)
     end
     not_found
   end
 
-  # What the table partials (refresh_tables, the sign out JS response) read.
+  # When a cell matches several accounts, the newest one (highest id) is used.
+  def newest_user_matching(label)
+    User.where("lower(email) = ? OR lower(name) = ? OR lower(username) = ?", label, label, label).order(:id).last
+  end
+
+  def render_table_stream
+    render partial: "staff_dashboard/table_broadcast", formats: [:turbo_stream], locals: StaffDashboardChannel.table_locals(@space)
+  end
+
+  # The ten newest users, which the table partials read (the index page and refresh_tables).
   def load_table_context
     @users = User.includes(:lab_sessions).order(id: :desc).limit(10)
-    @certifications_on_space =
-      proc do |user, space_id|
-        user
-          .certifications
-          .joins(:training, training: :spaces)
-          .where(trainings: { spaces: { id: space_id } })
-      end
-    @all_user_certs = proc { |user| user.certifications }
   end
 
   # What an empty room reports: the same keys as latest_sign_in_details. The
@@ -435,18 +455,9 @@ class StaffDashboardController < StaffAreaController
       certification: Certification.select("certifications.id, certifications.user_id, trainings.name_en")
         .joins(:training).where(user_id: latest.id).group_by(&:user_id).to_a,
       has_membership: latest.has_active_membership?,
-      expiration_date: latest.memberships.active.order(end_date: :desc).first&.end_date&.to_date || "",
+      expiration_date: latest.memberships.active.first&.end_date&.to_date || "",
       is_student: latest.student?,
       signed_sheet: WalkInSafetySheet.exists?(user_id: latest.id)
     }
-  end
-
-  def update_lab_session
-    current_sesh =
-      current_user.lab_sessions.where("sign_out_time > ?", Time.zone.now).last
-    return unless current_sesh.present?
-      current_sesh.sign_out_time = Time.zone.now
-      current_sesh.save
-    
   end
 end

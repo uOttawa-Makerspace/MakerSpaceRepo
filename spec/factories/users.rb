@@ -60,10 +60,14 @@ FactoryBot.define do
       role { "admin" }
     end
 
-    # Staff work only in the spaces they are assigned to, so a staff user created with a space is assigned to it.
     trait :staff do
       role { "staff" }
+    end
 
+    # Assigns the user to their saved space. Use it only where a spec depends on
+    # the assignment (shift lists, calendar colours, assigned-staff pickers):
+    # production staff are often not assigned to their saved space.
+    trait :assigned_to_space do
       after(:create) do |user|
         StaffSpace.find_or_create_by!(user: user, space_id: user.space_id) if user.space_id
       end

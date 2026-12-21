@@ -18,6 +18,10 @@ class MsrMailerPreview < ActionMailer::Preview
     MsrMailer.email_changed_email(User.first, "old_email@example.com")
   end
 
+  def username_changed_email
+    MsrMailer.username_changed_email(User.first, "oldhandle")
+  end
+
   def confirm_password_change
     MsrMailer.confirm_password_change(User.first)
   end
