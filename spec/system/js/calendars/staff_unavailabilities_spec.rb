@@ -268,6 +268,10 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       saved = StaffUnavailability.find_by!(user: staff)
       expect(saved.start_time).to eq(eastern.local(2027, 3, 17, 10))
       expect(saved.end_time).to eq(eastern.local(2027, 3, 17, 12))
+      # The dialog has finished closing (hidden.bs.modal ran) once the focus is back on the Add button. Centring
+      # the entry while the dialog fades can scroll that button off screen, and the returned focus scrolls it back:
+      # an entry clicked before then can move under the press.
+      expect(page).to have_css("#addUnavailabilityButton:focus")
       open_entry("Unavailable")
       expect(field_value("start_time_field")).to eq("2027-03-17T10:00")
       expect(field_value("end_time_field")).to eq("2027-03-17T12:00")
