@@ -36,6 +36,11 @@ RSpec.describe User, "#admin_lock! / #admin_unlock!" do
     user.admin_unlock!
   end
 
+  it "bumps token_version again when an already locked account is locked again" do
+    user.admin_lock!
+    expect { user.admin_lock! }.to change { user.reload.token_version }.by(1)
+  end
+
   it "unlocks without restoring the revoked token_version" do
     user.admin_lock!
     version = user.token_version

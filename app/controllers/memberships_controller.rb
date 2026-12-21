@@ -40,7 +40,7 @@ class MembershipsController < SessionsController
   end
 
   def revoke
-    Membership.find(params[:id]).revoke!
+    Membership.find(params[:id]).revoke!(by: current_user)
     flash[:notice] = "Membership revoked successfully."
     redirect_back(fallback_location: memberships_path)
   rescue Membership::NotRevocable => e
@@ -51,7 +51,7 @@ class MembershipsController < SessionsController
   private
 
   def grant_custom_membership(user, days)
-    Membership.grant_custom!(user, days)
+    Membership.grant_custom!(user, days, by: current_user)
     flash[:notice] = "Custom membership added for #{days} days."
   rescue Membership::DuplicateGrant
     flash[:alert] = "The same custom membership was just added for this member."

@@ -34,10 +34,10 @@ RSpec.describe User, "last-admin guard under concurrency", type: :model do
   def race(&second_action)
     paused = Queue.new
     resume = Queue.new
-    allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |original, *args|
+    allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |original, *args, **kwargs|
       paused << true
       ThreadPause.park(resume)
-      original.call(*args)
+      original.call(*args, **kwargs)
     end
 
     demotion = in_thread { User.change_roles!([admin_a.id], "staff") }
@@ -109,13 +109,13 @@ RSpec.describe User, "last-admin guard locking", type: :model do
     paused = Queue.new
     resume = Queue.new
     first_call = true
-    allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |original, *args|
+    allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |original, *args, **kwargs|
       if Thread.current == demoter && first_call
         first_call = false
         paused << true
         ThreadPause.park(resume)
       end
-      original.call(*args)
+      original.call(*args, **kwargs)
     end
 
     # admin_a stays, so demoting [plain (not an admin), admin_b] is allowed

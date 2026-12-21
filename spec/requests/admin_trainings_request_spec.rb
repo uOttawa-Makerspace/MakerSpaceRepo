@@ -587,7 +587,7 @@ RSpec.describe "Admin training area",
         it "offers trainers with deleted accounts in the trainer filter, marked as deleted in the page language" do
           gone = create(:user, :staff, name: "Gone Trainer")
           create(:training_session, user: gone)
-          User.delete_account!(gone, actor: admin)
+          User.delete_account!(gone, by: admin)
           get admin_training_sessions_path
           expect(trainer_options).to include(["Gone Trainer (Deleted)", gone.id.to_s], [trainer.name, trainer.id.to_s])
           get admin_training_sessions_path(locale: "fr")
@@ -596,7 +596,7 @@ RSpec.describe "Admin training area",
 
         it "does not offer deleted accounts that never ran a session" do
           never = create(:user, :staff, name: "Never Trained")
-          User.delete_account!(never, actor: admin)
+          User.delete_account!(never, by: admin)
           get admin_training_sessions_path
           expect(trainer_options.map(&:last)).to contain_exactly("", trainer.id.to_s)
         end
@@ -604,7 +604,7 @@ RSpec.describe "Admin training area",
         it "lists the sessions of a trainer whose account is deleted when filtered by them" do
           gone = create(:user, :staff, name: "Gone Trainer")
           gone_session = create(:training_session, user: gone)
-          User.delete_account!(gone, actor: admin)
+          User.delete_account!(gone, by: admin)
           get admin_training_sessions_path(trainers: gone.id)
           expect(response).to have_http_status(:ok)
           expect(listed_ids).to eq([gone_session.id])

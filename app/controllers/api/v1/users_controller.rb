@@ -71,7 +71,7 @@ module Api
                               fields: { role: ["must be one of: #{User::ASSIGNABLE_ROLES.join(', ')}"] })
         end
 
-        User.change_roles!([user.id], new_role, actor: current_user)
+        User.change_roles!([user.id], new_role, by: current_user)
         head :no_content
       rescue User::LastAdminError => e
         render_error(:last_admin, e.message, status: :unprocessable_content, fields: { role: [e.message] })

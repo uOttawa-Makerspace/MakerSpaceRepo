@@ -5,6 +5,7 @@
 # one fails until it is added here.
 - /learning_area/:id/scorm_assets/*path
 - admin/add_new_staff/index.html.erb
+- admin/admin_changes/index.html.erb
 - admin/announcements/edit.html.erb
 - admin/announcements/index.html.erb
 - admin/announcements/new.html.erb

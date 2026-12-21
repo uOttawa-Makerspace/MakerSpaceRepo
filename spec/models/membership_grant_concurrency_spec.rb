@@ -13,6 +13,7 @@ RSpec.describe Membership, ".grant_custom! under concurrency", type: :model do
   after do
     Membership.where(user_id: member.id).delete_all
     MembershipTier.where(id: custom.id).delete_all
+    AdminChange.where(subject_id: member.id).delete_all
     User.unscoped.where(id: member.id).delete_all
   end
 

@@ -141,5 +141,11 @@
       <% end %>
     </div>
   </div>
+  <div class="change-history">
+    <hr>
+    <h2 class="title"><%= t('admin_changes.title') %></h2>
+    <%= render AdminChangeHistoryComponent.new(changes: @admin_changes, show_subject: false) %>
+    <%= link_to t('admin_changes.show_all'), admin_admin_changes_path(subject_id: @edit_admin_user.id) %>
+  </div>
 </section>
 </div>

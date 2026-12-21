@@ -9,7 +9,7 @@ class StaffSpacesController < StaffAreaController
       return redirect_back(fallback_location: root_path)
     end
 
-    User.promote_and_add_spaces!(params[:user_ids], params[:space_ids], actor: current_user)
+    User.promote_and_add_spaces!(params[:user_ids], params[:space_ids], by: current_user)
     flash[:notice] = "Successfully added users to spaces."
     redirect_back(fallback_location: root_path)
   rescue User::SpacesNotAssignedError => e

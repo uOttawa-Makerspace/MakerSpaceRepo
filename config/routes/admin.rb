@@ -5,6 +5,8 @@ namespace :admin do
 
   resources :announcements
 
+  # The change history of member accounts (AdminChange).
+  resources :admin_changes, only: :index, path: "change_history"
   resources :recorded_errors, only: :index
 
   resources :deleted_repositories, only: :index do

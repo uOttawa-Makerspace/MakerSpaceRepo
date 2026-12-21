@@ -40,13 +40,15 @@ class Certification < ApplicationRecord
   # a demotion records who did it and adds the demotion sentence to the user's flag message; a
   # restore removes that sentence and unflags the user once the message is empty. Only the two flag
   # columns of the user change, saved without validating unrelated user fields. Raises
-  # ActiveRecord::RecordInvalid, with nothing saved, when the certification cannot be saved.
+  # ActiveRecord::RecordInvalid, with nothing saved, when the certification cannot be saved. A demotion or a restore
+  # is recorded in the user's change history with `by`; a change of the reason alone is not.
   def update_standing!(attributes, by:)
     transaction do
       past_reason = demotion_reason
       assign_attributes(attributes)
       self.demotion_staff = by unless active
       save!
+      record_standing_change(by) if saved_change_to_active?
       user.assign_attributes(active ? cleared_flag(past_reason) : demotion_flag)
       user.save!(validate: false)
     end
@@ -288,6 +290,11 @@ class Certification < ApplicationRecord
   end
 
   private
+
+  def record_standing_change(by)
+    action = active ? :certification_restored : :certification_demoted
+    user.record_change!(action, by, certification_id: id)
+  end
 
   def demotion_sentence(name, reason)
     "; This user was demoted in '#{name}' because '#{reason}'"

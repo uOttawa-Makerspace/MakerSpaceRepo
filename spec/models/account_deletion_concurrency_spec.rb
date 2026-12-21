@@ -52,10 +52,10 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
 
     one = in_thread do
       one_thread = Thread.current
-      User.delete_account!(User.find(first.id), actor: admin)
+      User.delete_account!(User.find(first.id), by: admin)
     end
     ThreadPause.await(paused)
-    two = in_thread { User.delete_account!(stale_copy, actor: admin) }
+    two = in_thread { User.delete_account!(stale_copy, by: admin) }
     deadline = Time.current + 5
     Thread.pass until blocked_backends.positive? || !two.alive? || Time.current > deadline
     resume << true
@@ -100,10 +100,10 @@ RSpec.describe User, ".delete_account! under concurrency", type: :model do
 
       one = in_thread do
         one_thread = Thread.current
-        User.delete_account!(User.find(first.id), actor: admin)
+        User.delete_account!(User.find(first.id), by: admin)
       end
       ThreadPause.await(paused)
-      two = in_thread { User.delete_account!(User.find(second.id), actor: admin) }
+      two = in_thread { User.delete_account!(User.find(second.id), by: admin) }
       deadline = Time.current + 5
       Thread.pass until blocked_backends.positive? || !two.alive? || Time.current > deadline
       resume << true

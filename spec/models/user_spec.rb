@@ -678,8 +678,8 @@ RSpec.describe User, type: :model do
 
     it "sets the spaces of every staff member and skips users who are not staff" do
       regular = create(:user, :regular_user)
-      described_class.assign_spaces_to!(first.id.to_s => [space.id.to_s], second.id.to_s => [space.id, other.id, 0],
-                                        regular.id.to_s => [space.id], "0" => [space.id])
+      described_class.assign_spaces_to!({ first.id.to_s => [space.id.to_s], second.id.to_s => [space.id, other.id, 0],
+                                          regular.id.to_s => [space.id], "0" => [space.id] })
       expect(first.staff_spaces.pluck(:space_id)).to eq([space.id])
       expect(second.staff_spaces.pluck(:space_id)).to contain_exactly(space.id, other.id)
       expect(regular.staff_spaces).to be_empty
@@ -688,7 +688,7 @@ RSpec.describe User, type: :model do
     it "changes nobody and names the user when a later user's space does not exist" do
       StaffSpace.create!(user: first, space: other)
       missing = Space.maximum(:id) + 1000
-      expect { described_class.assign_spaces_to!(first.id => [space.id], second.id => [missing]) }
+      expect { described_class.assign_spaces_to!({ first.id => [space.id], second.id => [missing] }) }
         .to raise_error(User::SpacesNotAssignedError) { |error| expect(error.user).to eq(second) }
       expect(first.staff_spaces.pluck(:space_id)).to eq([other.id])
       expect(second.staff_spaces).to be_empty

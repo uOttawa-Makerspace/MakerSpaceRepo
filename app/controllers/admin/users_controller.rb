@@ -61,6 +61,7 @@ class Admin::UsersController < AdminAreaController
     @recent_sessions = @all_sessions.limit(10).to_a
     @session_readers = PiReader.readers_by_mac(@recent_sessions.map(&:mac_address))
     @certifications = @edit_admin_user.certifications
+    @admin_changes = @edit_admin_user.admin_changes.includes(:actor).newest_first.limit(20)
   end
 
   def edit
@@ -140,7 +141,7 @@ class Admin::UsersController < AdminAreaController
 
     delete_user = User.find(params[:id])
     begin
-      User.delete_account!(delete_user, actor: @user)
+      User.delete_account!(delete_user, by: @user)
     rescue User::LastAdminError => e
       redirect_to user_path(delete_user.username), alert: e.message
       return
@@ -154,7 +155,7 @@ class Admin::UsersController < AdminAreaController
 
   def restore_user
     restore_user = User.unscoped.find(params[:id])
-    User.restore_account!(restore_user)
+    User.restore_account!(restore_user, by: current_user)
     redirect_to user_path(restore_user.username), notice: t("admin_area.users.flash.restored")
   end
 
@@ -175,7 +176,7 @@ class Admin::UsersController < AdminAreaController
     # transaction and audit log live in User.change_roles!. The roles and the spaces are saved together.
     role = params[:role] if valid_role_update_params?
     spaces = params[:spaces].each_pair.to_h if params[:spaces].present?
-    User.change_roles_and_spaces!(params[:user_ids], role, spaces, actor: @user)
+    User.change_roles_and_spaces!(params[:user_ids], role, spaces, by: @user)
     flash[:notice] = t("admin_area.users.flash.spaces_changed") if spaces
 
     respond_to do |format|
@@ -414,7 +415,7 @@ class Admin::UsersController < AdminAreaController
   def toggle_user_lock_status(user)
     User.guarding_last_admin!([user.id], message: User::LAST_ADMIN_LOCK_MESSAGE,
                                          only_if: -> { !user.lock!(User::GUARD_LOCK_MODE).locked }) do
-      user.locked ? user.admin_unlock! : user.admin_lock!
+      user.locked ? user.admin_unlock!(by: current_user) : user.admin_lock!(by: current_user)
     end
   end
 
