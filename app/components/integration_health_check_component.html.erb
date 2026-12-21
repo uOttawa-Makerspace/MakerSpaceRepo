@@ -1,0 +1,18 @@
+<li class="list-group-item">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h4 class="h6 mb-0"><%= @check.title %></h4>
+    <span class="badge <%= badge_class %>"><%= level %></span>
+  </div>
+  <p class="mt-1 mb-2">
+    <%= hint %>
+    <% if jobs_dashboard? %>
+      <%= link_to t("integration_health.jobs_dashboard"), helpers.mission_control_jobs_path %>
+    <% end %>
+  </p>
+  <dl class="row small mb-0">
+    <% @check.facts.each do |key, value| %>
+      <dt class="col-sm-4 fw-normal"><%= fact_label(key) %></dt>
+      <dd class="col-sm-8 mb-1"><%= fact_value(value) %></dd>
+    <% end %>
+  </dl>
+</li>

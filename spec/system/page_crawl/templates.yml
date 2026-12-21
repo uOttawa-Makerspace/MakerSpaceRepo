@@ -23,6 +23,7 @@
 - admin/drop_off_locations/index.html.erb
 - admin/drop_off_locations/new.html.erb
 - admin/index.html.erb
+- admin/integration_healths/show.html.erb
 - admin/job_options/edit.html.erb
 - admin/job_options/new.html.erb
 - admin/job_service_groups/edit.html.erb
