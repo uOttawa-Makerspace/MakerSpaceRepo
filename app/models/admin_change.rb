@@ -2,11 +2,10 @@
 
 # One change an admin (or, for booking access, a staff member) made to a member's account: who was changed
 # (subject), who changed it (actor; nil for a change made by the system or from the console), what kind of change
-# (action), the changed ids and values (details: a role before and after, the space ids added and removed, the
-# membership or request concerned) and when. Written through User#record_change! by the model method that makes
-# the change, in its transaction, so a refused or rolled-back change leaves no row, and only when something changed.
-# Never edited.
-# Kept indefinitely (doc/maintenance.md).
+# (action), the changed ids and values (details: a role before and after, the spaces added and removed with the name
+# each had then, the membership or request concerned) and when. Written through User#record_change! by the model
+# method that makes the change, in its transaction, so a refused or rolled-back change leaves no row, and only when
+# something changed. Never edited. Kept indefinitely (doc/maintenance.md).
 class AdminChange < ApplicationRecord
   # The database checks the same list (admin_changes_action_check); a new action needs a migration too.
   ACTIONS = %w[
@@ -56,11 +55,10 @@ class AdminChange < ApplicationRecord
     role.presence || I18n.t("admin_changes.no_role")
   end
 
-  # A space deleted since keeps its id in the history.
-  def space_names(ids)
-    return I18n.t("admin_changes.none") if ids.blank?
+  # The names stored with the change; no query.
+  def space_names(spaces)
+    return I18n.t("admin_changes.none") if spaces.blank?
 
-    names = Space.where(id: ids).pluck(:id, :name).to_h
-    ids.map { |id| names.fetch(id, "##{id}") }.join(", ")
+    spaces.pluck("name").join(", ")
   end
 end

@@ -1643,10 +1643,17 @@ class User < ApplicationRecord
       before = StaffSpace.where(user_id: id).pluck(:space_id)
       yield
       after = StaffSpace.where(user_id: id).pluck(:space_id)
-      added = (after - before).sort
-      removed = (before - after).sort
-      record_change!(:spaces_changed, by, added: added, removed: removed) if added.any? || removed.any?
+      record_space_changes(by, added: after - before, removed: before - after)
     end
+  end
+
+  # Each space as id and name, as it is named now: the history shows the name it had when it changed.
+  def record_space_changes(by, added:, removed:)
+    return if added.empty? && removed.empty?
+
+    names = Space.where(id: added + removed).pluck(:id, :name).to_h
+    named = ->(ids) { ids.sort.map { |space_id| { id: space_id, name: names[space_id] } } }
+    record_change!(:spaces_changed, by, added: named.call(added), removed: named.call(removed))
   end
 
   def add_missing_staff_spaces(space_ids)

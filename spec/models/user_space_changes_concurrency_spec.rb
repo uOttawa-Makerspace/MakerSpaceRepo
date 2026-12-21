@@ -61,7 +61,8 @@ RSpec.describe User, "space changes recorded under concurrency", type: :model do
 
     expect(results.grep(StandardError)).to be_empty
     expect(StaffSpace.where(user_id: staff.id).pluck(:space_id)).to contain_exactly(first_space.id, second_space.id)
-    recorded = AdminChange.where(subject_id: staff.id).order(:id).map { |change| [change.actor_id, change.details["added"]] }
+    recorded = AdminChange.where(subject_id: staff.id).order(:id)
+                          .map { |change| [change.actor_id, change.details["added"].pluck("id")] }
     expect(recorded).to contain_exactly([first_admin.id, [first_space.id]], [second_admin.id, [second_space.id]])
   end
 end

@@ -13,6 +13,7 @@ RSpec.describe AdminChange, type: :model do
 
   around { |example| travel_to(now) { example.run } }
 
+  def held(*spaces) = spaces.map { |space| { id: space.id, name: space.name } }
   def rows = AdminChange.order(:id).map { |row| row.attributes.slice("subject_id", "actor_id", "action", "details") }
   def row(subject, action, actor: admin, **details)
     { "subject_id" => subject.id, "actor_id" => actor&.id, "action" => action,
@@ -86,7 +87,7 @@ RSpec.describe AdminChange, type: :model do
       space = create(:space)
       User.promote_and_add_spaces!([member.username], [space.id], by: admin)
       expect(rows).to eq([row(member, "role_changed", from: "regular_user", to: "staff"),
-                          row(member, "spaces_changed", added: [space.id], removed: [])])
+                          row(member, "spaces_changed", added: held(space), removed: [])])
     end
 
     it "records a change without an actor as made by the system" do
@@ -105,7 +106,7 @@ RSpec.describe AdminChange, type: :model do
 
     it "records the spaces added and removed, once, and nothing when the same spaces are set again" do
       2.times { User.assign_spaces_to!({ staff.id => [kept.id, added.id] }, by: admin) }
-      expect(rows).to eq([row(staff, "spaces_changed", added: [added.id], removed: [dropped.id])])
+      expect(rows).to eq([row(staff, "spaces_changed", added: held(added), removed: held(dropped))])
     end
 
     it "records nothing when a chosen space does not exist" do
@@ -115,7 +116,7 @@ RSpec.describe AdminChange, type: :model do
 
     it "records only what add_spaces! added" do
       staff.add_spaces!([kept.id, added.id], by: admin)
-      expect(rows).to eq([row(staff, "spaces_changed", added: [added.id], removed: [])])
+      expect(rows).to eq([row(staff, "spaces_changed", added: held(added), removed: [])])
     end
   end
 
@@ -248,11 +249,14 @@ RSpec.describe AdminChange, type: :model do
       expect(change.description).to eq("Role changed from no role to staff")
     end
 
-    it "names the spaces, keeping the id of a space that no longer exists" do
+    it "names the spaces as they were named when the change was made, without reading the spaces again" do
       space = create(:space, name: "Makerspace")
-      change = member.record_change!(:spaces_changed, admin, added: [space.id, 0],
-                                                         removed: [])
-      expect(change.description).to eq("Spaces added: Makerspace, #0; removed: none")
+      staff = create(:user, :staff)
+      staff.add_spaces!([space.id], by: admin)
+      space.update!(name: "Renamed")
+      change = staff.admin_changes.sole
+      expect(count_queries { change.description }).to eq(0)
+      expect(change.description).to eq("Spaces added: Makerspace; removed: none")
     end
 
     it "gives the ids of the other changes" do
