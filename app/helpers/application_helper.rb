@@ -91,7 +91,8 @@ module ApplicationHelper
   # deactivated is ended (SessionAuthenticator.valid_for?). A valid
   # session's idle window is extended here, whatever the controller, but only by
   # real user activity (user_activity?): background polling must not keep an
-  # abandoned tab signed in forever.
+  # abandoned tab signed in forever. An admin's previewed role (RolePreview) is
+  # applied here, so it holds for the cookie session only, never for a Bearer token.
   def session_user
     return @session_user if defined?(@session_user)
 
@@ -101,7 +102,7 @@ module ApplicationHelper
     user = User.find_by(id: session[:user_id])
     if SessionAuthenticator.valid_for?(session, user)
       SessionAuthenticator.touch(session) if user_activity?
-      @session_user = user
+      @session_user = RolePreview.apply(session, user)
     else
       sign_out
     end

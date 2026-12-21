@@ -1,0 +1,16 @@
+fr:
+  role_previews:
+    # « en tant que <rôle> », écrit en entier pour l'élision (« en tant qu'utilisateur »).
+    as_role:
+      staff: "en tant que membre du personnel"
+      regular_user: "en tant qu'utilisateur régulier"
+    menu:
+      view_as: "Voir %{as_role}"
+    banner:
+      title: "Vous consultez le site %{as_role}."
+      read_only: "Rien ne peut être modifié pendant l'aperçu."
+      exit: "Quitter l'aperçu"
+    started: "Vous consultez maintenant le site %{as_role}. Rien ne peut être modifié avant de quitter l'aperçu."
+    stopped: "Vous consultez de nouveau le site avec votre propre rôle."
+    unknown_role: "Ce rôle ne peut pas être prévisualisé."
+    read_only: "Vous consultez le site %{as_role}. Quittez l'aperçu pour faire des modifications."

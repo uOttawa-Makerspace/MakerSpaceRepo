@@ -1,0 +1,7 @@
+<section class="alert alert-warning rounded-0 mb-0 py-2 d-flex flex-wrap align-items-center justify-content-center gap-2" aria-labelledby="role-preview-banner-title">
+  <p id="role-preview-banner-title" class="mb-0">
+    <i class="bi bi-eye me-1" aria-hidden="true"></i><strong><%= t('role_previews.banner.title', as_role:) %></strong>
+    <%= t('role_previews.banner.read_only') %>
+  </p>
+  <%= button_to t('role_previews.banner.exit'), helpers.role_preview_path, method: :delete, class: 'btn btn-sm btn-dark', form_class: 'mb-0' %>
+</section>

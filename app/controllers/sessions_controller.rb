@@ -4,6 +4,8 @@ class SessionsController < ApplicationController
   include ActionView::Helpers::DateHelper
 
   before_action :current_user, only: [:login]
+  # Signing out ends a role preview with the session, so it is allowed while previewing.
+  skip_before_action :refuse_changes_while_previewing, only: :logout
   before_action :authorized_repo_ids
   # Password-guess budget shared with SamlIdpController (same limit, window and
   # cache key), so the two sign-in surfaces cannot be alternated to double it.

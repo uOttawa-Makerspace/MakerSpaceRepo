@@ -3,7 +3,11 @@
 # The language switch in the page header. It sets the language of the pages (the session, as switch_locale does
 # for ?locale=) and, for a signed-in user, saves it on their account so mail to them is sent in it. It then
 # returns to the page the user was on, when that is a path on this site, and to the home page otherwise (the sign-in page for a switch made there).
+#
+# Allowed while an admin previews another role (RolePreview), so the preview can be checked in both languages.
 class LocalesController < ApplicationController
+  skip_before_action :refuse_changes_while_previewing
+
   def update
     chosen = params[:locale].to_s.presence_in(I18n.available_locales.map(&:to_s))
     if chosen

@@ -20,6 +20,7 @@ module DirectUploadAuthentication
 
   included do
     before_action :require_signed_in_user
+    before_action :refuse_while_previewing
     before_action :limit_byte_size
   end
 
@@ -38,9 +39,36 @@ module DirectUploadAuthentication
   end
 
   def session_user?
-    return false if session[:user_id].blank?
+    session_user.present?
+  end
 
-    SessionAuthenticator.valid_for?(session, User.find_by(id: session[:user_id]))
+  # The valid cookie-session user, or nil (looked up once per request).
+  def session_user
+    return @session_user if defined?(@session_user)
+    return @session_user = nil if session[:user_id].blank?
+
+    user = User.find_by(id: session[:user_id])
+    @session_user = (user if SessionAuthenticator.valid_for?(session, user))
+  end
+
+  # An upload is a change: refused while an admin previews another role, as ReadOnlyWhilePreviewing
+  # refuses the app's own forms (this controller is not an ApplicationController). RolePreview is looked up
+  # at call time, so this non-reloadable module holds no reloadable constant.
+  def refuse_while_previewing
+    return unless RolePreview.active?(session)
+
+    previewed_role = RolePreview.apply(session, session_user)&.previewed_role
+    return unless previewed_role
+
+    message = I18n.with_locale(upload_locale) { RolePreview.read_only_message(previewed_role) }
+    render json: { error: message }, status: :forbidden
+  end
+
+  # The language of the pages (RequestLocale, which this engine controller does not include): the
+  # session's choice, else the signed-in user's saved language, else the default.
+  def upload_locale
+    available = I18n.available_locales.map(&:to_s)
+    [session[:locale], session_user&.locale].find { |locale| available.include?(locale.to_s) } || I18n.default_locale
   end
 
   def limit_byte_size

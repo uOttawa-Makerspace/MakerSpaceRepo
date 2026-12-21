@@ -73,6 +73,15 @@ RSpec.describe "Files of a deleted repository",
       expect(response.headers["Cache-Control"]).to include("private").and include("no-store")
     end
 
+    it "answers 404 to an admin previewing the site as another role (RolePreview)" do
+      content_sign_in_as(:admin)
+      post role_preview_path, params: { role: "staff" }
+      paths.each do |name, path|
+        get path
+        expect(response).to have_http_status(:not_found), name
+      end
+    end
+
     it "serves the files again once the repository is restored" do
       repo.restore!
       get paths["photo proxy"]

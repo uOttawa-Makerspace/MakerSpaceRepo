@@ -6,6 +6,7 @@ class ApplicationController < ActionController::Base
   include Authorization
   include FlashWrite
   include RequestLocale
+  include ReadOnlyWhilePreviewing
   rescue_from ActionController::ParameterMissing, with: :parameter_missing
   rescue_from ActiveRecord::RecordNotFound, with: :record_not_found
 
@@ -34,6 +35,7 @@ class ApplicationController < ActionController::Base
   require "zip"
   include Pagy::Method
   around_action :switch_locale
+  before_action :refuse_changes_while_previewing
   before_action :set_last_seen_at,
                 if:
                   proc {

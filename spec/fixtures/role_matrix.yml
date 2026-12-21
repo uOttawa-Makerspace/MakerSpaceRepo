@@ -451,6 +451,8 @@
 "require_trainings#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "require_trainings#remove_trainings": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "rfid#get_unset_rfids": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
+"role_previews#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
+"role_previews#destroy": { guest: redirect_sign_in, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "search#category": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "search#equipment": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
 "search#explore": { guest: allowed, regular_user: allowed, volunteer: allowed, staff: allowed, admin: allowed }
