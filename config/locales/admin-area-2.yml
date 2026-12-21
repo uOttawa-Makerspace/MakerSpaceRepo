@@ -1,5 +1,5 @@
 # Wording of the admin area pages, part 2: announcements, unclaimed CC money, contact infos, deleted
-# repositories, Design Day, drop-off locations, keys and key transactions, membership tiers, general
+# repositories, the error lookup, Design Day, drop-off locations, keys and key transactions, membership tiers, general
 # settings, teams, time periods, adding staff and the job order settings forms (types, service groups,
 # services and options), and the messages shown after their actions.
 en:
@@ -130,6 +130,23 @@ en:
       restore: "Restore"
       flash:
         restored: "Repository restored."
+    recorded_errors:
+      title: "Error lookup"
+      intro: "Find an unexpected error by the reference code a user was shown. Errors are kept 30 days."
+      reference: "Reference"
+      search: "Look up"
+      matching: "Errors with reference %{reference}"
+      latest: "Latest %{count} errors"
+      none_matching: "No error was recorded with this reference in the last 30 days."
+      empty: "No error has been recorded in the last 30 days."
+      occurred_at: "Time"
+      error: "Error"
+      request: "Request"
+      user: "User"
+      no_user: "Not signed in"
+      handled: "Handled"
+      handled_yes: "Yes (the user saw a message)"
+      handled_no: "No (the user saw the error page)"
     design_days:
       slated_for: "Design day 1 slated for %{day}"
       starts_at: "Design days start at:"
@@ -592,6 +609,23 @@ fr:
       restore: "Restaurer"
       flash:
         restored: "Dépôt restauré."
+    recorded_errors:
+      title: "Recherche d'erreurs"
+      intro: "Retrouvez une erreur inattendue grâce à la référence montrée à l'utilisateur. Les erreurs sont conservées 30 jours."
+      reference: "Référence"
+      search: "Rechercher"
+      matching: "Erreurs de la référence %{reference}"
+      latest: "Les %{count} dernières erreurs"
+      none_matching: "Aucune erreur n'a été enregistrée avec cette référence au cours des 30 derniers jours."
+      empty: "Aucune erreur n'a été enregistrée au cours des 30 derniers jours."
+      occurred_at: "Heure"
+      error: "Erreur"
+      request: "Requête"
+      user: "Utilisateur"
+      no_user: "Non connecté"
+      handled: "Traitée"
+      handled_yes: "Oui (l'utilisateur a vu un message)"
+      handled_no: "Non (l'utilisateur a vu la page d'erreur)"
     design_days:
       slated_for: "Design Day 1 prévu le %{day}"
       starts_at: "Les Design Days commencent le :"

@@ -23,6 +23,7 @@ en:
       contact_info: "Contact Info"
       drop_off_locations: "Drop-Off Locations"
       deleted_repositories: "Deleted Repositories"
+      recorded_errors: "Error Lookup"
       unclaimed_cc_money: "Unclaimed CCs"
       programs: "Programs"
     users:
@@ -376,6 +377,7 @@ fr:
       contact_info: "Coordonnées"
       drop_off_locations: "Lieux de dépôt"
       deleted_repositories: "Dépôts supprimés"
+      recorded_errors: "Recherche d'erreurs"
       unclaimed_cc_money: "CC non réclamés"
       programs: "Programmes"
     users:
