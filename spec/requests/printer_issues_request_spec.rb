@@ -63,6 +63,25 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       expect(response).to have_http_status(:ok)
     end
 
+    it "lists active issues and the history by issue id in sortable tables" do
+      # By printer the order would be issue, same_printer, other_printer; by id it is the order they were made in.
+      other_printer = create(:printer_issue, :bed_issue, printer: create(:printer, :UM2P_02))
+      same_printer = create(:printer_issue, :extrude_issue, printer: printer)
+      closed_other = create(:printer_issue, :inactive, printer: other_printer.printer)
+      closed_same = create(:printer_issue, :inactive, printer: printer)
+      get printer_issues_path
+      tables = Capybara.string(response.body).all("[data-controller='datatable'] table[data-datatable-target='table']")
+      ids = ->(table) { table.all("tbody tr").map { |row| row.first("td").text.to_i } }
+      expect(tables.map(&ids)).to eq([[issue.id, other_printer.id, same_printer.id], [closed_other.id, closed_same.id]])
+    end
+
+    it "keeps the JSON list in printer order, which the staff app reads" do
+      other_printer = create(:printer_issue, :bed_issue, printer: create(:printer, :UM2P_02))
+      same_printer = create(:printer_issue, :extrude_issue, printer: printer)
+      get printer_issues_path(format: :json)
+      expect(json["issues"].pluck("id")).to eq([issue.id, same_printer.id, other_printer.id])
+    end
+
     it "returns the issue list as JSON" do
       get printer_issues_path(format: :json)
       expect(json["issues"].first.keys).to match_array(%w[id printer_id reporter summary description created_at active])
