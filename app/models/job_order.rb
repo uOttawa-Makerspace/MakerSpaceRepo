@@ -28,6 +28,11 @@ class JobOrder < ApplicationRecord
   # is not seeded.
   scope :without_drafts, -> { not_deleted.where("#{LATEST_STATUS_ID_SQL} <> ?", JobStatus.draft.id) }
 
+  # Submitted orders still under way: past Draft, and neither Picked-Up nor Declined yet.
+  scope :unfinished, -> {
+    without_drafts.where("#{LATEST_STATUS_ID_SQL} NOT IN (?)", [JobStatus.picked_up.id, JobStatus.declined.id])
+  }
+
   # emailed approve / pay links. Purpose-scoped (generates_token_for),
   # bound to the order and its owner, valid for 14 days. The approval link is
   # also bound to the latest "Waiting for User Approval" status row: a re-quote

@@ -1321,6 +1321,21 @@ class User < ApplicationRecord
     deactivated_at.present?
   end
 
+  # Why the right password would not sign this account in now, or nil when it would: deleted, a lock still in
+  # effect, deactivated, then an unconfirmed email. The same refusals, in the same order, as
+  # CredentialAuthenticator (a lapsed timed lockout no longer counts).
+  def sign_in_refusal
+    return :deleted if deleted?
+    return :locked if lock_in_effect?
+    return :deactivated if deactivated?
+
+    :unconfirmed unless confirmed?
+  end
+
+  def can_sign_in?
+    sign_in_refusal.nil?
+  end
+
   def staff?
     effective_role.in?(%w[staff admin])
   end
