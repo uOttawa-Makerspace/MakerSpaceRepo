@@ -69,6 +69,11 @@ module ModelCallbackBuilds
       ProcessedOrder.new(provider: "shopify", provider_ref: "order-1", topic: "orders/paid", payload: {})
     },
     "RateLimitCounter" => -> { RateLimitCounter.new(key: "counter", count: 1, expires_at: 1.minute.from_now) },
+    "RecordedError" => lambda {
+      RecordedError.new(reference: "3f2a9c1e", request_id: "3f2a9c1e-7b64", error_class: "RuntimeError",
+                        message: "boom", source: "static_pages#home", http_method: "GET", path: "/", handled: false,
+                        occurred_at: Time.current)
+    },
     "RecurringBooking" => -> { RecurringBooking.new },
     "Shift" => lambda {
       Shift.new(space_id: create(:space).id, start_datetime: Time.current, end_datetime: 1.hour.from_now)

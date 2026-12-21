@@ -29,6 +29,11 @@ shared: &shared
     class: KioskSignEventCleanupJob
     schedule: every day at 3:15am
 
+  # Deletes the recorded errors (the admin error lookup) older than 30 days (RecordedError.purge_old!).
+  recorded_error_cleanup:
+    class: RecordedErrorCleanupJob
+    schedule: every day at 3:20am
+
   prune_api_refresh_tokens:
     command: "ApiRefreshToken.prune!"
     schedule: every day at 3:30am

@@ -68,6 +68,12 @@ module Api
         render_error(:not_found, "Not found", status: :not_found)
       end
 
+      # The token's user if this request already looked it up, else nil. Never looks it up (no query). Error
+      # reporting reads it (RecordedError). No route leads here.
+      def loaded_user
+        @current_user
+      end
+
       private
 
       def current_user
