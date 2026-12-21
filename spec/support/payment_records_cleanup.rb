@@ -24,7 +24,7 @@ module PaymentRecordsCleanup
     LockerRental.unscoped.where(id: rental_ids).delete_all
     created_since_mark(Locker).delete_all
     created_since_mark(LockerSize).delete_all
-    created_since_mark(User).delete_all
+    delete_created_since_mark(User)
   end
 
   private

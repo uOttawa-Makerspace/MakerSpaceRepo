@@ -154,7 +154,7 @@ class Admin::UsersController < AdminAreaController
 
   def restore_user
     restore_user = User.unscoped.find(params[:id])
-    User.restore_account!(restore_user)
+    User.restore_account!(restore_user, actor: current_user)
     redirect_to user_path(restore_user.username), notice: t("admin_area.users.flash.restored")
   end
 
@@ -414,7 +414,7 @@ class Admin::UsersController < AdminAreaController
   def toggle_user_lock_status(user)
     User.guarding_last_admin!([user.id], message: User::LAST_ADMIN_LOCK_MESSAGE,
                                          only_if: -> { !user.lock!(User::GUARD_LOCK_MODE).locked }) do
-      user.locked ? user.admin_unlock! : user.admin_lock!
+      user.locked ? user.admin_unlock!(by: current_user) : user.admin_lock!(by: current_user)
     end
   end
 

@@ -73,11 +73,15 @@ class Membership < ApplicationRecord
   # The membership was not paid, so there is nothing to revoke.
   class NotRevocable < StandardError; end
 
-  # Paid -> revoked. Raises NotRevocable, changing nothing, for a membership that is not paid.
-  def revoke!
+  # Paid -> revoked, recorded in the member's change history with `by`, the admin. Raises NotRevocable, changing
+  # nothing, for a membership that is not paid.
+  def revoke!(by: nil)
     raise NotRevocable, "This membership is #{status}, not paid, so it cannot be revoked." unless revocable?
 
-    update!(status: 'revoked')
+    transaction do
+      update!(status: 'revoked')
+      AdminChange.record!(:membership_revoked, subject: user, actor: by, membership_id: id)
+    end
   end
 
   def faculty?
@@ -91,13 +95,16 @@ class Membership < ApplicationRecord
   class DuplicateGrant < StandardError; end
 
   # An admin's paid custom membership of `days`, stacked after the user's latest active one. Under the user's row
-  # lock, so two submits cannot both pass the check. Raises DuplicateGrant when the same grant was just made.
-  def self.grant_custom!(user, days)
+  # lock, so two submits cannot both pass the check. Raises DuplicateGrant when the same grant was just made. The
+  # grant is recorded in the member's change history with `by`, the admin.
+  def self.grant_custom!(user, days, by: nil)
     tier = MembershipTier.find_by!(title_en: 'Custom Membership')
     user.with_lock do
       raise DuplicateGrant if recent_custom_grant?(user, tier, days)
 
-      create_stacked!(user, tier, days)
+      create_stacked!(user, tier, days).tap do |membership|
+        AdminChange.record!(:membership_granted, subject: user, actor: by, membership_id: membership.id, days: days)
+      end
     end
   end
 

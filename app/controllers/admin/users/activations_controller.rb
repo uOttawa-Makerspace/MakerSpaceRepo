@@ -6,7 +6,7 @@ class Admin::Users::ActivationsController < AdminAreaController
   before_action :load_user
 
   def create
-    changed = @target.reactivate!
+    changed = @target.reactivate!(by: current_user)
     redirect_to admin_user_path(@target), notice: t("admin.users.activation.#{changed ? 'reactivated' : 'already_active'}")
   end
 
@@ -15,7 +15,7 @@ class Admin::Users::ActivationsController < AdminAreaController
       return redirect_to admin_user_path(@target), alert: t("admin.users.activation.self_refused")
     end
 
-    changed = @target.deactivate!
+    changed = @target.deactivate!(by: current_user)
     redirect_to admin_user_path(@target), notice: t("admin.users.activation.#{changed ? 'deactivated' : 'already_deactivated'}")
   rescue User::LastAdminError => e
     redirect_to admin_user_path(@target), alert: e.message

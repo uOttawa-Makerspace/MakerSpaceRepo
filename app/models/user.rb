@@ -381,6 +381,7 @@ class User < ApplicationRecord
 
       request.approve!(by: by)
       update!(booking_approval: true)
+      record_admin_change!(:booking_access_approved, by, request_id: request.id)
       request.id
     end
   end
@@ -393,6 +394,7 @@ class User < ApplicationRecord
     with_lock do
       approval.reload.deny!(by: by, reason: reason)
       revoke_booking_access(by: by, reason: reason) if approval.revoked?
+      record_booking_denial(approval, by) if approval.saved_change_to_status?
       approval
     end
   end
@@ -680,6 +682,7 @@ class User < ApplicationRecord
         LabSession.where(user_id: user.id).active.update_all(sign_out_time: Time.zone.now)
         UoengProfile.where(user_id: user.id).delete_all
         user.soft_delete!
+        AdminChange.record!(:account_deleted, subject: user, actor: actor)
         true
       end
     end
@@ -688,24 +691,26 @@ class User < ApplicationRecord
   # Brings back what delete_account! hid: the account and the repositories it hid. Repositories
   # handed to another member stay with them. Returns false, doing nothing, if the account is not
   # deleted (already restored by another request).
-  def self.restore_account!(user)
+  def self.restore_account!(user, actor: nil)
     serialising_account_deletion do
       next false unless user.lock!(GUARD_LOCK_MODE).deleted?
 
       Repository.restore_hidden_for!(user)
       user.restore!
+      AdminChange.record!(:account_restored, subject: user, actor: actor)
       true
     end
   end
 
   # Sets the spaces of several staff members in ONE transaction: every one of them changes or none does.
   # `space_ids_by_user_id` maps a user id to the space ids chosen for them; users who are not staff are skipped.
-  # Raises SpacesNotAssignedError, naming the user, when a chosen space does not exist.
-  def self.assign_spaces_to!(space_ids_by_user_id)
+  # Raises SpacesNotAssignedError, naming the user, when a chosen space does not exist. `actor` is the admin, recorded
+  # in the change history (positional, so the map may be passed without braces).
+  def self.assign_spaces_to!(space_ids_by_user_id, actor = nil)
     transaction do
       space_ids_by_user_id.each do |user_id, space_ids|
         user = find_by(id: user_id)
-        user.assign_spaces!(clean_space_ids(space_ids)) if user&.staff?
+        user.assign_spaces!(clean_space_ids(space_ids), by: actor) if user&.staff?
       end
     end
   end
@@ -720,7 +725,7 @@ class User < ApplicationRecord
       # rows already locked (in id order) by the guard
       where(id: user_ids).order(:id).each do |user|
         Rails.logger.info "[ROLE_CHANGE] User##{user.id} role changed from '#{user.role}' to '#{new_role}' by Admin##{actor&.id}"
-        user.change_role!(new_role)
+        user.change_role!(new_role, actor)
       end
     end
   end
@@ -731,7 +736,7 @@ class User < ApplicationRecord
   def self.change_roles_and_spaces!(user_ids, new_role, space_ids_by_user_id, actor: nil)
     transaction do
       change_roles!(user_ids, new_role, actor: actor) if new_role
-      assign_spaces_to!(space_ids_by_user_id) if space_ids_by_user_id
+      assign_spaces_to!(space_ids_by_user_id, actor) if space_ids_by_user_id
     end
   end
 
@@ -749,7 +754,7 @@ class User < ApplicationRecord
     space_ids = clean_space_ids(space_ids)
     transaction do
       promote_to_staff!(users.map(&:id), actor: actor)
-      users.each { |user| user.add_spaces!(space_ids) }
+      users.each { |user| user.add_spaces!(space_ids, by: actor) }
     end
   end
 
@@ -761,7 +766,7 @@ class User < ApplicationRecord
     guarding_last_admin!(user_ids, only_if: -> { false }) do
       where(id: user_ids).merge(where(role: nil).or(where.not(role: %w[staff admin]))).order(:id).each do |user|
         Rails.logger.info "[ROLE_CHANGE] User##{user.id} role changed from '#{user.role}' to 'staff' by Admin##{actor&.id}"
-        user.change_role!("staff")
+        user.change_role!("staff", actor)
       end
     end
   end
@@ -1225,14 +1230,20 @@ class User < ApplicationRecord
   # reset racing with the lock cannot overwrite it with an equal or lower version.
   # Column writes only (no validations): a row that is invalid for an unrelated
   # legacy reason must still be lockable.
-  def admin_lock!
-    assign_attributes(locked: true, locked_until: 99.years.from_now, auth_attempts: MAX_AUTH_ATTEMPTS)
-    bump_token_version!(:locked, :locked_until, :auth_attempts)
+  # `by` is the admin, recorded in the change history.
+  def admin_lock!(by: nil)
+    transaction do
+      assign_attributes(locked: true, locked_until: 99.years.from_now, auth_attempts: MAX_AUTH_ATTEMPTS)
+      bump_token_version!(:locked, :locked_until, :auth_attempts).tap { record_admin_change!(:account_locked, by) }
+    end
   end
 
   # Does not restore token_version: sessions and JWTs revoked by the lock stay dead.
-  def admin_unlock!
-    update_columns(locked: false, locked_until: nil, auth_attempts: 0, updated_at: Time.current)
+  def admin_unlock!(by: nil)
+    transaction do
+      update_columns(locked: false, locked_until: nil, auth_attempts: 0, updated_at: Time.current)
+      record_admin_change!(:account_unlocked, by)
+    end
     self
   end
 
@@ -1264,13 +1275,19 @@ class User < ApplicationRecord
   # Role writes skip validations only (a row that is invalid for an unrelated legacy reason must still be
   # demotable). A demotion from staff or admin closes the user's open websocket connections once the real commit
   # has happened, also when this runs inside an outer transaction (StaffDashboardChannel authorizes at subscribe
-  # time only, so an open connection would otherwise keep receiving broadcasts).
-  def change_role!(new_role)
+  # time only, so an open connection would otherwise keep receiving broadcasts). A role that changes is recorded
+  # in the change history with `by`, the admin (positional, so wrappers that pass *args keep it); setting the role a
+  # user already has records nothing.
+  def change_role!(new_role, by = nil)
     raise ArgumentError, "unknown role #{new_role.inspect}" unless ROLES.include?(new_role)
 
     was_staff = staff?
-    self.role = new_role
-    save!(validate: false)
+    transaction do
+      old_role = role
+      self.role = new_role
+      save!(validate: false)
+      record_admin_change!(:role_changed, by, from: old_role, to: new_role) unless old_role == new_role
+    end
     ActiveRecord.after_all_transactions_commit { disconnect_cable! } if was_staff && !staff?
     self
   end
@@ -1297,19 +1314,21 @@ class User < ApplicationRecord
   # nothing.
   # deactivate! runs inside guarding_last_admin!, so deactivating the last usable
   # admin raises LastAdminError and changes nothing (an already deactivated account is a
-  # no-op, not a removal).
-  def deactivate!
+  # no-op, not a removal). A change is recorded in the change history with `by`, the admin; a no-op is not.
+  def deactivate!(by: nil)
     # Only a target that currently counts as a usable admin can be a removal (usable_admins
     # requires deactivated_at IS NULL, so an already deactivated target is a no-op, and a
     # locked admin is not refused). One read, under the guard's locks. The no-op decision itself is the
     # UPDATE's state condition in change_deactivation!.
     self.class.guarding_last_admin!([id], only_if: -> { self.class.unscoped.merge(self.class.usable_admins).where(id: id).exists? }) do
-      change_deactivation!(true)
+      change_deactivation!(true).tap { |changed| record_admin_change!(:account_deactivated, by) if changed }
     end
   end
 
-  def reactivate!
-    change_deactivation!(false)
+  def reactivate!(by: nil)
+    transaction do
+      change_deactivation!(false).tap { |changed| record_admin_change!(:account_reactivated, by) if changed }
+    end
   end
 
   # Only an admin may deactivate an account, and never their own.
@@ -1395,22 +1414,19 @@ class User < ApplicationRecord
   end
 
   # Makes space_ids the spaces this staff member is assigned to: adds the missing ones and removes the others. Their
-  # saved space is kept: staff and admins work in any space.
-  def assign_spaces!(space_ids)
-    transaction do
-      add_spaces!(space_ids)
+  # saved space is kept: staff and admins work in any space. The spaces added and removed are recorded in the change
+  # history with `by`, the admin (nothing when none changed); so are those of add_spaces!.
+  def assign_spaces!(space_ids, by: nil)
+    recording_space_changes(by) do
+      add_listed_spaces!(space_ids)
       staff_spaces.where.not(space_id: space_ids).destroy_all
     end
   end
 
   # Adds the spaces this staff member is not yet assigned to and keeps the others. Raises SpacesNotAssignedError,
   # adding nothing, when a chosen space does not exist.
-  def add_spaces!(space_ids)
-    transaction do
-      raise SpacesNotAssignedError, self unless Space.where(id: space_ids).count == space_ids.uniq.size
-
-      add_missing_staff_spaces(space_ids)
-    end
+  def add_spaces!(space_ids, by: nil)
+    recording_space_changes(by) { add_listed_spaces!(space_ids) }
   end
 
   def internal?
@@ -1578,6 +1594,33 @@ class User < ApplicationRecord
 
   # One read for the spaces already assigned, then one row per missing space, so each new row still gets its
   # calendar colour. A row another request adds at the same moment is found and reused.
+  def add_listed_spaces!(space_ids)
+    raise SpacesNotAssignedError, self unless Space.where(id: space_ids).count == space_ids.uniq.size
+
+    add_missing_staff_spaces(space_ids)
+  end
+
+  # Runs the block in a transaction and records the spaces it added and removed, if any.
+  def recording_space_changes(actor)
+    transaction do
+      before = StaffSpace.where(user_id: id).pluck(:space_id)
+      yield
+      after = StaffSpace.where(user_id: id).pluck(:space_id)
+      added = (after - before).sort
+      removed = (before - after).sort
+      record_admin_change!(:spaces_changed, actor, added: added, removed: removed) if added.any? || removed.any?
+    end
+  end
+
+  def record_booking_denial(approval, actor)
+    record_admin_change!(approval.revoked? ? :booking_access_revoked : :booking_access_declined, actor,
+                         request_id: approval.id)
+  end
+
+  def record_admin_change!(action, actor, **details)
+    AdminChange.record!(action, subject: self, actor: actor, **details)
+  end
+
   def add_missing_staff_spaces(space_ids)
     (space_ids.uniq - staff_spaces.where(space_id: space_ids).pluck(:space_id)).each do |id|
       StaffSpace.create_or_find_by(space_id: id, user: self)

@@ -18,6 +18,10 @@ module ModelCallbackBuilds
   def self.create(...) = FactoryBot.create(...)
 
   WITHOUT_FACTORY = {
+    "AdminChange" => lambda {
+      AdminChange.new(subject: create(:user), actor: create(:user, :admin), action: "account_locked",
+                      occurred_at: Time.current)
+    },
     "AnnouncementDismiss" => -> { AnnouncementDismiss.new(user: create(:user), announcement: create(:announcement)) },
     "ApiIdempotencyKey" => lambda {
       ApiIdempotencyKey.new(user: create(:user), key: "key-1", request_digest: "digest", response_status: 200,
@@ -126,6 +130,7 @@ module ModelCallbackSideEffects
   CREATED_ONLY = {
     "UniProgram" => "no primary key, so Active Record can only insert a row; the import updates rows with SQL",
     "JobOptionsType" => "a join table with no primary key, so Active Record can only insert a row",
+    "AdminChange" => "an audit row, read-only once saved",
     "CcMoneyClaimEmailResend" => "an audit row, read-only once saved",
     "CcMoneyEmailCorrection" => "an audit row, read-only once saved",
     "CounterRecountCorrection" => "an audit row, read-only once saved",
