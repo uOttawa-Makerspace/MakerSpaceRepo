@@ -56,6 +56,7 @@ namespace :admin do
       patch :change_email
     end
     resource :activation, only: %i[create destroy], module: :users
+    resource :inspection, only: :show, module: :users
     # member do
     #   get "fetch_spaces"
     #   patch "update_spaces"

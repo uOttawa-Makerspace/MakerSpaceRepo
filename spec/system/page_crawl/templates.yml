@@ -64,6 +64,7 @@
 - admin/uni_programs/index.html.erb
 - admin/users/edit.html.erb
 - admin/users/index.html.erb
+- admin/users/inspections/show.html.erb
 - admin/users/manage_roles.erb
 - admin/users/search.html.erb
 - admin/users/show.html.erb

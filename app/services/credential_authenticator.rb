@@ -7,8 +7,8 @@
 # password gets the same bad-credentials answer as an unknown login; a lapsed timed
 # lockout is cleared), then the password is checked with the failed-attempt bookkeeping
 # (User.authenticate; a correct password stored at a lower bcrypt cost than the current one is
-# stored again at the current cost), then a deactivated account and an unconfirmed one
-# are refused. No session or token work happens here; callers do their own.
+# stored again at the current cost), then the account answers for itself (User#sign_in_refusal:
+# a deactivated account and an unconfirmed one are refused). No session or token work happens here; callers do their own.
 #
 # Result#user is the authenticated User or nil; Result#refusal is nil (bad
 # credentials, or success), :locked, :inactive (deactivated: the name is a contract kept for the API
@@ -54,10 +54,11 @@ class CredentialAuthenticator
   end
   private_class_method :locked_answer
 
-  # The correct password was given: a deactivated account is refused first, then an unconfirmed one.
+  # The correct password was given: the account's own answer (User#sign_in_refusal) decides, so a deactivated
+  # account is refused first, then an unconfirmed one.
   def self.result_for(user)
-    return Result.new(refusal: :inactive, candidate: user) if user.deactivated_at
-    return Result.new(refusal: :unconfirmed, candidate: user) unless user.confirmed?
+    refusal = user.sign_in_refusal
+    return Result.new(refusal: refusal, candidate: user) if refusal
 
     Result.new(user: user, candidate: user)
   end

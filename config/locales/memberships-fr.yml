@@ -62,6 +62,8 @@ fr:
         active: "Active"
         expired: "Expirée"
         revoked: "Révoqué"
+        pending: "Paiement en cours"
+        unpaid: "Non payée"
         cancelled: "Annulé"
   membership_checks:
     granted: "Adhésion faculté accordée."
