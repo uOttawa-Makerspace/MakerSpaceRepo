@@ -17,7 +17,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
   describe ".change_roles!" do
     it "logs one [ROLE_CHANGE] line per user changed, naming the old role, the new one and the admin" do
       member = create(:user, :regular_user)
-      lines = logged_lines { described_class.change_roles!([member.id], "staff", actor: admin) }
+      lines = logged_lines { described_class.change_roles!([member.id], "staff", by: admin) }
       expect(lines).to eq(
         ["[ROLE_CHANGE] User##{member.id} role changed from 'regular_user' to 'staff' by Admin##{admin.id}"]
       )
@@ -32,7 +32,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
 
     it "logs nothing when the last-admin guard refuses the change" do
       lines = logged_lines do
-        expect { described_class.change_roles!([admin.id], "staff", actor: admin) }.to raise_error(User::LastAdminError)
+        expect { described_class.change_roles!([admin.id], "staff", by: admin) }.to raise_error(User::LastAdminError)
       end
       expect(lines).to be_empty
       expect(admin.reload.role).to eq("admin")
@@ -43,7 +43,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
     it "logs the users it promotes only" do
       member = create(:user, :regular_user)
       staff = create(:user, :staff)
-      lines = logged_lines { described_class.promote_to_staff!([member.id, staff.id, admin.id], actor: admin) }
+      lines = logged_lines { described_class.promote_to_staff!([member.id, staff.id, admin.id], by: admin) }
       expect(lines).to eq(
         ["[ROLE_CHANGE] User##{member.id} role changed from 'regular_user' to 'staff' by Admin##{admin.id}"]
       )
@@ -56,7 +56,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
       member = create(:user, :regular_user)
       space = create(:space)
       described_class.change_roles_and_spaces!([member.id], "volunteer", { staff.id.to_s => [space.id.to_s] },
-                                               actor: admin)
+                                               by: admin)
       expect(member.reload.role).to eq("volunteer")
       expect(staff.staff_spaces.pluck(:space_id)).to eq([space.id])
     end
@@ -66,7 +66,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
       member = create(:user, :regular_user)
       expect do
         described_class.change_roles_and_spaces!([member.id], "staff", { staff.id => [Space.maximum(:id).to_i + 1000] },
-                                                 actor: admin)
+                                                 by: admin)
       end.to raise_error(User::SpacesNotAssignedError)
       expect(member.reload.role).to eq("regular_user")
     end
@@ -75,7 +75,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
   describe ".restore_account!" do
     it "restores a deleted account and answers true" do
       member = create(:user, :regular_user)
-      described_class.delete_account!(member, actor: admin)
+      described_class.delete_account!(member, by: admin)
       expect(described_class.restore_account!(described_class.unscoped.find(member.id))).to be(true)
       expect(member.reload.deleted).to be(false)
     end

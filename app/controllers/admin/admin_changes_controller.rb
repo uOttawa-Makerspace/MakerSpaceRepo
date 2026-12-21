@@ -7,7 +7,7 @@ class Admin::AdminChangesController < AdminAreaController
 
   def index
     @subject = User.including_deleted.find(params[:subject_id]) if params[:subject_id].present?
-    @actors = AdminChange.actors
+    @actors = AdminChange.actor_users
     @pagy, @changes = pagy(listed_changes.newest_first, limit: 25)
   end
 
@@ -15,7 +15,7 @@ class Admin::AdminChangesController < AdminAreaController
 
   # One member's changes, or everyone's with the member of each loaded for its column.
   def listed_changes
-    changes = AdminChange.with_action(params[:kind]).by_actor(params[:actor_id].presence&.to_i).includes(:actor)
-    @subject ? changes.about(@subject) : changes.includes(:subject)
+    changes = AdminChange.with_action(params[:kind]).by_actor(params[:actor_id]).includes(:actor)
+    @subject ? changes.where(subject: @subject) : changes.includes(:subject)
   end
 end

@@ -21,7 +21,7 @@ RSpec.describe AdminChange, type: :model do
 
   describe "the table" do
     it "refuses an action outside the list, in the database too" do
-      expect { described_class.record!(:renamed, subject: member, actor: admin) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect { member.record_change!(:renamed, admin) }.to raise_error(ActiveRecord::RecordInvalid)
       expect do
         described_class.connection.execute(
           "INSERT INTO admin_changes (subject_id, action, occurred_at) VALUES (#{member.id}, 'renamed', now())"
@@ -37,21 +37,21 @@ RSpec.describe AdminChange, type: :model do
     end
 
     it "keeps the history of a deleted account and reads it" do
-      described_class.record!(:account_locked, subject: member, actor: admin)
-      User.delete_account!(member, actor: admin)
-      expect(described_class.about(member).newest_first.map(&:action)).to eq(%w[account_deleted account_locked])
-      expect(described_class.about(member).first.subject).to eq(User.unscoped.find(member.id))
+      member.record_change!(:account_locked, admin)
+      User.delete_account!(member, by: admin)
+      expect(member.admin_changes.newest_first.map(&:action)).to eq(%w[account_deleted account_locked])
+      expect(member.admin_changes.newest_first.last.subject).to eq(User.unscoped.find(member.id))
     end
 
     it "cannot be changed or destroyed once saved" do
-      change = described_class.record!(:account_locked, subject: member, actor: admin)
+      change = member.record_change!(:account_locked, admin)
       expect { change.update!(action: "account_unlocked") }.to raise_error(ActiveRecord::ReadOnlyRecord)
       expect { change.destroy }.to raise_error(ActiveRecord::ReadOnlyRecord)
       expect(described_class.sole.action).to eq("account_locked")
     end
 
     it "records the time of the change" do
-      described_class.record!(:account_locked, subject: member, actor: nil)
+      member.record_change!(:account_locked, nil)
       expect(described_class.sole.occurred_at).to eq(now)
     end
   end
@@ -59,17 +59,17 @@ RSpec.describe AdminChange, type: :model do
   describe "role changes" do
     it "records one row per user whose role changed, with the old and new role" do
       staff = create(:user, :staff)
-      User.change_roles!([member.id, staff.id], "staff", actor: admin)
+      User.change_roles!([member.id, staff.id], "staff", by: admin)
       expect(rows).to eq([row(member, "role_changed", from: "regular_user", to: "staff")])
     end
 
     it "records nothing for a user who already has the role, so a repeated change records once" do
-      2.times { User.change_roles!([member.id], "volunteer", actor: admin) }
+      2.times { User.change_roles!([member.id], "volunteer", by: admin) }
       expect(rows).to eq([row(member, "role_changed", from: "regular_user", to: "volunteer")])
     end
 
     it "records nothing when the last-admin guard refuses" do
-      expect { User.change_roles!([admin.id], "staff", actor: admin) }.to raise_error(User::LastAdminError)
+      expect { User.change_roles!([admin.id], "staff", by: admin) }.to raise_error(User::LastAdminError)
       expect(rows).to be_empty
     end
 
@@ -77,14 +77,14 @@ RSpec.describe AdminChange, type: :model do
       staff = create(:user, :staff)
       expect do
         missing = Space.maximum(:id).to_i + 1000
-        User.change_roles_and_spaces!([member.id], "staff", { staff.id => [missing] }, actor: admin)
+        User.change_roles_and_spaces!([member.id], "staff", { staff.id => [missing] }, by: admin)
       end.to raise_error(User::SpacesNotAssignedError)
       expect(rows).to be_empty
     end
 
     it "records a promotion to staff with the spaces added" do
       space = create(:space)
-      User.promote_and_add_spaces!([member.username], [space.id], actor: admin)
+      User.promote_and_add_spaces!([member.username], [space.id], by: admin)
       expect(rows).to eq([row(member, "role_changed", from: "regular_user", to: "staff"),
                           row(member, "spaces_changed", added: [space.id], removed: [])])
     end
@@ -104,7 +104,7 @@ RSpec.describe AdminChange, type: :model do
     before { [kept, dropped].each { |space| StaffSpace.create!(user: staff, space: space) } }
 
     it "records the spaces added and removed, once, and nothing when the same spaces are set again" do
-      2.times { User.assign_spaces_to!({ staff.id => [kept.id, added.id] }, admin) }
+      2.times { User.assign_spaces_to!({ staff.id => [kept.id, added.id] }, by: admin) }
       expect(rows).to eq([row(staff, "spaces_changed", added: [added.id], removed: [dropped.id])])
     end
 
@@ -148,13 +148,13 @@ RSpec.describe AdminChange, type: :model do
 
   describe "account deletion" do
     it "records a deletion and a restore, and nothing for a repeated restore" do
-      User.delete_account!(member, actor: admin)
-      2.times { User.restore_account!(User.unscoped.find(member.id), actor: admin) }
+      User.delete_account!(member, by: admin)
+      2.times { User.restore_account!(User.unscoped.find(member.id), by: admin) }
       expect(rows).to eq([row(member, "account_deleted"), row(member, "account_restored")])
     end
 
     it "records nothing when the deletion is refused" do
-      expect { User.delete_account!(admin, actor: admin) }.to raise_error(User::LastAdminError)
+      expect { User.delete_account!(admin, by: admin) }.to raise_error(User::LastAdminError)
       expect(rows).to be_empty
     end
   end
@@ -228,19 +228,19 @@ RSpec.describe AdminChange, type: :model do
 
   describe "#description" do
     it "names the roles, and says when there was none" do
-      change = described_class.record!(:role_changed, subject: member, actor: admin, from: nil, to: "staff")
+      change = member.record_change!(:role_changed, admin, from: nil, to: "staff")
       expect(change.description).to eq("Role changed from no role to staff")
     end
 
     it "names the spaces, keeping the id of a space that no longer exists" do
       space = create(:space, name: "Makerspace")
-      change = described_class.record!(:spaces_changed, subject: member, actor: admin, added: [space.id, 0],
+      change = member.record_change!(:spaces_changed, admin, added: [space.id, 0],
                                                          removed: [])
       expect(change.description).to eq("Spaces added: Makerspace, #0; removed: none")
     end
 
     it "gives the ids of the other changes" do
-      change = described_class.record!(:membership_granted, subject: member, actor: admin, membership_id: 7, days: 3)
+      change = member.record_change!(:membership_granted, admin, membership_id: 7, days: 3)
       expect(change.description).to eq("Custom membership #7 of 3 days granted")
     end
   end
@@ -249,12 +249,12 @@ RSpec.describe AdminChange, type: :model do
     it "filter by action and actor, and a blank filter keeps everything" do
       admin.update!(name: "Zoe Admin")
       other = create(:user, :admin, name: "alice Admin")
-      locked = described_class.record!(:account_locked, subject: member, actor: admin)
-      unlocked = described_class.record!(:account_unlocked, subject: member, actor: other)
+      locked = member.record_change!(:account_locked, admin)
+      unlocked = member.record_change!(:account_unlocked, other)
       expect(described_class.with_action("account_locked")).to eq([locked])
       expect(described_class.by_actor(other.id)).to eq([unlocked])
       expect(described_class.with_action("").by_actor(nil)).to contain_exactly(locked, unlocked)
-      expect(described_class.actors).to eq([other, admin])
+      expect(described_class.actor_users).to eq([other, admin])
     end
   end
 end

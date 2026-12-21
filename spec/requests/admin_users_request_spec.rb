@@ -1429,10 +1429,10 @@ RSpec.describe "Bulk role change atomicity", type: :request, mutant_expression: 
     a = create(:user, :staff)
     b = create(:user, :staff)
     calls = 0
-    allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |m, *args|
+    allow_any_instance_of(User).to receive(:change_role!).and_wrap_original do |m, *args, **kwargs|
       calls += 1
       raise ActiveRecord::StatementInvalid, "boom" if calls == 2
-      m.call(*args)
+      m.call(*args, **kwargs)
     end
     begin
       patch set_role_admin_users_path, params: { role: "regular_user", user_ids: [a.id, b.id] }

@@ -21,7 +21,7 @@ RSpec.describe CreateAdminChanges do
   end
 
   it "refuses to go down while the table holds history, and changes nothing" do
-    change = AdminChange.record!(:account_locked, subject: create(:user), actor: nil)
+    change = create(:user).record_change!(:account_locked, nil)
     expect { migrate(:down) }.to raise_error(ActiveRecord::IrreversibleMigration, /1 row\(s\) of change history/)
     expect(AdminChange.pluck(:id)).to eq([change.id])
   end

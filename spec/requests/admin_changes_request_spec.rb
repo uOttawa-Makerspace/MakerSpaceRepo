@@ -17,7 +17,7 @@ RSpec.describe "Admin change history", type: :request, mutant_expression: "Admin
   def login!(user) = post(login_authentication_path, params: { username_email: user.username, password: password })
 
   def record(action, at:, subject: member, actor: admin, **details)
-    travel_to(at) { AdminChange.record!(action, subject: subject, actor: actor, **details) }
+    travel_to(at) { subject.record_change!(action, actor, **details) }
   end
 
   def listed_changes
@@ -70,7 +70,7 @@ RSpec.describe "Admin change history", type: :request, mutant_expression: "Admin
     it "lists one member's changes, a deleted member's included, without the member column" do
       record(:account_locked, at: start)
       record(:account_locked, at: start, subject: other_admin)
-      User.delete_account!(member, actor: admin)
+      User.delete_account!(member, by: admin)
       login!(admin)
       get admin_admin_changes_path, params: { subject_id: member.id }
       expect(response.body).to include("Change history of Mia Member")

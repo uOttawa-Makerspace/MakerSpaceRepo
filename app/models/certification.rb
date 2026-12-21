@@ -293,7 +293,7 @@ class Certification < ApplicationRecord
 
   def record_standing_change(by)
     action = active ? :certification_restored : :certification_demoted
-    AdminChange.record!(action, subject: user, actor: by, certification_id: id)
+    user.record_change!(action, by, certification_id: id)
   end
 
   def demotion_sentence(name, reason)

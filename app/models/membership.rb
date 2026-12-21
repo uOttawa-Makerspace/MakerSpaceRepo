@@ -80,7 +80,7 @@ class Membership < ApplicationRecord
 
     transaction do
       update!(status: 'revoked')
-      AdminChange.record!(:membership_revoked, subject: user, actor: by, membership_id: id)
+      user.record_change!(:membership_revoked, by, membership_id: id)
     end
   end
 
@@ -103,7 +103,7 @@ class Membership < ApplicationRecord
       raise DuplicateGrant if recent_custom_grant?(user, tier, days)
 
       create_stacked!(user, tier, days).tap do |membership|
-        AdminChange.record!(:membership_granted, subject: user, actor: by, membership_id: membership.id, days: days)
+        user.record_change!(:membership_granted, by, membership_id: membership.id, days: days)
       end
     end
   end

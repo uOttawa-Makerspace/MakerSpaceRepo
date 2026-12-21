@@ -41,7 +41,7 @@ RSpec.describe "Recording admin changes from the admin pages", type: :request do
   end
 
   it "records a restore of a deleted account" do
-    User.delete_account!(member, actor: admin)
+    User.delete_account!(member, by: admin)
     patch restore_user_admin_users_path, params: { id: member.id }
     expect(recorded).to eq([[member.id, admin.id, "account_deleted"], [member.id, admin.id, "account_restored"]])
   end
