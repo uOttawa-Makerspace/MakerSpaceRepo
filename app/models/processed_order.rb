@@ -39,6 +39,13 @@ class ProcessedOrder < ApplicationRecord
   def self.backoff(attempts) = (attempts**5 + 60).seconds
 
   scope :unapplied, -> { where.not(status: "applied") }
+  scope :received, -> { where(status: "received") }
+  scope :failed, -> { where(status: "failed") }
+  # Received orders due for longer than STRANDED_AFTER: nothing has applied them (the rows report_stranded reports).
+  scope :stranded, -> { received.where(next_attempt_at: ...STRANDED_AFTER.ago) }
+  # Received orders waiting for a retry after a failed run (an order running its first attempt has attempts 1 too, but
+  # no error yet).
+  scope :retrying, -> { received.where(attempts: 1..).where.not(last_error: [nil, ""]) }
 
   # An applied order whose last_error says part of it was refused (for example a payment for a membership that was no
   # longer pending). The order is applied, and staff reconcile the payment by hand: rake shop_orders:refused.

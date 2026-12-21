@@ -48,6 +48,12 @@ class Help < ApplicationRecord
   validates :source, inclusion: { in: [HELP_PAGE, APP] }
 
   scope :unfinished, -> { where(UNFINISHED) }
+  # Unfinished requests sent since `since` that were queued again more than MAX_RESENDS times: the sweep reported them
+  # and gave up.
+  scope :given_up, ->(since:) { unfinished.where("resends > ?", MAX_RESENDS).where(created_at: since..) }
+  # Unfinished requests the sweep is still queueing again: not given up, and unchanged for more than RESEND_AFTER
+  # (the same updated_at window the sweep claims on, so a request whose job is still running is not counted).
+  scope :retrying, -> { unfinished.where(resends: ..MAX_RESENDS).where(updated_at: ...RESEND_AFTER.ago) }
 
   # Keeps the text readable: a zero-width joiner after @ and # (and GH-) stops GitHub from
   # linking, and < > & are escaped so no raw HTML gets through.

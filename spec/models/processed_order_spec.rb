@@ -149,4 +149,38 @@ RSpec.describe ProcessedOrder do
       expect(reports.sole.last[:context]).to include(status: "applied")
     end
   end
+
+  describe "status scopes" do
+    before { travel_to(Time.zone.parse("2026-11-18 12:00")) }
+
+    def order(ref, **attributes)
+      described_class.create!(provider: "shopify", provider_ref: ref, topic: "orders/paid", payload: {}, **attributes)
+    end
+
+    it "finds the received and the failed orders" do
+      received = order("1")
+      failed = order("2", status: "failed")
+      order("3", status: "applied")
+
+      expect(described_class.received).to contain_exactly(received)
+      expect(described_class.failed).to contain_exactly(failed)
+    end
+
+    it "finds the received orders due for longer than STRANDED_AFTER" do
+      stranded = order("1", next_attempt_at: described_class::STRANDED_AFTER.ago - 1.minute)
+      order("2", next_attempt_at: described_class::STRANDED_AFTER.ago + 1.minute)
+      order("3", status: "failed", next_attempt_at: 1.day.ago)
+
+      expect(described_class.stranded).to contain_exactly(stranded)
+    end
+
+    it "finds the received orders waiting for a retry, not one running its first attempt" do
+      retrying = order("1", attempts: 1, last_error: "Timeout::Error")
+      order("2", attempts: 1, leased_until: 10.minutes.from_now)
+      order("3", attempts: 2, last_error: "")
+      order("4", status: "failed", attempts: 10, last_error: "Timeout::Error")
+
+      expect(described_class.retrying).to contain_exactly(retrying)
+    end
+  end
 end

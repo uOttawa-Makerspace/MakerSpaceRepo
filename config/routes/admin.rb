@@ -205,6 +205,8 @@ namespace :admin do
   end
 
   resources :memberships, only: [:index, :update]
+
+  resource :integration_health, only: :show
   
 end
 # For singular routes
