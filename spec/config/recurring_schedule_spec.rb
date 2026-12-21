@@ -94,6 +94,14 @@ RSpec.describe "config/recurring.yml" do
     end
   end
 
+  it "deletes recorded errors older than 30 days every night in production and staging" do
+    %w[production staging].each do |env|
+      expect(config.dig(env, "recorded_error_cleanup"))
+        .to include("class" => "RecordedErrorCleanupJob", "schedule" => "every day at 3:20am")
+    end
+    expect(Fugit.parse("every day at 3:20am", multi: :fail)).to be_a(Fugit::Cron)
+  end
+
   it "keeps the maintenance jobs that were already scheduled" do
     %w[production staging].each do |env|
       expect(config.fetch(env).keys).to include("clear_solid_queue_finished_jobs", "tap_box_log_cleanup", "kiosk_sign_event_cleanup")

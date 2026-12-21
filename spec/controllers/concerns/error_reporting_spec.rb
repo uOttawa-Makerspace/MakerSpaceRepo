@@ -24,6 +24,13 @@ RSpec.describe ErrorReporting do
     end
   end
 
+  describe ".reference_for" do
+    it "is the first 8 characters of a request id, and empty without one" do
+      expect(described_class.reference_for(request_id)).to eq("3f2a9c1e")
+      expect(described_class.reference_for(nil)).to eq("")
+    end
+  end
+
   describe "#report_unexpected" do
     let(:error) { RuntimeError.new("boom").tap { |e| e.set_backtrace(["app/a.rb:1"]) } }
 

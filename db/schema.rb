@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1348,6 +1348,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
     t.index ["expires_at"], name: "index_rate_limit_counters_on_expires_at"
   end
 
+  create_table "recorded_errors", force: :cascade do |t|
+    t.string "reference", null: false
+    t.string "request_id", null: false
+    t.string "error_class", null: false
+    t.string "message", null: false
+    t.string "source", null: false
+    t.string "http_method", null: false
+    t.string "path", null: false
+    t.integer "user_id"
+    t.boolean "handled", null: false
+    t.datetime "occurred_at", null: false
+    t.index ["occurred_at"], name: "index_recorded_errors_on_occurred_at"
+    t.index ["reference"], name: "index_recorded_errors_on_reference"
+    t.index ["user_id"], name: "index_recorded_errors_on_user_id"
+  end
+
   create_table "recurrence_rule_rewrites", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.text "migration_version", null: false
@@ -2141,6 +2157,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
   add_foreign_key "questions_trainings", "questions"
   add_foreign_key "questions_trainings", "trainings"
   add_foreign_key "quick_access_links", "users"
+  add_foreign_key "recorded_errors", "users", on_delete: :nullify
   add_foreign_key "repo_files", "learning_modules"
   add_foreign_key "repo_files", "proficient_projects"
   add_foreign_key "repo_files", "project_proposals"

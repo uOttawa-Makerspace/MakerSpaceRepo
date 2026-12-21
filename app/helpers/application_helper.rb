@@ -85,6 +85,12 @@ module ApplicationHelper
     @user ||= User.new
   end
 
+  # The signed-in user if this request already looked them up (session or token), else nil. Never looks them up:
+  # no query and no change to the session. Error reporting reads it (RecordedError).
+  def loaded_user
+    @session_user || @jwt_user
+  end
+
   # The cookie-session user, or nil. A session that is idle-expired (72h), whose
   # stored token_version no longer matches the user's (password changed/reset
   # elsewhere; a session without the key is version 0), or whose user was

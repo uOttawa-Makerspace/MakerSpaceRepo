@@ -5,6 +5,8 @@ namespace :admin do
 
   resources :announcements
 
+  resources :recorded_errors, only: :index
+
   resources :deleted_repositories, only: :index do
     resource :restoration, only: :create, module: :deleted_repositories
   end

@@ -44,6 +44,7 @@
 - admin/keys/revoke.html.erb
 - admin/keys/show.html.erb
 - admin/memberships/index.html.erb
+- admin/recorded_errors/index.html.erb
 - admin/report_generator/index.html.erb
 - admin/settings/index.html.erb
 - admin/skills/edit.html.erb
