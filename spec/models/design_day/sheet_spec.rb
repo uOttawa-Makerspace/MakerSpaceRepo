@@ -120,6 +120,24 @@ RSpec.describe DesignDay::Sheet, type: :model do
     expect(source).to have_received(:tabs).with("SHEET2", described_class::TABS).once
   end
 
+  describe "#cached_at" do
+    it "is the time the cached copy was fetched, without asking Google" do
+      allow(source).to receive(:tabs)
+      cache.write(%w[design_day_sheet SHEET1], { "fetched_at" => 5.minutes.ago.iso8601, "tabs" => {} })
+
+      expect(sheet.cached_at).to eq(5.minutes.ago.change(usec: 0))
+      expect(source).not_to have_received(:tabs)
+    end
+
+    it "is nil without a copy, or when the copy's time cannot be read" do
+      expect(sheet.cached_at).to be_nil
+      cache.write(%w[design_day_sheet SHEET1], { "fetched_at" => "not a time" })
+      expect(sheet.cached_at).to be_nil
+      cache.write(%w[design_day_sheet SHEET1], "garbage")
+      expect(sheet.cached_at).to be_nil
+    end
+  end
+
   it "is configured only by a sheet id, not a link or a blank" do
     expect(sheet("1AbC-d_9")).to be_configured
     expect(sheet("")).not_to be_configured

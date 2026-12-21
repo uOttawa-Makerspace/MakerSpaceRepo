@@ -101,10 +101,11 @@ shared: &shared
   #     class: MembershipExpiryJob
   #     schedule: every day at 4am
 
-  # Keeps one Google Calendar push channel live (stops the old one); see GoogleCalendar::WebhookRegistrar.
+  # Keeps one Google Calendar push channel live: registers a new one (and stops the old one) once the live channel
+  # has 3.5 days or less left (day 4 of its 7 days), otherwise does nothing; see GoogleCalendar::WebhookRegistrar.renew!.
   google_calendar_webhook:
-    command: "GoogleCalendar::WebhookRegistrar.register!"
-    schedule: every sunday at 3am
+    command: "GoogleCalendar::WebhookRegistrar.renew!"
+    schedule: every day at 3am
 
   # Queues again Google Calendar pushes and removals of events that were never confirmed (GoogleCalendar::PendingChange).
   google_calendar_resend:

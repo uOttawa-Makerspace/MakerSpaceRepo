@@ -24,6 +24,7 @@
 - admin/drop_off_locations/index.html.erb
 - admin/drop_off_locations/new.html.erb
 - admin/index.html.erb
+- admin/integration_healths/show.html.erb
 - admin/job_options/edit.html.erb
 - admin/job_options/new.html.erb
 - admin/job_service_groups/edit.html.erb
@@ -65,6 +66,7 @@
 - admin/uni_programs/index.html.erb
 - admin/users/edit.html.erb
 - admin/users/index.html.erb
+- admin/users/inspections/show.html.erb
 - admin/users/manage_roles.erb
 - admin/users/search.html.erb
 - admin/users/show.html.erb

@@ -36,6 +36,9 @@
           <% end %>
         <% end %>
       </div>
+      <div class="user-info">
+        <i class="fa-solid fa-magnifying-glass"></i> <%= link_to t('admin.users.inspections.link'), admin_user_inspection_path(@edit_admin_user) %>
+      </div>
       <% if @edit_admin_user.gender.present? %>
         <div class="user-info">
           <i class="fa-solid fa-transgender"></i> <%= @edit_admin_user.gender %>

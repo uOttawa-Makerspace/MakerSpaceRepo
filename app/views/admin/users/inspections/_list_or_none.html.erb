@@ -1,0 +1,10 @@
+<%# Rendered as a layout (render layout: 'list_or_none', locals: { items: }): each item through the block, or "None". %>
+<% if items.any? %>
+  <ul class="list-unstyled mb-0">
+    <% items.each do |item| %>
+      <li><%= yield item %></li>
+    <% end %>
+  </ul>
+<% else %>
+  <%= t('admin.users.inspections.none') %>
+<% end %>

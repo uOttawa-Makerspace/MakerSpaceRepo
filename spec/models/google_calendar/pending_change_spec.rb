@@ -161,4 +161,18 @@ RSpec.describe GoogleCalendar::PendingChange do
       expect(change.reload.attempts).to eq(1)
     end
   end
+
+  describe ".given_up and .retrying" do
+    it "split the changes resent at least once by whether they reached MAX_RESENDS" do
+      max = described_class::MAX_RESENDS
+      waiting = described_class.ask_push(7)
+      retrying = described_class.ask_push(8).tap { |change| change.update_columns(attempts: 1) }
+      last_try = described_class.ask_push(9).tap { |change| change.update_columns(attempts: max - 1) }
+      given_up = described_class.ask_push(10).tap { |change| change.update_columns(attempts: max) }
+
+      expect(described_class.retrying).to contain_exactly(retrying, last_try)
+      expect(described_class.given_up).to contain_exactly(given_up)
+      expect(described_class.retrying.or(described_class.given_up)).not_to include(waiting)
+    end
+  end
 end

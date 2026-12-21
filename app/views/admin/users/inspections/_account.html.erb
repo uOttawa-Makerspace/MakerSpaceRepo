@@ -1,0 +1,35 @@
+<% refusal = user.sign_in_refusal %>
+<section class="card h-100" id="inspection-account" aria-labelledby="inspection-account-heading">
+  <h2 class="card-header h5" id="inspection-account-heading"><%= t('.heading') %></h2>
+  <dl class="card-body row mb-0">
+    <dt class="col-sm-5"><%= t('.sign_in') %></dt>
+    <dd class="col-sm-7">
+      <% if refusal %>
+        <span class="badge text-bg-danger"><%= t('.cannot_sign_in') %></span>
+        <%= t(".refusals.#{refusal}") %>
+      <% else %>
+        <span class="badge text-bg-success"><%= t('.can_sign_in') %></span>
+      <% end %>
+    </dd>
+    <dt class="col-sm-5"><%= t('.role') %></dt>
+    <dd class="col-sm-7"><%= admin_role_label(user) %></dd>
+    <% if user.deactivated? %>
+      <dt class="col-sm-5"><%= t('.deactivated') %></dt>
+      <dd class="col-sm-7"><%= admin_time(user.deactivated_at) %></dd>
+    <% end %>
+    <% if user.flagged? %>
+      <dt class="col-sm-5"><%= t('.flagged') %></dt>
+      <dd class="col-sm-7"><%= user.flag_message.presence || t('admin.users.inspections.yes') %></dd>
+    <% end %>
+    <dt class="col-sm-5"><%= t('.card') %></dt>
+    <dd class="col-sm-7"><%= user.rfid ? t('.card_linked') : t('.card_none') %></dd>
+    <dt class="col-sm-5"><%= t('.booking') %></dt>
+    <dd class="col-sm-7"><%= t(".booking_states.#{user.booking_access_state}") %></dd>
+    <dt class="col-sm-5"><%= t('.locale') %></dt>
+    <dd class="col-sm-7"><%= user.locale.presence || t('.locale_unset') %></dd>
+    <dt class="col-sm-5"><%= t('.created') %></dt>
+    <dd class="col-sm-7"><%= admin_time(user.created_at) %></dd>
+    <dt class="col-sm-5"><%= t('.last_seen') %></dt>
+    <dd class="col-sm-7"><%= user.last_seen_at ? admin_time(user.last_seen_at, format: :admin_date_seconds) : t('admin.users.inspections.never') %></dd>
+  </dl>
+</section>

@@ -165,6 +165,9 @@ module PageCrawl
     end
 
     def build
+      # The queue tables, which the test environment builds in the example's transaction (db/queue_schema.rb): the
+      # admin integrations health page reads them.
+      make(:queue_tables) { ActiveRecord::Migration.suppress_messages { load Rails.root.join("db/queue_schema.rb") } }
       make(:target) { create(:user, :regular_user) }
       records[:user] = records[:target]
       records[:target_username] = records[:target]&.username

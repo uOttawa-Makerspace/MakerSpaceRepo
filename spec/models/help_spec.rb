@@ -320,4 +320,36 @@ RSpec.describe Help, type: :model do
       expect(Help.unfinished).to include(help)
     end
   end
+
+  describe "unfinished request scopes" do
+    before { travel_to(Time.zone.parse("2026-11-18 12:00")) }
+
+    # Inserted directly: saving through the model validates the rich-text comments these scopes never read.
+    def help(**attributes)
+      defaults = { name: "Pat", email: "pat@example.test", subject: "A long enough subject", source: Help::APP,
+                   resends: 0, created_at: Time.current, updated_at: Time.current }
+      Help.find(Help.insert_all!([defaults.merge(attributes)]).first["id"])
+    end
+
+    it "finds the unfinished requests given up since a time" do
+      given_up = help(resends: Help::MAX_RESENDS + 1, created_at: 2.days.ago)
+      help(resends: Help::MAX_RESENDS + 1, created_at: 40.days.ago)
+      help(resends: Help::MAX_RESENDS + 1, created_at: 2.days.ago, filed_at: 1.day.ago, mailed_at: 1.day.ago)
+      help(resends: Help::MAX_RESENDS, created_at: 2.days.ago)
+
+      expect(Help.given_up(since: 30.days.ago)).to contain_exactly(given_up)
+    end
+
+    it "finds the unfinished requests still being queued again past the resend delay" do
+      stale = Help::RESEND_AFTER.ago - 1.minute
+      retrying = help(resends: Help::MAX_RESENDS, created_at: stale, updated_at: stale)
+      help(created_at: Help::RESEND_AFTER.ago + 1.minute)
+      help(resends: Help::MAX_RESENDS + 1, created_at: 1.day.ago, updated_at: 1.day.ago)
+      help(created_at: 1.day.ago, updated_at: 1.day.ago, filed_at: 1.hour.ago, mailed_at: 1.hour.ago)
+      # Sent long ago, but its job is still at work: the row changed within the resend delay.
+      help(created_at: 1.day.ago, updated_at: Help::RESEND_AFTER.ago + 1.minute)
+
+      expect(Help.retrying).to contain_exactly(retrying)
+    end
+  end
 end

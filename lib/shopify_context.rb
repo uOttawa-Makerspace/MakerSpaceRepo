@@ -63,6 +63,11 @@ module ShopifyContext
 
   REQUIRED_KEYS = %i[api_key password shop_name api_version].freeze
 
+  # The REQUIRED_KEYS that `config` (a credentials.<env>.shopify section) leaves blank.
+  def self.missing_keys(config)
+    REQUIRED_KEYS.reject { |key| config[key].present? }
+  end
+
   # The Admin API version the credentials give (credentials.<env>.shopify.api_version); "" when it is not set.
   # Every request goes to /admin/api/<this version>/graphql.json.
   def self.configured_api_version
@@ -122,7 +127,7 @@ module ShopifyContext
   # or SetupFailed, whose messages hold key names / an error class and never a value.
   def self.setup_context
     config = Rails.application.credentials.dig(Rails.env.to_sym, :shopify) || {}
-    missing = REQUIRED_KEYS.reject { |key| config[key].present? }
+    missing = missing_keys(config)
     return [nil, MissingConfig.new(missing)] unless missing.empty?
 
     args = {

@@ -30,6 +30,8 @@ class Membership < ApplicationRecord
 
   scope :active, -> { where('end_date > ?', Time.current).where(status: :paid).order(end_date: :desc) }
 
+  scope :newest_first, -> { order(created_at: :desc, id: :desc) }
+
   delegate :duration, to: :membership_tier
 
   def self.shopify_draft_order_key_name

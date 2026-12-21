@@ -12,7 +12,7 @@ RSpec.describe "config/recurring.yml" do
     "active_volunteers_status" => ["Program.refresh_volunteer_activity!", "every day at 2am"],
     "clear_printer_sessions" => ["PrinterSession.clear_in_use!", "every day at 2:30am"],
     "locker_expiry_notices" => ["LockerRental.notify_expired_rentals!", "every day at 8:30am"],
-    "google_calendar_webhook" => ["GoogleCalendar::WebhookRegistrar.register!", "every sunday at 3am"]
+    "google_calendar_webhook" => ["GoogleCalendar::WebhookRegistrar.renew!", "every day at 3am"]
   }.each do |key, (command, schedule)|
     %w[production staging].each do |env|
       it "runs #{key} in #{env} as #{schedule}" do

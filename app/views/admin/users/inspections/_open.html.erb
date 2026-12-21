@@ -1,0 +1,30 @@
+<section class="card h-100" id="inspection-open" aria-labelledby="inspection-open-heading">
+  <h2 class="card-header h5" id="inspection-open-heading"><%= t('.heading') %></h2>
+  <dl class="card-body row mb-0">
+    <dt class="col-sm-5"><%= t('.cart') %></dt>
+    <dd class="col-sm-7"><%= open_cart ? t('.cart_since', date: admin_time(open_cart.created_at)) : t('admin.users.inspections.none') %></dd>
+    <dt class="col-sm-5"><%= t('.job_orders') %></dt>
+    <dd class="col-sm-7">
+      <%= render layout: 'list_or_none', locals: { items: job_orders } do |job_order| %>
+        <%= t('admin.users.inspections.open.job_order', id: job_order.id, status: job_order.latest_status&.job_status&.t_name) %>
+      <% end %>
+    </dd>
+    <dt class="col-sm-5"><%= t('.bookings') %></dt>
+    <dd class="col-sm-7">
+      <%= render layout: 'list_or_none', locals: { items: bookings } do |booking| %>
+        <%= t('admin.users.inspections.open.booking', room: booking.sub_space&.name, time: admin_time(booking.start_time, format: :admin_date_seconds)) %>
+      <% end %>
+    </dd>
+    <dt class="col-sm-5"><%= t('.lockers') %></dt>
+    <dd class="col-sm-7">
+      <%= render layout: 'list_or_none', locals: { items: locker_rentals } do |rental| %>
+        <%= link_to t('admin.users.inspections.open.locker', locker: rental.locker&.specifier || '—', state: t("lockers.state.#{rental.state}")), locker_rental_path(rental) %>
+        <% if rental.owned_until %>
+          <span class="text-body-secondary"><%= t('admin.users.inspections.open.locker_until', date: admin_time(rental.owned_until)) %></span>
+        <% end %>
+      <% end %>
+    </dd>
+    <dt class="col-sm-5"><%= t('.help') %></dt>
+    <dd class="col-sm-7"><%= undelivered_help_count.positive? ? t('.help_undelivered', count: undelivered_help_count) : t('admin.users.inspections.none') %></dd>
+  </dl>
+</section>

@@ -27,6 +27,10 @@ module GoogleCalendar
     IDENTITY = %i[action event_id google_event_id shadowing_hour_id].freeze
 
     scope :due, -> { where(updated_at: ...RESEND_AFTER.ago, attempts: ...MAX_RESENDS) }
+    # Resent MAX_RESENDS times and reported: left for staff (asking for the change again starts it over).
+    scope :given_up, -> { where(attempts: MAX_RESENDS..) }
+    # Resent at least once and not given up yet.
+    scope :retrying, -> { where(attempts: 1...MAX_RESENDS) }
 
     # Records that the event's current state has to reach Google, and returns the row.
     def self.ask_push(event_id)

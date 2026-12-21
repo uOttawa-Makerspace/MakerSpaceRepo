@@ -24,6 +24,7 @@ en:
       drop_off_locations: "Drop-Off Locations"
       deleted_repositories: "Deleted Repositories"
       unclaimed_cc_money: "Unclaimed CCs"
+      integration_health: "Integrations health"
       programs: "Programs"
     users:
       rfid_current: "%{card} (current)"
@@ -377,6 +378,7 @@ fr:
       drop_off_locations: "Lieux de dépôt"
       deleted_repositories: "Dépôts supprimés"
       unclaimed_cc_money: "CC non réclamés"
+      integration_health: "État des intégrations"
       programs: "Programmes"
     users:
       rfid_current: "%{card} (actuelle)"
