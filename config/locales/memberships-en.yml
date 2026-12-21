@@ -65,6 +65,8 @@ en:
         active: "Active"
         expired: "Expired"
         revoked: "Revoked"
+        pending: "Checkout open"
+        unpaid: "Not paid"
         cancelled: "Cancelled"
   membership_checks:
     granted: "Faculty membership granted."
