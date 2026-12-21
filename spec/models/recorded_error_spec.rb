@@ -139,6 +139,7 @@ RSpec.describe RecordedError do
 
     describe "the per-minute limit" do
       it "records up to PER_MINUTE errors a minute, then skips and logs each skipped one" do
+        freeze_time
         recorded(at: 2.minutes.ago)
         (RecordedError::PER_MINUTE - 1).times { recorded(at: 30.seconds.ago) }
         expect(described_class.record!(RuntimeError.new("boom"), controller: controller, handled: true)).to be_persisted

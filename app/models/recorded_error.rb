@@ -41,6 +41,8 @@ class RecordedError < ApplicationRecord
     # Records `error` with the request, action and the already loaded user of `controller`, in a savepoint (a failed
     # write leaves a caller's open transaction usable) and under WRITE_TIMEOUT. Returns the row, or nil when nothing
     # was written: a database connectivity error, or PER_MINUTE rows already written in the last minute (logged).
+    # When the caller's transaction was already aborted by a database error, the savepoint itself raises and nothing is
+    # recorded; the subscriber logs that and Airbrake still has the error.
     def record!(error, controller:, handled:)
       return if connectivity_error?(error)
 
