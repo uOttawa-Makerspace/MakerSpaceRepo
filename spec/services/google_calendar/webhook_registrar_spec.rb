@@ -7,6 +7,7 @@ require "rails_helper"
 # (events.watch); the service-account authorizer is replaced by a request signer.
 RSpec.describe GoogleCalendar::WebhookRegistrar do
   include Chunk18GoogleHelpers
+  include ActiveSupport::Testing::TimeHelpers
 
   WATCH_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events/watch"
 
@@ -84,7 +85,8 @@ RSpec.describe GoogleCalendar::WebhookRegistrar do
         stub_stop
         described_class.register!
         expect(a_request(:post, WATCH_URL)).to have_been_made.once
-        expect(a_request(:post, STOP_URL).with { |r| JSON.parse(r.body)["id"] == "fresh-yesterday" }).to have_been_made.once
+        expect(a_request(:post, STOP_URL).with { |r| JSON.parse(r.body)["id"] == "fresh-yesterday" })
+          .to have_been_made.once
         expect(GoogleCalendarChannel.pluck(:channel_id, :sync_token)).to eq([%w[forced KEEP]])
       end
 
@@ -169,19 +171,109 @@ RSpec.describe GoogleCalendar::WebhookRegistrar do
     end
   end
 
+  describe ".renew!" do
+    let(:stop_url) { "https://www.googleapis.com/calendar/v3/channels/stop" }
+
+    around { |example| travel_to(Time.zone.local(2026, 12, 9, 3, 0, 5)) { example.run } }
+
+    def channel(id, expires_at, sync_token: nil)
+      GoogleCalendarChannel.create!(channel_id: id, resource_id: "res-#{id}", expires_at:, sync_token:)
+    end
+
+    it "registers a channel when there is none" do
+      stub_watch(id: "first")
+      expect(described_class.renew!).to have_attributes(channel_id: "first")
+      expect(GoogleCalendarChannel.pluck(:channel_id)).to eq(["first"])
+    end
+
+    it "replaces an expired channel (a missed week)" do
+      channel("lapsed", 1.day.ago, sync_token: "LAPSED")
+      stub_watch(id: "back")
+      described_class.renew!
+      expect(a_request(:post, stop_url)).not_to have_been_made
+      expect(GoogleCalendarChannel.pluck(:channel_id, :sync_token)).to eq([%w[back LAPSED]])
+    end
+
+    it "replaces a live channel with 3.5 days or less left, stopping it and keeping its sync token" do
+      channel("ending", 3.days.from_now + 12.hours, sync_token: "TOKEN")
+      stub_watch(id: "next")
+      stub_request(:post, stop_url).to_return(status: 204, body: "")
+      described_class.renew!
+      expect(a_request(:post, stop_url).with { |r| JSON.parse(r.body)["id"] == "ending" }).to have_been_made.once
+      expect(GoogleCalendarChannel.pluck(:channel_id, :sync_token)).to eq([%w[next TOKEN]])
+    end
+
+    it "does nothing, and does not call Google, while a channel has more than 3.5 days left" do
+      keep = channel("live", 3.days.from_now + 12.hours + 1.minute, sync_token: "TOKEN")
+      expect(described_class.renew!).to be_nil
+      expect(a_request(:any, /googleapis/)).not_to have_been_made
+      expect(GoogleCalendarChannel.all).to contain_exactly(keep)
+      expect(keep.reload).to have_attributes(sync_token: "TOKEN", expires_at: 3.days.from_now + 12.hours + 1.minute)
+    end
+
+    it "counts the channel with the most time left, ignoring an older one about to expire" do
+      channel("leftover", 1.hour.from_now)
+      fresh = channel("fresh", 6.days.from_now)
+      described_class.renew!
+      expect(a_request(:any, /googleapis/)).not_to have_been_made
+      expect(GoogleCalendarChannel.where(channel_id: "fresh")).to contain_exactly(fresh)
+    end
+
+    it "registers once when run twice in a row" do
+      channel("ending", 1.day.from_now)
+      stub_watch(id: "next")
+      stub_request(:post, stop_url).to_return(status: 204, body: "")
+      described_class.renew!
+      expect(described_class.renew!).to be_nil
+      expect(a_request(:post, WATCH_URL)).to have_been_made.once
+      expect(GoogleCalendarChannel.pluck(:channel_id)).to eq(["next"])
+    end
+  end
+
+  describe ".renew! over a channel's week of daily 3am runs" do
+    let(:stop_url) { "https://www.googleapis.com/calendar/v3/channels/stop" }
+    let(:created_at) { Time.zone.local(2026, 12, 6, 3, 0, 9) } # day 0's run, a few seconds after 3am
+
+    # A run at 3am (a few seconds after, but earlier in the minute than day 0's run, the unlucky side).
+    def renew_on(day)
+      travel_to(created_at.beginning_of_minute + day.days + 2.seconds) { described_class.renew! }
+    end
+
+    before do
+      stub_request(:post, stop_url).to_return(status: 204, body: "")
+      travel_to(created_at) do
+        stub_watch(id: "day-0", expiration: ((created_at + 7.days).to_f * 1000).to_i)
+        described_class.renew!
+      end
+      stub_watch(id: "renewed", expiration: ((created_at + 11.days).to_f * 1000).to_i)
+    end
+
+    it "leaves the channel alone on days 1 to 3 and replaces it on day 4, when it has 3 days left" do
+      (1..3).each { |day| expect(renew_on(day)).to be_nil }
+      expect(GoogleCalendarChannel.pluck(:channel_id)).to eq(["day-0"])
+      expect(renew_on(4)).to have_attributes(channel_id: "renewed")
+      expect(GoogleCalendarChannel.pluck(:channel_id)).to eq(["renewed"])
+    end
+
+    it "still replaces it before it expires when the runs of days 4 and 5 are both missed" do
+      expect(renew_on(6)).to have_attributes(channel_id: "renewed")
+      expect(a_request(:post, stop_url).with { |r| JSON.parse(r.body)["id"] == "day-0" }).to have_been_made.once
+    end
+  end
+
   describe RenewGoogleCalendarWebhooksJob do
     def channel(id, expires_at, sync_token: nil)
       GoogleCalendarChannel.create!(channel_id: id, resource_id: "res-#{id}", expires_at: expires_at, sync_token: sync_token)
     end
 
-    it "leaves channels that expire in more than 2 days alone" do
-      keep = channel("keep", 3.days.from_now)
+    it "leaves channels that expire in more than 3.5 days alone" do
+      keep = channel("keep", 4.days.from_now)
       described_class.perform_now
       expect(a_request(:post, WATCH_URL)).not_to have_been_made
       expect(GoogleCalendarChannel.all).to contain_exactly(keep)
     end
 
-    it "replaces channels expiring within 2 days (or already expired) by one fresh channel" do
+    it "replaces channels expiring within 3.5 days (or already expired) by one fresh channel" do
       channel("soon", 1.day.from_now, sync_token: "TOKEN")
       channel("late", 1.hour.ago)
       stub_watch(id: "renewed")
@@ -190,6 +282,12 @@ RSpec.describe GoogleCalendar::WebhookRegistrar do
       expect(WebMock).to have_requested(:post, WATCH_URL).once
       expect(GoogleCalendarChannel.pluck(:channel_id)).to eq(["renewed"])
       expect(GoogleCalendarChannel.find_by(channel_id: "renewed").sync_token).to eq("TOKEN")
+    end
+
+    it "registers a channel when there is none" do
+      stub_watch(id: "first")
+      described_class.perform_now
+      expect(GoogleCalendarChannel.pluck(:channel_id)).to eq(["first"])
     end
 
     it "a failure while registering keeps the old row" do
