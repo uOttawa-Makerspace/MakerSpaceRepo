@@ -54,7 +54,7 @@ jobs:
           echo "Runtime log: $(wc -l < tmp/parallel_runtime_rspec.log) files"
 
       - name: Upload the runtime log for the shards
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: parallel-runtime-base
           path: tmp/parallel_runtime_rspec.log
@@ -181,7 +181,7 @@ jobs:
       # The coverage job merges the three parts and saves them for the next run.
       - name: Upload parallel runtime log
         if: always() && hashFiles('tmp/parallel_runtime_rspec.log') != ''
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: parallel-runtime-shard-${{ matrix.shard }}
           # a re-run of this job replaces the artifact of the failed attempt
@@ -192,7 +192,7 @@ jobs:
       # .resultset.json is a hidden file, which upload-artifact skips unless told otherwise.
       - name: Upload coverage results
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-shard-${{ matrix.shard }}
           # a re-run of this job replaces the artifact of the failed attempt
@@ -204,7 +204,7 @@ jobs:
 
       - name: Upload accessibility report
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: axe-report-shard-${{ matrix.shard }}
           # a re-run of this job replaces the artifact of the failed attempt
@@ -215,7 +215,7 @@ jobs:
 
       - name: Upload failure screenshots
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: capybara-failures-shard-${{ matrix.shard }}
           # a re-run of this job replaces the artifact of the failed attempt
@@ -226,7 +226,7 @@ jobs:
 
       - name: Upload chromedriver logs
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chromedriver-logs-shard-${{ matrix.shard }}
           # a re-run of this job replaces the artifact of the failed attempt
@@ -296,7 +296,7 @@ jobs:
           bin/coverage_collate | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
           path: coverage
@@ -436,7 +436,7 @@ jobs:
         run: .github/scripts/release-write-notes.sh
 
       - name: Upload the notes
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: changelog
           path: |
@@ -518,7 +518,7 @@ jobs:
           touch "/tmp/digests/${digest#sha256:}"
 
       - name: Upload digest artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digests-${{ matrix.digest_tag }}
           path: /tmp/digests/*
@@ -584,7 +584,7 @@ jobs:
           touch "/tmp/digests/${digest#sha256:}"
 
       - name: Upload digest artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digests-prod-${{ matrix.digest_tag }}
           path: /tmp/digests/*
