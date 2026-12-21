@@ -116,5 +116,12 @@ RSpec.describe "Admin change history", type: :request, mutant_expression: "Admin
       get admin_user_path(member)
       expect(response.body).to include(I18n.t("admin_changes.empty"))
     end
+
+    it "heads the history section with a heading, so it shows in the page outline" do
+      login!(admin)
+      get admin_user_path(member)
+      headings = Nokogiri::HTML(response.body).css("div.change-history h2").map { |h| h.text.strip }
+      expect(headings).to eq(["Change history"])
+    end
   end
 end
