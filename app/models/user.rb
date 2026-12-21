@@ -64,6 +64,8 @@ class User < ApplicationRecord
   ROLES = %w[regular_user admin staff volunteer].freeze
   # Roles an admin may assign from the admin screen or the API, in display order.
   ASSIGNABLE_ROLES = %w[admin staff regular_user volunteer].freeze
+  # Roles an admin may preview the site as (RolePreview).
+  PREVIEWABLE_ROLES = %w[staff regular_user].freeze
 
   # Raised by User.change_roles! when the change would leave no usable admin.
   class LastAdminError < StandardError; end
@@ -1142,8 +1144,42 @@ class User < ApplicationRecord
     student? && (new_record? || identity_changed? || student_id_changed?)
   end
 
+  # The role being previewed (RolePreview), for this object only: it is never assigned to `role`, so no
+  # save can store it. Nil when the user previews nothing.
+  attr_reader :previewed_role
+
+  # Makes the role predicates answer for `previewed_role` when the user may preview it; anything else is
+  # ignored. Kept across reload (it is not an attribute).
+  def preview_as(previewed_role)
+    @previewed_role = previewed_role if previewable_role?(previewed_role)
+    self
+  end
+
+  # Only an admin, by the stored role, may preview the site as another role.
+  def can_preview_roles?
+    role == "admin"
+  end
+
+  def previewable_role?(previewed_role)
+    can_preview_roles? && PREVIEWABLE_ROLES.include?(previewed_role)
+  end
+
+  # The user menu offers the previews to an admin who is not previewing already.
+  def can_start_previewing?
+    can_preview_roles? && !previewing_role?
+  end
+
+  def previewing_role?
+    previewed_role.present?
+  end
+
+  # The role the predicates answer for: the previewed one, else the stored one.
+  def effective_role
+    previewed_role || role
+  end
+
   def admin?
-    role == 'admin'
+    effective_role == "admin"
   end
 
   # Who may see the private sections of this user's profile. Each section
@@ -1286,7 +1322,11 @@ class User < ApplicationRecord
   end
 
   def staff?
-    role.in?(%w[staff admin])
+    effective_role.in?(%w[staff admin])
+  end
+
+  def regular_user?
+    effective_role == "regular_user"
   end
 
   def volunteer?

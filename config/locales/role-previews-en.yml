@@ -1,0 +1,16 @@
+en:
+  role_previews:
+    # "as <role>", worded whole so each language can elide or inflect it.
+    as_role:
+      staff: "as staff"
+      regular_user: "as a regular user"
+    menu:
+      view_as: "View %{as_role}"
+    banner:
+      title: "You are viewing the site %{as_role}."
+      read_only: "Nothing can be changed while previewing."
+      exit: "Exit preview"
+    started: "You are now viewing the site %{as_role}. Nothing can be changed until you exit the preview."
+    stopped: "You are viewing the site as yourself again."
+    unknown_role: "That role cannot be previewed."
+    read_only: "You are viewing %{as_role}. Exit the preview to make changes."
