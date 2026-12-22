@@ -58,13 +58,68 @@ RSpec.describe TableComponent, type: :component do
     end
 
     it "raises on an unknown #{option}" do
-      expect { described_class.new(name: "x", option => :sideways) }.to raise_error(KeyError)
+      expect { described_class.new(name: "x", option => :sideways) }
+        .to raise_error(KeyError, /TableComponent has no #{option} :sideways\. It knows/)
     end
   end
 
-  it "takes no option that places or styles the table" do
-    %i[class space_above space_below].each do |option|
-      expect { described_class.new(name: "x", option => "mt-3") }.to raise_error(ArgumentError, /unknown keyword/)
+  it "writes these attributes and no others when the page passes none" do
+    render_table
+
+    box = page.find("div.table-scroll")
+    expect(box.native.attributes.transform_values(&:value)).to eq(
+      "class" => "table-scroll", "data-controller" => "table-scroll", "data-table-scroll-name-value" => "Members"
+    )
+    expect(box.find("table").native.attributes.keys).to eq(["class"])
+  end
+
+  describe "what a page passes" do
+    it "puts layout classes on the box around the table, after its own" do
+      render_table(class: ["mt-3", { "d-none" => true }])
+
+      expect(page.find("div.table-scroll")[:class]).to eq("table-scroll mt-3 d-none")
+      expect(page.find("table")[:class]).to eq("table table-striped")
+    end
+
+    it "puts attributes on the box, and keeps id on the table" do
+      render_table(id: "members", title: "All", data: { list_target: "list" }, aria: { describedby: "note" })
+
+      expect(page).to have_css(
+        "div.table-scroll[title='All'][data-list-target='list'][aria-describedby='note']:not([id]) > table#members"
+      )
+      expect(page.find("table").native.attributes.keys).to contain_exactly("class", "id")
+    end
+
+    it "joins the page's controller to table-scroll and keeps the table's name over the page's" do
+      render_table(data: { controller: "rows", "table-scroll-name-value" => "Other" })
+
+      box = page.find("div.table-scroll")
+      expect([box["data-controller"], box["data-table-scroll-name-value"]]).to eq(["table-scroll rows", "Members"])
+    end
+
+    it "does not take a look as a class" do
+      expect { described_class.new(name: "x", class: "table-sm") }
+        .to raise_error(ArgumentError, /"table-sm" is not a layout class for TableComponent/)
+    end
+
+    it "does not take a misspelt or made-up option" do
+      %i[space_above space_below sortname].each do |option|
+        expect { described_class.new(name: "x", option => "mt-3") }
+          .to raise_error(ArgumentError, /TableComponent takes no #{option}\./)
+      end
+    end
+
+    [
+      { role: "region" },
+      { tabindex: 0 },
+      { aria: { label: "x" } },
+      { aria: { "label" => "x" } },
+      { aria: { labelledby: "x" } }
+    ].each do |passed|
+      it "refuses #{passed.inspect}, which the table-scroll controller writes and removes itself" do
+        expect { described_class.new(name: "x", **passed) }
+          .to raise_error(ArgumentError, /TableComponent names its box and makes it reachable itself/)
+      end
     end
   end
 
