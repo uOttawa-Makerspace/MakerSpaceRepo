@@ -17,7 +17,7 @@ RSpec.describe "Pages that show a certification earned through a project", :aggr
 
   def certified_through_project(user = member)
     Certification.create!(user: user, level: "Advanced").tap do |certification|
-      create(:proficient_project_session, certification: certification, level: "Advanced",
+      create(:proficient_project_session, certification: certification, level: "Advanced", user: create(:user, :staff),
                                           proficient_project: create(:proficient_project, training: sewing))
     end
   end
@@ -83,6 +83,58 @@ RSpec.describe "Pages that show a certification earned through a project", :aggr
     end
 
     expect(shown).to eq([[200, "Laser", true], [200, "Sewing", true]])
+  end
+
+  # The staff member who approved the project is its trainer, also after their account was deleted.
+  describe "when the approver's account was deleted" do
+    let(:space) { create(:space) }
+    let(:approval) { ProficientProjectSession.sole }
+
+    before { approval.user.tap { |user| user.update!(name: "Gil Former") }.soft_delete! }
+
+    it "still names them on the member's profile", mutant_expression: "UsersController#show" do
+      log_in!(create(:user, :admin))
+
+      get user_path(member.username)
+
+      expect(response).to have_http_status(:ok)
+      trainers = page.css("#certifications-manager tbody tr td:nth-child(2)").map { |cell| cell.text.squish }
+      expect(trainers).to include("Gil Former")
+    end
+
+    it "still names them on the page of a training session the member is in",
+       mutant_expression: "Staff::TrainingSessionsController#show" do
+      admin = create(:user, :admin)
+      session = create(:training_session, space: space, user: admin)
+      session.users << member
+      log_in!(admin)
+
+      get staff_training_session_path(session)
+
+      expect(response).to have_http_status(:ok)
+      expect(page.css(".training-session-users-table .cert-holder").map { |cert| cert.text.squish })
+        .to include(a_string_starting_with("Sewing Sewing Gil Former"))
+    end
+  end
+
+  describe "the staff page of a project's approval",
+           mutant_expression: "Staff::ProficientProjectSessionsController#show" do
+    let(:approval) { ProficientProjectSession.sole }
+    let(:names) { page.css("td.user-name").map { |cell| [cell.text.squish, cell.at_css("a")&.[]("href")] } }
+
+    before do
+      approval.user.update!(name: "Gil Former")
+      log_in!(create(:user, :staff))
+    end
+
+    it "marks an approver whose account was deleted, without a link" do
+      approval.user.soft_delete!
+
+      get staff_proficient_project_session_path(approval)
+
+      expect(response).to have_http_status(:ok)
+      expect(names.last).to eq(["Gil Former (deleted account)", nil])
+    end
   end
 
   def page_heading = Nokogiri::HTML(response.body).at_css("h1")&.text
