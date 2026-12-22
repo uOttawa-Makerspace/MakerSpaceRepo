@@ -117,10 +117,6 @@ class SessionsController < ApplicationController
     session[:authorized_repo_ids] ||= []
   end
 
-  def selected_dates
-    session[:selected_dates] ||= []
-  end
-
   def resend_email_confirmation
     @email = params[:email]
   end
