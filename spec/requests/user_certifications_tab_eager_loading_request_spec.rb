@@ -40,6 +40,33 @@ RSpec.describe "Profile certifications tab",
     create(:proficient_project_session, certification: cert, proficient_project: project, user: create(:user, :staff), level: level)
   end
 
+  # The member's own profile, counted whole: the pane reads nothing row by row.
+  def queries_showing_the_member_their_profile
+    content_login!(learner)
+    get user_path(learner.username)
+    queries = count_queries(ignore: %w[SCHEMA]) { get user_path(learner.username) }
+    expect(response).to have_http_status(:ok)
+    queries
+  end
+
+  def certificate_rows
+    Nokogiri::HTML(response.body).css("#certifications-manager tbody tr").size
+  end
+
+  # Two of each kind first: with one, a repeated lookup is answered by the query cache and not counted.
+  it "shows the member more certificates without more queries" do
+    2.times { certify(create(:training), "Beginner") }
+    2.times { certify_through_project(create(:training), "Beginner") }
+    queries_of_four = queries_showing_the_member_their_profile
+    expect(certificate_rows).to eq(4)
+
+    certify(create(:training), "Beginner")
+    certify_through_project(create(:training), "Beginner")
+
+    expect(queries_showing_the_member_their_profile).to eq(queries_of_four)
+    expect(certificate_rows).to eq(6)
+  end
+
   def queries_reading_the_list
     count_queries(ignore: %w[SCHEMA]) do
       Certification.highest_certifications(learner.id).each do |cert|

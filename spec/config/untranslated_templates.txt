@@ -144,7 +144,6 @@ app/views/users/new.html.erb
 app/views/users/reset_password_form.html.erb
 app/views/users/show.html.erb
 app/views/users/tabs/_badges.html.erb
-app/views/users/tabs/_certifications.html.erb
 app/views/users/tabs/_key_certs.html.erb
 app/views/users/tabs/_keys.html.erb
 app/views/users/tabs/_membership.html.erb
