@@ -45,6 +45,18 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
                  ["Makerspace Trainings", "table.text-center"])
   end
 
+  it "boxes the training sessions of the admin area" do
+    get admin_training_sessions_path
+
+    expect_boxed(["Training sessions", "table.text-center.mt-3"])
+  end
+
+  it "boxes the trainings, keeping the id DataTables is started on" do
+    get admin_trainings_path
+
+    expect_boxed(["Trainings", "table#trainings-table.mb-5"])
+  end
+
   it "boxes the change history, the first component built on the table" do
     AdminChange.create!(subject: create(:user, :regular_user), actor: admin, action: "account_locked", details: {},
                         occurred_at: Time.current)
