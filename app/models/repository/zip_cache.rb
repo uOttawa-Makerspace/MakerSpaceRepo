@@ -113,7 +113,8 @@ class Repository::ZipCache
     until fits?(total, free, needed, capped)
       victim = zips.shift or return false
       total -= victim[:size]
-      free += victim[:size] if FileUtils.rm_f(victim[:path])
+      FileUtils.rm_f(victim[:path])
+      free += victim[:size] if free
     end
     true
   end
