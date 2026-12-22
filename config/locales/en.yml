@@ -214,6 +214,8 @@ en:
         kiosk_sign_events: "kiosk sign-ins"
         tap_box_logs: "card reader logs"
         linked_trainings: "trainings first created for this space"
+        keys: "keys"
+        key_requests: "key requests"
       user:
         student_id: "Student Number"
         email: "Email"

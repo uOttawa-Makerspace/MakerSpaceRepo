@@ -520,7 +520,9 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
           KioskSignEvent.create!(actor: user, visitor: user, space: space, action: "sign_in", created_at: Time.current)
         end,
         "card reader logs" => -> { TapBoxLog.create!(event_type: TapBoxLog::INFO, message: "tap", space: space) },
-        "trainings first created for this space" => -> { create(:training, space_id: space.id) }
+        "trainings first created for this space" => -> { create(:training, space_id: space.id) },
+        "keys" => -> { create(:key, :regular_key_type, space: space) },
+        "key requests" => -> { create(:key_request, :all_questions_answered, space: space) }
       }
 
       history.each do |name, make|

@@ -244,6 +244,8 @@ fr:
         kiosk_sign_events: "connexions au kiosque"
         tap_box_logs: "journaux des lecteurs de cartes"
         linked_trainings: "formations créées au départ pour cet espace"
+        keys: "clés"
+        key_requests: "demandes de clés"
       user:
         student_id: Numéro d'étudiant
         email: Adresse courriel

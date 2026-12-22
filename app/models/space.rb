@@ -2,8 +2,8 @@
 
 class Space < ApplicationRecord
   has_many :pi_readers
-  has_many :keys, dependent: :nullify
-  has_many :key_requests, dependent: :nullify
+  has_many :keys, dependent: :restrict_with_error
+  has_many :key_requests, dependent: :restrict_with_error
   has_many :contact_infos, dependent: :restrict_with_error
   has_many :events, dependent: :restrict_with_error
   has_many :kiosk_sign_events, dependent: :restrict_with_error
@@ -33,11 +33,12 @@ class Space < ApplicationRecord
   # their certifications and exams), volunteer tasks (with their hours) and sub space bookings feed reports and
   # course records. Nor can a space that is still the current space of a user (users.space_id): that column is
   # left as it is. Contact entries, events, shadowing hours, kiosk sign-ins, card reader logs and trainings that
-  # point at the space keep it too. The delete is refused with an explanation instead. The check runs before
-  # anything is destroyed (prepend), so the sub spaces are not taken along with their bookings.
+  # point at the space keep it too, as do keys and key requests: a regular key reads its space's keycode. The
+  # delete is refused with an explanation instead. The check runs before anything is destroyed (prepend), so the
+  # sub spaces are not taken along with their bookings.
   BLOCKING_ASSOCIATIONS = %i[
     walk_in_safety_sheets lab_sessions training_sessions volunteer_tasks sub_space_bookings users_with_current_space
-    contact_infos events shadowing_hours kiosk_sign_events tap_box_logs linked_trainings
+    contact_infos events shadowing_hours kiosk_sign_events tap_box_logs linked_trainings keys key_requests
   ].freeze
   REFUSAL_KEY = :"restrict_dependent_destroy.has_many"
   before_destroy :refuse_deletion_while_history_exists, prepend: true
@@ -233,7 +234,9 @@ class Space < ApplicationRecord
     self.class.human_attribute_name(association).downcase
   end
 
+  # Locks the space first, so a record another request is saving for it is waited for and seen.
   def refuse_deletion_while_history_exists
+    Space.lock.where(id: id).pick(:id)
     history = blocking_records
     return if history.empty?
 

@@ -96,10 +96,11 @@ RSpec.describe "French Rails defaults" do
     expect(I18n.with_locale(:fr) { space.deletion_refusals }).to eq(
       ["Impossible de supprimer l'enregistrement car il reste des tâches de bénévolat"]
     )
-    names = %i[contact_infos events shadowing_hours kiosk_sign_events tap_box_logs linked_trainings]
+    names = %i[contact_infos events shadowing_hours kiosk_sign_events tap_box_logs linked_trainings keys
+               key_requests]
     expect(I18n.with_locale(:fr) { names.map { |name| Space.human_attribute_name(name) } }).to eq(
       ["fiches de coordonnées", "événements", "périodes d'observation", "connexions au kiosque",
-       "journaux des lecteurs de cartes", "formations créées au départ pour cet espace"]
+       "journaux des lecteurs de cartes", "formations créées au départ pour cet espace", "clés", "demandes de clés"]
     )
     expect(I18n.t("activerecord.errors.messages.restrict_dependent_destroy.has_one", record: "casier", locale: :fr))
       .to eq("Impossible de supprimer l'enregistrement car un(e) casier dépendant(e) existe")
