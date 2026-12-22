@@ -151,10 +151,12 @@ module PhoneCheckHelpers
   # Runs the block with the window at phone size, then puts the size back.
   def on_phone
     desktop = page.current_window.size
-    resize_to_phone
-    yield
-  ensure
-    page.current_window.resize_to(*desktop)
+    begin
+      resize_to_phone
+      yield
+    ensure
+      page.current_window.resize_to(*desktop)
+    end
   end
 
   def crossing_elements = page.evaluate_script(PhoneCheck::CROSSING_ELEMENTS)
