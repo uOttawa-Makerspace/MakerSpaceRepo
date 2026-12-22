@@ -340,7 +340,7 @@ class UsersController < SessionsController
     @pagy_makes, @makes = pagy(profile_repositories.where.not(make_id: nil), page_key: 'page_makes', limit: 18)
     @joined_projects = joined_projects_of(@repo_user)
     @certifications = @repo_user.certifications.highest_level
-    @skills = Skill.includes(trainings: %i[proficient_projects learning_modules])
+    @skills = Skill.includes(trainings: %i[proficient_projects learning_modules]).order(:id)
     @user.ensure_key_certification if @user.eql?(@repo_user)
     load_private_profile_sections
 

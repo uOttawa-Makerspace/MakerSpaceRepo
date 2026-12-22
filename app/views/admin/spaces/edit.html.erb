@@ -105,7 +105,7 @@
         <th><%= t('admin_area.spaces.edit.disassociate', space: @space.name) %></th>
       </tr>
       </thead>
-      <% @space.pi_readers.each do |raspi| %>
+      <% @space.pi_readers.order(:id).each do |raspi| %>
         <tr>
           <td><%= raspi.pi_mac_address %></td>
           <td><%= raspi.space.name %></td>
@@ -189,7 +189,7 @@
         <th><%= t('admin_area.spaces.edit.delete_training') %></th>
       </tr>
       </thead>
-      <% @space.trainings.each do |training| %>
+      <% @space.trainings.order(:id).each do |training| %>
         <tr>
           <td><%= training.localized_name %></td>
           <td><%= @session_counts.fetch(training.id, 0) %></td>

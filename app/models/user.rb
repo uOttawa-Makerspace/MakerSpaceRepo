@@ -1529,7 +1529,7 @@ class User < ApplicationRecord
 
   # Trainings with no active certification (see held_training_ids).
   def remaining_trainings
-    Training.all.where.not(id: held_training_ids)
+    Training.where.not(id: held_training_ids).order(:id)
   end
 
   # Holds an active certification in a training whose English name contains "Shop Fundamentals"
