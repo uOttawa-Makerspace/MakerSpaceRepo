@@ -110,15 +110,15 @@
                     <!-- Space Badge -->
                     <td class="ps-3 ps-md-4 py-3">
                       <% if s.space&.name&.downcase&.include?("makerspace") %>
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
+                        <%= render BadgeComponent.new(kind: :accent, look: :soft, icon: true, padding: :medium) do %>
                           <i class="fa-solid fa-cube"></i>
                           <span><%= s.space.name.capitalize %></span>
-                        </span>
+                        <% end %>
                       <% else %>
-                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
+                        <%= render BadgeComponent.new(kind: :warning, look: :soft, icon: true, padding: :medium) do %>
                           <i class="fa-solid fa-industry"></i>
                           <span><%= s.space&.name&.capitalize || t('volunteer_area.shared.space') %></span>
-                        </span>
+                        <% end %>
                       <% end %>
                     </td>
 
@@ -223,15 +223,15 @@
                       <!-- Space -->
                       <td class="py-3">
                         <% if s.space&.name&.downcase&.include?("makerspace") %>
-                          <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
+                          <%= render BadgeComponent.new(kind: :accent, look: :soft, icon: true, padding: :medium) do %>
                             <i class="fa-solid fa-cube"></i>
                             <span><%= s.space.name.capitalize %></span>
-                          </span>
+                          <% end %>
                         <% else %>
-                          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
+                          <%= render BadgeComponent.new(kind: :warning, look: :soft, icon: true, padding: :medium) do %>
                             <i class="fa-solid fa-industry"></i>
                             <span><%= s.space&.name&.capitalize || t('volunteer_area.shared.space') %></span>
-                          </span>
+                          <% end %>
                         <% end %>
                       </td>
 
