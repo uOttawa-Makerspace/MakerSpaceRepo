@@ -10,12 +10,14 @@
             <%= f.text_field :name, placeholder: t('admin_pages.drop_off_locations.unique_placeholder'), class: 'form-control', required: true %>
             <%= f.submit t('admin_pages.drop_off_locations.update'), class: 'btn btn-primary btn-xl' %>
             <%= link_to t('admin_pages.common.back'), admin_drop_off_locations_path, class: 'btn btn-secondary' %>
-            <%= button_to t('admin_pages.common.delete'), { controller: 'admin/drop_off_locations', action: :destroy, id: @location.id }, method: :delete,
-                                                                                                                    **confirmation_options(t('confirmations.drop_off_locations.delete', name: @location.name)),
-                                                                                                                    class: 'btn btn-danger float-end' %>
+            <%= button_tag t('admin_pages.common.delete'), type: 'submit', form: 'delete-location', class: 'btn btn-danger float-end',
+                           **confirmation_options(t('confirmations.drop_off_locations.delete', name: @location.name)) %>
+          </div>
         </div>
       </div>
     <% end %>
+    <%# Outside the update form, because HTML has no form inside a form. The Delete button points here. %>
+    <%= form_with url: admin_drop_off_location_path(@location), method: :delete, id: 'delete-location' do %><% end %>
     <div class="pb-5">
 
     </div>
