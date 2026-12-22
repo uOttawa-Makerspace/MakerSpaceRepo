@@ -123,6 +123,16 @@ RSpec.describe "Admin contact info: opening-hours blocks", type: :request,
       .to eq(["Closed on holidays", "x@example.com"])
   end
 
+  it "shows the week and day states in the page's language and sends the stored words" do
+    { "en" => %w[open closed hidden], "fr" => %w[ouvert fermé masqué] }.each do |locale, words|
+      get edit_admin_contact_info_path(info, locale: locale)
+      selects = Nokogiri::HTML5(response.body).css("#openingHours > div select")
+      options = selects.map { |select| select.css("option").map { [it.text, it["value"]] } }
+
+      expect(options.uniq).to eq([words.zip(%w[open closed hidden])])
+    end
+  end
+
   it "gives the add button one empty block to copy, however many are stored" do
     %w[Weekdays Weekends].each { |name| info.opening_hours.create!(target_en: name, notes_en: "Ring the bell") }
 
