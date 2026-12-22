@@ -9,7 +9,7 @@ class SearchController < SessionsController
   before_action :set_query
   before_action :set_liked_only, only: :search
 
-  helper_method :sort_options
+  helper_method :sort_options, :sort_value
 
   SEARCH_SORT_BY_OPTIONS = %i[
     newest
@@ -27,7 +27,7 @@ class SearchController < SessionsController
   def search
     # With a search text and no sort chosen, the most relevant come first; a chosen sort comes first otherwise and
     # relevance only breaks its ties.
-    @relevance_first = @query.present? && !SORT_ORDERS.key?(params[:sort])
+    @relevance_first = @query.present? && !sort_chosen?
     scope = in_requested_categories(liked_only(Repository.public_repos.with_card_data))
     scope = scope.order([sort_order].to_h) unless @relevance_first
     scope = scope.search(@query) if @query
@@ -59,6 +59,12 @@ class SearchController < SessionsController
   # The sorts offered: relevance too while there is a search text.
   def sort_options
     @query ? [:relevance, *SEARCH_SORT_BY_OPTIONS] : SEARCH_SORT_BY_OPTIONS
+  end
+
+  # What a sort sends with the search form. While no sort was chosen "newest" is ticked without a search text, so it
+  # sends no sort: a text typed beside it then brings the most relevant first.
+  def sort_value(sort)
+    sort == :newest && !@query && !sort_chosen? ? "" : sort
   end
 
   # Whether the liked filter is on. Only the search page applies it, and only for a signed-in user.

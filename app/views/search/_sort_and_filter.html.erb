@@ -16,7 +16,7 @@
         <div class="card-body p-2">
             <% sort_options.each do |sort| %>
                 <div class="form-check">
-                    <%= radio_button_tag :sort, sort, checked: sort_key == sort.to_s, class: 'form-check-input', form: 'SearchForm' %>
+                    <%= radio_button_tag :sort, sort_value(sort), id: "sort_#{sort}", checked: sort_key == sort.to_s, class: 'form-check-input', form: 'SearchForm' %>
                     <%= label_tag "sort_#{sort}", t('home.sort')[sort], class: 'form-check-label' %>
                 </div>
             <% end %>

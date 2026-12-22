@@ -74,6 +74,27 @@ RSpec.describe "Explore filters", type: :system do
     expect(page).to have_checked_field("category_wearable")
   end
 
+  it "shows the best matches first, with Relevance ticked, for a text typed on the explore page" do
+    create(:repository, title: "Lamp", created_at: 2.days.ago)
+    create(:repository, title: "Tall Lamp Stand Kit", created_at: 1.day.ago)
+
+    visit explore_path
+    expect(page).to have_checked_field("sort_newest")
+    fill_in "q", with: "Lamp"
+    click_button "Search"
+
+    expect(page).to have_checked_field("sort_relevance")
+    expect(all(".media-card-title").map(&:text)).to eq(["Lamp", "Tall Lamp Stand Kit"])
+
+    choose "sort_newest"
+    click_button "Search"
+
+    # "Newest" was ticked before the click too: only the results page has it in the address.
+    expect(page).to have_current_path(/[?&]sort=newest/)
+    expect(page).to have_checked_field("sort_newest")
+    expect(all(".media-card-title").map(&:text)).to eq(["Tall Lamp Stand Kit", "Lamp"])
+  end
+
   it "stands open in the left column of a wide screen, with no button" do
     create(:repository, title: "Laser Lamp")
     resize_to_width(1280)
@@ -128,7 +149,7 @@ RSpec.describe "Explore filters", type: :system do
       open_filters
       click_button "Search"
       # The address had no query before: only the page the search answers with has one.
-      expect(page).to have_current_path(/[?&]sort=newest/)
+      expect(page).to have_current_path(/[?&]sort=(&|\z)/)
       wait_for_app_js
       expect(page).to have_button("Sort and filter")
 

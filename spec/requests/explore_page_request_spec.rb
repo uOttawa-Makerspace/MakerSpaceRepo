@@ -37,7 +37,8 @@ RSpec.describe "Explore page", type: :request, mutant_expression: "SearchControl
 
       form = doc.at_css("form#SearchForm")
       expect([form["method"], URI(form["action"]).path]).to eq(["get", search_path])
-      sorts = %w[newest most_likes most_makes recently_updated].map { |sort| ["sort", sort] }
+      # "Newest" is ticked although nobody chose it, so it sends no sort.
+      sorts = ["", "most_likes", "most_makes", "recently_updated"].map { |sort| ["sort", sort] }
       filters = Category::FILTERS.map { |slug| ["category[]", slug] }
       expect(controls).to eq([["q", nil], [nil, "Search"], *sorts, *filters])
     end
