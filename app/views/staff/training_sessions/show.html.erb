@@ -107,7 +107,7 @@
             <% end %>
           </td>
           <td>
-            <% exams = @current_training_session.exams.where(user_id: user.id).order(:created_at) %>
+            <% exams = @exams_by_user.fetch(user.id, []) %>
             <% if !exams.blank? %>
               <% exams.each_with_index do |exam, i| %>
                 E<%= i + 1 %>:
@@ -124,7 +124,7 @@
               <br />
             <% end %>
           </td>
-          <td><%= (Certification.held_by(user.id, @current_training_session.training_id, @current_training_session.level).exists? ? @current_training_session.training.name : nil) || 'None' %></td>
+          <td><%= (@holder_ids.include?(user.id) ? @current_training_session.training.name : nil) || 'None' %></td>
         </tr>
       <% end %>
     <% end %>
@@ -153,7 +153,7 @@
            <th>Certifications <span onclick="sortTable('space-users-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
          </tr>
       </thead>
-      <% (@current_training_session.space&.signed_in_users || []).each do |user| %>
+      <% @people_inside.each do |user| %>
         <% unless @current_training_session.users.include? user %>
           <tr>
             <td class="action-cell">
