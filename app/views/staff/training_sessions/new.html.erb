@@ -51,7 +51,7 @@
               <%= user.email %>
             </td>
 
-            <td class="signed-in-cell" style="horizontal-alginment:center;">
+            <td class="signed-in-cell" data-sort-as="<%= date_sort_key(user.latest_lab_session.sign_in_time) %>" style="horizontal-alginment:center;">
               <%= "#{time_ago_in_words(user.latest_lab_session.sign_in_time)} ago" %>
             </td>
 

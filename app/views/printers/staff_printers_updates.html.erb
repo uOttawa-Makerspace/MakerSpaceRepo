@@ -46,7 +46,7 @@
                 <td>No</td>
               <% else %>
                 <td><%= link_to active_session.user.username.to_s, user_path(active_session.user.username) %></td>
-                <td><%= active_session.created_at&.strftime('%a, %d %b %Y at %I:%M%p') %></td>
+                <td data-sort-as="<%= date_sort_key(active_session.created_at) %>"><%= active_session.created_at&.strftime('%a, %d %b %Y at %I:%M%p') %></td>
                 <td>Yes</td>
               <% end %>
                 <td>

@@ -25,7 +25,7 @@
           <tbody>
           <% @announcements.each do |a| %>
             <tr>
-              <td>
+              <td data-sort-as="<%= date_sort_key(a.created_at) %>">
                 <%= a.created_at.strftime('%m/%e/%Y (%b)') %>
                 <br>
                 <%= a.created_at.strftime('%I:%M %p').downcase %>

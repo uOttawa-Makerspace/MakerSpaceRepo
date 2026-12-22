@@ -32,7 +32,7 @@
          <tbody>
           <% @questions.each do |q| %>
             <tr>
-              <td>
+              <td data-sort-as="<%= date_sort_key(q.created_at) %>">
                 <%= l(q.created_at, format: :question_created_on) %>
                 <br>
                 <%= l(q.created_at, format: :exam_time).downcase %>

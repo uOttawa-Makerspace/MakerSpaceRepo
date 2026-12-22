@@ -25,7 +25,7 @@
       <tbody>
         <% @sessions.each do |sesh| %>
           <tr>
-            <td class="date-cell">
+            <td class="date-cell" data-sort-as="<%= date_sort_key(sesh.created_at) %>">
               <%= sesh.created_at.strftime('%I:%M %p').downcase %>
               <br>
               <%= sesh.created_at.strftime('%b %e %Y').downcase %>

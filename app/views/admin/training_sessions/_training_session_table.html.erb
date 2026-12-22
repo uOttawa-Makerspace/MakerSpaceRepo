@@ -79,7 +79,7 @@
     <tbody>
     <% @sessions.each do |sesh| %>
       <tr>
-        <td>
+        <td data-sort-as="<%= date_sort_key(sesh.created_at) %>">
           <%= l(sesh.created_at, format: :admin_date_time) %>
         </td>
         <td><%= sesh.training.localized_name %></td>

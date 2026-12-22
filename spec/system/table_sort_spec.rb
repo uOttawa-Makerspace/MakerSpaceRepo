@@ -70,6 +70,35 @@ RSpec.describe "Table sort arrows", type: :system do
   end
 end
 
+# A date is shown in the reader's language; a French one is written day first, which the browser cannot read.
+RSpec.describe "Table sort arrows on a date column in French", type: :system, skip_bullet: true do
+  let(:space) { create(:space) }
+  let(:training) { create(:training, spaces: [space]) }
+  let(:admin) { create(:user, :admin, space: space) }
+
+  before do
+    admin.update_columns(locale: "fr")
+    [[2026, 3, 5], [2025, 12, 20], [2026, 1, 12]].each do |day|
+      create(:question, trainings: [training], created_at: Time.zone.local(*day, 10))
+    end
+    log_in_as(admin, to: questions_path)
+  end
+
+  def dates = all("table.sessions-table tbody tr td:first-child").map { |cell| cell.text[0, 10] }
+
+  def sort_dates = find("table.sessions-table th", text: "Date").find("i").click
+
+  it "sorts the oldest first, then the newest first" do
+    sort_dates
+    expect(page).to have_css("table.sessions-table tbody tr:first-child td:first-child", text: "20/12/2025")
+    expect(dates).to eq(["20/12/2025", "12/01/2026", "05/03/2026"])
+
+    sort_dates
+    expect(page).to have_css("table.sessions-table tbody tr:first-child td:first-child", text: "05/03/2026")
+    expect(dates).to eq(["05/03/2026", "12/01/2026", "20/12/2025"])
+  end
+end
+
 # A column whose cells all hold numbers (or a numeric sort key) sorts by value: the deposit column of a
 # key's history holds "$9.0" and the like, with the number as its sort key.
 RSpec.describe "Table sort arrows on a number column", type: :system, skip_bullet: true do
