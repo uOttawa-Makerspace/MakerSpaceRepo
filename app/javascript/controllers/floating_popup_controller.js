@@ -37,9 +37,16 @@ export default class extends TypedController {
     const clicked =
       event.type === "focusin" && !event.target.matches(":focus-visible");
     if (clicked || this.popper || !this.clipped) return;
+    // Beside its name, so it does not cover the name below.
     this.popper = createPopper(this.element, this.popupTarget, {
       strategy: "fixed",
-      placement: "bottom",
+      placement: "right-start",
+      modifiers: [
+        {
+          name: "flip",
+          options: { fallbackPlacements: ["left-start", "bottom"] },
+        },
+      ],
     });
   }
 

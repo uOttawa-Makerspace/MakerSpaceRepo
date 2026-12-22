@@ -88,6 +88,10 @@ describe("floating-popup", () => {
       expect(poppers[0].reference).toBe(trigger);
       expect(poppers[0].popup).toBe(trigger.firstElementChild);
       expect(poppers[0].options.strategy).toBe("fixed");
+      expect(poppers[0].options.placement).toBe("right-start");
+      expect(
+        poppers[0].options.modifiers[0].options.fallbackPlacements,
+      ).toEqual(["left-start", "bottom"]);
     },
   );
 

@@ -72,10 +72,10 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
     end
   end
 
-  # How far the popup starts below what opens it: a pointer crossing a gap loses the popup.
-  def gap_below(trigger, popup)
+  # How far right of its name the popup starts: a pointer crossing a gap loses the popup.
+  def gap_beside(trigger, popup)
     page.evaluate_script(<<~JS, find(trigger, match: :first), find(popup, match: :first))
-      arguments[1].getBoundingClientRect().top - arguments[0].getBoundingClientRect().bottom
+      arguments[1].getBoundingClientRect().left - arguments[0].getBoundingClientRect().right
     JS
   end
 
@@ -94,14 +94,32 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
     press_tab
   end
 
-  it "shows a popup of the last row whole, against its name, to the pointer" do
+  it "shows a popup of the last row whole, beside its name, to the pointer" do
     narrow do
       open_page(new_staff_training_session_path)
       hover(".cert-name")
 
       wait_until("the popup is cut off") { popup_whole?("#cert-details") }
-      expect(gap_below(".cert-name", "#cert-details")).to be <= 1
+      expect(gap_beside(".cert-name", "#cert-details")).to be_between(-1, 1)
       expect(box_scrolls_down?).to be(false)
+    end
+  end
+
+  it "shows the next name's popup when the pointer goes straight down to it" do
+    laser = create(:training, name_en: "Laser Cutting and Engraving Safety", spaces: [space])
+    second = create(:training_session, user: admin, space: space, training: laser, level: "Beginner")
+    create(:certification, user_id: member.id, training_session: second, training: laser)
+
+    narrow do
+      open_page(new_staff_training_session_path)
+      first_name, next_name = all(".cert-name", count: 2).to_a
+      scroll_to(first_name, align: :center)
+      first_name.hover
+      expect(first_name).to have_css("#cert-details", visible: :visible)
+      next_name.hover
+
+      expect(next_name).to have_css("#cert-details", visible: :visible)
+      expect(first_name).to have_css("#cert-details", visible: :hidden)
     end
   end
 
