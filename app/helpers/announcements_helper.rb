@@ -30,11 +30,11 @@ module AnnouncementsHelper
   end
 
   ANNOUNCEMENT_BAR_STYLES = {
-    admins: ["alert-secondary", "To Admins:"],
-    staff: ["alert-info", "To Staff:"],
-    all_users: ["alert-primary", "To All Users: "],
-    all_visitors: ["alert-primary", "To All Visitors: "],
-    volunteers: ["alert-warning", "To Volunteers:"]
+    admins: [:secondary, "To Admins:"],
+    staff: [:info, "To Staff:"],
+    all_users: [:primary, "To All Users: "],
+    all_visitors: [:primary, "To All Visitors: "],
+    volunteers: [:warning, "To Volunteers:"]
   }.freeze
   def return_active(a)
     if (a.end_date == nil) or (a.end_date >= Time.zone.today)

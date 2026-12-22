@@ -18,9 +18,9 @@
       <% end %>
     </div>
   <% else %>
-    <div class="alert alert-warning">
+    <%= render AlertComponent.new(kind: :warning) do %>
       <%= t('memberships.purchase.no_active') %>
-    </div>
+    <% end %>
   <% end %>
   
   <div class="row mt-5">
