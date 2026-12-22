@@ -7,7 +7,10 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
   let(:space) { create(:space, name: "Makerspace") }
   let(:admin) { create(:user, :admin, name: "Alex Admin", space_id: space.id) }
   let(:training) { create(:training, name_en: "Introduction to Additive Manufacturing", spaces: [space]) }
-  let(:member) { create(:user, :regular_user, name: "Priyadarshini Venkataraghavan") }
+  # The email is fixed too: it sets how wide the columns are, and so which side of the name has room for a popup.
+  let(:member) do
+    create(:user, :regular_user, name: "Priyadarshini Venkataraghavan", email: "priyadarshini.v@uottawa.ca")
+  end
   let(:session) { create(:training_session, user: admin, space: space, training: training, level: "Beginner") }
 
   before do
@@ -28,6 +31,8 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
   ensure
     page.current_window.resize_to(*SYSTEM_WINDOW_SIZE)
   end
+
+  def wide = yield
 
   def open_page(path)
     visit path
@@ -150,14 +155,34 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
   { "certifications" => [:new_staff_training_session_path, ".cert-name", "#cert-details"],
     "users of a session" => [:staff_training_sessions_path, ".users-count", "#sesh-users"] }
     .each do |what, (path, trigger, popup)|
-    it "closes the clicked popup of the #{what} when the pointer leaves, on a wide screen too" do
-      open_page(public_send(path))
-      hover(trigger)
-      find(trigger, match: :first).click
-      expect(page).to have_css(popup, visible: :visible)
-      find("h2", match: :first).hover
+    { "in a box that scrolls" => :narrow, "on a wide screen" => :wide }.each do |where, width|
+      it "closes the clicked popup of the #{what} when the pointer leaves, #{where}" do
+        public_send(width) do
+          open_page(public_send(path))
+          hover(trigger)
+          find(trigger, match: :first).click
+          expect(page).to have_css(popup, visible: :visible)
+          find("h2", match: :first).hover
 
-      expect(page).to have_css(popup, visible: :hidden)
+          expect(page).to have_css(popup, visible: :hidden)
+        end
+      end
+    end
+  end
+
+  # A key pressed after a click makes the browser treat the focus as the keyboard's, so the popup comes back.
+  it "shows the popup of a clicked name whole when a key brings it back" do
+    narrow do
+      open_page(new_staff_training_session_path)
+      hover(".cert-name")
+      find(".cert-name", match: :first).click
+      find("th", match: :first).hover
+      expect(page).to have_css("#cert-details", visible: :hidden)
+      page.driver.browser.action.send_keys(:down).perform
+
+      expect(page).to have_css("#cert-details", visible: :visible)
+      wait_until("the popup is cut off") { popup_whole?("#cert-details") }
+      expect(box_scrolls_down?).to be(false)
     end
   end
 

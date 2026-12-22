@@ -121,6 +121,18 @@ describe("floating-popup", () => {
     expect(open()).toHaveLength(0);
   });
 
+  it("places the popup when a key turns a click's focus into the keyboard's", async () => {
+    await start();
+    keyboard = null;
+    fire("focusin");
+    fire("keydown");
+    expect(poppers).toHaveLength(0);
+
+    keyboard = trigger;
+    fire("keydown");
+    expect(open()).toHaveLength(1);
+  });
+
   it("lets go when the pointer leaves, or the focus moves away", async () => {
     await start();
     keyboard = null;

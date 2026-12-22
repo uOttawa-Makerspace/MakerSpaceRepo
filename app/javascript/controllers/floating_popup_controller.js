@@ -25,7 +25,7 @@ export default class extends TypedController {
   }
 
   listen(method) {
-    ["mouseenter", "focusin"].forEach((type) =>
+    ["mouseenter", "focusin", "keydown"].forEach((type) =>
       this.element[method](type, this.show),
     );
     ["mouseleave", "focusout"].forEach((type) =>
@@ -34,9 +34,9 @@ export default class extends TypedController {
   }
 
   show(event) {
-    const clicked =
-      event.type === "focusin" && !event.target.matches(":focus-visible");
-    if (clicked || this.popper || !this.clipped) return;
+    // A click gives the focus too, which does not count until a key is pressed.
+    const shown = event.type === "mouseenter" || this.keyboardFocused;
+    if (!shown || this.popper || !this.clipped) return;
     // Beside its name, so it does not cover the name below.
     this.popper = createPopper(this.element, this.popupTarget, {
       strategy: "fixed",
