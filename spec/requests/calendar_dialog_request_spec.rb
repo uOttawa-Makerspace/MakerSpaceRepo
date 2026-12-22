@@ -146,7 +146,7 @@ RSpec.describe "Calendar dialog answers",
 
     it "refuses a delete of a series whose stored rule no longer validates, and keeps the rule" do
       hourly = "DTSTART:20270405T140000Z\nRRULE:FREQ=HOURLY;COUNT=3"
-      series.update_column(:recurrence_rule, hourly)
+      series.update_column(:recurrence_rule, hourly) # rubocop:disable Rails/SkipsModelValidations -- stores a series rule the form would not write
       delete delete_with_scope_admin_event_path(series), params: { scope: "single", start_date: "2027-04-05T14:00:00Z" }, headers: turbo
       expect_refusal("Failed to update event")
       expect(series.reload.recurrence_rule).to eq(hourly)
@@ -197,15 +197,18 @@ RSpec.describe "Calendar dialog answers",
 
   describe "cutting a series that was stored without a start line" do
     it "starts the cut series where the event starts" do
-      bare = create(:event, space: space, created_by: admin, start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15),
+      bare = create(:event, space: space, created_by: admin, start_time: Time.utc(2027, 4, 5, 14),
+                            end_time: Time.utc(2027, 4, 5, 15),
                             recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4")
-      delete delete_with_scope_admin_event_path(bare), params: { scope: "following", start_date: "2027-04-19T14:00:00Z" }, headers: turbo
+      delete delete_with_scope_admin_event_path(bare),
+             params: { scope: "following", start_date: "2027-04-19T14:00:00Z" }, headers: turbo
       expect_stream("This and following deleted.")
       expect(bare.reload.recurrence_rule).to include("20270405T").and include("UNTIL=20270418T140000Z")
     end
 
     it "reads the occurrence's start in any zone offset" do
-      delete delete_with_scope_admin_event_path(series), params: { scope: "following", start_date: "2027-04-19T10:00:00-04:00" }, headers: turbo
+      delete delete_with_scope_admin_event_path(series),
+             params: { scope: "following", start_date: "2027-04-19T10:00:00-04:00" }, headers: turbo
       expect(series.reload.recurrence_rule).to include("UNTIL=20270418T140000Z")
     end
   end
@@ -256,7 +259,7 @@ RSpec.describe "Calendar dialog answers",
 
       it "refuses a delete of a series whose stored rule no longer validates, and keeps the rule" do
         hourly = "DTSTART:20270405T140000Z\nRRULE:FREQ=HOURLY;COUNT=3"
-        repeating.update_column(:recurrence_rule, hourly)
+        repeating.update_column(:recurrence_rule, hourly) # rubocop:disable Rails/SkipsModelValidations -- stores a series rule the form would not write
         delete delete_with_scope_staff_unavailability_path(repeating), params: { scope: "single", start_date: "2027-04-05T14:00:00Z" }, headers: turbo
         expect_refusal("Failed to update")
         expect(repeating.reload.recurrence_rule).to eq(hourly)

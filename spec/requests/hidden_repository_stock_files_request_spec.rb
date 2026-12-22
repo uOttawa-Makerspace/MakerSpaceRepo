@@ -74,14 +74,20 @@ RSpec.describe "Hidden repository files on the Active Storage routes", type: :re
 
     it "answers 404 to an admin whose session was ended by a password change since sign-in" do
       content_login!(admin)
-      admin.update_columns(token_version: admin.token_version + 1)
+      admin.update_columns(token_version: admin.token_version + 1) # rubocop:disable Rails/SkipsModelValidations -- ends the session as a password change would, without its mail
       expect_refused
     end
 
     it "serves the file to an admin on every stock route" do
       content_login!(admin)
       each_path do |name|
-        expect(response.status).to be_in([200, 302]), "#{name}: #{response.status}"
+        if %w[proxy disk].include?(name)
+          expect(response).to have_http_status(:ok), "#{name}: #{response.status}"
+          expect(response.body).to eq(attachment.download), name
+        else
+          expect(response).to have_http_status(:found), "#{name}: #{response.status}"
+          expect(response.location).to match(%r{\Ahttp://www\.example\.com/rails/active_storage/disk/}), name
+        end
       end
     end
 

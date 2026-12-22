@@ -27,8 +27,8 @@ RSpec.describe "Direct upload size cap", type: :request, mutant_expression: "Dir
   end
 
   it "refuses one byte over with 413 and an empty body" do
-    expect do
- upload(byte_size: DirectUploadAuthentication::MAX_BYTE_SIZE + 1) end.not_to change(ActiveStorage::Blob, :count)
+    too_big = DirectUploadAuthentication::MAX_BYTE_SIZE + 1
+    expect { upload(byte_size: too_big) }.not_to change(ActiveStorage::Blob, :count)
     expect(response).to have_http_status(:content_too_large)
     expect(response.body).to be_empty
   end

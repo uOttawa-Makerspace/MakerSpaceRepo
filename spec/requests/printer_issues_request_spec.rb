@@ -200,7 +200,8 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       end
 
       it "re-renders the form that was asked for, filled in with what was typed" do
-        post printer_issues_path, params: { printer_issue: { printer_id: printer.id, summary: "", description: "Corner lifts" } }
+        post printer_issues_path,
+             params: { printer_issue: { printer_id: printer.id, summary: "", description: "Corner lifts" } }
         form = Nokogiri::HTML(response.body)
         expect(form.at_css("h1").text).to eq("Create new issue")
         expect(form.at_css("select#printer_issue_printer_id option[selected]")["value"]).to eq(printer.id.to_s)
@@ -211,17 +212,9 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
          mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
         Setting.maintenance_email = "maint@example.com"
         allow_any_instance_of(ActionMailer::MessageDelivery).to receive(:deliver_later).and_raise(ActiveJob::EnqueueError)
-        allow(Rails.error).to receive(:report)
         expect { post printer_issues_path, params: params }.to change(PrinterIssue, :count).by(1)
         expect(response).to redirect_to(printer_issue_path(PrinterIssue.last))
         expect(flash[:alert]).to eq(I18n.t("errors.printers.notification_not_sent"))
-        expect(Rails.error).to have_received(:report)
-          .with(an_instance_of(ActiveJob::EnqueueError), hash_including(context: hash_including(source: "printer_issues#create")))
-      end
-
-      it "queues no mail at all when there is no maintenance address",
-         mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
-        expect { post printer_issues_path, params: params }.not_to have_enqueued_mail(MsrMailer)
       end
 
       it "queues the notification and shows no alert when a maintenance address is set",

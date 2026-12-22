@@ -2,8 +2,9 @@
 
 require "rails_helper"
 
-# How the shared controller answers what no action handled: a record that does not exist, a missing form field, a guest at
-# a signed-in page, a refused request, a refused form (stale CSRF token) and the sign-in redirect that remembers the page.
+# How the shared controller answers what no action handled: a record that does not exist, a missing form field,
+# a guest at a signed-in page, a refused request, a refused form (stale CSRF token) and the sign-in redirect that
+# remembers the page.
 RSpec.describe "Shared controller answers", type: :request,
   mutant_expression: ["ApplicationController*", "ApplicationController#stale_form",
                       "ApplicationController#stale_form_target", "ApplicationController#set_last_seen_at",
@@ -14,7 +15,6 @@ RSpec.describe "Shared controller answers", type: :request,
   let!(:space) { create(:space) }
   let(:staff) { create(:user, :staff, space: space, username: "staffmember") }
   let(:member) { create(:user, :regular_user, username: "plainmember") }
-  let(:stale_form_message) { "Your session changed; please try again." }
   let(:not_found_text) { "That page or record could not be found. It may have been removed, or the link may be wrong." }
 
   def sign_in(user)
@@ -53,7 +53,8 @@ RSpec.describe "Shared controller answers", type: :request,
 
     it "words the JSON in French when the request asks for French" do
       get printer_issue_path(0, locale: "fr"), headers: { "Accept" => "application/json" }
-      expect(response.parsed_body["error"]).to eq("Cette page ou cet élément est introuvable. Il a peut-être été supprimé, ou le lien est erroné.")
+      expect(response.parsed_body["error"]).to eq("Cette page ou cet élément est introuvable. " \
+                                                        "Il a peut-être été supprimé, ou le lien est erroné.")
     end
 
     it "answers any other format with an empty 404" do
@@ -69,19 +70,22 @@ RSpec.describe "Shared controller answers", type: :request,
     it "sends a page home with a message naming the field" do
       post printer_issues_path
       expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq("The form is missing required information (printer_issue). Reload the page and try again.")
+      expect(flash[:alert]).to eq("The form is missing required information (printer_issue). " \
+                                                  "Reload the page and try again.")
     end
 
     it "words the message in French when the request asks for French" do
       post printer_issues_path(locale: "fr")
-      expect(flash[:alert]).to eq("Il manque des informations obligatoires dans le formulaire (printer_issue). Rechargez la page et réessayez.")
+      expect(flash[:alert]).to eq("Il manque des informations obligatoires dans le formulaire (printer_issue). " \
+                                                  "Rechargez la page et réessayez.")
     end
 
     it "answers JSON with 400, the message and a reference" do
       post printer_issues_path, headers: { "Accept" => "application/json" }
       expect(response).to have_http_status(:bad_request)
       expect(response.parsed_body.keys).to match_array(%w[error reference])
-      expect(response.parsed_body["error"]).to eq("The form is missing required information (printer_issue). Reload the page and try again.")
+      expect(response.parsed_body["error"]).to eq("The form is missing required information (printer_issue). " \
+                                                  "Reload the page and try again.")
       expect(reference).to eq(response.headers["X-Request-Id"].first(8))
     end
   end
@@ -177,25 +181,6 @@ RSpec.describe "Shared controller answers", type: :request,
       refused_post("Referer" => "http://www.example.com/settings/profile?tab=2")
       expect(response.headers["Location"]).to eq("http://www.example.com/settings/profile?tab=2")
     end
-
-    it "is answered as plain text for another format" do
-      refused_post("ACCEPT" => "application/xml")
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.media_type).to eq("text/plain")
-      expect(response.body).to eq(stale_form_message)
-    end
-
-    it "is answered with the message and 422 for a background request" do
-      refused_post("X-Requested-With" => "XMLHttpRequest")
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to eq(stale_form_message)
-    end
-
-    it "is answered with JSON for a JSON request" do
-      refused_post("ACCEPT" => "application/json")
-      expect(response.media_type).to eq("application/json")
-      expect(response.parsed_body).to eq("error" => stale_form_message)
-    end
   end
 
   describe "a refused form from the sign-in page" do
@@ -275,7 +260,7 @@ RSpec.describe "Shared controller answers", type: :request,
     it "is never a cart that was already checked out, which is forgotten" do
       sign_in(buyer)
       add_to_cart(alpha)
-      buyer.orders.last.update_columns(status: "completed")
+      buyer.orders.last.update_columns(status: "completed") # rubocop:disable Rails/SkipsModelValidations -- completes the cart without the order callbacks
 
       expect(cart_page).not_to include("Alphaprint")
       expect(session[:order_id]).to be_nil

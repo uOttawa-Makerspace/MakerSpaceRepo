@@ -2,15 +2,13 @@
 
 require "rails_helper"
 
-# The shared answers of every /api/v1 controller, pinned as they are: the sign-in, staff and admin gates, the refusal of
-# a space the staff member does not work in, the rate-limit answer, the validation answer, and the headers no response
-# lacks. Contract: doc/api/v1/.
+# The shared answers of every /api/v1 controller, pinned as they are: the sign-in, staff and admin gates, staff
+# working in any space (nothing is refused: User#workable_spaces is every space for staff), the rate-limit answer,
+# the validation answer, and the headers no response lacks. Contract: doc/api/v1/.
 RSpec.describe "/api/v1 shared answers", type: :request, mutant_expression: "Api::V1::BaseController*" do
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:admin) { create(:user, :admin) }
-  let!(:space_a) { create(:space, name: "Alpha Lab") }
-  let!(:space_b) { create(:space, name: "Beta Lab") }
-  let(:staff) { create(:user, :staff).tap { |u| StaffSpace.create!(user: u, space: space_a) } }
+  let(:staff) { create(:user, :staff) }
   let(:regular) { create(:user) }
   let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
   let(:target) { create(:user) }
@@ -82,8 +80,11 @@ RSpec.describe "/api/v1 shared answers", type: :request, mutant_expression: "Api
     end
   end
 
-  describe "a space other than the staff member's assigned one" do
-    it "is let through for staff and for an admin (staff and admins may work in every space)" do
+  describe "a space of any kind" do
+    let!(:space_a) { create(:space, name: "Alpha Lab") }
+    let!(:space_b) { create(:space, name: "Beta Lab") }
+
+    it "is open to staff and to an admin: staff may work in every space, so no space is refused" do
       api_get "/api/v1/spaces/#{space_a.id}/presence", as: staff
       expect(response).to have_http_status(:ok)
       api_get "/api/v1/spaces/#{space_b.id}/presence", as: staff
@@ -94,10 +95,6 @@ RSpec.describe "/api/v1 shared answers", type: :request, mutant_expression: "Api
   end
 
   describe "the rate-limit answer" do
-    let(:counts) { Hash.new(0) }
-
-    before { allow(RateLimitCounter).to receive(:increment) { |key, *| counts[key] += 1 } }
-
     it "is 429 with the error once the user's 60 searches a minute are spent" do
       61.times { api_get "/api/v1/users", as: staff, params: { query: "zz" } }
       expect_error(:too_many_requests, "rate_limited", "Too many requests")

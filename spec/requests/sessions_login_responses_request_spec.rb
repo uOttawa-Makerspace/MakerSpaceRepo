@@ -87,7 +87,8 @@ RSpec.describe "Sign-in answers", type: :request,
       sign_in_with(unconfirmed.email)
       link = page.at_css(".alert a")
 
-      expect(page.at_css(".alert").text).to include("Please confirm your account before logging in, you can resend the email here")
+      expect(page.at_css(".alert").text).to include("Please confirm your account before logging in, " \
+                                                       "you can resend the email here")
       expect(link.text).to eq("here")
       expect(link["class"]).to eq("text-primary")
       expect(link["href"]).to eq(resend_email_confirmation_path(email: unconfirmed.email))
@@ -100,13 +101,14 @@ RSpec.describe "Sign-in answers", type: :request,
   end
 
   describe "a locked account" do
-    before { user.update_columns(locked: true, locked_until: 5.minutes.from_now, auth_attempts: 5) }
+    before { user.update_columns(locked: true, locked_until: 5.minutes.from_now, auth_attempts: 5) } # rubocop:disable Rails/SkipsModelValidations -- a lock as left by earlier failed sign-ins
 
     it "tells a page the account is locked, with a mailto link to the support address" do
       sign_in_with(user.username)
       link = page.at_css(".alert a")
 
-      expect(page.at_css(".alert").text).to include("Your account has been locked due to too many failed login attempts")
+      expect(page.at_css(".alert").text).to include("Your account has been locked due to " \
+                                                       "too many failed login attempts")
       expect(link.text).to eq("contact an administrator")
       expect(link["class"]).to eq("text-primary")
       expect(link["href"]).to eq("mailto:#{support_email}?subject=Account%20Locked")
