@@ -255,6 +255,23 @@ RSpec.describe "Project card pages", type: :request do
     end
   end
 
+  describe "a joined proposal whose author deleted their account" do
+    it "has its card, with the deleted-user label and no name or profile link" do
+      author = create(:user, :regular_user, username: "goneauthor")
+      proposal = create(:project_proposal, user: author, title: "Orphaned rack", username: "goneauthor")
+      ProjectJoin.create!(user: viewer, project_proposal: proposal)
+      author.update_columns(deleted: true)
+
+      get user_path(viewer.username, show: "projects_assigned")
+
+      expect(response).to have_http_status(:ok)
+      card = doc.at_css(".card")
+      expect(card.at_css(".card-footer").text.squish).to start_with("by [Deleted User]")
+      expect(card.css("a").map { |a| a["href"] }).to eq([project_proposal_path(proposal)])
+      expect(card.text).not_to include("goneauthor")
+    end
+  end
+
   describe "the order of the joined projects tab" do
     it "is the order the projects were joined in, however the rows are stored" do
       joins = %w[First Second Third].map do |title|

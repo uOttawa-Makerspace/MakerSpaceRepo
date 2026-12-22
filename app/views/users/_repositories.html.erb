@@ -21,7 +21,7 @@
                       image: (url_for(image_at_size(photo, :repo_display_wrapper)) if photo)) do |card| %>
                     <% card.with_footer do %>
                         <span class="fw-bolder me-auto">
-                            <% if project_proposal.has_user %>
+                            <% if project_proposal.user %>
                                 <%= t('common.by') %> <%= link_to project_proposal.user.username, user_path(project_proposal.user.username) %>
                             <% else %>
                                 <%= t('.by_deleted_user') %>
