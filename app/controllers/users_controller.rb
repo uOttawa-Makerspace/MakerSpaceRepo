@@ -368,7 +368,7 @@ class UsersController < SessionsController
   def joined_projects_of(user)
     return user.project_joins unless params[:show] == 'projects_assigned'
 
-    user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }])
+    user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }]).order(:id)
   end
 
   # A deleted account's profile is shown to admins only (like its badges).

@@ -249,6 +249,20 @@ RSpec.describe "Project card pages", type: :request do
     end
   end
 
+  describe "the order of the joined projects tab" do
+    it "is the order the projects were joined in, however the rows are stored" do
+      joins = %w[First Second Third].map do |title|
+        ProjectJoin.create!(user: viewer, project_proposal: create(:project_proposal, user: viewer, title: title))
+      end
+      # An updated row is stored after the others, so a read without an order returns it last.
+      joins.first.touch
+
+      get user_path(viewer.username, show: "projects_assigned")
+
+      expect(doc.css(".media-card-title").map { |title| title.text.squish }).to eq(%w[First Second Third])
+    end
+  end
+
   describe "page links" do
     before { 13.times { |i| project!("Project #{i}", days_ago: i + 1, likes: 0) } }
 
