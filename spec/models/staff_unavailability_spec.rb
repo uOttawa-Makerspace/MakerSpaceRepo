@@ -138,3 +138,53 @@ RSpec.describe StaffUnavailability, "#split_out_occurrence!", type: :model do
     expect(described_class.count).to eq(1)
   end
 end
+
+RSpec.describe StaffUnavailability, ".clashes", type: :model do
+  let(:zone) { RecurrenceRule::ZONE }
+  let(:ann) { create(:user, :staff) }
+  let(:bob) { create(:user, :staff) }
+
+  def busy(user, from, to)
+    create(:staff_unavailability, user: user,
+                                  start_time: zone.local(2027, 3, 15, from), end_time: zone.local(2027, 3, 15, to))
+  end
+
+  def occurrence(from, to, day: 15)
+    starts_at, ends_at = [from, to].map { |hour| zone.local(2027, 3, day, hour) }
+    RecurringSeries::Occurrence.new(starts_at: starts_at, ends_at: ends_at, all_day: false, entry: nil)
+  end
+
+  it "is, by user, the planned occurrences that overlap one of their unavailabilities" do
+    busy(ann, 9, 10)
+    busy(ann, 13, 14)
+    busy(bob, 17, 18)
+    planned = [occurrence(9, 11), occurrence(12, 13), occurrence(13, 14), occurrence(9, 10, day: 16)]
+
+    expect(described_class.clashes([ann.id, bob.id], planned)).to eq(ann.id => [planned[0], planned[2]], bob.id => [])
+  end
+
+  it "looks as far as the last planned occurrence, and does not count one that only touches" do
+    busy(bob, 15, 16)
+    planned = [occurrence(9, 10), occurrence(15, 17)]
+
+    expect(described_class.clashes([bob], planned)).to eq(bob.id => [planned[1]])
+    expect(described_class.clashes([bob], [occurrence(14, 15), occurrence(16, 17)])).to eq(bob.id => [])
+  end
+
+  it "is empty without planned occurrences or without anyone busy" do
+    busy(ann, 9, 10)
+
+    expect(described_class.clashes([ann.id], [])).to eq({})
+    expect(described_class.clashes([bob.id], [occurrence(9, 10)])).to eq({})
+  end
+end
+
+RSpec.describe StaffUnavailability, "#start_time_must_be_before_end_time", type: :model do
+  it "says nothing about the order when either time is missing, which is reported as missing instead" do
+    [[nil, Time.utc(2027, 3, 1, 15)], [Time.utc(2027, 3, 1, 15), nil], [nil, nil]].each do |start_time, end_time|
+      record = build(:staff_unavailability, start_time: start_time, end_time: end_time)
+      record.valid?
+      expect(record.errors.details[:start_time]).not_to include(error: :before_end_time), [start_time, end_time].inspect
+    end
+  end
+end
