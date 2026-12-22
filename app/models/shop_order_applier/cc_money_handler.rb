@@ -19,9 +19,10 @@ class ShopOrderApplier
     private
 
     def credit_unclaimed(cc)
-      token = CcMoney.create!(cc: cc, linked: false, purchaser_email: email).claim_token
+      row = CcMoney.create!(cc: cc, linked: false, purchaser_email: email)
+      link = MailedLink.request(row, :cc_claim)
       address = email
-      applier.after_commit("cc_claim_mail") { MsrMailer.send_cc_money_email(address, cc, token).deliver_later }
+      applier.after_commit("cc_claim_mail") { MsrMailer.send_cc_money_email(address, cc, link).deliver_later }
     end
   end
 end

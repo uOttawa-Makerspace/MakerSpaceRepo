@@ -99,8 +99,7 @@ class UsersController < SessionsController
     email = resend_confirmation_email
     user = User.find_by(email: email) if email.present?
     if user && !user.confirmed? && mail_budget_left?('resend', email)
-      hash = user.generate_token_for(:email_confirmation)
-      MsrMailer.confirmation_email(user, hash).deliver_later
+      MsrMailer.confirmation_email(user, MailedLink.request(user, :email_confirmation)).deliver_later
     end
     resend_confirmation_response
   end
@@ -269,7 +268,7 @@ class UsersController < SessionsController
         MsrMailer.email_confirmation_email(
           params[:new_email],
           @user,
-          @user.generate_email_change_token(params[:new_email])
+          MailedLink.request(@user, :email_change, new_email: params[:new_email])
         ).deliver_later
         flash[:notice] = 'A confirmation email has been sent to the new email'
       end
@@ -456,8 +455,7 @@ class UsersController < SessionsController
   end
 
   def accept_new_account
-    hash = @new_user.generate_token_for(:email_confirmation)
-    MsrMailer.confirmation_email(@new_user, hash).deliver_later
+    MsrMailer.confirmation_email(@new_user, MailedLink.request(@new_user, :email_confirmation)).deliver_later
     sign_up_accepted_response
   end
 

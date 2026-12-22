@@ -102,7 +102,7 @@ RSpec.describe MsrMailer, type: :mailer do
     expect(body_text(mail)).to include("/unlock_account?token=#{CGI.escape(token)}")
   end
 
-  describe "a link that expires while the mail waits in the queue" do
+  describe "a link that expires while the mail waits in the queue", :queues_ready_token do
     include ActiveJob::TestHelper
     include ActiveSupport::Testing::TimeHelpers
 
@@ -190,7 +190,7 @@ RSpec.describe MsrMailer, type: :mailer do
     end
   end
 
-  it "leaves confirmation and email-change mails alone: they carry no expiring-link check" do
+  it "sends a confirmation or email-change mail queued with a ready token as it is, unchecked" do
     expect(MsrMailer.confirmation_email(user, "T").to).to eq([user.email])
     expect(MsrMailer.email_confirmation_email("n@example.com", user, "T").to).to eq(["n@example.com"])
   end

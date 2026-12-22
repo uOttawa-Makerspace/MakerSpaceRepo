@@ -125,6 +125,8 @@ Redeploying the previous image does not undo the migrations, and once some new d
 - a volunteer has left a task, or staff removed someone, with the new code: the join state and its actor exist nowhere else, and older code does not keep the state up to date (see "Deploy step: volunteer task join state");
 - a booking access request has been declined or revoked: older code reads only `approved`, so it shows those requests as pending again (see "Deploy step: booking access request status").
 
+Before going back to an earlier version, let the queued mails finish: it cannot build the mails queued by this one.
+
 The booking status column is not such a limit: older code reads `booking_status_id`, which this release keeps up to date, and the column's default lets it keep creating bookings. Run `bookings:status_check` (and `[apply]` if it lists any) once the new code is back (see "Deploy step: booking status as a string").
 
 Rolling a migration back by hand (`db:migrate:down`) is possible for most of them, but several refuse once the new data exists, as their sections say, and a `change` migration that adds columns or tables drops their data on the way down. Export the data first.

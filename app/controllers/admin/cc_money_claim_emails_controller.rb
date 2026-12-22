@@ -19,9 +19,9 @@ class Admin::CcMoneyClaimEmailsController < AdminAreaController
 
   private
 
-  # The row's generation was raised under its lock, so the new token replaces every link sent before.
+  # The row's generation was raised under its lock, so the new link replaces every link sent before.
   def send_claim_mail(cc_money, email)
-    MsrMailer.send_cc_money_email(email, cc_money.cc, cc_money.claim_token).deliver_later
+    MsrMailer.send_cc_money_email(email, cc_money.cc, MailedLink.request(cc_money, :cc_claim)).deliver_later
     Rails.logger.info("CC claim email for cc_money #{cc_money.id} resent to #{email} by user #{current_user.id} at #{Time.current.iso8601}")
     flash[:notice] = I18n.t("admin_pages.cc_moneys.flash.claim_sent", cc: cc_money.cc, email: email, at: I18n.l(Time.current, format: :short))
   end

@@ -27,8 +27,8 @@ RSpec.describe MsrMailer, type: :mailer do
       email_confirmation_email: -> { described_class.email_confirmation_email("new-address@example.com", user, "TOKEN") },
       email_changed_email: -> { described_class.email_changed_email(user, "old-address@example.com") },
       confirm_password_change: -> { described_class.confirm_password_change(user) },
-      forgot_password: -> { described_class.forgot_password(user.email, user.generate_token_for(:password_reset)) },
-      unlock_account: -> { described_class.unlock_account(user, user.generate_token_for(:account_unlock)) }
+      forgot_password: -> { described_class.forgot_password(user.email, MailedLink.request(user, :password_reset)) },
+      unlock_account: -> { described_class.unlock_account(user, MailedLink.request(user, :account_unlock)) }
     }
   end
 
@@ -92,7 +92,7 @@ RSpec.describe MsrMailer, type: :mailer do
     expect(text(deliver { described_class.welcome_email(french) })).to include("L'équipe du CGEC", french.username)
   end
 
-  it "keeps the links of each mail in French" do
+  it "keeps the links of each mail in French", :queues_ready_token do
     reset = french.generate_token_for(:password_reset)
     expect(text(deliver { described_class.confirmation_email(french, "TOKEN") })).to include("/confirm?token=TOKEN")
     expect(text(deliver { described_class.email_confirmation_email("n@example.com", french, "ECT") }))
@@ -102,7 +102,7 @@ RSpec.describe MsrMailer, type: :mailer do
     expect(text(deliver { described_class.welcome_email(french) })).to include('href="http://makerepo.com/login"')
   end
 
-  it "puts the unlock link on the button and as copyable text, in each language" do
+  it "puts the unlock link on the button and as copyable text, in each language", :queues_ready_token do
     { english => "copy this link: ", french => "copiez ce lien : " }.each do |user, lead|
       token = user.generate_token_for(:account_unlock)
       url = Rails.application.routes.url_helpers.unlock_account_users_url(token: token, **ActionMailer::Base.default_url_options)

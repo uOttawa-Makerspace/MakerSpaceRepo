@@ -222,6 +222,23 @@ RSpec.describe "Mails with a personal link", type: :request do
     end
   end
 
+  describe "change of email asked by an admin" do
+    let(:admin) { create(:user, :admin) }
+
+    it "goes to the new address at once with a link that lasts 24 hours" do
+      request_at_start do
+        sign_in_as(admin)
+        patch change_email_admin_user_path(user),
+              params: { new_email: "new@example.test", confirm_new_email: "new@example.test" }
+      end
+
+      mail = ActionMailer::Base.deliveries.sole
+
+      expect_mail(mail, to: "new@example.test", subject: "Makerepo | Please confirm your new email")
+      expect_lifetime(24.hours, token_in(mail)) { |token| User.email_change_from_token(token) }
+    end
+  end
+
   describe "CC Money claim" do
     let(:admin) { create(:user, :admin) }
     let(:row) { create(:cc_money, user: nil, linked: false, cc: 30, purchaser_email: "buyer@example.test") }
@@ -267,8 +284,120 @@ RSpec.describe "Mails with a personal link", type: :request do
     end
   end
 
+  describe "a link that no longer applies when the mail is built" do
+    let(:logged) { StringIO.new }
+
+    around do |example|
+      original = Rails.logger
+      Rails.logger = ActiveSupport::Logger.new(logged)
+      example.run
+    ensure
+      Rails.logger = original
+    end
+
+    def expect_nothing_sent(mail_name, record, after: 1.minute)
+      expect(deliver(after:)).to be_empty
+      expect(logged.string).to include("MsrMailer##{mail_name} not sent: its link no longer applies (#{record})")
+    end
+
+    context "with an email confirmation" do
+      let(:user) { create(:user, :regular_user_not_confirmed) }
+
+      before { request_at_start { post resend_confirmation_users_path, params: { user: { email: user.email } } } }
+
+      it "is not sent once the address is confirmed" do
+        user.reload.confirm_email!
+
+        expect_nothing_sent("confirmation_email", "user #{user.id}")
+      end
+
+      it "is not sent to a deleted account" do
+        user.reload.soft_delete!
+
+        expect_nothing_sent("confirmation_email", "user #{user.id}")
+      end
+
+      it "is not sent once its 3 days are over" do
+        expect_nothing_sent("confirmation_email", "user #{user.id}", after: 3.days + 1.second)
+      end
+    end
+
+    context "with a change of email" do
+      before do
+        request_at_start do
+          sign_in_as(user)
+          post change_email_users_path,
+               params: { new_email: "new@example.test", confirm_new_email: "new@example.test",
+                         current_password: password }
+        end
+      end
+
+      def expect_change_not_sent(**) = expect_nothing_sent("email_confirmation_email", "user #{user.id}", **)
+
+      it "is not sent once the password has changed" do
+        user.reload.store_new_password!("Brand-new-pw-7731!")
+
+        expect_change_not_sent
+      end
+
+      it "is not sent once the account's address has changed" do
+        user.update_columns(email: "moved@example.test")
+
+        expect_change_not_sent
+      end
+
+      it "is not sent once the account is deleted" do
+        user.reload.soft_delete!
+
+        expect_change_not_sent
+      end
+
+      it "is not sent once its 24 hours are over" do
+        expect_change_not_sent(after: 24.hours + 1.second)
+      end
+    end
+
+    context "with a CC Money claim" do
+      let(:admin) { create(:user, :admin) }
+      let(:row) { create(:cc_money, user: nil, linked: false, cc: 30, purchaser_email: "buyer@example.test") }
+
+      before do
+        request_at_start do
+          sign_in_as(admin)
+          post admin_cc_money_claim_email_path(row), params: { email: "buyer@example.test" }
+        end
+      end
+
+      it "is not sent once the purchase is claimed" do
+        row.reload.link_to(create(:user, :regular_user, email: "buyer@example.test"))
+
+        expect_nothing_sent("send_cc_money_email", "cc_money #{row.id}")
+      end
+
+      it "sends only the newest link after it is sent again" do
+        request_at_start { post admin_cc_money_claim_email_path(row), params: { email: "buyer@example.test" } }
+
+        mail = deliver.sole
+
+        travel_to(requested_at + 1.hour) { expect(CcMoney.for_claim_token(token_in(mail))).to eq(row) }
+      end
+
+      it "goes only to the corrected address once the purchase address is corrected" do
+        request_at_start do
+          patch admin_cc_money_purchase_email_path(row), params: { email: "right@example.test" }
+        end
+
+        expect(deliver.map(&:to)).to eq([["right@example.test"]])
+      end
+
+      it "is not sent once its 30 days are over" do
+        expect_nothing_sent("send_cc_money_email", "cc_money #{row.id}", after: 30.days + 1.second)
+      end
+    end
+  end
+
   # A mail queued by the previous release holds the token itself as its last argument.
-  describe "a mail queued with a ready token" do
+  describe "a mail queued with a ready token", :queues_ready_token do
     def queue(mail, *args) = ApplicationMailDeliveryJob.perform_later("MsrMailer", mail, "deliver_now", args: args)
 
     def delivered_token
