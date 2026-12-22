@@ -79,6 +79,7 @@ class Admin::SpacesController < AdminAreaController
   def edit
     @staff_needed_calendars = StaffNeededCalendar.where(space: params[:id])
     @new_training = Training.new
+    @skills = Skill.order(:name).pluck(:name, :id)
     @sub_spaces = SubSpace.where(space_id: params[:id]).order(:name)
     # readers seen tapping but not registered (those already in pi_readers show in the tables above)
     registered = PiReader.pluck(:pi_mac_address).filter_map { |mac| PiReader.normalize_mac(mac) }.to_set

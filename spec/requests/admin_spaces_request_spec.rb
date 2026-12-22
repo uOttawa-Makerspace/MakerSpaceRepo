@@ -174,8 +174,9 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         get edit_admin_space_path(space)
 
         form = Nokogiri::HTML(response.body).at_css("form[action='/admin/trainings']")
-        expect(form.at_css("input[name='training[name]']")["value"]).to be_nil
-        expect(form.at_css("input[name='training[space_id]']")["value"]).to eq(space.id.to_s)
+        expect(form.at_css("input[name='training[name_en]']")["value"]).to be_nil
+        expect(form.at_css("input[name='training[name_fr]']")["value"]).to be_nil
+        expect(form.at_css("input[name='training[space_ids][]']")["value"]).to eq(space.id.to_s)
       end
 
       it "offers a select-an-admin prompt first, then only the admins by name ignoring case" do

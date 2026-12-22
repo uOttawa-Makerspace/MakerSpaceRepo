@@ -124,7 +124,7 @@ RSpec.describe "Style ratchets" do
       "raise the selector's specificity, or set the Bootstrap variable the rule overrides, instead of !important."
     ],
     "Inline styles in view and component templates" => [
-      305, StyleRatchet.templates, :inline_styles,
+      303, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
     ],
     "Hand-written badges in views, components and helpers (literal classes; BadgeComponent and mail aside)" => [

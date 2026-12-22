@@ -1,7 +1,8 @@
 <hr />
 <div>
     <%# Set child index to something we can replace with JS regex quickly %>
-    <%= f.fields_for :opening_hours, child_index: local_assigns[:child_index], models: local_assigns[:models] do |h| %>
+    <%# The stored blocks, or the ones passed as `blocks`: the empty one the add button copies. %>
+    <%= f.fields_for :opening_hours, local_assigns[:blocks], child_index: local_assigns[:child_index] do |h| %>
         <%= h.hidden_field(:id) %>
         <div class="row">
             <div class="col-lg-8">

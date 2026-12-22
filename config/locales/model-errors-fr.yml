@@ -2,8 +2,16 @@
 # or activerecord.errors.models.<model>.<type> when several attributes share a message).
 fr:
   activerecord:
+    attributes:
+      # The name a refused block goes by on its contact's form.
+      contact_info/opening_hours:
+        base: "Chaque bloc d'heures d'ouverture"
     errors:
       models:
+        opening_hour:
+          attributes:
+            base:
+              header_missing: "doit avoir un en-tête de tableau en anglais ou en français."
         project_proposal:
           attributes:
             username:

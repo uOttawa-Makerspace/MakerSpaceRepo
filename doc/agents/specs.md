@@ -49,6 +49,14 @@ A new route also gets its row in `spec/fixtures/role_matrix.yml`; `spec/controll
 - Stub outside services (Shopify, Google, GitHub, any HTTP) at the boundary. WebMock blocks real connections in specs (`spec/support/webmock.rb`); add a stub for the exact request, or use the helpers in `spec/support/` that already exist for Shopify.
 - Development credentials can reach live services. Never run a spec, script or console session that would call them for real.
 
+## Forms on every page
+
+`spec/requests/page_forms_spec.rb` sends every form of every page the page crawl reaches, as guest, regular user, the owner of the seeded records, staff and admin, with the empty fields filled in and the check boxes without a hidden field ticked. It fails when a page sends a field the server does not use, puts a form inside a form, or when a page or a submit answers 500. The message names the page, the role, the form and the field.
+
+- An unused field is usually a misspelt or wrongly nested name, or one the permit call leaves out. Fix the form or the action. If the field is ignored on purpose, add it to `ON_PURPOSE` (`spec/support/form_crawl_expectations.rb`) with the reason, and say so in the commit message: a new entry is an edited check (`doc/agents/reviews.md`).
+- A field counts as used when a permit call keeps it, code outside the views reads it, or the controller names it (and no permit call dropped it). The last rule lets through a field the action names but never reads for that form, so the spec does not replace the form's own request spec.
+- A form that needs a record no role has yet is not sent: add the record in `spec/support/form_crawl_world.rb`.
+
 ## Running specs
 
 - While working: `bundle exec rspec <paths>` for the specs of the files you changed.

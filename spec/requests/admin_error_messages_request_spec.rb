@@ -65,7 +65,8 @@ RSpec.describe "Admin error messages", type: :request,
     it "names the failed update and delete" do
       refuse_writes(ContactInfo, :update, :destroy)
       patch admin_contact_info_path(info), params: { contact_info: { email: "x@example.com" } }
-      expect(flash[:alert]).to eq("The contact information was not updated. Refused for the spec")
+      expect(Nokogiri::HTML5(response.body).css("#error_explanation li").map(&:text)).to eq(["Refused for the spec"])
+      expect(flash[:alert]).to be_nil
       delete admin_contact_info_path(info)
       expect(flash[:alert]).to eq("The contact information was not deleted. Refused for the spec")
     end
@@ -73,7 +74,11 @@ RSpec.describe "Admin error messages", type: :request,
     it "answers in French" do
       refuse_writes(ContactInfo, :update)
       patch admin_contact_info_path(info), params: { contact_info: { email: "x@example.com" }, locale: "fr" }
-      expect(flash[:alert]).to eq("Les coordonnées n'ont pas été modifiées. Refused for the spec")
+      page = Nokogiri::HTML5(response.body)
+      heading = "1 erreur a empêché l'enregistrement de cette fiche de contact"
+      expect(page.at_css("#error_explanation").text).to include(heading)
+      expect(page.css("#error_explanation li").map(&:text)).to eq(["Refused for the spec"])
+      expect(flash[:alert]).to be_nil
     end
   end
 
