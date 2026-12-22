@@ -139,4 +139,205 @@ RSpec.describe PopularHour, type: :model do
       expect(data[space.id][1][5]).to eq(0.0)
     end
   end
+
+  describe "recording the hour in progress" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    # 2026-03-04 is a Wednesday (wday 3); Eastern time.
+    let(:now) { Time.zone.local(2026, 3, 4, 15, 20) }
+    let(:space) { create(:space) }
+    let(:other_space) { create(:space) }
+
+    def row(space, hour: 15, day: 3, count: 0, mean: 0.0)
+      PopularHour.create!(space: space, hour: hour, day: day, count: count, mean: mean, previous_mean: 0.0)
+    end
+
+    def session(in_space = space, created_at: now, sign_out: nil)
+      create(:lab_session, space: in_space, created_at: created_at, sign_in_time: created_at, sign_out_time: sign_out)
+    end
+
+    def figures(popular_hour) = popular_hour.reload.attributes.values_at("count", "mean", "previous_mean")
+
+    describe ".fold!" do
+      it "adds the head count to the running mean, keeping the previous mean" do
+        popular_hour = row(space, count: 3, mean: 1.0)
+
+        PopularHour.fold!(popular_hour, 2)
+
+        expect(figures(popular_hour)).to eq([4, 1.25, 1.0])
+      end
+
+      it "starts the mean from the first sample" do
+        popular_hour = row(space)
+
+        PopularHour.fold!(popular_hour, 4)
+
+        expect(figures(popular_hour)).to eq([1, 4.0, 0.0])
+      end
+    end
+
+    describe ".head_count" do
+      def at(hour, minute = 0, second = 0, usec = 0) = Time.zone.local(2026, 3, 4, hour, minute, second, usec)
+
+      it "counts each session of the space once: those started this hour and those still running" do
+        session(created_at: at(15, 0), sign_out: at(15, 10)) # starts the hour
+        session(created_at: at(14, 0), sign_out: at(16, 0)) # running
+        session(created_at: at(15, 40), sign_out: nil) # starts later in the hour, live
+        session(created_at: at(15, 30), sign_out: at(16, 30)) # both ways
+        session(created_at: at(14, 0), sign_out: at(14, 30)) # over
+        session(other_space, created_at: at(15, 5), sign_out: at(15, 6))
+
+        expect(PopularHour.head_count(space, now)).to eq(4)
+      end
+
+      it "counts a session started in the last instant of the hour live, and not one started after the hour" do
+        session(created_at: at(15, 59, 59, 999_999), sign_out: nil)
+        session(created_at: at(16, 30), sign_out: nil)
+
+        expect(PopularHour.head_count(space, now)).to eq(1)
+      end
+
+      it "counts a session that is still running at the sample, whenever it signed in" do
+        session(created_at: at(14, 0), sign_out: at(16, 30)).update!(sign_in_time: at(15, 40))
+
+        expect(PopularHour.head_count(space, now)).to eq(1)
+        expect(PopularHour.head_count(space, now, historical: true)).to eq(0)
+      end
+
+      it "counts a session started exactly at a past moment" do
+        session(created_at: now, sign_out: now + 5.minutes)
+
+        expect(PopularHour.head_count(space, now, historical: true)).to eq(1)
+      end
+
+      it "leaves out what starts after the sample when it is a past moment" do
+        session(created_at: at(15, 40), sign_out: at(15, 50))
+        session(created_at: at(15, 10), sign_out: at(15, 15))
+
+        expect(PopularHour.head_count(space, now)).to eq(2)
+        expect(PopularHour.head_count(space, now, historical: true)).to eq(1)
+      end
+    end
+
+    describe ".record_hour!" do
+      it "folds each space's head count into the row of that weekday and hour, and counts the rows it changed" do
+        session
+        session
+        session(other_space)
+        busy = row(space, count: 1, mean: 1.0)
+        quiet = row(other_space)
+        wrong_hour = row(space, hour: 16)
+        wrong_day = row(space, day: 4)
+
+        changed = PopularHour.record_hour!(now)
+
+        expect(changed).to eq(2)
+        expect(figures(busy)).to eq([2, 1.5, 1.0])
+        expect(figures(quiet)).to eq([1, 1.0, 0.0])
+        expect([figures(wrong_hour), figures(wrong_day)]).to eq([[0, 0.0, 0.0]] * 2)
+      end
+
+      it "goes on to the next space after one nobody is in or one with no row" do
+        create(:space)
+        no_row = create(:space)
+        session(no_row)
+        busy_space = create(:space)
+        2.times { session(busy_space) }
+        wrong_day = row(busy_space, day: 4)
+        right = row(busy_space)
+
+        expect(PopularHour.record_hour!(now)).to eq(1)
+        expect(figures(right)).to eq([1, 2.0, 0.0])
+        expect(figures(wrong_day)).to eq([0, 0.0, 0.0])
+      end
+
+      it "samples a past moment without the sessions that start after it, and the live hour with them" do
+        session(created_at: now + 10.minutes, sign_out: now + 20.minutes)
+        past = row(space)
+
+        PopularHour.record_hour!(now, historical: true)
+        expect(figures(past)).to eq([0, 0.0, 0.0])
+
+        PopularHour.record_hour!(now)
+        expect(figures(past)).to eq([1, 1.0, 0.0])
+      end
+
+      it "skips a space nobody is in, and a space with no row for that weekday and hour" do
+        empty = row(space)
+        session(other_space)
+
+        expect(PopularHour.record_hour!(now)).to eq(0)
+        expect(figures(empty)).to eq([0, 0.0, 0.0])
+      end
+    end
+
+    describe ".record_current_hour!" do
+      it "samples the hour in progress by default, and notes the hour in Setting" do
+        session
+        popular_hour = row(space)
+
+        travel_to(now) { PopularHour.record_current_hour! }
+
+        expect(figures(popular_hour)).to eq([1, 1.0, 0.0])
+        expect(Setting.get(PopularHour::LIVE_SINCE_KEY)).to eq("2026-03-04T15:00:00-05:00")
+        expect(Setting.get(PopularHour::LIVE_THROUGH_KEY)).to eq("2026-03-04T15:00:00-05:00")
+      end
+
+      it "does nothing a second time in an hour it has already recorded" do
+        session
+        popular_hour = row(space)
+        PopularHour.record_current_hour!(now)
+
+        PopularHour.record_current_hour!(now + 20.minutes)
+
+        expect(figures(popular_hour)).to eq([1, 1.0, 0.0])
+      end
+
+      it "records the next hour, moving the through mark and keeping the since mark" do
+        session(created_at: Time.zone.local(2026, 3, 4, 14, 30), sign_out: Time.zone.local(2026, 3, 4, 17, 0))
+        first = row(space, hour: 15)
+        second = row(space, hour: 16)
+        PopularHour.record_current_hour!(now)
+
+        PopularHour.record_current_hour!(now + 1.hour)
+
+        expect([figures(first), figures(second)]).to eq([[1, 1.0, 0.0], [1, 1.0, 0.0]])
+        expect(Setting.get(PopularHour::LIVE_SINCE_KEY)).to eq("2026-03-04T15:00:00-05:00")
+        expect(Setting.get(PopularHour::LIVE_THROUGH_KEY)).to eq("2026-03-04T16:00:00-05:00")
+      end
+
+      it "records an hour after one a backfill left alone, when only the earlier hour is noted" do
+        session
+        popular_hour = row(space)
+        Setting.set(PopularHour::LIVE_SINCE_KEY, "2026-03-04T13:00:00-05:00")
+        Setting.set(PopularHour::LIVE_THROUGH_KEY, "2026-03-04T14:00:00-05:00")
+
+        PopularHour.record_current_hour!(now)
+
+        expect(figures(popular_hour)).to eq([1, 1.0, 0.0])
+        expect(Setting.get(PopularHour::LIVE_SINCE_KEY)).to eq("2026-03-04T13:00:00-05:00")
+      end
+
+      it "does nothing in an hour before the one already recorded, and records when the noted hour is blank" do
+        session
+        popular_hour = row(space)
+        Setting.set(PopularHour::LIVE_THROUGH_KEY, "2026-03-04T16:00:00-05:00")
+        PopularHour.record_current_hour!(now)
+        expect(figures(popular_hour)).to eq([0, 0.0, 0.0])
+
+        Setting.set(PopularHour::LIVE_THROUGH_KEY, "")
+        PopularHour.record_current_hour!(now)
+        expect(figures(popular_hour)).to eq([1, 1.0, 0.0])
+      end
+
+      it "holds the fold lock, so two runs cannot fold the same hour twice" do
+        session
+        popular_hour = row(space)
+
+        2.times { PopularHour.record_current_hour!(now) }
+
+        expect(popular_hour.reload.count).to eq(1)
+      end
+    end
+  end
 end
