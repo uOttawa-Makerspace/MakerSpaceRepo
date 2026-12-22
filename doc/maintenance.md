@@ -626,6 +626,8 @@ Verify afterwards (read only): `SELECT action, count(*) FROM admin_changes GROUP
 
 Rolling back refuses while the table holds any row, so no history is lost; export it first if a rollback is ever needed.
 
+Corrections of approved volunteer hours are recorded here too. Migration `20261223100000` only swaps the check constraint on the action so that it allows them; it needs no manual step. Rolling it back refuses while any correction is recorded.
+
 ### Audit of paid Shopify orders the app did not record
 
 `bin/rails "shop_orders:audit_unapplied[2025-09-01]"` is a read-only check, run by hand. The date is optional (default `2025-09-01`, from the start of that day in the app's time zone). It lists the Shopify orders whose payment is paid or partially refunded, processed since that date, and, for each tracked kind an order is for (read with the same tag and line-item rules as the webhook inbox), looks for the app's record. References come from the order's own `makerepo` metafields, the same lookup the inbox makes for a delivery that names no draft order; each printed line says where its reference came from.
