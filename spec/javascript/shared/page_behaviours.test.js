@@ -264,6 +264,24 @@ describe("header login modal and quick access", () => {
     });
     expect(visits).toHaveBeenCalledWith("http://localhost/spaces/3");
   });
+
+  it("saves and reloads the page the button names, not the address bar's", async () => {
+    window.happyDOM.setURL("http://localhost/admin/job_types");
+    document.head.innerHTML = '<meta name="csrf-token" content="tok">';
+    document.title = "New Job Type | MakerRepo";
+    document.body.innerHTML = `<div id="sticky-header"></div>
+      <button id="add-new-quick-access" data-path="/admin/job_types/new"></button>`;
+    const fetchMock = vi.fn(async () => ({}));
+    vi.stubGlobal("fetch", fetchMock);
+    load();
+    $("add-new-quick-access").click();
+    await vi.waitFor(() => expect(visits).toHaveBeenCalled());
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).path).toBe(
+      "/admin/job_types/new",
+    );
+    expect(visits).toHaveBeenCalledWith("/admin/job_types/new");
+  });
 });
 
 describe("effects", () => {

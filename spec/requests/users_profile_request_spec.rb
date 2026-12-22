@@ -687,7 +687,8 @@ RSpec.describe "Users profile (HTTP contract)",
     end
   end
 
-  describe "PATCH /:username/change_password", mutant_expression: "UsersController#change_password" do
+  describe "PATCH /:username/change_password",
+    mutant_expression: ["UsersController#change_password", "User#store_new_password!"] do
     let(:new_pw) { "NewPassw0rd!x#9" }
 
     def change!(old: password, pw: new_pw, confirm: pw)
