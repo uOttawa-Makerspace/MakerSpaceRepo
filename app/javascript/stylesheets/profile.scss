@@ -28,6 +28,13 @@
   }
 }
 
+// Under 360px a third of the screen is narrower than the longest word of a tab.
+@media (max-width: 359.98px) {
+  #myTab .nav-item {
+    width: 50%;
+  }
+}
+
 .profile-head h5 {
   color: var(--mr-color-text);
 }

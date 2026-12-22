@@ -1266,7 +1266,7 @@ RSpec.describe "Users profile (HTTP contract)",
     end
 
     def makes_count
-      response.body[%r{show=makes#user-show-links">\s*<span class="number">(\d+)</span>}, 1]
+      response.body[%r{show=makes#user-show-links">\s*<span class="number[^"]*">(\d+)</span>}, 1]
     end
 
     it "hides a private make and excludes it from the count for guests and unrelated users" do
