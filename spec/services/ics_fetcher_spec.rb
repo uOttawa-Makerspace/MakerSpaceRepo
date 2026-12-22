@@ -86,7 +86,8 @@ RSpec.describe IcsFetcher do
   # an address the resolver returns that cannot be read is a refusal, not an IPAddr::Error
   it "refuses a host whose address cannot be parsed, such as a scoped IPv6 one" do
     ["fe80::1%eth0", "fe80::1%", "not-an-address", "2606:4700::1%\u0000"].each do |address|
-      allow(described_class).to receive(:resolve).with("odd.test").and_return([address])
+      allow(Addrinfo).to receive(:getaddrinfo).with("odd.test", nil, nil, :STREAM)
+        .and_return([instance_double(Addrinfo, ip_address: address)])
       expect { described_class.get("https://odd.test/a.ics") }.to raise_error(described_class::Refused), address
     end
     expect(a_request(:any, /./)).not_to have_been_made
@@ -103,5 +104,101 @@ RSpec.describe IcsFetcher do
       expect(described_class.fetchable_url?(url)).to be(false), url
     end
     expect { described_class.get("webcal://127.0.0.1/a.ics") }.to raise_error(described_class::Refused)
+  end
+
+  # The connections made while the block runs.
+  def connections
+    made = []
+    allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *args|
+      original.call(*args).tap { |http| made << http }
+    end
+    yield
+    made
+  end
+
+  it "connects to the checked address, encrypted for https only, waiting ten seconds unless told otherwise" do
+    resolves("cal.test", "93.184.216.34", "93.184.216.35")
+    stub_request(:get, "https://cal.test/a.ics?key=1").to_return(body: "OK")
+    stub_request(:get, "http://cal.test/a.ics").to_return(body: "OK")
+
+    made = connections do
+      described_class.get("https://cal.test/a.ics?key=1")
+      described_class.get("http://cal.test/a.ics", timeout: 3)
+    end
+
+    expect(made.map { |http| [http.ipaddr, http.use_ssl?, http.open_timeout, http.read_timeout] })
+      .to eq([["93.184.216.34", true, 10, 10], ["93.184.216.34", false, 3, 3]])
+  end
+
+  it "fetches from a public address written in the link, an IPv6 one or an IPv4 one in IPv6 form" do
+    stub_request(:get, "https://[2606:4700::1111]/a.ics").to_return(body: "six")
+    stub_request(:get, "https://[::ffff:93.184.216.34]/a.ics").to_return(body: "mapped")
+
+    made = connections do
+      expect(described_class.get("https://[2606:4700::1111]/a.ics")).to eq("six")
+      expect(described_class.get("https://[::ffff:93.184.216.34]/a.ics")).to eq("mapped")
+    end
+
+    expect(made.map(&:ipaddr)).to eq(["2606:4700::1111", "93.184.216.34"])
+  end
+
+  it "follows three redirects and no fourth" do
+    resolves("cal.test", "93.184.216.34")
+    (0..3).each { |hop| stub_request(:get, "https://cal.test/#{hop}").to_return(status: 302, headers: { "Location" => "/#{hop + 1}" }) }
+    stub_request(:get, "https://cal.test/4").to_return(body: "too far")
+
+    expect(described_class.get("https://cal.test/1")).to eq("too far")
+    expect(described_class.get("https://cal.test/0")).to be_nil
+    expect(a_request(:get, "https://cal.test/4")).to have_been_made.once
+  end
+
+  it "gives nothing for a redirect with nowhere to go, or a Location on an answer that is not a redirect" do
+    resolves("cal.test", "93.184.216.34")
+    stub_request(:get, "https://cal.test/nowhere").to_return(status: 302)
+    stub_request(:get, "https://cal.test/blank").to_return(status: 302, headers: { "Location" => "" })
+    stub_request(:get, "https://cal.test/error").to_return(status: 503, headers: { "Location" => "/feed" })
+    stub_request(:get, "https://cal.test/feed").to_return(body: "OK")
+
+    %w[nowhere blank error].each { |path| expect(described_class.get("https://cal.test/#{path}")).to be_nil, path }
+    expect(a_request(:get, "https://cal.test/feed")).not_to have_been_made
+  end
+
+  it "takes a feed up to the size limit and refuses a larger one, and reads an answer without a body as empty" do
+    stub_const("IcsFetcher::MAX_BYTES", 4)
+    resolves("cal.test", "93.184.216.34")
+    stub_request(:get, "https://cal.test/fits").to_return(body: "1234")
+    stub_request(:get, "https://cal.test/big").to_return(body: "12345")
+    stub_request(:get, "https://cal.test/empty").to_return(status: 204)
+
+    expect(described_class.get("https://cal.test/fits")).to eq("1234")
+    expect(described_class.get("https://cal.test/empty")).to eq("")
+    expect { described_class.get("https://cal.test/big") }.to raise_error(described_class::Refused, "feed too large")
+  end
+
+  it "says why a link is refused" do
+    resolves("internal.test", "10.0.0.8")
+    resolves("empty.test")
+
+    { "ftp://cal.test/a.ics" => "not a fetchable URL", "https://internal.test/a.ics" => "host is not public",
+      "https://empty.test/a.ics" => "host does not resolve" }.each do |url, why|
+      expect { described_class.get(url) }.to raise_error(described_class::Refused, why), url
+    end
+    allow(Addrinfo).to receive(:getaddrinfo).with("odd.test", nil, nil, :STREAM)
+      .and_return([instance_double(Addrinfo, ip_address: "not-an-address")])
+    expect { described_class.get("https://odd.test/a.ics") }
+      .to raise_error(described_class::Refused, "host is not public")
+  end
+
+  it "reads a link with spaces around it, and judges one that is missing or unreadable" do
+    resolves("cal.test", "93.184.216.34")
+    stub_request(:get, "https://cal.test/a.ics").to_return(body: "OK")
+
+    expect(described_class.get("  webcal://cal.test/a.ics \n")).to eq("OK")
+    expect(described_class.fetchable_url?("  https://cal.test/a.ics  ")).to be(true)
+    [nil, "", "ftp://cal.test/a.ics", "http://[bad", "/a.ics"].each do |url|
+      expect(described_class.fetchable_url?(url)).to be(false), url.inspect
+    end
+    expect(described_class.host("  https://cal.test/a.ics  ")).to eq("cal.test")
+    expect(described_class.host(nil)).to be_nil
   end
 end
