@@ -138,6 +138,8 @@ The workflow `.github/workflows/main.yml` runs the RSpec suite as four shards on
 - `coverage` merges the four shards' SimpleCov results with `bin/coverage_collate` into the `coverage` artifact and writes the totals to the run summary. It also merges the four runtime logs (`.github/scripts/runtime-log-merge.rb`) and saves them for the next run. It fails when a shard's results are missing.
 - The image builds, and so the deploys, run only when all four shards and the coverage job passed.
 
+No CI job needs the credentials key: the test environment uses the made-up credentials in `config/test_credentials.rb`.
+
 The accessibility reports and failure screenshots are uploaded per shard (`axe-report-shard-N`, `capybara-failures-shard-N`). To run one shard locally, use `SPEC_SHARD=2/4 bin/parallel_rspec`; without `SPEC_SHARD` the script runs the whole suite as before. The status checks are named `test (shard 1/4)` to `test (shard 4/4)` and `coverage`; a branch rule that requires a check named `test` has to list these instead.
 
 Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs flay on `app` and `lib` (pass paths or flay options, such as `-d` for diffs, to change that), and `yarn dup:js` runs jscpd on `app/javascript` with the settings in `.jscpd.json`.
