@@ -260,6 +260,17 @@ module PageCrawl
       records[:subskill] = "crawl"
       records[:filename] = "x.txt"
       records[:file_number] = "1"
+      fix_user_names
+    end
+
+    # The factory's usernames and emails are random, and a long one can push a
+    # table past the edge of a phone: give every user of the world a fixed one.
+    def fix_user_names
+      User.unscoped.order(:id).each.with_index(1) do |user, number|
+        name = format("crawluser%02d", number)
+        user.update_columns(username: name, email: "#{name}@uottawa.ca")
+      end
+      records[:target_username] = records[:target]&.reload&.username
     end
 
     def seed_job_order_world
