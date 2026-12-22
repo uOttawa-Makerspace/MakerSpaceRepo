@@ -21,6 +21,9 @@ en:
       results_heading: "Search results for %{query}"
       query_label: "Project title or description"
       query_placeholder: "Project title or description..."
+      results_noun:
+        one: "repository"
+        other: "repositories"
       categories:
         internet_of_things: "Internet of Things"
         course_related_projects: "Course-related Projects"
@@ -78,6 +81,9 @@ fr:
       results_heading: "Résultats de recherche pour %{query}"
       query_label: "Titre ou description du projet"
       query_placeholder: "Titre ou description du projet..."
+      results_noun:
+        one: "dépôt"
+        other: "dépôts"
       categories:
         internet_of_things: "Internet des objets"
         course_related_projects: "Projets liés à un cours"

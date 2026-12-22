@@ -143,9 +143,12 @@ end
 
 # Example helpers for specs that check a page on a phone.
 module PhoneCheckHelpers
-  def resize_to_phone
-    page.current_window.resize_to(PhoneCheck::WIDTH, PhoneCheck::HEIGHT)
-    wait_until("phone width") { page.evaluate_script("window.innerWidth") == PhoneCheck::WIDTH }
+  def resize_to_phone = resize_to_width(PhoneCheck::WIDTH)
+
+  # Sizes the window and waits until the page has that width.
+  def resize_to_width(width)
+    page.current_window.resize_to(width, PhoneCheck::HEIGHT)
+    wait_until("a window #{width} pixels wide") { page.evaluate_script("window.innerWidth") == width }
   end
 
   # Runs the block with the window at phone size, then puts the size back.

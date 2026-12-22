@@ -1,43 +1,9 @@
 <% provide(:title, "#{@repo_user.username}\'s Profile") %>
 
-<div class="row">
-    <div class="col-md-4">
-        <!--      User's Avatar-->
-        <%= image_tag @repo_user.display_avatar, alt: t('common.names.avatar'), class: 'profile-img' %>
-        <!--      MORE INFO Section-->
-        <div class="profile-work">
-            <p><%= t('.more_info') %></p>
-            <i class="fa-solid fa-location-arrow"></i> <%= @repo_user.location.presence %><br />
-            <i class="fa-regular fa-clock"></i> <%= t('.joined_on') %> <%= @repo_user.created_at.to_date.to_fs :long %><br />
-            <% if (web_address = @repo_user.web_address) %>
-                <i class="fa-solid fa-link"></i>
-                <%= link_to web_address.sub(%r{\Ahttps?://}i, ''), web_address, target: '_blank', rel: 'noopener noreferrer' %><br />
-            <% end %>
-            <p><%= t('.skills') %></p>
-            <% @certifications.each do |certification| %>
-                <div class="d-flex flex-nowrap justify-content-between">
-                    <% if current_user.staff? && certification.training_session %>
-                        <%= link_to certification.training.localized_name, staff_training_session_path(certification.training_session) %>
-                    <% else %>
-                        <%= certification.training.localized_name %>
-                    <% end %>
-                    <%= certification_status(certification.level) %>
-                </div>
-            <% end %>
-            <% if current_user.staff? || @repo_user == current_user %>
-                <p><%= t('walk_in_safety_sheet.title') %></p>
-                <%= link_to walk_in_safety_sheets_path, class: 'mb-3' do %>
-                    <% if @repo_user.walk_in_safety_sheets.any? %>
-                        <%= t('.sheet_signed') %>
-                    <% else %>
-                        <%= t('.sheet_not_signed') %>
-                    <% end %>
-                <% end %>
-            <% end %>
-        </div>
-    </div>
+<%# The name comes first, as a phone shows it. From md up a grid puts the picture beside it and the tabs. %>
+<div class="row profile-layout">
     <!--      PROFILE HEADER Section-->
-    <div class="col-md-8 border-start">
+    <div class="profile-column mb-3 mb-md-0">
         <!--      PROFILE HEADER Section-->
         <div class="profile-head">
             <div class="d-flex flex-wrap flex-md-nowrap justify-content-between gap-2 gap-md-0">
@@ -117,11 +83,48 @@
                                 <%= render UnlinkedCardMenuComponent.new(user: @repo_user, cards: Rfid.recent_unset_with_space,
                                                                          menu_id: 'rfidUnregisterMenu') %>
                             <% end %>
-                    </div>
                         <% end %>
+                    </div>
                 </div>
             </div>
         </div>
+    </div>
+    <div class="profile-sidebar mb-3 mb-md-0">
+        <!--      User's Avatar-->
+        <%= image_tag @repo_user.display_avatar, alt: t('common.names.avatar'), class: 'profile-img' %>
+        <!--      MORE INFO Section-->
+        <div class="profile-work">
+            <p class="fw-bold text-body-secondary"><%= t('.more_info') %></p>
+            <i class="fa-solid fa-location-arrow"></i> <%= @repo_user.location.presence %><br />
+            <i class="fa-regular fa-clock"></i> <%= t('.joined_on') %> <%= @repo_user.created_at.to_date.to_fs :long %><br />
+            <% if (web_address = @repo_user.web_address) %>
+                <i class="fa-solid fa-link"></i>
+                <%= link_to web_address.sub(%r{\Ahttps?://}i, ''), web_address, target: '_blank', rel: 'noopener noreferrer' %><br />
+            <% end %>
+            <p class="fw-bold text-body-secondary"><%= t('.skills') %></p>
+            <% @certifications.each do |certification| %>
+                <div class="d-flex flex-nowrap justify-content-between">
+                    <% if current_user.staff? && certification.training_session %>
+                        <%= link_to certification.training.localized_name, staff_training_session_path(certification.training_session) %>
+                    <% else %>
+                        <%= certification.training.localized_name %>
+                    <% end %>
+                    <%= certification_status(certification.level) %>
+                </div>
+            <% end %>
+            <% if current_user.staff? || @repo_user == current_user %>
+                <p class="fw-bold text-body-secondary"><%= t('walk_in_safety_sheet.title') %></p>
+                <%= link_to walk_in_safety_sheets_path, class: 'mb-3' do %>
+                    <% if @repo_user.walk_in_safety_sheets.any? %>
+                        <%= t('.sheet_signed') %>
+                    <% else %>
+                        <%= t('.sheet_not_signed') %>
+                    <% end %>
+                <% end %>
+            <% end %>
+        </div>
+    </div>
+    <div class="profile-column">
         <div class="nav nav-tabs" id="myTab">
             <%= render partial: 'users/tablist', locals: { user: @user, repo_user: @repo_user } %>
         </div>
@@ -182,7 +185,6 @@
                             </div>
                         </div>
                     </div>
-        </div>
                 <% end %>
             <% else %>
                 <div class="tab-pane fade" id="user-restore" role="tabpanel" aria-labelledby="restore-tab">
@@ -191,19 +193,19 @@
                         <br></br>
                         <%= button_to 'Restore User', restore_user_admin_users_path(id: @repo_user.id), method: :patch, class: 'btn btn-success w-25 mx-auto' %>
                     </div>
-            <% end %>
                 </div>
-    </div>
+            <% end %>
+        </div>
     <!-- FOOTER Section-->
     <section id="user-show-links">
-        <%= link_to "#{user_path(show: :repositories)}#user-show-links", class: ('tab-active' if !params[:show] || params[:show].eql?('repositories')) do %>
-            <span class="number"><%= @pagy.count %></span> <%= t('.repositories') %>
+        <%= link_to "#{user_path(show: :repositories)}#user-show-links", class: ['col col-md-auto px-0 px-md-2', ('tab-active' if !params[:show] || params[:show].eql?('repositories'))] do %>
+            <span class="number d-block d-md-inline"><%= @pagy.count %></span> <%= t('.repositories') %>
         <% end %>
-        <%= link_to "#{user_path(show: :makes)}#user-show-links", class: ('tab-active' if params[:show].eql? 'makes') do %>
-            <span class="number"><%= @pagy_makes.count %></span> <%= t('.makes') %>
+        <%= link_to "#{user_path(show: :makes)}#user-show-links", class: ['col col-md-auto px-0 px-md-2', ('tab-active' if params[:show].eql? 'makes')] do %>
+            <span class="number d-block d-md-inline"><%= @pagy_makes.count %></span> <%= t('.makes') %>
         <% end %>
-        <%= link_to "#{user_path(show: :projects_assigned)}#user-show-links", class: ('tab-active' if params[:show].eql? 'projects_assigned') do %>
-            <span class="number"><%= @joined_projects.count %></span> <%= t('.joined_projects') %>
+        <%= link_to "#{user_path(show: :projects_assigned)}#user-show-links", class: ['col col-md-auto px-0 px-md-2', ('tab-active' if params[:show].eql? 'projects_assigned')] do %>
+            <span class="number d-block d-md-inline"><%= @joined_projects.count %></span> <%= t('.joined_projects') %>
         <% end %>
     </section>
     <section class="mb-3">
@@ -252,4 +254,5 @@
             </div>
         </div>
     </div>
+</div>
 </div>

@@ -106,7 +106,7 @@ RSpec.describe "Project card pages", type: :request do
 
       get explore_path(sort: "most_likes")
 
-      card = doc.at_css(".card")
+      card = doc.at_css("section .card")
       expect(card.text.squish).to include("Older Lamp", "Warm light", "by cardowner", "7", "11 Nov 2026")
       expect(card.text).not_to include("second line")
       expect(card.at_css("[title='November 11, 2026']").text).to eq("11 Nov 2026")
