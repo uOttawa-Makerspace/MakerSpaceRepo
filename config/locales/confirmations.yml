@@ -42,8 +42,6 @@ en:
       remove_user: "Remove this user from the task?"
       approve_request: "Approve this task? This credits %{cc} CC and logs %{hours} hours for %{name}."
       deny_request: "Deny the completion request from %{name}?"
-    volunteer_hours:
-      delete: "Delete this volunteer hour entry?"
     questions:
       delete: "Delete this question?"
       delete_image: "Delete this image?"
@@ -171,8 +169,6 @@ fr:
       remove_user: "Retirer cet utilisateur de la tâche?"
       approve_request: "Approuver cette tâche? Cela crédite %{cc} CC et enregistre %{hours} heures pour %{name}."
       deny_request: "Refuser la demande de fin de tâche de %{name}?"
-    volunteer_hours:
-      delete: "Supprimer cette entrée d'heures de bénévolat?"
     questions:
       delete: "Supprimer cette question?"
       delete_image: "Supprimer cette image?"

@@ -1,23 +1,8 @@
 # frozen_string_literal: true
 
 module VolunteerHoursHelper
+  # The outcome of a reviewed hour (approval true or false).
   def return_approval(approval)
-    case approval
-    when nil
-      t("volunteer_area.hours.approval.pending")
-    when true
-      t("volunteer_area.hours.approval.approved")
-    when false
-      t("volunteer_area.hours.approval.rejected")
-    end
-  end
-
-  # Staff go back to the requests page; every other volunteer to their own hours.
-  def define_redirect(user)
-    if user.staff?
-      redirect_to volunteer_hour_requests_volunteer_hours_path
-    else
-      redirect_to volunteer_hours_path
-    end
+    approval ? t("volunteer_area.hours.approval.approved") : t("volunteer_area.hours.approval.rejected")
   end
 end

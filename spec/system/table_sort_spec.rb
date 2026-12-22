@@ -70,30 +70,39 @@ RSpec.describe "Table sort arrows", type: :system do
   end
 end
 
-# A column whose cells all hold numbers (or a numeric sort key) sorts by value.
-RSpec.describe "Table sort arrows on a number column", type: :system do
-  let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
+# A column whose cells all hold numbers (or a numeric sort key) sorts by value: the deposit column of a
+# key's history holds "$9.0" and the like, with the number as its sort key.
+RSpec.describe "Table sort arrows on a number column", type: :system, skip_bullet: true do
+  let(:admin) { create(:user, :admin) }
+  let(:key) do
+    create(:key, :regular_key_type, :held_status, space: create(:space), user: create(:user, :staff), supervisor: admin)
+  end
 
   before do
-    [9, 10, 2.5].each_with_index do |hours, i|
-      create(:volunteer_hour, :approved1, user: volunteer, total_time: hours, created_at: Time.zone.local(2026, 1, 1 + i))
+    [9, 10, 2.5].each_with_index do |amount, i|
+      create(:key_transaction, :returned, key: key, user: key.user, deposit_amount: amount,
+                                          created_at: Time.zone.local(2026, 1, 3 - i))
     end
-    log_in_as(volunteer, to: volunteer_hours_path)
+    log_in_as(admin, to: admin_key_history_path(key))
   end
 
-  def hours
-    all("table.sessions-table tbody tr td:nth-child(4)").map { |cell| cell.text.strip }
+  def deposits
+    all("table.key-request-history tbody tr td:nth-child(5)").map { |cell| cell.text.strip }
   end
 
-  it "sorts the hours column by value, then the other way on the next click" do
-    expect(hours).to eq(["2.5 Hours", "10.0 Hours", "9.0 Hours"])
+  def sort_deposits
+    find("table.key-request-history th", text: "Deposit Amount").find("span").click
+  end
 
-    find("table.sessions-table th", text: "Hours Worked").find("span").click
-    expect(page).to have_css("table.sessions-table tbody tr:first-child td:nth-child(4)", text: "2.5 Hours")
-    expect(hours).to eq(["2.5 Hours", "9.0 Hours", "10.0 Hours"])
+  it "sorts the deposit column by value, then the other way on the next click" do
+    expect(deposits).to eq(["$9.0", "$10.0", "$2.5"])
 
-    find("table.sessions-table th", text: "Hours Worked").find("span").click
-    expect(page).to have_css("table.sessions-table tbody tr:first-child td:nth-child(4)", text: "10.0 Hours")
-    expect(hours).to eq(["10.0 Hours", "9.0 Hours", "2.5 Hours"])
+    sort_deposits
+    expect(page).to have_css("table.key-request-history tbody tr:first-child td:nth-child(5)", text: "$2.5")
+    expect(deposits).to eq(["$2.5", "$9.0", "$10.0"])
+
+    sort_deposits
+    expect(page).to have_css("table.key-request-history tbody tr:first-child td:nth-child(5)", text: "$10.0")
+    expect(deposits).to eq(["$10.0", "$9.0", "$2.5"])
   end
 end

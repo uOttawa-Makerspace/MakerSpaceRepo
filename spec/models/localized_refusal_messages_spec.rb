@@ -70,21 +70,6 @@ RSpec.describe "Localized refusal messages" do
     end
   end
 
-  describe VolunteerHour do
-    it "explains a date in the future" do
-      task = create(:volunteer_task)
-      refusal = lambda do |locale|
-        in_locale(locale) do
-          hour = VolunteerHour.new(user: create(:user))
-          hour.save_hand_logged({ volunteer_task_id: task.id, date_of_task: Date.current + 1, total_time: 2 }, by: hour.user)
-          hour.errors[:date_of_task]
-        end
-      end
-      expect(refusal.call(:en)).to eq(["cannot be in the future"])
-      expect(refusal.call(:fr)).to eq(["ne peut pas être dans le futur"])
-    end
-  end
-
   describe UserBookingApproval do
     let(:user) { create(:user, :regular_user) }
     let(:admin) { create(:user, :admin) }

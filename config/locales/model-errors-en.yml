@@ -272,10 +272,6 @@ en:
               staff: "The staff to remove is not on this task."
               volunteer: "The volunteer to remove is not on this task."
               user: "The user to remove is not on this task."
-        volunteer_hour:
-          attributes:
-            date_of_task:
-              in_the_future: "cannot be in the future"
         user_booking_approval:
           already_pending: "This request was already pending."
           already_approved: "This request was already approved."

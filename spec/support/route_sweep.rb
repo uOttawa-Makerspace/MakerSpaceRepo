@@ -46,7 +46,7 @@ module RouteSweep
     "job_orders" => :job_order, "project_proposals" => :project_proposal,
     "admin/keys" => :key, "admin/key_transactions" => :key_transaction,
     "admin/users" => :user, "admin/users/activations" => :user, "sub_space_booking" => :sub_space_booking,
-    "volunteer_hours" => :volunteer_hour, "admin/trainings" => :training,
+    "admin/trainings" => :training,
     "admin/training_sessions" => :training_session,
     "admin/certifications" => :certification, "admin/drop_off_locations" => :drop_off_location,
     "admin/job_options" => :job_option, "admin/job_service_groups" => :job_service_group,

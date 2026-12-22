@@ -272,10 +272,6 @@ fr:
               staff: "Le membre du personnel à retirer n'est pas sur cette tâche."
               volunteer: "Le bénévole à retirer n'est pas sur cette tâche."
               user: "L'utilisateur à retirer n'est pas sur cette tâche."
-        volunteer_hour:
-          attributes:
-            date_of_task:
-              in_the_future: "ne peut pas être dans le futur"
         user_booking_approval:
           already_pending: "Cette demande est déjà en attente."
           already_approved: "Cette demande a déjà été approuvée."
