@@ -5,7 +5,8 @@ require_relative "query_counter"
 # A list page runs the same number of queries whatever the number of rows it shows: a page that loads something per
 # row (an association, a count, an avatar) gets slower with every row and, on a big list, slow for everyone.
 # ListPageQueries renders the page with a few rows and again with more, each time after a warm-up request, and
-# reports every statement the longer page ran that the shorter one did not.
+# reports every statement that did not run the same number of times for both. Statements are compared one by one,
+# not by their total, so one more of a kind and one fewer of another do not cancel out.
 #
 # The caller supplies:
 #   load_page:  a callable that requests the page once and returns its status (`-> { get(some_path) }`);
@@ -46,11 +47,12 @@ module ListPageQueries
   end
 
   def growth_problem(small, large, shown_small, shown_large)
-    return if large.size == small.size
+    changed = difference(small, large)
+    return if changed.empty?
 
     "#{small.size} queries for #{shown_small} rows, #{large.size} for #{shown_large}. " \
       "Statements that ran a different number of times:\n" +
-      difference(small, large).map { |sql, (before, after)| "  #{before} -> #{after}: #{sql}" }.join("\n")
+      changed.map { |sql, (before, after)| "  #{before} -> #{after}: #{sql}" }.join("\n")
   end
 
   # Statement text without its values => [times in the short page, times in the long one], where they differ.
@@ -61,7 +63,11 @@ module ListPageQueries
                               .reject { |_, (a, b)| a == b }
   end
 
-  def shape(sql) = sql.gsub(/'[^']*'/, "?").gsub(/\b\d+\b/, "?").squish.truncate(400)
+  # The values gone, and a list of them written once whatever its length.
+  def shape(sql)
+    sql.gsub(/'[^']*'/, "?").gsub(/\b\d+\b/, "?").squish
+       .gsub(/\(\$?\?(?:, \$?\?)*\)/, "(?)").truncate(400)
+  end
 end
 
 # it_behaves_like "a list page whose queries do not grow with its rows" do
