@@ -261,7 +261,7 @@ en:
           attributes:
             photos:
               too_many: " can't exceed 5 photos"
-          awarded_cannot_delete: "This task has approved hours or CC awarded and cannot be deleted."
+          hours_or_cc_cannot_delete: "This task has volunteer hours or CC recorded and cannot be deleted."
           edit_refused:
             training_missing: "A required training does not exist."
             no_successor: "There must be at least one staff member assigned to this task."

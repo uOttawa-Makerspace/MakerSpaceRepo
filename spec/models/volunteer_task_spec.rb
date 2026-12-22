@@ -80,29 +80,36 @@ RSpec.describe VolunteerTask, "defaults, validation and cascade", type: :model d
     end
   end
 
-  describe "deletion once hours or CC were awarded" do
+  describe "deletion once hours or CC are recorded" do
     let(:task) { create(:volunteer_task) }
+    let(:refusal) { ["This task has volunteer hours or CC recorded and cannot be deleted."] }
 
-    it "is allowed when nothing is awarded, even with pending and rejected hours" do
-      create(:volunteer_hour, :not_processed, volunteer_task: task)
-      create(:volunteer_hour, :not_approved1, volunteer_task: task)
+    it "is allowed without hours or CC" do
       create(:volunteer_task_join, :active, volunteer_task: task)
-      expect(task.awarded?).to be(false)
+      expect(task.hours_or_cc?).to be(false)
       expect { task.destroy }.to change(VolunteerTask, :count).by(-1)
     end
 
-    it "is refused while an approved hour row exists, and nothing is removed" do
-      create(:volunteer_hour, :approved1, volunteer_task: task)
-      create(:volunteer_task_join, :active, volunteer_task: task)
-      task.create_certifications([create(:training).id])
-      expect(task.awarded?).to be(true)
-      expect { expect(task.destroy).to be(false) }.not_to change { [VolunteerTask, VolunteerHour, VolunteerTaskJoin, RequireTraining].map(&:count) }
-      expect(task.errors[:base]).to eq(["This task has approved hours or CC awarded and cannot be deleted."])
+    { approved1: "an approved", not_processed: "a pending", not_approved1: "a rejected" }.each do |state, label|
+      it "is refused while #{label} hour row exists, and nothing is removed" do
+        create(:volunteer_hour, state, volunteer_task: task)
+        create(:volunteer_task_join, :active, volunteer_task: task)
+        task.create_certifications([create(:training).id])
+        expect(task.hours_or_cc?).to be(true)
+        expect { expect(task.destroy).to be(false) }
+          .not_to change { [VolunteerTask, VolunteerHour, VolunteerTaskJoin, RequireTraining].map(&:count) }
+        expect(task.errors[:base]).to eq(refusal)
+      end
+    end
+
+    it "is refused by the database if the check is skipped, keeping the hours" do
+      create(:volunteer_hour, :not_processed, volunteer_task: task)
+      expect { task.delete }.to raise_error(ActiveRecord::InvalidForeignKey)
     end
 
     it "is refused while a CC money row exists, even for 0 CC" do
       create(:cc_money, volunteer_task: task, cc: 0)
-      expect(task.awarded?).to be(true)
+      expect(task.hours_or_cc?).to be(true)
       expect { expect(task.destroy).to be(false) }.not_to change { [VolunteerTask, CcMoney].map(&:count) }
     end
   end
@@ -129,13 +136,12 @@ RSpec.describe VolunteerTask, "defaults, validation and cascade", type: :model d
     expect(task).to be_valid
   end
 
-  it "destroy cascades to hours, joins, requests, photos and require_trainings when nothing was awarded" do
+  it "destroy cascades to joins, requests, photos and require_trainings without hours or CC" do
     task = create(:volunteer_task, :with_certifications)
-    create(:volunteer_hour, :not_processed, volunteer_task: task)
     create(:volunteer_task_join, :active, volunteer_task: task)
     create(:volunteer_task_request, :approved, volunteer_task: task)
     Photo.new(volunteer_task: task).save(validate: false)
-    expect { task.destroy }.to change { [VolunteerHour, VolunteerTaskJoin, VolunteerTaskRequest, Photo].sum(&:count) }.by(-4)
+    expect { task.destroy }.to change { [VolunteerTaskJoin, VolunteerTaskRequest, Photo].sum(&:count) }.by(-3)
     expect(RequireTraining.where(volunteer_task_id: task.id).count).to eq(0)
   end
 end
