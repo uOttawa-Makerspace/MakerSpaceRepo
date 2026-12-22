@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -472,10 +472,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_200000) do
     t.boolean "share_email"
     t.string "source"
     t.string "subject"
+    t.string "type_of_request"
     t.datetime "updated_at", null: false
     t.bigint "user_id"
     t.index ["user_id"], name: "index_helps_on_user_id"
     t.check_constraint "source::text = ANY (ARRAY['help_page'::character varying, 'app'::character varying]::text[])", name: "helps_source_check"
+    t.check_constraint "type_of_request::text = ANY (ARRAY['General question'::character varying, 'Technical issue'::character varying, 'Feature request'::character varying, 'Other'::character varying]::text[])", name: "helps_type_of_request_check"
   end
 
   create_table "job_options", force: :cascade do |t|
