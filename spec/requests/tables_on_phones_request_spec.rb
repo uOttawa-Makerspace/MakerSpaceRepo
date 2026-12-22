@@ -35,6 +35,16 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     expect_boxed(["Membership Tiers", "table.table-striped.mt-4"])
   end
 
+  it "boxes the five tables of a space" do
+    get edit_admin_space_path(space)
+
+    expect_boxed(["Space Managers", "table.text-center"],
+                 ["Makerspace RFID Readers", "table.text-center"],
+                 ["Unassociated RFID Readers", "table.text-center"],
+                 ["Recently seen unregistered readers", "table.text-center"],
+                 ["Makerspace Trainings", "table.text-center"])
+  end
+
   it "boxes the change history, the first component built on the table" do
     AdminChange.create!(subject: create(:user, :regular_user), actor: admin, action: "account_locked", details: {},
                         occurred_at: Time.current)
