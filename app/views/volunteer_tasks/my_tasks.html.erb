@@ -16,25 +16,14 @@
 
 <div class="py-3 py-md-4">
   <!-- Top Navigation & Header -->
-  <div class="row align-items-center justify-content-between mb-4 g-3">
-    <div class="col-12 col-md-auto">
-      <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
-        <ol class="breadcrumb mb-0 small">
-          <li class="breadcrumb-item">
-            <%= link_to volunteer_tasks_path, class: "text-decoration-none text-body-secondary" do %>
-              <i class="fa-solid fa-hand-holding-heart me-1"></i><%= t('volunteer_area.shared.volunteer_tasks') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= t('volunteer_area.shared.my_assigned_tasks') %></li>
-        </ol>
-      </nav>
-      <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
-        <i class="fa-solid fa-list-check text-primary"></i>
-        <span><%= t('volunteer_area.shared.my_assigned_tasks') %></span>
-      </h1>
-      <p class="text-body-secondary small mb-0 mt-1"><%= t('volunteer_area.tasks.mine.subtitle') %></p>
-    </div>
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteer_tasks'), volunteer_tasks_path]],
+        current_crumb: t('volunteer_area.shared.my_assigned_tasks'),
+        icon: "fa-list-check",
+        title: t('volunteer_area.shared.my_assigned_tasks'),
+        subtitle: t('volunteer_area.tasks.mine.subtitle')
+      ) do |header| %>
+    <% header.with_actions do %>
       <%= link_to transcript_volunteers_path, class: "btn btn-outline-primary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center", target: "_blank", rel: "noopener" do %>
         <i class="fa-solid fa-file-lines"></i>
         <span><%= t('volunteer_area.tasks.mine.print_transcript') %></span>
@@ -47,8 +36,8 @@
         <i class="fa-solid fa-magnifying-glass"></i>
         <span><%= t('volunteer_area.tasks.mine.explore') %></span>
       <% end %>
-    </div>
-  </div>
+    <% end %>
+  <% end %>
 
   <!-- Metric Overview Cards -->
   <div class="row g-3 mb-4">

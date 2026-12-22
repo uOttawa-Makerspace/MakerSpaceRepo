@@ -9,7 +9,7 @@
     <% if @payment_link.present? %>
       <%= link_to t('job_orders.customer_pages.proceed_to_payment'), @payment_link, class: 'btn btn-primary' %>
     <% else %>
-      <div class="alert alert-warning"><%= t("job_orders.alerts.payment_link_unavailable") %></div>
+      <%= render(AlertComponent.new(kind: :warning)) { t("job_orders.alerts.payment_link_unavailable") } %>
     <% end %>
   </div>
   </p>
