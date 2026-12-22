@@ -52,3 +52,87 @@ describe("confirmation", () => {
     expect(clicked).not.toHaveBeenCalled();
   });
 });
+
+// A file input that sends its file straight to storage: Active Storage holds back
+// the submit, uploads, and then clicks the button again from its own code.
+describe("confirmation on a form with a direct upload", () => {
+  let answers;
+
+  async function mountForm({ chosen = 1, direct = true } = {}) {
+    answers = vi.fn(() => true);
+    vi.stubGlobal("confirm", answers);
+    window.confirm = confirm;
+    document.body.innerHTML = `<form>
+      <input type="file" ${direct ? 'data-direct-upload-url="/uploads"' : ""}>
+      <input type="submit" disabled data-controller="confirmation"
+        data-action="click->confirmation#ask" data-confirmation-message-value="Send?">
+    </form>`;
+    const files = Array.from(
+      { length: chosen },
+      () => new File(["x"], "a.pdf"),
+    );
+    Object.defineProperty(document.querySelector("[type=file]"), "files", {
+      value: files,
+    });
+    application = Application.start();
+    application.register("confirmation", Confirmation);
+    await settle();
+    document
+      .querySelector("form")
+      .addEventListener("submit", (event) => event.preventDefault());
+    return document.querySelector("[type=submit]");
+  }
+
+  // The browser marks a person's click as trusted and a script's click as not.
+  function click(button, { byPerson }) {
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "isTrusted", { value: byPerson });
+    button.dispatchEvent(event);
+    return event;
+  }
+
+  it("does not ask again for the click the upload makes", async () => {
+    const button = await mountForm();
+    const confirmed = vi.fn();
+    button.addEventListener("confirmation:confirmed", confirmed);
+    click(button, { byPerson: true });
+    const upload = click(button, { byPerson: false });
+    expect(answers).toHaveBeenCalledTimes(1);
+    expect(confirmed).toHaveBeenCalledTimes(1);
+    expect(upload.defaultPrevented).toBe(false);
+  });
+
+  it("covers only one click made by a script", async () => {
+    const button = await mountForm();
+    click(button, { byPerson: true });
+    click(button, { byPerson: false });
+    click(button, { byPerson: false });
+    expect(answers).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks again when the person clicks again, as after a failed upload", async () => {
+    const button = await mountForm();
+    click(button, { byPerson: true });
+    answers.mockReturnValue(false);
+    const retry = click(button, { byPerson: true });
+    expect(answers).toHaveBeenCalledTimes(2);
+    expect(retry.defaultPrevented).toBe(true);
+    // the declined question leaves nothing accepted for a later upload
+    click(button, { byPerson: false });
+    expect(answers).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks for a script's click when no file waits for upload", async () => {
+    const button = await mountForm({ chosen: 0 });
+    click(button, { byPerson: true });
+    click(button, { byPerson: false });
+    expect(answers).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for a script's click when the file input does not upload directly", async () => {
+    const button = await mountForm({ direct: false });
+    click(button, { byPerson: true });
+    click(button, { byPerson: false });
+    expect(answers).toHaveBeenCalledTimes(2);
+  });
+});
