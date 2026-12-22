@@ -72,4 +72,23 @@ RSpec.describe "Project cards", type: :system do
     expect(page).to have_current_path("/category/wearable?sort=most_likes")
     expect(page).to have_button("Most Likes")
   end
+
+  it "keeps the liked page's two menus on one row and on the screen of a phone, with long French names" do
+    log_in_as(create(:user, :regular_user, username: "liker"))
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride",
+                                    width: PhoneCheck::WIDTH, height: PhoneCheck::HEIGHT,
+                                    deviceScaleFactor: 1, mobile: true)
+    visit likes_user_path("liker", category: "wearable", sort: "most_makes", locale: "fr")
+    wait_for_page_settled
+    expect(page).to have_button("Plus de fabrications")
+
+    tops = page.evaluate_script(<<~JS)
+      Array.from(document.querySelectorAll("#repositories-index .dropdown > button"), b => b.getBoundingClientRect().top)
+    JS
+    expect(tops.size).to eq(2)
+    expect(tops.uniq.size).to eq(1)
+    expect(page.evaluate_script(PhoneCheck::CROSSING_ELEMENTS)).to eq([])
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+  end
 end

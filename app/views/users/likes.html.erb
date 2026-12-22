@@ -14,6 +14,9 @@
       <% end %>
     <% end %>
 
-    <%= render 'repositories/sort_menu', url: ->(sort) { likes_user_path(sort: sort, category: @category_slug) } %>
+    <%# The sort names are short and keep their line; a long category name wraps. %>
+    <div class="flex-shrink-0">
+      <%= render 'repositories/sort_menu', url: ->(sort) { likes_user_path(sort: sort, category: @category_slug) } %>
+    </div>
   </div>
 <% end %>
