@@ -16,8 +16,10 @@ class JobOrder < ApplicationRecord
   has_many :chat_messages, dependent: :destroy
   belongs_to :assigned_staff, class_name: "User", optional: true
 
-  has_many :job_tasks, dependent: :destroy
-  has_many :job_quote_line_items, dependent: :destroy
+  # Both in the order they were added: the order's pages, invoice and quote mail list them as loaded, and an edited row
+  # must not move in them.
+  has_many :job_tasks, -> { order(:id) }, dependent: :destroy, inverse_of: :job_order
+  has_many :job_quote_line_items, -> { order(:id) }, dependent: :destroy, inverse_of: :job_order
 
   validate :assigned_staff_must_be_staff, if: :will_save_change_to_assigned_staff_id?
 

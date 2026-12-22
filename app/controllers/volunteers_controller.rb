@@ -75,7 +75,7 @@ class VolunteersController < SessionsController
     @pagy, @processed_volunteer_task_requests = pagy(scope, limit: 15)
     @certifications = current_user.certifications.highest_level
     @remaining_trainings = current_user.remaining_trainings
-    @skills = Skill.includes(trainings: [:proficient_projects, :learning_modules])
+    @skills = Skill.includes(trainings: [:proficient_projects, :learning_modules]).order(:id)
   end
 
   def calendar
