@@ -5,7 +5,9 @@ require "rails_helper"
 # Two runs of the job on one stored order, on real connections with committed data: the second waits on the
 # first's row lock (FOR UPDATE), then finds the order applied and does nothing. Deterministic interleaving as in
 # locker_payments_concurrency_spec: the main thread waits until Postgres reports another backend blocked on a lock.
-RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
+RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job,
+                                        mutant_expression: ["ApplyProcessedOrderJob*", "ProcessedOrder.start_run!", "ProcessedOrder.record_failure!",
+                                                            "ProcessedOrder.fail_exhausted", "ProcessedOrder.dispatch_due"] do
   self.use_transactional_tests = false
   include ActiveJob::TestHelper
 
@@ -96,7 +98,7 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
   end
 
   it "applies one order once when a run outlives its lease and the order is handed out again",
-     mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier"] do
+     mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier", "ProcessedOrder.start_run!", "ProcessedOrder.record_failure!"] do
     reached, go = pause_first_run_before_lock
     first_in, resume = pause_first_credit
     token = lease!(stored)
@@ -131,7 +133,7 @@ RSpec.describe ApplyProcessedOrderJob, "under concurrency", type: :job do
   end
 
   it "gives up waiting for a run that holds the order longer than the lock bound, and the order is retried",
-     mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier"] do
+     mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier", "ProcessedOrder.start_run!", "ProcessedOrder.record_failure!"] do
     stub_const("ApplicationRecord::LOCK_TIMEOUT", "300ms")
     allow(Rails.error).to receive(:report)
     first_in, resume = pause_first_credit

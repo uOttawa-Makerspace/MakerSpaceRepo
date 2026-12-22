@@ -4,7 +4,9 @@ require "rails_helper"
 
 # ProcessedOrder is the scheduler; DispatchDueOrdersJob (every minute) hands out what is due and reports what
 # nothing has dispatched for hours.
-RSpec.describe DispatchDueOrdersJob, type: :job do
+RSpec.describe DispatchDueOrdersJob, type: :job,
+                                      mutant_expression: ["DispatchDueOrdersJob*", "ProcessedOrder.dispatch_due", "ProcessedOrder.fail_exhausted",
+                                                          "ProcessedOrder.report_stranded", "ProcessedOrder.report_dispatch_failure"] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
