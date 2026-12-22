@@ -59,7 +59,7 @@ Shared reviewer agents live in `.claude/agents/` (code, security and style, alwa
 
 ## Tests
 
-- Run the whole suite in parallel: `RAILS_ENV=test bundle exec rake parallel:setup` once (or `SETUP=1 bin/parallel_rspec`), then `bin/parallel_rspec`. `parallel_tests` is a test-group gem, so its rake tasks only exist in the test environment. CI runs `CI=1 COVERAGE=1 bin/parallel_rspec` split into three shards (`SPEC_SHARD=1/3` to `3/3`) and merges their coverage; see `doc/maintenance.md`.
+- Run the whole suite in parallel: `RAILS_ENV=test bundle exec rake parallel:setup` once (or `SETUP=1 bin/parallel_rspec`), then `bin/parallel_rspec`. `parallel_tests` is a test-group gem, so its rake tasks only exist in the test environment. CI runs `CI=1 COVERAGE=1 bin/parallel_rspec` split into four shards (`SPEC_SHARD=1/4` to `4/4`) and merges their coverage; see `doc/maintenance.md`.
 - Run targeted specs with `bundle exec rspec <paths>`, or in parallel with `bin/parallel_rspec <paths>`.
 - JavaScript: `yarn test:js`, `yarn test:js:coverage` (unit tests with coverage thresholds; report in `coverage/js`), `yarn lint:js`, `yarn typecheck:js`. Formatting: `yarn prettier:check`. CSS: `yarn lint:css`. ERB: `bin/erb-lint`.
 - Security checks CI also runs: `bundle exec brakeman -w1`, `bundle exec bundle-audit check --update`, `bundle exec ruby-audit check`.
