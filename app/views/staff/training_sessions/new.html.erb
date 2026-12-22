@@ -37,7 +37,7 @@
           <th>Certifications <span onclick="sortTable('staff-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
         </tr>
         </thead>
-        <% @space.signed_in_users_with_history.each do |user| %>
+        <% @people_inside.each do |user| %>
           <tr id="<%= return_no_waiver_id(user) %>">
             <td class="action-cell">
                <%= check_box_tag 'training_session_users[]', user.id, false, class: 'form-check-input' %>

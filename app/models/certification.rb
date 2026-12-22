@@ -168,6 +168,17 @@ class Certification < ApplicationRecord
     "images/badges/#{TrainingLevel.medal(training_session&.level)}.png"
   end
 
+  # Loads what a list of people shows of their certifications, in the same number of queries however many there
+  # are: each one's training and trainer, whether it was earned in a training session or through a proficient
+  # project. Returns the people.
+  def self.preload_for_people(users)
+    ActiveRecord::Associations::Preloader.new(records: users, associations: :certifications).call
+    certs = users.flat_map(&:certifications)
+    preload_trainings(certs)
+    preload_by_origin(certs, :user, :user)
+    users
+  end
+
   # The user's highest certification in each training they hold one for, with the training and
   # trainer each one shows loaded together.
   def self.highest_certifications(user_id)
