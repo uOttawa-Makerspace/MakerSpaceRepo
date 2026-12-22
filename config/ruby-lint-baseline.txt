@@ -1309,7 +1309,6 @@
 4	spec/models/membership_purchase_concurrency_spec.rb	Layout/LineLength
 1	spec/models/membership_purchase_concurrency_spec.rb	Style/IfUnlessModifier
 14	spec/models/membership_spec.rb	Layout/LineLength
-2	spec/models/order_cancel_spec.rb	Lint/RedundantCopDisableDirective
 1	spec/models/order_item_revoke_concurrency_spec.rb	Layout/LineLength
 1	spec/models/order_item_spec.rb	Layout/LineLength
 1	spec/models/order_item_spec.rb	Lint/AmbiguousBlockAssociation
