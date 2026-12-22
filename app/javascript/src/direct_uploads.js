@@ -5,8 +5,8 @@ ActiveStorage.start();
 
 // Why a file pasted into the trix editor is refused, or null when it is taken
 function pastedFileRefusal(file) {
-  if (!file.type.startsWith("image/")) return "Only images can be attached";
-  if (file.size > 5 * 1024 * 1024) return "Image must be under 5MB";
+  if (!file.type.startsWith("image/")) return pageText("uploadImagesOnly");
+  if (file.size > 5 * 1024 * 1024) return pageText("uploadImageTooBig");
   return null;
 }
 

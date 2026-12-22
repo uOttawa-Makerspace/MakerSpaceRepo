@@ -1,5 +1,6 @@
-# What a form says while its files upload (app/javascript/src/direct_uploads.js), rendered on the
-# layout's <html> element. The script puts the file's name in place of %{file}.
+# What a form says while its files upload, and why the editor refuses a pasted file
+# (app/javascript/src/direct_uploads.js), rendered on the layout's <html> element.
+# The script puts the file's name in place of %{file}.
 en:
   uploads:
     uploading: "Uploading..."
@@ -7,6 +8,8 @@ en:
     uploaded: "Uploaded! Saving..."
     failed: "%{file} could not be uploaded. Try again."
     too_big: "%{file} is too big."
+    images_only: "Only images can be attached."
+    image_too_big: "Image must be under 5MB."
 fr:
   uploads:
     uploading: "Téléversement..."
@@ -14,3 +17,5 @@ fr:
     uploaded: "Téléversé! Enregistrement..."
     failed: "Impossible de téléverser %{file}. Réessayez."
     too_big: "%{file} est trop volumineux."
+    images_only: "Seules des images peuvent être jointes."
+    image_too_big: "L'image doit faire moins de 5 Mo."

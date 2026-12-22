@@ -2,7 +2,8 @@
 
 require "rails_helper"
 
-# A direct upload that fails, on the submit form of a proficient project (app/javascript/src/direct_uploads.js).
+# A file that is refused or fails to upload, on the submit form of a proficient project
+# (app/javascript/src/direct_uploads.js).
 RSpec.describe "Failed direct upload", type: :system, skip_bullet: true do
   let(:project) { create(:proficient_project, title: "Bird house") }
   let(:member) { create(:user, :regular_user, locale: locale) }
@@ -71,6 +72,16 @@ RSpec.describe "Failed direct upload", type: :system, skip_bullet: true do
 
       expect(page).to have_css(".direct-upload.border-danger",
                                exact_text: "test.png est trop volumineux.")
+    end
+
+    it "says in French why a pasted file is refused" do
+      message = accept_alert do
+        page.execute_script(<<~JS)
+          document.querySelector("trix-editor").editor.insertFile(new File(["x"], "notes.txt", { type: "text/plain" }));
+        JS
+      end
+
+      expect(message).to eq(I18n.t("uploads.images_only", locale: :fr))
     end
   end
 end

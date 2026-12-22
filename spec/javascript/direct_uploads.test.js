@@ -36,6 +36,8 @@ const TEXTS = {
   uploadUploaded: "Uploaded! Saving...",
   uploadFailed: "%{file} could not be uploaded.",
   uploadTooBig: "%{file} is too big.",
+  uploadImagesOnly: "Images only.",
+  uploadImageTooBig: "Too big.",
 };
 
 const failure = (id, error = "x", name = "mod.zip") => ({
@@ -73,13 +75,13 @@ describe("pasting into the editor", () => {
   it("refuses a file that is not an image", () => {
     const event = accept({ type: "application/pdf", size: 10 });
     expect(event.defaultPrevented).toBe(true);
-    expect(alert).toHaveBeenCalledWith("Only images can be attached");
+    expect(alert).toHaveBeenCalledWith("Images only.");
   });
 
   it("refuses an image over 5MB", () => {
     const event = accept({ type: "image/png", size: 5 * 1024 * 1024 + 1 });
     expect(event.defaultPrevented).toBe(true);
-    expect(alert).toHaveBeenCalledWith("Image must be under 5MB");
+    expect(alert).toHaveBeenCalledWith("Too big.");
   });
 
   it("logs the name of an attachment being uploaded", () => {
