@@ -578,7 +578,7 @@ Reversible: deleting the webhook in the Shopify admin stops the deliveries; the 
 
 ### Deploy step: Shopify Admin API version
 
-The app sends every Shopify Admin GraphQL request to `/admin/api/<version>/graphql.json`, and the version comes only from the credential `production.shopify.api_version` (`staging.`, `development.` and `test.` for the other environments) in `config/credentials.yml.enc`. Specs use their own fake value, `2026-10`. `web` and `worker` log the value at boot as `[shopify_context] Shopify Admin API version <version>`.
+The app sends every Shopify Admin GraphQL request to `/admin/api/<version>/graphql.json`, and the version comes only from the credential `production.shopify.api_version` (`staging.` and `development.` for the other environments) in `config/credentials.yml.enc`. Specs use their own fake value, `2026-10`, from `config/test_credentials.rb`. `web` and `worker` log the value at boot as `[shopify_context] Shopify Admin API version <version>`.
 
 Shopify supports each version for a year. A request for a version it no longer supports is answered with the oldest version it still supports, and the `X-Shopify-API-Version` response header shows which one answered. The release that moves to 2026-10 changes no query and no mutation text: every field the app reads and writes exists, not deprecated, in 2026-10, and none was removed in 2026-04, 2026-07 or 2026-10. The membership line item now sends its price as `originalUnitPriceWithCurrency` (amount and `CAD`, as the locker and job order line items already do), in place of the deprecated `originalUnitPrice`. The amount charged does not change, because the store's currency is CAD.
 
