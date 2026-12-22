@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# The filters and heading of the explore and search pages.
+# The filters, heading and results line of the explore and search pages.
 RSpec.describe "Explore page", type: :request, mutant_expression: "SearchController*" do
   let(:user) { create(:user, :regular_user) }
 
@@ -31,6 +31,38 @@ RSpec.describe "Explore page", type: :request, mutant_expression: "SearchControl
       get explore_path
 
       expect(doc.css("h1.display-4.text-primary").map { |h| h.text.strip }).to eq(["Explore recent repositories"])
+    end
+  end
+
+  describe "the results line" do
+    def line
+      doc.at_css("small.text-body-secondary")&.text&.squish
+    end
+
+    it "counts the repositories of the page shown" do
+      create_list(:repository, 13)
+
+      get explore_path(page: 2)
+      expect(line).to eq("Displaying 13 - 13 of 13 repositories")
+
+      get explore_path(locale: "fr")
+      expect(line).to eq("Affichage de 1 à 12 sur 13 dépôts")
+    end
+
+    it "says repository when a search finds one" do
+      create(:repository, title: "Laser Lamp")
+
+      get search_path(q: "Laser")
+      expect(line).to eq("Displaying 1 - 1 of 1 repository")
+
+      get search_path(q: "Laser", locale: "fr")
+      expect(line).to eq("Affichage de 1 à 1 sur 1 dépôt")
+    end
+
+    it "is left out when nothing is found" do
+      get search_path(q: "nothing at all")
+
+      expect(line).to be_nil
     end
   end
 end

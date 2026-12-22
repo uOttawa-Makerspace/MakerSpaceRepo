@@ -68,4 +68,4 @@ end %>
     </div>
 </div>
 
-<%= render PaginationComponent.new(pagy: @pagy) %>
+<%= render PaginationComponent.new(pagy: @pagy, noun: t('search.explore.results_noun', count: @pagy.count)) %>
