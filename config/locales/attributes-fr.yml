@@ -23,6 +23,8 @@ fr:
         url: Site web
       training_session:
         user: Formateur
+        training: Formation
+        level: Niveau
       staff_unavailability:
         start_time: Heure de début
         end_time: Heure de fin

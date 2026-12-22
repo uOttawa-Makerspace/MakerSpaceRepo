@@ -69,7 +69,7 @@ RSpec.describe "Admin key pages", type: :system, skip_bullet: true do
       select "Lost", from: "status-select"
       click_button "Create Key"
 
-      expect(page).to have_css("#error_explanation li", text: "Number A key already has that number")
+      expect(page).to have_css("#error_explanation li", text: "A key already has that number")
       expect(page).to have_field("key_number", with: "12")
       expect(page).to have_select("status-select", selected: "Lost")
       expect(page).to have_css("#space-select + .ts-wrapper .item", text: "Wood Shop (WS-2)")

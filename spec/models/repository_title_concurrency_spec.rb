@@ -49,7 +49,7 @@ RSpec.describe Repository, "title uniqueness under concurrency", type: :model do
     expect(one.value).not_to be_a(StandardError)
     saved, messages = two.value
     expect(saved).to be(false)
-    expect(messages).to eq(["Title Project title is already in use."])
+    expect(messages).to eq(["Project title is already in use."])
     expect(Repository.unscoped.where(user_id: owner.id, title: "Racing Title").count).to eq(1)
   end
 

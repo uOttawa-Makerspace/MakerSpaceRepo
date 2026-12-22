@@ -254,7 +254,7 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         put admin_space_create_sub_space_path(space_id: space.id), params: { name: "Room D", approval_required: "1" }
         expect(SubSpace.count).to eq(count)
         expect(flash[:notice]).to be_nil
-        expect(flash[:alert]).to eq("The sub space was not created. Name A name is required for the space")
+        expect(flash[:alert]).to eq("The sub space was not created. A name is required for the space")
       end
 
       it "alerts when the name is blank and 404s for an unknown space" do
@@ -516,7 +516,7 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
 
         expect(response).to redirect_to(admin_spaces_path)
         expect(flash[:notice]).to be_nil
-        expect(flash[:alert]).to eq("The deletion request was not recorded. Name A name is required for the space")
+        expect(flash[:alert]).to eq("The deletion request was not recorded. A name is required for the space")
         expect(space.reload.destroy_admin_id).to be_nil
       end
 

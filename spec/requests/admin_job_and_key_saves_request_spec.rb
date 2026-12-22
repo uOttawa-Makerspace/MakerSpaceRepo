@@ -322,7 +322,7 @@ RSpec.describe "Admin job settings and key saves",
     it "shows the new form again with what was typed" do
       expect { post admin_keys_path, params: { key: typed } }.not_to change(Key, :count)
 
-      expect_refused_form([admin_keys_path, "post"], "Number A key already has that number")
+      expect_refused_form([admin_keys_path, "post"], "A key already has that number")
       expect_typed_key
     end
 
@@ -343,7 +343,7 @@ RSpec.describe "Admin job settings and key saves",
 
       expect { patch admin_key_path(key), params: { key: typed } }.not_to(change { key.reload.attributes })
 
-      expect_refused_form([admin_key_path(key), "patch"], "Number A key already has that number")
+      expect_refused_form([admin_key_path(key), "patch"], "A key already has that number")
       expect_typed_key
     end
 

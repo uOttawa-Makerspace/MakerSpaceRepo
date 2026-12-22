@@ -1199,7 +1199,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       original = user.email
       login!(user)
       post confirm_edited_email_users_path, params: { token: user.generate_email_change_token("not-an-address") }
-      expect(flash[:alert]).to start_with("The email could not be updated: Email is invalid")
+      expect(flash[:alert]).to start_with("The email could not be updated: This email address is not valid. Please")
       expect(flash[:alert]).not_to include("already be used")
       expect(user.reload.email).to eq(original)
       perform_enqueued_jobs

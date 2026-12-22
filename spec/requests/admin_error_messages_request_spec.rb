@@ -104,7 +104,7 @@ RSpec.describe "Admin error messages", type: :request,
 
     it "names the failed update in English and French" do
       patch admin_training_session_path(session_record), params: { training_session: { user_id: create(:user, :regular_user).id } }
-      expect(flash[:alert]).to eq("The training session was not updated. User must be staff")
+      expect(flash[:alert]).to eq("The training session was not updated. The trainer must be staff")
       patch admin_training_session_path(session_record),
             params: { training_session: { user_id: create(:user, :regular_user).id }, locale: "fr" }
       expect(flash[:alert]).to start_with("La séance de formation n'a pas été modifiée. ")
@@ -344,7 +344,7 @@ RSpec.describe "Admin error messages", type: :request,
 
     it "names the failed create and update, in French too" do
       post admin_teams_path, params: { team: { name: "" }, captain: captain.id }
-      expect(flash[:alert]).to eq("The team was not created. Name A team name is required.")
+      expect(flash[:alert]).to eq("The team was not created. A team name is required.")
       post admin_teams_path, params: { team: { name: "" }, captain: captain.id, locale: "fr" }
       expect(flash[:alert]).to start_with("L'équipe n'a pas été créée. ")
       patch admin_team_path(team), params: { team: { name: "" }, captain: captain.id, locale: "fr" }
@@ -388,7 +388,7 @@ RSpec.describe "Admin error messages", type: :request,
 
     it "names the failed update and delete in English" do
       expect { patch admin_key_path(key), params: { key: { number: "" } } }.not_to(change { key.reload.attributes })
-      expect(refused_key_form).to eq(["1 error prohibited this key from being saved:", ["Number A key number is required"]])
+      expect(refused_key_form).to eq(["1 error prohibited this key from being saved:", ["A key number is required"]])
       refuse_writes(Key, :destroy)
       delete admin_key_path(key)
       expect(flash[:alert]).to eq("The key was not deleted. Refused for the spec")
@@ -399,7 +399,7 @@ RSpec.describe "Admin error messages", type: :request,
       expect { post admin_keys_path, params: { key: typed, locale: "fr" } }.not_to change(Key, :count)
       heading, problems = refused_key_form
       expect(heading).to start_with("1 erreur ").and include("cette clé")
-      expect(problems).to eq(["Numéro de clé Une clé porte déjà ce numéro"])
+      expect(problems).to eq(["Une clé porte déjà ce numéro"])
       refuse_writes(Key, :destroy)
       delete admin_key_path(key)
       expect(flash[:alert]).to eq("La clé n'a pas été supprimée. Refused for the spec")

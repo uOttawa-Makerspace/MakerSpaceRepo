@@ -249,10 +249,10 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
       it "redirects back with an alert (html) / created:false (json) when invalid" do
         expect { post staff_training_sessions_path, params: create_params(level: "") }.not_to change(TrainingSession, :count)
         expect(response).to redirect_to(root_path)
-        expect(flash[:alert]).to eq("The training session was not created. Level A level is required")
+        expect(flash[:alert]).to eq("The training session was not created. Level is required")
         post staff_training_sessions_path(format: :json), params: create_params(level: "")
         expect(JSON.parse(response.body)).to match(
-          "created" => false, "error" => "The training session was not created. Level A level is required", "reference" => be_a(String)
+          "created" => false, "error" => "The training session was not created. Level is required", "reference" => be_a(String)
         )
       end
 
@@ -416,7 +416,7 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
 
       it "gives the validation reason when the update is refused" do
         patch staff_training_session_path(record), params: { changed_params: { training_id: 0 } }
-        expect(flash[:alert]).to eq("The training session was not updated. Training A training subject is required")
+        expect(flash[:alert]).to eq("The training session was not updated. Training is required")
         expect(record.reload.training_id).to eq(training.id)
       end
 
@@ -499,7 +499,7 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         record.users << enrolled
         patch staff_training_session_path(record),
               params: { changed_params: { training_id: 0 }, added_users: [student.username], dropped_users: [enrolled.username] }
-        expect(flash[:alert]).to eq("The training session was not updated. Training A training subject is required")
+        expect(flash[:alert]).to eq("The training session was not updated. Training is required")
         expect(record.reload.users).to eq([enrolled])
       end
 

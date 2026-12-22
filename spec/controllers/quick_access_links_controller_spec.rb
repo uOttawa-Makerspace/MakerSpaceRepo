@@ -42,7 +42,7 @@ RSpec.describe QuickAccessLinksController, type: :controller do
 
       it "opens the refusal in French for a French request" do
         post :create, params: { name: "Bad", path: "/no/such/route/at/all/xyz", locale: "fr" }
-        expect(flash[:alert]).to start_with("Lien d'accès rapide non créé,")
+        expect(flash[:alert]).to start_with("Lien d'accès rapide non créé. ")
       end
 
       it "should reject duplicate links" do

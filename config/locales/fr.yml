@@ -263,8 +263,9 @@ fr:
             password_confirmation:
               confirmation: "Les mots de passe ne correspondent pas."
             email:
+              blank: "Une adresse courriel est requise."
               taken: "Cette adresse courriel est déjà utilisée."
-              invalid: "n'est pas valide"
+              invalid: "Cette adresse courriel n'est pas valide"
             how_heard_about_us:
               too_long: "Maximum de %{count} caractères."
             read_and_accepted_waiver_form:

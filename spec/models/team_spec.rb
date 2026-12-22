@@ -37,7 +37,7 @@ RSpec.describe Team, type: :model do
 
     it "creates neither the team nor a membership when the team is invalid" do
       expect { Team.create_with_captain!({ name: "" }, create(:user)) }
-        .to raise_error(ActiveRecord::RecordInvalid, "Validation failed: Name A team name is required.")
+        .to raise_error(ActiveRecord::RecordInvalid, "Validation failed: A team name is required.")
       expect([Team.count, TeamMembership.count]).to eq([0, 0])
     end
 

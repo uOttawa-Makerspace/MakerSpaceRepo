@@ -918,7 +918,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
 
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.parsed_body["locker"]).to be_present
-        expect(response.parsed_body["error"]).to start_with("Failed to update locker rental ")
+        expect(response.parsed_body["error"]).to start_with("Failed to update locker rental. ")
       end
 
       it "collects validation failures into one redirect alert (HTML)" do
@@ -928,7 +928,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
               params: { locker_rental: { state: "active", locker_id: "" } }
 
         expect(response).to redirect_to(locker_rentals_path)
-        expect(flash[:alert]).to start_with("Failed to update locker rental")
+        expect(flash[:alert]).to start_with("Failed to update locker rental.<br>")
         expect(flash[:alert]).to include("Locker This field is required.")
         expect(rental.reload.state).to eq("reviewing")
       end
