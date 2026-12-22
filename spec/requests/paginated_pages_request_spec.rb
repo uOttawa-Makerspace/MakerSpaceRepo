@@ -315,6 +315,20 @@ created_at: (i + 1).minutes.ago) end
                        items: -> { doc.css("#available-pane").text.scan(/Open task \d+/i).uniq })
     end
 
+    it "counts every task of a list on its card and its tab, on each page" do
+      create(:volunteer_task_join, :active, volunteer_task: create(:volunteer_task, title: "Taken"), user: volunteer)
+      create_list(:volunteer_task, 2, status: "completed")
+      tasks!(51)
+      sign_in(volunteer)
+
+      [1, 2].each do |number|
+        get volunteer_tasks_path(page_available: number, page_assigned: number, page_completed: number)
+        numbers = doc.css(".row.g-3 .card-body .h2").map { |value| value.text.squish }
+        badges = %w[available assigned completed].map { |tab| doc.at_css("##{tab}-tab .badge").text.squish }
+        expect([numbers, badges]).to eq([%w[51 1 2], %w[51 1 2]])
+      end
+    end
+
     it "shows no page links for a single page" do
       tasks!(1)
       sign_in(volunteer)

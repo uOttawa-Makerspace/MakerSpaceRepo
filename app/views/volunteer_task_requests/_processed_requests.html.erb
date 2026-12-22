@@ -1,8 +1,6 @@
 <% if @processed_volunteer_task_requests.blank? %>
   <div class="text-center py-5 px-3">
-    <div class="rounded-circle bg-body-secondary text-body-secondary d-inline-flex align-items-center justify-content-center p-4 fs-1 mb-3">
-      <i class="fa-solid fa-clock-rotate-left"></i>
-    </div>
+    <%= render IconCircleComponent.new("fa-clock-rotate-left", kind: :neutral, look: :muted, size: :large, class: "mb-3") %>
     <h5 class="fw-bold text-body-emphasis"><%= t('volunteer_area.requests.processed.empty_title') %></h5>
     <p class="text-body-secondary small mb-0"><%= t('volunteer_area.requests.processed.empty_body') %></p>
   </div>

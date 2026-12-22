@@ -43,62 +43,36 @@
   <div class="row g-3 mb-4">
     <!-- Active Tasks -->
     <div class="col-6 col-lg-3">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.in_progress') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= in_progress_tasks.size %></h2>
-          </div>
-          <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-spinner"></i>
-          </div>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.shared.in_progress'),
+            value: in_progress_tasks.size,
+            icon: "fa-spinner",
+            kind: :success) %>
     </div>
 
     <!-- Completed Tasks -->
     <div class="col-6 col-lg-3">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.completed') %></h6>
-            <h2 class="fw-bold text-success mb-0"><%= total_completed_count %></h2>
-          </div>
-          <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-circle-check"></i>
-          </div>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.shared.completed'),
+            value: total_completed_count,
+            icon: "fa-circle-check",
+            kind: :accent,
+            value_kind: :success) %>
     </div>
 
     <!-- Potential / Total Hours -->
     <div class="col-6 col-lg-3">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.tasks.mine.total_hours') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= total_hours_value %></h2>
-          </div>
-          <div class="rounded-circle bg-info-subtle text-info-emphasis d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-regular fa-clock"></i>
-          </div>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.tasks.mine.total_hours'),
+            value: total_hours_value,
+            icon: "fa-clock",
+            kind: :info,
+            icon_style: :regular) %>
     </div>
 
     <!-- Potential / Total CCs -->
     <div class="col-6 col-lg-3">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.total_ccs') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= total_cc_value %></h2>
-          </div>
-          <div class="rounded-circle bg-warning-subtle text-warning d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-coins"></i>
-          </div>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.shared.total_ccs'),
+            value: total_cc_value,
+            icon: "fa-coins",
+            kind: :warning) %>
     </div>
   </div>
 
@@ -256,9 +230,7 @@
           </div>
         <% else %>
           <div class="text-center py-5 px-3">
-            <div class="rounded-circle bg-body-secondary text-body-secondary d-inline-flex align-items-center justify-content-center p-4 fs-1 mb-3">
-              <i class="fa-solid fa-folder-open"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-folder-open", kind: :neutral, look: :muted, size: :large, class: "mb-3") %>
             <h5 class="fw-bold text-body-emphasis"><%= t('volunteer_area.tasks.mine.no_active_title') %></h5>
             <p class="text-body-secondary small mb-4"><%= t('volunteer_area.tasks.mine.no_active_body') %></p>
             <%= link_to volunteer_tasks_path, class: "btn btn-primary d-inline-flex align-items-center gap-2 shadow-sm" do %>
@@ -292,9 +264,7 @@
                     <!-- Task Title & Category -->
                     <td class="ps-3 ps-md-4 py-3">
                       <div class="d-flex align-items-center gap-2">
-                        <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
-                          <i class="fa-solid fa-check"></i>
-                        </div>
+                        <%= render IconCircleComponent.new("fa-check", kind: :success, size: :row) %>
                         <div>
                           <%= link_to vt.localized_title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                           <%= render BadgeComponent.new(kind: :neutral, look: :muted, small: true, class: "mt-1") do %>
@@ -358,9 +328,7 @@
                   <tr>
                     <td class="ps-3 ps-md-4 py-3">
                       <div class="d-flex align-items-center gap-2">
-                        <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
-                          <i class="fa-solid fa-check"></i>
-                        </div>
+                        <%= render IconCircleComponent.new("fa-check", kind: :success, size: :row) %>
                         <div>
                           <%= link_to vt.localized_title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                           <%= render BadgeComponent.new(task_category_name(vt.category), kind: :neutral, look: :muted, small: true, class: "mt-1") %>
@@ -391,9 +359,7 @@
           </div>
         <% else %>
           <div class="text-center py-5 px-3">
-            <div class="rounded-circle bg-body-secondary text-body-secondary d-inline-flex align-items-center justify-content-center p-4 fs-1 mb-3">
-              <i class="fa-solid fa-clipboard-check"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-clipboard-check", kind: :neutral, look: :muted, size: :large, class: "mb-3") %>
             <h5 class="fw-bold text-body-emphasis"><%= t('volunteer_area.tasks.mine.no_completed_title') %></h5>
             <p class="text-body-secondary small mb-3"><%= t('volunteer_area.tasks.mine.no_completed_body') %></p>
           </div>
