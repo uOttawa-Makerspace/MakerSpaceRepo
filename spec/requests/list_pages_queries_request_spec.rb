@@ -50,6 +50,50 @@ RSpec.describe "List pages queries", :aggregate_failures, type: :request do
     end
   end
 
+  describe "the training session pages" do
+    let(:space) { create(:space) }
+    let(:trainer) { sign_in_as(:staff).tap { |user| user.update!(space_id: space.id) } }
+    let(:record) { create(:training_session, user: trainer, space: space) }
+
+    # A person inside the space with a certificate earned in a session and one earned through a project, each with a
+    # training and a trainer of its own.
+    def person_inside
+      create(:user, :regular_user).tap do |user|
+        create(:lab_session, user: user, space: space, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
+        create(:certification, user: user)
+        create(:proficient_project_session, certification: Certification.create!(user: user, level: "Beginner"))
+      end
+    end
+
+    describe "the new session page" do
+      before { trainer }
+
+      it_behaves_like "a list page whose queries do not grow with its rows" do
+        let(:load_page) { -> { get(new_staff_training_session_path) } }
+        let(:add_rows) { ->(count) { count.times { person_inside } } }
+        let(:rows_shown) { rows_in("#staff-users-table td.user-name") }
+      end
+    end
+
+    describe "the session page" do
+      it_behaves_like "a list page whose queries do not grow with its rows" do
+        let(:load_page) { -> { get(staff_training_session_path(record)) } }
+        # For each row, one person in the session with an exam and one who is inside but not in it.
+        let(:add_rows) do
+          lambda do |count|
+            count.times do
+              trainee = person_inside
+              record.users << trainee
+              create(:exam, user: trainee, training_session: record, status: "failed")
+              person_inside
+            end
+          end
+        end
+        let(:rows_shown) { rows_in(".training-session-users-table td.user-name, .space-users-table td.user-name") }
+      end
+    end
+  end
+
   # The rows a page shows, counted by the marker text each row was given (a row shows once however it is laid out,
   # and a page may change the case of a title).
   def marked(prefix) = -> { response.body.scan(/#{Regexp.escape(prefix)} \d+/i).map(&:downcase).uniq.size }
