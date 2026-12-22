@@ -23,6 +23,8 @@ en:
       all_videos: All videos
 
   devprog:
+    skills_page:
+      no_trainings: "No trainings for this skill yet."
     nav:
       learning_area: "Learning area"
       new_module: "New module"
