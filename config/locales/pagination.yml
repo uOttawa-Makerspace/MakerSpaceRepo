@@ -9,6 +9,7 @@ en:
       training_sessions: "training sessions"
       questions: "questions"
       repositories: "repositories"
+      joined_projects: "joined projects"
       users: "users"
 fr:
   pagination:
@@ -21,4 +22,5 @@ fr:
       training_sessions: "séances de formation"
       questions: "questions"
       repositories: "dépôts"
+      joined_projects: "projets participés"
       users: "utilisateurs"

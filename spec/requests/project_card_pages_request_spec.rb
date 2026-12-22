@@ -272,6 +272,24 @@ RSpec.describe "Project card pages", type: :request do
     end
   end
 
+  describe "the count above the joined projects tab" do
+    before do
+      3.times { |i| project!("Own #{i}", days_ago: i + 1, likes: 0).update!(owner: viewer, users: [viewer]) }
+      2.times { ProjectJoin.create!(user: viewer, project_proposal: create(:project_proposal)) }
+    end
+
+    { "en" => "Displaying 1 - 2 of 2 joined projects", "fr" => "Affichage de 1 à 2 sur 2 projets participés" }
+      .each do |locale, line|
+        it "counts the joined projects, not the repositories, in #{locale}" do
+          get user_path(viewer.username, show: "projects_assigned", locale: locale)
+
+          expect(doc.css(".card").size).to eq(2)
+          expect(doc.at_css("section.mb-3 small").text.squish).to eq(line)
+          expect(doc.css("section.mb-3 ul.pagination")).to be_empty
+        end
+      end
+  end
+
   describe "the order of the joined projects tab" do
     it "is the order the projects were joined in, however the rows are stored" do
       joins = %w[First Second Third].map do |title|
