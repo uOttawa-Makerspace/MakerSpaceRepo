@@ -6,6 +6,18 @@ fr:
       models:
         project_proposal:
           attributes:
+            username:
+              blank: "Veuillez entrer votre nom."
+            title:
+              blank: "Veuillez entrer le titre du projet."
+            email:
+              blank: "Veuillez entrer votre adresse courriel."
+            client:
+              blank: "Veuillez entrer le nom du client."
+            project_cost:
+              invalid_project_cost: "Le coût prévu du projet ne peut pas être inférieur à 0."
+            photos:
+              unreadable: "contient au moins un fichier qui ne peut pas être lu comme une image"
             base:
               semester_incomplete: "Choisissez à la fois une saison et une année, ou aucune des deux."
             project_type:
@@ -16,18 +28,27 @@ fr:
           holds_certification: "Cette séance détient une certification et ne peut donc pas être supprimée."
         key_request:
           attributes:
+            read_lab_rules:
+              rules_not_accepted: "Vous devez accepter les règles générales du laboratoire"
+            read_policies:
+              rules_not_accepted: "Vous devez accepter le consentement éclairé des travailleurs de laboratoire"
+            read_agreement:
+              rules_not_accepted: "Vous devez accepter l'entente"
             user:
               blank: "Un utilisateur est requis"
             supervisor:
               blank: "Un superviseur est requis"
             space:
               blank: "Un espace est requis"
+            student_number:
+              student_number_and_emergency_contact_required: "Un numéro d'étudiant est requis"
+            emergency_contact:
+              student_number_and_emergency_contact_required: "Un contact d'urgence est requis"
             user_status:
+              inclusion: "Le statut d'utilisateur n'est pas valide"
               blank: "Un statut d'utilisateur est requis"
           invalid_phone: "n'accepte que des chiffres, des parenthèses, des tirets, des espaces, des points et le signe +"
-          student_number_and_emergency_contact_required: "le numéro d'étudiant et le contact d'urgence sont requis"
-          rules_not_accepted: "Vous devez accepter toutes les règles et politiques"
-          question_required: "La question %{question_number} est requise"
+          question_required: "est requise"
         key_transaction:
           attributes:
             deposit_amount:
@@ -97,13 +118,13 @@ fr:
               restrict_dependent_destroy:
                 has_many: "Cette séance de formation a délivré des certifications ou a des examens, elle ne peut donc pas être supprimée."
             training:
-              blank: "Un sujet de formation est requis"
+              blank: "est requise"
               not_offered_in_space: "n'est pas offerte dans cet espace"
             user:
               blank: "Un formateur est requis"
-              must_be_staff: "doit faire partie du personnel"
+              must_be_staff: "Le formateur doit faire partie du personnel"
             level:
-              blank: "Un niveau est requis"
+              blank: "est requis"
               not_allowed: "doit être l'un de : %{levels}"
             course:
               too_long: "doit être une chaîne d'au plus 255 caractères"
@@ -193,10 +214,13 @@ fr:
           attributes:
             path:
               taken: "Vous avez déjà un lien d'accès rapide vers cet emplacement"
-              points_to_user: "ne peut pas pointer vers un utilisateur"
-              not_a_valid_path: "doit être un chemin valide"
+              blank: "Choisissez la page vers laquelle le lien doit mener"
+              points_to_user: "Un lien d'accès rapide ne peut pas pointer vers un utilisateur"
+              not_a_valid_path: "Cette adresse n'est pas valide pour un lien d'accès rapide"
         locker_rental:
           attributes:
+            requested_as:
+              inclusion: "Ce type de demande n'est pas disponible pour vous"
             rented_by:
               request_under_review: "a déjà une demande en attente de révision"
             state:
@@ -296,8 +320,9 @@ fr:
             password:
               blank: "Un mot de passe est requis pour les projets privés"
             photos:
-              too_long: "Doit avoir entre 1 et 10 photos"
-              too_short: "Doit avoir entre 1 et 10 photos"
+              too_long: "Un projet doit avoir entre 1 et 10 photos"
+              too_short: "Un projet doit avoir entre 1 et 10 photos"
+              invalid: "L'une des photos n'est pas valide"
         user:
           attributes:
             base:

@@ -9,7 +9,7 @@
 
     <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.training_sessions')) %>
 
-    <table class="sessions-table table table-striped text-center mx-auto mb-3">
+    <%= render TableComponent.new(name: t('table_names.training_sessions'), sort_name: 'sessions-table', align: :center) do %>
     <thead class="table-primary">
       <tr>
         <th>Date <span onclick="sortTable('sessions-table', 0, true)"><i class="fa-solid fa-arrow-down"></i></span></th>
@@ -56,10 +56,10 @@
             </td>
 
             <td class="users-cell" data-sort-as="<%= sesh.users.length %>">
-                <div class="users-count" style="display:inline" >
+                <div class="users-count" style="display:inline" tabindex="0" data-controller="floating-popup">
                  <div class="count-holder" style="display:inline">
                   <%= sesh.users.length %>
-                  <div id="sesh-users" style="display:inline">
+                  <div id="sesh-users" style="display:inline" data-floating-popup-target="popup">
                     <% sesh.users.each do |user| %>
                       <div class="clickable-username">
                         <%= link_to user.name, user_path(user.username), class: 'user-link' %> <br>
@@ -83,7 +83,7 @@
           </tr>
         <% end %>
       </tbody>
-    </table>
+    <% end %>
 
     <%= render PaginationComponent.new(pagy: @pagy) %>
   </div>

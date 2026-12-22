@@ -34,6 +34,8 @@ class UsersController < SessionsController
                 ]
 
   before_action :ensure_staff, only: %i[flag unflag remove_flag change_programs]
+  # The list brings its own container, like the other project lists.
+  before_action :no_container, only: :likes
 
   # Re-authentication (the current password on change_password / change_email) is throttled
   # per signed-in user, one budget shared with every other re-check (see ReauthThrottle).
@@ -341,7 +343,7 @@ class UsersController < SessionsController
     @pagy_makes, @makes = pagy(profile_repositories.where.not(make_id: nil), page_key: 'page_makes', limit: 18)
     @joined_projects = joined_projects_of(@repo_user)
     @certifications = @repo_user.certifications.highest_level
-    @skills = Skill.includes(trainings: %i[proficient_projects learning_modules])
+    @skills = Skill.includes(trainings: %i[proficient_projects learning_modules]).order(:id)
     @user.ensure_key_certification if @user.eql?(@repo_user)
     load_private_profile_sections
 
@@ -368,7 +370,7 @@ class UsersController < SessionsController
   def joined_projects_of(user)
     return user.project_joins unless params[:show] == 'projects_assigned'
 
-    user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }])
+    user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }]).order(:id)
   end
 
   # A deleted account's profile is shown to admins only (like its badges).

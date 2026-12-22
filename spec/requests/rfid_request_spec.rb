@@ -317,7 +317,8 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
     end
   end
 
-  describe "tap in / out persistence", mutant_expression: "RfidController#card_number" do
+  describe "tap in / out persistence",
+    mutant_expression: ["RfidController#card_number", "RfidTap*"] do
     it "persists a LabSession on sign in and logs card_tap, info and sign_in rows" do
       expect { tap_card }.to change(TapBoxLog, :count)
       session_row = LabSession.where(user: owner).last
@@ -438,7 +439,8 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
     end
   end
 
-  describe "unknown / unlinked / malformed taps", mutant_expression: "RfidController#card_number" do
+  describe "unknown / unlinked / malformed taps",
+    mutant_expression: ["RfidController#card_number", "RfidTap*"] do
     it "reports a new unknown card on a known reader, creating a temporary Rfid" do
       expect {
         post rfid_card_number_path, params: { rfid: "NEWCARD", mac_address: pi_reader.pi_mac_address }, as: :json

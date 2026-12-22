@@ -46,7 +46,7 @@ RSpec.describe FormErrorsComponent, type: :component do
     end
 
     expect(page).to have_css("#error_explanation h2", text: "empêché l'enregistrement de cette clé")
-    expect(page).to have_css("#error_explanation li", text: "Espace Un espace est requis")
+    expect(page).to have_css("#error_explanation li", exact_text: "Un espace est requis")
     expect(page).to have_no_text("A space is required")
   end
 

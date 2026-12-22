@@ -30,7 +30,7 @@
     <!-- Total CCs -->
     <div class="col-6 col-lg-3">
       <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
+        <div class="card-body p-3 p-md-4 d-flex flex-column-reverse flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2">
           <div>
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.total_ccs') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= user.get_total_cc %></h2>
@@ -45,7 +45,7 @@
     <!-- Total Hours Worked -->
     <div class="col-6 col-lg-3">
       <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
+        <div class="card-body p-3 p-md-4 d-flex flex-column-reverse flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2">
           <div>
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.stats.hours_logged') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= user.get_total_hours %></h2>
@@ -60,7 +60,7 @@
     <!-- Approved Tasks -->
     <div class="col-6 col-lg-3">
       <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
+        <div class="card-body p-3 p-md-4 d-flex flex-column-reverse flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2">
           <div>
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.stats.approved_tasks') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= @processed_volunteer_task_requests&.size || 0 %></h2>
@@ -75,7 +75,7 @@
     <!-- Active Certifications -->
     <div class="col-6 col-lg-3">
       <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
+        <div class="card-body p-3 p-md-4 d-flex flex-column-reverse flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2">
           <div>
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.certifications') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= @certifications&.size || 0 %></h2>

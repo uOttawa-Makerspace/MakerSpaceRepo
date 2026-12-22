@@ -172,6 +172,7 @@ RSpec.describe "Admin pi readers",
     mutant_expression: [
       "Admin::SpacesController#edit",
       "Admin::PiReadersController#create",
+      "TapBoxLog.unknown_readers_seen",
     ] do
     it "lists distinct unregistered macs seen in the last 7 days with a one-click register button, and registering works" do
       sign_in_as(:admin)

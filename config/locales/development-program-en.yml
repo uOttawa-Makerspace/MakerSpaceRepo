@@ -23,6 +23,8 @@ en:
       all_videos: All videos
 
   devprog:
+    skills_page:
+      no_trainings: "No trainings for this skill yet."
     nav:
       learning_area: "Learning area"
       new_module: "New module"
@@ -120,6 +122,9 @@ en:
       progress: "In Progress"
 
   badges:
+    index:
+      title: "Badges"
+      search_placeholder: "Search by Badge Name, User, Description ..."
     show:
       owner: "Badge Owner: %{name}"
       issued_by: "Issued by CGEC/CEED - uOttawa on %{date}"

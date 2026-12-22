@@ -49,7 +49,7 @@ RSpec.describe "Repository member actions", type: :request, mutant_expression: "
       make_repository_unsavable
       add_member(owner_username: newbie.username)
       expect(response).to redirect_to(repo_page)
-      expect(flash[:alert]).to eq("The user was not added to the repository. Title Project title is required.")
+      expect(flash[:alert]).to eq("The user was not added to the repository. Project title is required.")
       expect(repo.reload.users).to eq([owner])
     end
 
@@ -132,7 +132,7 @@ RSpec.describe "Repository member actions", type: :request, mutant_expression: "
       make_repository_unsavable
       transfer(owner_id: newbie.id)
       expect(flash[:alert])
-        .to eq("The ownership of the repository was not transferred. Title Project title is required.")
+        .to eq("The ownership of the repository was not transferred. Project title is required.")
       expect(repo.reload.user_id).to eq(owner.id)
     end
   end
@@ -177,7 +177,7 @@ RSpec.describe "Repository member actions", type: :request, mutant_expression: "
       make_repository_unsavable
       link(project_proposal_id: approved.id)
       expect(flash[:alert])
-        .to eq("The project was not linked to the project proposal. Title Project title is required.")
+        .to eq("The project was not linked to the project proposal. Project title is required.")
       expect(repo.reload.project_proposal_id).to be_nil
     end
   end

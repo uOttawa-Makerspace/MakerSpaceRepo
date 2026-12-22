@@ -38,7 +38,7 @@
       <% end %>
     </div>
 
-    <table class="table text-center table-striped">
+    <%= render TableComponent.new(name: t('admin_area.spaces.edit.space_managers'), align: :center) do %>
       <thead class="table-primary">
       <tr>
         <th><%= t('admin_area.spaces.edit.user') %></th>
@@ -53,7 +53,7 @@
           </td>
         </tr>
       <% end %>
-    </table>
+    <% end %>
   </div>
 
   <br><br>
@@ -97,7 +97,7 @@
   <br>
   <div>
     <h3><%= t('admin_area.spaces.edit.space_readers', space: @space.name) %></h3>
-    <table class="table text-center table-striped">
+    <%= render TableComponent.new(name: t('admin_area.spaces.edit.space_readers', space: @space.name), align: :center) do %>
       <thead class="table-primary">
       <tr>
         <th><%= t('admin_area.spaces.edit.reader_mac') %></th>
@@ -105,19 +105,19 @@
         <th><%= t('admin_area.spaces.edit.disassociate', space: @space.name) %></th>
       </tr>
       </thead>
-      <% @space.pi_readers.each do |raspi| %>
+      <% @space.pi_readers.order(:id).each do |raspi| %>
         <tr>
           <td><%= raspi.pi_mac_address %></td>
           <td><%= raspi.space.name %></td>
           <td><%= button_to '<i class="fa-solid fa-xmark"></i>'.html_safe, admin_pi_reader_url(id: raspi.id, pi_reader_params: { space_id: nil }), method: :patch, action: :update, path: '/', class: 'btn btn-default', aria: { label: t('common.remove') } %></td>
         </tr>
       <% end %>
-    </table>
+    <% end %>
 
     <br>
 
     <h3><%= t('admin_area.spaces.edit.unassociated_readers') %></h3>
-    <table class="table text-center table-striped">
+    <%= render TableComponent.new(name: t('admin_area.spaces.edit.unassociated_readers'), align: :center) do %>
       <thead class="table-primary">
       <tr>
         <th><%= t('admin_area.spaces.edit.reader_mac') %></th>
@@ -132,11 +132,11 @@
           <td><%= button_to '<i class="fa-solid fa-check"></i>'.html_safe, admin_pi_reader_url(id: raspi.id, pi_reader_params: { space_id: @space.id }), method: :patch, action: :update, path: '/', class: 'btn btn-default', aria: { label: t('common.save') } %></td>
         </tr>
       <% end %>
-    </table>
+    <% end %>
 
     <h3><%= t('admin_area.spaces.edit.unregistered_heading') %></h3>
     <p><%= t('admin_area.spaces.edit.unregistered_intro') %></p>
-    <table class="table text-center table-striped">
+    <%= render TableComponent.new(name: t('admin_area.spaces.edit.unregistered_heading'), align: :center) do %>
       <thead class="table-primary">
       <tr>
         <th><%= t('admin_area.spaces.edit.reader_mac') %></th>
@@ -151,18 +151,18 @@
           <td><%= button_to '<i class="fa-solid fa-check"></i>'.html_safe, admin_pi_readers_path, params: { pi_reader_params: { pi_mac_address: mac, space_id: @space.id } }, method: :post, class: 'btn btn-default', aria: { label: t('common.add') } %></td>
         </tr>
       <% end %>
-    </table>
+    <% end %>
     <% if @unknown_readers_more.positive? %>
       <p class="text-muted"><%= t('admin_area.spaces.edit.more_not_shown', number: @unknown_readers_more) %></p>
     <% end %>
 
     <h3><%= t('admin_area.spaces.edit.register_heading') %></h3>
     <p><%= t('admin_area.spaces.edit.register_intro') %></p>
-    <%= form_with url: admin_pi_readers_path, scope: :pi_reader_params, method: :post, class: 'd-flex gap-2' do |f| %>
+    <%= form_with url: admin_pi_readers_path, scope: :pi_reader_params, method: :post, class: 'd-flex flex-column flex-lg-row gap-2' do |f| %>
       <%= f.text_field :pi_mac_address, class: 'form-control', placeholder: t('admin_area.spaces.edit.mac_placeholder'), required: true %>
       <%= f.text_field :pi_location, class: 'form-control', placeholder: t('admin_area.spaces.edit.location_placeholder') %>
       <%= f.hidden_field :space_id, value: @space.id %>
-      <%= f.submit t('admin_area.spaces.edit.register_reader', space: @space.name), class: 'btn btn-primary' %>
+      <%= f.submit t('admin_area.spaces.edit.register_reader', space: @space.name), class: 'btn btn-primary text-wrap flex-lg-shrink-0' %>
     <% end %>
   </div>
 
@@ -180,7 +180,7 @@
     <% end %>
 
     <h3><%= t('admin_area.spaces.edit.space_trainings', space: @space.name) %></h3>
-    <table class="table text-center table-striped">
+    <%= render TableComponent.new(name: t('admin_area.spaces.edit.space_trainings', space: @space.name), align: :center) do %>
       <thead class="table-primary">
       <tr>
         <th><%= t('admin_area.spaces.edit.training') %></th>
@@ -198,7 +198,7 @@
                                                                                    **confirmation_options(t('confirm_delete.training')) %></td>
         </tr>
       <% end %>
-    </table>
+    <% end %>
   </div>
 
   <br></br>

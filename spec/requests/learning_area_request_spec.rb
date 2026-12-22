@@ -326,7 +326,7 @@ RSpec.describe "Learning area", type: :request,
     it "re-renders new with 422 and an alert when the title is blank" do
       expect { post learning_area_index_path, params: valid_params(title: "") }.not_to change(LearningModule, :count)
       expect(response).to have_http_status(:unprocessable_content)
-      expect(flash[:alert]).to eq("The learning module was not created. Title A title is required.")
+      expect(flash[:alert]).to eq("The learning module was not created. A title is required.")
     end
 
     it "rejects a duplicate title within the same training" do
@@ -415,7 +415,7 @@ RSpec.describe "Learning area", type: :request,
     it "re-renders edit with 422 and an alert on invalid data" do
       patch learning_area_path(learning_module), params: { learning_module: { title: "" } }
       expect(response).to have_http_status(:unprocessable_content)
-      expect(flash[:alert]).to eq("The learning module was not updated. Title A title is required.")
+      expect(flash[:alert]).to eq("The learning module was not updated. A title is required.")
       expect(learning_module.reload.title).to eq("Soldering basics")
     end
 

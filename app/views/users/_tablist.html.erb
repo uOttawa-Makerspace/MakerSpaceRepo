@@ -1,41 +1,45 @@
-<ul class="nav nav-tabs" role="tablist">
-  <li class="nav-item">
-    <a class="nav-link active" id="home-tab" data-bs-toggle="tab" href="#home"
+<%# On a phone the tabs wrap into three equal columns. %>
+<% item = 'nav-item col-4 col-md-auto text-center' %>
+<ul class="nav nav-tabs flex-grow-1 flex-md-grow-0" role="tablist">
+  <li class="<%= item %>">
+    <a class="nav-link px-0 px-md-3 active" id="home-tab" data-bs-toggle="tab" href="#home"
        role="tab" aria-selected="true"><%= t('.about') %></a>
   </li>
 
   <% if !@repo_user.deleted? %>
-    <li class="nav-item">
-      <a class="nav-link" id="skills-tab" data-bs-toggle="tab" href="#profile-skills"
+    <li class="<%= item %>">
+      <a class="nav-link px-0 px-md-3" id="skills-tab" data-bs-toggle="tab" href="#profile-skills"
          role="tab" aria-selected="false"><%= t('.skills') %></a>
     </li>
 
-    <li class="nav-item">
-      <a class="nav-link" id="certifications-tab" data-bs-toggle="tab" href="#certifications-manager"
-         role="tab" aria-selected="false"><%= t('.certifications') %></a>
-    </li>
+    <% if @repo_user.certifications_visible_to?(current_user) %>
+      <li class="<%= item %>">
+        <a class="nav-link px-0 px-md-3" id="certifications-tab" data-bs-toggle="tab" href="#certifications-manager"
+           role="tab" aria-selected="false"><%= t('.certifications') %></a>
+      </li>
+    <% end %>
 
-    <li class="nav-item">
-      <a class="nav-link" id="programs-tab" data-bs-toggle="tab" href="#programs-manager"
+    <li class="<%= item %>">
+      <a class="nav-link px-0 px-md-3" id="programs-tab" data-bs-toggle="tab" href="#programs-manager"
          role="tab" aria-selected="false"><%= t('.programs') %></a>
     </li>
 
     <% if @repo_user == current_user %>
-      <li class="nav-item">
-        <a class="nav-link" id="safety-sheets-tab" data-bs-toggle="tab" href="#profile-safety-sheets"
+      <li class="<%= item %>">
+        <a class="nav-link px-0 px-md-3" id="safety-sheets-tab" data-bs-toggle="tab" href="#profile-safety-sheets"
            role="tab" aria-selected="false"><%= t('.consent_form') %></a>
       </li>
 
-      <li class="nav-item">
-        <a class="nav-link" id="lockers-tab" data-bs-toggle="tab" href="#profile-lockers"
+      <li class="<%= item %>">
+        <a class="nav-link px-0 px-md-3" id="lockers-tab" data-bs-toggle="tab" href="#profile-lockers"
            role="tab" aria-selected="false"><%= t('.lockers') %></a>
       </li>
     <% end %>
 
     <%# Staff Dropdown %>
     <% if @user.staff? %>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle text-secondary" data-bs-toggle="dropdown"
+      <li class="<%= item %> dropdown">
+        <a class="nav-link px-0 px-md-3 dropdown-toggle text-secondary" data-bs-toggle="dropdown"
            href="#" role="button" aria-expanded="false"><%= t('.staff') %></a>
         <ul class="dropdown-menu">
           <li>
@@ -65,8 +69,8 @@
 
     <%# Teams Dropdown %>
     <% elsif @user.eql?(@repo_user) && @user.programs.pluck(:program_type).include?(Program::TEAMS) %>
-      <li class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle text-secondary" data-bs-toggle="dropdown"
+      <li class="<%= item %> dropdown">
+        <a class="nav-link px-0 px-md-3 dropdown-toggle text-secondary" data-bs-toggle="dropdown"
            href="#" role="button" aria-expanded="false">Teams</a>
         <ul class="dropdown-menu">
           <li>
@@ -82,15 +86,15 @@
 
     <%# Admin Tab %>
     <% if @user.admin? %>
-      <li class="nav-item">
-        <a class="nav-link text-danger" id="admin-tab" data-bs-toggle="tab" href="#adminTabPane"
+      <li class="<%= item %>">
+        <a class="nav-link px-0 px-md-3 text-danger" id="admin-tab" data-bs-toggle="tab" href="#adminTabPane"
            role="tab" aria-selected="false"><%= t('.admin') %></a>
       </li>
     <% end %>
 
   <% else %>
-    <li class="nav-item">
-        <a class="nav-link text-danger" id="restore-tab" data-bs-toggle="tab" href="#user-restore"
+    <li class="<%= item %>">
+        <a class="nav-link px-0 px-md-3 text-danger" id="restore-tab" data-bs-toggle="tab" href="#user-restore"
            role="tab" aria-selected="false">Restore User</a>
     </li>
   <% end %>

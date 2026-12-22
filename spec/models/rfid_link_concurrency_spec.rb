@@ -3,8 +3,8 @@
 require "rails_helper"
 
 # Real second connections, deterministic interleaving (see
-# training_session_certify_concurrency_spec). rfids.card_number has no unique
-# index, so Rfid.link_to_user! serialises on an advisory lock.
+# training_session_certify_concurrency_spec). rfids.card_number has a unique
+# index; Rfid.link_to_user! also serialises changes of one number on an advisory lock.
 RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
   self.use_transactional_tests = false
 
@@ -25,7 +25,8 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
 
   # Thread 1 pauses after finding no card, just before creating it. Thread 2 then links the
   # same new number for another user: with the advisory lock it blocks until thread 1 commits
-  # and then sees thread 1's card; without it, it creates its own and a duplicate row appears.
+  # and then sees thread 1's card; without it, it links the new card itself and thread 1 then
+  # takes the card over, so both are told they succeeded.
   it "two concurrent links of one new card number create exactly one row, owned by the first" do
     first = nil
     paused = Queue.new
@@ -57,11 +58,70 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
     expect(rows.first.user_id).to eq(first_user.id)
   end
 
+  def wait_for_a_lock_or_the_end_of(thread)
+    deadline = Time.current + 5
+    Thread.pass until blocked_backends.positive? || !thread.alive? || Time.current > deadline
+  end
+
+  # Pauses the first caller of Rfid.insert (just before its INSERT) until released.
+  def pause_first_insert
+    first = nil
+    paused = Queue.new
+    resume = Queue.new
+    allow(Rfid).to receive(:insert).and_wrap_original do |original, *args, **kwargs|
+      if Thread.current == first
+        first = nil
+        paused << true
+        ThreadPause.park(resume)
+      end
+      original.call(*args, **kwargs)
+    end
+    [->(thread) { first = thread }, paused, resume]
+  end
+
+  # Thread 1 pauses just before creating the card it is linking. A second change for the same
+  # user must wait for it, whichever card number it is about. Returns whether it did, then both
+  # results; the threads are joined first, so a failed expectation never leaves one running.
+  def while_first_user_is_being_linked(&change)
+    set_first, paused, resume = pause_first_insert
+    link = in_thread do
+      set_first.call(Thread.current)
+      Rfid.link_to_user!(card_number, first_user)
+    end
+    ThreadPause.await(paused)
+    other = in_thread(&change)
+    wait_for_a_lock_or_the_end_of(other)
+    waited = blocked_backends.positive?
+    resume << true
+    [waited, [link.value, other.value]]
+  end
+
+  it "two concurrent links of different cards to one user leave the user with the first one only" do
+    second_number = "#{card_number}-B"
+    waited, results = while_first_user_is_being_linked { Rfid.link_to_user!(second_number, first_user) }
+
+    expect(waited).to be(true)
+    expect(results).to eq([nil, "user already has a card; unlink it first"])
+    expect(Rfid.where(user_id: first_user.id).pluck(:card_number)).to eq([card_number])
+  ensure
+    Rfid.where(card_number: "#{card_number}-B").delete_all
+  end
+
+  it "unlinking a user's cards waits for a link in progress and unlinks that card too",
+     mutant_expression: "Rfid.unlink_from_user!" do
+    waited, results = while_first_user_is_being_linked { Rfid.unlink_from_user!(first_user, actor: nil) }
+
+    expect(waited).to be(true)
+    expect(results).to eq([nil, 1])
+    expect(Rfid.find_by!(card_number: card_number).user_id).to be_nil
+  end
+
   # The owner of a card is only known by reading it, before the locks. Here a transaction holds the
   # owner's row, so unlink_card! has read the owner and waits for that lock; meanwhile the card is
   # moved to another user and committed. unlink_card! must notice and unlink the card from its new
   # owner, not report success for the old one.
-  it "unlink_card! follows a card that was relinked to another user while it waited" do
+  it "unlink_card! follows a card that was relinked to another user while it waited",
+     mutant_expression: "Rfid.unlink_card!" do
     Rfid.create!(card_number: card_number, user_id: first_user.id)
     actor = create(:user, :staff)
     locked = Queue.new
@@ -92,7 +152,8 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
   # The owner changes between unlink_card!'s read of it and its locks on every attempt (the hook
   # moves the card to the other user right when unlink_card! takes the owner's row lock), so the
   # real retry loop runs to its cap. It must stop there and raise, leaving the card linked.
-  it "unlink_card! gives up with OwnerChanging when the owner changes on every attempt" do
+  it "unlink_card! gives up with OwnerChanging when the owner changes on every attempt",
+     mutant_expression: "Rfid.unlink_card!" do
     Rfid.create!(card_number: card_number, user_id: first_user.id)
     actor = create(:user, :staff)
     others = { first_user.id => second_user.id, second_user.id => first_user.id }
@@ -116,29 +177,14 @@ RSpec.describe Rfid, ".link_to_user! under concurrency", type: :model do
     User.unscoped.where(id: actor&.id).delete_all
   end
 
-  describe "creating a card row that another request creates at the same moment" do
+  describe "creating a card row that another request creates at the same moment",
+    mutant_expression: ["Rfid.find_or_create_card", "Rfid.link_to_user!"] do
     let(:space) { create(:space) }
     let(:reader_mac) { "aa:bb:cc:dd:ee:01" }
 
     after do
       TapBoxLog.where(card_number: card_number).delete_all
       Space.where(id: space.id).delete_all
-    end
-
-    # Pauses the first caller of Rfid.insert (just before its INSERT) until released.
-    def pause_first_insert
-      first = nil
-      paused = Queue.new
-      resume = Queue.new
-      allow(Rfid).to receive(:insert).and_wrap_original do |original, *args, **kwargs|
-        if Thread.current == first
-          first = nil
-          paused << true
-          ThreadPause.park(resume)
-        end
-        original.call(*args, **kwargs)
-      end
-      [->(thread) { first = thread }, paused, resume]
     end
 
     def tap_card

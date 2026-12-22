@@ -10,7 +10,8 @@ The rules in this file are the hard ones. These pages add how to follow them; th
 - write, change or debug a spec: `doc/agents/specs.md`;
 - review a change: `doc/agents/reviews.md`;
 - branch, commit or write a pull request description: `doc/agents/git-and-prs.md`;
-- change a route, a JSON response, a serializer or anything under `/api/v1`: `doc/agents/other-apps.md`.
+- change a route, a JSON response, a serializer or anything under `/api/v1`: `doc/agents/other-apps.md`;
+- write markup that repeats on other pages, or change a view component: `doc/agents/ui-components.md`.
 
 A folder with its own `AGENTS.md` adds rules for that folder. Every `AGENTS.md` has a `CLAUDE.md` beside it that holds only `@AGENTS.md`: write instructions in `AGENTS.md`. Personal instructions go in `AGENTS.local.md` at the root, which is git-ignored.
 

@@ -216,7 +216,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       it "renders new with 422 for a blank or duplicate title" do
         expect { post proficient_projects_path, params: project_params(title: "") }.not_to change(ProficientProject, :count)
         expect(response).to have_http_status(:unprocessable_content)
-        expect(flash[:alert]).to eq("The project could not be created: Title A title is required.")
+        expect(flash[:alert]).to eq("The project could not be created: A title is required.")
         post proficient_projects_path, params: project_params(title: "Cool widget")
         expect(response).to have_http_status(:unprocessable_content)
       end
@@ -383,7 +383,7 @@ RSpec.describe "Proficient projects (HTTP contract)", type: :request,
       it "re-renders edit with 422 on a blank title" do
         patch proficient_project_path(project), params: project_params(title: "")
         expect(response).to have_http_status(:unprocessable_content)
-        expect(flash[:alert]).to eq("The changes could not be saved: Title A title is required.")
+        expect(flash[:alert]).to eq("The changes could not be saved: A title is required.")
       end
 
       it "shows the failure alert on the rendered edit form only, not on the next page" do

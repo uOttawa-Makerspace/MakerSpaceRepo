@@ -16,6 +16,9 @@
     <b>Contact email: </b> <%= @email %>
     <br />
     Subject: <b><%= @subject %></b> <br>
+    <% if @type_of_request %>
+        Type of request: <%= @type_of_request %> <br>
+    <% end %>
     <%= @comments %>
 
     <% if @app_version.present? %>

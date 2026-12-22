@@ -1014,7 +1014,6 @@
 1	spec/controllers/project_proposals_controller_spec.rb	Layout/LineLength
 4	spec/controllers/project_proposals_controller_spec.rb	Rails/FilePath
 5	spec/controllers/project_proposals_controller_spec.rb	Style/BlockDelimiters
-1	spec/controllers/project_requirements_controller_spec.rb	Layout/LineLength
 5	spec/controllers/project_requirements_controller_spec.rb	Style/BlockDelimiters
 1	spec/controllers/project_requirements_controller_spec.rb	Style/MixinUsage
 1	spec/controllers/questions_controller_spec.rb	Layout/LineLength
@@ -1442,7 +1441,7 @@
 1	spec/requests/admin_contact_infos_request_spec.rb	Naming/MethodParameterName
 1	spec/requests/admin_deleted_repositories_request_spec.rb	Layout/LineLength
 1	spec/requests/admin_drop_off_locations_request_spec.rb	Layout/LineLength
-14	spec/requests/admin_error_messages_request_spec.rb	Layout/LineLength
+13	spec/requests/admin_error_messages_request_spec.rb	Layout/LineLength
 2	spec/requests/admin_error_messages_request_spec.rb	Style/RedundantInterpolation
 21	spec/requests/admin_events_feed_request_spec.rb	Layout/LineLength
 1	spec/requests/admin_events_feed_request_spec.rb	Style/StringConcatenation
@@ -1686,9 +1685,8 @@
 1	spec/requests/project_proposals_request_spec.rb	Lint/RedundantCopDisableDirective
 2	spec/requests/project_proposals_request_spec.rb	Metrics/AbcSize
 3	spec/requests/project_proposals_request_spec.rb	Style/StringConcatenation
-1	spec/requests/project_requirements_request_spec.rb	Layout/LineLength
 29	spec/requests/public_pages_translation_request_spec.rb	Layout/LineLength
-17	spec/requests/public_repository_pages_translation_request_spec.rb	Layout/LineLength
+16	spec/requests/public_repository_pages_translation_request_spec.rb	Layout/LineLength
 19	spec/requests/questions_request_spec.rb	Layout/LineLength
 1	spec/requests/questions_request_spec.rb	Lint/AmbiguousBlockAssociation
 3	spec/requests/questions_request_spec.rb	Style/RegexpLiteral

@@ -15,9 +15,9 @@ RSpec.describe "Messages for a missing parent", type: :request,
     before { content_sign_in_as(:admin) }
 
     {
-      "en" => "The required training was not added to this volunteer task. Training A training must be selected",
+      "en" => "The required training was not added to this volunteer task. A training must be selected",
       "fr" => "La formation requise n'a pas été ajoutée à cette tâche de bénévolat. " \
-              "Training Une formation doit être sélectionnée"
+              "Une formation doit être sélectionnée"
     }.each do |locale, message|
       it "says a training must be selected (#{locale})" do
         params = { require_training: { volunteer_task_id: task.id, training_id: "" }, locale: locale }

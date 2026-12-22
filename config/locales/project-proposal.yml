@@ -110,28 +110,147 @@ en:
       update_proposal: Update Project Proposal
       stored_files: Stored project files
       delete_named: "Delete %{name}"
+    colon: ":"
+    sign_in: "Sign in"
+    not_approved: "Not Approved"
+    sign_in_to_view_client_html: "%{link} to view client info."
+    sign_in_to_view_contact_html: "%{link} to view contact information"
+    client: "Client"
+    supervisor_background: "Supervisor Background"
+    not_available: "Not available"
+    revisions: "Revisions of this proposal"
+    validation_label: "Validation"
+    file_size: "%{size} KB"
+    admin_tools_html: "Admin Review & Tools"
+    active_semester: "Active Semester:"
+    semester: "Semester"
+    year: "Year"
+    set_semester: "Set"
+    currently_active_html: "Currently active for <b>%{semester}</b>"
+    seasons:
+      winter: "Winter"
+      summer: "Summer"
+      fall: "Fall"
+    # The labels of the values the form stores. English shows the stored value as it is.
+    stored_values:
+      organisation: "Organization / Organisation"
+      individual: "Individual / Individuel"
+      low: "Low / Faible"
+      medium: "Medium / Moyen"
+      high: "High / Élevé"
+      general: "General"
+      client_specific: "Spécifique au client / Client Specific"
+      not_applicable: "N/A | S/O"
+      not_applicable_reversed: "S/O | N/A"
+    approval_status:
+      approved: "Yes"
+      not_approved: "No"
+      pending: "Not validated"
+    index:
+      subtitle: "Search, view, and manage project proposals"
+      propose: "Propose a Project"
+      my_projects: "My Projects"
+      assigned_projects: "Assigned Projects"
+      completed_projects: "Completed Projects"
+      search_placeholder: "Search proposals by title, client, or description..."
+      clear_filters: "Clear Filters"
+      status: "Status"
+      all_semesters: "All Semesters"
+      found_html:
+        one: "<strong>%{count}</strong> proposals found"
+        other: "<strong>%{count}</strong> proposals found"
+      none_match: "No project proposals match your search or filter criteria."
+      pending_decision: "Pending Decision"
+    row:
+      pending: "Pending"
+      revision_of: "Rev of"
+      view: "View proposal"
+      edit: "Edit proposal"
+      delete: "Delete proposal"
+      by: "By:"
+      client: "Client:"
+      reviewed_by: "Reviewed by:"
+    listing:
+      number: "ID #"
+      user: "User"
+      admin: "Admin"
+      client_type: "Client Type"
+      client_interest: "Client Interest"
+      approved: "Approved"
+      title: "Title"
+      categories: "Categories"
+      approval: "Approval"
+      action: "Action"
+      disapprove: "Disapprove"
+      show: "Show"
+      edit: "Edit"
+      empty: "No projects here"
+    pages:
+      assigned_title: "Projects Assigned"
+      assigned_heading: "Project Proposals Assigned"
+      completed_title: "Projects Completed"
+      completed_heading: "Project Proposals Completed"
+      joined_heading: "Project Proposals Joined"
+      pending_heading: "Pending Project Proposals"
+      approved_heading: "Approved Project Proposals"
+      edit_title: "Edit Project Proposal"
+      view_proposal: "View project proposal"
+    form:
+      drop_images_html: "or drag & drop images here"
+      drag_to_reorder: "Drag to reorder"
+      saving: "Saving..."
+      client_background_missing: "Veuillez entrer le contexte du client / Please enter client's background"
+      description_missing: "Veuillez entrer une description de votre projet / Please enter a description of your project"
+      link_placeholder: "Ajoutez un lien / Add a link"
+    flash:
+      rate_limited: "Too many requests, please try again later."
+      captcha: "Captcha error, please try again"
+      created: "Project proposal was successfully created."
+      updated: "Project proposal was successfully updated."
+      pending_again: "Project proposal was updated. It is pending again and needs to be re-approved by an admin before it is listed publicly."
+      revision_forbidden: "You are not allowed to create a revision of this project proposal."
+      revision_created: "The project proposal revision has been successfully created."
+      deleted: "Project proposal was successfully deleted."
+      approved: "Project Proposal Approved"
+      declined: "Project Proposal Declined"
+      join_only_approved: "You can only join an approved project proposal."
+      joined: "You joined this project."
+      leave_only_own: "You can only leave a project you joined yourself."
+      left: "You unjoined this project."
+      edit_forbidden: "You are not allowed to modify this project proposal."
+      view_forbidden: "You are not allowed to access this pending project proposal."
+      files_refused: "The project proposal was not saved because the type or size of these files is not allowed: %{files}."
+      not_saved: "The project proposal was not saved. %{reasons}"
+      some_files_not_uploaded: "Some files could not be uploaded."
+      and_more:
+        one: "and %{count} more"
+        other: "and %{count} more"
+  time:
+    formats:
+      proposal_date: "%b %e, %Y"
+
 fr:
   project_proposal:
     project_proposals: "Propositions de projet"
     project_proposal: "Proposition de projet"
-    edit_proposal: "Modifier le proposition de projet"
+    edit_proposal: "Modifier la proposition de projet"
     project_information: "Information sur le projet"
     possible_tech: Technologies possibles impliquées
     project_type: Type de projet
     expected_budget: Budget prévu pour le prototype
-    expected_cost: Coût prévu du projet cost
+    expected_cost: Coût prévu du projet
 
     client_information: Information sur le client
     client_type: Type de client
-    client_interest: Interets du client
+    client_interest: Intérêt du client
     client_background: Contexte du client
 
     project_background: Contexte du projet
     past_attempts: Tentatives précédentes
-    linked_proposal: Proposition de project liée
+    linked_proposal: Proposition de projet liée
     linked_proposal_button: Aller voir la proposition liée
 
-    users_joined: Utilisateurs qui ont joins le projet
+    users_joined: Utilisateurs qui se sont joints au projet
 
     reviewed_by: Ce projet a été revu par
 
@@ -158,7 +277,7 @@ fr:
     join_project: Se joindre au projet
     leave_project: Partir du projet
 
-    repos_related: Projet Créé A Partir De Cette Proposition
+    repos_related: Dépôts créés à partir de cette proposition de projet
     sort_by: Trier par
     newest: Plus récent
     most_likes: Plus d'Aimes
@@ -172,7 +291,7 @@ fr:
       email: Adresse Courriel
       email_sub: Quel est votre adresse courriel?
       title: Titre
-      title_sub: Des titres de projets génial sont court et mémorable.
+      title_sub: Les meilleurs titres de projet sont courts et mémorables.
 
       client_type: Type de Client
       client_type_sub: Vous répondez de la part de qui?
@@ -183,7 +302,7 @@ fr:
       client_sub: Qui est le client?
 
       client_level_of_interest: Niveau d'intérêt du Client
-      client_level_of_interest_sub: Comment êtes-vous intéressé client?
+      client_level_of_interest_sub: À quel point le client est-il intéressé?
       low: Faible
       medium: Moyen
       high: Élevé
@@ -191,30 +310,30 @@ fr:
       client_background: Contexte du Client
       client_background_sub: Quel est le contexte du client?
       supervisor_background: Contexte du Superviseur
-      supervisor_background_sub: Quel est le contexte du superviseur
+      supervisor_background_sub: Quel est le contexte du superviseur?
       project_background: Contexte du Projet
       project_files: Fichiers du Projet
       gallery: Galerie
-      gallery_aria_label: Selectionner des images
+      gallery_aria_label: Sélectionner des images
       possible_tech_involved: Technologies possibles impliquées
-      video_link: Youtube link
-      video_link_sub: Projet similaire sur YouTube
+      video_link: Lien YouTube
+      video_link_sub: Projets similaires sur YouTube
 
       past_experiences: Tentatives Précédentes
       add_link: Ajouter un lien
       remove_link: Retirer le dernier lien
 
       prototype_budget: Budget du Prototype de la classe
-      expected_cost: Coût Prevu du Projet
+      expected_cost: Coût prévu du projet
 
       project_type: Type de Projet
       project_type_sub: Choisissez un type de projet
-      general: General
+      general: Général
       client_specific: Spécifique au client
       not_applicable: S.O.
 
       categories: Catégories
-      categories_sub: Choisissez un maximium de 5 catégories qui convent à ton projet
+      categories_sub: Choisissez au plus 5 catégories qui conviennent à votre projet.
       categories_placeholder: Sélectionner une catégorie...
 
       create_proposal: Créer une proposition de projet
@@ -222,3 +341,120 @@ fr:
       update_proposal: Modifier la proposition de projet
       stored_files: Fichiers du projet enregistrés
       delete_named: "Supprimer %{name}"
+    colon: "\u00A0:"
+    sign_in: "Connectez-vous"
+    not_approved: "Désapprouvé"
+    sign_in_to_view_client_html: "%{link} pour voir l'information sur le client."
+    sign_in_to_view_contact_html: "%{link} pour voir les coordonnées"
+    client: "Client"
+    supervisor_background: "Contexte du superviseur"
+    not_available: "Non disponible"
+    revisions: "Révisions de cette proposition"
+    validation_label: "Validation"
+    file_size: "%{size}\u00A0Ko"
+    admin_tools_html: "Évaluation et outils d'administration"
+    active_semester: "Semestre actif\u00A0:"
+    semester: "Semestre"
+    year: "Année"
+    set_semester: "Définir"
+    currently_active_html: "Actif présentement pour <b>%{semester}</b>"
+    seasons:
+      winter: "Hiver"
+      summer: "Été"
+      fall: "Automne"
+    stored_values:
+      organisation: "Organisation"
+      individual: "Individuel"
+      low: "Faible"
+      medium: "Moyen"
+      high: "Élevé"
+      general: "Général"
+      client_specific: "Spécifique au client"
+      not_applicable: "S.O."
+      not_applicable_reversed: "S.O."
+    approval_status:
+      approved: "Oui"
+      not_approved: "Non"
+      pending: "Pas validé"
+    index:
+      subtitle: "Rechercher, consulter et gérer les propositions de projet"
+      propose: "Proposer un projet"
+      my_projects: "Mes projets"
+      assigned_projects: "Projets assignés"
+      completed_projects: "Projets terminés"
+      search_placeholder: "Rechercher par titre, client ou description..."
+      clear_filters: "Effacer les filtres"
+      status: "Statut"
+      all_semesters: "Tous les semestres"
+      found_html:
+        one: "<strong>%{count}</strong> proposition trouvée"
+        other: "<strong>%{count}</strong> propositions trouvées"
+      none_match: "Aucune proposition de projet ne correspond à votre recherche ou à vos filtres."
+      pending_decision: "En attente d'une décision"
+    row:
+      pending: "En attente"
+      revision_of: "Révision de"
+      view: "Voir la proposition"
+      edit: "Modifier la proposition"
+      delete: "Supprimer la proposition"
+      by: "Par\u00A0:"
+      client: "Client\u00A0:"
+      reviewed_by: "Évalué par\u00A0:"
+    listing:
+      number: "N°"
+      user: "Utilisateur"
+      admin: "Administrateur"
+      client_type: "Type de client"
+      client_interest: "Intérêt du client"
+      approved: "Approuvé"
+      title: "Titre"
+      categories: "Catégories"
+      approval: "Approbation"
+      action: "Actions"
+      disapprove: "Désapprouver"
+      show: "Voir"
+      edit: "Modifier"
+      empty: "Aucun projet ici"
+    pages:
+      assigned_title: "Projets assignés"
+      assigned_heading: "Propositions de projet assignées"
+      completed_title: "Projets terminés"
+      completed_heading: "Propositions de projet terminées"
+      joined_heading: "Propositions auxquelles je participe"
+      pending_heading: "Propositions de projet en attente"
+      approved_heading: "Propositions de projet approuvées"
+      edit_title: "Modifier la proposition de projet"
+      view_proposal: "Voir la proposition de projet"
+    form:
+      drop_images_html: "ou glissez-déposez des images ici"
+      drag_to_reorder: "Glisser pour réorganiser"
+      saving: "Enregistrement..."
+      client_background_missing: "Veuillez entrer le contexte du client."
+      description_missing: "Veuillez entrer une description de votre projet."
+      link_placeholder: "Ajoutez un lien"
+    flash:
+      rate_limited: "Trop de demandes. Veuillez réessayer plus tard."
+      captcha: "Erreur de vérification de sécurité. Veuillez réessayer."
+      created: "La proposition de projet a été créée."
+      updated: "La proposition de projet a été modifiée."
+      pending_again: "La proposition de projet a été modifiée. Elle est de nouveau en attente et doit être approuvée par un administrateur avant d'être affichée publiquement."
+      revision_forbidden: "Vous n'êtes pas autorisé à créer une révision de cette proposition de projet."
+      revision_created: "La révision de la proposition de projet a été créée."
+      deleted: "La proposition de projet a été supprimée."
+      approved: "Proposition de projet approuvée"
+      declined: "Proposition de projet désapprouvée"
+      join_only_approved: "Vous pouvez seulement vous joindre à une proposition de projet approuvée."
+      joined: "Vous participez maintenant à ce projet."
+      leave_only_own: "Vous pouvez seulement quitter un projet auquel vous vous êtes joint vous-même."
+      left: "Vous avez quitté ce projet."
+      edit_forbidden: "Vous n'êtes pas autorisé à modifier cette proposition de projet."
+      view_forbidden: "Vous n'êtes pas autorisé à consulter cette proposition de projet en attente."
+      files_refused: "La proposition de projet n'a pas été enregistrée, car le type ou la taille de ces fichiers n'est pas permis\u00A0: %{files}."
+      not_saved: "La proposition de projet n'a pas été enregistrée. %{reasons}"
+      some_files_not_uploaded: "Certains fichiers n'ont pas pu être téléversés."
+      and_more:
+        one: "et %{count} autre"
+        other: "et %{count} autres"
+  time:
+    formats:
+      proposal_date: "%e %b %Y"

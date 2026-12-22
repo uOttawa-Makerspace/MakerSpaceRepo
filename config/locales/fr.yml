@@ -108,15 +108,6 @@ fr:
     categories_title: "Catégories"
     categories:
       filter: "Filtrer par"
-      wearables: "Technologie portable"
-      mobile_development: "Développment mobile"
-      gng_2101: "GNG 2501"
-      health_sciences: "Sciences de la santé"
-      iot: "Internet des objets"
-      gng_1103: "GNG 1503"
-      vr: "Réalité virtuelle"
-      team_projects: "Projets d'équipe uOttawa"
-      other_projects: "Autres projets"
     sort:
       by: "Trier par"
       relevance: "Pertinence"
@@ -263,8 +254,9 @@ fr:
             password_confirmation:
               confirmation: "Les mots de passe ne correspondent pas."
             email:
+              blank: "Une adresse courriel est requise."
               taken: "Cette adresse courriel est déjà utilisée."
-              invalid: "n'est pas valide"
+              invalid: "Cette adresse courriel n'est pas valide"
             how_heard_about_us:
               too_long: "Maximum de %{count} caractères."
             read_and_accepted_waiver_form:

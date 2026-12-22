@@ -10,27 +10,27 @@
 <% priced = @order.priced_items(@order_items) # computed once %>
 <% if @order_items.size == 0 %>
     <p class="text-center m-5">
-      There are no items in your shopping cart. <br />
-      Please check our <%= link_to 'proficient projects', proficient_projects_path %> and add some items to your cart.
+      <%= t('carts.empty') %> <br />
+      <%= t('carts.add_projects_html', link: link_to(t('carts.proficient_projects'), proficient_projects_path)) %>
     </p>
 <% else %>
   <table class="table text-center table-striped">
     <thead class="table-primary">
     <tr>
       <th scope="col" class="border-0 bg-light">
-        <div class="p-2 px-3 text-uppercase">Product</div>
+        <div class="p-2 px-3 text-uppercase"><%= t('carts.product') %></div>
       </th>
       <th scope="col" class="border-0 bg-light">
-        <div class="py-2 text-uppercase">Quantity</div>
+        <div class="py-2 text-uppercase"><%= t('carts.quantity') %></div>
       </th>
       <th scope="col" class="border-0 bg-light">
-        <div class="py-2 text-uppercase">Unit Price</div>
+        <div class="py-2 text-uppercase"><%= t('carts.unit_price') %></div>
       </th>
       <th scope="col" class="border-0 bg-light">
-        <div class="py-2 text-uppercase">Sub Total</div>
+        <div class="py-2 text-uppercase"><%= t('carts.sub_total') %></div>
       </th>
       <th scope="col" class="border-0 bg-light">
-        <div class="py-2 text-uppercase">Remove</div>
+        <div class="py-2 text-uppercase"><%= t('common.remove') %></div>
       </th>
     </tr>
     </thead>
@@ -45,18 +45,18 @@
   <div class="row">
     <div class="col-md-7"></div>
     <div class="col-md-5">
-      <div class="bg-body-tertiary rounded-pill px-4 py-3 text-uppercase fw-bold">Order summary </div>
+      <div class="bg-body-tertiary rounded-pill px-4 py-3 text-uppercase fw-bold"><%= t('carts.order_summary') %> </div>
       <div class="p-4">
         <ul class="list-unstyled mb-4">
           <% cart_total = Order.total_of(priced) %>
           <% if cart_total %>
-          <li class="d-flex justify-content-between py-3 border-bottom"><strong class="text-muted">Order Subtotal </strong><strong><%= vite_image_tag 'images/cc.png', alt: 'CC', class: 'ccs hidden', id: 'myCcBlack' %><%= cart_total %></strong></li>
-          <li class="d-flex justify-content-between py-3"><strong class="text-muted">Total</strong>
-            <h5 class="fw-bold"><%= vite_image_tag 'images/cc.png', alt: 'CC', class: 'ccs hidden', id: 'myCcBlack' %><%= cart_total %></h5>
+          <li class="d-flex justify-content-between py-3 border-bottom"><strong class="text-muted"><%= t('carts.order_subtotal') %> </strong><strong><%= vite_image_tag 'images/cc.png', alt: t('carts.cc'), class: 'ccs hidden', id: 'myCcBlack' %><%= cart_total %></strong></li>
+          <li class="d-flex justify-content-between py-3"><strong class="text-muted"><%= t('carts.total') %></strong>
+            <h5 class="fw-bold"><%= vite_image_tag 'images/cc.png', alt: t('carts.cc'), class: 'ccs hidden', id: 'myCcBlack' %><%= cart_total %></h5>
           </li>
-        <%= button_to 'Confirm order', orders_path, action: :create, method: :post, class: 'btn btn-primary rounded-pill py-2 d-block w-100', 'aria-label': t('common.names.confirm_order_total', total: cart_total), **confirmation_options(t('confirmations.orders.confirm')) %>
+        <%= button_to t('carts.confirm_order'), orders_path, action: :create, method: :post, class: 'btn btn-primary rounded-pill py-2 d-block w-100', 'aria-label': t('common.names.confirm_order_total', total: cart_total), **confirmation_options(t('confirmations.orders.confirm')) %>
           <% else %>
-          <li class="py-3 text-danger"><strong>Remove the items marked as no longer available to see your total and check out.</strong></li>
+          <li class="py-3 text-danger"><strong><%= t('carts.remove_unavailable') %></strong></li>
           <% end %>
         </ul>
       </div>

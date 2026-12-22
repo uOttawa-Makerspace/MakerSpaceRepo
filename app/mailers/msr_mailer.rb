@@ -193,22 +193,25 @@ class MsrMailer < ApplicationMailer
   # contact_email: the address the reporter typed, shown to the team when they chose to share it
   # (the mail itself always goes to +email+). account: the signed-in user, always shown to the
   # team because the typed name and contact details are not verified.
-  def issue_email(name, email, subject, comments, share_email, app_version = nil, contact_email: nil, account: nil)
-    assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:)
+  def issue_email(name, email, subject, comments, share_email, app_version = nil, contact_email: nil, account: nil,
+                  type_of_request: nil)
+    assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:, type_of_request:)
     mail(to: @email, subject: subject_for(@email, subject: @subject))
   end
 
   # The team's copy of a signed-in user's help request: the same mail as issue_email, in English.
   def issue_email_copy_to_team(name, email, subject, comments, share_email, app_version = nil, contact_email: nil,
-                               account: nil)
-    assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:)
+                               account: nil, type_of_request: nil)
+    assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:, type_of_request:)
     mail(to: "uottawa.makerepo@gmail.com", locale: :en, template_name: "issue_email",
          subject: I18n.t("msr_mailer.issue_email.subject", locale: :en, subject: @subject))
   end
 
   # Anonymous /api/v1 support requests: goes to the team only. The reporter's (unverified)
   # address is in Reply-To and the body, never To/Cc/Bcc, so this cannot relay mail to third parties.
-  def issue_email_to_team(name, email, subject, comments, app_version = nil, via: 'the MakerRepo app')
+  def issue_email_to_team(name, email, subject, comments, app_version = nil, via: 'the MakerRepo app',
+                          type_of_request: nil)
+    @type_of_request = type_of_request
     @name = name
     @email = email
     @via = via
@@ -343,7 +346,9 @@ class MsrMailer < ApplicationMailer
     end
   end
 
-  def assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:)
+  def assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:,
+                   type_of_request:)
+    @type_of_request = type_of_request
     @account = account
     @name = name
     @email = email

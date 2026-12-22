@@ -41,7 +41,7 @@ RSpec.describe EmailValidator do
   it "accepts the well-known providers and unrelated domains, and refuses a malformed address" do
     expect(errors_for("someone@hotmail.com")).to be_empty
     expect(errors_for("someone@example.org")).to be_empty
-    expect(errors_for("not-an-address")).to eq(["is invalid"])
+    expect(errors_for("not-an-address")).to eq(["This email address is not valid"])
   end
 
   it "skips the hint when asked to" do
