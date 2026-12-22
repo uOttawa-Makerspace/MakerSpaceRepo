@@ -50,14 +50,21 @@ module PageCrawl
   module Browser
     SHARDS = 5
     # The pages whose area bar is checked for the roles other than guest and
-    # admin, whose menus differ there: for each role, one page under each bar
-    # it can open (the volunteer program member only has its own menu in the
-    # Volunteer bar). One shard visits them all.
+    # admin, each with the id of the menu its bar must have (nil: a bar without
+    # a menu button). A regular and a staff user open one page under each bar
+    # they can open. The volunteer program member opens only the two whose menus
+    # differ from a regular user's; its MakerRoom and Job Orders menus are the
+    # same. One shard visits them all.
     AREA_PAGES = {
-      "regular" => %w[/sub_space_booking /volunteers /development_programs],
-      "volunteer" => %w[/volunteers],
-      "staff" => %w[/sub_space_booking /volunteers /development_programs /staff_dashboard]
+      "regular" => { "/sub_space_booking" => "navbarSubSpaceBooking", "/volunteers" => nil,
+                     "/development_programs" => "devprog-nav", "/job_orders/landing" => "navbarJobOrders" },
+      "volunteer" => { "/volunteers" => "volunteerNavbarContent", "/development_programs" => "devprog-nav" },
+      "staff" => { "/sub_space_booking" => "navbarSubSpaceBooking", "/volunteers" => "volunteerNavbarContent",
+                   "/development_programs" => "devprog-nav", "/job_orders/landing" => "navbarJobOrders",
+                   "/staff_dashboard" => "staffNavbarContent",
+                   "/locker_rentals/assign_locker" => "adminNavbarContent" }
     }.freeze
+    AREA_MENU_BUTTON = ".navbar-staff .navbar-toggler"
     AREA_SHARD = 0
     DIR = "spec/system/page_crawl"
     CLOCK = Time.utc(2027, 3, 16, 16) # noon in Toronto
@@ -209,19 +216,24 @@ module PageCrawl
     end
 
     # Opens the AREA_PAGES of each of the users, keyed by role, on a phone. A
-    # role sent away from one of its pages fails the crawl.
+    # role sent away from one of its pages fails the crawl, and so does a page
+    # whose bar does not have the menu button listed for the role.
     def crawl_area_pages(users, found)
       users.each do |role, user|
         log_in_as(user)
         opened = Set.new
-        on_phone { Browser::AREA_PAGES.fetch(role).each { |path| check_area_page(path, role, opened, found) } }
+        on_phone do
+          Browser::AREA_PAGES.fetch(role).each { |path, menu| check_area_page(path, menu, role, opened, found) }
+        end
       end
     end
 
-    def check_area_page(path, role, opened, found)
+    def check_area_page(path, menu, role, opened, found)
       visit path
       expect(page).to have_current_path(path, ignore_query: true)
       check_on_phone(path, path, role, opened, found)
+      menus = page.all(Browser::AREA_MENU_BUTTON, minimum: 0).map { |button| button["data-bs-target"] }
+      expect(menus).to eq(menu ? ["##{menu}"] : []), "#{path} as #{role} shows the area menus #{menus}"
     end
 
     # Records the problems of the page open on the phone under its key and role.
@@ -291,7 +303,10 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     expect(shard_files.size).to eq(PageCrawl::Browser::SHARDS)
 
     world = PageCrawl::World.new(self)
-    admin.reload # the world gave every user a fixed, long name
+    # before the crawl, so its paths and sign-ins use the fixed, long names
+    world.fix_user_names
+    world.fix_space_names
+    admin.reload
     admin_pages = crawl_pages(world, sign_in: true)
     guest_pages = crawl_pages(world, sign_in: false).except(*admin_pages.keys)
     admin_pages.select! { |key, _| PageCrawl::Browser.shard_of(key) == shard }

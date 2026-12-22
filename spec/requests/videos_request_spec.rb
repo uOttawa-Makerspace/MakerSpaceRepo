@@ -266,7 +266,7 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
   end
 
   describe "ActiveStorage direct uploads endpoint (authenticated stock controller)",
-    mutant_expression: "StockFileGuard*" do
+    mutant_expression: ["StockFileGuard*", "DirectUploadAuthentication*"] do
     let(:payload) do
       { blob: { filename: "x.bin", content_type: "application/x-msdownload", byte_size: 4,
                 checksum: OpenSSL::Digest::MD5.base64digest("abcd") } }

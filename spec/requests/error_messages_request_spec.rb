@@ -315,7 +315,8 @@ RSpec.describe "Error messages", type: :request,
         expect(flash[:alert]).to eq("The printer issue was not deleted. Refused for the spec")
       end
 
-      it "keeps the new issue when the notification cannot be queued, says so and reports it" do
+      it "keeps the new issue when the notification cannot be queued, says so and reports it",
+         mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
         Setting.maintenance_email = "maint@example.com"
         allow(MsrMailer).to receive(:new_printer_issue).and_raise(ActiveJob::EnqueueError, "queue down")
         expect(Rails.error).to receive(:report).with(an_instance_of(ActiveJob::EnqueueError), hash_including(handled: true))

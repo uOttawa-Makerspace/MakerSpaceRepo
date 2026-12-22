@@ -7,8 +7,9 @@
 # 1. No visible element (fully transparent ones do not count) crosses the screen edge. The page itself hides
 #    horizontal scrolling (html and body), so the check measures the elements,
 #    not the scroll width. A part that scrolls on purpose (carousel, responsive
-#    table) is skipped; a part that is merely clipped (the footer) is not. Only
-#    the outermost crossing element of each branch is reported.
+#    table) is skipped; a part that is merely clipped (the footer) is not. Of
+#    nested crossing elements, the outermost is reported, and each one inside
+#    it that sticks out further than all those around it.
 # 2. Every visible menu button (navbar toggler, offcanvas or collapse toggle)
 #    leads to something the user can use: a menu has at least one visible link
 #    or control, any other collapsible part has some text or a control.
@@ -17,11 +18,13 @@ module PhoneCheck
   HEIGHT = 844
 
   # Names an element by tag, id and classes, with digits in ids replaced so a
-  # record's id does not change the name.
+  # record's id does not change the name. One with neither id nor class is
+  # named after what it is in, so two of them on a page can be told apart.
   DESCRIBE = <<~JS
     function describe(el) {
       var classes = (el.getAttribute("class") || "").split(/\\s+/).filter(Boolean).join(".");
-      return el.tagName.toLowerCase() + (el.id ? "#" + el.id.replace(/\\d+/g, "N") : "") + (classes ? "." + classes : "");
+      var name = el.tagName.toLowerCase() + (el.id ? "#" + el.id.replace(/\\d+/g, "N") : "") + (classes ? "." + classes : "");
+      return el.id || classes || el === document.body ? name : describe(el.parentElement) + " > " + name;
     }
   JS
 
@@ -40,8 +43,14 @@ module PhoneCheck
         }
         return true;
       });
+      function sticksOutFurther(el, around) {
+        var inner = el.getBoundingClientRect(), outer = around.getBoundingClientRect();
+        return inner.right > Math.max(outer.right, width) + 1 || inner.left < Math.min(outer.left, 0) - 1;
+      }
       return crossing.filter(function (el) {
-        return !crossing.some(function (other) { return other !== el && other.contains(el); });
+        return crossing.every(function (other) {
+          return other === el || !other.contains(el) || sticksOutFurther(el, other);
+        });
       }).map(describe);
     })()
   JS

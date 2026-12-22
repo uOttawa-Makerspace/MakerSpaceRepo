@@ -3,7 +3,10 @@
 # for a role of PageCrawl::Browser::AREA_PAGES) => role
 # => what is wrong, one line for each occurrence. This list may only shrink. A problem that is not listed fails the
 # crawl, and so does a listed one that no longer occurs: after a fix, remove its line.
-# Names are tag#id.classes, with digits in ids written N.
+# Names are tag#id.classes, with digits in ids written N; an element with neither is named after what it is in.
+"/staff_dashboard":
+  staff:
+  - 'crosses the screen edge: select#set_space_id.form-select.fs-2.w-auto.d-inline-block'
 "/volunteers":
   regular:
   - 'crosses the screen edge: svg.gear-watermark'
@@ -25,10 +28,13 @@ development_programs/skills.html.erb:
     once open'
 job_orders/invoice.html.erb:
   admin:
-  - 'crosses the screen edge: table'
+  - 'crosses the screen edge: div.invoice-box > table'
 proficient_projects/edit.html.erb:
   admin:
   - 'crosses the screen edge: div.col-lg-7.mx-auto'
+staff_dashboard/index.html.erb:
+  admin:
+  - 'crosses the screen edge: select#set_space_id.form-select.fs-2.w-auto.d-inline-block'
 volunteers/index.html.erb:
   admin:
   - 'crosses the screen edge: svg.gear-watermark'
