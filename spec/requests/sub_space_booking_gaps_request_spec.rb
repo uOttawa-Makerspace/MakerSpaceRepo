@@ -836,7 +836,8 @@ RSpec.describe "Sub space booking gaps",
     it "reports a validation alert when no identity is given" do
       request_access({})
       expect(flash[:alert]).to eq(
-        "#{I18n.t("errors.bookings.access_request_failed")} Identity This field is required. and Identity Selection is not valid."
+        "#{I18n.t("errors.bookings.access_request_failed")} Identity This field is required. " \
+        "Identity Selection is not valid."
       )
       expect(UserBookingApproval.where(user: applicant)).to be_empty
     end

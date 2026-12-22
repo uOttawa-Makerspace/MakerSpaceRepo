@@ -479,7 +479,9 @@ RSpec.describe "Questions (admin question bank)", type: :request, mutant_express
       patch question_path(question), params: { question: { description: "", training_ids: [other.id.to_s],
                                                            answers_attributes: { "0" => { id: answer.id, description: "" } } } }
       expect(response).to redirect_to(questions_path)
-      expect(flash[:alert]).to eq("The question was not updated. Description This field is required. and Every answer needs a description")
+      expect(flash[:alert]).to eq(
+        "The question was not updated. Description This field is required. Every answer needs a description."
+      )
       question.reload
       expect(question.description).to eq("What is a kerf?")
       expect(question.trainings).to eq([training])

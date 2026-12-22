@@ -192,7 +192,7 @@ class TrainingSession < ApplicationRecord
           duplicates += 1
         else
           cert = Certification.new(user_id: graduate.id, training_session_id: id, level: level)
-          failed[graduate] = cert.errors.full_messages.to_sentence unless cert.save
+          failed[graduate] = ErrorSentences.of(cert) unless cert.save
         end
       end
       raise ActiveRecord::Rollback if failed.any?

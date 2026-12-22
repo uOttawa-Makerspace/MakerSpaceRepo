@@ -191,7 +191,7 @@ class StaffDashboardController < StaffAreaController
     end
     respond_to do |format|
       format.html do
-        flash[:alert] = message if http_status
+        flash[:alert] = change_space_alert(message, errors) if http_status
         redirect_back(fallback_location: staff_dashboard_index_path)
       end
       format.json do
@@ -310,6 +310,11 @@ class StaffDashboardController < StaffAreaController
   end
 
   private
+
+  # The alert of a refused space change on a page. The JSON answer keeps its own wording for the staff app.
+  def change_space_alert(message, errors)
+    errors ? "Space not changed: #{ErrorSentences.join(errors)}" : message
+  end
 
   # A search with neither a query nor a username: the page goes back to the dashboard, the staff app gets an error object.
   def reject_blank_search

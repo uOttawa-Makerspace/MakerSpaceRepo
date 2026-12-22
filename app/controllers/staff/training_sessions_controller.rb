@@ -195,7 +195,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
   def certify_failure_message(result)
     failures =
       result.reasons.map { |user, reason| I18n.t("errors.staff.training_sessions.certify_failure", username: user.username, reason: reason) }
-    I18n.t("errors.staff.training_sessions.certify_failed", failures: failures.to_sentence)
+    I18n.t("errors.staff.training_sessions.certify_failed", failures: ErrorSentences.join(failures))
   end
 
   def refuse_locked_changes

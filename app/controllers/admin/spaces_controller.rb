@@ -37,7 +37,7 @@ class Admin::SpacesController < AdminAreaController
       if subspace.destroy
         flash[:notice] = t("admin_area.spaces.flash.sub_space_deleted")
       else
-        flash[:alert] = subspace.errors.full_messages.to_sentence
+        flash[:alert] = ErrorSentences.of(subspace)
       end
     end
     @sub_spaces =
@@ -279,7 +279,7 @@ class Admin::SpacesController < AdminAreaController
   # No request is recorded, and one pending from before the history appeared is cleared.
   def refuse_space_deletion_request(space, refusals)
     space.update_columns(destroy_admin_id: nil) if space.destroy_admin_id.present?
-    flash[:alert] = refusals.to_sentence
+    flash[:alert] = ErrorSentences.join(refusals)
   end
 
   # Sessions and active certifications of each training offered in the space, over every space,

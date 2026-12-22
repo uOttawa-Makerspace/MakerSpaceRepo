@@ -262,6 +262,15 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         expect(TrainingSession.unscoped.order(:id).last.user_id).to eq(trainer.id)
       end
 
+      it "answers JSON with both problems, each as a sentence, when two fields are missing" do
+        expect { post staff_training_sessions_path(format: :json), params: create_params(training_id: "", level: "") }
+          .not_to change(TrainingSession, :count)
+
+        expect(response).to have_http_status(:ok)
+        error = "The training session was not created. Training is required. Level is required."
+        expect(response.parsed_body).to match("created" => false, "error" => error, "reference" => be_a(String))
+      end
+
       it "refuses staff naming another instructor, with a message, creating nothing" do
         other = create(:user, :staff)
         message = "Only an admin can choose another instructor."

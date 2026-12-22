@@ -137,7 +137,7 @@ class Admin::EventsController < AdminAreaController
   end
 
   def publish_failure(event)
-    "#{event.title.presence || "Event ##{event.id}"} (#{event.errors.full_messages.to_sentence})"
+    "#{event.title.presence || "Event ##{event.id}"} (#{ErrorSentences.of(event)})"
   end
 
   # Copies the published, non-recurring events of the space in the range to drafts starting on the new date;

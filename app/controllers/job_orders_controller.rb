@@ -385,7 +385,7 @@ class JobOrdersController < SessionsController
 
   # The model's refusal of the assignee (not staff) as it words it; any other failure with the record's messages.
   def assignment_failure
-    @job_order.errors.messages_for(:assigned_staff).to_sentence.presence ||
+    ErrorSentences.join(@job_order.errors.messages_for(:assigned_staff)).presence ||
       validation_message(@job_order, "errors.job_orders.assign_failed")
   end
 
@@ -512,7 +512,7 @@ class JobOrdersController < SessionsController
   def attach_staff_file(task, file)
     return if task.staff_files.attach(file)
 
-    refused_staff_files << [file.try(:original_filename) || file.to_s, task.errors.full_messages.to_sentence]
+    refused_staff_files << [file.try(:original_filename) || file.to_s, task.errors.full_messages]
     task.reload
   end
 
@@ -525,7 +525,7 @@ class JobOrdersController < SessionsController
     return if refused_staff_files.empty?
 
     names = refused_staff_files.map(&:first).to_sentence
-    reasons = refused_staff_files.map(&:last).uniq.join(" ")
+    reasons = ErrorSentences.join(refused_staff_files.flat_map(&:last))
     refused = t("job_orders.alerts.staff_files_refused", files: names, reasons: reasons)
     flash[:alert] = [flash[:alert], refused].compact.join(" ")
   end
