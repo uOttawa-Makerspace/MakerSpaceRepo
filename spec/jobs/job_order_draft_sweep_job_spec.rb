@@ -92,4 +92,26 @@ RSpec.describe JobOrderDraftSweepJob, type: :job do
       expect(config.dig(env, "job_order_draft_sweep", "class")).to eq("JobOrderDraftSweepJob")
     end
   end
+
+  describe "run twice" do
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        rental = create(:locker_rental, :await_payment)
+        gid = "gid://shopify/DraftOrder/1"
+        shopify.draft_pages = [[{ "id" => gid, "status" => "OPEN", "createdAt" => 2.hours.ago.iso8601,
+                                  "tags" => [LockerRental.draft_order_operating_tag, "locker_rental:#{rental.id}"] }]]
+        # Shopify no longer lists a draft it has deleted (the fake's listing is static).
+        shopify.on_query = lambda do |query, variables|
+          next unless query.include?("draftOrderDelete")
+
+          gone = variables.dig(:input, :id)
+          shopify.draft_pages = shopify.draft_pages.map { |page| page.reject { |node| node["id"] == gone } }
+        end
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { [SafeToRunTwice.table(LockerRental), shopify.deleted_ids] } }
+      let(:outside_writes) { -> { shopify.calls.select { |call| call[:query].include?("draftOrderDelete") } } }
+    end
+  end
 end

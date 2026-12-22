@@ -33,4 +33,17 @@ RSpec.describe MembershipExpiryJob, type: :job do
     expect(fake.calls).to be_empty
     expect(fresh.reload).to be_pending
   end
+
+  describe "run twice" do
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        create(:membership, status: "pending", start_date: nil, end_date: nil, shopify_draft_order_id: fake.draft_id,
+                            created_at: 8.days.ago, updated_at: 8.days.ago)
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Membership) } }
+      let(:outside_writes) { -> { fake.calls.select { |call| call[:query].include?("draftOrderDelete") } } }
+    end
+  end
 end

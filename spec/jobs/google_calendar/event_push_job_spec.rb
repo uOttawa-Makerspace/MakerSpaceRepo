@@ -312,4 +312,20 @@ RSpec.describe GoogleCalendar::EventPushJob, type: :job do
       expect(event.reload.google_calendar_id).to eq("c_f6jqt6dcoj7iovfa88a52nh9c4@group.calendar.google.com")
     end
   end
+
+  describe "run twice" do
+    let!(:google_calls) { [] }
+
+    before do
+      GoogleCalendar::PendingChange.ask_push(event.id)
+      allow(service).to receive(:update_event) { |_cal, id, _gcal| google_calls << "UPDATE event #{id}" }
+    end
+
+    it_behaves_like "a job that is safe to run twice" do
+      let(:run_job) { -> { described_class.perform_now(event.id) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(GoogleCalendar::PendingChange, Event) } }
+      let(:outside_writes) { -> { google_calls } }
+      let(:repeat_reason) { "the push sets the event to its current state, so a repeat sets it to what it already is" }
+    end
+  end
 end
