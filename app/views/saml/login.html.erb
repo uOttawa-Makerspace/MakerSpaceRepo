@@ -9,7 +9,7 @@
 </div>
 
 <% if @error_message %>
-  <div class="alert alert-danger"><%= @error_message %></div>
+  <%= render(AlertComponent.new(kind: :danger)) { @error_message } %>
 <% end %>
 
 <%# .presence: defence in depth, a blank Signature/SigAlg must never be carried forward even though the controller already 400s on blank values. %>

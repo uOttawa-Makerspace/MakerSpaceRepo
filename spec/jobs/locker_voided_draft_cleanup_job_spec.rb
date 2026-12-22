@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe LockerVoidedDraftCleanupJob, type: :job do
+  include ActiveSupport::Testing::TimeHelpers
+
   let!(:fake) { stub_shopify_admin! }
   let(:lines) { [] }
 
@@ -37,5 +39,26 @@ RSpec.describe LockerVoidedDraftCleanupJob, type: :job do
     described_class.perform_now
     expect(lines).to include("[LockerVoidedDraftCleanupJob] nothing queued")
     expect(fake.calls).to be_empty
+  end
+
+  describe "run twice" do
+    around { |example| travel_to(Time.zone.local(2026, 6, 1, 12)) { example.run } }
+
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        gid = "gid://shopify/DraftOrder/61"
+        rental = create(:locker_rental, :await_payment, shopify_draft_order_id: gid)
+        fake.draft_id = gid
+        fake.draft_pages = [[{ "id" => gid, "status" => "OPEN",
+                               "tags" => [LockerRental.draft_order_operating_tag, "locker_rental:#{rental.id}"] }]]
+        fake.draft_statuses[gid] = "OPEN"
+        PaymentCheckout.create!(reference: rental, provider: "shopify", provider_id: gid, status: :void,
+                                cleanup_status: :pending, cleanup_queued_at: 3.hours.ago)
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(PaymentCheckout, LockerRental) } }
+      let(:outside_writes) { -> { fake.calls.select { |call| call[:query].include?("draftOrderDelete") } } }
+    end
   end
 end

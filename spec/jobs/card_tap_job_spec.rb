@@ -26,4 +26,18 @@ RSpec.describe CardTapJob, type: :job do
       .to have_enqueued_job(MembershipCheckJob).with(rfid, space.id)
       .and not_have_broadcasted_to("space_event_#{space.id}")
   end
+
+  describe "run twice" do
+    # The tap is only shown again (a table refresh) and the membership check queued again; neither is a write.
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        rfid
+        space
+      end
+
+      let(:run_job) { -> { described_class.perform_now(rfid, space.id) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Rfid, Membership, TapBoxLog) } }
+      let(:requeue_reason) { "the membership check is queued again and is itself safe to run twice" }
+    end
+  end
 end
