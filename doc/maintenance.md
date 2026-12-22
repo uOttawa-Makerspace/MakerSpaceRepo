@@ -146,7 +146,7 @@ Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs f
 
 ### Ruby lint
 
-`bin/ruby-lint` runs RuboCop on the repository (about 7 seconds; not on the scripts in `bin`, which rubocop-rails leaves out) and fails on new offences only. CI runs it in the `erb-lint` job, which the deploy jobs wait for. The offences the code already had are in `config/ruby-lint-baseline.txt`, as a count per file and cop; a count may fall but not rise. A method over a cyclomatic complexity of 7 is listed by name with its complexity as the count, so it may not grow, and a new one always fails.
+`bin/ruby-lint` runs RuboCop on the repository (about 7 seconds; not on the scripts in `bin`, which rubocop-rails leaves out) and fails on new offences only. CI runs it in the `erb-lint` job, which the deploy jobs wait for. The offences the code already had are in `config/ruby-lint-baseline.txt`, as a count per file and cop; a count may fall but not rise. A method over a cyclomatic complexity of 7 is listed by name with its complexity as the count, so it may not grow, and a new one fails. (Methods of one name in a file are told apart only by rank, so two of them changed together can hide each other.)
 
 - A failure prints the file, the cop, and the count in the baseline and now (`2 -> 3`). `bundle exec rubocop <file>` shows where.
 - Fix the new offence. Where the cop is wrong for that line, use an inline `rubocop:disable` with the reason.

@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Runs RuboCop on the whole repository and fails on new offences only: config/ruby-lint-baseline.txt holds the
+# Runs RuboCop on the repository (not on bin, see .rubocop.yml) and fails on new offences only: config/ruby-lint-baseline.txt holds the
 # known ones as a count per file and cop, and a count may not rise. A method over the complexity limit is listed
 # by name with its complexity as the count, so it may not grow and a new one always fails.
 #
