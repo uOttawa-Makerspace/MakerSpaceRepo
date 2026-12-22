@@ -37,19 +37,19 @@ class Certification < ApplicationRecord
   end
 
   # Applies a staff change (active, demotion_reason) and the matching flag on the user as one write:
-  # a demotion records who did it and adds the demotion sentence to the user's flag message; a
-  # restore removes that sentence and unflags the user once the message is empty. Only the two flag
-  # columns of the user change, saved without validating unrelated user fields. Raises
+  # a demotion records who did it and adds the demotion sentence to the user's flag message, in place of the
+  # one it wrote before; a restore removes that sentence and unflags the user once the message is empty. Only
+  # the two flag columns of the user change, saved without validating unrelated user fields. Raises
   # ActiveRecord::RecordInvalid, with nothing saved, when the certification cannot be saved. A demotion or a restore
   # is recorded in the user's change history with `by`; a change of the reason alone is not.
   def update_standing!(attributes, by:)
     transaction do
-      past_reason = demotion_reason
+      other_flags = flag_message_without_demotion
       assign_attributes(attributes)
       self.demotion_staff = by unless active
       save!
       record_standing_change(by) if saved_change_to_active?
-      user.assign_attributes(active ? cleared_flag(past_reason) : demotion_flag)
+      user.assign_attributes(active ? cleared_flag(other_flags) : demotion_flag(other_flags))
       user.save!(validate: false)
     end
   end
@@ -339,16 +339,22 @@ class Certification < ApplicationRecord
     "; This user was demoted in '#{name}' because '#{reason}'"
   end
 
-  # The sentence names the training in the language of the admin who demoted, so it is looked for in both.
-  def cleared_flag(past_reason)
-    message = [training.name_en, training.name_fr].inject(user.flag_message.to_s) do |text, name|
-      text.gsub(demotion_sentence(name, past_reason), "")
-    end
-    { flag_message: message, flagged: message.blank? ? false : user.flagged }
+  # The user's flag message without the one sentence this certification's demotion wrote: a second certification
+  # demoted in the same training for the same reason keeps its own. The sentence names the training in the
+  # language of the admin who demoted, so it is looked for in both.
+  def flag_message_without_demotion
+    message = user.flag_message.to_s
+    return message if active
+
+    sentences = [training.name_en, training.name_fr].map { |name| demotion_sentence(name, demotion_reason) }
+    message.sub(sentences.find { |sentence| message.include?(sentence) }.to_s, "")
   end
 
-  def demotion_flag
-    sentence = demotion_sentence(training.localized_name, demotion_reason)
-    { flag_message: user.flag_message.to_s + sentence, flagged: true }
+  def cleared_flag(other_flags)
+    { flag_message: other_flags, flagged: other_flags.blank? ? false : user.flagged }
+  end
+
+  def demotion_flag(other_flags)
+    { flag_message: other_flags + demotion_sentence(training.localized_name, demotion_reason), flagged: true }
   end
 end

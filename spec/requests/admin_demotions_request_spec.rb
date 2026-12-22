@@ -137,11 +137,11 @@ RSpec.describe "Admin demotions list",
     expect(links_of_the_training_column.map(&:first)).to eq(["Découpe"])
   end
 
-  describe "restoring from the list",
+  describe "demoting and restoring",
            mutant_expression: [
              "Admin::CertificationsController#update",
              "Certification#restore_refusal",
-             "Certification#cleared_flag"
+             "Certification#flag_message_without_demotion"
            ] do
     let(:learner) { create(:user, :regular_user) }
 
@@ -162,6 +162,31 @@ RSpec.describe "Admin demotions list",
         expect(learner.reload).to have_attributes(flagged: false, flag_message: "")
         restored.destroy!
       end
+    end
+
+    it "takes only its own sentence away when two demotions share the training and the reason" do
+      demotions = Array.new(2) do
+        Certification.create!(user: learner, training_session: laser_session, level: "Intermediate")
+      end
+      demotions.each { |cert| update_certification(cert, { active: "false", demotion_reason: "Unsafe" }) }
+      expect(learner.reload.flag_message).to eq("; This user was demoted in 'Laser' because 'Unsafe'" * 2)
+
+      update_certification(demotions.first, { active: "true", demotion_reason: "" })
+
+      expect(learner.reload).to have_attributes(flagged: true,
+                                                flag_message: "; This user was demoted in 'Laser' because 'Unsafe'")
+    end
+
+    it "writes one sentence for a demotion sent twice, and replaces it when the reason changes" do
+      learner.update_columns(flagged: true, flag_message: "Owes a key")
+      certification = Certification.create!(user: learner, training_session: laser_session, level: "Intermediate")
+      messages = ["Unsafe", "Unsafe", "No goggles"].map do |reason|
+        update_certification(certification, { active: "false", demotion_reason: reason })
+        learner.reload.flag_message
+      end
+
+      expect(messages).to eq(["Owes a key; This user was demoted in 'Laser' because 'Unsafe'"] * 2 +
+                             ["Owes a key; This user was demoted in 'Laser' because 'No goggles'"])
     end
 
     it "refuses a certification that names no training, and changes neither it nor the member's flag" do
