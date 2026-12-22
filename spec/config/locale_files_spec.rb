@@ -42,10 +42,11 @@ RSpec.describe "Locale files" do
   # French takes the `one:` form for zero as well as for one (config/locales/pluralization.rb), so a `one:`
   # text that writes the number itself would say one where there is none.
   it "shows the count in every French one: text, or says why it need not" do
-    count_never_zero = {
+    need_no_count = {
       "admin.users.inspections.memberships.latest" => "shown only when there is a membership or payment",
       "memberships.purchase.active.heading" => "shown only when a membership is active",
       "users.identity_readable.student_year" => "used only for a year of study above zero",
+      "search.explore.results_noun" => "the noun only: the pager writes the count before it, zero included",
       "errors.messages.too_long" => "no length validation has a maximum of zero",
       "errors.messages.too_short" => "no text is shorter than a minimum of zero",
       "errors.messages.wrong_length" => "no length validation asks for zero characters",
@@ -60,7 +61,7 @@ RSpec.describe "Locale files" do
       name unless by_file.values.all? { |text| text.match?(/%\{count\}/) }
     end
 
-    expect(written_out).to match_array(count_never_zero.keys)
+    expect(written_out).to match_array(need_no_count.keys)
   end
 
   it "has an English and a French locale, and no other" do
