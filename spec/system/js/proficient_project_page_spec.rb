@@ -95,4 +95,18 @@ RSpec.describe "Proficient project page", type: :system, skip_bullet: true do
       expect(item.reload.status).to eq("In progress")
     end
   end
+
+  it "words the upload in the page's language on its submit button" do
+    member = create(:user, :regular_user, locale: "fr")
+    buy_for(member)
+    log_in_as(member, to: proficient_project_path(project, locale: "fr"))
+    wait_for_app_js
+
+    page.execute_script(<<~JS)
+      document.querySelector("#submit-project-form input[type=file]").dispatchEvent(
+        new CustomEvent("direct-upload:initialize", { bubbles: true, detail: { id: 1, file: { name: "a.pdf" } } }));
+    JS
+
+    expect(page).to have_button(I18n.t("uploads.uploading", locale: :fr), disabled: true)
+  end
 end

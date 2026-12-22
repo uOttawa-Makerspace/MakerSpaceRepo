@@ -28,13 +28,18 @@ module ApplicationHelper
 
   # The translated texts the page's JavaScript shows when a request fails and the server gave no reason
   # (see app/javascript/src/request_error.js), and the texts of the page widgets (tables, pickers, date
-  # pickers; see app/javascript/src/page_locale.js). Rendered as data attributes of the layout's <html> element.
+  # pickers; see app/javascript/src/page_locale.js) and what a form says while its files upload (see
+  # app/javascript/src/direct_uploads.js). Rendered as data attributes of the layout's <html> element.
   def request_text_attributes
     {
       data: {
         request_failed: t("errors.generic.request_failed"),
         request_network: t("errors.generic.network"),
         request_copy_failed: t("errors.generic.copy_failed"),
+        upload_uploading: t("uploads.uploading"),
+        upload_saving: t("uploads.saving"),
+        upload_uploaded: t("uploads.uploaded"),
+        upload_failed: t("uploads.failed"),
         widget_texts: t("widgets")
       }
     }
