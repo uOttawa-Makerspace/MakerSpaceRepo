@@ -10,6 +10,7 @@ en:
     too_big: "%{file} is too big."
     images_only: "Only images can be attached."
     image_too_big: "Image must be under 5MB."
+    no_images: "Images and files cannot be added to this box."
 fr:
   uploads:
     uploading: "Téléversement..."
@@ -19,3 +20,4 @@ fr:
     too_big: "%{file} est trop volumineux."
     images_only: "Seules des images peuvent être jointes."
     image_too_big: "L'image doit faire moins de 5 Mo."
+    no_images: "Il n'est pas possible d'ajouter des images ou des fichiers dans cette zone."

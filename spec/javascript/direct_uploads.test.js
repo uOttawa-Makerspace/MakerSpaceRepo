@@ -38,6 +38,7 @@ const TEXTS = {
   uploadTooBig: "%{file} is too big.",
   uploadImagesOnly: "Images only.",
   uploadImageTooBig: "Too big.",
+  uploadNoImages: "No images here.",
 };
 
 const failure = (id, error = "x", name = "mod.zip") => ({
@@ -57,10 +58,19 @@ it("starts Active Storage", () => {
 });
 
 describe("pasting into the editor", () => {
-  const accept = (file) => {
-    const event = new Event("trix-file-accept", { cancelable: true });
+  const editor = (address) => {
+    const element = document.createElement("trix-editor");
+    if (address) element.dataset.directUploadUrl = address;
+    document.body.append(element);
+    return element;
+  };
+  const accept = (file, address = "/uploads") => {
+    const event = new Event("trix-file-accept", {
+      bubbles: true,
+      cancelable: true,
+    });
     event.file = file;
-    document.dispatchEvent(event);
+    editor(address).dispatchEvent(event);
     return event;
   };
 
@@ -82,6 +92,48 @@ describe("pasting into the editor", () => {
     const event = accept({ type: "image/png", size: 5 * 1024 * 1024 + 1 });
     expect(event.defaultPrevented).toBe(true);
     expect(alert).toHaveBeenCalledWith("Too big.");
+  });
+
+  it("refuses any file in an editor with no upload address", () => {
+    for (const file of [
+      { type: "image/png", size: 1000 },
+      { type: "image/png", size: 5 * 1024 * 1024 + 1 },
+      { type: "application/pdf", size: 10 },
+    ]) {
+      expect(accept(file, null).defaultPrevented).toBe(true);
+    }
+    expect(alert.mock.calls).toEqual([["No images here."]]);
+  });
+
+  it("tells each reason once for the files of one paste or drop, and again next time", async () => {
+    const pdf = { type: "application/pdf", size: 10 };
+    const big = { type: "image/png", size: 5 * 1024 * 1024 + 1 };
+    for (const file of [pdf, big, pdf, big]) {
+      expect(accept(file).defaultPrevented).toBe(true);
+    }
+    expect(alert.mock.calls).toEqual([["Images only."], ["Too big."]]);
+
+    await Promise.resolve();
+    accept(pdf);
+
+    expect(alert).toHaveBeenCalledTimes(3);
+  });
+
+  it("takes a failed image out of the editor and says which it was", () => {
+    const attachment = { file: { name: "a.png" }, remove: vi.fn() };
+    const element = editor("/uploads");
+    element.insertAdjacentHTML("beforebegin", '<button id="off" disabled>');
+
+    const event = fire(element, "direct-upload:error", {
+      attachment,
+      error: "Status: 500",
+    });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(attachment.remove).toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith("a.png could not be uploaded.");
+    expect(console.error).toHaveBeenCalledWith("Status: 500");
+    expect($("off").disabled).toBe(true);
   });
 
   it("logs the name of an attachment being uploaded", () => {

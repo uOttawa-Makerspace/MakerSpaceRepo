@@ -29,8 +29,8 @@ RSpec.describe ApplicationHelper, "#request_text_attributes" do
         %w[uploading saving uploaded].map { |key| I18n.t("uploads.#{key}", locale: locale) }
       )
       expect(data.values_at(:upload_failed, :upload_too_big)).to all(include("{file}"))
-      expect(data.values_at(:upload_images_only, :upload_image_too_big)).to eq(
-        %w[images_only image_too_big].map { |key| I18n.t("uploads.#{key}", locale: locale) }
+      expect(data.values_at(:upload_images_only, :upload_image_too_big, :upload_no_images)).to eq(
+        %w[images_only image_too_big no_images].map { |key| I18n.t("uploads.#{key}", locale: locale) }
       )
     end
     expect(I18n.t("uploads.uploading", locale: :fr)).not_to eq(I18n.t("uploads.uploading", locale: :en))

@@ -3,19 +3,31 @@ import * as ActiveStorage from "@rails/activestorage";
 import { pageText } from "./request_error";
 ActiveStorage.start();
 
-// Why a file pasted into the trix editor is refused, or null when it is taken
-function pastedFileRefusal(file) {
+// Why a file pasted into a trix editor is refused, or null when it is taken. An
+// editor with no upload address would show an image and store nothing.
+function pastedFileRefusal(editor, file) {
+  if (!editor.dataset.directUploadUrl) return pageText("uploadNoImages");
   if (!file.type.startsWith("image/")) return pageText("uploadImagesOnly");
   if (file.size > 5 * 1024 * 1024) return pageText("uploadImageTooBig");
   return null;
 }
 
+// Trix asks about each file of one paste or drop on its own, one right after the
+// other: a reason is told once for them all.
+const toldRefusals = new Set();
+function tellOnce(reason) {
+  if (toldRefusals.has(reason)) return;
+  toldRefusals.add(reason);
+  queueMicrotask(() => toldRefusals.delete(reason));
+  alert(reason);
+}
+
 // For when images get pasted into the trix editor
 document.addEventListener("trix-file-accept", (e) => {
-  const refusal = pastedFileRefusal(e.file);
+  const refusal = pastedFileRefusal(e.target, e.file);
   if (!refusal) return;
   e.preventDefault();
-  alert(refusal);
+  tellOnce(refusal);
 });
 
 document.addEventListener("trix-attachment-add", (e) => {
@@ -160,6 +172,13 @@ function failureText(fileName, error) {
   return pageText(key).replace("%{file}", () => fileName);
 }
 
+// Action Text shows nothing under an editor: with its English alert cancelled it
+// leaves the image there as if it had gone up.
+function dropFailedImage(attachment, error) {
+  attachment.remove();
+  alert(failureText(attachment.file.name, error));
+}
+
 // The message names the uploaded file, so it is added as text, never as markup.
 const errorLine = (message) => {
   const line = document.createElement("div");
@@ -172,9 +191,11 @@ const errorLine = (message) => {
 
 addEventListener("direct-upload:error", (event) => {
   event.preventDefault();
-  const { id, file, error } = event.detail;
+  const { id, file, error, attachment } = event.detail;
   // Active Storage's reason is English and technical: the console keeps it.
   console.error(error);
+  // An editor's upload names its attachment, not a line under a file field
+  if (attachment) return dropFailedImage(attachment, error);
   const element = document.getElementById(`direct-upload-${id}`);
   if (element) {
     element.classList.add("border-danger");

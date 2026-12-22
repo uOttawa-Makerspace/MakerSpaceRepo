@@ -44,6 +44,7 @@ module ApplicationHelper
         upload_too_big: t("uploads.too_big"),
         upload_images_only: t("uploads.images_only"),
         upload_image_too_big: t("uploads.image_too_big"),
+        upload_no_images: t("uploads.no_images"),
         widget_texts: t("widgets")
       }
     }
