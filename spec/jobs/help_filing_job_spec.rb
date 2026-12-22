@@ -161,8 +161,8 @@ RSpec.describe HelpFilingJob, type: :job do
 
     before do
       allow(GithubIssuesService).to receive(:new).and_return(service)
-      allow(service).to receive(:create_issue) do
-        issues << "issue"
+      allow(service).to receive(:create_issue) do |**fields|
+        issues << ["create_issue", fields]
         { number: 42 }
       end
     end

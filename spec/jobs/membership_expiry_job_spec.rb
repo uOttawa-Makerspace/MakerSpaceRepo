@@ -42,7 +42,7 @@ RSpec.describe MembershipExpiryJob, type: :job do
       end
 
       let(:run_job) { -> { described_class.perform_now } }
-      let(:stored_state) { -> { SafeToRunTwice.table(Membership) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Membership, PaymentCheckout) } }
       let(:outside_writes) { -> { fake.calls.select { |call| call[:query].include?("draftOrderDelete") } } }
     end
   end

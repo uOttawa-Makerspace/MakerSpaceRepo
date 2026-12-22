@@ -5,9 +5,10 @@ require "rails_helper"
 # The guard behind the "a job that is safe to run twice" shared example: it has to pass a job that is safe and fail
 # each way a job can be unsafe, or a green job spec means nothing.
 RSpec.describe SafeToRunTwice do
-  def problems_of(outside_writes: SafeToRunTwice.method(:webmock_writes), repeat_reason: nil, &job)
-    SafeToRunTwice.problems(run: job, state: -> { Setting.order(:key).pluck(:key, :value) },
-                            outside_writes: outside_writes, repeat_reason: repeat_reason)
+  include ActiveJob::TestHelper
+
+  def problems_of(**options, &job)
+    SafeToRunTwice.problems(run: job, state: -> { Setting.order(:key).pluck(:key, :value) }, **options)
   end
 
   it "passes a job whose second run finds the work done" do
@@ -70,7 +71,7 @@ RSpec.describe SafeToRunTwice do
     second_run = problems_of(outside_writes: -> { calls }) { calls << "delete draft 2" }
 
     expect(problems).to be_empty
-    expect(second_run.join).to include("made 1 outside write(s), the first 1: delete draft 2")
+    expect(second_run.join).to include("made 1 outside write(s): delete draft 2")
   end
 
   it "lets a declared repeat make as many outside writes as the first run, and no more" do
@@ -96,7 +97,72 @@ RSpec.describe SafeToRunTwice do
       (runs += 1).times { calls << "DELETE x" }
     end
 
-    expect(problems.join).to include("made 2 outside write(s), the first 1")
+    expect(problems.join).to include("made 2 outside write(s)")
+  end
+
+  it "fails a declared repeat that writes something else, with as many writes as the first run" do
+    calls = []
+    problems = problems_of(outside_writes: -> { calls }, repeat_reason: "a repeat is answered with 409") do
+      Setting.swap("guard_probe", nil, "done")
+      calls << "insert event #{SecureRandom.uuid}"
+    end
+
+    expect(problems.join).to include("made 1 outside write(s): insert event")
+  end
+
+  it "names the write the second run made, wherever WebMock keeps it" do
+    stub_request(:post, /outside\.example\.test/).to_return(status: 200)
+    post = ->(path) { Net::HTTP.post(URI("https://outside.example.test/#{path}"), "body of #{path}") }
+    runs = 0
+    problems = problems_of do
+      Setting.swap("guard_probe", nil, "done")
+      ((runs += 1) == 1 ? %w[first other] : %w[first]).each(&post)
+    end
+
+    named = "made 1 outside write(s): POST https://outside.example.test:443/first body of first;"
+    expect(problems.join).to include(named)
+  end
+
+  it "counts HTTP writes also when the caller lists its own writes" do
+    stub_request(:post, "https://outside.example.test/thing").to_return(status: 200)
+    problems = problems_of(outside_writes: -> { [] }) do
+      Setting.swap("guard_probe", nil, "done")
+      Net::HTTP.post(URI("https://outside.example.test/thing"), "x")
+    end
+
+    expect(problems.join).to include("made 1 outside write(s): POST")
+  end
+
+  it "fails a job queued again on the second run" do
+    problems = problems_of do
+      Setting.swap("guard_probe", nil, "done")
+      CardTapJob.perform_later("card", 1)
+    end
+
+    expect(problems.join).to include('the second run queued CardTapJob["card", 1]')
+  end
+
+  it "lets a declared requeue queue the same jobs, and no others" do
+    runs = 0
+    same = problems_of(requeue_reason: "safe to run twice") do
+      Setting.swap("guard_probe", nil, "done")
+      CardTapJob.perform_later("card", 1)
+    end
+    other = problems_of(requeue_reason: "safe to run twice") do
+      CardTapJob.perform_later("card", runs += 1)
+    end
+
+    expect(same).to be_empty
+    expect(other.join).to include('queued CardTapJob["card", 2]')
+  end
+
+  it "sees a job that a perform_enqueued_jobs block already ran" do
+    problems = problems_of do
+      Setting.swap("guard_probe", nil, "done")
+      perform_enqueued_jobs { KioskSignEventCleanupJob.perform_later }
+    end
+
+    expect(problems.join).to include("queued KioskSignEventCleanupJob[]")
   end
 
   context "as a shared example" do

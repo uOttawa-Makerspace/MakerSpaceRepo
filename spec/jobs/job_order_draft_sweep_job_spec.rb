@@ -110,7 +110,9 @@ RSpec.describe JobOrderDraftSweepJob, type: :job do
       end
 
       let(:run_job) { -> { described_class.perform_now } }
-      let(:stored_state) { -> { [SafeToRunTwice.table(LockerRental), shopify.deleted_ids] } }
+      let(:stored_state) do
+        -> { [SafeToRunTwice.table(JobOrder, LockerRental, Membership, PaymentCheckout), shopify.deleted_ids] }
+      end
       let(:outside_writes) { -> { shopify.calls.select { |call| call[:query].include?("draftOrderDelete") } } }
     end
   end

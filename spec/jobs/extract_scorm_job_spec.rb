@@ -38,6 +38,8 @@ RSpec.describe ExtractScormJob, type: :job do
   end
 
   it_behaves_like "a job that is safe to run twice" do
+    before { learning_module }
+
     let(:run_job) { -> { described_class.perform_now(learning_module.id) } }
     let(:stored_state) { -> { SafeToRunTwice.table(LearningModule, ActiveStorage::Blob, ActiveStorage::Attachment) } }
   end

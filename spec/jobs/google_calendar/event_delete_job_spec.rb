@@ -63,9 +63,12 @@ RSpec.describe GoogleCalendar::EventDeleteJob, type: :job do
 
     before do
       GoogleCalendar::PendingChange.ask_removal(7, "abc123", calendar_id)
-      allow(service).to receive(:delete_event) do
-        google_calls << "DELETE event abc123"
-        raise client_error(404) if google_calls.size > 1 # Google no longer has it
+      deleted = []
+      allow(service).to receive(:delete_event) do |calendar, google_event_id|
+        google_calls << ["delete_event", calendar, google_event_id]
+        raise client_error(404) if deleted.include?(google_event_id) # Google no longer has it
+
+        deleted << google_event_id
       end
     end
 

@@ -318,7 +318,9 @@ RSpec.describe GoogleCalendar::EventPushJob, type: :job do
 
     before do
       GoogleCalendar::PendingChange.ask_push(event.id)
-      allow(service).to receive(:update_event) { |_cal, id, _gcal| google_calls << "UPDATE event #{id}" }
+      allow(service).to receive(:update_event) do |calendar, id, gcal|
+        google_calls << ["update_event", calendar, id, gcal.to_h]
+      end
     end
 
     it_behaves_like "a job that is safe to run twice" do

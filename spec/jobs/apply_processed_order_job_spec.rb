@@ -938,7 +938,12 @@ RSpec.describe ApplyProcessedOrderJob, type: :job do
       before { stored_order.update!(leased_until: token) }
 
       let(:run_job) { -> { described_class.perform_now(stored_order.id, token) } }
-      let(:stored_state) { -> { SafeToRunTwice.table(ProcessedOrder, CcMoney, Membership) } }
+      let(:stored_state) do
+        lambda do
+          SafeToRunTwice.table(ProcessedOrder, CcMoney, Membership, LockerRental, LockerPayment, PaymentCheckout,
+                               PaymentLedgerEntry, AdminChange)
+        end
+      end
     end
   end
 end

@@ -30,8 +30,7 @@ RSpec.describe LockerPaymentRecordsCheckJob, type: :job do
     # and does not ask Shopify again.
     it_behaves_like "a job that is safe to run twice" do
       let(:run_job) { -> { described_class.perform_now } }
-      let(:stored_state) { -> { SafeToRunTwice.table(PaymentCheckout) } }
-      let(:outside_writes) { -> { [] } }
+      let(:stored_state) { -> { SafeToRunTwice.table(PaymentCheckout, LockerRental) } }
     end
   end
 end

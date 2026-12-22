@@ -140,12 +140,17 @@ RSpec.describe MembershipCheckJob, type: :job do
   describe "run twice" do
     around { |example| freeze_time { example.run } }
 
+    before do
+      rfid
+      space
+    end
+
     # A check that grants a membership, and one that revokes it: the second run finds the work done.
     it_behaves_like "a job that is safe to run twice" do
       before { user.update!(faculty: "Engineering") }
 
       let(:run_job) { -> { described_class.perform_now(rfid, space.id) } }
-      let(:stored_state) { -> { SafeToRunTwice.table(Membership, TapBoxLog) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Membership, TapBoxLog, UoengProfile, User, AdminChange) } }
     end
 
     it_behaves_like "a job that is safe to run twice" do
@@ -156,7 +161,7 @@ RSpec.describe MembershipCheckJob, type: :job do
       end
 
       let(:run_job) { -> { described_class.perform_now(rfid, space.id) } }
-      let(:stored_state) { -> { SafeToRunTwice.table(Membership, TapBoxLog) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(Membership, TapBoxLog, UoengProfile, User, AdminChange) } }
     end
   end
 end
