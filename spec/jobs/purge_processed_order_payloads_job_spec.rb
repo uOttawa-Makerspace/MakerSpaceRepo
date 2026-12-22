@@ -2,7 +2,11 @@
 
 require "rails_helper"
 
-RSpec.describe PurgeProcessedOrderPayloadsJob, type: :job do
+RSpec.describe PurgeProcessedOrderPayloadsJob, type: :job,
+  mutant_expression: [
+    "PurgeProcessedOrderPayloadsJob*",
+    "ProcessedOrder.purge_payloads!",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:now) { Time.zone.local(2026, 11, 3, 12, 0, 0) }

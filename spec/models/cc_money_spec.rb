@@ -311,7 +311,7 @@ RSpec.describe CcMoney, type: :model do
   end
 end
 
-RSpec.describe Order, ".checkout! transaction boundary", type: :model do
+RSpec.describe Order, ".checkout! transaction boundary", type: :model, mutant_expression: "Order.checkout!" do
   let(:user) { create(:user, :regular_user) }
 
   it "refuses to run inside an already-open transaction (shared own_transaction rule)" do
