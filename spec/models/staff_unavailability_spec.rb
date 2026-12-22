@@ -14,11 +14,13 @@ RSpec.describe StaffUnavailability, type: :model do
   it { should validate_presence_of(:start_time) }
   it { should validate_presence_of(:end_time) }
 
-  it "requires start before end (equal is invalid too)" do
+  it "requires start before end (equal is invalid too)",
+     mutant_expression: "StaffUnavailability#start_time_must_be_before_end_time" do
     record = build_one(end_time: start_time)
     expect(record).not_to be_valid
     expect(record.errors[:start_time]).to eq(["must be before the end time"])
     expect(build_one(end_time: start_time - 1.minute)).not_to be_valid
+    expect(build_one(end_time: start_time + 1.minute)).to be_valid
   end
 
   it "requires BYDAY for a weekly rule" do
