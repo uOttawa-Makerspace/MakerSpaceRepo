@@ -36,18 +36,6 @@ en:
       all_projects: "All projects"
       featured_projects: "Featured projects"
       featured: "Featured"
-      sort:
-        newest: "Newest / Plus récent"
-        most_likes: "Most Likes / Plus d'Aimes"
-        most_makes: "Most Makes / Plus de fabrications"
-        recently_updated: "Recently Updated / Récemment mis à jour"
-    equipment:
-      sort_by: "sort by/trier par"
-      sort:
-        newest: "Newest/Plus récent"
-        most_likes: "Most Likes/Plus d'Aimes"
-        most_makes: "Most Makes/Plus de fabrications"
-        recently_updated: "Recently Updated/Récemment mis à jour"
   repositories:
     show:
       featured: "This is a featured project!"
@@ -105,18 +93,6 @@ fr:
       all_projects: "Tous les projets"
       featured_projects: "Projets en vedette"
       featured: "En vedette"
-      sort:
-        newest: "Plus récent"
-        most_likes: "Plus d'Aimes"
-        most_makes: "Plus de fabrications"
-        recently_updated: "Récemment mis à jour"
-    equipment:
-      sort_by: "trier par"
-      sort:
-        newest: "Plus récent"
-        most_likes: "Plus d'Aimes"
-        most_makes: "Plus de fabrications"
-        recently_updated: "Récemment mis à jour"
   repositories:
     show:
       featured: "Ce projet est en vedette !"

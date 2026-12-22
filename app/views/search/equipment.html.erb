@@ -2,12 +2,7 @@
 
 <%= render layout: 'repositories/project_list',
            locals: { title: content_for(:title), repositories: @repositories, pagy: @pagy, empty_text: t('search.no_projects') } do %>
-  <div class="d-flex align-items-center gap-2 ms-md-auto">
-    <span class="text-body-secondary"><%= t('search.equipment.sort_by') %></span>
-    <%= render LinkMenuComponent.new(label: t("search.sort_names.#{sort_key}"), id: 'sortDropdown') do |menu| %>
-      <% RepositorySorting::SORT_ORDERS.each_key do |sort| %>
-        <% menu.with_link(t("search.equipment.sort.#{sort}"), equipment_path(sort: sort, slug: params[:slug]), current: sort == sort_key) %>
-      <% end %>
-    <% end %>
+  <div class="ms-md-auto">
+    <%= render 'repositories/sort_menu', url: ->(sort) { equipment_path(sort: sort, slug: params[:slug]) } %>
   </div>
 <% end %>

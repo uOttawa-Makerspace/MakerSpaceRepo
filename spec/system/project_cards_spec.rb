@@ -49,7 +49,7 @@ RSpec.describe "Project cards", type: :system do
 
   it "draws the focus ring round the whole card when its link is reached by keyboard" do
     link = find(".media-card-title a")
-    find("#sortDropdown").send_keys(:tab)
+    find("#sort-dropdown-menu").send_keys(:tab)
     expect(page.evaluate_script("document.activeElement === arguments[0]", link)).to be(true)
 
     ring = page.evaluate_script("getComputedStyle(arguments[0], '::after').outlineStyle", link)

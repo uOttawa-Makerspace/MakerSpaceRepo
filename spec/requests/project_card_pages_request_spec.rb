@@ -153,9 +153,9 @@ RSpec.describe "Project card pages", type: :request do
        equipment_path(slug: "laser-cutter", sort: "most_likes")].each do |path|
         get path
 
-        expect(current_links("sortDropdown").size).to eq(1), path
-        expect(current_links("sortDropdown").first).to start_with("Most Likes")
-        expect(doc.at_css("#sortDropdown").text.squish).to eq("Most Likes")
+        expect(current_links("sort-dropdown-menu").size).to eq(1), path
+        expect(current_links("sort-dropdown-menu").first).to start_with("Most Likes")
+        expect(doc.at_css("#sort-dropdown-menu").text.squish).to eq("Most Likes")
       end
     end
 
@@ -164,8 +164,8 @@ RSpec.describe "Project card pages", type: :request do
         get path
 
         expect(response).to have_http_status(:ok), path
-        expect(current_links("sortDropdown").first).to start_with("Newest")
-        expect(doc.at_css("#sortDropdown").text.squish).to eq("Newest")
+        expect(current_links("sort-dropdown-menu").first).to start_with("Newest")
+        expect(doc.at_css("#sort-dropdown-menu").text.squish).to eq("Newest")
       end
     end
 

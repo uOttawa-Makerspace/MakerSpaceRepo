@@ -13,10 +13,6 @@
   </div>
 
   <% unless params['featured'] %>
-    <%= render LinkMenuComponent.new(label: t("search.sort_names.#{sort_key}"), id: 'sortDropdown') do |menu| %>
-      <% RepositorySorting::SORT_ORDERS.each_key do |sort| %>
-        <% menu.with_link(t("search.category.sort.#{sort}"), category_path(sort: sort, slug: params[:slug]), current: sort == sort_key) %>
-      <% end %>
-    <% end %>
+    <%= render 'repositories/sort_menu', url: ->(sort) { category_path(sort: sort, slug: params[:slug]) } %>
   <% end %>
 <% end %>

@@ -82,23 +82,32 @@ RSpec.describe "Public repository pages in English and French",
   end
 
   describe "category and equipment" do
+    # The names of the sort menu's button and links, as the page shows them.
+    def sort_menu_names = Nokogiri::HTML(response.body).css("#sort-dropdown-menu, #sort-dropdown-menu + ul a").map { |e| e.text.squish }
+
+    let(:english_menu) { ["Newest", "Newest", "Most Likes", "Most Makes", "Recently Updated"] }
+    let(:french_menu) { ["Plus récent", "Plus récent", "Plus d'Aimes", "Plus de fabrications", "Récemment mis à jour"] }
+
     it "keeps the English category wording" do
       text = visit(category_path(slug: "wearable"), "en")
-      expect(text).to include("All projects", "Featured projects", "Newest / Plus récent", "Most Likes / Plus d'Aimes", "Most Makes / Plus de fabrications", "Recently Updated / Récemment mis à jour")
-      expect(text).to include("by #{repo.user_username}", repo.created_at.strftime("%d %b %Y"))
-      expect(visit(category_path(slug: "wearable"), "en", sort: "most_likes")).to include("Most Likes")
+      expect(text).to include("All projects", "Featured projects", "by #{repo.user_username}", repo.created_at.strftime("%d %b %Y"))
+      expect(sort_menu_names).to eq(english_menu)
+      visit(category_path(slug: "wearable"), "en", sort: "most_likes")
+      expect(sort_menu_names.first).to eq("Most Likes")
     end
 
     it "is in French for the category page" do
       text = visit(category_path(slug: "wearable"), "fr")
-      expect(text).to include("Tous les projets", "Projets en vedette", "Plus récent", "Plus d'Aimes", "Plus de fabrications", "Récemment mis à jour")
+      expect(text).to include("Tous les projets", "Projets en vedette")
       expect(text).not_to include("All projects", "Featured projects", "Most Likes", "Newest")
-      expect(visit(category_path(slug: "wearable"), "fr", sort: "most_likes")).to include("Plus d'Aimes")
+      expect(sort_menu_names).to eq(french_menu)
+      visit(category_path(slug: "wearable"), "fr", sort: "most_likes")
+      expect(sort_menu_names.first).to eq("Plus d'Aimes")
     end
 
     it "keeps the English equipment wording" do
-      text = visit(equipment_path(slug: "laser-cutter"), "en")
-      expect(text).to include("sort by/trier par", "Newest/Plus récent", "Most Likes/Plus d'Aimes", "Most Makes/Plus de fabrications", "Recently Updated/Récemment mis à jour")
+      visit(equipment_path(slug: "laser-cutter"), "en")
+      expect(sort_menu_names).to eq(english_menu)
     end
 
     it "closes the equipment listing before the footer" do
@@ -112,7 +121,7 @@ RSpec.describe "Public repository pages in English and French",
 
     it "is in French for the equipment page" do
       text = visit(equipment_path(slug: "laser-cutter"), "fr")
-      expect(text).to include("trier par", "Plus récent", "Plus d'Aimes")
+      expect(sort_menu_names).to eq(french_menu)
       expect(text).not_to include("sort by", "Newest", "Most Likes")
     end
 

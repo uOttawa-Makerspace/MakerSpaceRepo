@@ -4,18 +4,16 @@
 
 <%= render layout: 'repositories/project_list',
            locals: { title: content_for(:title), repositories: @repositories, pagy: @pagy, empty_text: t('users.likes.none') } do %>
-  <% category_label = [t('home.categories.filter'), (category_filter_name(@category_slug) if @category_slug)].compact.join(' ') %>
-  <%= render LinkMenuComponent.new(label: category_label, id: 'category-dropdown-menu', align: :start) do |menu| %>
-    <% menu.with_link(t('users.likes.all_categories'), likes_user_path(sort: chosen_sort), current: params[:category].blank?) %>
-    <% Category::FILTERS.each do |slug| %>
-      <% menu.with_link(category_filter_name(slug), likes_user_path(category: slug, sort: chosen_sort), current: slug == @category_slug) %>
+  <%# The two menus stay on one row, also on a phone. %>
+  <div class="d-flex justify-content-between align-items-start gap-2 w-100">
+    <% category_label = [t('home.categories.filter'), (category_filter_name(@category_slug) if @category_slug)].compact.join(' ') %>
+    <%= render LinkMenuComponent.new(label: category_label, id: 'category-dropdown-menu', align: :start) do |menu| %>
+      <% menu.with_link(t('users.likes.all_categories'), likes_user_path(sort: chosen_sort), current: params[:category].blank?) %>
+      <% Category::FILTERS.each do |slug| %>
+        <% menu.with_link(category_filter_name(slug), likes_user_path(category: slug, sort: chosen_sort), current: slug == @category_slug) %>
+      <% end %>
     <% end %>
-  <% end %>
 
-  <% sort_label = [t('home.sort.by'), (t("home.sort.#{chosen_sort}") if chosen_sort)].compact.join(' ') %>
-  <%= render LinkMenuComponent.new(label: sort_label, id: 'sort-dropdown-menu') do |menu| %>
-    <% RepositorySorting::SORT_ORDERS.each_key do |sort| %>
-      <% menu.with_link(t("home.sort.#{sort}"), likes_user_path(sort: sort, category: @category_slug), current: sort == sort_key) %>
-    <% end %>
-  <% end %>
+    <%= render 'repositories/sort_menu', url: ->(sort) { likes_user_path(sort: sort, category: @category_slug) } %>
+  </div>
 <% end %>
