@@ -140,7 +140,7 @@ RSpec.describe "Table sort arrows on a number column", type: :system, skip_bulle
   end
 
   def sort_deposits
-    find("table.key-request-history th", text: "Deposit Amount").find("span").click
+    find("table.key-request-history th", text: "Deposit Amount").find("button").click
   end
 
   it "sorts the deposit column by value, then the other way on the next click" do
