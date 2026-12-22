@@ -13,6 +13,9 @@ require "spec_helper"
 # - inline styles in app/views and app/components ERB templates: style= attributes and style: / "style" =>
 #   options passed to Rails helpers, both of which render a style attribute. Mail templates (app/views/*_mailer/
 #   and layouts/mailer.*) are left out: mail clients need inline styles.
+# - badges written by hand in app/views and app/components (.erb and .rb): one class value (a string, a list or
+#   %w) that holds the class badge. BadgeComponent is the one place left out, and so are mail templates. Classes
+#   put together in Ruby (class_names, a variable, a second string) and in JavaScript are not counted.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -22,6 +25,8 @@ module StyleRatchet
   HEX_COLOUR = /#(?:\h{8}|\h{6}|\h{3,4})(?![\w-])/
   IMPORTANT = /!\s*important\b/i
   INLINE_STYLE = /(?<![\w-])["']?style["']?(?:\s*=|:(?!:))/
+  # What follows class=, class: or "class" =>: a quoted string, a list or a %w list, one capture each.
+  CLASS_VALUE = /(?<![\w-])class["']?(?:\s*=>?|:)\s*(?:"([^"]*)"|'([^']*)'|\[([^\]]*)\]|%w[\[({]([^\])}]*))/
   CSS_COMMENT = %r{/\*.*?\*/|(?<!\S)//[^\n]*}m
   TOKENS = %r{(?:\A|/)tokens/}
   MAIL_TEMPLATE = %r{\Aapp/views/(?:[^/]+_mailer/|layouts/mailer\.)}
@@ -33,6 +38,15 @@ module StyleRatchet
   def self.importants(text) = strip_css_comments(text).scan(IMPORTANT).size
 
   def self.inline_styles(text) = text.scan(INLINE_STYLE).size
+
+  def self.hand_badges(text)
+    text.scan(CLASS_VALUE).count { |values| values.compact.first.scan(/[^\s"',\[\]]+/).include?("badge") }
+  end
+
+  # The views and components that write markup, without the component that draws the thing counted.
+  def self.markup_without(component)
+    glob("app/{views,components}/**/*.{erb,rb}").grep_v(MAIL_TEMPLATE).grep_v(%r{/#{component}\.})
+  end
 
   def self.stylesheets = glob("app/{javascript,components}/**/*.{scss,css}")
 
@@ -77,6 +91,10 @@ RSpec.describe "Style ratchets" do
     "Inline styles in view and component templates" => [
       312, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
+    ],
+    "Hand-written badges in views and components (literal classes; BadgeComponent and mail aside)" => [
+      157, StyleRatchet.markup_without("badge_component"), :hand_badges,
+      "render BadgeComponent instead of writing the badge classes."
     ]
   }
 
@@ -142,6 +160,48 @@ RSpec.describe StyleRatchet do
       erb = %(<%= link_to "a", b, style: "x" %><%= tag.div style:"y" %>) +
             %(<%= f.text_field :c, :style => "z", "style" => "w" %>)
       expect(described_class.inline_styles(erb)).to eq(4)
+    end
+  end
+
+  describe ".hand_badges" do
+    it "counts a badge written in an HTML class, in either quote and any position" do
+      html = [
+        %(<span class="badge text-bg-info"></span><a class='bg-primary badge'></a>),
+        %(<span class="badge <%= colour %>"></span><span class="badge"></span>),
+      ].join
+      expect(described_class.hand_badges(html)).to eq(4)
+    end
+
+    it "counts one written in the class given to a Rails helper, as a string or a list" do
+      erb = [
+        %(<%= tag.span "x", class: 'badge text-bg-primary' %><%= tag.span "x", "class" => "badge" %>),
+        %(<%= tag.span class: ["badge", "text-bg-info"] %><%= tag.span class: %w[badge mb-2] %>),
+      ].join
+      expect(described_class.hand_badges(erb)).to eq(4)
+    end
+
+    it "does not count other classes that hold the word, or the word outside a class" do
+      html = [
+        %(<i class="log-badge badge_list badges"></i><b id="badge" data-class="badge"></b>),
+        %(<p>Get a badge</p><%= t("lockers.held_payments.badge") %>),
+      ].join
+      expect(described_class.hand_badges(html)).to eq(0)
+    end
+  end
+
+  describe ".markup_without" do
+    it "holds views and components, templates and classes, without mail templates" do
+      files = described_class.markup_without("badge_component")
+
+      expect(files).to include("app/views/layouts/application.html.erb", "app/components/alert_component.html.erb",
+                               "app/components/alert_component.rb")
+      expect(files.grep(StyleRatchet::MAIL_TEMPLATE)).to eq([])
+    end
+
+    it "leaves out the named component's class and template, and nothing that only ends like it" do
+      expect(described_class.markup_without("badge_component").grep(%r{/badge_component\.})).to eq([])
+      expect(described_class.markup_without("badge_component"))
+        .to include("app/components/deleted_account_badge_component.html.erb")
     end
   end
 
