@@ -1,6 +1,6 @@
 <section>
   <%= form_for([:admin, @job_type]) do |f| %>
-    <%= render FormErrorsComponent.new(record: @job_type, heading: t('admin_pages.job_settings.service_errors_heading', count: @job_type.errors.count)) %>
+    <%= render FormErrorsComponent.new(record: @job_type, heading: t('admin_pages.job_settings.job_type_errors_heading', count: @job_type.errors.count)) %>
 
     <div class="text-center">
       <div class="col-lg-10 mx-auto">

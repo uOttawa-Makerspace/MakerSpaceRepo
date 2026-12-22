@@ -21,9 +21,28 @@ module CopiesOnEdit
     end
   end
 
+  # update for a form: true or false like it, and a refused edit yields what was typed, unsaved and holding the errors,
+  # for the form to show. It is a new object because assigning job types to the stored row would write them.
+  def update_or_draft(attributes)
+    refusal = refusal_of_update(attributes)
+    return true unless refusal
+
+    yield self.class.new(attributes).tap { |draft| draft.errors.merge!(refusal) }
+    false
+  end
+
   def update!(attributes)
     success = update(attributes)
     raise ActiveRecord::RecordInvalid, self unless success
     true
+  end
+
+  private
+
+  # The errors of an update that was refused, nil when it saved.
+  def refusal_of_update(attributes)
+    errors unless update(attributes)
+  rescue ActiveRecord::RecordInvalid => e
+    e.record.errors
   end
 end
