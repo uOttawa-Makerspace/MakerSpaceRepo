@@ -81,4 +81,15 @@ describe("accordion state restore", () => {
       .dispatchEvent(new Event("show.bs.collapse"));
     expect(localStorage.getItem(location.pathname)).toBeNull();
   });
+
+  it("leaves a marked panel as the page drew it, whatever an earlier visit stored", () => {
+    localStorage.setItem(
+      location.pathname,
+      JSON.stringify({ "forgetful-panel": true }),
+    );
+    load();
+    expect(
+      document.getElementById("forgetful-panel").classList.contains("show"),
+    ).toBe(false);
+  });
 });

@@ -10,7 +10,7 @@
       <button class="navbar-toggler ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#<%= menu_id %>" aria-controls="<%= menu_id %>" aria-expanded="false" aria-label="<%= local_assigns.fetch(:toggle_label) { t('common.names.toggle_navigation') } %>">
         <span class="navbar-toggler-icon"></span>
       </button>
-      <div class="collapse navbar-collapse" id="<%= menu_id %>">
+      <div class="collapse navbar-collapse" id="<%= menu_id %>" data-forget-state>
         <%= menu %>
       </div>
     <% end %>
