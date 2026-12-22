@@ -337,4 +337,14 @@ RSpec.describe DispatchDueOrdersJob, type: :job do
       expect(waits.sum).to be_between(33.hours, 35.hours)
     end
   end
+
+  describe "run twice" do
+    # With the same `now`, the first run hands out the due order under a lease; the second finds it leased.
+    it_behaves_like "a job that is safe to run twice" do
+      before { stored(1) }
+
+      let(:run_job) { -> { described_class.perform_now(now: now) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(ProcessedOrder) } }
+    end
+  end
 end
