@@ -61,15 +61,15 @@
     <% end %>
     <br />
     Users in this training session
-    <%= render TableComponent.new(name: t('table_names.session_users'), sort_name: 'training-session-users-table') do %>
+    <%= render TableComponent.new(name: t('table_names.session_users'), id: 'training-session-users-table', sortable: true) do %>
         <thead class="table-primary">
         <tr class="text-center">
            <th class="action-header">Remove From This Session</th>
-           <th>Name <span onclick="sortTable('training-session-users-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Email <span onclick="sortTable('training-session-users-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Certifications <span onclick="sortTable('training-session-users-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Exam Status <span onclick="sortTable('training-session-users-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Training's Cert.<span onclick="sortTable('training-session-users-table', 5)"><i class="fa-solid fa-arrow-down"></i></span></th>
+           <%= render SortableHeaderComponent.new("Name") %>
+           <%= render SortableHeaderComponent.new("Email") %>
+           <%= render SortableHeaderComponent.new("Certifications") %>
+           <%= render SortableHeaderComponent.new("Exam Status") %>
+           <%= render SortableHeaderComponent.new("Training's Cert.") %>
          </tr>
          </thead>
 
@@ -144,13 +144,13 @@
     <br />
     <br />
     Users inside <%= @current_training_session.space&.name %>
-    <%= render TableComponent.new(name: t('table_names.space_users', space: @current_training_session.space&.name), sort_name: 'space-users-table') do %>
+    <%= render TableComponent.new(name: t('table_names.space_users', space: @current_training_session.space&.name), id: 'space-users-table', sortable: true) do %>
       <thead class="table-primary">
         <tr class="text-center">
            <th class="action-header">Add To This Session</th>
-           <th>Name <span onclick="sortTable('space-users-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Email <span onclick="sortTable('space-users-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Certifications <span onclick="sortTable('space-users-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
+           <%= render SortableHeaderComponent.new("Name") %>
+           <%= render SortableHeaderComponent.new("Email") %>
+           <%= render SortableHeaderComponent.new("Certifications") %>
          </tr>
       </thead>
       <% @people_inside.each do |user| %>

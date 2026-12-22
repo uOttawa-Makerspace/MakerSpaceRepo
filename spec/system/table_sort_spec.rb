@@ -119,6 +119,36 @@ RSpec.describe "Table sort arrows on a date column in French", type: :system, sk
   end
 end
 
+# The admin list's table had no class for its arrows to find, so they did nothing.
+RSpec.describe "Sorting the admin training sessions", type: :system, skip_bullet: true do
+  let(:space) { create(:space) }
+  let(:training) { create(:training, spaces: [space]) }
+  let(:admin) { create(:user, :admin, space: space) }
+
+  before do
+    %w[Amy Zed].each_with_index do |name, i|
+      create(:training_session, user: create(:user, :staff, name: name), training: training, space: space,
+                                level: "Beginner", created_at: (i + 1).days.ago)
+    end
+    log_in_as(admin, to: admin_training_sessions_path)
+  end
+
+  def trainers = all("tbody tr td:nth-child(3)").map { |cell| cell.text.strip }
+
+  def sort_trainers = click_button("Trainer")
+
+  it "sorts them by the header used" do
+    sort_trainers
+    expect(page).to have_css("th[aria-sort='ascending']", text: "Trainer")
+    expect(trainers).to eq(%w[Amy Zed])
+
+    sort_trainers
+    expect(page).to have_css("th[aria-sort='descending']", text: "Trainer")
+    expect(trainers).to eq(%w[Zed Amy])
+    audit_accessibility
+  end
+end
+
 # A column whose cells all hold numbers (or a numeric sort key) sorts by value: the deposit column of a
 # key's history holds "$9.0" and the like, with the number as its sort key.
 RSpec.describe "Table sort arrows on a number column", type: :system, skip_bullet: true do

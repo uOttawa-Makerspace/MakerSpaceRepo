@@ -9,16 +9,16 @@
 
     <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.training_sessions')) %>
 
-    <%= render TableComponent.new(name: t('table_names.training_sessions'), sort_name: 'sessions-table', align: :center) do %>
+    <%= render TableComponent.new(name: t('table_names.training_sessions'), sort_name: 'sessions-table', sortable: true, align: :center) do %>
     <thead class="table-primary">
       <tr>
-        <th>Date <span onclick="sortTable('sessions-table', 0, true)"><i class="fa-solid fa-arrow-down"></i></span></th>
-        <th>Training <span onclick="sortTable('sessions-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-        <th>Trainer <span onclick="sortTable('sessions-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-        <th>Space <span onclick="sortTable('sessions-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-        <th>Course <span onclick="sortTable('sessions-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
-        <th>Status <span onclick="sortTable('sessions-table', 5)"><i class="fa-solid fa-arrow-down"></i></span></th>
-        <th>Users <span onclick="sortTable('sessions-table', 6)"><i class="fa-solid fa-arrow-down"></i></span></th>
+        <%= render SortableHeaderComponent.new("Date") %>
+        <%= render SortableHeaderComponent.new("Training") %>
+        <%= render SortableHeaderComponent.new("Trainer") %>
+        <%= render SortableHeaderComponent.new("Space") %>
+        <%= render SortableHeaderComponent.new("Course") %>
+        <%= render SortableHeaderComponent.new("Status") %>
+        <%= render SortableHeaderComponent.new("Users") %>
         <th class="action-header">Action</th>
       </tr>
     </thead>

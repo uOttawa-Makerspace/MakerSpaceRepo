@@ -27,14 +27,14 @@
 
 
     <br />
-    <table class="training-session-users-table table table-striped">
+    <table class="training-session-users-table table table-striped" data-controller="table-sort">
         <thead class="table-primary">
         <tr class="text-center">
-           <th>Earner <span onclick="sortTable('training-session-users-table', 0)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Earner Email <span onclick="sortTable('training-session-users-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Admin <span onclick="sortTable('training-session-users-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Admin Email<span onclick="sortTable('training-session-users-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-           <th>Badge Awarded<span onclick="sortTable('training-session-users-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
+           <%= render SortableHeaderComponent.new("Earner") %>
+           <%= render SortableHeaderComponent.new("Earner Email") %>
+           <%= render SortableHeaderComponent.new("Admin") %>
+           <%= render SortableHeaderComponent.new("Admin Email") %>
+           <%= render SortableHeaderComponent.new("Badge Awarded") %>
          </tr>
          </thead>
 

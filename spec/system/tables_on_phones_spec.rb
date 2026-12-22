@@ -112,10 +112,10 @@ RSpec.describe "A table wider than the screen", type: :system do
       visit new_staff_training_session_path
       wait_for_built_page
       names = -> { all("#staff-users-table td.user-name").map(&:text) }
-      find("#staff-users-table th", text: "Name").find("span").click
+      find("#staff-users-table th", text: "Name").find("button").click
 
       expect(names.call).to eq(["Abe Member", "Zed Member"])
-      find("#staff-users-table th", text: "Name").find("span").click
+      find("#staff-users-table th", text: "Name").find("button").click
       expect(names.call).to eq(["Zed Member", "Abe Member"])
     end
   end

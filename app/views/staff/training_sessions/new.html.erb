@@ -27,14 +27,14 @@
       <% end %>
     <br />
       <h3>Users Inside <%= @space.name %></h3>
-      <%= render TableComponent.new(name: t('table_names.space_users', space: @space.name), id: 'staff-users-table', sort_name: 'staff-table', align: :center) do %>
+      <%= render TableComponent.new(name: t('table_names.space_users', space: @space.name), id: 'staff-users-table', sortable: true, align: :center) do %>
         <thead class="table-primary">
         <tr>
           <th class="action-header" href="#" onclick="selectAll('staff-users-table')">Select All <i class="fa-solid fa-arrow-down"></i></th>
-          <th>Name <span onclick="sortTable('staff-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>Email <span onclick="sortTable('staff-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>Signed In <span onclick="sortTable('staff-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>Certifications <span onclick="sortTable('staff-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
+          <%= render SortableHeaderComponent.new("Name") %>
+          <%= render SortableHeaderComponent.new("Email") %>
+          <%= render SortableHeaderComponent.new("Signed In") %>
+          <%= render SortableHeaderComponent.new("Certifications") %>
         </tr>
         </thead>
         <% @people_inside.each do |user| %>

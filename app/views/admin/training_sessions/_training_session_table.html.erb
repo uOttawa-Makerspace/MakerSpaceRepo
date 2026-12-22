@@ -64,15 +64,15 @@
   <% end %>
 </div>
 <div class="mt-3">
-  <%= render TableComponent.new(name: t('table_names.training_sessions'), align: :center) do %>
+  <%= render TableComponent.new(name: t('table_names.training_sessions'), sortable: true, align: :center) do %>
     <thead class="table-primary">
     <tr>
-      <th><%= t('admin_area.training_sessions.columns.date') %> <span onclick="sortTable('sessions-table', 0, true)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.training') %> <span onclick="sortTable('sessions-table', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.trainer') %> <span onclick="sortTable('sessions-table', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.course') %> <span onclick="sortTable('sessions-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.status') %> <span onclick="sortTable('sessions-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_area.training_sessions.columns.users') %> <span onclick="sortTable('sessions-table', 5)"><i class="fa-solid fa-arrow-down"></i></span></th>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.date')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.training')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.trainer')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.course')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.status')) %>
+      <%= render SortableHeaderComponent.new(t('admin_area.training_sessions.columns.users')) %>
       <th class="action-header"><%= t('admin_area.training_sessions.columns.action') %></th>
     </tr>
     </thead>

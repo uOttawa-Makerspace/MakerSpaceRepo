@@ -104,7 +104,7 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     admin.update!(space: space)
     get new_staff_training_session_path
 
-    expect_boxed(["Users inside Makerspace", "table#staff-users-table.staff-table"])
+    expect_boxed(["Users inside Makerspace", "table#staff-users-table"])
     expect(response.parsed_body.css("table h3")).to be_empty
   end
 
@@ -112,8 +112,8 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     session = create(:training_session, user: admin, space: space, training: training, level: "Beginner")
     get staff_training_session_path(session)
 
-    expect_boxed(["Users in this training session", "table.training-session-users-table"],
-                 ["Users inside Makerspace", "table.space-users-table"])
+    expect_boxed(["Users in this training session", "table#training-session-users-table"],
+                 ["Users inside Makerspace", "table#space-users-table"])
   end
 
   it "names the boxes in French for a French reader" do
