@@ -21,4 +21,10 @@ RSpec.describe VolunteerCategoryBadgeComponent, type: :component do
   it "shows any other category as stored, capitalised" do
     expect(badge("laser cutting").text).to eq("Laser cutting")
   end
+
+  # Bootstrap hides an empty badge (.badge:empty), so not even a space may go inside.
+  it "puts nothing inside the badge of a task with no category, so no grey box is drawn" do
+    expect(badge("").native.children).to be_empty
+    expect(badge(nil).native.children).to be_empty
+  end
 end
