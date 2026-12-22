@@ -51,12 +51,15 @@ module PageCrawl
     SHARDS = 5
     # The pages whose area bar is checked for the roles other than guest and
     # admin, whose menus differ there: for each role, one page under each bar
-    # it can open (the volunteer program member only has its own menu in the
-    # Volunteer bar). One shard visits them all.
+    # it can open (MakerRoom, Volunteer, Development Program, Job Orders, and
+    # for staff also Staff Area and Admin Area). The volunteer program member
+    # has its own Volunteer menu and, not being a regular user, another
+    # Development Program menu. One shard visits them all.
     AREA_PAGES = {
-      "regular" => %w[/sub_space_booking /volunteers /development_programs],
-      "volunteer" => %w[/volunteers],
-      "staff" => %w[/sub_space_booking /volunteers /development_programs /staff_dashboard]
+      "regular" => %w[/sub_space_booking /volunteers /development_programs /job_orders/landing],
+      "volunteer" => %w[/volunteers /development_programs],
+      "staff" => %w[/sub_space_booking /volunteers /development_programs /job_orders/landing /staff_dashboard
+                    /locker_rentals/assign_locker]
     }.freeze
     AREA_SHARD = 0
     DIR = "spec/system/page_crawl"
@@ -291,7 +294,10 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     expect(shard_files.size).to eq(PageCrawl::Browser::SHARDS)
 
     world = PageCrawl::World.new(self)
-    admin.reload # the world gave every user a fixed, long name
+    # before the crawl, so its paths and sign-ins use the fixed, long names
+    world.fix_user_names
+    world.fix_space_names
+    admin.reload
     admin_pages = crawl_pages(world, sign_in: true)
     guest_pages = crawl_pages(world, sign_in: false).except(*admin_pages.keys)
     admin_pages.select! { |key, _| PageCrawl::Browser.shard_of(key) == shard }
