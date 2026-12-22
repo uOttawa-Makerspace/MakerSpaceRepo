@@ -24,6 +24,15 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(response.body).not_to include("Laser Secret Prototype")
     end
 
+    it "shows the card of a project stored without a description, by its title" do
+      pub_robot.update_columns(description: nil)
+      get explore_path
+      expect(response).to have_http_status(:ok)
+      cards = Capybara.string(response.body)
+      expect(cards).to have_css(".card .card-body", text: /\ARobot Arm\z/, normalize_ws: true)
+      expect(cards).to have_css(".card .card-body", text: "Laser Cut Lamp A lamp", normalize_ws: true)
+    end
+
     it "paginates by 12" do
       create_list(:repository, 12)
       get explore_path
