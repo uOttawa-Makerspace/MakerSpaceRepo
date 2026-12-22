@@ -80,7 +80,6 @@ class CustomWebhooksController < ApplicationController
         "Shopify webhook secret is not configured (credentials.#{Rails.env}.shopify.webhook); refusing webhooks (503)"
       )
       Rails.error.report(error, handled: true, severity: :error, context: { path: request.path })
-      Airbrake.notify(error) if defined?(Airbrake) && Airbrake.configured?
     end
     head :service_unavailable
   end
