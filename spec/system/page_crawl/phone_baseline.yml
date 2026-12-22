@@ -6,41 +6,41 @@
 # Names are tag#id.classes, with digits in ids written N; an element with neither is named after what it is in.
 "/staff_dashboard":
   staff:
-  - 'crosses the screen edge: select#set_space_id.form-select.fs-2.w-auto.d-inline-block'
+    - "crosses the screen edge: select#set_space_id.form-select.fs-2.w-auto.d-inline-block"
 "/volunteers":
   regular:
-  - 'crosses the screen edge: svg.gear-watermark'
+    - "crosses the screen edge: svg.gear-watermark"
   volunteer:
-  - 'crosses the screen edge: svg.gear-watermark'
+    - "crosses the screen edge: svg.gear-watermark"
   staff:
-  - 'crosses the screen edge: svg.gear-watermark'
+    - "crosses the screen edge: svg.gear-watermark"
 admin/design_days/show.html.erb:
   admin:
-  - 'crosses the screen edge: a#sheet_key_preview_url'
+    - "crosses the screen edge: a#sheet_key_preview_url"
 admin/spaces/edit.html.erb:
   admin:
-  - 'crosses the screen edge: input.btn.btn-primary'
+    - "crosses the screen edge: input.btn.btn-primary"
 development_programs/skills.html.erb:
   admin:
-  - 'crosses the screen edge: img.skills-badges'
-  - 'menu #panel-N (button.accordion-button.collapsed) has no usable link or control'
-  - 'menu #panel-N (button.accordion-button.collapsed) has no usable link or control
-    once open'
+    - "crosses the screen edge: img.skills-badges"
+    - "menu #panel-N (button.accordion-button.collapsed) has no usable link or control"
+    - "menu #panel-N (button.accordion-button.collapsed) has no usable link or control
+      once open"
 job_orders/invoice.html.erb:
   admin:
-  - 'crosses the screen edge: div.invoice-box > table'
+    - "crosses the screen edge: div.invoice-box > table"
 proficient_projects/edit.html.erb:
   admin:
-  - 'crosses the screen edge: div.col-lg-7.mx-auto'
+    - "crosses the screen edge: div.col-lg-7.mx-auto"
 staff_dashboard/index.html.erb:
   admin:
-  - 'crosses the screen edge: select#set_space_id.form-select.fs-2.w-auto.d-inline-block'
+    - "crosses the screen edge: select#set_space_id.form-select.fs-2.w-auto.d-inline-block"
 volunteers/index.html.erb:
   admin:
-  - 'crosses the screen edge: svg.gear-watermark'
+    - "crosses the screen edge: svg.gear-watermark"
 volunteers/my_stats.html.erb:
   admin:
-  - 'crosses the screen edge: div.rounded-circle.bg-info-subtle.text-info-emphasis.d-flex.align-items-center.justify-content-center.p-3.fs-4.flex-shrink-0'
+    - "crosses the screen edge: div.rounded-circle.bg-info-subtle.text-info-emphasis.d-flex.align-items-center.justify-content-center.p-3.fs-4.flex-shrink-0"
 volunteers/transcript.html.erb:
   admin:
-  - 'crosses the screen edge: table.table.table-sm.table-borderless.mb-0'
+    - "crosses the screen edge: table.table.table-sm.table-borderless.mb-0"
