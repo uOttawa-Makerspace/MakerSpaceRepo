@@ -1,13 +1,14 @@
 <% provide(:title, t('users.likes.title')) %>
+<%# The sort the links of the category menu keep, when one was chosen. %>
 <% chosen_sort = sort_key if params[:sort].present? %>
 
 <%= render layout: 'repositories/project_list',
            locals: { title: content_for(:title), repositories: @repositories, pagy: @pagy, empty_text: t('users.likes.none') } do %>
   <% category_label = [t('home.categories.filter'), (category_filter_name(@category_slug) if @category_slug)].compact.join(' ') %>
   <%= render LinkMenuComponent.new(label: category_label, id: 'category-dropdown-menu', align: :start) do |menu| %>
-    <% menu.with_link(t('users.likes.all_categories'), likes_user_path, current: params[:category].blank?) %>
+    <% menu.with_link(t('users.likes.all_categories'), likes_user_path(sort: chosen_sort), current: params[:category].blank?) %>
     <% Category::FILTERS.each do |slug| %>
-      <% menu.with_link(category_filter_name(slug), likes_user_path(category: slug), current: slug == @category_slug) %>
+      <% menu.with_link(category_filter_name(slug), likes_user_path(category: slug, sort: chosen_sort), current: slug == @category_slug) %>
     <% end %>
   <% end %>
 

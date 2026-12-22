@@ -179,6 +179,14 @@ RSpec.describe "Project card pages", type: :request do
   end
 
   describe "the liked page's menus" do
+    it "keep the chosen sort when another category is picked" do
+      get likes_user_path(viewer.username, sort: "most_likes")
+
+      hrefs = doc.css("#category-dropdown-menu + ul a").map { |a| a["href"] }
+      expect(hrefs.first).to eq("/#{viewer.username}/likes?sort=most_likes")
+      expect(hrefs).to include("/#{viewer.username}/likes?category=wearable&sort=most_likes")
+    end
+
     it "offer every category filter by its name" do
       get likes_user_path(viewer.username)
 
