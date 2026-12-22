@@ -3,7 +3,8 @@ class ProficientProjectSession < ApplicationRecord
   # The staff member who approved the project. They stay the trainer of the certification it granted after their
   # account was soft-deleted, like the trainer of a training session.
   belongs_to :user, -> { including_deleted }, inverse_of: false
-  belongs_to :certification
+  # Read also once it was demoted: this session stays the record of how it was earned.
+  belongs_to :certification, -> { unscope(where: :active) }, inverse_of: :proficient_project_session
 
   # A session always holds the certification it awarded and is the only record of how it was earned,
   # so a session is never deleted.

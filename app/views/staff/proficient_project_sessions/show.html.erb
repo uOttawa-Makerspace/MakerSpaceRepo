@@ -57,7 +57,12 @@
           <td class="email-cell" style="horizontal-alginment:center;">
             <%= admin.email %>
           </td>
-          <td> <%= @current_proficient_project_session.proficient_project.training.localized_name %></td>
+          <td>
+            <%= @current_proficient_project_session.proficient_project&.training&.localized_name %>
+            <% unless cert.active? %>
+              <span class="text-danger"><%= t('admin_area.certifications.demoted') %></span>
+            <% end %>
+          </td>
         </tr>
     </table>
     <br />

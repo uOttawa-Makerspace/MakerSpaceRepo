@@ -121,10 +121,41 @@ RSpec.describe "Pages that show a certification earned through a project", :aggr
            mutant_expression: "Staff::ProficientProjectSessionsController#show" do
     let(:approval) { ProficientProjectSession.sole }
     let(:names) { page.css("td.user-name").map { |cell| [cell.text.squish, cell.at_css("a")&.[]("href")] } }
+    let(:badge) { page.at_css(".training-session-users-table td:last-child").text.squish }
 
     before do
       approval.user.update!(name: "Gil Former")
       log_in!(create(:user, :staff))
+    end
+
+    it "names the badge awarded" do
+      get staff_proficient_project_session_path(approval)
+
+      expect(badge).to eq("Sewing")
+    end
+
+    it "opens without a badge name when the project names no training, or is missing" do
+      changes = [-> { approval.proficient_project.update_columns(training_id: nil) },
+                 -> { approval.update_columns(proficient_project_id: nil) }]
+      shown = changes.map do |change|
+        change.call
+        get staff_proficient_project_session_path(approval)
+        [response.status, badge]
+      end
+
+      expect(shown).to eq([[200, ""], [200, ""]])
+    end
+
+    it "opens after the certification was demoted, and says so" do
+      approval.certification.deactivate(create(:user, :admin))
+
+      get staff_proficient_project_session_path(approval)
+
+      expect(response).to have_http_status(:ok)
+      expect(names).to eq([["Mia Member", user_path(member.username)],
+                           ["Gil Former", user_path(approval.user.username)]])
+      expect(page.text).to include("Completed")
+      expect(badge).to eq("Sewing (demoted)")
     end
 
     it "marks an approver whose account was deleted, without a link" do
