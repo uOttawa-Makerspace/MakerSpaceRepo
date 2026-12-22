@@ -64,14 +64,14 @@
             <button class="nav-link active d-inline-flex align-items-center gap-2" id="my-shifts-tab" data-bs-toggle="pill" data-bs-target="#my-shifts" type="button" role="tab" aria-controls="my-shifts" aria-selected="true">
               <i class="fa-solid fa-user"></i>
               <span><%= t('volunteer_area.shared.my_shifts') %></span>
-              <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-1"><%= @shifts.count %></span>
+              <%= render BadgeComponent.new(@shifts.count, kind: :accent, look: :soft, pill: true, class: "ms-1") %>
             </button>
           </li>
           <li class="nav-item" role="presentation">
             <button class="nav-link d-inline-flex align-items-center gap-2" id="all-shifts-tab" data-bs-toggle="pill" data-bs-target="#all-shifts" type="button" role="tab" aria-controls="all-shifts" aria-selected="false">
               <i class="fa-solid fa-users"></i>
               <span><%= t('volunteer_area.shifts.all_tab') %></span>
-              <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill ms-1"><%= @all_shifts.count %></span>
+              <%= render BadgeComponent.new(@all_shifts.count, kind: :neutral, look: :soft, pill: true, class: "ms-1") %>
             </button>
           </li>
         </ul>

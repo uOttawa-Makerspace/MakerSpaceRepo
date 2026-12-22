@@ -117,9 +117,7 @@
                   aria-selected="<%= default_tab == 'active' %>">
             <i class="fa-solid fa-spinner text-primary"></i>
             <span><%= t('volunteer_area.tasks.mine.in_progress_tab') %></span>
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill ms-1">
-              <%= in_progress_tasks.size %>
-            </span>
+            <%= render BadgeComponent.new(in_progress_tasks.size, kind: :accent, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -133,9 +131,7 @@
                   aria-selected="<%= default_tab == 'completed' %>">
             <i class="fa-solid fa-circle-check text-success"></i>
             <span><%= t('volunteer_area.tasks.mine.completed_tab') %></span>
-            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill ms-1">
-              <%= total_completed_count %>
-            </span>
+            <%= render BadgeComponent.new(total_completed_count, kind: :success, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
       </ul>
@@ -301,9 +297,9 @@
                         </div>
                         <div>
                           <%= link_to vt.localized_title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
-                          <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle small mt-1">
+                          <%= render BadgeComponent.new(kind: :neutral, look: :muted, small: true, class: "mt-1") do %>
                             <%= task_category_name(vt.category, vt.category.to_s.capitalize) %>
-                          </span>
+                          <% end %>
                         </div>
                       </div>
                     </td>
@@ -367,7 +363,7 @@
                         </div>
                         <div>
                           <%= link_to vt.localized_title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
-                          <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle small mt-1"><%= task_category_name(vt.category) %></span>
+                          <%= render BadgeComponent.new(task_category_name(vt.category), kind: :neutral, look: :muted, small: true, class: "mt-1") %>
                         </div>
                       </div>
                     </td>

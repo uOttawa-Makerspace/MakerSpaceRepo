@@ -41,17 +41,16 @@
                   <div class="d-flex w-100 justify-content-between align-items-center pe-3">
                     <span class="fw-bold"><%= service_group.name %></span>
                     <div class="d-flex gap-3">
-                      <span class="badge text-bg-<%= if service_group.text_field_false?
-'danger'
-else
-(service_group.text_field_true? ? 'success' : 'warning')
-end %>" title="Text Input Required">
-                        <%= if service_group.text_field_false?
-'No Input'
-else
-(service_group.text_field_true? ? 'Input Required' : 'Optional Input')
-end %>
-                      </span>
+                      <% input_kind, input_label = if service_group.text_field_false?
+                           [:danger, 'No Input']
+                         elsif service_group.text_field_true?
+                           [:success, 'Input Required']
+                         else
+                           [:warning, 'Optional Input']
+                         end %>
+                      <%= render BadgeComponent.new(kind: input_kind, title: "Text Input Required") do %>
+                        <%= input_label %>
+                      <% end %>
                     </div>
                   </div>
                 </button>

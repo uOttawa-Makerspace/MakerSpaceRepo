@@ -193,7 +193,7 @@
               <tr>
                 <td class="ps-3 py-2">
                   <span class="fw-bold text-body-emphasis d-block lh-sm"><%= vt.title %></span>
-                  <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle small mt-1"><%= vt.category %></span>
+                  <%= render BadgeComponent.new(vt.category, kind: :neutral, look: :soft, small: true, class: "mt-1") %>
                 </td>
                 <td class="py-2">
                   <%= vt.space&.name || t('volunteer_area.transcript.default_space') %>

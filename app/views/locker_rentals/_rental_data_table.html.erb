@@ -49,7 +49,7 @@
                                 <% end %>
                             <% end %>
                             <% if held_ids.include?(rental.id) %>
-                                <span class="badge text-bg-danger mt-1"><%= t('lockers.held_payments.badge') %></span>
+                                <%= render BadgeComponent.new(t('lockers.held_payments.badge'), kind: :danger, class: "mt-1") %>
                                 <% if local_assigns[:show_hold_reasons] %>
                                     <% rental.locker_payments.select(&:held?).each do |payment| %>
                                         <div class="small text-muted mt-1"><%= held_payment_instruction(payment, rental) %></div>
@@ -59,7 +59,7 @@
                         </td>
                         <td>
                             <%= link_to rental.rented_by.username, user_path(rental.rented_by.username) %>
-                            <%= tag.span(rental.rented_by.role.humanize, class: 'badge text-bg-primary d-none d-md-inline-block') if rental.rented_by.staff? %>
+                            <%= render BadgeComponent.new(rental.rented_by.role.humanize, kind: :accent, class: "d-none d-md-inline-block") if rental.rented_by.staff? %>
                         </td>
                         <td class="d-none d-md-table-cell">
                             <%= requested_as_label(rental) %>

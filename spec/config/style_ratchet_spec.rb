@@ -128,7 +128,7 @@ RSpec.describe "Style ratchets" do
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
     ],
     "Hand-written badges in views, components and helpers (literal classes; BadgeComponent and mail aside)" => [
-      73, StyleRatchet.markup_without("badge_component"), :hand_badges,
+      48, StyleRatchet.markup_without("badge_component"), :hand_badges,
       "render BadgeComponent instead of writing the badge classes."
     ],
     "Hand-written tables in views and components, TableComponent and mail templates aside" => [
