@@ -194,4 +194,31 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
       expect(response).to have_http_status(:ok)
     end
   end
+
+  describe "the link in the volunteer Lists menu" do
+    def lists_menu
+      Nokogiri::HTML(response.body).css("[aria-labelledby='volunteerListsDropdown'] a")
+    end
+
+    def hours_link
+      lists_menu.find { |link| link["href"] == volunteer_hour_per_user_volunteer_hours_path }
+    end
+
+    %i[staff admin].each do |role|
+      it "is there for #{role}, in English and French" do
+        vol_sign_in_as(role)
+        get my_stats_volunteers_path(locale: "en")
+        expect(hours_link.text).to eq("Volunteer Hours")
+        get my_stats_volunteers_path(locale: "fr")
+        expect(hours_link.text).to eq("Heures de bénévolat")
+      end
+    end
+
+    it "is not there for a volunteer who is not staff" do
+      vol_sign_in_as(:volunteer)
+      get my_stats_volunteers_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(volunteer_hour_per_user_volunteer_hours_path)
+    end
+  end
 end

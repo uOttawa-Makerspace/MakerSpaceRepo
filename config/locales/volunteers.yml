@@ -17,6 +17,7 @@ en:
       lists: "Lists"
       list_of_emails: "List of Emails"
       list_of_users: "List of Users in Program"
+      volunteer_hours: "Volunteer Hours"
     hero:
       title_html: "Volunteer with <span class='text-ceed-orange'>C</span>EED"
       subtitle: "Build, Collaborate & Learn"
@@ -104,6 +105,7 @@ fr:
       lists: "Listes"
       list_of_emails: "Liste d'Emails"
       list_of_users: "Liste de bénévoles"
+      volunteer_hours: "Heures de bénévolat"
     hero:
       title_html: "Bénévolat avec le <span class='text-ceed-orange'>C</span>GEC"
       subtitle: "Construire, Collaborer & Apprendre"
