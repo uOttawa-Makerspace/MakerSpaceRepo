@@ -52,16 +52,6 @@ development_programs/skills.html.erb:
   - 'menu #panel-N (button.accordion-button.collapsed) has no usable link or control'
   - 'menu #panel-N (button.accordion-button.collapsed) has no usable link or control
     once open'
-  regular:
-  - 'crosses the screen edge: img.skills-badges'
-  - 'menu #panel-N (button.accordion-button.collapsed) has no usable link or control'
-  - 'menu #panel-N (button.accordion-button.collapsed) has no usable link or control
-    once open'
-  staff:
-  - 'crosses the screen edge: img.skills-badges'
-  - 'menu #panel-N (button.accordion-button.collapsed) has no usable link or control'
-  - 'menu #panel-N (button.accordion-button.collapsed) has no usable link or control
-    once open'
 job_orders/admin.html.erb:
   admin:
   - 'menu #filterPanel (button.btn.btn-outline-secondary) cannot be opened with a
@@ -105,17 +95,10 @@ static_pages/home.html.erb:
   admin:
   - 'menu #offcanvas-shortcuts (button#ShortcutButton.d-xl-none) cannot be opened
     with a tap: ElementClickInterceptedError'
-# Empty menu: fixed on branch wt/volnav (PR 2076). Remove these lines when that is in staging.
 volunteers/index.html.erb:
   admin:
   - 'crosses the screen edge: svg.gear-watermark'
   regular:
-  - 'crosses the screen edge: svg.gear-watermark'
-  - 'menu #volunteerNavbarContent (button.navbar-toggler.ms-auto) has no usable link
-    or control'
-  - 'menu #volunteerNavbarContent (button.navbar-toggler.ms-auto) has no usable link
-    or control once open'
-  staff:
   - 'crosses the screen edge: svg.gear-watermark'
 volunteers/my_stats.html.erb:
   admin:
