@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "admin/job_options/_form", type: :view do
   def render_form(option)
     assign(:job_option, option)
-    render partial: "admin/job_options/form"
+    render partial: "admin/job_options/form", locals: { url: "/admin/job_options", method: :post, submit: nil }
     rendered
   end
 
