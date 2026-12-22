@@ -38,16 +38,16 @@ RSpec.describe FormErrorsComponent, type: :component do
     expect(page).to have_text("<i>1</i> error")
   end
 
-  it "shows the messages and heading it is given in French" do
+  it "lists a real validation error in French on a French page" do
     I18n.with_locale(:fr) do
-      render_inline(described_class.new(record: record_with_errors("Numéro requis"),
-                                        heading: I18n.t("admin_pages.keys.errors_heading", count: 1)))
+      key = Key.new.tap(&:validate)
+      heading = I18n.t("admin_pages.keys.errors_heading", count: key.errors.count)
+      render_inline(described_class.new(record: key, heading: heading))
     end
 
-    french = I18n.t("admin_pages.keys.errors_heading", count: 1, locale: :fr)
-    expect(page).to have_css("#error_explanation h2", text: french)
-    expect(page).to have_css("#error_explanation li", text: "Numéro requis")
-    expect(page).to have_no_text(I18n.t("admin_pages.keys.errors_heading", count: 1, locale: :en))
+    expect(page).to have_css("#error_explanation h2", text: "empêché l'enregistrement de cette clé")
+    expect(page).to have_css("#error_explanation li", text: "Espace Un espace est requis")
+    expect(page).to have_no_text("A space is required")
   end
 
   it "does not take a class string" do

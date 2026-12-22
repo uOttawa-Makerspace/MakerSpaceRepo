@@ -736,4 +736,28 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       end
     end
   end
+
+  describe "the Add Shadowing Shift button on My shifts",
+    mutant_expression: "VolunteersController#shadowing_shifts" do
+    def add_button
+      Nokogiri::HTML(response.body).css("a[href='#{new_event_volunteers_path}']").map { |link| link.text.squish }
+    end
+
+    it "is not offered to a volunteer" do
+      vol_sign_in_as(:volunteer)
+
+      get shadowing_shifts_volunteers_path
+
+      expect(response).to have_http_status(:ok)
+      expect(add_button).to be_empty
+    end
+
+    it "is offered to staff" do
+      vol_sign_in_as(:staff)
+
+      get shadowing_shifts_volunteers_path
+
+      expect(add_button).to include("Add Shadowing Shift")
+    end
+  end
 end
