@@ -48,6 +48,49 @@ RSpec.describe "Page layout", type: :request do
     end
   end
 
+  describe "volunteer header menu" do
+    def bar
+      page.css("nav.navbar-staff").find { |nav| nav.at_css(%(a.navbar-brand[href="#{volunteers_path}"])) }
+    end
+
+    it "has no menu toggler for a guest or a member outside the program, who have no links in it" do
+      get volunteers_path
+      expect(bar).to be_present
+      expect(bar.css(".navbar-toggler, .navbar-collapse")).to be_empty
+
+      vol_sign_in_as(:regular)
+      get volunteers_path
+      expect(bar).to be_present
+      expect(bar.css(".navbar-toggler, .navbar-collapse")).to be_empty
+    end
+
+    it "has a toggler for the menu of a volunteer and of a staff member" do
+      %i[volunteer staff].each do |role|
+        vol_sign_in_as(role)
+        get volunteers_path
+        toggler = bar.at_css(".navbar-toggler")
+        expect(toggler["data-bs-target"]).to eq("#volunteerNavbarContent")
+        expect(bar.css("#volunteerNavbarContent a.nav-link")).to be_present
+      end
+    end
+  end
+
+  describe "MakerRoom header menu" do
+    def menu_controls = page.css('.navbar-toggler[data-bs-target="#navbarSubSpaceBooking"], #navbarSubSpaceBooking')
+
+    it "has no menu toggler while there is no room to list, and one once there is" do
+      vol_sign_in_as(:staff)
+      get sub_space_booking_index_path
+      expect(area_header_linking_to(sub_space_booking_index_path)).to be_present
+      expect(menu_controls).to be_empty
+
+      create(:sub_space, name: "Quiet Room")
+      get sub_space_booking_index_path
+      expect(menu_controls.size).to eq(2)
+      expect(page.at_css("#navbarSubSpaceBooking").text).to include("Quiet Room")
+    end
+  end
+
   describe "development program header", mutant_expression: "ApplicationHelper#with_development_header" do
     it "draws the development program header on a development program page" do
       vol_sign_in_as(:regular)
