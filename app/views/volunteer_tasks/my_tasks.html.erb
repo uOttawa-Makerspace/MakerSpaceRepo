@@ -4,7 +4,7 @@
   completed_requests     = @completed_task_requests || []
   total_completed_count  = completed_requests.size + completed_pool_tasks.size
 
-  completed_hours_total  = completed_requests.sum { |r| r.volunteer_task&.hours || 0 } + completed_pool_tasks.sum(&:hours)
+  completed_hours_total  = completed_requests.sum(&:hours) + completed_pool_tasks.sum(&:hours)
   completed_cc_total     = completed_requests.sum { |r| r.volunteer_task&.cc || 0 } + completed_pool_tasks.sum(&:cc)
 
   total_hours_value      = in_progress_tasks.sum(&:hours) + completed_hours_total
@@ -299,7 +299,7 @@
                         <% end %>
                         <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-regular fa-clock text-primary"></i>
-                          <span><%= t('volunteer_area.shared.hours_short', hours: vt.hours) %></span>
+                          <span><%= t('volunteer_area.shared.hours_short', hours: req.hours) %></span>
                         <% end %>
                       </div>
                     </td>

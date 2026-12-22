@@ -7,6 +7,13 @@ class VolunteerTaskRequest < ApplicationRecord
   belongs_to :volunteer_task, optional: true
   belongs_to :user, optional: true
 
+  # The hours paid for this request (see pay_award): the row of the same member and task that carries the time the
+  # request was made.
+  has_one :award, -> { approved }, class_name: "VolunteerHour",
+                                   foreign_key: %i[user_id volunteer_task_id date_of_task],
+                                   primary_key: %i[user_id volunteer_task_id created_at],
+                                   inverse_of: false, dependent: nil
+
   scope :approved, -> { where(approval: true) }
   scope :rejected, -> { where(approval: false) }
   scope :not_processed, -> { where(approval: nil) }
@@ -28,6 +35,12 @@ class VolunteerTaskRequest < ApplicationRecord
       &.joined
       &.where(user_id: user_id)
       &.last
+  end
+
+  # The hours stored for the member when this request was paid, as an admin may have corrected them since; 0 when
+  # nothing was paid, so a line never shows hours the member's total does not count.
+  def hours
+    award&.total_time || 0
   end
 
   # True when the requester already holds the CC money award for this task.

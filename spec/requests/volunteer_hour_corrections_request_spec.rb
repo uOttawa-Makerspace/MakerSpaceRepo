@@ -203,6 +203,40 @@ RSpec.describe "Volunteer hour corrections (HTTP contract)", type: :request,
       expect(page.css(".fs-3.text-primary").map { |total| total.text.squish }).to include("5.5")
     end
 
+    # The approved request the first row was written for: its award carries the time the request was made.
+    def paid_request
+      create(:volunteer_task_request, :approved, user: member, volunteer_task: task).tap do |request|
+        hour.update_columns(date_of_task: request.created_at)
+      end
+    end
+
+    def task_line = page.css("tbody tr").map { |row| row.text.squish }.grep(/booth/i).sole
+
+    it "shows on the task's line of the transcript and of My Stats" do
+      paid_request
+      vol_login!(member)
+
+      get transcript_volunteers_path
+      expect(task_line).to end_with("1.5 hrs")
+      get my_stats_volunteers_path
+      expect(task_line).to end_with("1.5 hrs")
+    end
+
+    it "shows on the task's line and in the total of My Tasks" do
+      paid_request
+      vol_login!(member)
+
+      get my_tasks_volunteer_tasks_path
+      expect(task_line).to include("1.5 hrs")
+      expect(page.text.squish).to match(/#{I18n.t("volunteer_area.tasks.mine.total_hours")}:? 1\.5/)
+    end
+
+    it "shows in the list of processed requests" do
+      paid_request
+      get volunteer_task_requests_path(tab: "processed")
+      expect(task_line).to include("1.5 hrs")
+    end
+
     it "shows in the hours per user page's totals" do
       get volunteer_hour_per_user_volunteer_hours_path
       expect(page.css("h5").last.text.squish).to include("5.5 hours")

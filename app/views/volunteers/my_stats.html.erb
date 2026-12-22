@@ -346,7 +346,7 @@
                           <i class="fa-solid fa-coins text-warning me-1"></i><%= t('volunteer_area.shared.cc_amount', cc: vtr.volunteer_task.cc) %>
                         <% end %>
                         <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, padding: :medium) do %>
-                          <i class="fa-regular fa-clock text-primary me-1"></i><%= t('volunteer_area.shared.hours_short', hours: vtr.volunteer_task.hours) %>
+                          <i class="fa-regular fa-clock text-primary me-1"></i><%= t('volunteer_area.shared.hours_short', hours: vtr.hours) %>
                         <% end %>
                       </div>
                     </td>
