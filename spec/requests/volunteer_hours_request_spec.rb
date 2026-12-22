@@ -121,7 +121,8 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
 
     it "lists every member once across the pages, ordered by name" do
       names = (1..17).map { |i| format("Member %02d", i) }
-      names.reverse_each do |name|
+      # Created out of name order in both directions, so the order the database returns unasked cannot pass.
+      names.partition.with_index { |_name, i| i.odd? }.flatten.each do |name|
         make_hour(user: create(:user, :volunteer_with_volunteer_program, name: name), approval: true)
       end
       shown = (1..2).flat_map do |page|
