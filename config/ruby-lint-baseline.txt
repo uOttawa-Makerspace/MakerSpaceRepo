@@ -1928,7 +1928,7 @@
 2	spec/support/page_crawl.rb	Metrics/PerceivedComplexity
 2	spec/support/page_crawl.rb	Style/RegexpLiteral
 1	spec/support/page_crawl_answers.rb	Layout/LineLength
-2	spec/support/page_crawl_browser.rb	Metrics/AbcSize
+1	spec/support/page_crawl_browser.rb	Metrics/AbcSize
 1	spec/support/page_crawl_request_options.rb	Layout/LineLength
 1	spec/support/password_checker_cache.rb	Style/MutableConstant
 1	spec/support/payments/adapter_contract.rb	Layout/LineLength
