@@ -516,6 +516,24 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(cards["Machine Shop"].at_css("> .card-header")["class"].split).to include("border-bottom")
     end
 
+    it "counts every approved request, not only the 15 of the page shown" do
+      user = create(:user, :volunteer_with_volunteer_program)
+      create_list(:volunteer_task_request, 16, :approved, user: user, volunteer_task: create(:volunteer_task))
+      vol_login!(user)
+
+      { 1 => 15, 2 => 1 }.each do |number, rows|
+        get my_stats_volunteers_path(page: number)
+
+        page = Nokogiri::HTML(response.body)
+        cards = page.css(".row.g-3.mb-4 .card-body").to_h do |body|
+          [body.at_css(".h6").xpath("text()").text.squish, body.at_css(".h2").text.squish]
+        end
+        expect(cards["Approved Tasks"]).to eq("16")
+        expect(page.at_css("#history-tab .badge").text.squish).to eq("16")
+        expect(page.css("#history-pane tbody tr").size).to eq(rows)
+      end
+    end
+
     it "paginates the user's approved processed requests" do
       user = create(:user, :volunteer_with_volunteer_program)
       create_list(:volunteer_task_request, 2, :approved, user: user)
