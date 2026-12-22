@@ -6,8 +6,8 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   popupTarget: HTMLElement,
 }} */ (/** @type {unknown} */ (Controller));
 
-// A popup the stylesheet shows while its element is hovered or has the focus.
-// Inside a table that can scroll it would be cut off at the edge of the box, so
+// A popup the stylesheet shows while its element is hovered or has the keyboard
+// focus (a click alone does not count). Inside a table that can scroll it would be cut off at the edge of the box, so
 // there it is placed against the window while it shows. Elsewhere the
 // stylesheet's own placing stays.
 export default class extends TypedController {
@@ -33,20 +33,33 @@ export default class extends TypedController {
     );
   }
 
-  show() {
-    if (this.popper || !this.clipped) return;
+  show(event) {
+    const clicked =
+      event.type === "focusin" && !event.target.matches(":focus-visible");
+    if (clicked || this.popper || !this.clipped) return;
     this.popper = createPopper(this.element, this.popupTarget, {
       strategy: "fixed",
       placement: "bottom",
     });
   }
 
-  // Leaving with the pointer keeps the popup of a focused element, and moving
-  // the focus inside the element keeps it too.
+  // The stylesheet still shows the popup after one of the two ends: the pointer
+  // resting on the element when the focus leaves, or the keyboard focus inside
+  // it when the pointer does. Moving the focus inside the element keeps it too.
   hide(event) {
-    const staysOn =
-      event.type === "focusout" ? event.relatedTarget : document.activeElement;
-    if (!this.element.contains(staysOn)) this.release();
+    const stays =
+      event.type === "focusout"
+        ? this.element.matches(":hover") ||
+          this.element.contains(event.relatedTarget)
+        : this.keyboardFocused;
+    if (!stays) this.release();
+  }
+
+  get keyboardFocused() {
+    return (
+      this.element.matches(":focus-visible") ||
+      this.element.querySelector(":focus-visible") !== null
+    );
   }
 
   release() {

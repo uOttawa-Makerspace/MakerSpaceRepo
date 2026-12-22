@@ -20,10 +20,23 @@ describe("floating-popup", () => {
   let link;
   let outside;
 
+  // What the browser would answer for :hover and :focus-visible, which the test
+  // DOM cannot be put into.
+  let hovered;
+  let keyboard;
+
   const fire = (type, relatedTarget = null) =>
     trigger.dispatchEvent(
       Object.assign(new Event(type), type === "focusout" && { relatedTarget }),
     );
+  function fakeState(element) {
+    const matches = element.matches.bind(element);
+    element.matches = (selector) => {
+      if (selector === ":hover") return hovered;
+      if (selector === ":focus-visible") return keyboard === element;
+      return matches(selector);
+    };
+  }
   const open = () => poppers.filter((popper) => !popper.destroyed);
 
   async function start(overflow = "auto") {
@@ -34,6 +47,17 @@ describe("floating-popup", () => {
     trigger = document.querySelector("[data-controller]");
     link = trigger.querySelector("a");
     outside = document.querySelector("button");
+    hovered = false;
+    keyboard = trigger;
+    fakeState(trigger);
+    fakeState(link);
+    const query = trigger.querySelector.bind(trigger);
+    trigger.querySelector = (selector) =>
+      selector === ":focus-visible"
+        ? trigger.contains(keyboard) && keyboard !== trigger
+          ? keyboard
+          : null
+        : query(selector);
     application = Application.start();
     application.register("floating-popup", FloatingPopupController);
     await vi.waitFor(() =>
@@ -82,24 +106,51 @@ describe("floating-popup", () => {
     expect(poppers).toHaveLength(0);
   });
 
+  it("leaves a focus that came from a click to the pointer", async () => {
+    await start();
+    keyboard = null;
+    fire("focusin");
+    expect(poppers).toHaveLength(0);
+
+    fire("mouseenter");
+    fire("mouseleave");
+    expect(open()).toHaveLength(0);
+  });
+
   it("lets go when the pointer leaves, or the focus moves away", async () => {
     await start();
+    keyboard = null;
     fire("mouseenter");
     fire("mouseleave");
     expect(open()).toHaveLength(0);
 
+    keyboard = trigger;
     fire("focusin");
+    keyboard = null;
     fire("focusout", outside);
     expect(open()).toHaveLength(0);
   });
 
-  it("keeps the popup while the focus stays inside", async () => {
+  it("keeps the popup under a resting pointer when the focus leaves", async () => {
+    await start();
+    fire("mouseenter");
+    hovered = true;
+    fire("focusout", outside);
+
+    expect(open()).toHaveLength(1);
+  });
+
+  it("keeps the popup while the keyboard focus stays inside", async () => {
     await start();
     fire("focusin");
     fire("focusout", link);
     expect(open()).toHaveLength(1);
 
-    link.focus();
+    keyboard = link;
+    fire("mouseleave");
+    expect(open()).toHaveLength(1);
+
+    keyboard = trigger;
     fire("mouseleave");
     expect(open()).toHaveLength(1);
   });

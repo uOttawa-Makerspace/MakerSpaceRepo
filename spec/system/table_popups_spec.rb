@@ -79,6 +79,21 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
     JS
   end
 
+  def press_tab = page.driver.browser.action.send_keys(:tab).perform
+
+  # Puts the focus just before the trigger and presses Tab, so the browser counts it as keyboard focus.
+  def tab_to(trigger, align: :center)
+    target = find(trigger, match: :first)
+    scroll_to(target, align: align)
+    page.execute_script(<<~JS, target)
+      var mark = document.createElement("span");
+      mark.tabIndex = 0;
+      arguments[0].before(mark);
+      mark.focus({ preventScroll: true });
+    JS
+    press_tab
+  end
+
   it "shows a popup of the last row whole, against its name, to the pointer" do
     narrow do
       open_page(new_staff_training_session_path)
@@ -93,8 +108,7 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
   it "shows the same popup, whole, to the keyboard, and hides it when the focus moves on" do
     narrow do
       open_page(new_staff_training_session_path)
-      scroll_to(find(".cert-name", match: :first), align: :center)
-      page.execute_script("document.querySelector('.cert-name').focus()")
+      tab_to(".cert-name")
 
       wait_until("the popup is cut off") { popup_whole?("#cert-details") }
       page.execute_script("document.activeElement.blur()")
@@ -102,14 +116,42 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
     end
   end
 
-  it "shows the users of a session to the keyboard too" do
+  it "shows the users of a session to the keyboard too, and Tab goes on to their links" do
     narrow do
       open_page(staff_training_sessions_path)
       expect(page).to have_css("#sesh-users", visible: :hidden)
-      scroll_to(find(".users-count"), align: :top)
-      page.execute_script("document.querySelector('.users-count').focus()")
-
+      tab_to(".users-count", align: :top)
       wait_until("the popup is cut off") { popup_whole?("#sesh-users") }
+      press_tab
+
+      expect(page.evaluate_script("document.activeElement.closest('#sesh-users') !== null")).to be(true)
+      expect(page).to have_css("#sesh-users", visible: :visible)
+    end
+  end
+
+  { "certifications" => [:new_staff_training_session_path, ".cert-name", "#cert-details"],
+    "users of a session" => [:staff_training_sessions_path, ".users-count", "#sesh-users"] }
+    .each do |what, (path, trigger, popup)|
+    it "closes the clicked popup of the #{what} when the pointer leaves, on a wide screen too" do
+      open_page(public_send(path))
+      hover(trigger)
+      find(trigger, match: :first).click
+      expect(page).to have_css(popup, visible: :visible)
+      find("h2", match: :first).hover
+
+      expect(page).to have_css(popup, visible: :hidden)
+    end
+  end
+
+  it "keeps a clicked name's popup whole while Tab moves on under a resting pointer" do
+    narrow do
+      open_page(new_staff_training_session_path)
+      hover(".cert-name")
+      find(".cert-name", match: :first).click
+      press_tab
+
+      expect(page.evaluate_script("document.activeElement.matches('.cert-name')")).to be(false)
+      expect(popup_whole?("#cert-details")).to be(true)
     end
   end
 

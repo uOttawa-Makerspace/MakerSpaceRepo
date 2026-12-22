@@ -94,19 +94,27 @@ table {
     padding: 4px;
     position: absolute;
     z-index: 10;
+    // Hiding waits a moment: Tab takes the focus off the count before it puts it
+    // on a link of the list, and a list hidden in between cannot take it.
+    transition: visibility 0s linear 50ms;
   }
 
   div.users-count {
     cursor: pointer;
     padding: 10px;
     &:hover div#sesh-users,
-    &:focus-within div#sesh-users {
+    &:focus-visible div#sesh-users,
+    &:has(:focus-visible) div#sesh-users {
       visibility: visible;
+      transition-delay: 0s;
     }
   }
 
   // As for #cert-details (staff.scss): no room to scroll to a hidden popup.
-  .table-scroll & div.users-count:not(:hover, :focus-within) div#sesh-users {
+  .table-scroll
+    &
+    div.users-count:not(:hover, :focus-visible, :has(:focus-visible))
+    div#sesh-users {
     width: 0;
     height: 0;
     padding: 0;
