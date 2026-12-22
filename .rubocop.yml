@@ -1,5 +1,10 @@
 plugins: rubocop-rails
 
+# Keeps the excludes RuboCop and rubocop-rails set themselves (.git, node_modules, tmp, vendor, bin) beside the ones below.
+inherit_mode:
+  merge:
+    - Exclude
+
 Rails:
   Enabled: true
 
@@ -20,9 +25,10 @@ AllCops:
   SuggestExtensions: false
   Exclude:
     - "db/schema.rb"
-    - "node_modules/**/*"
-    - "vendor/**/*"
-    - "tmp/**/*"
+    # Other checkouts and generated files inside this one.
+    - ".worktrees/**/*"
+    - "coverage/**/*"
+    - "public/**/*"
 
 Metrics/CyclomaticComplexity:
   Max: 7

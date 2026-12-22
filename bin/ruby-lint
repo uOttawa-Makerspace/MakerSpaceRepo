@@ -12,27 +12,21 @@
 require "json"
 require "open3"
 require_relative "../lib/lint_baseline"
+require_relative "../lib/rubocop_offense_counts"
 
 ROOT = File.expand_path("..", __dir__)
-COMPLEXITY = /complexity for `(?<method>.+)` is too high\. \[(?<value>\d+)/
+BASELINE = File.join(ROOT, "config", "ruby-lint-baseline.txt")
 
+# RuboCop exits with 1 when it finds offences and 2 when it, or one of its cops, crashed.
 def rubocop_report
   out, err, status = Open3.capture3("bundle", "exec", "rubocop", "--format", "json", chdir: ROOT)
-  abort("ruby-lint: rubocop did not run\n#{err}#{out}") unless [0, 1].include?(status.exitstatus)
+  json = out[/\{.*\}/m]
+  abort("ruby-lint: rubocop did not run\n#{err}#{out}") unless json && [0, 1].include?(status.exitstatus)
 
-  report = JSON.parse(out[/\{.*\}/m])
+  report = JSON.parse(json)
   abort("ruby-lint: rubocop inspected no file") if report["files"].empty?
   report
 end
 
-def current_offenses
-  rubocop_report["files"].each_with_object(Hash.new(0)) do |file, counts|
-    file["offenses"].each do |offense|
-      fingerprint = "#{file['path']}\t#{offense['cop_name']}"
-      complex = COMPLEXITY.match(offense["message"]) if offense["cop_name"] == "Metrics/CyclomaticComplexity"
-      complex ? counts["#{fingerprint}\t#{complex[:method]}"] += complex[:value].to_i : counts[fingerprint] += 1
-    end
-  end
-end
-
-exit LintBaseline.new(name: "ruby-lint", path: File.join(ROOT, "config", "ruby-lint-baseline.txt"), current: current_offenses).run(ARGV)
+counts = RubocopOffenseCounts.new(rubocop_report).to_h
+exit LintBaseline.new(name: "ruby-lint", path: BASELINE, current: counts).run(ARGV)

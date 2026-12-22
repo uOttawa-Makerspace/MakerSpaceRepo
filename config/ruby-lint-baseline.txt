@@ -722,28 +722,6 @@
 2	app/validators/recurrence_rule_validator.rb	Layout/LineLength
 1	app/validators/recurrence_rule_validator.rb	Style/MutableConstant
 1	app/views/project_proposals/_project_proposal.json.jbuilder	Style/IfUnlessModifier
-1	bin/bundle	Layout/LineLength
-9	bin/bundle	Metrics/CyclomaticComplexity	cli_arg_version
-1	bin/bundle	Metrics/PerceivedComplexity
-1	bin/bundle	Rails/Present
-1	bin/bundle	Style/ExpandPathArguments
-1	bin/bundle	Style/IfUnlessModifier
-1	bin/bundle	Style/PerlBackrefs
-1	bin/bundle	Style/SpecialGlobalVars
-1	bin/erb-lint	Layout/LineLength
-1	bin/erb-lint	Metrics/AbcSize
-1	bin/erb-lint	Style/RescueModifier
-2	bin/quality-stryker	Layout/LineLength
-1	bin/quality-stryker	Style/IfUnlessModifier
-1	bin/ruby-lint	Layout/LineLength
-1	bin/ruby-lint	Metrics/AbcSize
-1	bin/update	Lint/RedundantRequireStatement
-1	bin/update	Style/ExpandPathArguments
-1	bin/update	Style/MixinUsage
-1	bin/vite	Lint/RedundantRequireStatement
-1	bin/vite	Style/ExpandPathArguments
-1	bin/yarn	Style/InverseMethods
-2	bin/yarn	Style/StderrPuts
 1	config/application.rb	Layout/LineLength
 1	config/application.rb	Style/GlobalStdStream
 1	config/environments/development.rb	Style/GlobalVars
@@ -768,7 +746,6 @@
 3	config/puma.rb	Style/RedundantFetchBlock
 1	config/routes.rb	Style/IfUnlessModifier
 1	config/routes/equipment.rb	Style/RegexpLiteral
-1	db/cable_schema.rb	Style/NumericLiterals
 1	db/migrate/20160627184000_drop_tags.rb	Rails/ReversibleMigration
 1	db/migrate/20170707153456_updating_identity_of_old_users.rb	Rails/SkipsModelValidations
 1	db/migrate/20170718195705_update_share_type.rb	Rails/SkipsModelValidations
@@ -945,7 +922,6 @@
 1	db/migrate/20261220100000_create_recorded_errors.rb	Rails/CreateTableWithTimestamps
 1	db/migrate/20261220200000_create_admin_changes.rb	Rails/CreateTableWithTimestamps
 1	db/queue_migrate/20260906182502_add_batches_to_solid_queue.rb	Metrics/AbcSize
-1	db/queue_schema.rb	Style/NumericLiterals
 4	lib/concurrent_index_builder.rb	Layout/LineLength
 1	lib/concurrent_index_builder.rb	Metrics/AbcSize
 1	lib/concurrent_index_builder.rb	Style/IfUnlessModifier
