@@ -53,6 +53,3 @@ staff/training_sessions/show.html.erb:
 users/show.html.erb:
   admin:
     - "crosses the screen edge: div.d-flex.justify-content-between > div"
-volunteers/transcript.html.erb:
-  admin:
-    - "crosses the screen edge: table.table.table-sm.table-borderless.mb-0"
