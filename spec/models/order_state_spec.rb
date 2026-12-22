@@ -72,6 +72,25 @@ quantity: quantity)
       expect(stored.priced_items.map(&:last)).to eq([5])
     end
 
+    it "loads the projects and files of every item at once, so pricing the cart asks the database nothing more" do
+      cart = Order.create!(user: user)
+      2.times { add_item(cart, 5) }
+      items = Order.find(cart.id).cart_items
+
+      queries = []
+      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+        queries << payload[:sql] unless payload[:name] == "SCHEMA"
+      end
+      begin
+        items.each { |item| [item.proficient_project.cc, item.files.attached?] }
+      ensure
+        ActiveSupport::Notifications.unsubscribe(subscriber)
+      end
+
+      expect(items.size).to eq(2)
+      expect(queries).to be_empty
+    end
+
     it "prices an item that can no longer be bought as nil and the total of such a cart as nil, never 0" do
       cart = Order.create!(user: user)
       item = add_item(cart, 5)
