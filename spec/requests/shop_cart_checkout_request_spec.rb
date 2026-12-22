@@ -324,7 +324,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
   # Order#change_items! (the cart-change lock). The threaded races of a cart change against a
   # real concurrent checkout are in spec/requests/cc_wallet_race_spec.rb.
   describe "cart changes refused by Order#change_items!",
-    mutant_expression: ["OrderItemsController#update", "OrderItemsController#destroy"] do
+    mutant_expression: ["OrderItemsController#update", "OrderItemsController#destroy", "Order#change_items!"] do
     before { shop_log_in!(user) }
 
     let(:closed_message) { "This cart was just checked out; it can no longer be changed." }
@@ -334,7 +334,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
     def close_cart_before_the_lock
       completed = OrderStatus.find_by!(name: "Completed")
       allow_any_instance_of(Order).to receive(:change_items!).and_wrap_original do |m, *args, &block|
-        m.receiver.update_columns(status: "completed", order_status_id: completed.id)
+        Order.where(id: m.receiver.id).update_all(status: "completed", order_status_id: completed.id)
         m.call(*args, &block)
       end
     end
@@ -743,7 +743,15 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
 
   # ------------------------------------------------------------- checkout
 
-  describe "POST /orders (checkout math)", mutant_expression: "OrdersController#create" do
+  describe "POST /orders (checkout math)",
+    mutant_expression: [
+      "OrdersController#create",
+      "Order.checkout!",
+      "Order.checkout_blocker",
+      "Order.debit_checkout!",
+      "Order.create_project_kits!",
+      "Order#checkout_lines",
+    ] do
     before { shop_log_in!(user) }
 
     # N+1 pinned

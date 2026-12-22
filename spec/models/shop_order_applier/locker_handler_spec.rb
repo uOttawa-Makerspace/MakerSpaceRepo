@@ -5,7 +5,8 @@ require "rails_helper"
 # The locker part of applying a paid order: what the payment row records and what is reported for staff (wording
 # and ids) when the order names no rental or an unknown one (the webhook specs cover the payment flows). Shopify's
 # metafield lookup is stubbed at the HTTP boundary.
-RSpec.describe ShopOrderApplier::LockerHandler do
+RSpec.describe ShopOrderApplier::LockerHandler,
+               mutant_expression: ["ShopOrderApplier::LockerHandler*", "ProcessedOrder.voided_cancellation_applied?"] do
   include ShopOrderApplierSpecHelpers
 
   let(:rental) { create(:locker_rental, :await_payment) }

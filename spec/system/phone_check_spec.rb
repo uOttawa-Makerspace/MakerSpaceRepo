@@ -28,6 +28,19 @@ RSpec.describe PhoneCheck, type: :system, skip_bullet: true do
     expect(crossing_elements).to eq(["div.outer", "div.further"])
   end
 
+  it "looks at each side on its own: wider than its parent but within the screen is not further out" do
+    show(box("outer", 100, box("wider", 200) + box("further", 100, style: "margin-left: -30px"),
+             style: "margin-left: -20px"))
+
+    expect(crossing_elements).to eq(["div.outer", "div.further"])
+  end
+
+  it "does not report an element that stays within what the elements around it reach together" do
+    show(box("a", 500, box("b", 440, box("c", 470, style: "margin-left: 30px"), style: "margin-left: -50px")))
+
+    expect(crossing_elements).to eq(["div.a", "div.b"])
+  end
+
   it "skips a part that scrolls, is hidden, transparent or fixed to the screen, but not one that is clipped" do
     show(box("scrolling", 390, box("a", 500), style: "overflow-x: auto") +
          box("clipping", 390, box("clipped", 500), style: "overflow: hidden") +

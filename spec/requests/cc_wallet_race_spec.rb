@@ -13,6 +13,9 @@ RSpec.describe "CC wallet races",
     "OrdersController*",
     "OrderItemsController*",
     "DiscountCodesController*",
+    "Order.checkout!",
+    "Order.debit_checkout!",
+    "Order#change_items!",
   ] do
   self.use_transactional_tests = false
 

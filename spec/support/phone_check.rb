@@ -19,7 +19,7 @@ module PhoneCheck
 
   # Names an element by tag, id and classes, with digits in ids replaced so a
   # record's id does not change the name. One with neither id nor class is
-  # named after what it is in, so two of them on a page can be told apart.
+  # named after what it is in, so two in different places can be told apart.
   DESCRIBE = <<~JS
     function describe(el) {
       var classes = (el.getAttribute("class") || "").split(/\\s+/).filter(Boolean).join(".");
@@ -43,14 +43,13 @@ module PhoneCheck
         }
         return true;
       });
-      function sticksOutFurther(el, around) {
-        var inner = el.getBoundingClientRect(), outer = around.getBoundingClientRect();
-        return inner.right > Math.max(outer.right, width) + 1 || inner.left < Math.min(outer.left, 0) - 1;
-      }
       return crossing.filter(function (el) {
-        return crossing.every(function (other) {
-          return other === el || !other.contains(el) || sticksOutFurther(el, other);
-        });
+        var around = crossing.filter(function (other) { return other !== el && other.contains(el); })
+          .map(function (other) { return other.getBoundingClientRect(); });
+        if (around.length === 0) return true;
+        var r = el.getBoundingClientRect();
+        return r.right > Math.max(width, ...around.map(function (o) { return o.right; })) + 1 ||
+          r.left < Math.min(0, ...around.map(function (o) { return o.left; })) - 1;
       }).map(describe);
     })()
   JS

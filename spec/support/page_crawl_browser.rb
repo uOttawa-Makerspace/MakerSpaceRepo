@@ -64,7 +64,7 @@ module PageCrawl
                    "/staff_dashboard" => "staffNavbarContent",
                    "/locker_rentals/assign_locker" => "adminNavbarContent" }
     }.freeze
-    AREA_MENU_BUTTON = ".navbar-staff .navbar-toggler"
+    AREA_BAR = ".navbar-staff"
     AREA_SHARD = 0
     DIR = "spec/system/page_crawl"
     CLOCK = Time.utc(2027, 3, 16, 16) # noon in Toronto
@@ -232,8 +232,14 @@ module PageCrawl
       visit path
       expect(page).to have_current_path(path, ignore_query: true)
       check_on_phone(path, path, role, opened, found)
-      menus = page.all(Browser::AREA_MENU_BUTTON, minimum: 0).map { |button| button["data-bs-target"] }
-      expect(menus).to eq(menu ? ["##{menu}"] : []), "#{path} as #{role} shows the area menus #{menus}"
+      expect_area_menu(menu, "#{path} as #{role}")
+    end
+
+    # The page has one area bar, whose only menu button opens `menu` (nil: it has no button).
+    def expect_area_menu(menu, shown)
+      expect(page).to have_css(Browser::AREA_BAR, count: 1)
+      menus = page.all("#{Browser::AREA_BAR} .navbar-toggler", minimum: 0).map { |button| button["data-bs-target"] }
+      expect(menus).to eq(menu ? ["##{menu}"] : []), "#{shown} shows the area menus #{menus}"
     end
 
     # Records the problems of the page open on the phone under its key and role.
