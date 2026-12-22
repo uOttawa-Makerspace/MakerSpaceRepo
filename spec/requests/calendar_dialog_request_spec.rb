@@ -12,6 +12,7 @@ RSpec.describe "Calendar dialog answers",
     "Admin::Events::PublicationsController*",
     "Admin::CalendarController*",
     "Staff::UnavailabilitiesController*",
+    "CalendarDialog*",
   ] do
   include SpacesSpecHelpers
 
@@ -161,6 +162,51 @@ RSpec.describe "Calendar dialog answers",
       patch publish_admin_events_path, params: { space_id: space.id, view_start_date: "2027-04-01", view_end_date: "2027-04-30" },
                                        headers: from_calendar
       expect(response).to redirect_to(admin_calendar_index_url)
+    end
+  end
+
+  describe "where a request that did not ask for a stream goes next" do
+    it "goes back to the page it came from" do
+      post admin_events_path, params: event_params, headers: { "HTTP_REFERER" => staff_unavailabilities_url }
+      expect(response).to redirect_to(staff_unavailabilities_url)
+    end
+
+    it "goes to the admin calendar when it came from another site or from nowhere" do
+      post admin_events_path, params: event_params, headers: { "HTTP_REFERER" => "https://other.example/page" }
+      expect(response).to redirect_to(admin_calendar_index_path)
+      post admin_events_path, params: event_params
+      expect(response).to redirect_to(admin_calendar_index_path)
+    end
+  end
+
+  describe "what a stream shows" do
+    it "shows only the notice after a save, never an empty alert" do
+      post admin_events_path, params: event_params, headers: turbo
+      page = Nokogiri::HTML5.fragment(response.body)
+      expect(page.css(".alert-success").map(&:text).join).to include("Event created successfully.")
+      expect(page.css(".alert-danger")).to be_empty
+    end
+
+    it "shows only the alert after a refusal, never an empty notice" do
+      post admin_events_path, params: event_params.deep_merge(event: { space_id: nil }), headers: turbo
+      page = Nokogiri::HTML5.fragment(response.body)
+      expect(page.css(".alert-danger").map(&:text).join).to include("Failed to create event")
+      expect(page.css(".alert-success")).to be_empty
+    end
+  end
+
+  describe "cutting a series that was stored without a start line" do
+    it "starts the cut series where the event starts" do
+      bare = create(:event, space: space, created_by: admin, start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15),
+                            recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=4")
+      delete delete_with_scope_admin_event_path(bare), params: { scope: "following", start_date: "2027-04-19T14:00:00Z" }, headers: turbo
+      expect_stream("This and following deleted.")
+      expect(bare.reload.recurrence_rule).to include("20270405T").and include("UNTIL=20270418T140000Z")
+    end
+
+    it "reads the occurrence's start in any zone offset" do
+      delete delete_with_scope_admin_event_path(series), params: { scope: "following", start_date: "2027-04-19T10:00:00-04:00" }, headers: turbo
+      expect(series.reload.recurrence_rule).to include("UNTIL=20270418T140000Z")
     end
   end
 
