@@ -14,11 +14,11 @@
 <%# The joined projects tab lists the joined proposals' cards. The other tabs show their repositories' cards, left out when neither their list nor the joined projects have anything. %>
 <% repos = params[:show] == 'makes' ? @makes : @repositories %>
 <% if params[:show] == 'projects_assigned' %>
-    <div class="row">
+    <div class="row row-cols-1 row-cols-md-3 g-2">
         <% @joined_projects.each do |joined_project| %>
             <% project_proposal = joined_project.project_proposal %>
             <% photo = project_proposal.photos_in_upload_order.first if project_proposal.photos.attached? %>
-            <div class="col-md-4 col-lg-4 g-2">
+            <div class="col">
                 <%= render MediaCardComponent.new(
                       title: project_proposal.title,
                       href: project_proposal_path(project_proposal),
@@ -32,9 +32,9 @@
         <% end %>
     </div>
 <% elsif repos.present? || @joined_projects.exists? %>
-    <div class="row">
+    <div class="row row-cols-1 row-cols-md-3 g-2">
         <% repos.each do |repository| %>
-            <div class="col-md-4 col-lg-4 g-2">
+            <div class="col">
                 <%= render 'repositories/repository_card', repository: repository %>
             </div>
         <% end %>

@@ -24,7 +24,7 @@ RSpec.describe MediaCardComponent, type: :component do
   it "draws the logo, also as decoration, without a picture" do
     card
 
-    expect(page).to have_css("img.card-img-top.object-fit-contain[src*='C_square'][alt='']", count: 1)
+    expect(page).to have_css("img.card-img-top.object-fit-contain.p-4[src*='C_square'][alt='']", count: 1)
   end
 
   it "leaves out the text and the footer it is not given" do

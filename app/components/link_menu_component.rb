@@ -8,7 +8,7 @@
 # id:    the button's id, which names the list for a screen reader.
 # align: :start or :end, the side of the button the list lines up with. An unknown value raises.
 class LinkMenuComponent < ViewComponent::Base
-  ALIGNS = { start: nil, end: "dropdown-menu-end" }.freeze
+  ALIGN = { start: nil, end: "dropdown-menu-end" }.freeze
 
   renders_many :links, lambda { |text, href, current: false|
     link_to text, href, class: ["dropdown-item", ("active" if current)], aria: { current: ("true" if current) }
@@ -18,7 +18,7 @@ class LinkMenuComponent < ViewComponent::Base
     super()
     @label = label
     @id = id
-    @align = ALIGNS.fetch(align)
+    @align = ALIGN.fetch(align)
   end
 
   private
