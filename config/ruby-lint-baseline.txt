@@ -509,7 +509,7 @@
 1	app/models/payments/shopify_adapter/draft_orders.rb	Style/IfUnlessModifier
 3	app/models/payments/shopify_adapter/draft_removal.rb	Layout/LineLength
 1	app/models/payments/shopify_adapter/draft_status.rb	Layout/LineLength
-2	app/models/payments/shopify_adapter/paid_orders.rb	Layout/LineLength
+1	app/models/payments/shopify_adapter/paid_orders.rb	Layout/LineLength
 1	app/models/payments/shopify_adapter/paid_orders.rb	Metrics/AbcSize
 2	app/models/photo.rb	Layout/LineLength
 1	app/models/photo.rb	Rails/InverseOf
