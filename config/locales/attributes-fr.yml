@@ -183,6 +183,7 @@ fr:
         comments: Commentaires
         source: Origine
         app_version: Version de l'application
+        type_of_request: Type de demande
       chat_message:
         job_order: Commande
         sender: Expéditeur

@@ -803,6 +803,12 @@ HelpFilingJob.perform_now(help_id)             # file and mail one now (does onl
 
 Rows saved before this change were handled by the request that saved them: the migration sets their `filed_at` and `mailed_at` to their `created_at`, and they have no `source`, which the sweep also skips, so it never files or mails them. Rolling the code back leaves the new columns in place; a request saved by the new code and not yet filed then stays unfiled (old code has no job for it): check `Help.unfinished.count` is 0 before rolling back. Rows from that time with an empty `gh_issue_number` are requests whose GitHub issue failed; the sender was told so. Nothing deletes help rows.
 
+### Deploy step: type of help request
+
+Migration `20261222100000` (`AddTypeOfRequestToHelps`) adds the nullable column `helps.type_of_request` (no default, no backfill) and the check `helps_type_of_request_check`, which allows NULL, `General question`, `Technical issue`, `Feature request` and `Other`. It changes no row: requests saved before it keep no type. Lock waits are capped at 5 seconds. `web` runs it on boot; no manual step. Verify afterwards (read only): `SELECT count(*) FROM helps WHERE type_of_request IS NOT NULL;` is 0 until a request is sent from the help page.
+
+Rolling back refuses while any request has a type, naming the count; export those values first. Rolling the code back alone leaves the column in place, unused. Help mails queued with a type by the new code fail on the old code: let them finish first, or retry them in the queue dashboard (`/solid_queue`) once the new code is back.
+
 ## Interface components
 
 Repeated interface pieces are ViewComponents (`view_component` gem) in `app/components/`, named `<Thing>Component`. The directory is autoloaded like the other `app/` directories.
