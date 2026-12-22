@@ -55,6 +55,20 @@ RSpec.describe "Journey: space contact info and hours", type: :system do
     end
   end
 
+  it "shows the header typed on the new contact page on the hours page as it was typed" do
+    as_actor(:admin) do
+      log_in_as(admin, to: new_admin_contact_info_path)
+      fill_in "contact_info_email", with: "desk@example.com"
+      find("input[type=text][id$='_target_en'], trix-editor[input*='_target_en']").send_keys("Front counter")
+      click_button I18n.t("admin_pages.contact_infos.submit_create")
+      expect_flash("You've successfully created a new Contact Info !")
+    end
+
+    expect(ContactInfo.order(:id).last.opening_hours.map(&:target_en)).to eq(["Front counter"])
+    visit hours_path
+    within("#opening-hours") { expect(page).to have_css("caption", exact_text: "Front counter") }
+  end
+
   it "keeps the edit of a fourth block when a block is added with the button" do
     %w[Second Third Fourth].each { |name| info.opening_hours.create!(target_en: name, target_fr: name) }
 

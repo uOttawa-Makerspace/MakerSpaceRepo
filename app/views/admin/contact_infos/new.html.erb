@@ -42,11 +42,11 @@
 
               <div class="mb-3">
                 <%= f.fields_for :opening_hours do |h| %>
-                  <%= h.trix_label :target_en, t('admin_pages.contact_infos.target_en'), class: 'form-label' %>
-                  <%= h.trix_editor :target_en, class: 'repo form-control', style: 'height: auto!important;' %>
+                  <%= h.label :target_en, t('admin_pages.contact_infos.target_en'), class: 'form-label' %>
+                  <%= h.text_field :target_en, class: 'form-control mb-3' %>
 
-                  <%= h.trix_label :target_fr, t('admin_pages.contact_infos.target_fr'), class: 'form-label' %>
-                  <%= h.trix_editor :target_fr, class: 'repo form-control', style: 'height: auto!important;' %>
+                  <%= h.label :target_fr, t('admin_pages.contact_infos.target_fr'), class: 'form-label' %>
+                  <%= h.text_field :target_fr, class: 'form-control mb-3' %>
 
                   <%= h.trix_label :notes_en, t('admin_pages.contact_infos.notes_en'), class: 'form-label' %>
                   <%= h.trix_editor :notes_en, class: 'repo form-control', style: 'height: auto!important;' %>
