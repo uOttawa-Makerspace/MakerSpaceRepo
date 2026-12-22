@@ -167,14 +167,18 @@ RSpec.describe "Calendar dialog answers",
 
   describe "where a request that did not ask for a stream goes next" do
     it "goes back to the page it came from" do
-      post admin_events_path, params: event_params, headers: { "HTTP_REFERER" => staff_unavailabilities_url }
+      expect do
+        post admin_events_path, params: event_params, headers: { "HTTP_REFERER" => staff_unavailabilities_url }
+      end.to change(Event, :count).by(1)
       expect(response).to redirect_to(staff_unavailabilities_url)
     end
 
     it "goes to the admin calendar when it came from another site or from nowhere" do
-      post admin_events_path, params: event_params, headers: { "HTTP_REFERER" => "https://other.example/page" }
+      expect do
+        post admin_events_path, params: event_params, headers: { "HTTP_REFERER" => "https://other.example/page" }
+      end.to change(Event, :count).by(1)
       expect(response).to redirect_to(admin_calendar_index_path)
-      post admin_events_path, params: event_params
+      expect { post admin_events_path, params: event_params }.to change(Event, :count).by(1)
       expect(response).to redirect_to(admin_calendar_index_path)
     end
   end
@@ -203,7 +207,8 @@ RSpec.describe "Calendar dialog answers",
       delete delete_with_scope_admin_event_path(bare),
              params: { scope: "following", start_date: "2027-04-19T14:00:00Z" }, headers: turbo
       expect_stream("This and following deleted.")
-      expect(bare.reload.recurrence_rule).to include("20270405T").and include("UNTIL=20270418T140000Z")
+      expect(bare.reload.recurrence_rule).to include("DTSTART;TZID=America/Toronto:20270405T100000")
+                                               .and include("UNTIL=20270418T140000Z")
     end
 
     it "reads the occurrence's start in any zone offset" do

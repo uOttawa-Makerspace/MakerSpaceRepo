@@ -71,6 +71,8 @@ RSpec.describe "Shared repository gate helpers", type: :request,
       other_secret = create(:repository, :private, owner: owner, title: "Other Plans", users: [owner])
       content_login!(stranger)
       post pass_authenticate_repository_path(owner.username, secret.id), params: { password: "open-sesame" }
+      expect { post comments_create_path(secret.id), params: { content: "hello" } }
+        .to change { secret.comments.where(username: "wanderer").count }.from(0).to(1)
       post comments_create_path(other_secret.id), params: { content: "hello" }
       expect(response).to redirect_to(password_entry_repository_path(stranger.username, other_secret.id))
     end

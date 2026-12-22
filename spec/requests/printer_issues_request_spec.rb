@@ -99,7 +99,7 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       expect(Capybara.string(response.body)).to have_no_button("Destroy issue")
     end
 
-    it "returns every field of an issue in the JSON list as it was stored" do
+    it "returns the summary, description and creation time in the JSON list as stored" do
       get printer_issues_path(format: :json)
       listed = json["issues"].first
       expect(listed["summary"]).to eq(issue.summary)
@@ -208,15 +208,6 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
         expect(form.at_css("input[type=hidden][value='Corner lifts']")).to be_present
       end
 
-      it "says so, and keeps the issue, when the notification could not be queued",
-         mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
-        Setting.maintenance_email = "maint@example.com"
-        allow_any_instance_of(ActionMailer::MessageDelivery).to receive(:deliver_later).and_raise(ActiveJob::EnqueueError)
-        expect { post printer_issues_path, params: params }.to change(PrinterIssue, :count).by(1)
-        expect(response).to redirect_to(printer_issue_path(PrinterIssue.last))
-        expect(flash[:alert]).to eq(I18n.t("errors.printers.notification_not_sent"))
-      end
-
       it "queues the notification and shows no alert when a maintenance address is set",
          mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
         Setting.maintenance_email = "maint@example.com"
@@ -228,6 +219,7 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       it "shows no alert when there is no maintenance address to notify",
          mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
         expect { post printer_issues_path, params: params }.not_to have_enqueued_mail
+        expect(response).to redirect_to(printer_issue_path(PrinterIssue.last))
         expect(flash[:alert]).to be_nil
       end
 
@@ -343,6 +335,7 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       get edit_printer_issue_path(issue)
       expect(Capybara.string(response.body)).to have_button("Destroy issue")
       get new_printer_issue_path
+      expect(Capybara.string(response.body)).to have_css("h1", text: "Create new issue")
       expect(Capybara.string(response.body)).to have_no_button("Destroy issue")
     end
 

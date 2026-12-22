@@ -65,6 +65,8 @@ RSpec.describe "Hidden repository files on the Active Storage routes", type: :re
     it "answers 404 to a regular user, the repository's owner included" do
       content_login!(owner)
       expect_refused
+      content_login!(create(:user, :regular_user))
+      expect_refused
     end
 
     it "answers 404 to a staff member" do
@@ -124,7 +126,10 @@ RSpec.describe "Hidden repository files on the Active Storage routes", type: :re
   end
 
   context "when the disk route is given a key that was not signed by the app" do
-    it "answers 404 whoever asks, and does not fail" do
+    it "answers 404 to a guest and to an admin, and does not fail" do
+      get "/rails/active_storage/disk/not-a-signed-key/#{attachment.filename}"
+      expect(response).to have_http_status(:not_found)
+
       content_login!(admin)
       get "/rails/active_storage/disk/not-a-signed-key/#{attachment.filename}"
       expect(response).to have_http_status(:not_found)

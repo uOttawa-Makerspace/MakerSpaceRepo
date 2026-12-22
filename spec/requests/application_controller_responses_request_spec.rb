@@ -33,8 +33,8 @@ RSpec.describe "Shared controller answers", type: :request,
       get printer_issue_path(0)
       expect(response).to have_http_status(:not_found)
       expect(response.media_type).to eq("text/html")
-      expect(response.body).to include("Page not found").and include(not_found_text)
-      expect(response.body).to include('<main').or include("<h1")
+      expect(Nokogiri::HTML(response.body).at_css("body > main > h1").text).to eq("Page not found")
+      expect(response.body).to include(not_found_text)
     end
 
     it "words the page in French when the request asks for French" do
@@ -130,7 +130,7 @@ RSpec.describe "Shared controller answers", type: :request,
   end
 
   describe "where a sign-in goes next" do
-    it "does not go back to the sign-in page, however it is spelled" do
+    it "does not go back to the sign-in page named as a full URL" do
       post login_authentication_path,
            params: { username_email: member.username, password: password, back_to: "http://www.example.com/login" }
       expect(response).to redirect_to(root_path)
@@ -215,6 +215,8 @@ RSpec.describe "Shared controller answers", type: :request,
       post order_items_path, params: { order_item: { proficient_project_id: project.id, quantity: 1 } }
     end
 
+    let(:empty_cart_text) { "There are no items in your shopping cart." }
+
     def cart_page
       get carts_path
       expect(response).to have_http_status(:ok)
@@ -240,8 +242,7 @@ RSpec.describe "Shared controller answers", type: :request,
 
     it "is empty for a user with no open cart" do
       sign_in(member)
-      expect(cart_page).not_to include("Alphaprint")
-      expect(cart_page).not_to include("Betaprint")
+      expect(cart_page).to include(empty_cart_text)
     end
 
     it "is never another user's cart left in the session, which is forgotten" do
@@ -262,7 +263,7 @@ RSpec.describe "Shared controller answers", type: :request,
       add_to_cart(alpha)
       buyer.orders.last.update_columns(status: "completed")
 
-      expect(cart_page).not_to include("Alphaprint")
+      expect(cart_page).to include(empty_cart_text)
       expect(session[:order_id]).to be_nil
     end
 
@@ -272,7 +273,7 @@ RSpec.describe "Shared controller answers", type: :request,
       buyer.orders.last.order_items.destroy_all
       buyer.orders.last.destroy!
 
-      expect(cart_page).not_to include("Alphaprint")
+      expect(cart_page).to include(empty_cart_text)
       expect(session[:order_id]).to be_nil
     end
   end

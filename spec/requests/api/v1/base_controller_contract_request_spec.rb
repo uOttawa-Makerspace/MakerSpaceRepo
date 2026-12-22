@@ -6,6 +6,8 @@ require "rails_helper"
 # working in any space (nothing is refused: User#workable_spaces is every space for staff), the rate-limit answer,
 # the validation answer, and the headers no response lacks. Contract: doc/api/v1/.
 RSpec.describe "/api/v1 shared answers", type: :request, mutant_expression: "Api::V1::BaseController*" do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:json_headers) { { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" } }
   let(:admin) { create(:user, :admin) }
   let(:staff) { create(:user, :staff) }
@@ -35,6 +37,7 @@ RSpec.describe "/api/v1 shared answers", type: :request, mutant_expression: "Api
 
     it "does not read the cookie session: a signed-in browser session is still a guest here" do
       post login_authentication_path, params: { username_email: staff.username, password: "asa32A353#" }
+      expect(response).to redirect_to(root_path)
       api_get "/api/v1/spaces"
       expect(response).to have_http_status(:unauthorized)
     end
@@ -96,8 +99,12 @@ RSpec.describe "/api/v1 shared answers", type: :request, mutant_expression: "Api
 
   describe "the rate-limit answer" do
     it "is 429 with the error once the user's 60 searches a minute are spent" do
-      61.times { api_get "/api/v1/users", as: staff, params: { query: "zz" } }
-      expect_error(:too_many_requests, "rate_limited", "Too many requests")
+      freeze_time do
+        60.times { api_get "/api/v1/users", as: staff, params: { query: "zz" } }
+        expect(response).to have_http_status(:ok)
+        api_get "/api/v1/users", as: staff, params: { query: "zz" }
+        expect_error(:too_many_requests, "rate_limited", "Too many requests")
+      end
     end
   end
 
@@ -112,11 +119,13 @@ RSpec.describe "/api/v1 shared answers", type: :request, mutant_expression: "Api
     end
 
     it "is 422 with the message 'Validation failed' and the fields as lists of messages for a record" do
-      api_send :patch, "/api/v1/users/#{target.id}/role", { role: "not-a-role" }, as: admin
+      issue = create(:printer_issue, reporter: staff)
+      issue.update_columns(summary: "") # a row the model now refuses to save
+      api_send :patch, "/api/v1/printer_issues/#{issue.id}", { active: false }, as: staff
       expect(response).to have_http_status(:unprocessable_content)
       expect(error["code"]).to eq("validation_failed")
       expect(error["message"]).to eq("Validation failed")
-      expect(error["fields"].values).to all(be_an(Array))
+      expect(error["fields"]).to eq("summary" => ["This field is required."])
     end
   end
 end

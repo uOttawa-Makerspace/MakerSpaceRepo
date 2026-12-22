@@ -27,6 +27,7 @@ RSpec.describe "Sign-in answers", type: :request,
   end
 
   def expect_alert_not_repeated(text)
+    expect(alert_html).to include(text)
     get login_path
     expect(response.body).not_to include(text)
   end
@@ -40,6 +41,7 @@ RSpec.describe "Sign-in answers", type: :request,
       expect(body["user"]).to eq("id" => user.id, "username" => user.username, "role" => user.role)
       expect(body["token"]).to be_a(String)
 
+      reset!
       get check_signed_in_path, headers: { "Authorization" => "Bearer #{body['token']}" }
       expect(response.parsed_body["user"]["id"]).to eq(user.id)
     end
@@ -125,7 +127,6 @@ RSpec.describe "Sign-in answers", type: :request,
 
     it "does not show the message again on the next page" do
       sign_in_with(deactivated.username)
-      expect(alert_html).to include("This account has been deactivated")
       expect_alert_not_repeated("This account has been deactivated")
     end
   end
@@ -133,7 +134,6 @@ RSpec.describe "Sign-in answers", type: :request,
   describe "a wrong password" do
     it "does not show the message again on the next page" do
       sign_in_with(user.username, "wrong")
-      expect(alert_html).to include("Incorrect username, email or password.")
       expect_alert_not_repeated("Incorrect username, email or password.")
     end
   end
