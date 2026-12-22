@@ -45,7 +45,7 @@ describe("later page loads", () => {
 
   it("does not add the saved links again to a restored page that shows them", async () => {
     const saved = `<ul class="main_ul"></ul>
-      <input id="ignore_past_experiences" value="notes|https://a,https://b,">`;
+      <input id="ignore_past_experiences" data-link-placeholder="Ajoutez un lien / Add a link" value="notes|https://a,https://b,">`;
     await load(saved);
     // A restored page is a copy of the page as it was left.
     const shown = document.body.innerHTML;
@@ -93,14 +93,14 @@ describe("past experience links", () => {
 
   it("restores saved links as fields", async () => {
     await load(`<ul class="main_ul"></ul>
-      <input id="ignore_past_experiences" value="notes|https://a,https://b,">`);
+      <input id="ignore_past_experiences" data-link-placeholder="Ajoutez un lien / Add a link" value="notes|https://a,https://b,">`);
     expect(links().map((i) => i.value)).toEqual(["https://a", "https://b"]);
     expect(links()[0].placeholder).toBe("Ajoutez un lien / Add a link");
   });
 
   it("splits saved links only at bars and commas, not at a backslash", async () => {
     await load(`<ul class="main_ul"></ul>
-      <input id="ignore_past_experiences" value="notes|https://a\\b|https://c,https://d">`);
+      <input id="ignore_past_experiences" data-link-placeholder="Ajoutez un lien / Add a link" value="notes|https://a\\b|https://c,https://d">`);
     expect(links().map((i) => i.value)).toEqual([
       "https://a\\b",
       "https://c",
@@ -110,7 +110,7 @@ describe("past experience links", () => {
 
   it("restores nothing when there are no saved links", async () => {
     await load(
-      `<ul class="main_ul"></ul><input id="ignore_past_experiences" value="">`,
+      `<ul class="main_ul"></ul><input id="ignore_past_experiences" data-link-placeholder="Ajoutez un lien / Add a link" value="">`,
     );
     expect(links()).toHaveLength(0);
   });
@@ -118,7 +118,9 @@ describe("past experience links", () => {
 
 describe("submit checks", () => {
   const editors = () => `
-    <form id="new_project_proposal">
+    <form id="new_project_proposal"
+          data-client-background-missing="Please enter client's background"
+          data-description-missing="Please enter a description of your project">
       <div><trix-editor input="project_proposal_client_background"></trix-editor></div>
       <div><trix-editor input="project_proposal_description"></trix-editor></div>
     </form>`;

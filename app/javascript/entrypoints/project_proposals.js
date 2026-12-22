@@ -55,8 +55,7 @@ const bindSubmitChecks = oncePerElement((form) =>
         let clientFeedback = document.createElement("div");
         clientFeedback.classList.add("invalid-feedback");
 
-        clientFeedback.innerText =
-          "Veuillez entrer le contexte du client / Please enter client's background";
+        clientFeedback.innerText = form.dataset.clientBackgroundMissing;
         clientBackground.parentElement.appendChild(clientFeedback);
         clientBackground.classList.add("is-invalid");
       }
@@ -75,8 +74,7 @@ const bindSubmitChecks = oncePerElement((form) =>
       ) {
         let projectDescriptionFeedback = document.createElement("div");
         projectDescriptionFeedback.classList.add("invalid-feedback");
-        projectDescriptionFeedback.innerText =
-          "Veuillez entrer une description de votre projet / Please enter a description of your project";
+        projectDescriptionFeedback.innerText = form.dataset.descriptionMissing;
         projectDescription.classList.add("is-invalid");
         projectDescription.parentElement.appendChild(
           projectDescriptionFeedback,
@@ -104,7 +102,7 @@ const showSavedLinks = oncePerElement((savedLinks) => {
       listDiv.classList.add("mb-3");
       listInput.classList.add("form-control");
       listInput.setAttribute("type", "text");
-      listInput.placeholder = "Ajoutez un lien / Add a link";
+      listInput.placeholder = savedLinks.dataset.linkPlaceholder;
       listInput.value = urls[i];
       listDiv.appendChild(listInput);
       listItem.appendChild(listDiv);

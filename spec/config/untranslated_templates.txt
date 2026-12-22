@@ -80,7 +80,6 @@ app/views/order_items/approve_order_item_modal.html.erb
 app/views/order_items/order_item_modal.html.erb
 app/views/order_items/revoke_order_item_modal.html.erb
 app/views/orders/index.html.erb
-app/views/partials/_streaming.html.erb
 app/views/printer_issues/index.html.erb
 app/views/printer_issues/new.html.erb
 app/views/printer_issues/show.html.erb
@@ -100,16 +99,6 @@ app/views/proficient_projects/requests.html.erb
 app/views/proficient_projects/show.html.erb
 app/views/project_kits/index.html.erb
 app/views/project_kits/new.html.erb
-app/views/project_proposals/_form.html.erb
-app/views/project_proposals/_listing.html.erb
-app/views/project_proposals/_proposal_row.html.erb
-app/views/project_proposals/edit.html.erb
-app/views/project_proposals/index.html.erb
-app/views/project_proposals/new.html.erb
-app/views/project_proposals/projects_assigned.html.erb
-app/views/project_proposals/projects_completed.html.erb
-app/views/project_proposals/show.html.erb
-app/views/project_proposals/user_projects.html.erb
 app/views/repositories/_form.html.erb
 app/views/repositories/edit.html.erb
 app/views/repositories/new.html.erb

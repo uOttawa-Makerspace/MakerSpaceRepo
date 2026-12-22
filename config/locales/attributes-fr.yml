@@ -48,6 +48,13 @@ fr:
       project_proposal:
         project_type: Type de projet
         client_type: Type de client
+        username: Nom
+        title: Titre
+        email: Adresse courriel
+        client: Client
+        project_cost: Coût du projet
+        photos: Galerie
+        project_files: Fichiers du projet
       volunteer_task_join:
         user_type: Type d'utilisateur
       repository:
