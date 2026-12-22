@@ -112,7 +112,7 @@ RSpec.describe "Admin keys",
     it "shows the form again for an invalid key (duplicate number in a space)" do
       expect { post admin_keys_path, params: { key: key_attrs(number: 11) } }.not_to change(Key, :count)
       expect(response).to have_http_status(:unprocessable_content)
-      expect(refusals).to eq(["Number A key already has that number"])
+      expect(refusals).to eq(["A key already has that number"])
     end
 
     it "requires a custom keycode for non-regular keys" do
@@ -139,7 +139,7 @@ RSpec.describe "Admin keys",
     it "shows the edit form again on an invalid update" do
       patch admin_key_path(key), params: { key: { number: "" } }
       expect(response).to have_http_status(:unprocessable_content)
-      expect(refusals).to eq(["Number A key number is required"])
+      expect(refusals).to eq(["A key number is required"])
       expect(key.reload.number).not_to eq("")
     end
 

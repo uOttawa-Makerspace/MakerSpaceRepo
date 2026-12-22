@@ -192,18 +192,13 @@ RSpec.describe ProcessedOrder, "scheduling", type: :model,
   end
 
   describe ".error_summary" do
-    def invalid_record_error
-      record = User.new
-      record.validate
-      ActiveRecord::RecordInvalid.new(record)
-    end
-
     it "names the class only for a database error, even a subclass of it, so no SQL or value reaches the row" do
       expect(described_class.error_summary(ActiveRecord::RecordNotUnique.new("PG: key (email)=(a@b.c)"))).to eq("ActiveRecord::RecordNotUnique")
     end
 
     it "gives the full validation messages of the record as a sentence" do
-      error = invalid_record_error
+      # A record with two errors, so both fit in the 200 characters the row keeps.
+      error = ActiveRecord::RecordInvalid.new(SubSpace.new.tap(&:validate))
       summary = described_class.error_summary(error)
       expect(summary).to eq("ActiveRecord::RecordInvalid: #{error.record.errors.full_messages.to_sentence}".first(200))
       expect(summary).to include(" and ")

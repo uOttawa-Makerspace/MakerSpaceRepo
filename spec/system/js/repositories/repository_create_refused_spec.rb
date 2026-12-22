@@ -24,7 +24,7 @@ RSpec.describe "Refused repository create", type: :system, skip_bullet: true do
     click_on "Create Repository"
 
     expect(page).to have_css("#flash .alert-danger",
-                             text: "The project was not created. Title Project title is already in use.")
+                             text: "The project was not created. Project title is already in use.")
     expect(page).to have_field("repository_title", with: "Dup")
     expect(page).to have_css("trix-editor", text: "My build notes")
     expect(Repository.where(title: "Dup").count).to eq(1)

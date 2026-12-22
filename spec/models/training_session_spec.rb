@@ -127,11 +127,11 @@ RSpec.describe TrainingSession, type: :model do
       subject { create(:training_session) }
       it do
         should validate_presence_of(:training).with_message(
-                 "A training subject is required"
+                 "is required"
                )
       end
       it do
-        should validate_presence_of(:level).with_message("A level is required")
+        should validate_presence_of(:level).with_message("is required")
       end
     end
   end
@@ -187,10 +187,11 @@ RSpec.describe TrainingSession, type: :model do
     it "requires a staff/admin trainer, training, level and space" do
       ts = TrainingSession.new(user: create(:user, :regular_user), level: "")
       expect(ts).not_to be_valid
-      expect(ts.errors[:user]).to include("must be staff")
-      expect(ts.errors.full_messages).to include("User must be staff")
-      expect(ts.errors[:training]).to include("A training subject is required")
-      expect(ts.errors[:level]).to include("A level is required")
+      expect(ts.errors[:user]).to include("The trainer must be staff")
+      expect(ts.errors.full_messages)
+        .to include("The trainer must be staff", "Training is required", "Level is required")
+      expect(ts.errors[:training]).to include("is required")
+      expect(ts.errors[:level]).to include("is required")
       expect(ts.errors[:space]).to be_present
     end
 

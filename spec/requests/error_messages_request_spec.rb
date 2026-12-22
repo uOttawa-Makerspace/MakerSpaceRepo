@@ -209,7 +209,7 @@ RSpec.describe "Error messages", type: :request,
       end
       post create_revision_project_proposals_path, params: { old_project_proposal_id: mine.id }
       expect(flash[:alert]).to eq(
-        "The revision was not created. Project cost Coût prévu du projet invalide / Estimated cost can not be below 0"
+        "The revision was not created. Coût prévu du projet invalide / Estimated cost can not be below 0"
       )
       expect(ProjectProposal.where(linked_project_proposal_id: mine.id)).to be_empty
     end

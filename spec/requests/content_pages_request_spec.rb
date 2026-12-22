@@ -1016,7 +1016,8 @@ RSpec.describe "Content pages (part 2)",
       post quick_access_links_update_path(link), params: { name: "Bad", path: "/no/such/route/at/all/xyz" },
                                                  headers: { "HTTP_REFERER" => "http://www.example.com/faq" }
       expect(response).to redirect_to("http://www.example.com/faq")
-      expect(flash[:alert]).to eq("The quick access link was not updated. Path must be a valid path")
+      expect(flash[:alert])
+        .to eq("The quick access link was not updated. This address is not valid for a quick access link")
       expect(link.reload).to have_attributes(name: "Home", path: "/")
     end
 

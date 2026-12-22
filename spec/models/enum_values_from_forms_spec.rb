@@ -3,8 +3,8 @@
 require "rails_helper"
 
 # Enum columns a form can write: a value outside the enum is a validation error with the shared
-# "Selection is not valid." message, never an exception, and every enum value and a missing one are
-# accepted as before.
+# "Selection is not valid." message (or the attribute's own sentence), never an exception, and every enum value
+# and a missing one are accepted as before.
 RSpec.describe "Enum values sent by forms", type: :model do
   columns = {
     key: %i[status key_type],
@@ -18,10 +18,18 @@ RSpec.describe "Enum values sent by forms", type: :model do
     project_proposal: %i[season]
   }
 
+  own_messages = {
+    %i[key_request user_status] => ["The user status is not valid", "Le statut d'utilisateur n'est pas valide"],
+    %i[locker_rental requested_as] => ["The request type is not one you can choose",
+                                       "Ce type de demande n'est pas disponible pour vous"]
+  }
+  shared = ["Selection is not valid.", "Sélection non valide."]
+
   columns.each do |factory, attributes|
     attributes.each do |attribute|
       describe "#{factory}.#{attribute}" do
         let(:record) { build(factory) }
+        english, french = own_messages.fetch([factory, attribute], shared)
 
         it "accepts every enum value, and a missing one as before" do
           values = record.class.defined_enums.fetch(attribute.to_s).keys + [nil]
@@ -37,10 +45,10 @@ RSpec.describe "Enum values sent by forms", type: :model do
         it "refuses another value with a message in English and French instead of raising" do
           expect { record.public_send(:"#{attribute}=", "bogus") }.not_to raise_error
           expect(record).not_to be_valid
-          expect(record.errors[attribute]).to eq(["Selection is not valid."])
+          expect(record.errors[attribute]).to eq([english])
           I18n.with_locale(:fr) do
             record.valid?
-            expect(record.errors[attribute]).to eq(["Sélection non valide."])
+            expect(record.errors[attribute]).to eq([french])
           end
         end
       end

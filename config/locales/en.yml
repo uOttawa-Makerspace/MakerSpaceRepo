@@ -233,8 +233,9 @@ en:
             password_confirmation:
               confirmation: "Passwords do not match."
             email:
+              blank: "An email address is required."
               taken: "This email address is already in use."
-              invalid: "is invalid"
+              invalid: "This email address is not valid"
             how_heard_about_us:
               too_long: "Maximum of %{count} characters."
             read_and_accepted_waiver_form:

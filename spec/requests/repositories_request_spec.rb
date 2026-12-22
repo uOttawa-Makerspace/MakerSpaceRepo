@@ -516,7 +516,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       post repositories_path(stranger.username), params: valid_params(title: "")
       expect(response).to have_http_status(:unprocessable_content)
       alert = Nokogiri::HTML(response.body).at_css("#flash .alert-danger")
-      expect(alert&.text&.squish).to eq("The project was not created. Title Project title is required.")
+      expect(alert&.text&.squish).to eq("The project was not created. Project title is required.")
     end
 
     it "shows the message in French to a user who chose French" do
@@ -920,7 +920,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       patch repository_path(owner.username, repo.slug),
             params: update_params.deep_merge(repository: { description: "" })
       expect(response).to have_http_status(:unprocessable_content)
-      expect(flash[:alert]).to eq("The project was not updated. Description Project description is required.")
+      expect(flash[:alert]).to eq("The project was not updated. Project description is required.")
       expect(repo.reload.title).to eq("Laser Lamp")
       expect(repo.description).to be_present
     end
@@ -943,7 +943,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       patch repository_path(owner.username, repo.slug),
             params: { repository: { title: "", categories: %w[New], equipments: %w[Printer] } }
       expect(response).to have_http_status(:unprocessable_content)
-      expect(flash[:alert]).to eq("The project was not updated. Title Project title is required.")
+      expect(flash[:alert]).to eq("The project was not updated. Project title is required.")
       expect(repo.reload.categories.pluck(:name)).to eq(["Old"])
       expect(repo.equipments.pluck(:name)).to eq(["Laser Cutter"])
       expect(repo.title).to eq("Laser Lamp")
@@ -954,7 +954,7 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       content_login!(owner)
       patch repository_path(owner.username, repo.slug), params: { repository: { title: "" } }
       expect(response).to have_http_status(:unprocessable_content)
-      expect(flash[:alert]).to eq("The project was not updated. Title Project title is required.")
+      expect(flash[:alert]).to eq("The project was not updated. Project title is required.")
       expect(repo.reload.categories.pluck(:name)).to eq(["Old"])
     end
 
