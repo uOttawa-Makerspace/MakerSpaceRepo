@@ -193,47 +193,6 @@ describe("accordion state", () => {
   });
 });
 
-describe("header", () => {
-  const header = `<div id="sticky-header"><nav class="navbar"></nav></div>`;
-  const scrollTo = (top) => {
-    document.documentElement.scrollTop = top;
-    document.dispatchEvent(new Event("scroll"));
-  };
-
-  beforeEach(() => {
-    document.body.innerHTML = header;
-    Object.defineProperty($("sticky-header"), "clientHeight", {
-      value: 100,
-      configurable: true,
-    });
-    load();
-  });
-
-  it("shrinks past the header height, and grows back only above half of it", () => {
-    const nav = document.querySelector(".navbar");
-    scrollTo(150);
-    expect(nav.classList.contains("header-small")).toBe(true);
-    scrollTo(70);
-    expect(nav.classList.contains("header-small")).toBe(true);
-    scrollTo(10);
-    expect(nav.classList.contains("header-small")).toBe(false);
-  });
-
-  it("ignores scrolling on a page without the header", () => {
-    document.body.innerHTML = "<p>no header</p>";
-    expect(() => scrollTo(150)).not.toThrow();
-  });
-
-  it("listens to scrolling once however many pages Turbo loads", () => {
-    load();
-    load();
-    const nav = document.querySelector(".navbar");
-    const add = vi.spyOn(nav.classList, "add");
-    scrollTo(150);
-    expect(add).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe("header login modal and quick access", () => {
   it("focuses the username field when the login modal opens", () => {
     document.body.innerHTML = `<div id="sticky-header"></div>

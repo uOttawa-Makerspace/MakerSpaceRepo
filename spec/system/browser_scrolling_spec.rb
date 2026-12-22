@@ -6,7 +6,8 @@ require "rails_helper"
 # a scroll the page or chromedriver makes is animated. Every click in a browser
 # spec scrolls its element into view instantly first, and blurs a focused field
 # the scroll left out of the window (spec/support/click_in_view.rb), so the
-# press cannot land while the page is still moving.
+# press cannot land while the page is still moving. The page itself does not
+# move its content when it is scrolled.
 RSpec.describe "Test browser scrolling", type: :system do
   def scroll_result(behaviour)
     page.evaluate_script(<<~JS)
@@ -36,6 +37,43 @@ RSpec.describe "Test browser scrolling", type: :system do
     _css, target, reached = scroll_result(', behavior: "instant"')
     expect(target).to be > 0
     expect(reached).to eq(target)
+  end
+
+  # The top of the page's main content, measured from the top of the document,
+  # once the page has handled its last scroll and every transition has ended.
+  def settled_content_top
+    page.evaluate_async_script(<<~JS)
+      var done = arguments[0];
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          var ends = document.getAnimations().map(function (animation) {
+            return animation.finished.catch(function () {});
+          });
+          Promise.all(ends).then(function () {
+            var main = document.querySelector("#main-content");
+            done(Math.round(main.getBoundingClientRect().top + window.scrollY));
+          });
+        });
+      });
+    JS
+  end
+
+  def scroll_to_y(top)
+    page.execute_script("window.scrollTo({ top: arguments[0], behavior: 'instant' })", top)
+  end
+
+  # A press is aimed at the place its element had just after the scroll, so the
+  # page must not move by itself while or after it scrolls.
+  it "keeps the content in its place when the page is scrolled past the header and back" do
+    log_in_as(create(:user, :regular_user), to: new_project_proposal_path)
+    wait_for_app_js
+    scroll_to_y(0)
+    at_the_top = settled_content_top
+    scroll_to_y(500)
+    expect(settled_content_top).to eq(at_the_top)
+    expect(page.evaluate_script("window.scrollY")).to eq(500)
+    scroll_to_y(0)
+    expect(settled_content_top).to eq(at_the_top)
   end
 
   def added_file_rows = ".input-group:has(> #new-file-input) ~ .input-group > button.btn-danger"
