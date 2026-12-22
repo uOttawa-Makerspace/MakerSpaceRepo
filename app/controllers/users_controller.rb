@@ -34,6 +34,8 @@ class UsersController < SessionsController
                 ]
 
   before_action :ensure_staff, only: %i[flag unflag remove_flag change_programs]
+  # The list brings its own container, like the other project lists.
+  before_action :no_container, only: :likes
 
   # Re-authentication (the current password on change_password / change_email) is throttled
   # per signed-in user, one budget shared with every other re-check (see ReauthThrottle).
@@ -368,7 +370,7 @@ class UsersController < SessionsController
   def joined_projects_of(user)
     return user.project_joins unless params[:show] == 'projects_assigned'
 
-    user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }])
+    user.project_joins.includes(project_proposal: [:user, { photos_attachments: :blob }]).order(:id)
   end
 
   # A deleted account's profile is shown to admins only (like its badges).

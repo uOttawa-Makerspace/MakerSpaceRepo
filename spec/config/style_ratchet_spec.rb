@@ -26,6 +26,9 @@ require "spec_helper"
 #   alert and an alert-... class, in either order. AlertComponent is the one place left out. Classes put
 #   together in Ruby (class_names, a variable, a second string) and in JavaScript are not counted.
 #   Mail templates are left out of both.
+# - hand-written picture cards (the card-img-top class) in app/views: MediaCardComponent draws them;
+# - hand-written dropdown menus (the dropdown-menu class) in app/views outside layouts/: LinkMenuComponent draws a
+#   menu of links.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -44,6 +47,9 @@ module StyleRatchet
   CSS_COMMENT = %r{/\*.*?\*/|(?<!\S)//[^\n]*}m
   TOKENS = %r{(?:\A|/)tokens/}
   MAIL_TEMPLATE = %r{\Aapp/views/(?:[^/]+_mailer/|layouts/mailer\.)}
+  # The class inside a class= attribute or a class: option.
+  PICTURE_CARD = /class[=:]\s*["'][^"']*?(?<![\w-])card-img-top(?![\w-])/
+  DROPDOWN_MENU = /class[=:]\s*["'][^"']*?(?<![\w-])dropdown-menu(?![\w-])/
 
   def self.strip_css_comments(text) = text.gsub(CSS_COMMENT, " ")
 
@@ -71,9 +77,15 @@ module StyleRatchet
     glob("app/{views,components,helpers}/**/*.{erb,rb}").grep_v(MAIL_TEMPLATE).grep_v(%r{/#{component}\.})
   end
 
+  def self.picture_cards(text) = text.scan(PICTURE_CARD).size
+
+  def self.dropdown_menus(text) = text.scan(DROPDOWN_MENU).size
+
   def self.stylesheets = glob("app/{javascript,components}/**/*.{scss,css}")
 
   def self.templates = glob("app/{views,components}/**/*.erb").grep_v(MAIL_TEMPLATE)
+
+  def self.views = templates.grep(%r{\Aapp/views/})
 
   def self.glob(pattern) = Dir.glob(pattern, base: ROOT).sort
 
@@ -108,11 +120,11 @@ RSpec.describe "Style ratchets" do
       "use an existing SCSS variable or CSS custom property (Bootstrap's or ours) instead of a new literal."
     ],
     "!important in stylesheets" => [
-      57, StyleRatchet.stylesheets, :importants,
+      56, StyleRatchet.stylesheets, :importants,
       "raise the selector's specificity, or set the Bootstrap variable the rule overrides, instead of !important."
     ],
     "Inline styles in view and component templates" => [
-      311, StyleRatchet.templates, :inline_styles,
+      305, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
     ],
     "Hand-written badges in views, components and helpers (literal classes; BadgeComponent and mail aside)" => [
@@ -126,6 +138,13 @@ RSpec.describe "Style ratchets" do
     "Hand-written alert boxes in views and components (literal classes; AlertComponent and mail aside)" => [
       45, StyleRatchet.markup_without("alert_component"), :hand_alerts,
       "render AlertComponent instead of writing the alert classes."
+    ],
+    "Hand-written picture cards in views" => [
+      10, StyleRatchet.views, :picture_cards, "draw the card with MediaCardComponent."
+    ],
+    "Hand-written dropdown menus in views outside layouts" => [
+      13, StyleRatchet.views.grep_v(%r{\Aapp/views/layouts/}), :dropdown_menus,
+      "draw a menu of links with LinkMenuComponent."
     ]
   }
 
@@ -298,6 +317,14 @@ RSpec.describe StyleRatchet do
       expect(described_class.markup_without("alert_component").grep(%r{/alert_component\.})).to eq([])
       expect(described_class.markup_without("badge_component"))
         .to include("app/components/deleted_account_badge_component.html.erb")
+    end
+  end
+
+  describe ".picture_cards and .dropdown_menus" do
+    it "count the class itself, not a longer class or an id that contains it" do
+      html = %(<img class="card-img-top w-100"><ul class="dropdown-menu dropdown-menu-end" id="sort-dropdown-menu">) +
+             %(<b class="card-img-top-left"></b><%= x class: "card-img-top" %><style>.dropdown-menu { }</style>)
+      expect([described_class.picture_cards(html), described_class.dropdown_menus(html)]).to eq([2, 1])
     end
   end
 

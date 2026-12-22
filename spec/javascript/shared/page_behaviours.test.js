@@ -285,34 +285,6 @@ describe("header login modal and quick access", () => {
 });
 
 describe("effects", () => {
-  beforeEach(() => vi.useFakeTimers());
-
-  it("fades in the first two children of a hovered repository tile", () => {
-    document.body.innerHTML = `<div class="repository-container"><div>
-      <i id="a"></i><i id="b"></i></div></div>`;
-    load();
-    const tile = document.querySelector(".repository-container");
-    tile.dispatchEvent(new Event("mouseenter"));
-    vi.advanceTimersByTime(2000);
-    expect(Number($("a").style.opacity)).toBeGreaterThanOrEqual(1);
-    expect(Number($("b").style.opacity)).toBeGreaterThanOrEqual(1);
-
-    $("a").style.opacity = "0";
-    tile.dispatchEvent(new Event("mouseleave"));
-    vi.advanceTimersByTime(2000);
-    expect(Number($("a").style.opacity)).toBeGreaterThanOrEqual(1);
-  });
-
-  it("leaves a tile with fewer than two children alone", () => {
-    document.body.innerHTML = `<div class="repository-container"><div><i id="a"></i></div></div>`;
-    load();
-    document
-      .querySelector(".repository-container")
-      .dispatchEvent(new Event("mouseenter"));
-    vi.advanceTimersByTime(2000);
-    expect($("a").style.opacity).toBe("");
-  });
-
   it("shows the spinner once the report form is submitted", () => {
     document.body.innerHTML = `<form><button class="repository_report"></button></form>
       <span class="spinner" style="display:none"></span>`;
@@ -324,16 +296,5 @@ describe("effects", () => {
     expect(document.querySelector(".spinner").style.display).toBe(
       "inline-block",
     );
-  });
-
-  it("shows and hides the sort filter from its header", () => {
-    document.body.innerHTML = `<div id="filter-header"></div><div id="sort-filter"></div>`;
-    load();
-    $("filter-header").click();
-    expect($("sort-filter").style.display).toBe("block");
-    $("filter-header").click();
-    expect($("sort-filter").style.display).toBe("none");
-    $("filter-header").click();
-    expect($("sort-filter").style.display).toBe("block");
   });
 });

@@ -4,41 +4,39 @@
     <%= tag.div(t('.none_makes', username: @repo_user.username), class: 'empty-repo') %>
 <% elsif params[:show] == 'projects_assigned' && @joined_projects.empty? %>
     <%= tag.div(t('.none_joined_projects', username: @repo_user.username), class: 'empty-repo') %>
+<% elsif params[:show] == 'projects_assigned' %>
+    <%# Every joined project is listed, so the line counts them as one page. %>
+    <% joined = @joined_projects.load.size %>
+    <%= render PaginationComponent.new(pagy: Pagy::Offset.new(count: joined, limit: joined), noun: t('pagination.nouns.joined_projects')) %>
+<% elsif params[:show] == 'makes' %>
+    <%= render PaginationComponent.new(pagy: @pagy_makes, noun: t('pagination.nouns.makes')) %>
 <% else %>
     <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.repositories')) %>
 <% end %>
-<%# The joined projects tab lists the joined proposals. The other tabs show their cards in a row, left out when neither their list nor the joined projects have anything. %>
+<%# The joined projects tab lists the joined proposals' cards. The other tabs show their repositories' cards, left out when neither their list nor the joined projects have anything. %>
 <% repos = params[:show] == 'makes' ? @makes : @repositories %>
 <% if params[:show] == 'projects_assigned' %>
-    <% @joined_projects.each do |joined_project| %>
-        <% project_proposal = joined_project.project_proposal %>
-        <div class="repository-container">
-            <div class="repo-display-wrapper" <%= "style=background-image:url('#{url_for(image_at_size(project_proposal.photos_in_upload_order.first, :repo_display_wrapper)) if project_proposal.photos.attached?}')" %> >
-                <%= link_to '', project_proposal_path(project_proposal), class: 'link' %>
+    <div class="row row-cols-1 row-cols-md-3 g-2">
+        <% @joined_projects.each do |joined_project| %>
+            <% project_proposal = joined_project.project_proposal %>
+            <% photo = project_proposal.photos_in_upload_order.first if project_proposal.photos.attached? %>
+            <div class="col">
+                <%= render MediaCardComponent.new(
+                      title: project_proposal.title,
+                      href: project_proposal_path(project_proposal),
+                      image: (url_for(image_at_size(photo, :repo_display_wrapper)) if photo)) do |card| %>
+                    <% card.with_footer do %>
+                        <%= card_byline(project_proposal.user) %>
+                        <%= card_date(project_proposal.created_at) %>
+                    <% end %>
+                <% end %>
             </div>
-            <div class="repo-info">
-                <div class="start">
-                    <div class="title">
-                        <%= link_to project_proposal.title, project_proposal_path(project_proposal) %>
-                    </div>
-                    <div>
-                        <% if project_proposal.has_user %>
-                            <%= t('common.by') %> <%= link_to project_proposal.user.username, user_path(project_proposal.user.username) %>
-                        <% else %>
-                            <%= t('.by_deleted_user') %>
-                        <% end %>
-                    </div>
-                    <div>
-                        <%= t('common.time_ago', time: time_ago_in_words(project_proposal.created_at)) %>
-                    </div>
-                </div>
-            </div>
-        </div>
-    <% end %>
+        <% end %>
+    </div>
 <% elsif repos.present? || @joined_projects.exists? %>
-    <div class="row">
+    <div class="row row-cols-1 row-cols-md-3 g-2">
         <% repos.each do |repository| %>
-            <div class="col-md-4 col-lg-4 g-2">
+            <div class="col">
                 <%= render 'repositories/repository_card', repository: repository %>
             </div>
         <% end %>

@@ -1686,7 +1686,7 @@
 2	spec/requests/project_proposals_request_spec.rb	Metrics/AbcSize
 3	spec/requests/project_proposals_request_spec.rb	Style/StringConcatenation
 29	spec/requests/public_pages_translation_request_spec.rb	Layout/LineLength
-17	spec/requests/public_repository_pages_translation_request_spec.rb	Layout/LineLength
+16	spec/requests/public_repository_pages_translation_request_spec.rb	Layout/LineLength
 19	spec/requests/questions_request_spec.rb	Layout/LineLength
 1	spec/requests/questions_request_spec.rb	Lint/AmbiguousBlockAssociation
 3	spec/requests/questions_request_spec.rb	Style/RegexpLiteral

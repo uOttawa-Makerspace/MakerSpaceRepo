@@ -52,8 +52,10 @@ RSpec.describe "Page structure is accessible", type: :system do
 
       visit "#{path}#{queries[spec]}"
       wait_for_page_settled
-      expect(page).to have_css("a.card-img-top img[alt='Card with photo']") if spec == "/explore"
-      expect(page).to have_css("a.card-img-top img[alt='Card without photo']") if spec == "/explore"
+      if spec == "/explore"
+        expect(page).to have_css(".card:has(img[src*='/representations/'][alt=''])", text: "Card with photo")
+        expect(page).to have_css(".card:has(img[src*='C_square'][alt=''])", text: "Card without photo")
+      end
       expect(page).to have_css("td.link-table a[aria-label]") if spec == "/admin/users/search"
       AxeAudit.record(AxeAudit.run(page, only: rules), spec, nil).map { |v| "#{spec} #{v.rule} #{v.selector}" }
     end
