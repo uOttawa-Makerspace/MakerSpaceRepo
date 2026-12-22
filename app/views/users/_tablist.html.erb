@@ -10,10 +10,12 @@
          role="tab" aria-selected="false"><%= t('.skills') %></a>
     </li>
 
-    <li class="nav-item">
-      <a class="nav-link" id="certifications-tab" data-bs-toggle="tab" href="#certifications-manager"
-         role="tab" aria-selected="false"><%= t('.certifications') %></a>
-    </li>
+    <% if @repo_user.certifications_visible_to?(current_user) %>
+      <li class="nav-item">
+        <a class="nav-link" id="certifications-tab" data-bs-toggle="tab" href="#certifications-manager"
+           role="tab" aria-selected="false"><%= t('.certifications') %></a>
+      </li>
+    <% end %>
 
     <li class="nav-item">
       <a class="nav-link" id="programs-tab" data-bs-toggle="tab" href="#programs-manager"
