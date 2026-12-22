@@ -171,7 +171,7 @@ RSpec.describe "Style ratchets" do
       4, StyleRatchet.markup_without("stat_card_component"), :number_cards, "render StatCardComponent."
     ],
     "Hand-written sort arrows in views and components" => [
-      5, StyleRatchet.templates, :hand_sorts, "render SortableHeaderComponent in a table with table-sort."
+      0, StyleRatchet.templates, :hand_sorts, "render SortableHeaderComponent in a table with table-sort."
     ]
   }
 

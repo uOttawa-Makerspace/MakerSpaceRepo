@@ -114,13 +114,15 @@ RSpec.describe "Sortable column headers", type: :request do
     expect(sortable_columns).to eq([columns(["Date Submitted", "Category", "Level", "Description", "Created by"])])
   end
 
-  it "sorts the columns of the proficient project requests" do
+  # DataTables builds that table and sorts it from its headers, over every request and not only the rows shown.
+  it "leaves the sorting of the proficient project requests to DataTables" do
     order = create(:order, :completed, user: create(:user, :regular_user))
     create(:order_item, status: "Waiting for approval", order: order)
     get requests_proficient_projects_path
 
-    expect(sortable_columns)
-      .to eq([columns(["User", "Title", "Submission Date", "User Comments", "Attached Files"])])
+    expect(sortable_columns).to eq([])
+    expect(response.parsed_body.css("table#prof-proj-requests thead th").map { |th| th.text.squish })
+      .to eq(["User", "Title", "Submission Date", "User Comments", "Attached Files", "Actions"])
   end
 
   it "sorts the columns of each printer model's usage" do

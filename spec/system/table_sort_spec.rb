@@ -149,6 +149,33 @@ RSpec.describe "Sorting the admin training sessions", type: :system, skip_bullet
   end
 end
 
+# DataTables sorts this table from its headers; the page adds no arrows of its own.
+RSpec.describe "Sorting the proficient project requests", type: :system, skip_bullet: true do
+  let(:admin) { create(:user, :admin) }
+
+  before do
+    %w[zoe amy].each do |name|
+      order = create(:order, :completed, user: create(:user, :regular_user, username: name))
+      create(:order_item, status: "Waiting for approval", order: order, user_comments: "Done")
+    end
+    log_in_as(admin, to: requests_proficient_projects_path)
+  end
+
+  def users = all("#prof-proj-requests tbody tr td:first-child").map { |cell| cell.text.strip }
+
+  it "sorts them by a header used with the keyboard" do
+    expect(page).to have_css(".dt-container #prof-proj-requests thead th", count: 6)
+
+    # DataTables starts on the first column, going up.
+    expect(page).to have_css("#prof-proj-requests thead th[aria-sort='ascending']", text: "User")
+    expect(users).to eq(%w[amy zoe])
+
+    find("#prof-proj-requests thead th", text: "User", match: :first).find("[role='button']").send_keys(:enter)
+    expect(page).to have_css("#prof-proj-requests thead th[aria-sort='descending']", text: "User")
+    expect(users).to eq(%w[zoe amy])
+  end
+end
+
 # A column whose cells all hold numbers (or a numeric sort key) sorts by value: the deposit column of a
 # key's history holds "$9.0" and the like, with the number as its sort key.
 RSpec.describe "Table sort arrows on a number column", type: :system, skip_bullet: true do
