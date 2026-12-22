@@ -3,7 +3,10 @@
 require "rails_helper"
 
 RSpec.describe PurgeProcessedOrderPayloadsJob, type: :job,
-                                                 mutant_expression: ["PurgeProcessedOrderPayloadsJob*", "ProcessedOrder.purge_payloads!"] do
+  mutant_expression: [
+    "PurgeProcessedOrderPayloadsJob*",
+    "ProcessedOrder.purge_payloads!",
+  ] do
   let(:now) { Time.zone.local(2026, 11, 3, 12, 0, 0) }
   let(:body) { { "id" => 1, "email" => "x@example.com" } }
 

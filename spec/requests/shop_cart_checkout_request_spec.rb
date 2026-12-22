@@ -744,8 +744,14 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
   # ------------------------------------------------------------- checkout
 
   describe "POST /orders (checkout math)",
-    mutant_expression: ["OrdersController#create", "Order.checkout!", "Order.checkout_blocker", "Order.debit_checkout!", "Order.create_project_kits!",
-                        "Order#checkout_lines"] do
+    mutant_expression: [
+      "OrdersController#create",
+      "Order.checkout!",
+      "Order.checkout_blocker",
+      "Order.debit_checkout!",
+      "Order.create_project_kits!",
+      "Order#checkout_lines",
+    ] do
     before { shop_log_in!(user) }
 
     # N+1 pinned

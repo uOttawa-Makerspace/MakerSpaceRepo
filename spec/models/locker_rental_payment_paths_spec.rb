@@ -6,8 +6,13 @@ require "rails_helper"
 # #record_payment, #locker_line_amount, #notification_mails (by delivered mail) and
 # #sync_shopify_draft_order_after_commit (by the exact Shopify calls).
 RSpec.describe LockerRental, type: :model,
-                              mutant_expression: ["LockerRental*", "LockerPayment.insert_with_ledger_entry", "LockerPayment.money",
-                                                  "LockerPayment#record_in_ledger", "LockerPayment#link_ledger_entry"] do
+  mutant_expression: [
+    "LockerRental*",
+    "LockerPayment.insert_with_ledger_entry",
+    "LockerPayment.money",
+    "LockerPayment#record_in_ledger",
+    "LockerPayment#link_ledger_entry",
+  ] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 

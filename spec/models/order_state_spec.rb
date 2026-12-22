@@ -2,15 +2,29 @@
 
 require "rails_helper"
 
+# rubocop:disable Rails/SkipsModelValidations -- sets up stored states that validations and callbacks would not write
+
 # What an order is (completed, cancelled, which status it shows), what checkout returns for each way it can end, and
 # the status check that lists and settles the orders whose two status columns disagree. The charge and the rows a
 # checkout writes are pinned end to end in shop_cart_checkout_request_spec.rb and cc_wallet_race_spec.rb.
 RSpec.describe Order, "state and checkout", type: :model,
-                                            mutant_expression: ["Order#completed?", "Order#status_name", "Order#cancelled?", "Order#cart_items",
-                                                                "Order#change_items!", "Order#refund_debits!", "Order#cancel!",
-                                                                "Order.checkout!", "Order.checkout_blocker", "Order.create_project_kits!",
-                                                                "Order.status_mismatched", "Order.settle_mismatched_statuses!",
-                                                                "Order.record_settlement", "Order.total_of", "Order#priced_items"] do
+  mutant_expression: [
+    "Order#completed?",
+    "Order#status_name",
+    "Order#cancelled?",
+    "Order#cart_items",
+    "Order#change_items!",
+    "Order#refund_debits!",
+    "Order#cancel!",
+    "Order.checkout!",
+    "Order.checkout_blocker",
+    "Order.create_project_kits!",
+    "Order.status_mismatched",
+    "Order.settle_mismatched_statuses!",
+    "Order.record_settlement",
+    "Order.total_of",
+    "Order#priced_items",
+  ] do
   let(:user) { create(:user, :regular_user) }
   let(:completed_row) { OrderStatus.find_by!(name: "Completed") }
   let(:in_progress_row) { OrderStatus.find_by!(name: "In progress") }
@@ -35,7 +49,7 @@ quantity: quantity)
       end
     end
 
-    it "is in progress when neither column says completed, also with a row that says In progress for a completed status" do
+    it "is in progress only when neither column says completed: a completed status counts over an In progress row" do
       open = Order.create!(user: user)
       reopened = Order.create!(user: user, status: :completed)
       reopened.update_column(:order_status_id, in_progress_row.id)
@@ -162,8 +176,8 @@ quantity: quantity)
 
     def checkout(order) = described_class.checkout!(order, user)
 
-    it "completes the cart for the user, stores the charged total, debits each line and returns the order and the kit projects" do
-      order = Order.create!(user: create(:user, :regular_user))
+    it "completes an ownerless cart for the user, debits each line, stores the total and returns the kit projects" do
+      order = Order.create!(user: nil)
       add_item(order, 10, quantity: 2)
       kit = add_item(order, 15, has_project_kit: true)
 
@@ -193,11 +207,13 @@ quantity: quantity)
     it "answers :already_completed with the order as found, and debits nothing" do
       order = Order.create!(user: user)
       add_item(order, 10)
+      stale = Order.find(order.id)
       order.update!(status: :completed)
 
-      outcome, found, kit_ids = checkout(order)
+      outcome, found, kit_ids = checkout(stale)
 
       expect([outcome, found.id, kit_ids]).to eq([:already_completed, order.id, []])
+      expect(found).to be_completed
       expect(user.get_total_cc).to eq(100)
     end
 
@@ -210,15 +226,6 @@ quantity: quantity)
       expect([outcome, found.id, kit_ids]).to eq([:invalid_items, order.id, []])
       expect(order.reload).to be_in_progress
       expect(user.get_total_cc).to eq(100)
-    end
-
-    it "answers :invalid, writing no debit, when the order does not save" do
-      order = Order.new(user: user)
-      order.order_items.build(proficient_project: create(:proficient_project, cc: 10), quantity: 1)
-      allow(order).to receive(:save).and_return(false)
-
-      expect(checkout(order)).to eq([:invalid, order, []])
-      expect(CcMoney.where(user: user).count).to eq(1)
     end
 
     it "refuses to run inside a caller's transaction, naming itself" do
@@ -243,10 +250,10 @@ quantity: quantity)
     let!(:agreeing_open) { Order.create!(user: user) }
     let!(:agreeing_completed) { Order.create!(user: user, status: :completed) }
     let!(:stale) { Order.create!(user: user).tap { |order| order.update_column(:order_status_id, completed_row.id) } }
-    let!(:missing_row) { Order.create!(user: user, status: :completed).tap { |order|
- order.update_column(:order_status_id, nil) } }
-    let!(:reopened) { Order.create!(user: user, status: :completed).tap { |order|
- order.update_column(:order_status_id, in_progress_row.id) } }
+    let!(:missing_row) do Order.create!(user: user, status: :completed).tap do |order|
+ order.update_column(:order_status_id, nil) end end
+    let!(:reopened) do Order.create!(user: user, status: :completed).tap do |order|
+ order.update_column(:order_status_id, in_progress_row.id) end end
     let!(:open_without_row) { Order.create!(user: user).tap { |order| order.update_column(:order_status_id, nil) } }
 
     def settlements
@@ -286,3 +293,4 @@ quantity: quantity)
     end
   end
 end
+# rubocop:enable Rails/SkipsModelValidations

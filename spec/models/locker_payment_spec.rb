@@ -3,8 +3,14 @@
 require "rails_helper"
 
 RSpec.describe LockerPayment, type: :model,
-                              mutant_expression: ["LockerPayment*", "LockerPayment.money", "LockerPayment#resolve!", "LockerPayment#resolution_columns",
-                                                  "LockerPayment#first_reversal_time", "LockerPayment#mark_applied!"] do
+  mutant_expression: [
+    "LockerPayment*",
+    "LockerPayment.money",
+    "LockerPayment#resolve!",
+    "LockerPayment#resolution_columns",
+    "LockerPayment#first_reversal_time",
+    "LockerPayment#mark_applied!",
+  ] do
   let!(:rental) { create(:locker_rental, :active) }
   let(:staff) { create(:user, :staff) }
 

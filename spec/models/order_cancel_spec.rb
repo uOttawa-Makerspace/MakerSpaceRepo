@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-RSpec.describe Order, "#cancel!" do
+RSpec.describe Order, "#cancel!", mutant_expression: ["Order#cancel!", "Order#refund_debits!"] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:buyer) { create(:user, :regular_user) }

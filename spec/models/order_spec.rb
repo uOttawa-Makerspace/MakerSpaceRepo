@@ -57,7 +57,16 @@ RSpec.describe Order, type: :model do
   end
 end
 # ---- Chunk 8 characterization (shop): money math and state ------------------
-RSpec.describe Order, type: :model do
+RSpec.describe Order, type: :model,
+  mutant_expression: [
+    "Order*",
+    "Order#completed?",
+    "Order#status_name",
+    "Order#cancelled?",
+    "Order#cart_items",
+    "Order#priced_items",
+    "Order.total_of",
+  ] do
   let(:user) { create(:user, :regular_user) }
 
   def add_item(order, cc, quantity: 1)
@@ -204,7 +213,8 @@ RSpec.describe Order, type: :model do
       expect(agreement(order)).to eq(["completed", "Completed", "Completed"])
     end
 
-    it "answers :invalid at checkout when the order does not save, debiting and writing nothing" do
+    it "answers :invalid at checkout when the order does not save, debiting and writing nothing",
+       mutant_expression: ["Order*", "Order.checkout!"] do
       order = Order.create!(user: user)
       add_item(order, 10)
       CcMoney.create!(user: user, cc: 10)

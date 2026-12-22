@@ -2,17 +2,22 @@
 
 require "rails_helper"
 
+# rubocop:disable Rails/SkipsModelValidations -- sets up stored states that validations and callbacks would not write
+
 # What staff's decision on a held payment, the settlement by an assignment and Shopify's void write, and how a Shopify
 # amount is read, by the stored rows and the values returned.
 RSpec.describe LockerPayment, "resolution and amounts", type: :model,
-                                                          mutant_expression: ["LockerPayment.money", "LockerPayment#resolve!",
-                                                                              "LockerPayment#resolution_columns",
-                                                                              "LockerPayment#first_reversal_time",
-                                                                              "LockerPayment#mark_applied!",
-                                                                              "LockerPayment#reverse_voided!",
-                                                                              "LockerPayment#record_reversal_in_ledger",
-                                                                              "LockerPayment#record_in_ledger",
-                                                                              "LockerPayment#link_ledger_entry"] do
+  mutant_expression: [
+    "LockerPayment.money",
+    "LockerPayment#resolve!",
+    "LockerPayment#resolution_columns",
+    "LockerPayment#first_reversal_time",
+    "LockerPayment#mark_applied!",
+    "LockerPayment#reverse_voided!",
+    "LockerPayment#record_reversal_in_ledger",
+    "LockerPayment#record_in_ledger",
+    "LockerPayment#link_ledger_entry",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
 
   let(:staff) { create(:user, :staff) }
@@ -44,7 +49,8 @@ RSpec.describe LockerPayment, "resolution and amounts", type: :model,
 
         expect(refunded).to have_attributes(status: "refunded", resolved_by_id: staff.id, resolved_at: Time.current,
                                             updated_at: Time.current, resolution_note: "ab", reversed_at: Time.current)
-        expect(dismissed.reload).to have_attributes(status: "dismissed", resolved_by_id: staff.id, resolved_at: Time.current,
+        expect(dismissed.reload).to have_attributes(status: "dismissed", resolved_by_id: staff.id,
+                                                    resolved_at: Time.current,
                                                     updated_at: Time.current, resolution_note: nil, reversed_at: nil)
       end
     end
@@ -142,7 +148,7 @@ amount: BigDecimal("42.50"))
       expect(payment.reload.ledger_entry_id).to be_nil
     end
 
-    it "does not link an entry to a payment that has one already, and keeps the loaded record in step with the stored one" do
+    it "does not link again a payment that has its entry, and keeps the loaded record in step with the stored one" do
       payment = create(:locker_payment, amount: 10)
       entry = PaymentLedgerEntry.record_payment(provider: Payments::ShopifyAdapter::PROVIDER,
                                                 provider_ref: payment.shopify_order_id, amount: 10)
@@ -154,3 +160,4 @@ amount: BigDecimal("42.50"))
     end
   end
 end
+# rubocop:enable Rails/SkipsModelValidations

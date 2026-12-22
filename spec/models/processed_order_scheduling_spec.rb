@@ -2,17 +2,30 @@
 
 require "rails_helper"
 
+# rubocop:disable Rails/SkipsModelValidations -- sets up stored states that validations and callbacks would not write
+
 # The inbox scheduler of ProcessedOrder (what is handed out, failed, reported and purged, and when) pinned by its
 # outcomes: the rows it changes, the values it returns and what it reports. The job specs
 # (dispatch_due_orders_job_spec.rb, apply_processed_order_job_spec.rb) pin the runs end to end.
 RSpec.describe ProcessedOrder, "scheduling", type: :model,
-                                             mutant_expression: ["ProcessedOrder.dispatch_due", "ProcessedOrder.fail_exhausted",
-                                                                 "ProcessedOrder.report_dispatch_failure", "ProcessedOrder.report_stranded",
-                                                                 "ProcessedOrder.purge_payloads!", "ProcessedOrder.voided_cancellation_applied?",
-                                                                 "ProcessedOrder.lock_order!", "ProcessedOrder#reapply!",
-                                                                 "ProcessedOrder.backoff", "ProcessedOrder.start_run!", "ProcessedOrder.record_failure!",
-                                                                 "ProcessedOrder.report_attempt", "ProcessedOrder.report_unrecorded",
-                                                                 "ProcessedOrder.refusal_note", "ProcessedOrder.receive!", "ProcessedOrder.error_summary"] do
+  mutant_expression: [
+    "ProcessedOrder.dispatch_due",
+    "ProcessedOrder.fail_exhausted",
+    "ProcessedOrder.report_dispatch_failure",
+    "ProcessedOrder.report_stranded",
+    "ProcessedOrder.purge_payloads!",
+    "ProcessedOrder.voided_cancellation_applied?",
+    "ProcessedOrder.lock_order!",
+    "ProcessedOrder#reapply!",
+    "ProcessedOrder.backoff",
+    "ProcessedOrder.start_run!",
+    "ProcessedOrder.record_failure!",
+    "ProcessedOrder.report_attempt",
+    "ProcessedOrder.report_unrecorded",
+    "ProcessedOrder.refusal_note",
+    "ProcessedOrder.receive!",
+    "ProcessedOrder.error_summary",
+  ] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 
@@ -26,10 +39,9 @@ RSpec.describe ProcessedOrder, "scheduling", type: :model,
     end
   end
 
-  def stored(ref, due_in: 0.seconds, status: "received", attempts: 0, topic: "orders/paid", payload: { "id" => ref }, 
-**columns)
+  def stored(ref, due_in: 0.seconds, topic: "orders/paid", payload: { "id" => ref }, **columns)
     order, = described_class.receive!(provider: "shopify", order_id: ref, topic: topic, payload: payload)
-    order.update_columns(status: status, attempts: attempts, next_attempt_at: now + due_in, **columns)
+    order.update_columns({ status: "received", attempts: 0, next_attempt_at: now + due_in }.merge(columns))
     order
   end
 
@@ -102,11 +114,17 @@ name: name).first
     it "reports the retry at attempts 1 and 5 as handled warnings, and the final failure as a handled error" do
       first = stored(1, attempts: 1, leased_until: now)
       last = stored(2, attempts: described_class::MAX_ATTEMPTS, leased_until: now)
+      fifth = stored(3, attempts: 5, leased_until: now)
 
       described_class.record_failure!(first.id, first.leased_until, error)
       described_class.record_failure!(last.id, last.leased_until, error)
+      described_class.record_failure!(fifth.id, fifth.leased_until, error)
 
-      retrying, failed = reports
+      retrying, failed, retrying_again = reports
+      expect(retrying_again.first).to be_a(ApplyProcessedOrderJob::OrderApplyRetrying)
+      expect(retrying_again.first.message).to eq("order 3 failed attempt 5, retrying (ArgumentError)")
+      expect(retrying_again.last).to eq(handled: true, severity: :warning,
+                                        context: { shopify_order_id: "3", attempts: 5, error_class: "ArgumentError" })
       expect(retrying.first).to be_a(ApplyProcessedOrderJob::OrderApplyRetrying)
       expect(retrying.first.message).to eq("order 1 failed attempt 1, retrying (ArgumentError)")
       expect(retrying.last).to eq(handled: true, severity: :warning,
@@ -133,17 +151,18 @@ name: name).first
     end
 
     it "reports nothing for a failed attempt that is not at attempt 1, 5 or the last" do
-      order = stored(1, attempts: 2, leased_until: now)
+      orders = [2, 4, 6, 9].map { |attempts| stored(attempts, attempts: attempts, leased_until: now) }
 
-      described_class.record_failure!(order.id, order.leased_until, error)
+      orders.each { |order| described_class.record_failure!(order.id, order.leased_until, error) }
 
+      expect(orders.map { |order| order.reload.last_error }).to all(eq("ArgumentError: bad"))
       expect(reports).to be_empty
     end
   end
 
   describe "without a given time" do
     it "uses the current time to hand out, fail, report and purge" do
-      spent = stored(1, attempts: described_class::MAX_ATTEMPTS, due_in: -3.hours)
+      spent = stored(1, attempts: described_class::MAX_ATTEMPTS, due_in: -3.hours, leased_until: now - 1.minute)
       stranded = stored(2, due_in: -3.hours)
       old = stored(3, status: "applied", applied_at: now - 1.year)
 
@@ -166,7 +185,7 @@ name: name).first
       expect(spent.reload.status).to eq("received")
     end
 
-    it "does not need a token to refuse a null one inside a caller's transaction" do
+    it "starts no run for a nil token, without raising inside a caller's transaction" do
       order = stored(1)
 
       expect(ApplicationRecord.transaction { described_class.start_run!(order.id, nil) }).to be_nil
@@ -264,7 +283,7 @@ name: name).first
 
     it "does not take the order's paid or fulfilled delivery for its cancellation" do
       stored(97, status: "applied", payload: { "id" => 97, "financial_status" => "voided" })
-      stored("97/fulfilled", status: "applied", topic: "orders/fulfilled", payload: { "financial_status" => "voided" })
+      stored(97, status: "applied", topic: "orders/fulfilled", payload: { "id" => 97, "financial_status" => "voided" })
 
       expect(applied?(97)).to be(false)
     end
@@ -272,7 +291,8 @@ name: name).first
 
   describe "#reapply!" do
     it "puts only that failed order back to received, due now, with its schedule, lease and error cleared" do
-      failed = stored(1, status: "failed", attempts: 10, last_error: "boom", leased_until: now + 1.hour, reported_at: now - 1.hour,
+      failed = stored(1, status: "failed", attempts: 10, last_error: "boom", leased_until: now + 1.hour,
+                         reported_at: now - 1.hour,
                          due_in: -3.hours)
       other = stored(2, status: "failed", attempts: 10, last_error: "boom")
 
@@ -305,8 +325,8 @@ name: name).first
 
       expect(old.reload.payload).to eq({})
       expect(old.updated_at).to eq(now)
-      [edge, recent, waiting, failed].each { |order|
- expect(order.reload.payload).to eq("id" => order.provider_ref.to_i) }
+      [edge, recent, waiting, failed].each do |order|
+ expect(order.reload.payload).to eq("id" => order.provider_ref.to_i) end
       expect(recent.updated_at).not_to eq(now)
     end
 
@@ -333,15 +353,16 @@ name: name).first
     end
 
     it "reports each failed order once, with its ref and attempts and no order data" do
-      spent = stored(1, attempts: max)
+      refs = [stored(1, attempts: max), stored(2, attempts: max)].map(&:provider_ref)
 
       described_class.fail_exhausted(now: now)
 
-      error, opts = reports.sole
-      expect(error).to be_a(ApplyProcessedOrderJob::OrderApplyFailed)
-      expect(error.message).to eq("order #{spent.provider_ref} could not be applied after #{max} attempts (the last one did not finish)")
-      expect(opts).to eq(handled: true, severity: :error,
-                         context: { shopify_order_id: spent.provider_ref, attempts: max, error_class: "AttemptDidNotFinish" })
+      expect(reports.map(&:first)).to all(be_a(ApplyProcessedOrderJob::OrderApplyFailed))
+      expect(reports.map { |error, opts| [error.message, opts] }).to match_array(refs.map do |ref|
+        ["order #{ref} could not be applied after #{max} attempts (the last one did not finish)",
+         { handled: true, severity: :error,
+           context: { shopify_order_id: ref, attempts: max, error_class: "AttemptDidNotFinish" } }]
+      end)
     end
 
     it "logs, by ref and error class only, a report that raised and still fails the order" do
@@ -352,13 +373,14 @@ name: name).first
       expect(described_class.fail_exhausted(now: now)).to eq([spent.provider_ref])
 
       expect(spent.reload.status).to eq("failed")
-      expect(Rails.logger).to have_received(:error).with("[ProcessedOrder] could not report spent order #{spent.provider_ref}: RuntimeError")
+      expect(Rails.logger).to have_received(:error)
+        .with("[ProcessedOrder] could not report spent order #{spent.provider_ref}: RuntimeError")
     end
 
-    it "marks no order failed and reports the class only when the update raises, inside a caller's open transaction too" do
+    it "fails no order and reports the class only when the update raises, also inside a caller's transaction" do
       spent = stored(1, attempts: max)
-      allow(described_class.connection).to(receive(:select_rows).and_wrap_original { |original, *|
- original.call("SELECT 1/0") })
+      allow(described_class.connection).to(receive(:select_rows).and_wrap_original do |original, *|
+ original.call("SELECT 1/0") end)
 
       result = nil
       ApplicationRecord.transaction do
@@ -383,8 +405,10 @@ context: { step: "fail_exhausted", error_class: "ActiveRecord::StatementInvalid"
       spent = stored(1, attempts: described_class::MAX_ATTEMPTS)
       other_spent = stored(2, attempts: described_class::MAX_ATTEMPTS)
       due = stored(3)
+      also_due = stored(4)
 
       expect(described_class.dispatch_due(id: due.id, now: now)).to eq([due.id])
+      expect(also_due.reload.leased_until).to be_nil
       expect([spent, other_spent].map { |order| order.reload.status }).to eq(%w[received received])
 
       described_class.dispatch_due(id: spent.id, now: now)
@@ -442,7 +466,8 @@ context: { step: "fail_exhausted", error_class: "ActiveRecord::StatementInvalid"
       expect(error).to be_a(ProcessedOrder::DispatchFailed)
       expect(error.message).to eq("queueing order #{first.id} failed (ActiveRecord::ConnectionNotEstablished)")
       expect(opts).to eq(handled: true, severity: :error,
-                         context: { step: "queue_order", order_id: first.id, error_class: "ActiveRecord::ConnectionNotEstablished" })
+                         context: { step: "queue_order", order_id: first.id,
+                                    error_class: "ActiveRecord::ConnectionNotEstablished" })
     end
 
     it "logs by class only, and does not raise, when even the report of a queueing failure raises" do
@@ -454,7 +479,8 @@ context: { step: "fail_exhausted", error_class: "ActiveRecord::StatementInvalid"
 
       expect(described_class.dispatch_due(now: now)).to eq([])
 
-      expect(Rails.logger).to have_received(:error).with("[ProcessedOrder] could not report ProcessedOrder::DispatchFailed: RuntimeError")
+      expect(Rails.logger).to have_received(:error)
+        .with("[ProcessedOrder] could not report ProcessedOrder::DispatchFailed: RuntimeError")
     end
   end
 
@@ -463,10 +489,13 @@ context: { step: "fail_exhausted", error_class: "ActiveRecord::StatementInvalid"
       stranded = stored(1, due_in: -3.hours, attempts: 2)
       fresh = stored(2, due_in: -1.hour)
       stored(3, due_in: -3.hours, status: "applied")
+      also_stranded = stored(4, due_in: -4.hours, attempts: 3)
 
-      expect(described_class.report_stranded(now: now)).to eq([stranded.provider_ref])
+      expect(described_class.report_stranded(now: now)).to contain_exactly(stranded.provider_ref, 
+also_stranded.provider_ref)
 
-      error, opts = reports.sole
+      expect(reports.size).to eq(2)
+      error, opts = reports.find { |_, o| o[:context][:shopify_order_id] == stranded.provider_ref }
       expect(error).to be_a(DispatchDueOrdersJob::StrandedOrder)
       expect(error.message).to eq("order #{stranded.provider_ref} has been waiting to be applied for over 2 hours")
       expect(opts).to eq(handled: true, severity: :error, 
@@ -476,3 +505,4 @@ context: { shopify_order_id: stranded.provider_ref, attempts: 2 })
     end
   end
 end
+# rubocop:enable Rails/SkipsModelValidations

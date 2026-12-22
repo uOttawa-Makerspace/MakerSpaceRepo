@@ -2,8 +2,19 @@
 
 require "rails_helper"
 
-RSpec.describe ProcessedOrder, mutant_expression: ["ProcessedOrder*", "ProcessedOrder.receive!", "ProcessedOrder.start_run!", "ProcessedOrder.record_failure!",
-                                                  "ProcessedOrder.report_attempt", "ProcessedOrder.report_unrecorded", "ProcessedOrder.refusal_note", "ProcessedOrder#reapply!"] do
+RSpec.describe ProcessedOrder,
+  mutant_expression: [
+    "ProcessedOrder*",
+    "ProcessedOrder.receive!",
+    "ProcessedOrder.start_run!",
+    "ProcessedOrder.record_failure!",
+    "ProcessedOrder.report_attempt",
+    "ProcessedOrder.report_unrecorded",
+    "ProcessedOrder.refusal_note",
+    "ProcessedOrder#reapply!",
+    "ProcessedOrder.error_summary",
+    "ProcessedOrder.backoff",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
 
   def store(order_id = 5001, topic: "orders/paid")

@@ -7,7 +7,11 @@ require "rails_helper"
 # touches memberships, CC Money or lockers (what applying does: apply_processed_order_job_spec.rb).
 # Every POST is signed with the test secret (spec/support/shopify_webhook_helpers.rb); wrongly signed or unsigned
 # POSTs are rejected with 401 (HMAC examples below).
-RSpec.describe "Shopify order webhooks (inbox)", type: :request, mutant_expression: ["CustomWebhooksController*", "ProcessedOrder.receive!"] do
+RSpec.describe "Shopify order webhooks (inbox)", type: :request,
+  mutant_expression: [
+    "CustomWebhooksController*",
+    "ProcessedOrder.receive!",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
   include ActiveJob::TestHelper
 
@@ -146,7 +150,11 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request, mutant_expressi
     end
   end
 
-  describe "orders/fulfilled", mutant_expression: ["CustomWebhooksController#orders_fulfilled", "ProcessedOrder.receive!"] do
+  describe "orders/fulfilled",
+    mutant_expression: [
+      "CustomWebhooksController#orders_fulfilled",
+      "ProcessedOrder.receive!",
+    ] do
     let(:fulfilled) { { id: 9020, financial_status: "pending", tags: [LockerRental.draft_order_operating_tag] } }
 
     it "stores a pending locker order as its own unit (ref '<id>/fulfilled') and queues the job" do

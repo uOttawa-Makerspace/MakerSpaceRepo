@@ -9,7 +9,10 @@ require "rails_helper"
 # reverses the payment. Deterministic interleaving: the main thread waits until Postgres reports a backend blocked on a
 # lock.
 RSpec.describe ShopOrderApplier, "cash delivery and cancellation under concurrency", type: :model,
-                                                                                   mutant_expression: ["ShopOrderApplier*", "ProcessedOrder.lock_order!"] do
+  mutant_expression: [
+    "ShopOrderApplier*",
+    "ProcessedOrder.lock_order!",
+  ] do
   self.use_transactional_tests = false
   include ActiveJob::TestHelper
 

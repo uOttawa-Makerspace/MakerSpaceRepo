@@ -7,9 +7,14 @@ require "rails_helper"
 # webhook does (ProcessedOrder.receive!) and runs the job once. Every error is retried by the job: a run that
 # fails leaves the order received with its attempt counted and a retry queued.
 RSpec.describe ApplyProcessedOrderJob, type: :job,
-                                        mutant_expression: ["ApplyProcessedOrderJob*", "ProcessedOrder.start_run!", "ProcessedOrder.record_failure!",
-                                                            "ProcessedOrder.report_attempt", "ProcessedOrder.report_unrecorded",
-                                                            "ProcessedOrder.refusal_note"] do
+  mutant_expression: [
+    "ApplyProcessedOrderJob*",
+    "ProcessedOrder.start_run!",
+    "ProcessedOrder.record_failure!",
+    "ProcessedOrder.report_attempt",
+    "ProcessedOrder.report_unrecorded",
+    "ProcessedOrder.refusal_note",
+  ] do
   include ActiveSupport::Testing::TimeHelpers
   include ActiveJob::TestHelper
 
@@ -473,11 +478,18 @@ RSpec.describe ApplyProcessedOrderJob, type: :job,
   # An order is applied as a whole or not at all, and every error is retried: nothing is lost because the payload
   # is stored. Decisions (the order names something that does not exist) apply what can be applied and are reported.
   describe "the inbox contract",
-           mutant_expression: ["ApplyProcessedOrderJob", "ShopOrderApplier", "ShopOrderApplier::LockerHandler",
-                               "ShopOrderApplier::MembershipHandler", "ShopOrderApplier::CcMoneyHandler",
-                               "ShopOrderApplier::Handler",
-                               "ProcessedOrder.start_run!", "ProcessedOrder.record_failure!", "ProcessedOrder.report_attempt",
-                               "ProcessedOrder.report_unrecorded"] do
+           mutant_expression: [
+             "ApplyProcessedOrderJob",
+             "ShopOrderApplier",
+             "ShopOrderApplier::LockerHandler",
+             "ShopOrderApplier::MembershipHandler",
+             "ShopOrderApplier::CcMoneyHandler",
+             "ShopOrderApplier::Handler",
+             "ProcessedOrder.start_run!",
+             "ProcessedOrder.record_failure!",
+             "ProcessedOrder.report_attempt",
+             "ProcessedOrder.report_unrecorded",
+           ] do
     let(:reports) { [] }
 
     before { allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] } }
