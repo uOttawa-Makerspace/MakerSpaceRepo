@@ -22,10 +22,23 @@ class ApplicationMailDeliveryJob < ActionMailer::MailDeliveryJob
     Errno::ECONNRESET, Errno::ECONNREFUSED, Errno::ETIMEDOUT, Errno::EHOSTUNREACH, Errno::EPIPE
   ].freeze
 
+  # The arguments hold addresses and what people wrote, so they are not written to the log or the structured events.
+  # The mailer and action are, beside the job id that the other lines about the job carry.
+  self.log_arguments = false
+  after_enqueue :log_mail_name
+  before_perform :log_mail_name
+
   retry_on(*TRANSIENT_ERRORS, wait: ->(executions) { RETRY_WAITS.fetch(executions - 1) },
                          attempts: RETRY_WAITS.size + 1)
 
   discard_on ActiveJob::DeserializationError do |job, error|
     Rails.logger.warn("Discarded #{job.class.name} #{job.job_id}: #{error.message}")
+  end
+
+  private
+
+  def log_mail_name
+    mailer, action = arguments
+    logger.info("#{mailer}##{action} (Job ID: #{job_id})")
   end
 end
