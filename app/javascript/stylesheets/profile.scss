@@ -7,6 +7,27 @@
   display: block;
 }
 
+// From md up the picture and details stand beside the name and the tabs, which come
+// before and after them in the page, with a line between. Bootstrap's grid cannot make
+// one column stand beside two. The columns are its 4 and 8 of 12.
+@include media-breakpoint-up(md) {
+  .profile-layout {
+    display: grid;
+    grid-template-columns: 33.33333333% minmax(0, 1fr); // as col-md-4 and col-md-8
+    grid-template-rows: auto 1fr;
+  }
+
+  .profile-sidebar {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .profile-column {
+    grid-column: 2;
+    border-left: var(--bs-border-width) solid var(--bs-border-color);
+  }
+}
+
 .profile-head h5 {
   color: var(--mr-color-text);
 }

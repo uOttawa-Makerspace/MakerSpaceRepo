@@ -2,7 +2,8 @@
 
 require "rails_helper"
 
-# The repository lists of a profile stand under the tabs for every viewer.
+# The order and nesting of a profile's parts: the name first, then the picture, then the tabs, and the
+# repositories under the tabs for every viewer.
 RSpec.describe "Profile page layout", type: :request, mutant_expression: "UsersController#show" do
   let(:owner) { create(:user, :regular_user) }
 
@@ -33,5 +34,19 @@ RSpec.describe "Profile page layout", type: :request, mutant_expression: "UsersC
 
     column = doc.at_css("#myTab").parent
     expect(column.css("#user-restore, #user-show-links").map { |e| e["id"] }).to eq(%w[user-restore user-show-links])
+  end
+
+  it "reads the name, reputation and membership before the picture and the tabs" do
+    owner.update_columns(reputation: 42)
+    log_in(owner)
+
+    get user_path(owner.username)
+
+    expect(doc.at_css(".profile-head").text.squish).to include("42 Reputation")
+    parts = [".profile-head", "h1.fs-3", "a[href='#{memberships_path}'].rounded-pill"]
+    parts += ["img.profile-img", ".profile-work", "#myTab"]
+    order = doc.css(parts.join(", "))
+               .map { |e| e["id"] || e["class"].to_s.split.first || e.name }
+    expect(order).to eq(%w[profile-head fs-3 d-flex profile-img profile-work myTab])
   end
 end
