@@ -61,6 +61,13 @@ RSpec.describe ErrorReporting::AirbrakeSubscriber do
       Rails.error.report(error, handled: true, source: "application.x", context: { source: "api_v1" })
     end
 
+    it "sends the running controller by name, and keeps the names a caller gives itself" do
+      expect(Airbrake).to receive(:notify)
+        .with(error, hash_including(controller: "users", action: "cancel", job: "HelpFilingJob"))
+      Rails.error.report(error, handled: true,
+                                context: { controller: UsersController.new, action: "cancel", job: "HelpFilingJob" })
+    end
+
     it "puts the request id and reference of the context on the notice context" do
       notice = Struct.new(:context).new({}).tap { |n| n.define_singleton_method(:[]) { |_k| context } }
       allow(Airbrake).to receive(:notify).with(error, anything).and_yield(notice)
