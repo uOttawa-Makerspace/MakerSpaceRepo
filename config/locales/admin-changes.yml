@@ -3,6 +3,7 @@
 en:
   admin_changes:
     title: "Change history"
+    table_name: "Recorded changes"
     user_title: "Change history of %{name}"
     empty: "No change has been recorded."
     show_all: "Show all"
@@ -54,6 +55,7 @@ en:
 fr:
   admin_changes:
     title: "Historique des modifications"
+    table_name: "Modifications enregistrées"
     user_title: "Historique des modifications de %{name}"
     empty: "Aucune modification n'a été enregistrée."
     show_all: "Tout afficher"

@@ -1,26 +1,26 @@
 <% provide(:title, 'Coupon Codes') %>
 <h1 class=" text-center">Coupon Codes</h1>
 <h3 class="text-center">New Coupon Code</h3>
-<%= form_for @coupon_code, html: { class: 'row mb-5' } do |f| %>
-  <div class="col-3 d-inline">
+<%= form_for @coupon_code, html: { class: 'row gy-3 gy-md-0 mb-5' } do |f| %>
+  <div class="col-12 col-md-3 d-inline">
     <div class="form-group form-floating">
       <%= f.text_field :code, class: 'form-control' %>
       <%= f.label :code %>
     </div>
   </div>
-  <div class="col-3 d-inline">
+  <div class="col-12 col-md-3 d-inline">
     <div class="form-group form-floating">
       <%= f.number_field :cc_cost, class: 'form-control' %>
       <%= f.label :cc_cost %>
     </div>
   </div>
-  <div class="col-3 d-inline">
+  <div class="col-12 col-md-3 d-inline">
     <div class="form-group form-floating">
       <%= f.number_field :dollar_cost, class: 'form-control' %>
       <%= f.label :dollar_cost, 'Dollars off' %>
     </div>
   </div>
-  <div class="col-3 d-inline"><%= f.submit 'Create Coupon Code', class: 'btn btn-primary' %>
+  <div class="col-12 col-md-3 d-inline"><%= f.submit 'Create Coupon Code', class: 'btn btn-primary' %>
   </div>
 <% end %>
 
