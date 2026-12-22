@@ -1241,17 +1241,34 @@ RSpec.describe User, type: :model do
   end
 
   describe "department and identity_readable" do
-    it "department is nil without a program" do
+    it "department is nil without a program", mutant_expression: ["User", "User#department"] do
       expect(build(:user, program: nil).department).to be_nil
     end
 
-    it "department looks up the UniProgram, trimming ' in'" do
+    it "department looks up the UniProgram, trimming ' in'", mutant_expression: ["User", "User#department"] do
       UniProgram.create!(program: "Software Engineering", department: "EECS", faculty: "Engineering", level: "undergrad")
       # gsub(' in','') removes only the word " in" from the user's program string and tries the result as an alternative
       UniProgram.create!(program: "BASc Software Engineering", department: "EECS2", faculty: "Engineering", level: "undergrad")
       expect(build(:user, program: "Software Engineering").department).to eq("EECS")
       expect(build(:user, program: "BASc in Software Engineering").department).to eq("EECS2")
       expect(build(:user, program: "Unknown Thing").department).to be_nil
+    end
+
+    it "department takes the active program first, then the department first by name",
+       mutant_expression: ["User", "User#department"] do
+      rows = [["Alpha", "Bachelor", false], ["Zoology", "Doctorate", true], ["Mechanics", "Master's", true]]
+      rows.each do |department, level, active|
+        create(:uni_program, program: "Shared", department: department, level: level, active: active)
+      end
+
+      expect(build(:user, program: "Shared").department).to eq("Mechanics")
+    end
+
+    it "department finds a program listed with ' in' under its own name",
+       mutant_expression: ["User", "User#department"] do
+      UniProgram.create!(program: "BSc in Physics", department: "PHY", faculty: "Science", level: "undergrad")
+
+      expect(build(:user, program: "BSc in Physics").department).to eq("PHY")
     end
 
     describe "#identity_readable" do
