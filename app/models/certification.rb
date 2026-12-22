@@ -37,19 +37,19 @@ class Certification < ApplicationRecord
   end
 
   # Applies a staff change (active, demotion_reason) and the matching flag on the user as one write:
-  # a demotion records who did it and adds the demotion sentence to the user's flag message; a
-  # restore removes that sentence and unflags the user once the message is empty. Only the two flag
-  # columns of the user change, saved without validating unrelated user fields. Raises
+  # a demotion records who did it and adds the demotion sentence to the user's flag message, in place of the
+  # one it wrote before; a restore removes that sentence and unflags the user once the message is empty. Only
+  # the two flag columns of the user change, saved without validating unrelated user fields. Raises
   # ActiveRecord::RecordInvalid, with nothing saved, when the certification cannot be saved. A demotion or a restore
   # is recorded in the user's change history with `by`; a change of the reason alone is not.
   def update_standing!(attributes, by:)
     transaction do
-      past_reason = demotion_reason
+      other_flags = flag_message_without_demotion
       assign_attributes(attributes)
       self.demotion_staff = by unless active
       save!
       record_standing_change(by) if saved_change_to_active?
-      user.assign_attributes(active ? cleared_flag(past_reason) : demotion_flag)
+      user.assign_attributes(active ? cleared_flag(other_flags) : demotion_flag(other_flags))
       user.save!(validate: false)
     end
   end
@@ -61,6 +61,15 @@ class Certification < ApplicationRecord
 
     training_id = training_session&.training_id || proficient_project_session&.proficient_project&.training_id
     training_id.present? && Certification.held_by(user_id, training_id, level).exists?
+  end
+
+  # Why this deactivated certification cannot be restored, as the key of a message, or nil when it can be: nothing
+  # says which training it was for, or the user holds the same one already.
+  def restore_refusal
+    return if active
+    return :restore_without_training unless training_known? && training
+
+    :restore_duplicate if duplicate_held?
   end
 
   # Every certification (active or not) a user earned through approvals of any proficient project
@@ -164,8 +173,18 @@ class Certification < ApplicationRecord
     self.share_token = self.class.generate_share_token if share_token.blank?
   end
 
+  # The training session or the project approval that granted it; nil for an old row that names neither.
+  def earned_through
+    training_session || proficient_project_session
+  end
+
+  # The level it was earned at: the training session's, or its own when it was earned through a proficient project.
+  def earned_level
+    training_session ? training_session.level : level
+  end
+
   def get_badge_path
-    "images/badges/#{TrainingLevel.medal(training_session&.level)}.png"
+    "images/badges/#{TrainingLevel.medal(earned_level)}.png"
   end
 
   # Loads what a list of people shows of their certifications, in the same number of queries however many there
@@ -173,10 +192,16 @@ class Certification < ApplicationRecord
   # project. Returns the people.
   def self.preload_for_people(users)
     ActiveRecord::Associations::Preloader.new(records: users, associations: :certifications).call
-    certs = users.flat_map(&:certifications)
+    preload_trainings_and_trainers(users.flat_map(&:certifications))
+    users
+  end
+
+  # Loads the training and the trainer of each certification, through its session or its proficient project, in the
+  # same number of queries however many there are. Returns the certifications.
+  def self.preload_trainings_and_trainers(certs)
     preload_trainings(certs)
     preload_by_origin(certs, :user, :user)
-    users
+    certs
   end
 
   # The user's highest certification in each training they hold one for, with the training and
@@ -216,12 +241,14 @@ class Certification < ApplicationRecord
   private_class_method :highest_of
 
   # Inactive certifications whose user name, training name (either language) or demotion reason
-  # contains the text.
+  # contains the text, whether earned in a training session or through a proficient project.
+  # Each is listed once: a project approved again after a revoke adds a second session to the same certification.
   def self.filter_by_attribute(value)
     return inactive if value.blank?
 
-    inactive.joins(:user, :training)
+    matching = inactive.joins(:user).with_training
       .matching_text(value, "demotion_reason", "users.name", "trainings.name_en", "trainings.name_fr")
+    inactive.where(id: matching.select(:id))
   end
 
   # Certifications with their training known in SQL, whether earned in a training session or
@@ -251,7 +278,8 @@ class Certification < ApplicationRecord
   end
   private_class_method :top_ranked
 
-  # Loads the training of each certification, through its session or its proficient project.
+  # Loads the training of each certification, through its session or its proficient project. The empty session of a
+  # project certification is marked loaded too (no query), since #training looks at it first.
   def self.preload_trainings(certs)
     by_session, by_project = certs.partition(&:training_session_id)
     ActiveRecord::Associations::Preloader.new(records: by_session, associations: { training_session: :training }).call
@@ -261,10 +289,10 @@ class Certification < ApplicationRecord
     ).call
   end
 
-  # A session certification ranks by its session's level, a project-only one by its own level.
+  # A certification ranks by the level it was earned at.
   # A level outside Beginner, Intermediate and Advanced has no rank.
   def rank
-    TrainingLevel.rank(training_session_id ? training_session.level : level)
+    TrainingLevel.rank(earned_level)
   end
 
   def training_known?
@@ -311,13 +339,22 @@ class Certification < ApplicationRecord
     "; This user was demoted in '#{name}' because '#{reason}'"
   end
 
-  def cleared_flag(past_reason)
-    message = user.flag_message.to_s.gsub(demotion_sentence(training.name_en, past_reason), "")
-    { flag_message: message, flagged: message.blank? ? false : user.flagged }
+  # The user's flag message without the one sentence this certification's demotion wrote: a second certification
+  # demoted in the same training for the same reason keeps its own. The sentence names the training in the
+  # language of the admin who demoted, so it is looked for in both.
+  def flag_message_without_demotion
+    message = user.flag_message.to_s
+    return message if active
+
+    sentences = [training.name_en, training.name_fr].map { |name| demotion_sentence(name, demotion_reason) }
+    message.sub(sentences.find { |sentence| message.include?(sentence) }.to_s, "")
   end
 
-  def demotion_flag
-    sentence = demotion_sentence(training.localized_name, demotion_reason)
-    { flag_message: user.flag_message.to_s + sentence, flagged: true }
+  def cleared_flag(other_flags)
+    { flag_message: other_flags, flagged: other_flags.blank? ? false : user.flagged }
+  end
+
+  def demotion_flag(other_flags)
+    { flag_message: other_flags + demotion_sentence(training.localized_name, demotion_reason), flagged: true }
   end
 end

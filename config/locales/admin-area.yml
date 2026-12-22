@@ -312,6 +312,7 @@ en:
         demoted_by: "Demoted By"
         action: "Action"
       staff_not_available: "Staff not available"
+      demoted: "(demoted)"
       reinstate: "Reinstate"
       flash:
         updated: "Action completed."
@@ -667,6 +668,7 @@ fr:
         demoted_by: "Rétrogradée par"
         action: "Action"
       staff_not_available: "Membre du personnel inconnu"
+      demoted: "(rétrogradée)"
       reinstate: "Rétablir"
       flash:
         updated: "Action effectuée."
