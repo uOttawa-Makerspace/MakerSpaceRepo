@@ -37,6 +37,7 @@ module AgentInstructions
   FENCED_BLOCK = /^\s*```.*?^\s*```/m
   BACKTICKED = /`([^`\n]+)`/
   READ_ONLY_TOOLS = %w[Read Grep Glob].freeze
+  REVIEWER_MODELS = { "code-reviewer" => "opus", "security-reviewer" => "opus", "style-reviewer" => "sonnet" }.freeze
   NESTED_CLAUDE = "@AGENTS.md\n"
   ROOT_CLAUDE = "@AGENTS.md\n@AGENTS.local.md\n"
   SHELL_TOKEN = /'[^']*'|"(?:\\.|[^"\\])*"|&&|\|\||\|&|[;|&\n]|[^'"&|;\n]+|['"]/
@@ -195,15 +196,16 @@ RSpec.describe "Agent instructions" do
   end
 
   describe "frontmatter" do
-    it "gives every reviewer agent its name, a description, read-only tools and the sonnet model" do
-      expect(AgentInstructions.agent_files).not_to be_empty
+    it "gives every reviewer agent its name, a description, read-only tools and its model" do
+      expect(AgentInstructions.agent_files.map { |path| File.basename(path, ".md") })
+        .to match_array(AgentInstructions::REVIEWER_MODELS.keys)
       AgentInstructions.agent_files.each do |path|
         meta = AgentInstructions.frontmatter(path)
         tools = meta["tools"].to_s.split(",").map(&:strip)
 
         expect(meta["name"]).to eq(File.basename(path, ".md")), path
         expect(meta["description"].to_s).not_to be_empty, path
-        expect(meta["model"]).to eq("sonnet"), path
+        expect(meta["model"]).to eq(AgentInstructions::REVIEWER_MODELS.fetch(meta["name"])), path
         expect(tools).not_to be_empty, path
         expect(tools - AgentInstructions::READ_ONLY_TOOLS).to be_empty, "#{path} may only read and search"
       end
