@@ -178,14 +178,16 @@ RSpec.describe "Role preview", type: :request do
       expect(admin.reload.role).to eq("admin")
     end
 
-    it "refuses a direct upload with 403 and the message, and makes no blob" do
+    it "refuses a direct upload with 403 and the message, and makes no blob",
+      mutant_expression: "DirectUploadAuthentication*" do
       expect { post rails_direct_uploads_path, params: upload_payload, as: :json }
         .not_to change(ActiveStorage::Blob, :count)
       expect(response).to have_http_status(:forbidden)
       expect(response.parsed_body).to eq("error" => read_only)
     end
 
-    it "words the upload refusal in the session's language" do
+    it "words the upload refusal in the session's language",
+      mutant_expression: "DirectUploadAuthentication*" do
       get root_path(locale: "fr")
 
       post rails_direct_uploads_path, params: upload_payload, as: :json
@@ -194,7 +196,8 @@ RSpec.describe "Role preview", type: :request do
       expect(response.parsed_body).to eq("error" => french_read_only)
     end
 
-    it "words the upload refusal in the account's saved language when the session chose none" do
+    it "words the upload refusal in the account's saved language when the session chose none",
+      mutant_expression: "DirectUploadAuthentication*" do
       admin.update!(locale: "fr")
 
       post rails_direct_uploads_path, params: upload_payload, as: :json
@@ -202,7 +205,8 @@ RSpec.describe "Role preview", type: :request do
       expect(response.parsed_body).to eq("error" => french_read_only)
     end
 
-    it "does not refuse a Bearer upload that comes with a stale previewing cookie (the token never previews)" do
+    it "does not refuse a Bearer upload that comes with a stale previewing cookie (the token never previews)",
+      mutant_expression: "DirectUploadAuthentication*" do
       admin.bump_token_version!
       bearer = { "Authorization" => "Bearer #{admin.reload.token}" }
 
@@ -210,7 +214,8 @@ RSpec.describe "Role preview", type: :request do
         .to change(ActiveStorage::Blob, :count).by(1)
     end
 
-    it "stops previewing, uploads included, once the account is no longer an admin" do
+    it "stops previewing, uploads included, once the account is no longer an admin",
+      mutant_expression: "DirectUploadAuthentication*" do
       admin.change_role!("staff")
       expect { post rails_direct_uploads_path, params: upload_payload, as: :json }
         .to change(ActiveStorage::Blob, :count).by(1)
