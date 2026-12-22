@@ -2,9 +2,8 @@
 
 require "rails_helper"
 
-# The sort arrows in the admin announcements table headers (src/sorting.js
-# sortTable). Each column sorts ascending on its first click and flips on each
-# click after that. Real login, real page JS.
+# The sortable headers of the admin announcements table (SortableHeaderComponent and the table-sort controller).
+# Each column sorts ascending on its first click and flips on each click after that. Real login, real page JS.
 RSpec.describe "Table sort arrows", type: :system do
   let(:admin) { create(:user, :admin) }
 
@@ -20,7 +19,7 @@ RSpec.describe "Table sort arrows", type: :system do
   end
 
   def sort_by(header)
-    find("table.sessions-table th", text: header).find("span").click
+    find("table.sessions-table th", text: header).find("button").click
   end
 
   it "sorts a text column ascending, ignoring case, then descending on the next click" do
@@ -50,6 +49,27 @@ RSpec.describe "Table sort arrows", type: :system do
     sort_by("Description")
     expect(page).to have_css("table.sessions-table tbody tr:last-child td", text: "short row")
     expect(descriptions).to eq(["charlie note", "Bravo note", "Alpha note"])
+  end
+
+  # The sort is done when the header says so; the rows are read after that.
+  def header(text) = find("table.sessions-table th", text: text)
+
+  it "is reached and used with the keyboard, the header saying which way it is sorted" do
+    button = header("Description").find("button")
+    button.send_keys(:enter)
+
+    expect(page).to have_css("table.sessions-table th[aria-sort='ascending']", text: "Description")
+    expect(descriptions).to eq(["Alpha note", "Bravo note", "charlie note"])
+    expect(page.evaluate_script("document.activeElement.textContent.trim()")).to eq("Description")
+
+    button.send_keys(:space)
+    expect(page).to have_css("table.sessions-table th[aria-sort='descending']", text: "Description")
+    expect(descriptions).to eq(["charlie note", "Bravo note", "Alpha note"])
+
+    sort_by("Date Submitted")
+    expect(page).to have_css("table.sessions-table th[aria-sort='ascending']", text: "Date Submitted")
+    expect(page).to have_css("table.sessions-table th[aria-sort]", count: 1)
+    audit_accessibility
   end
 
   it "keeps a direction for each column, so a column sorts ascending on its first click" do

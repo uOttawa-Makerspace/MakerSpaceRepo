@@ -20,10 +20,19 @@ RSpec.describe "Sortable column headers", type: :request do
   end
 
   def sortable_headers(table)
-    table.css("thead th").each_with_object({}) do |header, columns|
-      arrow = header.at_css("span[onclick^='sortTable']")
-      columns[header.text.squish] = arrow["onclick"][/, (\d+)/, 1].to_i if arrow
+    table.css("thead th").each_with_index.with_object({}) do |(header, position), columns|
+      column = sorted_column(header, position)
+      columns[header.text.squish] = column if column
     end
+  end
+
+  # A header's button sorts the column it stands in, in a table that has the controller. An arrow names its column.
+  def sorted_column(header, position)
+    arrow = header.at_css("span[onclick^='sortTable']")
+    return arrow["onclick"][/, (\d+)/, 1].to_i if arrow
+
+    button = header.at_css("button[data-action='table-sort#sort']")
+    position if button && header.ancestors("[data-controller~='table-sort']").any?
   end
 
   def columns(names, from: 0) = names.each_with_index.to_h { |name, i| [name, i + from] }
