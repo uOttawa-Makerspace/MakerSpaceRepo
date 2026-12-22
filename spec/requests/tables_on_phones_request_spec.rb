@@ -92,6 +92,28 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     expect_boxed(["Replicator 2 printers", "table.table-0"], ["Ultimaker 2+ printers", "table.table-1"])
   end
 
+  it "boxes the staff list of training sessions, keeping the class it is sorted by" do
+    get staff_training_sessions_path
+
+    expect_boxed(["Training sessions", "table.sessions-table.text-center"])
+  end
+
+  it "boxes the users to start a training session with" do
+    admin.update!(space: space)
+    get new_staff_training_session_path
+
+    expect_boxed(["Users inside Makerspace", "table#staff-users-table.staff-table"])
+    expect(response.parsed_body.css("table h3")).to be_empty
+  end
+
+  it "boxes both user lists of a training session" do
+    session = create(:training_session, user: admin, space: space, training: training, level: "Beginner")
+    get staff_training_session_path(session)
+
+    expect_boxed(["Users in this training session", "table.training-session-users-table"],
+                 ["Users inside Makerspace", "table.space-users-table"])
+  end
+
   it "names the boxes in French for a French reader" do
     create(:membership_tier)
     get printer_types_path, params: { locale: "fr" }

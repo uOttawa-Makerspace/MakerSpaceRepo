@@ -26,8 +26,8 @@
         <%= select_tag 'user_id', options_for_select(User.staff_options), prompt: 'Select instructor', class: 'form-control form-select', aria: { label: t('common.names.instructor') }, data: { placeholder: t('common.names.select_user'), controller: 'tom-select', tom_select_options_value: { maxItems: 1, plugins: ['remove_button'] } }, required: true %><br>
       <% end %>
     <br />
-      <table class="staff-table table text-center table-striped" id="staff-users-table">
-        <h3>Users Inside <%= @space.name %></h3>
+      <h3>Users Inside <%= @space.name %></h3>
+      <%= render TableComponent.new(name: t('table_names.space_users', space: @space.name), id: 'staff-users-table', sort_name: 'staff-table', align: :center) do %>
         <thead class="table-primary">
         <tr>
           <th class="action-header" href="#" onclick="selectAll('staff-users-table')">Select All <i class="fa-solid fa-arrow-down"></i></th>
@@ -74,7 +74,7 @@
             </td>
           </tr>
         <% end %>
-      </table>
+      <% end %>
       <br />
       <%= submit_tag 'Begin Training', class: 'btn btn-secondary' %>
     <% end %>

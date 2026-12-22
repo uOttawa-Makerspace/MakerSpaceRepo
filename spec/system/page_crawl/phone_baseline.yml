@@ -35,15 +35,6 @@ job_orders/invoice.html.erb:
 proficient_projects/edit.html.erb:
   admin:
   - 'crosses the screen edge: div.col-lg-7.mx-auto'
-staff/training_sessions/index.html.erb:
-  admin:
-  - 'crosses the screen edge: table.sessions-table.table.table-striped.text-center.mx-auto.mb-3'
-staff/training_sessions/new.html.erb:
-  admin:
-  - 'crosses the screen edge: table#staff-users-table.staff-table.table.text-center.table-striped'
-staff/training_sessions/show.html.erb:
-  admin:
-  - 'crosses the screen edge: table.training-session-users-table.table.table-striped'
 users/show.html.erb:
   admin:
   - 'crosses the screen edge: div'
