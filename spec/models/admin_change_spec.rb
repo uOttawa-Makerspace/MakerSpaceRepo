@@ -228,7 +228,7 @@ RSpec.describe AdminChange, type: :model do
     end
   end
 
-  describe "certifications" do
+  describe "certifications", mutant_expression: ["AdminChange", "Certification#update_standing!"] do
     let(:certification) { create(:certification) }
 
     it "records a demotion and a restore, and nothing for a change of the reason alone" do
