@@ -16,7 +16,7 @@ RSpec.describe "A table wider than the screen", type: :system do
   # The short form is part of each printer's name, the first column of the table.
   def printer_usage(short_form: "S5")
     printer_type = create(:printer_type, name: "Ultimaker S5 Pro Bundle", short_form: short_form)
-    member = create(:user, :regular_user, username: "crawlmember00001")
+    member = create(:user, :regular_user, name: "Crawl Member", username: "crawlmember00001")
     create(:printer, printer_type: printer_type, number: "01").assign_to!(member)
     visit staff_printers_updates_printers_path
     wait_for_built_page

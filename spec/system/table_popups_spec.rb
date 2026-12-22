@@ -11,8 +11,10 @@ RSpec.describe "Popups in a table that can scroll", type: :system do
   let(:session) { create(:training_session, user: admin, space: space, training: training, level: "Beginner") }
 
   before do
-    # Enough users that the popup listing them reaches below the table's last row.
-    session.users << member << create_list(:user, 15, :regular_user)
+    # Enough users that the popup listing them reaches below the table's last row. Short fixed names, so
+    # its height, which decides whether it fits the window, is the same on every run.
+    others = Array.new(15) { |i| create(:user, :regular_user, name: "Member #{i}") }
+    session.users << member << others
     create(:certification, user_id: member.id, training_session: session, training: training)
     LabSession.create!(user: member, space: space, sign_in_time: 1.hour.ago, sign_out_time: 5.hours.from_now)
     log_in_as(admin)
