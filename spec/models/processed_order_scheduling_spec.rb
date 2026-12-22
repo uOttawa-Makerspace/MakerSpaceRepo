@@ -54,8 +54,8 @@ RSpec.describe ProcessedOrder, "scheduling", type: :model,
 
   describe ".receive!" do
     def received_with(name)
-      described_class.receive!(provider: "shopify", order_id: 77, topic: "orders/paid", payload: { "id" => 77 }, 
-name: name).first
+      described_class.receive!(provider: "shopify", order_id: 77, topic: "orders/paid", payload: { "id" => 77 },
+                               name: name).first
     end
 
     it "keeps the order name as text of at most 64 characters, and none for a blank one" do
@@ -390,8 +390,8 @@ name: name).first
       expect(result).to eq([])
       error, opts = reports.sole
       expect(error).to be_a(ProcessedOrder::SpentOrderStepFailed)
-      expect(opts).to eq(handled: true, severity: :error, 
-context: { step: "fail_exhausted", error_class: "ActiveRecord::StatementInvalid" })
+      expect(opts).to eq(handled: true, severity: :error,
+                         context: { step: "fail_exhausted", error_class: "ActiveRecord::StatementInvalid" })
     end
   end
 
@@ -497,8 +497,8 @@ also_stranded.provider_ref)
       error, opts = reports.find { |_, o| o[:context][:shopify_order_id] == stranded.provider_ref }
       expect(error).to be_a(DispatchDueOrdersJob::StrandedOrder)
       expect(error.message).to eq("order #{stranded.provider_ref} has been waiting to be applied for over 2 hours")
-      expect(opts).to eq(handled: true, severity: :error, 
-context: { shopify_order_id: stranded.provider_ref, attempts: 2 })
+      expect(opts).to eq(handled: true, severity: :error,
+                         context: { shopify_order_id: stranded.provider_ref, attempts: 2 })
       expect(stranded.reload.reported_at).to eq(now)
       expect(fresh.reload.reported_at).to be_nil
     end

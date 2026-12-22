@@ -29,8 +29,8 @@ RSpec.describe Order, "state and checkout", type: :model,
   let(:in_progress_row) { OrderStatus.find_by!(name: "In progress") }
 
   def add_item(order, cc, quantity: 1, **project_attributes)
-    order.order_items.create!(proficient_project: create(:proficient_project, cc: cc, **project_attributes), 
-quantity: quantity)
+    project = create(:proficient_project, cc: cc, **project_attributes)
+    order.order_items.create!(proficient_project: project, quantity: quantity)
   end
 
   def credit(account, cc) = CcMoney.create!(user: account, cc: cc)
@@ -190,8 +190,8 @@ quantity: quantity)
       expect(completed.reload).to have_attributes(user_id: user.id, status: "completed", total: 35, cancelled_at: nil)
       expect(completed[:subtotal]).to eq(35)
       expect(completed.cc_moneys.order(:cc).pluck(:user_id, :cc)).to eq([[user.id, -20], [user.id, -15]])
-      expect(ProjectKit.where(proficient_project_id: kit.proficient_project_id).pluck(:user_id, 
-:delivered)).to eq([[user.id, false]])
+      expect(ProjectKit.where(proficient_project_id: kit.proficient_project_id).pluck(:user_id, :delivered))
+        .to eq([[user.id, false]])
       expect(user.get_total_cc).to eq(65)
     end
 

@@ -128,8 +128,8 @@ RSpec.describe LockerPayment, "resolution and amounts", type: :model,
 
       entry = payment.record_in_ledger
 
-      expect(entry).to have_attributes(provider_ref: payment.shopify_order_id, kind: "payment", 
-amount: BigDecimal("42.50"))
+      expect(entry).to have_attributes(provider_ref: payment.shopify_order_id, kind: "payment",
+                                       amount: BigDecimal("42.50"))
       expect(payment.reload.ledger_entry_id).to eq(entry.id)
       expect(payment.record_in_ledger).to eq(entry)
     end
