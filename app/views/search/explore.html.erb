@@ -4,14 +4,9 @@ else
     provide(:title, t('explore.explore'))
 end %>
 
-<div class="container">
-    <h1 class="text-center">
-        <% if @query %>
-            <%= t('search.explore.results_heading', query: @query) %>
-        <% else %>
-            <%= t('search.explore.heading') %>
-        <% end %>
-    </h1>
+<div class="container pt-4">
+    <%= render 'repositories/page_heading',
+               title: @query ? t('search.explore.results_heading', query: @query) : t('search.explore.heading') %>
     <div class="mb-3">
         <%= form_with url: search_url, method: :get, id: 'SearchForm' do |form| %>
             <div class="input-group">
@@ -26,30 +21,36 @@ end %>
 <div class="container-fluid">
     <div class="row gx-3">
         <aside class="col-md-2">
-            <fieldset class="border rounded px-3 pb-3 mt-n3 mb-3 bg-body shadow">
-                <legend class="float-none w-auto fw-semibold"><%= t('home.sort.by') %></legend>
-                <% sort_options.each do |sort| %>
-                    <div class="form-check">
-                        <%= label_tag "sort_#{sort}", t('home.sort')[sort], class: 'form-check-label' %>
-                        <%= radio_button_tag :sort, sort, checked: sort_key == sort.to_s, class: 'form-check-input', form: 'SearchForm' %>
-                    </div>
-                <% end %>
+            <fieldset class="card mb-3">
+                <legend class="card-header px-2 fs-6 fw-semibold mb-0"><%= t('home.sort.by') %></legend>
+                <div class="card-body p-2">
+                    <% sort_options.each do |sort| %>
+                        <div class="form-check">
+                            <%= radio_button_tag :sort, sort, checked: sort_key == sort.to_s, class: 'form-check-input', form: 'SearchForm' %>
+                            <%= label_tag "sort_#{sort}", t('home.sort')[sort], class: 'form-check-label' %>
+                        </div>
+                    <% end %>
+                </div>
             </fieldset>
 
-            <fieldset class="border rounded px-3 pb-3 mb-2 bg-body shadow">
-                <legend class="float-none w-auto fw-semibold"><%= t('explore.filter_by') %></legend>
-                <% if signed_in? %>
-                    <div class="form-check">
-                        <%= label_tag :liked, t('explore.liked'), class: 'form-check-label' %>
-                        <%= check_box_tag :liked, '1', params[:liked].present?, class: 'form-check-input', form: "SearchForm" %>
-                    </div>
-                <% end %>
-                <% Category::FILTERS.each do |slug| %>
-                    <div class="form-check">
-                        <%= label_tag "category_#{slug}", category_filter_name(slug), for: "category_#{slug}", class: 'form-check-label' %>
-                        <%= check_box_tag 'category[]', slug, params[:category]&.include?(slug), id: "category_#{slug}", class: 'form-check-input', form: "SearchForm" %>
-                    </div>
-                <% end %>
+            <fieldset class="card mb-3">
+                <legend class="card-header px-2 fs-6 fw-semibold mb-0"><%= t('explore.filter_by') %></legend>
+                <div class="card-body p-2">
+                    <% if signed_in? %>
+                        <div class="form-check">
+                            <%= check_box_tag :liked, '1', params[:liked].present?, class: 'form-check-input', form: "SearchForm" %>
+                            <%= label_tag :liked, t('explore.liked'), class: 'form-check-label' %>
+                        </div>
+                    <% end %>
+                    <% Category::FILTERS.each do |slug| %>
+                        <%# A name like GNG2101/GNG2501 may break after its slash in a narrow column. %>
+                        <% name = safe_join(category_filter_name(slug).split("/"), safe_join(["/", tag.wbr])) %>
+                        <div class="form-check">
+                            <%= check_box_tag 'category[]', slug, params[:category]&.include?(slug), id: "category_#{slug}", class: 'form-check-input', form: "SearchForm" %>
+                            <%= label_tag "category_#{slug}", name, for: "category_#{slug}", class: 'form-check-label' %>
+                        </div>
+                    <% end %>
+                </div>
             </fieldset>
         </aside>
 
