@@ -3,6 +3,10 @@
     <%= link_to 'See Demotions', demotions_admin_certifications_path, class: 'btn btn-primary' %>
   </div>
 <% end %>
+<% certifications = @repo_user.certifications.highest_certifications(@repo_user.id) %>
+<% if certifications.empty? %>
+  <p class="fs-4"><%= t('.none') %></p>
+<% else %>
 <table class="table table-striped text-center">
   <thead>
   <tr>
@@ -15,7 +19,7 @@
   </tr>
   </thead>
   <tbody>
-    <% @repo_user.certifications.highest_certifications(@repo_user.id).each do |certification| %>
+    <% certifications.each do |certification| %>
       <% unless certification.nil? %>
         <tr>
           <td class="align-middle">
@@ -28,7 +32,7 @@
             <%= certification.trainer.name %>
           </td>
           <td class="align-middle">
-            <% if @user.admin? || (certification.trainer == @user && !@user.regular_user?) %>
+            <% if @user.admin? || (certification.trainer == @user && @user.staff?) %>
               <% if certification.training_session.present? %>
                 <%= link_to certification.created_at.strftime('%B %d, %Y'), staff_training_session_path(id: certification.training_session.id), style: 'text-decoration:underline;' %>
               <% else %>
@@ -50,7 +54,9 @@
     <% end %>
   </tbody>
 </table>
+<% end %>
 
+<% if @user.admin? %>
 <!-- Manually handles AJAX functionality that isn't working, not sure if good workaround in the long run but it works --->
 <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -92,3 +98,4 @@
         });
     });
 </script>
+<% end %>

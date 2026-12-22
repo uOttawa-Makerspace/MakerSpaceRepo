@@ -2,8 +2,9 @@
 
 require "rails_helper"
 
-# What the certifications tab of a profile offers: demoting is an admin action, and the date links to the
-# session's staff page for admins and for the trainer who ran it.
+# The certifications tab of a profile: the member sees their own certificates, staff and admins see anyone's.
+# Demoting is an admin action, and the date links to the session's staff page for admins and for the staff
+# trainer who ran it.
 RSpec.describe "Profile certifications tab actions", type: :request do
   include ContentSpecHelpers
 
@@ -65,9 +66,81 @@ RSpec.describe "Profile certifications tab actions", type: :request do
     expect(links.map { |link| link["href"] }).to eq([staff_proficient_project_session_path(id: project_session.id)])
   end
 
-  it "shows a regular user no certification management tab" do
-    content_login!(learner)
+  it "lists to staff and admins each certificate with its badge, trainer and date" do
+    [create(:user, :staff), create(:user, :admin)].each do |viewer|
+      content_login!(viewer)
+      cells = tab.css("tbody tr td")
+
+      expect(cells[0].at_css("a")["href"]).to eq(badge_path(certification.badge_param))
+      expect(cells[1].text.strip).to eq("Sam Trainer")
+      expect(cells[2].text.strip).to eq(certification.created_at.strftime("%B %d, %Y"))
+    end
+  end
+
+  it "gives a guest neither the certificates nor the trainer's name" do
+    expect(tab).to be_nil
+    expect(response.body).not_to include("Sam Trainer")
+  end
+
+  it "gives another member neither the certificates nor the trainer's name" do
+    content_login!(create(:user, :regular_user))
 
     expect(tab).to be_nil
+    expect(response.body).not_to include("Sam Trainer")
+  end
+
+  def tab_link
+    Nokogiri::HTML(response.body).at_css("#certifications-tab")
+  end
+
+  it "shows a member their own certificates: badge, trainer and date, with no staff link or button" do
+    content_login!(learner)
+
+    expect(headings).to eq(["TRAINING", "TRAINER", "CREATED ON"])
+    expect(cells_per_row).to eq([3])
+    cells = tab.css("tbody tr td")
+    expect(cells[0].at_css("a")["href"]).to eq(badge_path(certification.badge_param))
+    expect(cells[1].text.strip).to eq("Sam Trainer")
+    expect(cells[2].text.strip).to eq(certification.created_at.strftime("%B %d, %Y"))
+    expect(tab.css("a[href^='/staff/'], a[href^='/admin/'], .demote-button")).to be_empty
+  end
+
+  it "gives the member, staff and admins the tab" do
+    [learner, create(:user, :staff), create(:user, :admin)].each do |viewer|
+      content_login!(viewer)
+      get user_path(learner.username)
+
+      expect(tab_link).to be_present
+    end
+  end
+
+  it "gives a guest and another member no tab" do
+    get user_path(learner.username)
+    expect(response).to have_http_status(:ok)
+    expect(tab_link).to be_nil
+
+    content_login!(create(:user, :regular_user))
+    get user_path(learner.username)
+    expect(response).to have_http_status(:ok)
+    expect(tab_link).to be_nil
+  end
+
+  it "gives a volunteer who ran their own certificate's session no link to the staff page" do
+    learner.update_columns(role: "volunteer")
+    training_session.update_columns(user_id: learner.id)
+    content_login!(learner)
+
+    expect(cells_per_row).to eq([3])
+    expect(date_links).to be_empty
+  end
+
+  it "tells a member with no certificate that there is none, without an empty table" do
+    member = content_login!(create(:user, :regular_user))
+
+    get user_path(member.username)
+
+    pane = Nokogiri::HTML(response.body).at_css("#certifications-manager")
+    expect(pane.text.strip).to eq("No certifications yet.")
+    expect(pane.at_css("table")).to be_nil
   end
 end
