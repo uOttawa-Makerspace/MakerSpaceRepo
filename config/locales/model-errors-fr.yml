@@ -8,6 +8,10 @@ fr:
         base: "Chaque bloc d'heures d'ouverture"
     errors:
       models:
+        contact_info:
+          attributes:
+            base:
+              space_missing: "L'espace choisi n'existe plus. Choisissez-en un autre."
         opening_hour:
           attributes:
             base:
