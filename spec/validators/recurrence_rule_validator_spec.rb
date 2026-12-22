@@ -240,6 +240,67 @@ RSpec.describe RecurrenceRuleValidator do
     end
   end
 
+  describe "asked directly" do
+    def error(body, start = RecurrenceRule::ZONE.local(2027, 1, 5, 9))
+      described_class.error_for("RRULE:#{body}", start)
+    end
+
+    it "needs no start, and refuses no value at all" do
+      expect(described_class.error_for("RRULE:FREQ=DAILY")).to be_nil
+      expect(described_class.error_for(nil)).to eq(RecurrenceRuleValidator::UNPARSEABLE)
+    end
+
+    it "refuses a count or interval the repeat library cannot use" do
+      %w[FREQ=DAILY;COUNT=abc FREQ=DAILY;COUNT=-1 FREQ=DAILY;INTERVAL=0 FREQ=DAILY;INTERVAL=x].each do |body|
+        expect(error(body)).to eq(RecurrenceRuleValidator::UNPARSEABLE), body
+      end
+    end
+
+    it "refuses a part with two equals signs, or with none" do
+      ["FREQ=DAILY;BYMONTH=2=99", "FREQ=DAILY;UNTIL", "FREQ=DAILY;BYDAY"].each do |body|
+        expect(error(body)).to eq(RecurrenceRuleValidator::UNPARSEABLE), body
+      end
+    end
+
+    it "allows a weekday ordinal for a weekly rule neither with nor without a month" do
+      expect(error("FREQ=WEEKLY;BYMONTH=2;BYDAY=2MO")).to eq(RecurrenceRuleValidator::UNPARSEABLE)
+      expect(error("FREQ=WEEKLY;BYDAY=2MO")).to eq(RecurrenceRuleValidator::UNPARSEABLE)
+      expect(error("FREQ=YEARLY;BYMONTH=2;BYDAY=2MO")).to be_nil
+    end
+
+    it "judges a rule that has ended by its pattern, wherever COUNT and UNTIL stand in it" do
+      ["UNTIL=20200101T000000Z;FREQ=DAILY", "FREQ=DAILY;COUNT=3;UNTIL=20200101T000000Z"].each do |body|
+        expect(error(body)).to be_nil, body
+      end
+    end
+
+    it "judges a rule from the Toronto date of the start" do
+      # 02:00 UTC on 1 February is still 31 January in Toronto, and February has no 31st
+      Time.use_zone("UTC") do
+        expect(error("FREQ=MONTHLY;BYMONTH=2", Time.utc(2027, 2, 1, 2)))
+          .to eq(I18n.t("errors.calendar.rule_never_repeats"))
+        expect(error("FREQ=MONTHLY;BYMONTH=2", Time.utc(2027, 2, 1, 12))).to be_nil
+      end
+    end
+
+    it "looks further ahead for a longer interval" do
+      # every 45th year from 2027: the first 29 February is in 2072
+      expect(error("FREQ=YEARLY;INTERVAL=45;BYMONTH=2;BYMONTHDAY=29")).to be_nil
+    end
+  end
+
+  it "judges an event's rule from its own start" do
+    never = I18n.t("errors.calendar.rule_never_repeats")
+    errors = lambda do |day|
+      start = RecurrenceRule::ZONE.local(2027, 1, day, 9)
+      build(:event, start_time: start, end_time: start + 1.hour, recurrence_rule: "RRULE:FREQ=MONTHLY;BYMONTH=2")
+        .tap(&:valid?).errors[:recurrence_rule]
+    end
+
+    expect(errors.call(31)).to eq([never])
+    expect(errors.call(15)).to eq([])
+  end
+
   it "does not hide an error that is not about the rule's text" do
     allow(RRule::Rule).to receive(:new).and_raise("bug")
     expect { errors_for("RRULE:FREQ=DAILY") }.to raise_error("bug")
