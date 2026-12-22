@@ -7,16 +7,18 @@ class Admin::JobOptionsController < AdminAreaController
 
   def create
     @job_option = JobOption.new(job_option_params)
-    write_flash(@job_option, "errors.admin.job_options.not_created", I18n.t("admin_pages.job_settings.flash.option_created")) { @job_option.save }
-    redirect_to settings_job_orders_path
+    save_form(:new, "errors.admin.job_options.not_created", I18n.t("admin_pages.job_settings.flash.option_created"),
+              to: settings_job_orders_path) { @job_option.save }
   end
 
   def edit
   end
 
   def update
-    write_flash(@job_option, "errors.admin.job_options.not_updated", I18n.t("admin_pages.job_settings.flash.option_updated")) { @job_option.update(job_option_params) }
-    redirect_to settings_job_orders_path
+    save_form(:edit, "errors.admin.job_options.not_updated", I18n.t("admin_pages.job_settings.flash.option_updated"),
+              to: settings_job_orders_path) do
+      @job_option.update_or_draft(job_option_params) { |draft| @job_option = draft }
+    end
   end
 
   def destroy

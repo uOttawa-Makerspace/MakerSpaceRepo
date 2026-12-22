@@ -158,8 +158,6 @@ fr:
         cannot_promote: "Le membre n'a pas été promu. Seuls les membres ordinaires peuvent devenir responsables d'équipe."
         cannot_demote: "Le membre n'a pas été rétrogradé. Seuls les responsables d'équipe peuvent redevenir membres ordinaires."
       keys:
-        not_created: "La clé n'a pas été créée."
-        not_updated: "La clé n'a pas été modifiée."
         not_deleted: "La clé n'a pas été supprimée."
         not_assigned: "La clé n'a pas été attribuée."
         not_revoked: "La clé n'a pas été retirée."

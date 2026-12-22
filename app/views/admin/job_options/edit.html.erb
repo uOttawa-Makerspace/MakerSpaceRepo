@@ -1,5 +1,7 @@
 <div class="py-3">
   <h1 class="text-center"><%= t('admin_pages.job_settings.edit_option') %></h1>
 
-  <%= render 'form' %>
+  <%# A refused update shows an unsaved draft, so the edit page names what the form changes. %>
+  <%= render 'form', url: admin_job_option_path(params[:id]), method: :patch,
+                     submit: t('helpers.submit.update', model: JobOption.model_name.human) %>
 </div>

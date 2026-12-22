@@ -435,6 +435,9 @@ en:
       assigned_spaces: "Assigned Spaces"
       confirm: "Confirm Changes"
     job_settings:
+      job_type_errors_heading:
+        one: "%{count} error prohibited this job type from being saved:"
+        other: "%{count} errors prohibited this job type from being saved:"
       service_errors_heading:
         one: "%{count} error prohibited this service from being saved:"
         other: "%{count} errors prohibited this service from being saved:"
@@ -914,6 +917,9 @@ fr:
       assigned_spaces: "Espaces assignés"
       confirm: "Confirmer les changements"
     job_settings:
+      job_type_errors_heading:
+        one: "%{count} erreur a empêché l'enregistrement de ce type de commande :"
+        other: "%{count} erreurs ont empêché l'enregistrement de ce type de commande :"
       service_errors_heading:
         one: "%{count} erreur a empêché l'enregistrement :"
         other: "%{count} erreurs ont empêché l'enregistrement :"

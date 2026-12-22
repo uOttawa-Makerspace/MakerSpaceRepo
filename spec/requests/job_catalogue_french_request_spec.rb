@@ -261,8 +261,9 @@ RSpec.describe "Job order catalogue in English and French",
           name: "Odd", job_type_id: job_type.id, text_field: "bogus"
         } }
       end.not_to change(JobServiceGroup, :count)
-      expect(response).to redirect_to(settings_job_orders_path)
-      expect(flash[:alert]).to include("Selection is not valid.")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(Nokogiri::HTML(response.body).css("#error_explanation li").map(&:text))
+        .to include(a_string_including("Selection is not valid."))
     end
 
     it "saves the English and French service group texts" do

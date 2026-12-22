@@ -21,8 +21,21 @@ module FlashWrite
     flash_foreign_key_refusal(e, key, destroy:)
   end
 
-  def flash_foreign_key_refusal(error, key, destroy:)
-    report_unexpected(error, source: "write_flash", key: key)
+  # The same step for a form page: a good save goes to `to` with `notice`; a refused one answers 422 with `form`,
+  # which lists the errors, so nothing is flashed. InvalidForeignKey goes to `to` as write_flash has it.
+  def save_form(form, key, notice, to:)
+    if yield
+      redirect_to to, notice: notice
+    else
+      render form, status: :unprocessable_content
+    end
+  rescue ActiveRecord::InvalidForeignKey => e
+    flash_foreign_key_refusal(e, key, destroy: false, source: "save_form")
+    redirect_to to
+  end
+
+  def flash_foreign_key_refusal(error, key, destroy:, source: "write_flash")
+    report_unexpected(error, source: source, key: key)
     reason = destroy ? "still_in_use" : "record_missing"
     flash[:alert] = [I18n.t(key), I18n.t("errors.admin.#{reason}")].join(" ")
   end
