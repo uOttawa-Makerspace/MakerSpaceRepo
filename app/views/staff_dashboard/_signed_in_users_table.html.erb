@@ -1,5 +1,7 @@
-<%# The signed-in table, with its count (user_count) and the cards its cardless rows offer (unlinked_cards). The live updates replace it whole (table_broadcast). %>
-<div class="table-responsive" id="signed-in-users" data-controller="datatable">
+<%# The signed-in table, with its count (user_count) and the cards its cardless rows offer (unlinked_cards). The live updates replace it whole (table_broadcast), but not while a menu or a popup in it is open. %>
+<div class="table-responsive" id="signed-in-users" data-controller="datatable live-update-hold"
+     data-action="turbo:before-stream-render@document->live-update-hold#hold
+                  hidden.bs.dropdown->live-update-hold#release hidden.bs.modal->live-update-hold#release">
   <table class="table table-striped" data-datatable-target="table" data-page-length="50" data-responsive="true" data-order="[]" id="signed-in-table">
     <caption id="user-count" class="text-center fs-3" align="top">
         <span id="SpaceUserCount"><%= t('staff_dashboard.users_inside', count: user_count, space: space.name) %></span>
