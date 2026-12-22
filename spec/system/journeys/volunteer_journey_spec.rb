@@ -58,7 +58,7 @@ RSpec.describe "Journey: volunteer task", type: :system do
     expect(VolunteerHour.find_by(user: volunteer).date_of_task.to_date).to eq(Date.current)
     as_actor(:volunteer) do
       visit my_stats_volunteers_path
-      expect(page).to have_css("h2", exact_text: "5.0")
+      expect(page).to have_css(".card", text: /\AHours Logged\s*:\s*5\.0\z/i)
     end
   end
 end
