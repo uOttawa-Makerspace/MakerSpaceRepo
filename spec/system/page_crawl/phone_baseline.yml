@@ -17,14 +17,6 @@ admin/design_days/show.html.erb:
 admin/spaces/edit.html.erb:
   admin:
   - 'crosses the screen edge: input.btn.btn-primary'
-admin/users/index.html.erb:
-  admin:
-  - 'crosses the screen edge: table#admin-index.admin-table.table.table-striped'
-admin/users/manage_roles.erb:
-  admin:
-  - 'crosses the screen edge: table#admin_table.table.table-striped'
-  - 'crosses the screen edge: table#staff_table.table.table-striped'
-  - 'crosses the screen edge: table.table.table-striped'
 coupon_codes/edit.html.erb:
   admin:
   - 'crosses the screen edge: input.btn.btn-primary'

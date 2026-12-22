@@ -57,6 +57,20 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     expect_boxed(["Trainings", "table#trainings-table.mb-5"])
   end
 
+  it "boxes the users of the admin area, with their cells boxed" do
+    get admin_users_path
+
+    expect_boxed(["Users", "table#admin-index.admin-table"])
+  end
+
+  it "boxes the admins, staff and volunteers of the role page, each heading outside its table" do
+    get manage_roles_admin_users_path
+
+    expect_boxed(["Admins on Makerepo", "table#admin_table"], ["Staff on Makerepo", "table#staff_table"],
+                 ["Volunteers on Makerepo", "table"])
+    expect(response.parsed_body.css("table h3")).to be_empty
+  end
+
   it "boxes the change history, the first component built on the table" do
     AdminChange.create!(subject: create(:user, :regular_user), actor: admin, action: "account_locked", details: {},
                         occurred_at: Time.current)
