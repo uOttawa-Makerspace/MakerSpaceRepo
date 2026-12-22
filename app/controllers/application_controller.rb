@@ -33,7 +33,7 @@ class ApplicationController < ActionController::Base
   STALE_FORM_MESSAGE = "Your session changed; please try again."
   include ApplicationHelper
   require "zip"
-  include Pagy::Method
+  include SteadyPaging
   around_action :switch_locale
   before_action :refuse_changes_while_previewing
   before_action :set_last_seen_at,

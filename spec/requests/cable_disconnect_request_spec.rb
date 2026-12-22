@@ -129,7 +129,8 @@ RSpec.describe "Cable disconnect failures",
     expect(Rails.error).to have_received(:report).with(error, handled: true)
   end
 
-  it "reports, and does not raise, when the disconnect call itself fails" do
+  it "reports, and does not raise, when the disconnect call itself fails",
+     mutant_expression: ["User#disconnect_cable!", "UsersController*", "Admin::UsersController*"] do
     remote = double("remote")
     allow(remote).to receive(:disconnect).and_raise(error)
     allow(ActionCable.server.remote_connections).to receive(:where).and_return(remote)
@@ -138,7 +139,8 @@ RSpec.describe "Cable disconnect failures",
     expect(Rails.error).to have_received(:report).with(error, handled: true)
   end
 
-  it "also swallows and reports non-ActiveRecord broadcast errors (e.g. a Timeout)" do
+  it "also swallows and reports non-ActiveRecord broadcast errors (e.g. a Timeout)",
+     mutant_expression: ["User#disconnect_cable!", "UsersController*", "Admin::UsersController*"] do
     timeout = Timeout::Error.new("pool")
     allow(ActionCable.server.remote_connections).to receive(:where).and_raise(timeout)
     expect { create(:user, :regular_user).disconnect_cable! }.not_to raise_error
