@@ -217,6 +217,11 @@ fr:
           attributes:
             job_service:
               not_available_for_task: "n'est pas disponible pour cette tâche"
+        job_task_option:
+          attributes:
+            base:
+              option_not_available: "Une option sélectionnée n'est pas disponible pour cette tâche"
+              option_on_another_task: "Une option sélectionnée est déjà sur une autre tâche de cette commande"
         pi_reader:
           attributes:
             pi_mac_address:

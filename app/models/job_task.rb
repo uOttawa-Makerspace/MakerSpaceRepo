@@ -101,6 +101,15 @@ class JobTask < ApplicationRecord
     job_task_options.each(&:prefix_file_names)
   end
 
+  # The options the task may take, listed by the wizard's options step: those of its job type that are not deleted,
+  # plus the deleted ones it already has.
+  def available_job_options
+    JobOption.joins(:job_types)
+             .where(job_types: { id: job_type_id })
+             .where("job_options.is_deleted = FALSE OR job_options.id IN (?)",
+                    JobTaskOption.where(job_task_id: id).pluck(:job_option_id))
+  end
+
   # For each of the given options, the lowest-id other task of the order that has it selected, as
   # { job_option_id => task id }. Options no other task selected are absent.
   def other_task_ids_using(option_ids)

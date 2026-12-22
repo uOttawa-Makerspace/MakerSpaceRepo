@@ -33,6 +33,8 @@ fr:
         space_id: Espace
       job_task:
         job_service: Service
+      job_task_option:
+        job_option: Option
       pi_reader:
         pi_mac_address: Adresse MAC
       api_refresh_token:
