@@ -25,22 +25,25 @@
         <fieldset data-toggled-by="#<%= h.field_id :closed_all_week, index: nil %> #<%= h.field_id :_destroy, index: nil %>">
             <div>
                 <% %i[sunday monday tuesday wednesday thursday friday saturday].each_with_index do |day, day_index| %>
-                    <div class="row">
+                    <%# On a phone a day is two lines: its name and state, then its times %>
+                    <div class="row align-items-center align-items-md-stretch mb-3 mb-md-0">
                         <%# To remove the seconds and milliseconds option%>
-                        <div class="col-2">
+                        <div class="col-6 col-md-2 order-2 order-md-1">
                             <%#%= h.label "#{day}_closed_all_day", 'Closed all day?'.humanize, class: 'form-label' %>
                             <%= h.select "#{day}_closed_all_day", OpeningHour.defined_enums["#{day}_closed_all_day"].keys, {}, { class: 'form-select w-auto', aria: { label: t('common.names.closed_all_day', day: t('date.day_names')[day_index].capitalize) } } %>
                         </div>
-                        <%= h.label "#{day}_opening", t('date.day_names')[day_index].capitalize, class: 'form-label col-3' %>
-                        <fieldset class="col-7 row row-cols-3" data-toggled-by="#<%= h.field_id("#{day}_closed_all_day", index: nil) %>">
-                            <div>
-                                <%= h.time_field "#{day}_opening", class: 'form-control', value: h.object["#{day}_opening"]&.to_formatted_s(:time) %>
-                            </div>
-                            <div>
-                                <%= h.label "#{day}_closing", t('admin_pages.contact_infos.to'), class: 'form-label' %>
-                            </div>
-                            <div>
-                                <%= h.time_field "#{day}_closing".to_s, class: 'form-control', value: h.object["#{day}_closing"]&.to_formatted_s(:time) %>
+                        <%= h.label "#{day}_opening", t('date.day_names')[day_index].capitalize, class: 'form-label col-6 col-md-3 order-1 order-md-2' %>
+                        <fieldset class="col-12 col-md-7 order-3" data-toggled-by="#<%= h.field_id("#{day}_closed_all_day", index: nil) %>">
+                            <div class="row">
+                                <div class="col col-md-4">
+                                    <%= h.time_field "#{day}_opening", class: 'form-control', value: h.object["#{day}_opening"]&.to_formatted_s(:time) %>
+                                </div>
+                                <div class="col-auto col-md-4">
+                                    <%= h.label "#{day}_closing", t('admin_pages.contact_infos.to'), class: 'form-label' %>
+                                </div>
+                                <div class="col col-md-4">
+                                    <%= h.time_field "#{day}_closing".to_s, class: 'form-control', value: h.object["#{day}_closing"]&.to_formatted_s(:time) %>
+                                </div>
                             </div>
                         </fieldset>
                     </div>
