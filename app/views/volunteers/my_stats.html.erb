@@ -2,25 +2,14 @@
 
 <div class="py-3 py-md-4">
   <!-- Top Navigation & Header -->
-  <div class="row align-items-center justify-content-between mb-4 g-3">
-    <div class="col-12 col-md-auto">
-      <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
-        <ol class="breadcrumb mb-0 small">
-          <li class="breadcrumb-item">
-            <%= link_to volunteers_path, class: "text-decoration-none text-body-secondary" do %>
-              <i class="fa-solid fa-hand-holding-heart me-1"></i><%= t('volunteer_area.shared.volunteers') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= t('volunteer_area.shared.my_stats') %></li>
-        </ol>
-      </nav>
-      <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
-        <i class="fa-solid fa-chart-line text-primary"></i>
-        <span><%= t('volunteer_area.stats.title') %></span>
-      </h1>
-      <p class="text-body-secondary small mb-0 mt-1"><%= t('volunteer_area.stats.subtitle') %></p>
-    </div>
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path]],
+        current: t('volunteer_area.shared.my_stats'),
+        icon: "fa-chart-line",
+        title: t('volunteer_area.stats.title')
+      ) do |header| %>
+    <% header.with_subtitle { t('volunteer_area.stats.subtitle') } %>
+    <% header.with_actions do %>
       <span class="badge bg-body-tertiary text-body-emphasis border border-secondary-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2 small">
         <i class="fa-solid fa-user-check text-success"></i>
         <span><%= user.name.presence || t('volunteer_area.shared.volunteer') %></span>
@@ -33,8 +22,8 @@
         <i class="fa-solid fa-list-check"></i>
         <span><%= t('volunteer_area.stats.find_tasks') %></span>
       <% end %>
-    </div>
-  </div>
+    <% end %>
+  <% end %>
 
   <!-- 1. KPI Metric Summary Cards (2x2 on Mobile, 4-col on Desktop) -->
   <div class="row g-3 mb-4">

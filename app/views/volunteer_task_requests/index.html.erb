@@ -1,26 +1,13 @@
 <div class="py-3 py-md-4" id="volunteerTaskRequestsIndex">
   <!-- Top Navigation & Header -->
-  <div class="row align-items-center justify-content-between mb-4 g-3">
-    <div class="col-12 col-md-auto">
-      <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
-        <ol class="breadcrumb mb-0 small">
-          <li class="breadcrumb-item">
-            <%= link_to volunteer_tasks_path, class: "text-decoration-none text-body-secondary" do %>
-              <i class="fa-solid fa-hand-holding-heart me-1"></i><%= t('volunteer_area.shared.volunteer_tasks') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= t('volunteer_area.requests.index.breadcrumb') %></li>
-        </ol>
-      </nav>
-      <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
-        <i class="fa-solid fa-envelope-circle-check text-primary"></i>
-        <span><%= current_user.staff? ? t('volunteer_area.requests.index.title_staff') : t('volunteer_area.requests.index.title_volunteer') %></span>
-      </h1>
-      <p class="text-body-secondary small mb-0 mt-1">
-        <%= current_user.staff? ? t('volunteer_area.requests.index.subtitle_staff') : t('volunteer_area.requests.index.subtitle_volunteer') %>
-      </p>
-    </div>
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteer_tasks'), volunteer_tasks_path]],
+        current: t('volunteer_area.requests.index.breadcrumb'),
+        icon: "fa-envelope-circle-check",
+        title: current_user.staff? ? t('volunteer_area.requests.index.title_staff') : t('volunteer_area.requests.index.title_volunteer')
+      ) do |header| %>
+    <% header.with_subtitle { current_user.staff? ? t('volunteer_area.requests.index.subtitle_staff') : t('volunteer_area.requests.index.subtitle_volunteer') } %>
+    <% header.with_actions do %>
       <%= link_to my_tasks_volunteer_tasks_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-clipboard-user"></i>
         <span><%= t('volunteer_area.shared.my_assigned_tasks') %></span>
@@ -29,8 +16,8 @@
         <i class="fa-solid fa-arrow-left"></i>
         <span><%= t('volunteer_area.shared.back_to_tasks') %></span>
       <% end %>
-    </div>
-  </div>
+    <% end %>
+  <% end %>
 
   <!-- Metric Overview Cards -->
   <div class="row g-3 mb-4">

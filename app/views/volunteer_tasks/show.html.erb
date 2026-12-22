@@ -6,24 +6,13 @@
 
 <div class="py-3 py-md-4">
   <!-- Top Navigation & Header -->
-  <div class="row align-items-center justify-content-between mb-4 g-3">
-    <div class="col-12 col-md-auto">
-      <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
-        <ol class="breadcrumb mb-0 small">
-          <li class="breadcrumb-item">
-            <%= link_to volunteer_tasks_path, class: "text-decoration-none text-body-secondary" do %>
-              <i class="fa-solid fa-hand-holding-heart me-1"></i><%= t('volunteer_area.shared.volunteer_tasks') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item active text-primary fw-medium" aria-current="page">
-            <%= truncate(@volunteer_task.localized_title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 30) %>
-          </li>
-        </ol>
-      </nav>
-      <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
-        <i class="fa-solid fa-file-lines text-primary"></i>
-        <span><%= @volunteer_task.localized_title.to_s.capitalize %></span>
-      </h1>
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteer_tasks'), volunteer_tasks_path]],
+        current: truncate(@volunteer_task.localized_title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 30),
+        icon: "fa-file-lines",
+        title: @volunteer_task.localized_title.to_s.capitalize
+      ) do |header| %>
+    <% header.with_meta do %>
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
         <!-- Category Badge -->
         <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle text-uppercase small">
@@ -61,10 +50,8 @@
           </span>
         <% end %>
       </div>
-    </div>
-
-    <!-- Header Actions -->
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+    <% end %>
+    <% header.with_actions do %>
       <%= link_to volunteer_tasks_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-arrow-left"></i>
         <span><%= t('volunteer_area.shared.back_to_tasks') %></span>
@@ -76,8 +63,8 @@
           <span><%= t('volunteer_area.shared.edit_assign') %></span>
         <% end %>
       <% end %>
-    </div>
-  </div>
+    <% end %>
+  <% end %>
 
   <!-- Assignment Status / Action Banner -->
   <% if is_assigned_to_user %>
