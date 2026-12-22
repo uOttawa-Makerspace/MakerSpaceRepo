@@ -1,0 +1,53 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# The page to go back to (back_to, return_to) is a whole address and can hold a link's token in its query, so the
+# request log shows neither: not in the parameters line, the redirect line or the request line.
+RSpec.describe "The request log and the page to go back to", type: :request do
+  let(:password) { "asa32A353#" }
+  let(:user) { create(:user, :regular_user) }
+  let(:token) { "SecretToken123" }
+  let(:link_page) { "/rewards/link_cc_to_user?token=#{token}" }
+  let(:logged) { StringIO.new }
+
+  around do |example|
+    originals = [Rails.logger, ActionController::Base.logger]
+    Rails.logger = ActionController::Base.logger = ActiveSupport::Logger.new(logged, level: :info)
+    example.run
+  ensure
+    Rails.logger, ActionController::Base.logger = originals
+  end
+
+  def log_lines(start) = logged.string.lines.map(&:strip).select { |line| line.include?(start) }
+
+  it "leaves the address out of the redirect to the sign-in page and of the request for that page" do
+    get link_page
+    expect(response).to redirect_to(login_path(back_to: link_page))
+
+    get response.location
+
+    expect(log_lines("Redirected to")).to eq(["Redirected to http://www.example.com/login?back_to=[FILTERED]"])
+    expect(log_lines('Started GET "/login')).to contain_exactly(a_string_including("/login?back_to=[FILTERED]"))
+    expect(logged.string).not_to include(token)
+  end
+
+  it "leaves it out of the sign-in form's parameters, and signs in to the page it named" do
+    post login_authentication_path,
+         params: { username_email: user.username, password: password, back_to: link_page }
+
+    expect(response).to redirect_to(link_page)
+    expect(log_lines("Parameters:")).to contain_exactly(a_string_including('"back_to" => "[FILTERED]"'))
+    expect(log_lines("Redirected to"))
+      .to eq(["Redirected to http://www.example.com/rewards/link_cc_to_user?token=[FILTERED]"])
+    expect(logged.string).not_to include(token)
+  end
+
+  it "leaves it out of the language switch's parameters, and returns to the page it named" do
+    patch locale_path, params: { locale: "fr", return_to: link_page }
+
+    expect(response).to redirect_to(link_page)
+    expect(log_lines("Parameters:")).to contain_exactly(a_string_including('"return_to" => "[FILTERED]"'))
+    expect(logged.string).not_to include(token)
+  end
+end

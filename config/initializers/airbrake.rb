@@ -12,9 +12,11 @@
 # Keys whose values must never reach Airbrake (params, headers, session): passwords,
 # Authorization / Bearer headers, and every token field, including the /api/v1
 # refresh_token / access_token bodies, the X-Refresh-Token header and the
-# X-Shopify-Hmac-Sha256 webhook signature header. A named setting so a spec can pin
-# it (the configure block below only runs with credentials).
-Rails.application.config.x.airbrake_blocklist_keys = [/password/i, /authorization/i, /token/i, /refresh/i, /hmac/i].freeze
+# X-Shopify-Hmac-Sha256 webhook signature header, and the page to go back to and the
+# referring page, whose addresses can hold a link's token. A named setting so a spec
+# can pin it (the configure block below only runs with credentials).
+Rails.application.config.x.airbrake_blocklist_keys = [/password/i, /authorization/i, /token/i, /refresh/i, /hmac/i,
+                                                    /back_to/i, /return_to/i, /referer/i].freeze
 
 project_id = Rails.application.credentials.dig(Rails.env.to_sym, :airbrake, :project_id)
 project_key = Rails.application.credentials.dig(Rails.env.to_sym, :airbrake, :project_key)
