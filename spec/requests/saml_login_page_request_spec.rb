@@ -1,0 +1,47 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# What the sign-in page the wikis send people to draws for a person. What goes to and from the wikis
+# is pinned in saml_idp_request_spec.rb.
+RSpec.describe "SAML sign-in page", type: :request do
+  include SamlAuthnRequestHelper
+
+  let(:password) { "asa32A353#" }
+  let!(:user) { create(:user, :regular_user, password: BCrypt::Password.create(password)) }
+
+  def page_html = Nokogiri::HTML(response.body)
+
+  def sign_in_with(typed_password, locale: :en)
+    post "/saml/auth", params: { SAMLRequest: authn_request, submit: "sign_in", username: user.username,
+                                 password: typed_password, locale: locale }
+  end
+
+  %i[en fr].each do |locale|
+    other = locale == :en ? :fr : :en
+
+    context "in #{locale}" do
+      it "shows the language switch in the bar, with no menu button in front of it" do
+        get "/saml/auth", params: { SAMLRequest: authn_request, locale: locale }
+
+        expect(page_html.css(".navbar-toggler, .collapse")).to be_empty
+        expect(page_html.at_css("nav form[action='/locale'] button").text.strip).to eq(I18n.t("name", locale: other))
+      end
+    end
+  end
+
+  it "keeps the wiki's request in the language switch after a refused sign-in" do
+    query = { "SAMLRequest" => authn_request, "RelayState" => "rs1" }
+    post "/saml/auth?#{query.to_query}", params: { submit: "sign_in", username: user.username, password: "wrong" }
+
+    return_to = URI(page_html.at_css("form[action='/locale'] input[name='return_to']")["value"])
+    expect([return_to.path, Rack::Utils.parse_query(return_to.query)]).to eq(["/saml/auth", query])
+  end
+
+  it "has neither a menu button nor a language switch on the page that sends the person back to the wiki" do
+    sign_in_with(password)
+
+    expect(page_html.at_css("input#SAMLResponse")).to be_present
+    expect(page_html.css(".navbar-toggler, .collapse, form[action='/locale']")).to be_empty
+  end
+end
