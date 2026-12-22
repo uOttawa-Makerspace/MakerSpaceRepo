@@ -1,6 +1,6 @@
 <%= tag.div(**html_attributes(class: "table-scroll",
                               data: { controller: "table-scroll", table_scroll_name_value: name })) do %>
-  <%= tag.table(class: classes, id: id) do %>
+  <%= tag.table(class: classes, id: id, data: table_data) do %>
     <%= content %>
   <% end %>
 <% end %>

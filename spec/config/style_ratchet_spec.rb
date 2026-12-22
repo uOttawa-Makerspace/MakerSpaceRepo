@@ -34,6 +34,8 @@ require "spec_helper"
 #   Not counted: classes in a list or built in Ruby, ">" in a later attribute, an icon passed to a helper.
 # - number cards written by hand in the same files: <h6>...</h6> directly followed by <h2. StatCardComponent draws
 #   them. Labels and values made with classes or Rails helpers are not counted.
+# - sort arrows written by hand (a call of sortTable) in app/views and app/components: SortableHeaderComponent
+#   draws a sortable header.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -59,6 +61,7 @@ module StyleRatchet
   ICON_CIRCLE = /(?<![\w-])class(?:=|:\s*)(["'])(?:(?!\1).)*?(?<![\w-])rounded-circle(?![\w-])(?:(?!\1).)*\1
                  [^>]*>\s*<i(?![\w-])/mx
   NUMBER_CARD = %r{<h6(?![\w-])(?:(?!</h6>).)*</h6>\s*<h2(?![\w-])}m
+  HAND_SORT = /(?<![\w-])sortTable\s*\(/
 
   def self.strip_css_comments(text) = text.gsub(CSS_COMMENT, " ")
 
@@ -93,6 +96,8 @@ module StyleRatchet
   def self.icon_circles(text) = text.scan(ICON_CIRCLE).size
 
   def self.number_cards(text) = text.scan(NUMBER_CARD).size
+
+  def self.hand_sorts(text) = text.scan(HAND_SORT).size
 
   def self.stylesheets = glob("app/{javascript,components}/**/*.{scss,css}")
 
@@ -164,6 +169,9 @@ RSpec.describe "Style ratchets" do
     ],
     "Hand-written number cards in views, components and helpers (an h6 label over an h2 value)" => [
       4, StyleRatchet.markup_without("stat_card_component"), :number_cards, "render StatCardComponent."
+    ],
+    "Hand-written sort arrows in views and components" => [
+      71, StyleRatchet.templates, :hand_sorts, "render SortableHeaderComponent in a table with table-sort."
     ]
   }
 
@@ -379,6 +387,15 @@ RSpec.describe StyleRatchet do
     it "does not count a heading on its own, or with something between" do
       html = %(<h6>a</h6><p>b</p><h2>c</h2><h2>d</h2><h6>e</h6><h5>f</h5>)
       expect(described_class.number_cards(html)).to eq(0)
+    end
+  end
+
+  describe ".hand_sorts" do
+    it "counts a call of sortTable, not a longer name or the word alone" do
+      html = "<span onclick=\"sortTable('a', 1)\"></span><b onclick=\"sortTable ('a', 2)\"></b> " \
+             "resortTable( sortTable"
+
+      expect(described_class.hand_sorts(html)).to eq(2)
     end
   end
 

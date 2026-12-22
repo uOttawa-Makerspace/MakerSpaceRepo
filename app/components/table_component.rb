@@ -8,6 +8,7 @@
 # name:        what the table shows, read out by a screen reader on the scrolling box. Required.
 # id:          the table's id, for scripts that look the table up by id (DataTables, "select all").
 # sort_name:   the class sortTable and findSession (src/sorting.js) look the table up by.
+# sortable:    true puts the table-sort controller on the table, for SortableHeaderComponent's headers.
 # align:       :start or :center, the alignment of the cells' text.
 # kind:        :plain (a line between rows) or :admin_list (every cell boxed, the lists of the admin area).
 #
@@ -19,12 +20,12 @@
 class TableComponent < ApplicationComponent
   ALIGN = { start: nil, center: "text-center" }.freeze
   KINDS = { plain: nil, admin_list: "admin-table" }.freeze
+  SORTING = { false => {}, true => { controller: "table-sort" } }.freeze
 
   # One class name, so that it cannot be used to pass styling in.
   SORT_NAME = /\A[a-z0-9]+(-[a-z0-9]+)*\z/
 
-  def initialize(name:, sort_name: nil, align: :start, kind: :plain, **attributes)
-    id = attributes.delete(:id)
+  def initialize(name:, sort_name: nil, sortable: false, align: :start, kind: :plain, id: nil, **attributes) # rubocop:disable Metrics/ParameterLists
     super(**attributes)
     raise ArgumentError, "a table needs a name" if name.blank?
 
@@ -33,12 +34,13 @@ class TableComponent < ApplicationComponent
     @name = name
     @id = id
     @sort_name = checked_sort_name(sort_name)
+    @table_data = choose("sortable", SORTING, sortable)
     @looks = [choose("kind", KINDS, kind), choose("align", ALIGN, align)]
   end
 
   private
 
-  attr_reader :name, :id
+  attr_reader :name, :id, :table_data
 
   def refuse_script_attributes(attributes)
     labels = attributes[:aria].to_h.stringify_keys.values_at("label", "labelledby")
