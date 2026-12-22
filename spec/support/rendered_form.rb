@@ -28,7 +28,14 @@ module RenderedForm
     def self.owner(doc, control)
       return doc.css("form").find { |form| form["id"] == control["form"] } if control["form"]
 
-      control.ancestors("form").first
+      control.ancestors("form").first || table_owner(control)
+    end
+
+    # A <form> written between table rows or cells is left empty by the HTML parser, but a browser
+    # still gives it the fields that follow. Here: those in the same table part, up to the next form.
+    def self.table_owner(control)
+      control.xpath("ancestor-or-self::*/preceding-sibling::form[not(*)]" \
+                    "[parent::table or parent::thead or parent::tbody or parent::tfoot or parent::tr]").last
     end
 
     def method
@@ -69,27 +76,53 @@ module RenderedForm
 
     def pairs_of(control, &fill)
       case control["type"] || control.name
-      when "checkbox" then control.key?("checked") ? [[control["name"], control["value"] || "on"]] : []
-      when "select" then selected(control, &fill).map { |option| [control["name"], option["value"] || option.text] }
+      when "checkbox" then ticked(control, &fill)
+      when "select" then selected(control, &fill).map { |option| [control["name"], value_of(option)] }
       else [[control["name"], typed(control, &fill)]]
       end
     end
 
-    # A group of radios sends the checked one; with a block, the first when none is checked.
-    def radio_pairs(radios, &fill)
-      radios.group_by { |control| control["name"] }.filter_map do |name, group|
-        picked = group.find { |control| control.key?("checked") } || (group.first if fill)
-        [name, picked["value"] || "on"] if picked
-      end
+    # With a block, a box with no hidden field of its name is ticked too: unticked it sends nothing,
+    # and a misnamed one would not be seen.
+    def ticked(box, &fill)
+      box.key?("checked") || (fill && lone?(box)) ? [pair_of(box)] : []
     end
 
+    def lone?(box)
+      controls.none? { |control| control["type"] == "hidden" && control["name"] == box["name"] }
+    end
+
+    def pair_of(box)
+      [box["name"], box["value"] || "on"]
+    end
+
+    # A group of radios sends the checked one; with a block, the first when none is checked.
+    def radio_pairs(radios, &fill)
+      groups = radios.group_by { |control| control["name"] }.values
+      groups.filter_map { |group| picked_radio(group, &fill) }.map { |radio| pair_of(radio) }
+    end
+
+    def picked_radio(group, &fill)
+      checked = group.find { |control| control.key?("checked") }
+      checked || (fill && group.first)
+    end
+
+    # What a select sends; with a block, its first option with a value when nothing is chosen.
     def selected(select, &fill)
       options = select.css("option").reject { |option| option.key?("disabled") }
-      chosen = options.select { |option| option.key?("selected") }
-      chosen = options.first(1) if chosen.empty? && !select.key?("multiple")
-      return chosen unless fill && chosen.all? { |option| (option["value"] || option.text).empty? }
+      chosen = shown_as_chosen(select, options)
+      return chosen unless fill && chosen.all? { |option| value_of(option).empty? }
 
-      options.reject { |option| (option["value"] || option.text).empty? }.first(1).presence || chosen
+      options.reject { |option| value_of(option).empty? }.first(1).presence || chosen
+    end
+
+    def shown_as_chosen(select, options)
+      chosen = options.select { |option| option.key?("selected") }
+      chosen.empty? && !select.key?("multiple") ? options.first(1) : chosen
+    end
+
+    def value_of(option)
+      option["value"] || option.text
     end
 
     def typed(control, &fill)
@@ -102,14 +135,24 @@ module RenderedForm
 
   # Sends the form matching `css` on the page just fetched, with `values` typed into its fields.
   def submit_rendered_form(css, values = {})
-    doc = Nokogiri::HTML5(response.body)
-    form = Form.all(doc).find { |candidate| candidate.node.matches?(css) }
+    form = rendered_form(css)
+    post form.node["action"], params: URI.encode_www_form(typed_into(form, values)),
+                              headers: { "CONTENT_TYPE" => "application/x-www-form-urlencoded" }
+  end
+
+  private
+
+  def rendered_form(css)
+    form = Form.all(Nokogiri::HTML5(response.body)).find { |candidate| candidate.node.matches?(css) }
     expect(form).to be_present, "no form matches #{css} on #{request.fullpath}"
+    form
+  end
+
+  # The form's pairs with `values` in place of what its fields held; every name must be one of them.
+  def typed_into(form, values)
     pairs = form.pairs
     expect(pairs.map(&:first)).to include(*values.keys)
-    pairs = pairs.map { |name, value| [name, values.fetch(name, value)] }
-    post form.node["action"], params: URI.encode_www_form(pairs),
-                              headers: { "CONTENT_TYPE" => "application/x-www-form-urlencoded" }
+    pairs.map { |name, value| [name, values.fetch(name, value)] }
   end
 end
 
