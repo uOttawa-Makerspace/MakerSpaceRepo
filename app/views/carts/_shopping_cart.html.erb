@@ -1,11 +1,11 @@
 <% if !@order_item.nil? && @order_item.errors.any? %>
-    <div class="alert alert-danger">
+    <%= render AlertComponent.new(kind: :danger) do %>
       <ul>
         <% @order_item.errors.full_messages.each do |msg| %>
             <li><%= msg %></li>
         <% end %>
       </ul>
-    </div>
+    <% end %>
 <% end %>
 <% priced = @order.priced_items(@order_items) # computed once %>
 <% if @order_items.size == 0 %>

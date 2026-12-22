@@ -212,6 +212,20 @@ RSpec.describe GoogleCalendarSyncJob, type: :job do
       expect { described_class.perform_now }.not_to raise_error
     end
   end
+
+  describe "run twice" do
+    # Google lists the same events again: the second run finds every booking as the first left it.
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        channel(sync_token: "OLD")
+        stub_events([c18_gcal_event(id: "e1"), c18_gcal_event(id: "e2", summary: "Second meeting")],
+                    next_sync_token: "NEW")
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(SubSpaceBooking, GoogleCalendarChannel) } }
+    end
+  end
 end
 
 RSpec.describe GoogleCalendarSyncJob, "concurrency limit" do

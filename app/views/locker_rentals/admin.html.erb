@@ -9,7 +9,7 @@
 <% if @held_rentals.any? %>
   <%= render partial: 'rental_data_table', locals: { locker_rentals: @held_rentals, show_hold_reasons: true } %>
 <% else %>
-  <div class="alert alert-info"><%= t('lockers.held_payments.none') %></div>
+  <%= render(AlertComponent.new(kind: :info)) { t('lockers.held_payments.none') } %>
 <% end %>
 
 <h2 class="mt-5"><%= t('lockers.admin.requests') %></h2>
@@ -17,7 +17,7 @@
 <% if @pending_requests.any? %>
   <%= render partial: 'rental_data_table', locals: { locker_rentals: @pending_requests } %>
 <% else %>
-  <div class="alert alert-info"><%= t('lockers.admin.no_requests') %></div>
+  <%= render(AlertComponent.new(kind: :info)) { t('lockers.admin.no_requests') } %>
 <% end %>
 
 <h2 class="mt-5"><%= t('lockers.admin.active_rentals') %></h2>
@@ -25,5 +25,5 @@
 <% if @active_rentals.any? %>
   <%= render partial: 'rental_data_table', locals: { locker_rentals: @active_rentals } %>
 <% else %>
-  <div class="alert alert-info"><%= t('lockers.admin.no_active') %></div>
+  <%= render(AlertComponent.new(kind: :info)) { t('lockers.admin.no_active') } %>
 <% end %>
