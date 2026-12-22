@@ -2,6 +2,7 @@ class LearningModule < ApplicationRecord
   include SniffedUploadValidation
   include Translatable
   include KeepsStoredAttachments
+  include WikiLinks
   belongs_to :training, optional: true
 
   # these are conflicting with models with the same name, remove those first
@@ -185,20 +186,6 @@ class LearningModule < ApplicationRecord
   # that is blank once normalised matches no module, not one that has no shortcut.
   def self.find_by_shortcut!(shortcut)
     where.not(shortcut_name: nil).find_by!(shortcut_name: shortcut)
-  end
-
-  def extract_urls
-    URI.extract(self.description)
-  end
-
-  def extract_valid_urls
-    extract_urls.uniq.select do |url|
-      uri = URI.parse(url)
-      uri.host == 'wiki.makerepo.com' ||
-        uri.host&.end_with?('.wiki.makerepo.com')
-    rescue URI::InvalidURIError
-      false
-    end
   end
 
   # The photos in upload order (by attachment id). Sorts the attachments already loaded when they

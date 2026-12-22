@@ -1,14 +1,5 @@
 <section>
-  <% if @contact_info.errors.any? %>
-    <div id="error_explanation" class="container">
-      <h2><%= t('admin.contact_infos.errors_heading', count: @contact_info.errors.count) %></h2>
-      <ul>
-        <% @contact_info.errors.full_messages.each do |message| %>
-          <li><%= message %></li>
-        <% end %>
-      </ul>
-    </div>
-  <% end %>
+  <%= render FormErrorsComponent.new(record: @contact_info, heading: t('admin.contact_infos.errors_heading', count: @contact_info.errors.count), contained: true) %>
   <h2 class="text-center py-3 fw-bold"><%= t('admin_pages.contact_infos.new_title') %></h2>
   <div class="container my-3">
     <div class="row">

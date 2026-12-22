@@ -1,0 +1,11 @@
+# Allowlist for spec/config/jobs_run_twice_spec.rb: the classes under app/jobs whose spec file has no
+# `it_behaves_like "a job that is safe to run twice"` (spec/support/safe_to_run_twice.rb), each with a one-line
+# reason. A job that can be run twice without harm does not belong here: give it the example. The list only
+# shrinks: an entry for a job that has the example, or for a class that is gone, fails the spec.
+
+- job: ApplicationJob
+  reason: "The base class of the jobs: it has no perform and runs nothing."
+- job: GoogleCalendar::EventJob
+  reason: "The shared failure handling of the Google Calendar push and delete jobs: it has no perform. Both subclasses have the example."
+- job: ApplicationMailDeliveryJob
+  reason: "Delivers one queued mail, so a second run delivers it again, and Action Mailer sends no idempotency key. A worker that dies after the mail server accepted the message but before Solid Queue marks the job finished delivers it again when the execution is reclaimed. The fix would be a record of delivered mail, which is a design change for the maintainers."

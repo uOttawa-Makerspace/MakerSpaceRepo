@@ -162,7 +162,7 @@ RSpec.describe ScormExtractor do
     end
   end
 
-  describe "file paths in the package" do
+  describe "file paths in the package", mutant_expression: ["ScormExtractor*", "ScormExtractor::PackagePath*"] do
     # Zip::OutputStream refuses (or alters) some names, so each entry is written
     # under a same-length placeholder and renamed in the archive bytes.
     # (Backslashes cannot reach the extractor: rubyzip reads them back as "/".)
@@ -504,6 +504,91 @@ RSpec.describe ScormExtractor do
 
     it "uses the :always after-commit enqueue mode" do
       expect(ExtractScormJob.enqueue_after_transaction_commit).to eq(:always)
+    end
+  end
+
+  describe "what a run records and says" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:files) { { "imsmanifest.xml" => format(MANIFEST, href: "a.html"), "a.html" => "1" } }
+
+    it "leaves other modules alone when one is extracted or fails" do
+      other = module_with(files)
+      failing = module_with("index.html" => "x")
+      good = module_with(files)
+      other_before = other.reload.attributes.slice("scorm_status", "scorm_status_changed_at", "scorm_prefix")
+
+      ScormExtractor.extract(failing)
+      ScormExtractor.extract(good)
+
+      expect(failing.reload.scorm_status).to eq("failed")
+      expect(good.reload.scorm_status).to eq("ready")
+      after = other.reload.attributes.slice("scorm_status", "scorm_status_changed_at", "scorm_prefix")
+      expect(after).to eq(other_before)
+    end
+
+    it "stamps the time of the failure" do
+      lm = module_with("index.html" => "x")
+      freeze_time do
+        claimed_at = Time.current
+        allow(Zip::File).to receive(:open).and_wrap_original do |original, *args, &block|
+          travel 1.minute # after the claim has written its own time
+          original.call(*args, &block)
+        end
+
+        ScormExtractor.extract(lm)
+
+        expect(lm.reload.scorm_status_changed_at).to eq(claimed_at + 1.minute)
+      end
+    end
+
+    it "leaves a directory entry out of the files it stores" do
+      lm = module_with(files.merge("assets/" => "", "assets/app.js" => "x"))
+
+      ScormExtractor.extract(lm)
+
+      expect(lm.reload.scorm_package_files.blobs.pluck(:key).map { |key| key.delete_prefix("#{lm.scorm_prefix}/") })
+        .to match_array(%w[imsmanifest.xml a.html assets/app.js])
+    end
+
+    it "says in the log why it did nothing, and why it failed" do
+      lm = module_with("index.html" => "x")
+      allow(Rails.logger).to receive(:info).and_call_original
+      allow(Rails.logger).to receive(:warn).and_call_original
+
+      ScormExtractor.extract(lm)
+      ScormExtractor.extract(lm)
+
+      expect(Rails.logger).to have_received(:info).with("Starting SCORM extract for learning module #{lm.id}")
+      expect(Rails.logger).to have_received(:warn)
+        .with("SCORM extract for learning module #{lm.id} failed: no imsmanifest.xml found")
+      expect(Rails.logger).to have_received(:info)
+        .with("SCORM extract for learning module #{lm.id} skipped, not waiting for extraction")
+    end
+
+    it "says in the log that the file is not a zip" do
+      lm = create(:learning_module)
+      lm.scorm_package.attach(io: StringIO.new("not a zip"), filename: "bad.zip", content_type: "application/zip")
+      lm.save!
+      allow(Rails.logger).to receive(:warn).and_call_original
+
+      ScormExtractor.extract(lm)
+
+      expect(Rails.logger).to have_received(:warn).with(/\ASCORM package of learning module #{lm.id} is not a zip: /)
+    end
+
+    it "says in the log when a newer run took over" do
+      lm = module_with(files)
+      allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_wrap_original do |m, **args|
+        LearningModule.where(id: lm.id).update_all(scorm_status_changed_at: 1.second.from_now)
+        m.call(**args)
+      end
+      allow(Rails.logger).to receive(:info).and_call_original
+
+      ScormExtractor.extract(lm)
+
+      expect(Rails.logger).to have_received(:info)
+        .with("SCORM extract for learning module #{lm.id} superseded by a newer one")
     end
   end
 end

@@ -8,7 +8,7 @@
 #   COVERAGE=1 bin/parallel_rspec              + merged coverage report (coverage/index.html)
 #   CI=1 COVERAGE=1 bin/parallel_rspec         exactly what CI runs (eager_load + Bullet raise)
 #   SETUP=1 bin/parallel_rspec                 (re)create + load the schema into the worker DBs first
-#   SPEC_SHARD=2/3 bin/parallel_rspec          only the second of three CI shards (.github/scripts/spec-shard.rb)
+#   SPEC_SHARD=2/4 bin/parallel_rspec          only the second of four CI shards (.github/scripts/spec-shard.rb)
 #
 # Options go to parallel_rspec unchanged. Any other argument is a spec path; with
 # none, the whole spec/ directory runs. Spec paths and SPEC_SHARD cannot be combined.

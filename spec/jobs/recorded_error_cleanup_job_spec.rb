@@ -11,15 +11,27 @@ RSpec.describe RecordedErrorCleanupJob do
                           handled: false, occurred_at: at)
   end
 
-  it "deletes only recorded errors older than 30 days, and is safe to run twice" do
+  it "deletes only recorded errors older than 30 days" do
     travel_to(Time.zone.local(2026, 11, 10, 3, 20)) do
       recorded(at: 30.days.ago - 1.minute)
       kept = [recorded(at: 30.days.ago + 1.minute), recorded(at: 1.hour.ago)]
 
       described_class.perform_now
       expect(RecordedError.pluck(:id)).to match_array(kept.map(&:id))
+    end
+  end
 
-      expect { described_class.perform_now }.not_to change(RecordedError, :count)
+  describe "run twice" do
+    around { |example| travel_to(Time.zone.local(2026, 11, 10, 3, 20)) { example.run } }
+
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        recorded(at: 30.days.ago - 1.minute)
+        recorded(at: 1.hour.ago)
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(RecordedError) } }
     end
   end
 end

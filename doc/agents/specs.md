@@ -52,7 +52,7 @@ A new route also gets its row in `spec/fixtures/role_matrix.yml`; `spec/controll
 
 - While working: `bundle exec rspec <paths>` for the specs of the files you changed.
 - Before handing work back: the `verify-change` skill.
-- The whole suite in parallel: `RAILS_ENV=test bundle exec rake parallel:setup` once, then `bin/parallel_rspec`. CI runs `CI=1 COVERAGE=1 bin/parallel_rspec` in three shards (`SPEC_SHARD=1/3` to `3/3`); see `doc/maintenance.md`.
+- The whole suite in parallel: `RAILS_ENV=test bundle exec rake parallel:setup` once, then `bin/parallel_rspec`. CI runs `CI=1 COVERAGE=1 bin/parallel_rspec` in four shards (`SPEC_SHARD=1/4` to `4/4`); see `doc/maintenance.md`.
 - JavaScript: `yarn test:js`; with coverage thresholds as CI runs it: `yarn test:js:coverage`.
 - Coverage may not go down. A new branch needs a spec that takes it.
 - No personal data in specs or fixtures.
