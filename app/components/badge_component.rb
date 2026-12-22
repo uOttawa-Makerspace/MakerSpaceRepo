@@ -12,10 +12,14 @@
 # uppercase: capitals.
 # aligned:   lays the content out in one centred line with a gap between its parts (an icon and its words).
 # padding:   nil (Bootstrap's), :medium or :large.
+# href:      a String or nil; draws the badge as a link with the same looks and no underline. Only a path on this
+#            site, or an http, https, mailto or tel address, is linked. Any other string (empty, "//another.site", or
+#            a "javascript:" address a record holds) is drawn as a plain label: content from a record never becomes a
+#            script and never breaks a page. Another class of value raises.
 #
+# A page may also pass the attributes and layout classes of ApplicationComponent (title, data, class: "ms-1").
 # A kind, look, padding or option outside the lists raises, so a typo shows up in the first spec or page that uses it.
-# Spacing around the badge belongs to the page: there is no way to pass a class.
-class BadgeComponent < ViewComponent::Base
+class BadgeComponent < ApplicationComponent
   LOOKS = {
     solid: {
       neutral: "text-bg-secondary",
@@ -48,14 +52,34 @@ class BadgeComponent < ViewComponent::Base
     aligned: "d-inline-flex align-items-center gap-1"
   }.freeze
 
-  def initialize(text = nil, kind:, look: :solid, padding: nil, **switches)
-    super()
+  # The addresses href may hold. A browser reads "//", "/\", and "/" before a tab or a line break, as another site.
+  LINKABLE = %r{\A(?:/(?![/\\\t\r\n])|#|\?|https?://|mailto:|tel:)}i
+
+  def initialize(text = nil, kind:, look: :solid, padding: nil, **options)
+    href = checked_href(options.delete(:href))
+    switches, attributes = options.partition { |name, _| SWITCHES.key?(name) }.map(&:to_h)
+    super(**attributes)
     @text = text
-    on = switches.filter_map { |name, wanted| SWITCHES.fetch(name).then { |classes| classes if wanted } }
-    @classes = ["badge", LOOKS.fetch(look).fetch(kind), *on, PADDINGS.fetch(padding)].compact.join(" ")
+    @href = href if href&.match?(LINKABLE)
+    colour = choose("#{look} kind", choose("look", LOOKS, look), kind)
+    @classes = class_list(colour, switches, choose("padding", PADDINGS, padding))
   end
 
   def call
-    tag.span(@text || content, class: @classes)
+    content_tag(@href ? :a : :span, @text || content, html_attributes(class: @classes, href: @href))
+  end
+
+  private
+
+  def checked_href(href)
+    return href if href.nil? || href.is_a?(String)
+
+    raise ArgumentError, "#{self.class.name} takes a String or nil as href, not #{href.class}"
+  end
+
+  def class_list(colour, switches, padding)
+    on = switches.filter_map { |name, wanted| SWITCHES.fetch(name) if wanted }
+    underline = "text-decoration-none" if @href
+    ["badge", colour, *on, padding, underline].compact.join(" ")
   end
 end

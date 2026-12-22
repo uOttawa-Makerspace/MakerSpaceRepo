@@ -117,9 +117,7 @@
                   aria-selected="false">
             <i class="fa-solid fa-clock-rotate-left text-secondary"></i>
             <span><%= t('volunteer_area.stats.history_tab') %></span>
-            <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill ms-1">
-              <%= @processed_volunteer_task_requests&.size || 0 %>
-            </span>
+            <%= render BadgeComponent.new(@processed_volunteer_task_requests&.size || 0, kind: :neutral, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
       </ul>

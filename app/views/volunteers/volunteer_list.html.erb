@@ -60,14 +60,14 @@
               <button class="nav-link active d-inline-flex align-items-center gap-2" id="active-tab" data-bs-toggle="pill" data-bs-target="#active-volunteers" type="button" role="tab" aria-controls="active-volunteers" aria-selected="true">
                 <i class="fa-solid fa-circle-check text-success"></i>
                 <span><%= t('volunteer_area.list.active') %></span>
-                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill ms-1" data-volunteer-search-target="activeCount"><%= @active_volunteers.size %></span>
+                <%= render BadgeComponent.new(@active_volunteers.size, kind: :success, look: :soft, pill: true, class: "ms-1", data: { volunteer_search_target: "activeCount" }) %>
               </button>
             </li>
             <li class="nav-item" role="presentation">
               <button class="nav-link d-inline-flex align-items-center gap-2" id="inactive-tab" data-bs-toggle="pill" data-bs-target="#inactive-volunteers" type="button" role="tab" aria-controls="inactive-volunteers" aria-selected="false">
                 <i class="fa-solid fa-circle-pause text-secondary"></i>
                 <span><%= t('volunteer_area.list.inactive') %></span>
-                <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill ms-1" data-volunteer-search-target="inactiveCount"><%= @unactive_volunteers.size %></span>
+                <%= render BadgeComponent.new(@unactive_volunteers.size, kind: :neutral, look: :soft, pill: true, class: "ms-1", data: { volunteer_search_target: "inactiveCount" }) %>
               </button>
             </li>
           </ul>
@@ -125,9 +125,9 @@
                           <%= link_to user_path(v.username), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" do %>
                             <%= v.name.to_s.titleize %>
                           <% end %>
-                          <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small mt-1">
+                          <%= render BadgeComponent.new(kind: :success, look: :soft, pill: true, small: true, class: "mt-1") do %>
                             <i class="fa-solid fa-circle fa-2xs me-1"></i><%= t('volunteer_area.list.active') %>
-                          </span>
+                          <% end %>
                         </div>
                       </div>
                     </td>
@@ -166,9 +166,7 @@
                           <div class="fw-semibold text-body-emphasis small"><%= v.program %></div>
                         <% end %>
                         <% if v.current_year_of_study.present? %>
-                          <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle small mt-1">
-                            <%= t('volunteer_area.list.year', year: v.current_year_of_study) %>
-                          </span>
+                          <%= render BadgeComponent.new(t('volunteer_area.list.year', year: v.current_year_of_study), kind: :neutral, look: :muted, small: true, class: "mt-1") %>
                         <% end %>
                         <% if v.program.blank? && v.current_year_of_study.blank? %>
                           <span class="text-body-secondary small fst-italic"><%= t('volunteer_area.list.not_specified') %></span>
@@ -252,9 +250,9 @@
                           <%= link_to user_path(v.username), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" do %>
                             <%= v.name.to_s.titleize %>
                           <% end %>
-                          <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill small mt-1">
+                          <%= render BadgeComponent.new(kind: :neutral, look: :soft, pill: true, small: true, class: "mt-1") do %>
                             <i class="fa-solid fa-circle fa-2xs me-1"></i><%= t('volunteer_area.list.inactive') %>
-                          </span>
+                          <% end %>
                         </div>
                       </div>
                     </td>
@@ -290,9 +288,7 @@
                           <div class="fw-semibold text-body-emphasis small"><%= v.program %></div>
                         <% end %>
                         <% if v.current_year_of_study.present? %>
-                          <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle small mt-1">
-                            <%= t('volunteer_area.list.year', year: v.current_year_of_study) %>
-                          </span>
+                          <%= render BadgeComponent.new(t('volunteer_area.list.year', year: v.current_year_of_study), kind: :neutral, look: :muted, small: true, class: "mt-1") %>
                         <% end %>
                         <% if v.program.blank? && v.current_year_of_study.blank? %>
                           <span class="text-body-secondary small fst-italic"><%= t('volunteer_area.list.not_specified') %></span>

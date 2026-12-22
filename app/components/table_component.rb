@@ -11,29 +11,42 @@
 # align:       :start or :center, the alignment of the cells' text.
 # kind:        :plain (a line between rows) or :admin_list (every cell boxed, the lists of the admin area).
 #
-# Space around a table belongs to the page.
+# A page may also pass the attributes and layout classes of ApplicationComponent. They go on the box around the
+# table, so a margin or d-none moves or hides the whole thing; id: is the table's own, as above. role, tabindex and
+# an aria label are refused: the script writes them on the box while it scrolls and removes them afterwards.
 #
 # A value outside these lists raises, so a typo shows up in the first spec or page that uses it.
-class TableComponent < ViewComponent::Base
+class TableComponent < ApplicationComponent
   ALIGN = { start: nil, center: "text-center" }.freeze
   KINDS = { plain: nil, admin_list: "admin-table" }.freeze
 
   # One class name, so that it cannot be used to pass styling in.
   SORT_NAME = /\A[a-z0-9]+(-[a-z0-9]+)*\z/
 
-  def initialize(name:, id: nil, sort_name: nil, align: :start, kind: :plain)
-    super()
+  def initialize(name:, sort_name: nil, align: :start, kind: :plain, **attributes)
+    id = attributes.delete(:id)
+    super(**attributes)
     raise ArgumentError, "a table needs a name" if name.blank?
+
+    refuse_script_attributes(attributes)
 
     @name = name
     @id = id
     @sort_name = checked_sort_name(sort_name)
-    @looks = [KINDS.fetch(kind), ALIGN.fetch(align)]
+    @looks = [choose("kind", KINDS, kind), choose("align", ALIGN, align)]
   end
 
   private
 
   attr_reader :name, :id
+
+  def refuse_script_attributes(attributes)
+    labels = attributes[:aria].to_h.stringify_keys.values_at("label", "labelledby")
+    return if [*attributes.values_at(:role, :tabindex), *labels].compact.empty?
+
+    raise ArgumentError, "#{self.class.name} names its box and makes it reachable itself: " \
+                         "do not pass role, tabindex or an aria label"
+  end
 
   def checked_sort_name(sort_name)
     return sort_name if sort_name.nil? || sort_name.match?(SORT_NAME)

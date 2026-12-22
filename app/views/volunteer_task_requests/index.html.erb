@@ -84,9 +84,7 @@
                   aria-selected="<%= @active_tab == 'pending' %>">
             <i class="fa-solid fa-hourglass-half text-warning"></i>
             <span><%= t('volunteer_area.requests.index.pending') %></span>
-            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill ms-1">
-              <%= @pending_count %>
-            </span>
+            <%= render BadgeComponent.new(@pending_count, kind: :warning, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -101,9 +99,7 @@
                   aria-selected="<%= @active_tab == 'processed' %>">
             <i class="fa-solid fa-clock-rotate-left text-secondary"></i>
             <span><%= t('volunteer_area.requests.index.processed') %></span>
-            <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill ms-1">
-              <%= @processed_count %>
-            </span>
+            <%= render BadgeComponent.new(@processed_count, kind: :neutral, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
       </ul>

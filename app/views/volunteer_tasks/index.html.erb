@@ -143,9 +143,7 @@
                   aria-selected="true">
             <i class="fa-solid fa-door-open text-success"></i>
             <span><%= t('volunteer_area.shared.available') %></span>
-            <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill ms-1">
-              <%= @available_volunteer_tasks.count %>
-            </span>
+            <%= render BadgeComponent.new(@available_volunteer_tasks.count, kind: :success, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -159,9 +157,7 @@
                   aria-selected="false">
             <i class="fa-solid fa-hourglass-half text-warning"></i>
             <span><%= t('volunteer_area.shared.in_progress') %></span>
-            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill ms-1">
-              <%= @assigned_volunteer_tasks.count %>
-            </span>
+            <%= render BadgeComponent.new(@assigned_volunteer_tasks.count, kind: :warning, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -175,9 +171,7 @@
                   aria-selected="false">
             <i class="fa-solid fa-circle-check text-secondary"></i>
             <span><%= t('volunteer_area.shared.completed') %></span>
-            <span class="badge bg-secondary-subtle text-body-secondary border border-secondary-subtle rounded-pill ms-1">
-              <%= @completed_volunteer_tasks.count %>
-            </span>
+            <%= render BadgeComponent.new(@completed_volunteer_tasks.count, kind: :neutral, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
       </ul>

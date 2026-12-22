@@ -101,30 +101,109 @@ RSpec.describe BadgeComponent, type: :component do
     end
   end
 
-  it "raises for an unknown kind" do
-    expect { described_class.new("x", kind: :purple) }.to raise_error(KeyError)
+  it "raises for an unknown kind, naming the component and the kinds it knows" do
+    known = ":neutral, :accent, :info, :success, :warning, :danger"
+
+    expect { described_class.new("x", kind: :purple) }
+      .to raise_error(KeyError, /BadgeComponent has no solid kind :purple\. It knows #{known}\./)
   end
 
-  it "raises for an unknown look" do
-    expect { described_class.new("x", kind: :info, look: :outline) }.to raise_error(KeyError)
+  it "raises for an unknown look, naming the component and the looks it knows" do
+    expect { described_class.new("x", kind: :info, look: :made_up) }
+      .to raise_error(KeyError, /BadgeComponent has no look :made_up\. It knows :solid, :soft, :muted\./)
   end
 
-  it "raises for an unknown padding" do
-    expect { described_class.new("x", kind: :info, padding: :huge) }.to raise_error(KeyError)
+  it "raises for an unknown padding, naming the component and the paddings it knows" do
+    expect { described_class.new("x", kind: :info, padding: :huge) }
+      .to raise_error(KeyError, /BadgeComponent has no padding :huge\. It knows nil, :medium, :large\./)
   end
 
   (BadgeComponent::LOOKS[:solid].keys - [:neutral]).each do |kind|
     it "raises for a muted #{kind} badge: muted is neutral only" do
-      expect { described_class.new("x", kind: kind, look: :muted) }.to raise_error(KeyError)
+      expect { described_class.new("x", kind: kind, look: :muted) }
+        .to raise_error(KeyError, /BadgeComponent has no muted kind :#{kind}\. It knows :neutral\./)
     end
   end
 
-  it "raises for an unknown option" do
+  it "raises for an unknown option, naming it and what a page may pass" do
     expect { described_class.new("x", kind: :info, rounded: true) }
-      .to raise_error(KeyError, /rounded/)
+      .to raise_error(ArgumentError, /BadgeComponent takes no rounded\..*id, title, role, data/)
   end
 
-  it "does not take a class string" do
-    expect { described_class.new("x", kind: :info, class: "mt-5") }.to raise_error(KeyError, /class/)
+  it "raises for a misspelt switch and writes nothing of it into the page" do
+    expect { described_class.new("x", kind: :info, pil: true) }.to raise_error(ArgumentError, /takes no pil\./)
+  end
+
+  it "takes a layout class after its own" do
+    expect(badge("x", kind: :info, pill: true, class: "ms-1")[:class]).to eq("badge text-bg-info rounded-pill ms-1")
+  end
+
+  it "does not take a colour as a class, and says which options hold it" do
+    expect { described_class.new("x", kind: :info, class: "ms-1 bg-danger") }
+      .to raise_error(ArgumentError, /"bg-danger" is not a layout class for BadgeComponent\./)
+  end
+
+  it "takes the attributes of a plain tag, data from the page included" do
+    element = badge("x", kind: :info, id: "count", title: "Waiting", data: { search_target: "total" })
+
+    expect([element[:id], element[:title], element["data-search-target"]]).to eq(["count", "Waiting", "total"])
+  end
+
+  describe "href" do
+    def linked(href)
+      render_inline(described_class.new("x", kind: :info, href: href))
+      page.find(".badge")
+    end
+
+    ["/users/1", "/search?q=a", "#top", "?page=2", "https://example.com/a", "HTTP://example.com",
+     "mailto:a@example.com", "tel:+16135550100"].each do |href|
+      it "draws a link without an underline to #{href}" do
+        element = linked(href)
+
+        expect([element.tag_name, element[:href]]).to eq(["a", href])
+        expect(element[:class]).to eq("badge text-bg-info text-decoration-none")
+      end
+    end
+
+    [nil, "", "javascript:alert(1)", " javascript:alert(1)", "JavaScript:alert(1)", "java\tscript:alert(1)",
+     "\njavascript:alert(1)", "data:text/html,x", "vbscript:x"].each do |href|
+      it "draws a plain label, without raising, for #{href.inspect}" do
+        element = linked(href)
+
+        expect([element.tag_name, element[:href], element.text]).to eq(["span", nil, "x"])
+        expect(element[:class]).to eq("badge text-bg-info")
+      end
+    end
+
+    ["//other.example", "//other.example/a", "/\\other.example", "/\t/other.example",
+     "/\n/other.example"].each do |href|
+      it "draws a plain label for #{href.inspect}, which a browser reads as another site" do
+        element = linked(href)
+
+        expect([element.tag_name, element[:href]]).to eq(["span", nil])
+      end
+    end
+
+    it "links the root of this site" do
+      expect(linked("/")[:href]).to eq("/")
+    end
+
+    it "takes a path marked safe" do
+      expect(linked("/a".html_safe)[:href]).to eq("/a")
+    end
+
+    [false, ["users", 1], Object.new, URI("https://example.com"), :root].each do |href|
+      it "raises for an href of class #{href.class}" do
+        expect { described_class.new("x", kind: :info, href: href) }
+          .to raise_error(ArgumentError, /BadgeComponent takes a String or nil as href, not #{href.class}/)
+      end
+    end
+
+    it "keeps the link's own attributes and layout classes" do
+      render_inline(described_class.new("x", kind: :info, href: "/a", target: "_blank", rel: "noopener",
+                                                 class: "text-truncate"))
+
+      expect(page).to have_css("a.badge.text-truncate[href='/a'][target='_blank'][rel='noopener']")
+    end
   end
 end

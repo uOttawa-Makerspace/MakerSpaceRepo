@@ -12,8 +12,9 @@
 #              The slot on an alert that is not dismissible raises.
 # role:        nil, "alert" or "status".
 #
+# A page may also pass the attributes and layout classes of ApplicationComponent (id, data, class: "mb-3").
 # An argument outside the lists raises, so a typo shows up in the first spec or page that uses it.
-class AlertComponent < ViewComponent::Base
+class AlertComponent < ApplicationComponent
   KINDS = {
     success: "alert-success",
     info: "alert-info",
@@ -48,10 +49,10 @@ class AlertComponent < ViewComponent::Base
 
   renders_one :close_button
 
-  def initialize(kind:, layout: :default, dismissible: false, role: nil)
-    super()
-    @kind = KINDS.fetch(kind)
-    @before, @after = LAYOUTS.fetch(layout)
+  def initialize(kind:, layout: :default, dismissible: false, role: nil, **attributes)
+    super(**attributes)
+    @kind = choose("kind", KINDS, kind)
+    @before, @after = choose("layout", LAYOUTS, layout)
     @dismissible = dismissible
     raise ArgumentError, "unknown role #{role.inspect}" unless ROLES.include?(role)
 

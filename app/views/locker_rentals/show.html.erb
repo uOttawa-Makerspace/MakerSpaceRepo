@@ -80,7 +80,7 @@ end
                     <span>
                         <%= link_to @locker_rental.rented_by.username, user_url(@locker_rental.rented_by.username) %>
                         <% if @locker_rental.rented_by.staff? %>
-                            <span class="badge text-bg-primary ms-1"><%= @locker_rental.rented_by.role.humanize %></span>
+                            <%= render BadgeComponent.new(@locker_rental.rented_by.role.humanize, kind: :accent, class: "ms-1") %>
                         <% end %>
                     </span>
                 </li>
