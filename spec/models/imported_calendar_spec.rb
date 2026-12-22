@@ -587,6 +587,15 @@ RSpec.describe ImportedCalendar do
       expect(Icalendar::Calendar).to have_received(:parse).exactly(3).times
     end
 
+    it "gives the entries of the body it has now, not ones made from an earlier body" do
+      load_calendar
+      store.delete(["ics-body", Digest::SHA256.hexdigest(url)])
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(body.sub("Private class", "Changed class"))
+
+      expect(load_calendar.entries.map(&:summary)).to eq(["Changed class"])
+      expect(store.instance_variable_get(:@data).keys.join).not_to include("Changed class", "Private class")
+    end
+
     it "reads the link again, and keeps the new copy, when asked for a fresh load" do
       load_calendar
       newer = body.sub("Private class", "Changed class")
