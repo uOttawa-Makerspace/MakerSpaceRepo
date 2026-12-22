@@ -5,7 +5,7 @@ require Rails.root.join("lib/shopify_context")
 
 # ShopifyContext.ensure_setup! is the single place that calls ShopifyAPI::Context.setup
 # (boot initializer, Payments::ShopifyAdapter.admin_client). Credentials come
-# from spec/support/shopify_http_helpers.rb's fake config (shpat_test_fake, fake-shop, 2026-10).
+# from config/test_credentials.rb (shpat_test_fake, fake-shop, 2026-10).
 RSpec.describe ShopifyContext, :shopify_context do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -302,7 +302,7 @@ RSpec.describe ShopifyContext, :shopify_context do
     end
 
     it "throttles Context.setup failures per underlying error class" do
-      stub_shopify_credentials! # complete config again (this group's before hook blanks it)
+      restore_credentials! # complete config again (this group's before hook blanks it)
       blank_context!
       allow(ShopifyAPI::Context).to receive(:setup).and_raise(ShopifyAPI::Errors::UnsupportedVersionError, "x")
       2.times { described_class.ensure_setup! }
