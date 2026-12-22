@@ -66,6 +66,8 @@ RSpec.describe Order, type: :model,
     "Order#cart_items",
     "Order#priced_items",
     "Order.total_of",
+    "Order#change_items!",
+    "Order#refund_debits!",
   ] do
   let(:user) { create(:user, :regular_user) }
 
