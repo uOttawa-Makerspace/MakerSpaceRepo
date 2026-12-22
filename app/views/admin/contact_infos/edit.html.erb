@@ -49,10 +49,10 @@
                 </div>
 
                 <%= render partial: 'opening_hour_form', locals: { f: } %>
-                <%# Should not be submit if title is kept blank, used as a template for new hours%>
-                <div id="newOpeningHourSubForm" hidden>
-                  <%= render partial: 'opening_hour_form', locals: { f:, child_index: 'CHILDINDEX', models: [OpeningHour.new] } %>
-                </div>
+                <%# The block the add button copies. A template is inert: nothing in it is sent, and no script builds it, so each copy gets its own editors. %>
+                <template id="newOpeningHourSubForm">
+                  <%= render partial: 'opening_hour_form', locals: { f:, child_index: 'CHILDINDEX', blocks: [OpeningHour.new] } %>
+                </template>
               </div>
               <a id="addNewOpeningHour" class="btn btn-outline-success"><%= t('admin_pages.contact_infos.new_opening_hour') %></a>
             </div>

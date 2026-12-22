@@ -123,6 +123,17 @@ RSpec.describe "Admin contact info: opening-hours blocks", type: :request,
       .to eq(["Closed on holidays", "x@example.com"])
   end
 
+  it "gives the add button one empty block to copy, however many are stored" do
+    %w[Weekdays Weekends].each { |name| info.opening_hours.create!(target_en: name, notes_en: "Ring the bell") }
+
+    get edit_admin_contact_info_path(info)
+
+    template = Nokogiri::HTML5(response.body).at_css("template#newOpeningHourSubForm")
+    headers = template.css("input[name$='[target_en]']")
+    expect(headers.map { |input| [input["name"], input["value"].to_s] }).to eq([[field(:target_en, "CHILDINDEX"), ""]])
+    expect(template.css("input[name$='[id]']").map { |input| input["value"].to_s }).to eq([""])
+  end
+
   it "leaves out the empty block of the edit and new pages" do
     edit_and_save("contact_info[phone_number]" => "555-0199")
     expect(info.opening_hours.reload).to be_empty

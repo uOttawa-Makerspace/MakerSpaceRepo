@@ -54,4 +54,31 @@ RSpec.describe "Journey: space contact info and hours", type: :system do
       expect(page).to have_css("tr", text: "Monday 09:00 - 17:30")
     end
   end
+
+  it "keeps the edit of a fourth block when a block is added with the button" do
+    %w[Second Third Fourth].each { |name| info.opening_hours.create!(target_en: name, target_fr: name) }
+
+    as_actor(:admin) do
+      log_in_as(admin, to: edit_admin_contact_info_path(info))
+      fill_in "contact_info_opening_hours_attributes_3_target_en", with: "Fourth, edited"
+      find("#addNewOpeningHour", text: "New opening hour").click
+      within(all("#openingHours > div:not([hidden])").last) do
+        fill_in "English table header", with: "Added"
+        footer = find("trix-editor[input*='_notes_en_']")
+        footer.click.send_keys("Closed on ")
+        first("trix-toolbar button[data-trix-attribute='bold']").click
+        footer.send_keys("holidays")
+      end
+      click_button "Edit Contact Info"
+      expect_flash("Contact Info updated")
+    end
+
+    expect(info.opening_hours.reload.map(&:target_en))
+      .to eq(["Old header", "Second", "Third", "Fourth, edited", "Added"])
+    visit hours_path
+    within("#opening-hours") do
+      expect(page).to have_text("Closed on holidays")
+      expect(page).to have_css("strong", exact_text: "holidays")
+    end
+  end
 end

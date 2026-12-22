@@ -30,10 +30,6 @@
 3	app/javascript/entrypoints/carousel_thumbnails.js	TS2339	Property 'to' does not exist on type 'Event'.
 2	app/javascript/entrypoints/carousel_thumbnails.js	TS2339	Property 'YT' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/entrypoints/cdel_reports.js	TS2339	Property 'date_format' does not exist on type 'Element'.
-1	app/javascript/entrypoints/contact_infos.js	TS2339	Property 'hidden' does not exist on type 'Node'.
-1	app/javascript/entrypoints/contact_infos.js	TS2339	Property 'id' does not exist on type 'Node'.
-2	app/javascript/entrypoints/contact_infos.js	TS2339	Property 'innerHTML' does not exist on type 'Node'.
-2	app/javascript/entrypoints/contact_infos.js	TS2339	Property 'querySelectorAll' does not exist on type 'Node'.
 1	app/javascript/entrypoints/design_days.js	TS2339	Property 'href' does not exist on type 'HTMLElement'.
 1	app/javascript/entrypoints/design_days.js	TS2339	Property 'value' does not exist on type 'Element'.
 3	app/javascript/entrypoints/design_days.js	TS2339	Property 'value' does not exist on type 'HTMLElement'.
