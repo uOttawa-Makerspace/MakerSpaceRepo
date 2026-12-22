@@ -40,13 +40,12 @@
 1	app/controllers/admin/events_controller.rb	Style/ClassAndModuleChildren
 3	app/controllers/admin/events_controller.rb	Style/IfUnlessModifier
 1	app/controllers/admin/integration_healths_controller.rb	Style/ClassAndModuleChildren
-3	app/controllers/admin/job_options_controller.rb	Layout/LineLength
+1	app/controllers/admin/job_options_controller.rb	Layout/LineLength
 1	app/controllers/admin/job_options_controller.rb	Style/ClassAndModuleChildren
 3	app/controllers/admin/job_service_groups_controller.rb	Layout/LineLength
 1	app/controllers/admin/job_service_groups_controller.rb	Style/ClassAndModuleChildren
-3	app/controllers/admin/job_services_controller.rb	Layout/LineLength
+1	app/controllers/admin/job_services_controller.rb	Layout/LineLength
 1	app/controllers/admin/job_services_controller.rb	Style/ClassAndModuleChildren
-2	app/controllers/admin/job_types_controller.rb	Layout/LineLength
 1	app/controllers/admin/job_types_controller.rb	Style/ClassAndModuleChildren
 1	app/controllers/admin/key_transactions_controller.rb	Layout/LineLength
 1	app/controllers/admin/key_transactions_controller.rb	Rails/LexicallyScopedActionFilter
@@ -59,7 +58,6 @@
 1	app/controllers/admin/keys_controller.rb	Style/ClassAndModuleChildren
 1	app/controllers/admin/keys_controller.rb	Style/GuardClause
 2	app/controllers/admin/keys_controller.rb	Style/IfUnlessModifier
-2	app/controllers/admin/keys_controller.rb	Style/StringConcatenation
 1	app/controllers/admin/memberships_controller.rb	Style/ClassAndModuleChildren
 1	app/controllers/admin/pi_readers_controller.rb	Metrics/AbcSize
 1	app/controllers/admin/pi_readers_controller.rb	Rails/DynamicFindBy
@@ -243,8 +241,6 @@
 1	app/controllers/rfid_controller.rb	Style/MixinUsage
 4	app/controllers/saml_idp_controller.rb	Layout/LineLength
 1	app/controllers/saml_idp_controller.rb	Metrics/AbcSize
-1	app/controllers/search_controller.rb	Metrics/AbcSize
-1	app/controllers/search_controller.rb	Rails/IndexBy
 3	app/controllers/sessions_controller.rb	Layout/LineLength
 2	app/controllers/sessions_controller.rb	Lint/ImplicitStringConcatenation
 1	app/controllers/sessions_controller.rb	Metrics/AbcSize
@@ -1744,7 +1740,7 @@
 7	spec/requests/shop_order_routing_spec.rb	Layout/LineLength
 9	spec/requests/shop_order_routing_spec.rb	Metrics/CyclomaticComplexity	writes_during
 1	spec/requests/shop_order_routing_spec.rb	Metrics/PerceivedComplexity
-19	spec/requests/shopify_http_contract_spec.rb	Layout/LineLength
+18	spec/requests/shopify_http_contract_spec.rb	Layout/LineLength
 1	spec/requests/shopify_http_contract_spec.rb	Rails/IndexWith
 1	spec/requests/sign_up_language_request_spec.rb	Layout/LineLength
 2	spec/requests/signup_captcha_request_spec.rb	Layout/LineLength
@@ -1951,7 +1947,6 @@
 2	spec/support/shop_spec_helpers.rb	Style/AccessorGrouping
 1	spec/support/shopify_context_isolation.rb	Layout/LineLength
 2	spec/support/shopify_http_helpers.rb	Layout/LineLength
-1	spec/support/shopify_http_helpers.rb	Metrics/AbcSize
 2	spec/support/spaces_spec_helpers.rb	Metrics/AbcSize
 1	spec/support/spaces_spec_helpers.rb	Rails/TimeZone
 1	spec/support/spaces_spec_helpers.rb	Style/StringConcatenation

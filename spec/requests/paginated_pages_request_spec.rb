@@ -274,6 +274,11 @@ created_at: (i + 1).minutes.ago) end
       expect_two_pages(category_path(slug: "mobile-development"), [12, 1], items: titles)
     end
 
+    it "pages an equipment list 12 a page" do
+      repos!(13).each { |repo| Equipment.create!(repository_id: repo.id, name: "Laser Cutter") }
+      expect_two_pages(equipment_path(slug: "laser-cutter"), [12, 1], items: titles)
+    end
+
     it "pages the liked list 12 a page" do
       repos!(13).each { |repo| Like.create!(user_id: viewer.id, repository_id: repo.id) }
       sign_in(viewer)
@@ -673,6 +678,96 @@ created_at: (i + 1).minutes.ago) end
         bookings!(1, :pending, label: "Soon Pending")
         expect_no_links_to_page_two("pending_page", sub_space_booking_index_path)
       end
+    end
+  end
+
+  # Rows that tie in a list's order (the same number of likes, the same start time) have a fixed order too, so
+  # reading every page shows every row once: the newest first, or the oldest first where staff work through a list.
+  describe "rows that tie in a list's order" do
+    let(:admin) { create(:user, :admin) }
+
+    # The names "Tied 00", "Tied 01", ... in the order the pages of +path+ show them.
+    def names_on_pages(path, pages, key: "page", params: {})
+      (1..pages).flat_map do |number|
+        get path, params: params.merge(key => number)
+        doc.text.scan(/Tied \d+/).uniq
+      end
+    end
+
+    def tied(count) = Array.new(count) { |i| yield format("Tied %02d", i) }
+
+    def oldest_first(count) = Array.new(count) { |i| format("Tied %02d", i) }
+
+    def newest_first(count) = oldest_first(count).reverse
+
+    describe "projects" do
+      let(:member) { create(:user, :regular_user) }
+
+      before do
+        tied(26) do |title|
+          repo = create(:repository, title: title, category: "Mobile")
+          Equipment.create!(repository_id: repo.id, name: "Laser Cutter")
+          Like.create!(user_id: member.id, repository_id: repo.id)
+        end
+        Repository.update_all(like: 1)
+      end
+
+      {
+        "Explore" => -> { explore_path },
+        "a category" => -> { category_path(slug: "mobile-development") },
+        "a piece of equipment" => -> { equipment_path(slug: "laser-cutter") },
+        "the liked projects" => -> { likes_user_path(member.username) }
+      }.each do |list, path|
+        it "shows each project once in #{list} sorted by likes" do
+          sign_in(member)
+
+          expect(names_on_pages(instance_exec(&path), 3, params: { sort: "most_likes" })).to eq(newest_first(26))
+        end
+      end
+    end
+
+    it "shows each kit once, those not yet delivered first and each group from the oldest" do
+      member = create(:user, :regular_user)
+      tied(42) do |title|
+        create(:project_kit, user: member, delivered: title <= "Tied 20",
+               proficient_project: create(:proficient_project, :with_kit, title: title))
+      end
+      sign_in(member)
+
+      not_delivered, delivered = oldest_first(42).partition { |title| title > "Tied 20" }
+      expect(names_on_pages(project_kits_path, 3)).to eq(not_delivered + delivered)
+    end
+
+    it "shows each of one person's badges once" do
+      earner = create(:user, :regular_user)
+      tied(22) do |name|
+        training = create(:training, name_en: name, skill: create(:skill), has_badge: true)
+        create(:certification, user: earner, training: training, level: "Beginner",
+               training_session: create(:training_session, training: training, level: "Beginner"))
+      end
+      sign_in(admin)
+
+      expect(names_on_pages(badges_path, 2)).to eq(newest_first(22))
+    end
+
+    it "shows each booking that starts at the same time once, the first asked for first" do
+      pending_status = create(:booking_status, :pending)
+      start = 3.days.from_now.change(hour: 10)
+      tied(32) do |name|
+        create(:sub_space_booking, name: name, booking_status: pending_status, start_time: start,
+               end_time: start + 1.hour)
+      end
+      sign_in(admin)
+
+      expect(names_on_pages(sub_space_booking_index_path, 3, key: "pending_page")).to eq(oldest_first(32))
+    end
+
+    it "shows each comment with the same number of votes once" do
+      owner = create(:user, :regular_user)
+      repo = create(:repository, owner: owner, users: [owner])
+      tied(12) { |content| create(:comment, repository: repo, user: owner, content: content) }
+
+      expect(names_on_pages(repository_path(owner.username, repo.slug), 3)).to eq(newest_first(12))
     end
   end
 end

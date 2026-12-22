@@ -3,6 +3,7 @@
 class UsersController < SessionsController
   include TurnstileHelper
   include RepositorySorting
+  include CategoryFilter
   include StaffOnly
   include AnswersUserPicker
   
@@ -355,10 +356,9 @@ class UsersController < SessionsController
     repo_ids = Like.where(user_id: @user.id).pluck(:repository_id)
     like_scope = Repository.viewable_by(@user, authorized_repo_ids).with_card_data.where(id: repo_ids).order([sort_arr].to_h)
 
-    like_scope = in_requested_categories(like_scope) if params[:category].present?
-    @category_slug = params[:category] if SLUG_TO_CATEGORY_MODEL.key?(params[:category])
+    @category_slug = params[:category] if Category::FILTERS.include?(params[:category])
 
-    @pagy, @repositories = pagy(like_scope, limit: 12)
+    @pagy, @repositories = pagy(in_requested_categories(like_scope), limit: 12)
   end
 
   private
@@ -406,15 +406,6 @@ class UsersController < SessionsController
     end
     @key_cert = @repo_user.key_certification if @repo_user.key_certification_visible_to?(@user)
     @locker_rentals = @repo_user.locker_rentals.active.includes(:locker).order(:id) if @repo_user.lockers_visible_to?(@user)
-  end
-
-  # Keeps the repositories filed under the requested category slugs (one slug or a list). Slugs that are
-  # not text or not known are ignored; when none is known the result is empty.
-  def in_requested_categories(scope)
-    names = Array.wrap(params[:category]).grep(String).filter_map { |slug| SLUG_TO_CATEGORY_MODEL[slug] }
-    return scope.none if names.empty?
-
-    scope.includes(:categories).where(categories: { name: names })
   end
 
   # The normalised email, or '' when none was given or it is longer than an address can be.
@@ -663,17 +654,4 @@ class UsersController < SessionsController
       :read_and_accepted_waiver_form
     )
   end
-
-  SLUG_TO_CATEGORY_MODEL = {
-    'internet-of-things' => 'Internet of Things',
-    'course-related-projects' => 'Course-related Projects',
-    'gng2101/gng2501' => 'GNG2101/GNG2501',
-    'gng1103/gng1503' => 'GNG1103/GNG1503',
-    'health-sciences' => 'Health Sciences',
-    'wearable' => 'Wearable',
-    'mobile-development' => 'Mobile Development',
-    'virtual-reality' => 'Virtual Reality',
-    'other-projects' => 'Other Projects',
-    'uottawa-team-projects' => 'uOttawa Team Projects'
-  }.freeze
 end

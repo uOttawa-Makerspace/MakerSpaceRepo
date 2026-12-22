@@ -7,16 +7,16 @@ class Admin::JobTypesController < AdminAreaController
 
   def create
     @job_type = JobType.new(job_type_params)
-    write_flash(@job_type, "errors.admin.job_types.not_created", I18n.t("admin_pages.job_settings.flash.job_type_created")) { @job_type.save }
-    redirect_to settings_job_orders_path
+    save_form(:new, "errors.admin.job_types.not_created", I18n.t("admin_pages.job_settings.flash.job_type_created"),
+              to: settings_job_orders_path) { @job_type.save }
   end
 
   def edit
   end
 
   def update
-    write_flash(@job_type, "errors.admin.job_types.not_updated", I18n.t("admin_pages.job_settings.flash.job_type_updated")) { @job_type.update(job_type_params) }
-    redirect_to settings_job_orders_path
+    save_form(:edit, "errors.admin.job_types.not_updated", I18n.t("admin_pages.job_settings.flash.job_type_updated"),
+              to: settings_job_orders_path) { @job_type.update(job_type_params) }
   end
 
   # def destroy

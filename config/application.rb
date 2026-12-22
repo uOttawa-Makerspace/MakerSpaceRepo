@@ -68,3 +68,10 @@ module MakerSpaceRepo
     # config.i18n.default_locale = :de
   end
 end
+
+# The test environment has made-up credentials (config/test_credentials.rb). Set here rather than in
+# config/environments/test.rb, which a rake task has not loaded yet when it reads database.yml.
+if Rails.env.test?
+  require_relative "test_credentials"
+  Rails.application.credentials = TestCredentials.new
+end

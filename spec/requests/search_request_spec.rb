@@ -358,15 +358,12 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(repos).to eq([])
     end
 
-    it "reads the category options once for a known slug and not at all for an unknown one" do
-      option_reads = lambda do |path|
-        capture_queries(ignore: []) { get path }.grep(/FROM "category_options"/).size
+    it "returns an empty page for a slug that is a null byte" do
+      %w[/category/%00 /equipment/%00 /explore?category=%00].each do |path|
+        get path
+        expect(response).to have_http_status(:ok), path
+        expect(repos).to eq([]), path
       end
-
-      expect(option_reads.call(category_path(slug: "wearable"))).to eq(1)
-      expect(option_reads.call(category_path(slug: "nope"))).to eq(0)
-      expect(response).to have_http_status(:ok)
-      expect(repos).to eq([])
     end
 
     it "has no top-level likes or category featured routes" do

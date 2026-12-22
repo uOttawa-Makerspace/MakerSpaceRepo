@@ -127,7 +127,7 @@ RSpec.describe User::YearOfStudy do
     end
   end
 
-  describe "JSON" do
+  describe "JSON", mutant_expression: ["User::YearOfStudy", "User#serializable_hash"] do
     it "sends the current year as year_of_study and leaves out the reference point" do
       user = student("2", set_on: Time.zone.local(2024, 9, 5))
       travel_to(Time.zone.local(2026, 3, 2))

@@ -21,7 +21,8 @@ RSpec.describe "Admin::Users::Activations",
   end
 
   describe "DELETE /admin/users/:user_id/activation",
-    mutant_expression: "Admin::Users::ActivationsController#destroy" do
+    mutant_expression: ["Admin::Users::ActivationsController#destroy", "User#deactivatable_by?",
+                        "User#deactivate!"] do
     it "deactivates the account, keeps its data and ends its sessions" do
       target.update!(name: "Kept Name")
       version = target.token_version

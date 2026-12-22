@@ -41,7 +41,9 @@ fr:
     purchase:
       title: "Vos Adhésions"
       active:
-        heading: "Adhésion(s) Active(s)"
+        heading:
+          one: "Adhésion Active"
+          other: "Adhésions Actives"
         type: "Type :"
         starts: "Commence le :"
         expires: "Expire le :"
@@ -61,7 +63,7 @@ fr:
         upcoming: "À venir"
         active: "Active"
         expired: "Expirée"
-        revoked: "Révoqué"
+        revoked: "Révoquée"
         pending: "Paiement en cours"
         unpaid: "Non payée"
         cancelled: "Annulé"

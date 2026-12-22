@@ -56,6 +56,22 @@ class Repository < ApplicationRecord
     public_repos.or(where(user_id: viewer.id)).or(where(id: member_ids)).or(where(id: unlocked_ids))
   end
 
+  # The category column that repositories had before categories were records, by the slug of the page that lists them.
+  OLD_CATEGORIES = {
+    "internet-of-things" => "Internet of Things",
+    "virtual-reality" => "Virtual Reality",
+    "health-sciences" => "Bio-Medical",
+    "mobile-development" => "Mobile",
+    "other-projects" => "3D-Model",
+    "wearable" => "Wearables"
+  }.freeze
+
+  # The repositories filed under any of these category slugs, by a category or by the old category column.
+  def self.filed_under(slugs)
+    where(id: Category.with_slug(slugs).select(:repository_id))
+      .or(where(category: OLD_CATEGORIES.values_at(*slugs.map { |slug| ProjectLabel.slug(slug) }).compact))
+  end
+
   # What a repository card shows: the owner's username and the first photo.
   scope :with_card_data, -> { includes(:owner, photos: { image_attachment: :blob }) }
 
