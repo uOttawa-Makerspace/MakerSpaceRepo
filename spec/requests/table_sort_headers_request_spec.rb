@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # Which columns of which table can be sorted, page by page: the header's words and the position of the column
-# the arrow sorts. A header that is not listed cannot be sorted.
+# its button sorts. A header that is not listed cannot be sorted.
 RSpec.describe "Sortable column headers", type: :request do
   include ActiveSupport::Testing::TimeHelpers
 
@@ -26,11 +26,8 @@ RSpec.describe "Sortable column headers", type: :request do
     end
   end
 
-  # A header's button sorts the column it stands in, in a table that has the controller. An arrow names its column.
+  # A header's button sorts the column it stands in, in a table that has the controller.
   def sorted_column(header, position)
-    arrow = header.at_css("span[onclick^='sortTable']")
-    return arrow["onclick"][/, (\d+)/, 1].to_i if arrow
-
     button = header.at_css("button[data-action='table-sort#sort']")
     position if button && header.ancestors("[data-controller~='table-sort']").any?
   end

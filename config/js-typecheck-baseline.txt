@@ -153,7 +153,6 @@
 1	app/javascript/src/photo_gallery.js	TS2345	Argument of type '(itemData: SlideData) => { src: any; width: string; height: string; }' is not assignable to parameter of type '(itemData: SlideData, index: number) => SlideData'.
 1	app/javascript/src/sorting.js	TS2339	Property 'findSession' does not exist on type 'Window & typeof globalThis'.
 1	app/javascript/src/sorting.js	TS2339	Property 'selectAll' does not exist on type 'Window & typeof globalThis'.
-1	app/javascript/src/sorting.js	TS2339	Property 'sortTable' does not exist on type 'Window & typeof globalThis'.
 2	app/javascript/src/theme.js	TS2339	Property 'detail' does not exist on type 'Event'.
 1	app/javascript/src/theme.js	TS2339	Property 'onclick' does not exist on type 'Element'.
 1	app/javascript/src/theme.js	TS2339	Property 'toggleTheme' does not exist on type 'Window & typeof globalThis'.

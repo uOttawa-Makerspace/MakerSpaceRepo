@@ -35,8 +35,8 @@ RSpec.describe TableComponent, type: :component do
     expect(page).to have_css("div.table-scroll > table#admin-index")
   end
 
-  it "adds the class sortTable looks the table up by" do
-    render_table(sort_name: "sessions-table")
+  it "adds the class findSession looks the table up by" do
+    render_table(search_class: "sessions-table")
 
     expect(page).to have_css("table.sessions-table.table")
   end
@@ -58,9 +58,9 @@ RSpec.describe TableComponent, type: :component do
       .to raise_error(KeyError, /TableComponent has no sortable "yes"\. It knows false, true\./)
   end
 
-  it "takes only one class name as the sort name" do
+  it "takes only one class name as the search class" do
     ["a b", "a\"><script>", "Upper", ""].each do |value|
-      expect { described_class.new(name: "x", sort_name: value) }.to raise_error(ArgumentError, /one class name/)
+      expect { described_class.new(name: "x", search_class: value) }.to raise_error(ArgumentError, /one class name/)
     end
   end
 

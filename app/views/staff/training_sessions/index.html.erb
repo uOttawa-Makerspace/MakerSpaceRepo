@@ -9,7 +9,7 @@
 
     <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.training_sessions')) %>
 
-    <%= render TableComponent.new(name: t('table_names.training_sessions'), sort_name: 'sessions-table', sortable: true, align: :center) do %>
+    <%= render TableComponent.new(name: t('table_names.training_sessions'), search_class: 'sessions-table', sortable: true, align: :center) do %>
     <thead class="table-primary">
       <tr>
         <%= render SortableHeaderComponent.new("Date") %>

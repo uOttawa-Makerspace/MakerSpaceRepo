@@ -34,8 +34,8 @@ require "spec_helper"
 #   Not counted: classes in a list or built in Ruby, ">" in a later attribute, an icon passed to a helper.
 # - number cards written by hand in the same files: <h6>...</h6> directly followed by <h2. StatCardComponent draws
 #   them. Labels and values made with classes or Rails helpers are not counted.
-# - sort arrows written by hand (a call of sortTable) in app/views and app/components: SortableHeaderComponent
-#   draws a sortable header.
+# - sortable headers written by hand (a call of sortTable, or the table-sort action) in app/views, app/components
+#   and app/helpers. SortableHeaderComponent, which draws them, is the one place left out.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -61,7 +61,7 @@ module StyleRatchet
   ICON_CIRCLE = /(?<![\w-])class(?:=|:\s*)(["'])(?:(?!\1).)*?(?<![\w-])rounded-circle(?![\w-])(?:(?!\1).)*\1
                  [^>]*>\s*<i(?![\w-])/mx
   NUMBER_CARD = %r{<h6(?![\w-])(?:(?!</h6>).)*</h6>\s*<h2(?![\w-])}m
-  HAND_SORT = /(?<![\w-])sortTable\s*\(/
+  HAND_SORT = /(?<![\w-])sortTable\s*\(|(?<![\w-])table-sort#sort\b/
 
   def self.strip_css_comments(text) = text.gsub(CSS_COMMENT, " ")
 
@@ -170,8 +170,9 @@ RSpec.describe "Style ratchets" do
     "Hand-written number cards in views, components and helpers (an h6 label over an h2 value)" => [
       4, StyleRatchet.markup_without("stat_card_component"), :number_cards, "render StatCardComponent."
     ],
-    "Hand-written sort arrows in views and components" => [
-      0, StyleRatchet.templates, :hand_sorts, "render SortableHeaderComponent in a table with table-sort."
+    "Hand-written sortable headers in views, components and helpers" => [
+      0, StyleRatchet.markup_without("sortable_header_component"), :hand_sorts,
+      "render SortableHeaderComponent in a table with table-sort."
     ]
   }
 
@@ -391,11 +392,11 @@ RSpec.describe StyleRatchet do
   end
 
   describe ".hand_sorts" do
-    it "counts a call of sortTable, not a longer name or the word alone" do
+    it "counts a call of sortTable and the table-sort action, not a longer name or a word alone" do
       html = "<span onclick=\"sortTable('a', 1)\"></span><b onclick=\"sortTable ('a', 2)\"></b> " \
-             "resortTable( sortTable"
+             "resortTable( sortTable table-sort <button data-action=\"table-sort#sort\"></button>"
 
-      expect(described_class.hand_sorts(html)).to eq(2)
+      expect(described_class.hand_sorts(html)).to eq(3)
     end
   end
 
