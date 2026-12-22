@@ -108,7 +108,7 @@ module FormCrawl
     # [method, "controller#action", path], or nil for a form that goes nowhere on this app: an
     # outside address, or one a script fills in (no action of its own).
     def action_of(form, page_path)
-      path = (form.node["action"].presence || page_path).sub(%r{\Ahttps?://www\.example\.com}, "")
+      path = without_host(form.node["action"].presence || page_path)
       return if path.start_with?("#", "http", "javascript", "mailto", "//")
 
       route = Rails.application.routes.recognize_path(path[/\A[^?#]*/], method: form.method)
@@ -118,6 +118,8 @@ module FormCrawl
     rescue ActionController::RoutingError
       [form.method, "no route", path]
     end
+
+    def without_host(address) = address.delete_prefix(@session.request.base_url)
 
     # A form without an action posts to the page it is on, which only a repository page answers.
     def script_target?(route, path, page_path)
@@ -131,8 +133,7 @@ module FormCrawl
     end
 
     def report_nested_forms(page, document)
-      source = @session.response.body.gsub(%r{<script\b.*?</script>}m, "").gsub(/<!--.*?-->/m, "")
-      return if source.scan(%r{<form(?=[\s>/])}i).size == document.css("form").size
+      return if WrittenForms.count(@session.response.body) == document.css("form").size
 
       add(:nested, "GET #{page}", nil, page, nil)
     end
