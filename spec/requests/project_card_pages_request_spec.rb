@@ -72,7 +72,9 @@ RSpec.describe "Project card pages", type: :request do
     it "marks a featured project with a star and its name for a screen reader, on every list" do
       older.update_columns(featured: true)
 
-      [category_path(slug: "wearable"), equipment_path(slug: "laser-cutter"), likes_user_path(viewer.username)].each do |path|
+      [category_path(slug: "wearable"),
+       equipment_path(slug: "laser-cutter"),
+       likes_user_path(viewer.username)].each do |path|
         get path
 
         expect(tiles.map { |tile| tile.css(".fa-star[aria-hidden='true'] + .visually-hidden").map(&:text) })
@@ -81,7 +83,9 @@ RSpec.describe "Project card pages", type: :request do
     end
 
     it "gives each card one link to its project, on every list" do
-      [category_path(slug: "wearable"), equipment_path(slug: "laser-cutter"), likes_user_path(viewer.username)].each do |path|
+      [category_path(slug: "wearable"),
+       equipment_path(slug: "laser-cutter"),
+       likes_user_path(viewer.username)].each do |path|
         get path
 
         expect(tiles.map { |tile| tile.css("a").count { |a| a["href"].start_with?("/#{owner.username}/") } })
@@ -145,7 +149,8 @@ RSpec.describe "Project card pages", type: :request do
 
   describe "the current link of each menu" do
     it "is the sort applied on the category and equipment pages" do
-      [category_path(slug: "wearable", sort: "most_likes"), equipment_path(slug: "laser-cutter", sort: "most_likes")].each do |path|
+      [category_path(slug: "wearable", sort: "most_likes"),
+       equipment_path(slug: "laser-cutter", sort: "most_likes")].each do |path|
         get path
 
         expect(current_links("sortDropdown").size).to eq(1), path
@@ -210,7 +215,8 @@ RSpec.describe "Project card pages", type: :request do
   describe "an empty list" do
     {
       "a category" => [-> { category_path(slug: "wearable") }, "No projects to show yet."],
-      "a category's featured projects" => [-> { category_path(slug: "wearable", featured: "yes") }, "No projects to show yet."],
+      "a category's featured projects" => [-> { category_path(slug: "wearable", featured: "yes") },
+                                           "No projects to show yet."],
       "an equipment" => [-> { equipment_path(slug: "laser-cutter") }, "No projects to show yet."],
       "the liked projects" => [-> { likes_user_path(viewer.username) }, "No liked projects to show."]
     }.each do |name, (path, sentence)|
