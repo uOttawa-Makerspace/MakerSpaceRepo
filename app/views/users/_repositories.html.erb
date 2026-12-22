@@ -8,6 +8,8 @@
     <%# Every joined project is listed, so the line counts them as one page. %>
     <% joined = @joined_projects.load.size %>
     <%= render PaginationComponent.new(pagy: Pagy::Offset.new(count: joined, limit: joined), noun: t('pagination.nouns.joined_projects')) %>
+<% elsif params[:show] == 'makes' %>
+    <%= render PaginationComponent.new(pagy: @pagy_makes, noun: t('pagination.nouns.makes')) %>
 <% else %>
     <%= render PaginationComponent.new(pagy: @pagy, noun: t('pagination.nouns.repositories')) %>
 <% end %>

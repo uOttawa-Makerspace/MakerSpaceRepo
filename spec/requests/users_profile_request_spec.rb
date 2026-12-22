@@ -458,6 +458,21 @@ RSpec.describe "Users profile (HTTP contract)",
       get user_path(user.username, show: :makes, page_makes: 2)
       expect(card_titles.call).to eq(["Paged Make 18"])
     end
+
+    it "counts the makes above the makes tab and links to their next page" do
+      own = create_list(:repository, 2, owner: user, users: [user])
+      19.times { |i| create(:repository, owner: user, users: [user], title: "Make #{i}", make_id: own.first.id) }
+      bar = -> { Nokogiri::HTML(response.body).at_css("section.mb-3") }
+
+      get user_path(user.username, show: :makes)
+      expect(bar.call.at_css("small").text.squish).to eq("Displaying 1 - 18 of 19 makes")
+
+      get bar.call.at_css("a.page-link[rel='next']")["href"]
+      expect(bar.call.at_css("small").text.squish).to eq("Displaying 19 - 19 of 19 makes")
+
+      get user_path(user.username, show: :makes, locale: :fr)
+      expect(bar.call.at_css("small").text.squish).to eq("Affichage de 1 à 18 sur 19 créations")
+    end
   end
 
   describe "PATCH /:username (update)", mutant_expression: "UsersController#update" do

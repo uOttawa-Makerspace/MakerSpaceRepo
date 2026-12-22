@@ -9,6 +9,7 @@ en:
       training_sessions: "training sessions"
       questions: "questions"
       repositories: "repositories"
+      makes: "makes"
       joined_projects: "joined projects"
       users: "users"
 fr:
@@ -22,5 +23,6 @@ fr:
       training_sessions: "séances de formation"
       questions: "questions"
       repositories: "dépôts"
+      makes: "créations"
       joined_projects: "projets participés"
       users: "utilisateurs"
