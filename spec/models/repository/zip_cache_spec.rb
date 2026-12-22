@@ -46,6 +46,15 @@ RSpec.describe Repository::ZipCache do
       expect(zips.map(&:exist?)).to eq([false, false, true])
     end
 
+    it "still evicts down to the cap when the free space cannot be read" do
+      stub_const("ENV", ENV.to_h.merge("REPOSITORY_ZIP_CACHE_MAX_BYTES" => "250"))
+      allow(described_class).to receive(:free_bytes).and_raise(described_class::UnreadableSpace)
+      oldest = make_zip("makerepo_1.zip", 100, used: 3.hours.ago.to_time)
+      newer = [2, 1].map { |hours| make_zip("makerepo_#{4 - hours}.zip", 100, used: hours.hours.ago.to_time) }
+      expect(described_class.new(nil, directory: dir).make_room(50, capped: true)).to be(true)
+      expect([oldest, *newer].map(&:exist?)).to eq([false, true, true])
+    end
+
     it "evicts nothing and reports when df output is garbled" do
       allow(described_class).to receive(:free_bytes).and_call_original
       allow(Open3).to receive(:capture2).and_return(["Filesystem 1024-blocks Used Available\n/dev/x 100 50 -\n", instance_double(Process::Status, success?: true)])
