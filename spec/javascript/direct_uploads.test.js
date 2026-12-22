@@ -34,10 +34,18 @@ const TEXTS = {
   uploadUploading: "Uploading...",
   uploadSaving: "Saving...",
   uploadUploaded: "Uploaded! Saving...",
-  uploadFailed: "Direct upload failed: %{error}",
+  uploadFailed: "%{file} could not be uploaded.",
+  uploadTooBig: "%{file} is too big.",
 };
 
+const failure = (id, error = "x", name = "mod.zip") => ({
+  id,
+  file: { name },
+  error,
+});
+
 beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
   document.body.innerHTML = PAGE;
   Object.assign(document.documentElement.dataset, TEXTS);
 });
@@ -152,7 +160,7 @@ describe("direct upload progress", () => {
 
   it("keeps the buttons' own labels when a failed upload then ends", () => {
     init();
-    fire($("pkg"), "direct-upload:error", { id: 7, error: "Network down" });
+    fire($("pkg"), "direct-upload:error", failure(7, "Network down"));
     fire($("pkg"), "direct-upload:end", { id: 7 });
     expect($("send").value).toBe("Save");
     expect($("btn").innerHTML).toBe("Create <b>it</b>");
@@ -171,7 +179,7 @@ describe("direct upload progress", () => {
         file: { name: "b.zip" },
       });
       expect($("send").value).toBe("Uploading...");
-      fire($("pkg"), "direct-upload:error", { id: attempt * 10, error: "x" });
+      fire($("pkg"), "direct-upload:error", failure(attempt * 10));
       expect($("send").value).toBe("Save");
       expect($("btn").innerHTML).toBe("Create <b>it</b>");
     }
@@ -213,7 +221,7 @@ describe("direct upload progress", () => {
       uploadUploading: "Téléversement...",
       uploadSaving: "Enregistrement...",
       uploadUploaded: "Téléversé! Enregistrement...",
-      uploadFailed: "Le téléversement a échoué : %{error}",
+      uploadFailed: "Impossible de téléverser %{file}.",
     });
     init();
     expect($("send").value).toBe("Téléversement...");
@@ -223,9 +231,9 @@ describe("direct upload progress", () => {
       "Téléversé! Enregistrement...",
     );
     init();
-    fire($("pkg"), "direct-upload:error", { id: 7, error: "$& <b>" });
+    fire($("pkg"), "direct-upload:error", failure(7, "x", "$& <b>.zip"));
     expect($("direct-upload-7").textContent).toBe(
-      " Le téléversement a échoué : $& <b>",
+      " Impossible de téléverser $& <b>.zip.",
     );
   });
 
@@ -236,15 +244,17 @@ describe("direct upload progress", () => {
 
   it("reports a failure and restores the buttons", () => {
     init();
-    const event = fire($("pkg"), "direct-upload:error", {
-      id: 7,
-      error: "Network down",
-    });
+    const event = fire(
+      $("pkg"),
+      "direct-upload:error",
+      failure(7, "Network down"),
+    );
     expect(event.defaultPrevented).toBe(true);
     expect($("direct-upload-7").classList.contains("border-danger")).toBe(true);
-    expect($("direct-upload-7").textContent).toContain(
-      "Direct upload failed: Network down",
+    expect($("direct-upload-7").textContent).toBe(
+      " mod.zip could not be uploaded.",
     );
+    expect(console.error).toHaveBeenCalledWith("Network down");
     expect($("send").disabled).toBe(false);
     expect($("btn").disabled).toBe(false);
     expect($("btn").innerHTML).toBe("Create <b>it</b>");
@@ -252,7 +262,7 @@ describe("direct upload progress", () => {
 
   it("shows the failure as a red line with a warning icon", () => {
     init();
-    fire($("pkg"), "direct-upload:error", { id: 7, error: "Network down" });
+    fire($("pkg"), "direct-upload:error", failure(7, "Network down"));
     const box = $("direct-upload-7");
     expect(box.children).toHaveLength(1);
     const line = box.firstElementChild;
@@ -262,15 +272,15 @@ describe("direct upload progress", () => {
     expect(line.firstElementChild.tagName).toBe("I");
     expect(line.firstElementChild.className).toBe("fa fa-exclamation-triangle");
     expect(line.firstElementChild.textContent).toBe("");
-    expect(line.textContent).toBe(" Direct upload failed: Network down");
+    expect(line.textContent).toBe(" mod.zip could not be uploaded.");
   });
 
-  it("shows a failure message naming a file with markup as text", () => {
+  it("shows a failed file's name with markup as text", () => {
     init();
-    const message = 'Error storing "<img src=x>photo.zip".';
-    fire($("pkg"), "direct-upload:error", { id: 7, error: message });
+    const name = "<img src=x>photo.zip";
+    fire($("pkg"), "direct-upload:error", failure(7, "x", name));
     const line = $("direct-upload-7").firstElementChild;
-    expect(line.textContent).toBe(` Direct upload failed: ${message}`);
+    expect(line.textContent).toBe(` ${name} could not be uploaded.`);
     expect(line.querySelectorAll("*")).toHaveLength(1);
     expect(document.querySelector("img")).toBeNull();
   });
@@ -285,9 +295,29 @@ describe("direct upload progress", () => {
     expect(name.children).toHaveLength(0);
   });
 
+  it("says a file is too big when the server answers 413, and only then", () => {
+    const told = (error, name = "mod.zip") => {
+      document.body.innerHTML = PAGE;
+      init();
+      fire($("pkg"), "direct-upload:error", failure(7, error, name));
+      return $("direct-upload-7").textContent.trim();
+    };
+    const refused = (name, status) =>
+      `Error creating Blob for "${name}". Status: ${status}`;
+
+    expect(told(refused("mod.zip", 413))).toBe("mod.zip is too big.");
+    expect(told(refused("mod.zip", 422))).toBe(
+      "mod.zip could not be uploaded.",
+    );
+    const name = "Status: 413";
+    expect(told(refused(name, 500), name)).toBe(
+      "Status: 413 could not be uploaded.",
+    );
+  });
+
   it("copes with a failure for an unknown upload outside a form", () => {
     document.body.innerHTML = '<input type="file" id="pkg">';
-    fire($("pkg"), "direct-upload:error", { id: 5, error: "x" });
+    fire($("pkg"), "direct-upload:error", failure(5));
   });
 });
 
@@ -325,19 +355,9 @@ describe("direct upload details", () => {
     );
   });
 
-  it("puts the error into the failure message as text", () => {
-    init();
-    fire($("pkg"), "direct-upload:error", {
-      id: 7,
-      error: "<i id='why'>bad</i>",
-    });
-    expect($("why")).toBeNull();
-    expect($("direct-upload-7").textContent).toContain("<i id='why'>bad</i>");
-  });
-
   it("leaves a button whose text was never saved as it is on failure", () => {
     $("btn").disabled = true;
-    fire($("pkg"), "direct-upload:error", { id: 7, error: "x" });
+    fire($("pkg"), "direct-upload:error", failure(7));
     expect($("btn").disabled).toBe(false);
     expect($("btn").innerHTML).toBe("Create <b>it</b>");
   });
@@ -372,7 +392,7 @@ describe("direct upload details", () => {
 
   it("cancels the default error handling outside a form too", () => {
     document.body.innerHTML = '<input type="file" id="pkg">';
-    const event = fire($("pkg"), "direct-upload:error", { id: 5, error: "x" });
+    const event = fire($("pkg"), "direct-upload:error", failure(5));
     expect(event.defaultPrevented).toBe(true);
   });
 

@@ -21,14 +21,14 @@ RSpec.describe ApplicationHelper, "#request_text_attributes" do
     expect(attributes[:data][:request_failed]).not_to eq(I18n.t("errors.generic.request_failed", locale: :en))
   end
 
-  it "renders the upload texts, leaving the place of the reason for the script" do
+  it "renders the upload texts, leaving the place of the file's name for the script" do
     %i[en fr].each do |locale|
       data = I18n.with_locale(locale) { helper.request_text_attributes }[:data]
 
       expect(data.values_at(:upload_uploading, :upload_saving, :upload_uploaded)).to eq(
         %w[uploading saving uploaded].map { |key| I18n.t("uploads.#{key}", locale: locale) }
       )
-      expect(data[:upload_failed]).to include("{error}")
+      expect(data.values_at(:upload_failed, :upload_too_big)).to all(include("{file}"))
     end
     expect(I18n.t("uploads.uploading", locale: :fr)).not_to eq(I18n.t("uploads.uploading", locale: :en))
   end

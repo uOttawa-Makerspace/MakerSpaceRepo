@@ -120,24 +120,33 @@ addEventListener("direct-upload:progress", (event) => {
   if (percentElement) percentElement.textContent = `${Math.round(progress)}%`;
 });
 
+// Active Storage gives only a string, which ends with the status of the answer.
+// The server answers 413 to a file over its limit: trying again would not help. The
+// text names no limit: what a form saves can have a lower one of its own.
+function failureText(fileName, error) {
+  const key = /Status: 413$/.test(error) ? "uploadTooBig" : "uploadFailed";
+  return pageText(key).replace("%{file}", () => fileName);
+}
+
 // The message names the uploaded file, so it is added as text, never as markup.
 const errorLine = (message) => {
   const line = document.createElement("div");
   line.className = "text-danger small";
   const icon = document.createElement("i");
   icon.className = "fa fa-exclamation-triangle";
-  const reason = pageText("uploadFailed").replace("%{error}", () => message);
-  line.append(icon, ` ${reason}`);
+  line.append(icon, ` ${message}`);
   return line;
 };
 
 addEventListener("direct-upload:error", (event) => {
   event.preventDefault();
-  const { id, error } = event.detail;
+  const { id, file, error } = event.detail;
+  // Active Storage's reason is English and technical: the console keeps it.
+  console.error(error);
   const element = document.getElementById(`direct-upload-${id}`);
   if (element) {
     element.classList.add("border-danger");
-    element.replaceChildren(errorLine(error));
+    element.replaceChildren(errorLine(failureText(file.name, error)));
   }
   submitButtons(event.target).forEach((btn) => {
     btn.disabled = false;

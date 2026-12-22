@@ -40,6 +40,7 @@ module ApplicationHelper
         upload_saving: t("uploads.saving"),
         upload_uploaded: t("uploads.uploaded"),
         upload_failed: t("uploads.failed"),
+        upload_too_big: t("uploads.too_big"),
         widget_texts: t("widgets")
       }
     }
