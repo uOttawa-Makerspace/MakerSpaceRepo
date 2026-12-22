@@ -1,10 +1,10 @@
 <section>
-  <%= form_for([:admin, @job_option]) do |f| %>
+  <%= form_for([:admin, @job_option], url: url, method: method) do |f| %>
     <%= render FormErrorsComponent.new(record: @job_option, heading: t('admin_pages.job_settings.option_errors_heading', count: @job_option.errors.count)) %>
 
     <div class="text-center">
       <div class="col-lg-10 mx-auto">
-        <%= render TranslatedFieldsComponent.new(form: f, attribute: :name, label: t('admin_pages.job_settings.service_group_name'), required: true) %>
+        <%= render TranslatedFieldsComponent.new(form: f, attribute: :name, label: t('admin_pages.job_settings.option_name'), required: true) %>
         <%= render TranslatedFieldsComponent.new(form: f, attribute: :description, label: t('admin_pages.common.description'), field: :text_area) %>
       </div>
 
@@ -51,7 +51,7 @@
         </div>
       </div>
 
-      <%= f.submit class: 'btn btn-primary' %>
+      <%= f.submit submit, class: 'btn btn-primary' %>
     </div>
   <% end %>
 

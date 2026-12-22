@@ -84,7 +84,7 @@ RSpec.describe "Require trainings", type: :request, mutant_expression: "RequireT
         expect { post require_trainings_path, params: gone, headers: back }.not_to change(RequireTraining, :count)
         expect(response).to redirect_to("/volunteer_tasks")
         expect(flash[:alert])
-          .to eq("The required training was not added to this volunteer task. Training A training must be selected")
+          .to eq("The required training was not added to this volunteer task. A training must be selected")
       end
 
       it "saves nothing and alerts when no task id is given" do

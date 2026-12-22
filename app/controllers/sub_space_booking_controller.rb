@@ -547,7 +547,7 @@ class SubSpaceBookingController < SessionsController
                status: :unprocessable_content
       end
       format.html do
-        flash.now[:alert] = @sub_space_booking.errors.full_messages.join(", ")
+        flash.now[:alert] = ErrorSentences.of(@sub_space_booking)
         render "edit"
       end
     end
@@ -672,7 +672,7 @@ class SubSpaceBookingController < SessionsController
   # The request was refused (access already held or already pending, said as is on the base) or failed
   # validation (the fields are named after the translated sentence).
   def access_request_refusal(booking_approval)
-    return booking_approval.errors.full_messages.join(", ") if booking_approval.errors.include?(:base)
+    return ErrorSentences.of(booking_approval) if booking_approval.errors.include?(:base)
 
     validation_message(booking_approval, "errors.bookings.access_request_failed")
   end
@@ -785,12 +785,13 @@ class SubSpaceBookingController < SessionsController
     @user.admin? && !booking.owned_by?(@user)
   end
 
-  # The bookings of one status (a SubSpaceBooking status scope) that have not ended yet.
+  # The bookings of one status (a SubSpaceBooking status scope) that have not ended yet, the first asked for first
+  # among those that start together.
   def current_bookings(in_status, page_key: "pending_page")
     scope = in_status
               .where("sub_space_bookings.end_time > ?", @current_time)
               .includes(:display_user, sub_space: :space)
-              .order(start_time: :asc)
+              .order(start_time: :asc, id: :asc)
 
     pagy(scope, page_key: page_key, limit: 15)
   end

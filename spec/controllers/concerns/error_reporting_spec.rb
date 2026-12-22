@@ -68,8 +68,9 @@ RSpec.describe ErrorReporting do
     it "is the translated prefix followed by the validation messages" do
       allow(I18n).to receive(:t).and_call_original
       allow(I18n).to receive(:t).with("errors.generic.not_found").and_return("Could not save.")
+      own = record.errors.full_messages.map { |message| "#{message.delete_suffix('.')}." }
       expect(host.send(:validation_message, record, "errors.generic.not_found"))
-        .to eq("Could not save. #{record.errors.full_messages.to_sentence}")
+        .to eq("Could not save. #{own.join(' ')}")
     end
 
     it "has no trailing space when the record has no errors" do
@@ -84,11 +85,12 @@ RSpec.describe ErrorReporting do
         .to eq("Locker B-12 was not deleted: It has rentals")
     end
 
-    it "adds the messages of related records after the record's own, in one sentence" do
+    it "adds the messages of related records after the record's own, each as a sentence" do
       allow(I18n).to receive(:t).and_call_original
       allow(I18n).to receive(:t).with("errors.generic.not_found").and_return("Could not save.")
       related = User.new.tap { |user| user.errors.add(:base, "Related is wrong") }
-      expected = (record.errors.full_messages + ["Related is wrong"]).to_sentence
+      own = record.errors.full_messages.map { |message| "#{message.delete_suffix('.')}." }
+      expected = [*own, "Related is wrong."].join(" ")
       expect(host.send(:validation_message, record, "errors.generic.not_found", related))
         .to eq("Could not save. #{expected}")
     end

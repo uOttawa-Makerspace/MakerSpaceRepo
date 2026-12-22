@@ -335,8 +335,7 @@ class LockerRentalsController < SessionsController
   def update_failed_response
     respond_to do |format|
       format.html do
-        flash[:alert] = t('errors.lockers.update_failed') + helpers.tag.br +
-          @locker_rental.errors.full_messages.join(helpers.tag.br)
+        flash[:alert] = validation_message(@locker_rental, 'errors.lockers.update_failed')
         redirect_back fallback_location: :locker_rentals
       end
       # the field errors as before, plus the sentence to show

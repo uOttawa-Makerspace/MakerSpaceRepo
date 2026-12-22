@@ -596,7 +596,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect { perform_enqueued_jobs { post project_proposals_path, params: proposal_params(title: "", project_cost: -1) } }
         .not_to change(ProjectProposal, :count)
       expect(response).to have_http_status(:unprocessable_content)
-      expect(flash[:alert]).to start_with("The project proposal was not created. Title")
+      expect(flash[:alert]).to start_with("The project proposal was not created. Veuillez entrer le titre du projet")
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
@@ -1172,7 +1172,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
                       images: [unreadable_image], files: [content_named_upload("run.exe", type: "application/x-msdownload")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq(
-        "The project proposal was not saved because the type or size of these files is not allowed: run.exe. Photos could not be read as images"
+        "The project proposal was not saved because the type or size of these files is not allowed: run.exe. " \
+        "Photos could not be read as images."
       )
       expect(photo_names).to eq(["drop.png"])
       expect(file_names).to be_empty
@@ -2266,7 +2267,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
         .not_to change(ProjectProposal, :count)
       expect(response).to redirect_to(project_proposal_path(pending))
       expect(flash[:alert])
-        .to eq("The revision was not created. Username Veuillez entrer votre nom / Please enter your name.")
+        .to eq("The revision was not created. Veuillez entrer votre nom / Please enter your name.")
     end
   end
 

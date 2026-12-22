@@ -113,7 +113,7 @@ class JobTask < ApplicationRecord
   # For each of the given options, the lowest-id other task of the order that has it selected, as
   # { job_option_id => task id }. Options no other task selected are absent.
   def other_task_ids_using(option_ids)
-    job_order.job_tasks.where.not(id: id).joins(:job_task_options)
+    job_order.job_tasks.reorder(nil).where.not(id: id).joins(:job_task_options)
              .where(job_task_options: { job_option_id: option_ids })
              .group("job_task_options.job_option_id").minimum("job_tasks.id")
   end

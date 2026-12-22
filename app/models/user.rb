@@ -431,7 +431,7 @@ class User < ApplicationRecord
   def self.email_shape_error(address)
     probe = new
     EmailValidator.new(attributes: [:email], typo_check: false).validate_each(probe, :email, address)
-    probe.errors.full_messages_for(:email).to_sentence.presence
+    ErrorSentences.join(probe.errors.full_messages_for(:email)).presence
   end
 
   REPORT_FACULTY_LABELS = { '' => 'None', 'Génie' => 'Engineering' }.freeze
@@ -1207,6 +1207,10 @@ class User < ApplicationRecord
     viewer == self || viewer.staff?
   end
 
+  def certifications_visible_to?(viewer)
+    viewer == self || viewer.staff?
+  end
+
   # The CC Money balance is private to its owner and staff; reputation is public.
   def cc_balance_visible_to?(viewer)
     viewer == self || viewer.staff?
@@ -1529,7 +1533,7 @@ class User < ApplicationRecord
 
   # Trainings with no active certification (see held_training_ids).
   def remaining_trainings
-    Training.all.where.not(id: held_training_ids)
+    Training.where.not(id: held_training_ids).order(:id)
   end
 
   # Holds an active certification in a training whose English name contains "Shop Fundamentals"

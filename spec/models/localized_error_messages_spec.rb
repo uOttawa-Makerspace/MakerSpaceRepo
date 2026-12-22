@@ -40,11 +40,19 @@ RSpec.describe "Localized model error messages" do
       expect_messages(request, :user_status, "A user status is required", "Un statut d'utilisateur est requis")
       expect_messages(request, :phone_number, "only allows numbers, parentheses, dashes, spaces, dots, and +",
                       "n'accepte que des chiffres, des parenthèses, des tirets, des espaces, des points et le signe +")
-      expect_messages(request, :student_number, "student number and emergency contact is required",
-                      "le numéro d'étudiant et le contact d'urgence sont requis")
-      expect_messages(request, :read_lab_rules, "You must agree to all the rules and policies",
-                      "Vous devez accepter toutes les règles et politiques")
-      expect_messages(request, :question_3, "Question 3 is required", "La question 3 est requise")
+      expect_messages(request, :student_number, "A student number is required", "Un numéro d'étudiant est requis")
+      expect_messages(request, :emergency_contact, "An emergency contact is required",
+                      "Un contact d'urgence est requis")
+      request.assign_attributes(read_policies: false, read_agreement: false)
+      expect_messages(request, :read_lab_rules, "You must agree to the general laboratory rules",
+                      "Vous devez accepter les règles générales du laboratoire")
+      expect_messages(request, :read_policies, "You must agree to the informed consent for laboratory workers",
+                      "Vous devez accepter le consentement éclairé des travailleurs de laboratoire")
+      expect_messages(request, :read_agreement, "You must accept the agreement", "Vous devez accepter l'entente")
+      third = :question_3
+      expect_messages(request, third, "is required", "est requise")
+      expect(request.errors.full_messages_for(third)).to eq(["Question 3 is required"])
+      expect(I18n.with_locale(:fr) { request.errors.full_messages_for(third) }).to eq(["Question 3 est requise"])
     end
   end
 
@@ -109,13 +117,14 @@ RSpec.describe "Localized model error messages" do
 
   it "localizes the training session messages" do
     session = TrainingSession.new(user: create(:user, role: "regular_user"))
-    expect_messages(session, :training, "A training subject is required", "Un sujet de formation est requis")
+    expect_messages(session, :training, "is required", "est requise")
     expect_messages(TrainingSession.new, :user, "A trainer is required", "Un formateur est requis")
-    expect_messages(TrainingSession.new(level: ""), :level, "A level is required", "Un niveau est requis")
-    expect_messages(session, :user, "must be staff", "doit faire partie du personnel")
+    expect_messages(TrainingSession.new(level: ""), :level, "is required", "est requis")
+    expect_messages(session, :user, "The trainer must be staff", "Le formateur doit faire partie du personnel")
     I18n.with_locale(:fr) do
       session.valid?
-      expect(session.errors.full_messages).to include("Formateur doit faire partie du personnel")
+      expect(session.errors.full_messages)
+        .to include("Le formateur doit faire partie du personnel", "Formation est requise")
     end
   end
 
@@ -159,9 +168,11 @@ RSpec.describe "Localized model error messages" do
                     "You already have a quick access link to that location",
                     "Vous avez déjà un lien d'accès rapide vers cet emplacement")
     expect_messages(QuickAccessLink.new(user: admin, name: "Me", path: "/#{admin.username}"), :path,
-                    "cannot point to a user", "ne peut pas pointer vers un utilisateur")
+                    "A quick access link cannot point to a user",
+                    "Un lien d'accès rapide ne peut pas pointer vers un utilisateur")
     expect_messages(QuickAccessLink.new(user: admin, name: "Bad", path: "/no/such/route/at/all/xyz"), :path,
-                    "must be a valid path", "doit être un chemin valide")
+                    "This address is not valid for a quick access link",
+                    "Cette adresse n'est pas valide pour un lien d'accès rapide")
   end
 
   describe LockerRental do
@@ -286,7 +297,8 @@ RSpec.describe "Localized model error messages" do
                       "Project title is already in use.", "Le titre du projet est déjà utilisé.")
       expect_messages(Repository.new(share_type: "private"), :password,
                       "Password is required for private projects", "Un mot de passe est requis pour les projets privés")
-      expect_messages(Repository.new, :photos, "Must have between 1 and 10 photos", "Doit avoir entre 1 et 10 photos")
+      expect_messages(Repository.new, :photos, "A project must have between 1 and 10 photos",
+                      "Un projet doit avoir entre 1 et 10 photos")
       expect_messages(Repository.new(description: ""), :description, "Project description is required.",
                       "La description du projet est requise.", :form)
     end

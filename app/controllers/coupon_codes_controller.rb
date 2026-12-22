@@ -17,7 +17,7 @@ class CouponCodesController < DevelopmentProgramsController
     else
       @coupon_codes = CouponCode.unclaimed
       @user_codes = CouponCode.claimed
-      flash.now[:alert] = @coupon_code.errors.full_messages.to_sentence
+      flash.now[:alert] = ErrorSentences.of(@coupon_code)
       render :index, status: :unprocessable_content
     end
   end
@@ -33,7 +33,7 @@ class CouponCodesController < DevelopmentProgramsController
       redirect_to coupon_codes_path,
                   notice: "Coupon code was successfully updated."
     else
-      flash.now[:alert] = @coupon_code.errors.full_messages.to_sentence
+      flash.now[:alert] = ErrorSentences.of(@coupon_code)
       render :edit, status: :unprocessable_content
     end
   end
@@ -45,7 +45,7 @@ class CouponCodesController < DevelopmentProgramsController
                   notice: "Coupon code was successfully deleted."
     else
       redirect_to coupon_codes_path,
-                  alert: @coupon_code.errors.full_messages.to_sentence
+                  alert: ErrorSentences.of(@coupon_code)
     end
   end
 

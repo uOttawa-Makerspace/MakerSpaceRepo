@@ -1,86 +1,18 @@
 <% provide(:title, params[:slug].slug_to_title(params[:slug])) %>
 
-<section id="repositories-index" class="container py-4">
-  <!-- Title -->
-  <div class="text-center mb-5 border-bottom pb-3">
-    <h1 class="display-4 text-primary fw-bold"><%= yield(:title) %></h1>
-  </div>
-
-  <!-- Filters & Controls -->
-  <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mb-4">
-    
-    <!-- Projects Toggle (All vs Featured) -->
-    <div class="btn-group shadow-sm" role="group" aria-label="<%= t('common.names.project_filter') %>">
-      <%= link_to category_path(slug: params[:slug]), class: "btn #{params['featured'] ? 'btn-outline-primary' : 'btn-primary'}" do %>
-        <%= t('search.category.all_projects') %>
-      <% end %>
-      <%= link_to category_path(slug: params[:slug], featured: 'yes'), class: "btn #{params['featured'] ? 'btn-primary' : 'btn-outline-primary'}" do %>
-        <%= t('search.category.featured_projects') %> <span class="ms-1"><i class="fa-solid fa-star"></i></span>
-      <% end %>
-    </div>
-
-    <!-- Sort Dropdown -->
-    <% unless params['featured'] %>
-      <div class="dropdown">
-        <% sort_type = params[:sort].present? ? t("search.sort_names.#{params[:sort]}", default: params[:sort].gsub('_', ' ').titleize) : t('search.category.sort.newest') %>
-        <button class="btn btn-outline-secondary dropdown-toggle shadow-sm" type="button" id="sortDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-          <%= sort_type %>
-        </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="sortDropdown">
-          <li><%= link_to t('search.category.sort.newest'), category_path(sort: :newest, slug: params[:slug]), class: 'dropdown-item' %></li>
-          <li><%= link_to t('search.category.sort.most_likes'), category_path(sort: :most_likes, slug: params[:slug]), class: 'dropdown-item' %></li>
-          <li><%= link_to t('search.category.sort.most_makes'), category_path(sort: :most_makes, slug: params[:slug]), class: 'dropdown-item' %></li>
-          <li><%= link_to t('search.category.sort.recently_updated'), category_path(sort: :recently_updated, slug: params[:slug]), class: 'dropdown-item' %></li>
-        </ul>
-      </div>
+<%= render layout: 'repositories/project_list',
+           locals: { title: content_for(:title), repositories: @repositories, pagy: @pagy, empty_text: t('search.no_projects') } do %>
+  <!-- Projects Toggle (All vs Featured) -->
+  <div class="btn-group shadow-sm" role="group" aria-label="<%= t('common.names.project_filter') %>">
+    <%= link_to category_path(slug: params[:slug]), class: "btn py-1 #{params['featured'] ? 'btn-outline-primary' : 'btn-primary'}", aria: { current: ("true" unless params['featured']) } do %>
+      <%= t('search.category.all_projects') %>
+    <% end %>
+    <%= link_to category_path(slug: params[:slug], featured: 'yes'), class: "btn py-1 #{params['featured'] ? 'btn-primary' : 'btn-outline-primary'}", aria: { current: ("true" if params['featured']) } do %>
+      <%= t('search.category.featured_projects') %> <span class="ms-1"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
     <% end %>
   </div>
 
-  <!-- Repositories Grid -->
-  <section id="repositories-container">
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4 mb-5">
-      <% @repositories.each_with_index do |repository, i| %>
-        <div class="col">
-          <div class="card h-100 shadow-sm repository-card border-0 bg-body-tertiary">
-            
-            <!-- Image Wrapper -->
-            <% thumbnail = repository.thumbnail_variant(:repo_display_wrapper) %>
-            <div class="card-img-top repo-display-wrapper position-relative overflow-hidden" 
-                 style="background-image: url('<%= url_for(thumbnail) if thumbnail %>'); background-color: var(--bs-secondary-bg);">
-              <%= link_to '', repository_path(repository.user_username, repository.slug), class: 'stretched-link' %>
-            </div>
-            
-            <!-- Card Content -->
-            <div class="card-body d-flex flex-column">
-              <div class="d-flex justify-content-between align-items-start mb-2 gap-2">
-                <h5 class="card-title text-truncate mb-0 fw-bold">
-                  <%= link_to repository.title, repository_path(repository.user_username, repository.slug), class: 'text-decoration-none text-body' %>
-                  <% if repository.featured %>
-                    <span class="text-warning ms-1" title="<%= t('search.category.featured') %>"><i class="fa-solid fa-star"></i></span>
-                  <% end %>
-                </h5>
-                <div class="text-danger text-center ms-auto" style="min-width: 30px;">
-                  <i class="fa-solid fa-heart"></i><br>
-                  <small class="text-body-secondary fw-bold"><%= repository.like %></small>
-                </div>
-              </div>
-              
-              <div class="mt-auto pt-3 border-top border-secondary-subtle">
-                <p class="card-text small mb-1 text-body-secondary">
-                  <%= t('common.by') %> <%= link_to repository.user_username, user_path(repository.user_username), class: 'text-decoration-none fw-semibold' %>
-                </p>
-                <p class="card-text small text-body-tertiary mb-0">
-                  <i class="fa-regular fa-clock"></i> <%= t('common.time_ago', time: time_ago_in_words(repository.created_at)) %>
-                </p>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      <% end %>
-    </div>
-
-    <!-- Pagination -->
-    <%= render PaginationComponent.new(pagy: @pagy) %>
-  </section>
-</section>
+  <% unless params['featured'] %>
+    <%= render 'repositories/sort_menu', url: ->(sort) { category_path(sort: sort, slug: params[:slug]) } %>
+  <% end %>
+<% end %>

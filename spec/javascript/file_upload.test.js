@@ -324,6 +324,28 @@ describe("sortable gallery", () => {
   });
 });
 
+describe("the pane's words", () => {
+  const attrs = `data-file-upload-sortable data-file-upload-delete-label="Supprimer"
+                 data-file-upload-drag-label="Glisser pour réorganiser"`;
+
+  it("labels new and existing items with the words the pane carries", () => {
+    const { input, preview } = setup({
+      attrs,
+      items: `<div class="file-upload-item-preview"><span>old.png</span></div>`,
+    });
+    choose(input, [file("new.png")]);
+
+    const handles = [...preview.querySelectorAll(".file-upload-drag-handle")];
+    expect(handles.map((handle) => handle.title)).toEqual([
+      "Glisser pour réorganiser",
+      "Glisser pour réorganiser",
+    ]);
+    expect(preview.querySelector(".file-upload-item-delete").textContent).toBe(
+      "Supprimer",
+    );
+  });
+});
+
 describe("drop zone", () => {
   const drag = (zone, type, { types = ["Files"], files = [] } = {}) => {
     const event = new Event(type, { cancelable: true });

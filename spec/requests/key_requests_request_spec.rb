@@ -67,7 +67,7 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       log_in!(teams_member)
       expect { post key_requests_path, params: { key_request: valid_attrs.merge(user_status: "bogus") } }
         .not_to change(KeyRequest, :count)
-      expect(flash[:alert]).to include("Selection is not valid.")
+      expect(flash[:alert]).to include("The user status is not valid")
     end
 
     it "admits a Teams-program member" do

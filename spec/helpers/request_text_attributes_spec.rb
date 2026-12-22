@@ -2,8 +2,9 @@
 
 require "rails_helper"
 
-# The texts the page's JavaScript shows when a request fails (src/request_error.js), and the texts of the page
-# widgets (src/page_locale.js), rendered on the <html> element.
+# The texts the page's JavaScript shows when a request fails (src/request_error.js), while a form uploads its
+# files (src/direct_uploads.js), and the texts of the page widgets (src/page_locale.js), rendered on the <html>
+# element.
 RSpec.describe ApplicationHelper, "#request_text_attributes" do
   it "renders the translated texts as data attributes in English" do
     html = I18n.with_locale(:en) { helper.tag.html(**helper.request_text_attributes) }
@@ -18,6 +19,18 @@ RSpec.describe ApplicationHelper, "#request_text_attributes" do
 
     expect(attributes[:data][:request_failed]).to eq(I18n.t("errors.generic.request_failed", locale: :fr))
     expect(attributes[:data][:request_failed]).not_to eq(I18n.t("errors.generic.request_failed", locale: :en))
+  end
+
+  it "renders the upload texts, leaving the place of the reason for the script" do
+    %i[en fr].each do |locale|
+      data = I18n.with_locale(locale) { helper.request_text_attributes }[:data]
+
+      expect(data.values_at(:upload_uploading, :upload_saving, :upload_uploaded)).to eq(
+        %w[uploading saving uploaded].map { |key| I18n.t("uploads.#{key}", locale: locale) }
+      )
+      expect(data[:upload_failed]).to include("{error}")
+    end
+    expect(I18n.t("uploads.uploading", locale: :fr)).not_to eq(I18n.t("uploads.uploading", locale: :en))
   end
 
   it "renders the widget texts as one JSON attribute, worded in the page's language" do

@@ -55,7 +55,7 @@ class Photo < ApplicationRecord
   rescue FastImage::FastImageException
     raise Refused, I18n.t('activerecord.errors.models.photo.unreadable', filename: upload.original_filename.to_s.truncate(60))
   rescue ActiveRecord::RecordInvalid => e
-    raise Refused, "#{upload.original_filename.to_s.truncate(60)}: #{e.record.errors.full_messages.to_sentence}"
+    raise Refused, "#{upload.original_filename.to_s.truncate(60)}: #{ErrorSentences.of(e.record)}"
   end
 
   private

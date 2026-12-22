@@ -1,7 +1,7 @@
 class Admin::CertificationsController < AdminAreaController
   before_action :set_certification, only: %i[update destroy]
   before_action :require_certification_user, only: :update
-  before_action :refuse_duplicate_restore, only: :update
+  before_action :refuse_restore, only: :update
 
   def show
     @certification = Certification.find(params[:id])
@@ -30,8 +30,8 @@ class Admin::CertificationsController < AdminAreaController
   end
 
   def demotions
-    search_params = params[:search]
-    @demotions = Certification.filter_by_attribute(search_params)
+    demoted = Certification.filter_by_attribute(params[:search]).includes(:user, :demotion_staff)
+    @demotions = Certification.preload_trainings_and_trainers(demoted.order(updated_at: :desc, id: :desc).to_a)
     respond_to do |format|
       format.html
       format.js
@@ -52,12 +52,12 @@ class Admin::CertificationsController < AdminAreaController
     @cert = Certification.unscoped.find(params[:id])
   end
 
-  # Restoring a deactivated certification is refused while the user holds an active one for the
-  # same training and level; nothing is changed.
-  def refuse_duplicate_restore
-    return unless ActiveModel::Type::Boolean.new.cast(certification_params[:active]) && @cert.duplicate_held?
+  # Refuses a restore the certification cannot have (Certification#restore_refusal); nothing is changed.
+  def refuse_restore
+    return unless ActiveModel::Type::Boolean.new.cast(certification_params[:active])
+    return unless (reason = @cert.restore_refusal)
 
-    flash[:alert] = I18n.t("errors.admin.certifications.restore_duplicate")
+    flash[:alert] = I18n.t(reason, scope: "errors.admin.certifications")
     redirect_to demotions_admin_certifications_path
   end
 

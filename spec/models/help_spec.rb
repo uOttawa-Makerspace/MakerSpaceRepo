@@ -21,6 +21,31 @@ RSpec.describe Help, type: :model do
     expect(Help.new(valid_attrs(source: Help::HELP_PAGE))).to be_valid
   end
 
+  it "takes a type of request from the list, or none; a blank one counts as none" do
+    expect(Help.new(valid_attrs(type_of_request: nil))).to be_valid
+    expect(Help.new(valid_attrs(type_of_request: ""))).to have_attributes(type_of_request: nil, valid?: true)
+    help = Help.new(valid_attrs(type_of_request: "Something else"))
+    expect(help).not_to be_valid
+    expect(help.errors.full_messages).to eq(["Type of request Selection is not valid."])
+  end
+
+  it "has a database check that allows every type of the list and no other" do
+    help = Help.create!(valid_attrs)
+    Help::REQUEST_TYPES.each_value do |type|
+      help.update!(type_of_request: type)
+      expect(Help.find(help.id).type_of_request).to eq(type)
+    end
+    expect { Help.transaction(requires_new: true) { help.update_column(:type_of_request, "Else") } }
+      .to raise_error(ActiveRecord::CheckViolation, /helps_type_of_request_check/)
+  end
+
+  it "labels each type in English and French" do
+    labels = ->(locale) { I18n.with_locale(locale) { Help::REQUEST_TYPES.values.map { Help.request_type_label(_1) } } }
+
+    expect(labels.call(:en)).to eq(["General question", "Technical issue", "Feature request", "Other"])
+    expect(labels.call(:fr)).to eq(["Question générale", "Problème technique", "Demande de fonctionnalité", "Autre"])
+  end
+
   it "keeps who sent it, from where and the subject" do
     user = create(:user, :regular_user)
     help = Help.create!(valid_attrs(user: user, share_email: "1", app_version: "2.4.1"))
@@ -87,6 +112,20 @@ RSpec.describe Help, type: :model do
       expect { help.mail_copies }.to have_enqueued_mail(MsrMailer, :issue_email_to_team).once
       expect(help.reload.mailed_at).to be_present
       expect { Help.find(help.id).mail_copies }.not_to have_enqueued_mail
+    end
+
+    it "queues mails that name the type of request only when there is one" do
+      queued = lambda do |**attributes|
+        help = Help.create!(valid_attrs(**attributes))
+        expect { help.mail_copies }.to have_enqueued_mail.at_least(:once)
+        enqueued_jobs.map { |job| job["arguments"].to_json.include?("type_of_request") }.tap { enqueued_jobs.clear }
+      end
+      user = create(:user, :regular_user)
+
+      expect(queued.call).to eq([false])
+      expect(queued.call(user: user)).to eq([false, false])
+      expect(queued.call(type_of_request: "Other")).to eq([true])
+      expect(queued.call(user: user, type_of_request: "Other")).to eq([true, true])
     end
   end
 

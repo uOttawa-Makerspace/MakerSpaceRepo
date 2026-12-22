@@ -69,7 +69,7 @@ RSpec.describe "Content models (part 1 characterization)" do
       it "requires at least one photo" do
         r = Repository.new(owner: owner, title: "No pics", share_type: "public")
         expect(r).not_to be_valid
-        expect(r.errors[:photos]).to include("Must have between 1 and 10 photos")
+        expect(r.errors[:photos]).to include("A project must have between 1 and 10 photos")
       end
 
       it "allows up to 10 photos and no more" do
@@ -79,7 +79,7 @@ RSpec.describe "Content models (part 1 characterization)" do
         r.photos.build(image: FilesTestHelper.png)
         r.photos.build(image: FilesTestHelper.png)
         expect(r).not_to be_valid
-        expect(r.errors[:photos]).to include("Must have between 1 and 10 photos")
+        expect(r.errors[:photos]).to include("A project must have between 1 and 10 photos")
       end
 
       it "rejects a non-image photo on create" do

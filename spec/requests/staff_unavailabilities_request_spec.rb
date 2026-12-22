@@ -116,13 +116,17 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
       it "alerts with the validation message when the times are missing" do
         expect { post staff_unavailabilities_path, params: { staff_unavailability: { title: "x" } } }.not_to change(StaffUnavailability, :count)
         expect(response).to redirect_to(staff_unavailabilities_path)
-        expect(flash[:alert]).to eq("Failed to create unavailability: Start time This field is required. and End time This field is required.")
+        expect(flash[:alert]).to eq(
+          "Failed to create unavailability: Start time This field is required. End time This field is required."
+        )
       end
 
       it "alerts with the validation message when the times are not times" do
         expect { post staff_unavailabilities_path, params: payload(utc_start_time: "abc", utc_end_time: "nope") }.not_to change(StaffUnavailability, :count)
         expect(response).to redirect_to(staff_unavailabilities_path)
-        expect(flash[:alert]).to eq("Failed to create unavailability: Start time This field is required. and End time This field is required.")
+        expect(flash[:alert]).to eq(
+          "Failed to create unavailability: Start time This field is required. End time This field is required."
+        )
       end
 
       it "redirects home with the ParameterMissing message without the nested hash" do

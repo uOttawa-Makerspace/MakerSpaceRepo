@@ -30,7 +30,7 @@ class VolunteerHoursController < VolunteersController
       flash[:notice] = I18n.t("volunteer_area.flash.hours_sent")
     else
       redirect_to volunteer_hours_path,
-                  alert: @volunteer_hour.errors.full_messages.to_sentence
+                  alert: ErrorSentences.of(@volunteer_hour)
     end
   end
 
@@ -55,7 +55,7 @@ class VolunteerHoursController < VolunteersController
     if volunteer_hour.save_hand_logged(volunteer_hour_params, by: current_user)
       flash[:notice] = I18n.t("volunteer_area.flash.hour_updated")
     else
-      flash[:alert] = volunteer_hour.errors.full_messages.to_sentence
+      flash[:alert] = ErrorSentences.of(volunteer_hour)
     end
     define_redirect(current_user)
   end

@@ -14,7 +14,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
     lines
   end
 
-  describe ".change_roles!" do
+  describe ".change_roles!", mutant_expression: ["User", "User.change_roles!", "User.guarding_last_admin!"] do
     it "logs one [ROLE_CHANGE] line per user changed, naming the old role, the new one and the admin" do
       member = create(:user, :regular_user)
       lines = logged_lines { described_class.change_roles!([member.id], "staff", by: admin) }
@@ -39,7 +39,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
     end
   end
 
-  describe ".promote_to_staff!" do
+  describe ".promote_to_staff!", mutant_expression: ["User", "User.promote_to_staff!"] do
     it "logs the users it promotes only" do
       member = create(:user, :regular_user)
       staff = create(:user, :staff)
@@ -50,7 +50,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
     end
   end
 
-  describe ".change_roles_and_spaces!" do
+  describe ".change_roles_and_spaces!", mutant_expression: ["User", "User.change_roles_and_spaces!"] do
     it "changes the roles and the spaces together" do
       staff = create(:user, :staff)
       member = create(:user, :regular_user)
@@ -72,7 +72,7 @@ RSpec.describe User, "admin actions on an account", type: :model do
     end
   end
 
-  describe ".restore_account!" do
+  describe ".restore_account!", mutant_expression: ["User", "User.restore_account!"] do
     it "restores a deleted account and answers true" do
       member = create(:user, :regular_user)
       described_class.delete_account!(member, by: admin)
@@ -90,7 +90,8 @@ RSpec.describe User, "admin actions on an account", type: :model do
   describe "#update_standing! on a certification" do
     let(:certification) { create(:certification) }
 
-    it "demotes, recording who did it and why, and flags the user" do
+    it "demotes, recording who did it and why, and flags the user",
+       mutant_expression: ["User", "Certification#update_standing!"] do
       certification.update_standing!({ active: false, demotion_reason: "Unsafe" }, by: admin)
       expect(Certification.unscoped.find(certification.id))
         .to have_attributes(active: false, demotion_staff_id: admin.id, demotion_reason: "Unsafe")

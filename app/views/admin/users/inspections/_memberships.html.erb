@@ -3,10 +3,10 @@
   <div class="card-body">
     <p>
       <% if covered_until %>
-        <span class="badge text-bg-success"><%= t('.covered') %></span>
+        <%= render BadgeComponent.new(t('.covered'), kind: :success) %>
         <%= t('.covered_until', date: admin_time(covered_until)) %>
       <% else %>
-        <span class="badge text-bg-secondary"><%= t('.not_covered') %></span>
+        <%= render BadgeComponent.new(t('.not_covered'), kind: :neutral) %>
       <% end %>
     </p>
     <% if memberships.any? %>

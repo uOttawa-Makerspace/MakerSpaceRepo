@@ -226,7 +226,7 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
         .not_to change(Repository, :count)
       expect(response).to have_http_status(:ok)
       expect(flash[:alert]).to start_with("The make was not saved.")
-      expect(flash[:alert]).to include("Photos")
+      expect(flash[:alert]).to include("A project must have between 1 and 10 photos")
       expect(original.reload.make).to eq(0)
       expect(maker.reload.reputation).to eq(0)
     end
@@ -236,7 +236,7 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
       expect { post makes_create_path(owner.username, original.id), params: make_params(title: "") }
         .not_to change(Repository, :count)
       expect(response).to have_http_status(:ok)
-      expect(flash[:alert]).to eq("The make was not saved. Title Project title is required.")
+      expect(flash[:alert]).to eq("The make was not saved. Project title is required.")
       expect(original.reload.make).to eq(0)
     end
 

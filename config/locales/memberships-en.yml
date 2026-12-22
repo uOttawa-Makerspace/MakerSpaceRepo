@@ -44,7 +44,9 @@ en:
     purchase:
       title: "Your Memberships"
       active:
-        heading: "Active Membership(s)"
+        heading:
+          one: "Active Membership"
+          other: "Active Memberships"
         type: "Type:"
         starts: "Starts:"
         expires: "Expires:"

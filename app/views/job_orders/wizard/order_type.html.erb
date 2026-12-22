@@ -6,7 +6,7 @@
       <div class="col-lg-6 mx-auto">
         <%= f.label :job_type_id, t('job_orders.wizard.step_1.job_type') %>
         <%= f.select :job_type_id, 
-                    options_from_collection_for_select(JobType.where.not(name: "Design Services"), :id, :localized_name, @job_task.job_type_id.presence || ''),
+                    options_from_collection_for_select(JobType.where.not(name: "Design Services").order(:id), :id, :localized_name, @job_task.job_type_id.presence || ''),
                     {},
                     { class: 'form-control form-select', id: 'job_type_select' } %>
       </div>

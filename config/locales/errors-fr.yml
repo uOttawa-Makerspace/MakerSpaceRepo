@@ -120,6 +120,7 @@ fr:
       certifications:
         not_updated: "La certification n'a pas été modifiée."
         not_deleted: "La certification n'a pas été supprimée."
+        restore_without_training: "La certification n'a pas été rétablie : rien n'indique de quelle formation il s'agissait."
         restore_duplicate: "La certification n'a pas été rétablie : l'utilisateur détient déjà une certification active pour cette formation et ce niveau."
       job_types:
         not_created: "Le type de travail n'a pas été créé."
@@ -158,8 +159,6 @@ fr:
         cannot_promote: "Le membre n'a pas été promu. Seuls les membres ordinaires peuvent devenir responsables d'équipe."
         cannot_demote: "Le membre n'a pas été rétrogradé. Seuls les responsables d'équipe peuvent redevenir membres ordinaires."
       keys:
-        not_created: "La clé n'a pas été créée."
-        not_updated: "La clé n'a pas été modifiée."
         not_deleted: "La clé n'a pas été supprimée."
         not_assigned: "La clé n'a pas été attribuée."
         not_revoked: "La clé n'a pas été retirée."
@@ -253,7 +252,7 @@ fr:
       not_accepted: "Les nouvelles locations de casiers ne sont pas acceptées pour le moment."
       renter_not_found: "Utilisateur introuvable"
       request_type_not_offered: "Ce type de demande n'est pas disponible pour vous"
-      update_failed: "Échec de la mise à jour de la location de casier"
+      update_failed: "Échec de la mise à jour de la location de casier."
       cancel_active: "Veuillez contacter l'administration pour annuler un casier"
       cancel_pending_only: "Vous ne pouvez annuler qu'une demande en attente"
       stale: "Cette location de casier a changé pendant que la page était ouverte (état actuel : %{state}). Rechargez-la et vérifiez avant d'agir."
@@ -264,9 +263,9 @@ fr:
       locker_not_saved: "Le casier n'a pas pu être enregistré :"
       locker_not_deleted: "Le casier %{specifier} n'a pas été supprimé :"
       bulk_not_deleted: "Non supprimés, ils ont un historique de location (marquez-les plutôt comme non disponibles) : %{lockers}"
-      range_not_created: "Certains casiers n'ont pas été créés. %{refusals}."
+      range_not_created: "Certains casiers n'ont pas été créés. %{refusals}"
       bulk_none_selected: "Sélectionnez au moins un casier."
-      bulk_not_updated: "Certains casiers n'ont pas été mis à jour. %{refusals}."
+      bulk_not_updated: "Certains casiers n'ont pas été mis à jour. %{refusals}"
       size_not_saved: "La taille de casier n'a pas pu être enregistrée :"
       size_not_deleted: "La taille de casier n'a pas pu être supprimée :"
     training:

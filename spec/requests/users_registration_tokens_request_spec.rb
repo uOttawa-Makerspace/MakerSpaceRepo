@@ -52,7 +52,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     FactoryBot.attributes_for(:user, :regular_user, password: password, name: "Pat Member").merge(overrides)
   end
 
-  describe "POST /new (registration)", mutant_expression: "UsersController#create" do
+  describe "POST /new (registration)",
+    mutant_expression: ["UsersController#create", "User#only_email_taken?", "User#email_held_by_any_account?"] do
     it "creates an unconfirmed user, emails a confirmation link, redirects with notice" do
       attrs = registration_params
       expect { perform_enqueued_jobs { post users_path, params: { user: attrs } } }.to change(User, :count).by(1)
@@ -440,7 +441,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     end
   end
 
-  describe "POST /confirm", mutant_expression: "UsersController#apply_confirmation" do
+  describe "POST /confirm",
+    mutant_expression: ["UsersController#apply_confirmation", "User#confirm_email!"] do
     let(:unconfirmed) { create(:user, :regular_user_not_confirmed) }
     let(:confirm_token) { unconfirmed.generate_token_for(:email_confirmation) }
 
@@ -620,7 +622,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
   end
 
   describe "password reset (GET /reset_password_form, PATCH /reset_password_confirmation)",
-    mutant_expression: ["UsersController#reset_password_form", "UsersController#reset_password_confirmation"] do
+    mutant_expression: ["UsersController#reset_password_form", "UsersController#reset_password_confirmation",
+                        "User#store_new_password!"] do
     it "renders the form with the token as a hidden field" do
       token = user.generate_token_for(:password_reset)
       get reset_password_form_users_path, params: { token: token }
@@ -897,12 +900,14 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     end
 
     it "names every strength problem in the alert and sends no mail" do
-      problems = User.find(user.id).plaintext_password_problems("abc")
       p = reset_params(user, pw: "abc")
       perform_enqueued_jobs { patch reset_password_confirmation_users_path, params: p }
       expect(response).to have_http_status(:found)
       expect(response).to redirect_to(reset_password_form_users_path(token: p[:token]))
-      expect(flash[:alert]).to eq("Your password was not changed: #{problems.to_sentence}.")
+      expect(flash[:alert]).to eq(
+        "Your password was not changed: Password is too short. " \
+        "Password does not have enough unique characters. Password is too common."
+      )
       perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(user.reload.token_version).to eq(0)
@@ -1199,7 +1204,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       original = user.email
       login!(user)
       post confirm_edited_email_users_path, params: { token: user.generate_email_change_token("not-an-address") }
-      expect(flash[:alert]).to start_with("The email could not be updated: Email is invalid")
+      expect(flash[:alert]).to start_with("The email could not be updated: This email address is not valid. Please")
       expect(flash[:alert]).not_to include("already be used")
       expect(user.reload.email).to eq(original)
       perform_enqueued_jobs

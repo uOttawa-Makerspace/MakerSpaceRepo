@@ -33,7 +33,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
 
   def new
     respond_to do |format|
-      format.html { @new_training_session = TrainingSession.new }
+      format.html { load_new_form }
       format.json do
         render json: {
                  trainings: @space.trainings.pluck(:id, :name_en).as_json,
@@ -69,6 +69,12 @@ class Staff::TrainingSessionsController < StaffDashboardController
   end
 
   def show
+    trainees = Certification.preload_for_people(@current_training_session.users.to_a)
+    @people_inside = @current_training_session.space&.signed_in_users || []
+    # The page lists the trainees once, in the session's table: their certifications are not read twice.
+    Certification.preload_for_people(@people_inside - trainees)
+    @exams_by_user = @current_training_session.exams_by_user
+    @holder_ids = @current_training_session.holder_ids
   end
 
   def update
@@ -144,6 +150,12 @@ class Staff::TrainingSessionsController < StaffDashboardController
 
   private
 
+  # What the new session page shows: the blank session and the people inside the space.
+  def load_new_form
+    @new_training_session = TrainingSession.new
+    @people_inside = Certification.preload_for_people(@space.signed_in_users_with_history)
+  end
+
   def refuse_creation(message)
     respond_to do |format|
       format.html { redirect_back(fallback_location: root_path, alert: message) }
@@ -195,7 +207,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
   def certify_failure_message(result)
     failures =
       result.reasons.map { |user, reason| I18n.t("errors.staff.training_sessions.certify_failure", username: user.username, reason: reason) }
-    I18n.t("errors.staff.training_sessions.certify_failed", failures: failures.to_sentence)
+    I18n.t("errors.staff.training_sessions.certify_failed", failures: ErrorSentences.join(failures))
   end
 
   def refuse_locked_changes

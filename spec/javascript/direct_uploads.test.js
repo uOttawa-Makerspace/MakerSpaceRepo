@@ -29,8 +29,17 @@ const fire = (target, type, detail) => {
 };
 const $ = (id) => document.getElementById(id);
 
+// The layout gives the texts, in the page's language, on the <html> element.
+const TEXTS = {
+  uploadUploading: "Uploading...",
+  uploadSaving: "Saving...",
+  uploadUploaded: "Uploaded! Saving...",
+  uploadFailed: "Direct upload failed: %{error}",
+};
+
 beforeEach(() => {
   document.body.innerHTML = PAGE;
+  Object.assign(document.documentElement.dataset, TEXTS);
 });
 
 it("starts Active Storage", () => {
@@ -94,7 +103,9 @@ describe("direct upload progress", () => {
     expect($("pkg").nextElementSibling.id).toBe("direct-upload-7");
     expect($("send").disabled).toBe(true);
     expect($("btn").disabled).toBe(true);
-    expect($("btn").innerHTML).toContain("Uploading package to storage");
+    expect($("btn").textContent).toBe(" Uploading...");
+    expect($("btn").querySelector("i.fa-spinner")).not.toBeNull();
+    expect($("send").value).toBe("Uploading...");
     expect($("video").classList.contains("d-none")).toBe(true);
     expect($("video-label-2").classList.contains("d-none")).toBe(true);
   });
@@ -135,7 +146,87 @@ describe("direct upload progress", () => {
     expect($("direct-upload-percent-7").textContent).toBe(
       "Uploaded! Saving...",
     );
-    expect($("btn").innerHTML).toContain("Saving module");
+    expect($("btn").textContent).toBe(" Saving...");
+    expect($("send").value).toBe("Saving...");
+  });
+
+  it("keeps the buttons' own labels when a failed upload then ends", () => {
+    init();
+    fire($("pkg"), "direct-upload:error", { id: 7, error: "Network down" });
+    fire($("pkg"), "direct-upload:end", { id: 7 });
+    expect($("send").value).toBe("Save");
+    expect($("btn").innerHTML).toBe("Create <b>it</b>");
+    expect($("send").disabled).toBe(false);
+    expect($("btn").disabled).toBe(false);
+  });
+
+  it("gives back the own labels after a failure with several files, and again on a new try", () => {
+    for (const attempt of [1, 2]) {
+      fire($("pkg"), "direct-upload:initialize", {
+        id: attempt * 10,
+        file: { name: "a.zip" },
+      });
+      fire($("pkg"), "direct-upload:initialize", {
+        id: attempt * 10 + 1,
+        file: { name: "b.zip" },
+      });
+      expect($("send").value).toBe("Uploading...");
+      fire($("pkg"), "direct-upload:error", { id: attempt * 10, error: "x" });
+      expect($("send").value).toBe("Save");
+      expect($("btn").innerHTML).toBe("Create <b>it</b>");
+    }
+  });
+
+  it("says uploading again when the next of several files starts", () => {
+    const upload = { file: { name: "a.stl" } };
+    fire($("pkg"), "direct-upload:initialize", { id: 1, ...upload });
+    fire($("pkg"), "direct-upload:initialize", { id: 2, ...upload });
+    fire($("pkg"), "direct-upload:start", { id: 1 });
+    fire($("pkg"), "direct-upload:end", { id: 1 });
+    expect($("send").value).toBe("Saving...");
+
+    fire($("pkg"), "direct-upload:start", { id: 2 });
+
+    expect($("send").value).toBe("Uploading...");
+    expect($("btn").textContent.trim()).toBe("Uploading...");
+  });
+
+  it("gives the buttons their own labels back when the form's send ends", () => {
+    const form = document.querySelector("form");
+    fire(form, "turbo:submit-end", { success: true });
+    expect($("send").value).toBe("Save");
+
+    fire($("pkg"), "direct-upload:initialize", {
+      id: 1,
+      file: { name: "a.stl" },
+    });
+    fire($("pkg"), "direct-upload:end", { id: 1 });
+    expect($("send").value).toBe("Saving...");
+    fire(form, "turbo:submit-end", { success: false });
+
+    expect($("send").value).toBe("Save");
+    expect($("btn").innerHTML).toBe("Create <b>it</b>");
+  });
+
+  it("words every state with the page's texts", () => {
+    Object.assign(document.documentElement.dataset, {
+      uploadUploading: "Téléversement...",
+      uploadSaving: "Enregistrement...",
+      uploadUploaded: "Téléversé! Enregistrement...",
+      uploadFailed: "Le téléversement a échoué : %{error}",
+    });
+    init();
+    expect($("send").value).toBe("Téléversement...");
+    fire($("pkg"), "direct-upload:end", { id: 7 });
+    expect($("send").value).toBe("Enregistrement...");
+    expect($("direct-upload-percent-7").textContent).toBe(
+      "Téléversé! Enregistrement...",
+    );
+    init();
+    fire($("pkg"), "direct-upload:error", { id: 7, error: "$& <b>" });
+    expect($("direct-upload-7").textContent).toBe(
+      " Le téléversement a échoué : $& <b>",
+    );
   });
 
   it("ends cleanly for an unknown upload and a page without a form", () => {
@@ -224,7 +315,6 @@ describe("direct upload details", () => {
     init();
     expect($("send").dataset.originalText).toBe("Save");
     expect($("btn").dataset.originalText).toBe("Create <b>it</b>");
-    expect($("send").value).toBe("Save");
   });
 
   it("puts the file name into the progress box as text", () => {
@@ -271,7 +361,7 @@ describe("direct upload details", () => {
     expect($("direct-upload-percent-7").textContent).toBe("0%");
   });
 
-  it("still says it is saving on a page without a form", () => {
+  it("still says the upload is being saved on a page without a form", () => {
     document.body.innerHTML = '<input type="file" id="pkg">';
     init();
     expect(() => fire($("pkg"), "direct-upload:end", { id: 7 })).not.toThrow();

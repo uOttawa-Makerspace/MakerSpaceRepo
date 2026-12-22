@@ -66,7 +66,7 @@ class VolunteerTask < ApplicationRecord
     end
     true
   rescue ActiveRecord::RecordInvalid => e
-    errors.add(:base, e.record.errors.full_messages.to_sentence) unless e.record.equal?(self)
+    errors.add(:base, ErrorSentences.of(e.record)) unless e.record.equal?(self)
     false
   rescue EditRefused => e
     errors.add(:base, e.message)

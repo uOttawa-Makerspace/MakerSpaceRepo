@@ -48,7 +48,7 @@ RSpec.describe "Project requirements (HTTP contract)", type: :request,
     it "a duplicate pair alerts instead of persisting" do
       add
       expect { add }.not_to change(ProjectRequirement, :count)
-      expect(flash[:alert]).to eq("The required project was not added. Proficient project This project is already a pre-requisite")
+      expect(flash[:alert]).to eq("The required project was not added. This project is already a pre-requisite")
     end
 
     it "refuses a project that requires itself" do

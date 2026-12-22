@@ -15,9 +15,9 @@ RSpec.describe "Messages for a missing parent", type: :request,
     before { content_sign_in_as(:admin) }
 
     {
-      "en" => "The required training was not added to this volunteer task. Training A training must be selected",
+      "en" => "The required training was not added to this volunteer task. A training must be selected",
       "fr" => "La formation requise n'a pas été ajoutée à cette tâche de bénévolat. " \
-              "Training Une formation doit être sélectionnée"
+              "Une formation doit être sélectionnée"
     }.each do |locale, message|
       it "says a training must be selected (#{locale})" do
         params = { require_training: { volunteer_task_id: task.id, training_id: "" }, locale: locale }
@@ -32,21 +32,25 @@ RSpec.describe "Messages for a missing parent", type: :request,
 
     before { sign_in_as(:admin) }
 
+    # The problems listed on the form the refused save shows again.
+    def refusals
+      expect(response).to have_http_status(:unprocessable_content)
+      Nokogiri::HTML(response.body).css("#error_explanation li").map(&:text)
+    end
+
     {
-      "en" => ["The service group was not created. Job type This field is required.",
-               "The service group was not updated. Job type This field is required."],
-      "fr" => ["Le groupe de services n'a pas été créé. Type de commande Ce champ est requis.",
-               "Le groupe de services n'a pas été modifié. Type de commande Ce champ est requis."]
-    }.each do |locale, (created, updated)|
+      "en" => "Job type This field is required.",
+      "fr" => "Type de commande Ce champ est requis."
+    }.each do |locale, refusal|
       it "says the job type is required on create (#{locale})" do
         params = { job_service_group: { name: "Group", job_type_id: "" }, locale: locale }
         expect { post admin_job_service_groups_path, params: params }.not_to change(JobServiceGroup, :count)
-        expect(flash[:alert]).to eq(created)
+        expect(refusals).to eq([refusal])
       end
 
       it "says the job type is required on update and keeps the old one (#{locale})" do
         patch admin_job_service_group_path(group), params: { job_service_group: { job_type_id: "" }, locale: locale }
-        expect(flash[:alert]).to eq(updated)
+        expect(refusals).to eq([refusal])
         expect(group.reload.job_type_id).to be_present
       end
     end
@@ -57,7 +61,7 @@ RSpec.describe "Messages for a missing parent", type: :request,
       expect do
         post admin_job_service_groups_path, params: { job_service_group: { name: "Group", job_type_id: missing_id } }
       end.not_to change(JobServiceGroup, :count)
-      expect(flash[:alert]).to eq("The service group was not created. Job type This field is required.")
+      expect(refusals).to eq(["Job type This field is required."])
     end
   end
 

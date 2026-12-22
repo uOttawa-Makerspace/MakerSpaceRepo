@@ -58,7 +58,6 @@ module ErrorReporting
   # The translated sentence at `key` (with any `interpolations` for it) followed by the validation messages of the
   # record and of any related records saved with it (just the sentence when there are none).
   def validation_message(record, key, *related, **interpolations)
-    messages = [record, *related].flat_map { |each_record| each_record.errors.full_messages }
-    [I18n.t(key, **interpolations), messages.to_sentence].compact_blank.join(" ")
+    [I18n.t(key, **interpolations), ErrorSentences.of(record, *related)].compact_blank.join(" ")
   end
 end

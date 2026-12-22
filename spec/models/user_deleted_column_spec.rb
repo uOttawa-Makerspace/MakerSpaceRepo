@@ -36,7 +36,8 @@ RSpec.describe "users.deleted" do
       expect(User.find(user.id).certifications).to contain_exactly(cert)
     end
 
-    it "the certification summaries and training status are still worked out for a deleted user" do
+    it "the certification summaries and training status are still worked out for a deleted user",
+       mutant_expression: ["Certification.highest_certifications", "Certification.certifications_with_training"] do
       cert = create(:certification, :basic_training, user_id: user.id)
       training_id = cert.training_session.training_id
       user.soft_delete!

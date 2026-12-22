@@ -57,6 +57,27 @@ RSpec.describe Rfid, type: :model do
       rfid, created = Rfid.find_or_create_card(existing.card_number, mac_address: "other")
       expect([rfid.id, created, rfid.mac_address]).to eq([existing.id, false, "bb:bb:bb:bb:bb:bb"])
     end
+
+    it "stores no reader address when none is given" do
+      rfid, created = Rfid.find_or_create_card("phone-card")
+      expect(created).to be(true)
+      expect(rfid.reload.mac_address).to be_nil
+    end
+  end
+
+  describe ".valid_card_number?" do
+    it "accepts a non-blank string of at most 64 characters, spaces and accents included" do
+      ["04A1B2C3D4E5F6", " padded ", "carte é", "A" * 64].each do |card|
+        expect(Rfid.valid_card_number?(card)).to be(true), card.inspect
+      end
+    end
+
+    it "refuses anything else" do
+      broken = "AB\xFF".dup.force_encoding(Encoding::UTF_8)
+      [nil, 12_345, ["ABC"], "", "   ", "A" * 65, "AB\tCD", "ABC\n", "A\u007F", broken].each do |card|
+        expect(Rfid.valid_card_number?(card)).to be(false), card.inspect
+      end
+    end
   end
 
   describe "unique index on card_number" do

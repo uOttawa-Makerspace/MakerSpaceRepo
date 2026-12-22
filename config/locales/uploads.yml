@@ -1,0 +1,14 @@
+# What a form says while its files upload (app/javascript/src/direct_uploads.js), rendered on the
+# layout's <html> element. The script puts the reason in place of %{error}.
+en:
+  uploads:
+    uploading: "Uploading..."
+    saving: "Saving..."
+    uploaded: "Uploaded! Saving..."
+    failed: "Direct upload failed: %{error}"
+fr:
+  uploads:
+    uploading: "Téléversement..."
+    saving: "Enregistrement..."
+    uploaded: "Téléversé! Enregistrement..."
+    failed: "Le téléversement a échoué : %{error}"

@@ -5,7 +5,7 @@
       <%= render partial: 'printers/link_box', locals: { printer_types_index: true } %>
     <div class="mt-5">
       <div class="text-center"><%= link_to 'New Printer Model', new_printer_type_path, class: 'btn btn-success mb-3' %></div>
-      <table class="table table-striped">
+      <%= render TableComponent.new(name: t('table_names.printer_models')) do %>
         <thead class="table-primary text-center">
           <th>Model</th>
           <th>Short Form</th>
@@ -30,7 +30,7 @@
           </tr>
         <% end %>
         </tbody>
-      </table>
+      <% end %>
     </div>
   </div>
 </section>

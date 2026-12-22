@@ -44,7 +44,7 @@
         <tr id="<%= return_no_waiver_id(user) %>">
           
           <td class="user-name">
-            <%= link_to(user.name, user_url(user.username)) %>
+            <%= staff_user_link(user) %>
           </td>
 
           <td class="email-cell" style="horizontal-alginment:center;">
@@ -52,12 +52,17 @@
           </td>
 
           <td class="user-name">
-            <%= link_to(admin.name, user_url(admin.username)) %>
+            <%= staff_user_link(admin) %>
           </td>
           <td class="email-cell" style="horizontal-alginment:center;">
             <%= admin.email %>
           </td>
-          <td> <%= @current_proficient_project_session.proficient_project.training.localized_name %></td>
+          <td>
+            <%= @current_proficient_project_session.proficient_project&.training&.localized_name %>
+            <% unless cert.active? %>
+              <span class="text-danger"><%= t('admin_area.certifications.demoted') %></span>
+            <% end %>
+          </td>
         </tr>
     </table>
     <br />

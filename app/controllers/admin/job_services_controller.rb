@@ -7,16 +7,18 @@ class Admin::JobServicesController < AdminAreaController
 
   def create
     @job_service = JobService.new(job_service_params)
-    write_flash(@job_service, "errors.admin.job_services.not_created", I18n.t("admin_pages.job_settings.flash.service_created")) { @job_service.save }
-    redirect_to settings_job_orders_path
+    save_form(:new, "errors.admin.job_services.not_created", I18n.t("admin_pages.job_settings.flash.service_created"),
+              to: settings_job_orders_path) { @job_service.save }
   end
 
   def edit
   end
 
   def update
-    write_flash(@job_service, "errors.admin.job_services.not_updated", I18n.t("admin_pages.job_settings.flash.service_updated")) { @job_service.update(job_service_params) }
-    redirect_to settings_job_orders_path
+    save_form(:edit, "errors.admin.job_services.not_updated", I18n.t("admin_pages.job_settings.flash.service_updated"),
+              to: settings_job_orders_path) do
+      @job_service.update_or_draft(job_service_params) { |draft| @job_service = draft }
+    end
   end
 
   def destroy

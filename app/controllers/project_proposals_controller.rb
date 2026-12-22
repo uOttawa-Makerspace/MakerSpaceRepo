@@ -17,7 +17,7 @@ class ProjectProposalsController < SessionsController
   rate_limit to: 10, within: 1.hour, only: :create,
              by: -> { current_user.id.presence || request.remote_ip },
              with: -> {
-               redirect_to project_proposals_path, alert: 'Too many requests, please try again later.'
+               redirect_to project_proposals_path, alert: t('project_proposal.flash.rate_limited')
              }
 
   # GET /project_proposals
@@ -120,12 +120,12 @@ class ProjectProposalsController < SessionsController
     respond_to do |format|
       if !signed_in? && !verify_turnstile
         refuse_create(attributes)
-        flash.now[:alert] = 'Captcha error, please try again'
+        flash.now[:alert] = t('project_proposal.flash.captcha')
         format.html { render :new, status: :unprocessable_content }
       elsif apply_edit(attributes)
         format.html do
           redirect_to project_proposal_path(@project_proposal),
-                      notice: 'Project proposal was successfully created.'
+                      notice: t('project_proposal.flash.created')
         end
         format.json do
           render json: {
@@ -153,7 +153,7 @@ class ProjectProposalsController < SessionsController
     @old_project_proposal = ProjectProposal.find(params[:old_project_proposal_id])
     unless @old_project_proposal.editable_by?(current_user)
       redirect_to project_proposals_path,
-                  alert: 'You are not allowed to create a revision of this project proposal.'
+                  alert: t('project_proposal.flash.revision_forbidden')
       return
     end
 
@@ -163,8 +163,7 @@ class ProjectProposalsController < SessionsController
     respond_to do |format|
       format.html do
         redirect_to project_proposal_path(@project_proposal),
-                    notice:
-                      'The project proposal revision has been successfully created.'
+                    notice: t('project_proposal.flash.revision_created')
       end
       format.json do
         render json: {
@@ -187,12 +186,7 @@ class ProjectProposalsController < SessionsController
       if apply_edit(attributes)
         format.html do
           redirect_to project_proposal_path(@project_proposal),
-                      notice:
-                        if needs_re_review
-                          'Project proposal was updated. It is pending again and needs to be re-approved by an admin before it is listed publicly.'
-                        else
-                          'Project proposal was successfully updated.'
-                        end
+                      notice: t(needs_re_review ? 'project_proposal.flash.pending_again' : 'project_proposal.flash.updated')
         end
         format.json do
           render json: {
@@ -217,7 +211,7 @@ class ProjectProposalsController < SessionsController
     respond_to do |format|
       format.html do
         redirect_to project_proposals_url,
-                    notice: 'Project proposal was successfully deleted.'
+                    notice: t('project_proposal.flash.deleted')
       end
       format.json { head :no_content }
     end
@@ -226,27 +220,27 @@ class ProjectProposalsController < SessionsController
   def approve
     @project_proposal = ProjectProposal.find(params[:id])
     @project_proposal.update(approved: 1, admin_id: current_user.id)
-    redirect_to project_proposals_url, notice: 'Project Proposal Approved'
+    redirect_to project_proposals_url, notice: t('project_proposal.flash.approved')
   end
 
   def decline
     @project_proposal = ProjectProposal.find(params[:id])
     @project_proposal.update(approved: 0, admin_id: current_user.id)
-    redirect_to project_proposals_url, notice: 'Project Proposal Declined'
+    redirect_to project_proposals_url, notice: t('project_proposal.flash.declined')
   end
 
   def join_project_proposal
     @project_proposal = ProjectProposal.find(params[:project_proposal_id])
     unless @project_proposal.approved?
       redirect_to project_proposals_path,
-                  alert: 'You can only join an approved project proposal.'
+                  alert: t('project_proposal.flash.join_only_approved')
       return
     end
     @project_join = ProjectJoin.new(project_join_params)
     @project_join.user_id = current_user.id
     # the only validation on a join is that a user joins a project once
     if @project_join.save
-      flash[:notice] = 'You joined this project.'
+      flash[:notice] = t('project_proposal.flash.joined')
     else
       flash[:alert] = I18n.t('errors.proposals.already_joined')
     end
@@ -258,12 +252,12 @@ class ProjectProposalsController < SessionsController
     @project_join = @project_proposal.project_joins.find(params[:project_join_id])
     unless @project_join.removable_by?(current_user)
       redirect_to project_proposal_path(@project_proposal),
-                  alert: 'You can only leave a project you joined yourself.'
+                  alert: t('project_proposal.flash.leave_only_own')
       return
     end
     @project_join.delete
     redirect_to project_proposal_path(@project_proposal),
-                notice: 'You unjoined this project.'
+                notice: t('project_proposal.flash.left')
   end
 
   private
@@ -330,7 +324,7 @@ class ProjectProposalsController < SessionsController
     respond_to do |format|
       format.html do
         redirect_to project_proposals_path,
-                    alert: 'You are not allowed to modify this project proposal.'
+                    alert: t('project_proposal.flash.edit_forbidden')
       end
       format.json { head :forbidden }
     end
@@ -352,7 +346,7 @@ class ProjectProposalsController < SessionsController
     photos = new_images + Array(project_proposal_params[:photos]).compact_blank
     return true if photos.all? { |img| readable_image?(img) }
 
-    @project_proposal.errors.add(:photos, 'could not be read as images')
+    @project_proposal.errors.add(:photos, :unreadable)
     false
   end
 
@@ -406,7 +400,7 @@ class ProjectProposalsController < SessionsController
     return true if refused.empty?
 
     @refused_files_alert =
-      "The project proposal was not saved because the type or size of these files is not allowed: #{truncated_filenames(refused.map(&:original_filename))}."
+      t('project_proposal.flash.files_refused', files: truncated_filenames(refused.map(&:original_filename)))
     @project_proposal.errors.add(:project_files, @refused_files_alert)
     false
   end
@@ -425,7 +419,7 @@ class ProjectProposalsController < SessionsController
 
     reasons = @project_proposal.errors[:project_files].dup
     @project_proposal.errors.delete(:project_files)
-    @refused_files_alert = "The project proposal was not saved. #{truncated_error_messages(reasons)}"
+    @refused_files_alert = t('project_proposal.flash.not_saved', reasons: truncated_error_messages(reasons))
     @project_proposal.errors.add(:project_files, @refused_files_alert)
     false
   end
@@ -439,32 +433,33 @@ class ProjectProposalsController < SessionsController
     return validation_message(@project_proposal, key) unless @refused_files_alert
 
     others = @project_proposal.errors.reject { |e| e.attribute == :project_files && e.message == @refused_files_alert }
-    [@refused_files_alert, others.map(&:full_message).to_sentence].compact_blank.join(' ')
+    ErrorSentences.join([@refused_files_alert, *others.map(&:full_message)])
   end
 
   # The flash lives in the 4 KB cookie session, so names are shortened and capped.
   def truncated_filenames(names)
     shown = names.first(MAX_FLASH_FILENAMES).map { |n| n.to_s.truncate(MAX_FLASH_FILENAME_LENGTH) }
     extra = names.size - shown.size
-    shown.join(', ') + (extra.positive? ? " and #{extra} more" : '')
+    shown.join(', ') + (extra.positive? ? " #{t('project_proposal.flash.and_more', count: extra)}" : '')
   end
 
   def truncated_error_messages(messages)
-    messages.first(3).map { |m| m.to_s.truncate(120) }.join('; ').presence || 'Some files could not be uploaded.'
+    shown = messages.first(3).map { |m| m.to_s.truncate(120) }
+    ErrorSentences.join(shown).presence || t('project_proposal.flash.some_files_not_uploaded')
   end
 
   def set_project_proposal
     @project_proposal = ProjectProposal.find_by_param(params[:id])
     return if @project_proposal
 
-    redirect_to project_proposals_path, alert: 'Project proposal not found'
+    redirect_to project_proposals_path, alert: t('errors.proposals.not_found')
   end
 
   def require_visible_proposal
     return if @project_proposal.approved? || @project_proposal.editable_by?(current_user)
 
     redirect_to project_proposals_path,
-                alert: 'You are not allowed to access this pending project proposal.'
+                alert: t('project_proposal.flash.view_forbidden')
   end
 
   # Bare ids, stale titles and the old "<id>.<title>" form of a page address are moved to the

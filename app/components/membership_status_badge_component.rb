@@ -3,7 +3,8 @@
 # A membership's state in a list: upcoming (paid, not started yet), active, revoked or expired; and, for the lists
 # that show unpaid checkouts too (the admin user inspection), pending (checkout open) or unpaid (failed or expired).
 class MembershipStatusBadgeComponent < ViewComponent::Base
-  COLOUR_CLASSES = { upcoming: 'text-bg-info', active: 'text-bg-success', pending: 'text-bg-warning' }.freeze
+  # The badge kind of each state; a state not listed is neutral.
+  BADGE_KINDS = { upcoming: :info, active: :success, pending: :warning }.freeze
 
   def initialize(membership:)
     super()
@@ -21,7 +22,7 @@ class MembershipStatusBadgeComponent < ViewComponent::Base
     @membership.paid? ? :expired : :unpaid
   end
 
-  def colour_class
-    COLOUR_CLASSES.fetch(state, 'text-bg-secondary')
+  def kind
+    BADGE_KINDS.fetch(state, :neutral)
   end
 end

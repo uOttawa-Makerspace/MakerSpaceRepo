@@ -574,7 +574,7 @@ RSpec.describe "Volunteer hours (HTTP contract)", type: :request, mutant_express
         hour = make_hour
         patch volunteer_hour_path(hour), params: { volunteer_hour: { total_time: 0, date_of_task: "2026-11-14" } }
       end
-      expect(flash[:alert]).to eq("Total time must be greater than 0 and Date of task cannot be in the future")
+      expect(flash[:alert]).to eq("Total time must be greater than 0. Date of task cannot be in the future.")
       expect(hour.reload.total_time).to eq(3)
     end
 

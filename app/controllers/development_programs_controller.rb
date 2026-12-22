@@ -57,8 +57,8 @@ class DevelopmentProgramsController < SessionsController
   end
 
   def skills
-    @skills = Skill.includes(trainings: %i[proficient_projects learning_modules])
-    @certifications = current_user.certifications.includes(training_session: :training)
+    @skills = Skill.includes(trainings: %i[proficient_projects learning_modules]).order(:id)
+    @certifications = current_user.certifications_with_training
     @remaining_trainings = current_user.remaining_trainings
   end
 

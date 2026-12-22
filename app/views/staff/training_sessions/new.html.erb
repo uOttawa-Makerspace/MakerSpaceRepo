@@ -3,7 +3,7 @@
 
     <h2 class="my-3">
       New
-      <strong><%= render SpacePickerComponent.new(spaces: space_options, selected: @space.id, css_class: 'form-select fs-3 w-auto d-inline-block pe-0') %></strong>
+      <strong><%= render SpacePickerComponent.new(spaces: space_options, selected: @space.id, css_class: 'form-select fs-3 w-auto mw-100 d-inline-block pe-5 pe-md-0') %></strong>
       Training Session</h2>
     <%= render "staff_dashboard/no_assigned_spaces" %>
 
@@ -26,8 +26,8 @@
         <%= select_tag 'user_id', options_for_select(User.staff_options), prompt: 'Select instructor', class: 'form-control form-select', aria: { label: t('common.names.instructor') }, data: { placeholder: t('common.names.select_user'), controller: 'tom-select', tom_select_options_value: { maxItems: 1, plugins: ['remove_button'] } }, required: true %><br>
       <% end %>
     <br />
-      <table class="staff-table table text-center table-striped" id="staff-users-table">
-        <h3>Users Inside <%= @space.name %></h3>
+      <h3>Users Inside <%= @space.name %></h3>
+      <%= render TableComponent.new(name: t('table_names.space_users', space: @space.name), id: 'staff-users-table', sort_name: 'staff-table', align: :center) do %>
         <thead class="table-primary">
         <tr>
           <th class="action-header" href="#" onclick="selectAll('staff-users-table')">Select All <i class="fa-solid fa-arrow-down"></i></th>
@@ -37,7 +37,7 @@
           <th>Certifications <span onclick="sortTable('staff-table', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
         </tr>
         </thead>
-        <% @space.signed_in_users_with_history.each do |user| %>
+        <% @people_inside.each do |user| %>
           <tr id="<%= return_no_waiver_id(user) %>">
             <td class="action-cell">
                <%= check_box_tag 'training_session_users[]', user.id, false, class: 'form-check-input' %>
@@ -58,10 +58,10 @@
             <td class="certifications-cell">
               <% if user.certifications.first.present? %>
                 <% user.certifications.each do |certification| %>
-                  <div class="cert-name" style="display:inline" >
+                  <div class="cert-name" style="display:inline" tabindex="0" data-controller="floating-popup">
                     <div class="cert-holder" style="display:inline">
                       <%= certification.training.name_en %>
-                      <div id="cert-details" style="display:inline">
+                      <div id="cert-details" style="display:inline" data-floating-popup-target="popup">
                         <%= certification.training.name_en %> <br />
                         <%= certification.trainer.name %> <br />
                         <%= certification.updated_at.strftime('%B %d, %Y') %>
@@ -74,7 +74,7 @@
             </td>
           </tr>
         <% end %>
-      </table>
+      <% end %>
       <br />
       <%= submit_tag 'Begin Training', class: 'btn btn-secondary' %>
     <% end %>

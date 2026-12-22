@@ -172,6 +172,8 @@ en:
       contact_email: "Contact email:"
       # %{subject} = the subject the reporter typed, in bold
       subject_line_html: "Subject: %{subject}"
+      # %{type} = the type of request chosen on the help form, from help.show.request_types
+      type_of_request: "Type of request: %{type}"
       app_version: "App Version: %{version}"
     print_failed:
       # %{printer} = the printer's number
@@ -425,6 +427,8 @@ fr:
       contact_email: "Courriel de contact :"
       # %{subject} = the subject the reporter typed, in bold
       subject_line_html: "Objet : %{subject}"
+      # %{type} = the type of request chosen on the help form, from help.show.request_types
+      type_of_request: "Type de demande : %{type}"
       app_version: "Version de l'application : %{version}"
     print_failed:
       # %{printer} = the printer's number
