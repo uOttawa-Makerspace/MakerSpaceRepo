@@ -33,7 +33,10 @@ document.addEventListener("turbo:load", () => {
       }
     });
   }
-  const collapseElements = [...document.getElementsByClassName("collapse")];
+  // A panel marked data-forget-state starts as the page drew it on every load.
+  const collapseElements = [
+    ...document.getElementsByClassName("collapse"),
+  ].filter((element) => !element.hasAttribute("data-forget-state"));
   collapseElements.forEach((collapseElement) => {
     collapseElement.addEventListener("show.bs.collapse", (event) => {
       let storageString = localStorage.getItem(location.pathname);
