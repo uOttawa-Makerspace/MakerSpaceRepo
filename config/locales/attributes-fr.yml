@@ -47,6 +47,9 @@ fr:
         level: Niveau
       training_requirement:
         level: Niveau
+      training:
+        name_en: Nom en anglais
+        name_fr: Nom en français
       project_proposal:
         project_type: Type de projet
         client_type: Type de client
