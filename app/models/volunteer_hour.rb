@@ -67,10 +67,11 @@ class VolunteerHour < ApplicationRecord
     approved.sum(:total_time)
   end
 
-  # Approved and rejected hours of each of the users with their tasks, approved first, in one query:
-  # { user_id => [hours] }. A user without such hours reads as an empty list.
+  # Approved and rejected hours of each of the users with their tasks, approved first, then the newest, in one
+  # query: { user_id => [hours] }. A user without such hours reads as an empty list.
   def self.reviewed_for(user_ids)
-    Hash.new { [] }.merge(processed.with_task.where(user_id: user_ids).order(approval: :desc).group_by(&:user_id))
+    rows = processed.with_task.where(user_id: user_ids).order(approval: :desc, date_of_task: :desc, id: :desc)
+    Hash.new { [] }.merge(rows.group_by(&:user_id))
   end
 
   def self.create_volunteer_hour_from_approval(

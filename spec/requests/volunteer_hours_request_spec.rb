@@ -9,8 +9,8 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
   let(:owner) { create(:user, :volunteer_with_volunteer_program) }
   let(:other_volunteer) { create(:user, :volunteer_with_volunteer_program) }
 
-  def make_hour(user: owner, approval: nil, total_time: 3)
-    create(:volunteer_hour, user: user, volunteer_task: task, approval: approval, total_time: total_time)
+  def make_hour(user: owner, approval: nil, total_time: 3, **attributes)
+    create(:volunteer_hour, user: user, volunteer_task: task, approval: approval, total_time: total_time, **attributes)
   end
 
   describe "who may open it", mutant_expression: "VolunteerHoursController#volunteer_hour_per_user" do
@@ -156,9 +156,24 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
       expect(page.css("td.username + td b").map { |b| b.text.strip }).to eq(["3.0"])
     end
 
+    it "shows the date of each row, the newest first among the approved ones, also after a row was changed" do
+      VolunteerHour.where(user: owner).delete_all
+      dates = %w[2026-03-05 2026-03-02 2026-03-09].map { |day| Time.zone.parse("#{day} 12:00") }
+      hours = dates.map { |date| make_hour(approval: true, total_time: 2, date_of_task: date) }
+      make_hour(approval: false, total_time: 2, date_of_task: dates.max + 1.day)
+      hours.first.update!(total_time: 3)
+
+      { en: ["Mar 09, 2026", "Mar 05, 2026", "Mar 02, 2026", "Mar 10, 2026"],
+        fr: ["9 mars 2026", "5 mars 2026", "2 mars 2026", "10 mars 2026"] }.each do |locale, shown|
+        get volunteer_hour_per_user_volunteer_hours_path(locale: locale)
+        expect(Nokogiri::HTML(response.body).css("td.volunteer_task + td").map { |cell| cell.text.squish }).to eq(shown)
+      end
+    end
+
     it "shows each member's approved total and reviewed rows, also for a member with no approved hours" do
       third = create(:user, :volunteer_with_volunteer_program)
-      create(:volunteer_hour, user: other_volunteer, volunteer_task: other_task, approval: true, total_time: 5.5)
+      create(:volunteer_hour, user: other_volunteer, volunteer_task: other_task, approval: true, total_time: 5.5,
+                              date_of_task: Time.zone.parse("2026-03-02 12:00"))
       create(:volunteer_hour, user: third, volunteer_task: task, approval: false, total_time: 6)
       create(:volunteer_hour, user: third, volunteer_task: task, approval: nil, total_time: 8)
       get volunteer_hour_per_user_volunteer_hours_path
@@ -173,7 +188,7 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
       expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.titleize })
       expect(members[owner.name.titleize][:total]).to eq("3.0")
       expect(members[other_volunteer.name.titleize])
-        .to eq(total: "5.5", rows: [["front desk", "Time Worked: 5.5", "Approved"]])
+        .to eq(total: "5.5", rows: [["front desk", "Mar 02, 2026", "Time Worked: 5.5", "Approved"]])
       expect(members[third.name.titleize][:total]).to eq("0.0")
       expect(members[third.name.titleize][:rows].map(&:last)).to eq(["Not Approved"])
     end

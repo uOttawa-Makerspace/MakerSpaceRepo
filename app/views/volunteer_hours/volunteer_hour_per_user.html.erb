@@ -46,8 +46,9 @@
                   <% @reviewed_hours[user.id].each do |vh| %>
                     <tr>
                       <td class="volunteer_task">
-                        <%= link_to vh.volunteer_task.title, volunteer_task_path(vh.volunteer_task.id) %>
+                        <%= link_to vh.volunteer_task.localized_title, volunteer_task_path(vh.volunteer_task.id) %>
                       </td>
+                      <td><%= l(vh.date_of_task, format: :volunteer_day) %></td>
                       <td><%= t('volunteer_area.hours.per_user.time_worked', hours: vh.total_time) %></td>
                       <td><%= return_approval(vh.approval) %></td>
                       <% if current_user.admin? %>
