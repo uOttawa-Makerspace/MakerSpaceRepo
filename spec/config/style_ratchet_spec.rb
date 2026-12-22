@@ -13,6 +13,9 @@ require "spec_helper"
 # - inline styles in app/views and app/components ERB templates: style= attributes and style: / "style" =>
 #   options passed to Rails helpers, both of which render a style attribute. Mail templates (app/views/*_mailer/
 #   and layouts/mailer.*) are left out: mail clients need inline styles.
+# - <table tags written by hand in app/views, where TableComponent draws the box that keeps a wide table on a
+#   phone's screen, and alert boxes written by hand there (class "alert alert-...") that AlertComponent draws.
+#   Mail templates and app/components are left out.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -22,6 +25,8 @@ module StyleRatchet
   HEX_COLOUR = /#(?:\h{8}|\h{6}|\h{3,4})(?![\w-])/
   IMPORTANT = /!\s*important\b/i
   INLINE_STYLE = /(?<![\w-])["']?style["']?(?:\s*=|:(?!:))/
+  HAND_TABLE = /<table(?![\w-])/i
+  HAND_ALERT = /(?<![\w-])alert alert-/
   CSS_COMMENT = %r{/\*.*?\*/|(?<!\S)//[^\n]*}m
   TOKENS = %r{(?:\A|/)tokens/}
   MAIL_TEMPLATE = %r{\Aapp/views/(?:[^/]+_mailer/|layouts/mailer\.)}
@@ -33,6 +38,12 @@ module StyleRatchet
   def self.importants(text) = strip_css_comments(text).scan(IMPORTANT).size
 
   def self.inline_styles(text) = text.scan(INLINE_STYLE).size
+
+  def self.hand_tables(text) = text.scan(HAND_TABLE).size
+
+  def self.hand_alerts(text) = text.scan(HAND_ALERT).size
+
+  def self.view_templates = templates.grep(%r{\Aapp/views/})
 
   def self.stylesheets = glob("app/{javascript,components}/**/*.{scss,css}")
 
@@ -77,6 +88,14 @@ RSpec.describe "Style ratchets" do
     "Inline styles in view and component templates" => [
       312, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
+    ],
+    "Hand-written tables in view templates" => [
+      96, StyleRatchet.view_templates, :hand_tables,
+      "render TableComponent instead of writing <table>."
+    ],
+    "Hand-written alert boxes in view templates" => [
+      43, StyleRatchet.view_templates, :hand_alerts,
+      "render AlertComponent instead of writing the alert classes."
     ]
   }
 
@@ -124,6 +143,32 @@ RSpec.describe StyleRatchet do
 
     it "skips commented-out declarations" do
       expect(described_class.importants("// color: red !important;\n/* b: 1 !important */ c: 2 !important;")).to eq(1)
+    end
+  end
+
+  describe ".hand_tables" do
+    it "counts opening table tags, not closing ones, the Rails table helpers or longer names" do
+      html = %(<table class="a">\n<TABLE>\n</table><table-row><%= t("table.title") %><tbody>)
+      expect(described_class.hand_tables(html)).to eq(2)
+    end
+  end
+
+  describe ".hand_alerts" do
+    it "counts alert boxes written in a class, in HTML or a Rails helper" do
+      erb = %(<div class="alert alert-info"></div><%= tag.div "x", class: 'mb-2 alert alert-danger' %>)
+      expect(described_class.hand_alerts(erb)).to eq(2)
+    end
+
+    it "does not count other classes that hold the word, or a JavaScript alert" do
+      html = %(<i class="custom-alert alert-icon" data-x="flash-alert alert-x"></i><script>alert("a")</script>)
+      expect(described_class.hand_alerts(html)).to eq(0)
+    end
+  end
+
+  describe ".view_templates" do
+    it "holds views only, without mail templates" do
+      expect(described_class.view_templates).to all(start_with("app/views/"))
+      expect(described_class.view_templates.grep(StyleRatchet::MAIL_TEMPLATE)).to eq([])
     end
   end
 
