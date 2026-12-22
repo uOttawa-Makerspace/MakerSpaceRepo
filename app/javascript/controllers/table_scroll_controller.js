@@ -2,11 +2,18 @@ import { Controller } from "@hotwired/stimulus";
 
 const ATTRIBUTES = ["tabindex", "role", "aria-label"];
 
+// Stimulus defines the value accessors at runtime; this tells the type checker.
+const TypedController = /** @type {new () => Controller<HTMLElement> & {
+  nameValue: string,
+}} */ (/** @type {unknown} */ (Controller));
+
 // TableComponent: while the box around its table scrolls sideways, the box is
 // a region with a name that the keyboard can reach and scroll. A box that does
 // not scroll carries none of this, so it adds no tab stop and nothing for a
 // screen reader to announce.
-export default class extends Controller {
+export default class extends TypedController {
+  static values = { name: String };
+
   connect() {
     this.observer = new ResizeObserver(() => this.refresh());
     this.observer.observe(this.element);
@@ -45,8 +52,7 @@ export default class extends Controller {
   mark(box) {
     box.setAttribute("tabindex", "0");
     box.setAttribute("role", "region");
-    const name = this.element.getAttribute("data-table-scroll-name-value");
-    box.setAttribute("aria-label", name);
+    box.setAttribute("aria-label", this.nameValue);
     this.marked = box;
   }
 
