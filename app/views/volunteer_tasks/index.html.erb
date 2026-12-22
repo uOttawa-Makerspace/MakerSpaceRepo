@@ -26,7 +26,7 @@
     <!-- Available Tasks -->
     <div class="col-12 col-sm-4">
       <%= render StatCardComponent.new(label: t('volunteer_area.tasks.index.available_tasks'),
-            value: @available_volunteer_tasks.count,
+            value: @pagy_available.count,
             icon: "fa-door-open",
             kind: :success) %>
     </div>
@@ -34,7 +34,7 @@
     <!-- Assigned Tasks -->
     <div class="col-12 col-sm-4">
       <%= render StatCardComponent.new(label: t('volunteer_area.shared.in_progress'),
-            value: @assigned_volunteer_tasks.count,
+            value: @pagy_assigned.count,
             icon: "fa-hourglass-half",
             kind: :warning) %>
     </div>
@@ -42,7 +42,7 @@
     <!-- Completed Tasks -->
     <div class="col-12 col-sm-4">
       <%= render StatCardComponent.new(label: t('volunteer_area.shared.completed'),
-            value: @completed_volunteer_tasks.count,
+            value: @pagy_completed.count,
             icon: "fa-circle-check",
             kind: :neutral) %>
     </div>
@@ -122,7 +122,7 @@
                   aria-selected="true">
             <i class="fa-solid fa-door-open text-success"></i>
             <span><%= t('volunteer_area.shared.available') %></span>
-            <%= render BadgeComponent.new(@available_volunteer_tasks.count, kind: :success, look: :soft, pill: true, class: "ms-1") %>
+            <%= render BadgeComponent.new(@pagy_available.count, kind: :success, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -136,7 +136,7 @@
                   aria-selected="false">
             <i class="fa-solid fa-hourglass-half text-warning"></i>
             <span><%= t('volunteer_area.shared.in_progress') %></span>
-            <%= render BadgeComponent.new(@assigned_volunteer_tasks.count, kind: :warning, look: :soft, pill: true, class: "ms-1") %>
+            <%= render BadgeComponent.new(@pagy_assigned.count, kind: :warning, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -150,7 +150,7 @@
                   aria-selected="false">
             <i class="fa-solid fa-circle-check text-secondary"></i>
             <span><%= t('volunteer_area.shared.completed') %></span>
-            <%= render BadgeComponent.new(@completed_volunteer_tasks.count, kind: :neutral, look: :soft, pill: true, class: "ms-1") %>
+            <%= render BadgeComponent.new(@pagy_completed.count, kind: :neutral, look: :soft, pill: true, class: "ms-1") %>
           </button>
         </li>
       </ul>
