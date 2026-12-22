@@ -227,7 +227,7 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
 
       it "shows no alert when there is no maintenance address to notify",
          mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
-        post printer_issues_path, params: params
+        expect { post printer_issues_path, params: params }.not_to have_enqueued_mail
         expect(flash[:alert]).to be_nil
       end
 
