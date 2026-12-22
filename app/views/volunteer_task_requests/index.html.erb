@@ -123,6 +123,7 @@
               <input type="text"
                      id="search_pending"
                      class="form-control"
+                     value="<%= params[:search_pending] %>"
                      placeholder="<%= t('volunteer_area.requests.index.search_pending') %>"
                      autocomplete="off"
                      aria-label="<%= t('common.names.search_pending_requests') %>">
@@ -144,6 +145,7 @@
               <input type="text"
                      id="search_processed"
                      class="form-control"
+                     value="<%= params[:search_processed] %>"
                      placeholder="<%= t('volunteer_area.requests.index.search_processed') %>"
                      autocomplete="off"
                      aria-label="<%= t('common.names.search_processed_history') %>">
