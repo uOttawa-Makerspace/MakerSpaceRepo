@@ -4,9 +4,6 @@
 # => what is wrong, one line for each occurrence. This list may only shrink. A problem that is not listed fails the
 # crawl, and so does a listed one that no longer occurs: after a fix, remove its line.
 # Names are tag#id.classes, with digits in ids written N; an element with neither is named after what it is in.
-"/staff_dashboard":
-  staff:
-    - "crosses the screen edge: select#set_space_id.form-select.fs-2.w-auto.d-inline-block"
 "/volunteers":
   regular:
     - "crosses the screen edge: svg.gear-watermark"
@@ -75,9 +72,6 @@ staff/training_sessions/new.html.erb:
 staff/training_sessions/show.html.erb:
   admin:
     - "crosses the screen edge: table.training-session-users-table.table.table-striped"
-staff_dashboard/index.html.erb:
-  admin:
-    - "crosses the screen edge: select#set_space_id.form-select.fs-2.w-auto.d-inline-block"
 users/show.html.erb:
   admin:
     - "crosses the screen edge: div.d-flex.justify-content-between > div"
