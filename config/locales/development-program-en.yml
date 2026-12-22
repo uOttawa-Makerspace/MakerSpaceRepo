@@ -120,6 +120,9 @@ en:
       progress: "In Progress"
 
   badges:
+    index:
+      title: "Badges"
+      search_placeholder: "Search by Badge Name, User, Description ..."
     show:
       owner: "Badge Owner: %{name}"
       issued_by: "Issued by CGEC/CEED - uOttawa on %{date}"

@@ -22,8 +22,6 @@ app/views/announcements/edit.html.erb
 app/views/announcements/index.html.erb
 app/views/announcements/new.html.erb
 app/views/announcements/show.html.erb
-app/views/badges/_badge_list.html.erb
-app/views/badges/index.html.erb
 app/views/carts/_cart_row.html.erb
 app/views/carts/_shopping_cart.html.erb
 app/views/carts/index.html.erb
