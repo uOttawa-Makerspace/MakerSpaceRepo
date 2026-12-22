@@ -236,6 +236,11 @@ en:
             rented_by:
               deactivated: "is deactivated"
               deleted: "is deleted"
+        key:
+          attributes:
+            base:
+              restrict_dependent_destroy:
+                has_many: "This key has transactions and cannot be deleted. Revoke it if someone holds it, then mark it as lost, broken or unrecoverable instead."
         locker:
           attributes:
             base:

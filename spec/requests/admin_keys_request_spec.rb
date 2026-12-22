@@ -228,9 +228,30 @@ RSpec.describe "Admin keys",
       end
     end
 
-    it "destroys a key with its transactions" do
+    it "refuses to delete a key with transactions, whether it is held or back in inventory" do
+      key.assign_to!(holder, { supervisor_id: supervisor.id }, 10)
+
+      expect { delete admin_key_path(key) }.not_to(change { [Key.count, KeyTransaction.count] })
+      expect(response).to redirect_to(admin_keys_path)
+      expect(flash[:alert])
+        .to eq("The key was not deleted. This key has transactions and cannot be deleted. Revoke it if someone " \
+               "holds it, then mark it as lost, broken or unrecoverable instead.")
+
+      key.revoke!
+      expect { delete admin_key_path(key) }.not_to(change { [Key.count, KeyTransaction.count] })
+    end
+
+    it "says in French that a key with transactions was not deleted" do
       KeyTransaction.create!(user: holder, key: key, deposit_amount: 10)
-      expect { delete admin_key_path(key) }.to change(Key, :count).by(-1).and change(KeyTransaction, :count).by(-1)
+
+      expect { delete admin_key_path(key, locale: "fr") }.not_to change(Key, :count)
+      expect(flash[:alert]).to eq("La clé n'a pas été supprimée. " \
+                                  "Cette clé a des transactions et ne peut pas être supprimée. Retirez-la si " \
+                                  "quelqu'un la détient, puis marquez-la plutôt comme perdue, brisée ou irrécupérable.")
+    end
+
+    it "destroys a key that was never handed out" do
+      expect { delete admin_key_path(key) }.to change(Key, :count).by(-1)
       expect(flash[:notice]).to eq("Successfully deleted key.")
     end
   end
