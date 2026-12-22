@@ -40,4 +40,20 @@ RSpec.describe "Explore filters", type: :system do
     JS
     expect(offsets).to eq([0, 0])
   end
+
+  it "sends the chosen sort and filters with the search text when Search is pressed" do
+    visit explore_path
+    fill_in "q", with: "lamp"
+    choose "sort_most_likes"
+    check "category_wearable"
+    check "category_internet-of-things"
+
+    click_button "Search"
+
+    expect(page).to have_current_path(search_path, ignore_query: true)
+    expect(Rack::Utils.parse_nested_query(URI(current_url).query))
+      .to eq("q" => "lamp", "sort" => "most_likes", "category" => %w[internet-of-things wearable])
+    expect(page).to have_checked_field("sort_most_likes")
+    expect(page).to have_checked_field("category_wearable")
+  end
 end

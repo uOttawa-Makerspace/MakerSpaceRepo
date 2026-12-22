@@ -26,6 +26,33 @@ RSpec.describe "Explore page", type: :request, mutant_expression: "SearchControl
     end
   end
 
+  describe "what the search form sends" do
+    # Every control the form holds or claims, as [name, value], in page order.
+    def controls
+      doc.css("#SearchForm input, input[form='SearchForm']").map { |input| [input["name"], input["value"]] }
+    end
+
+    it "offers each sort and category filter under the same name and value, once, in a GET to the search page" do
+      get explore_path
+
+      form = doc.at_css("form#SearchForm")
+      expect([form["method"], URI(form["action"]).path]).to eq(["get", search_path])
+      sorts = %w[newest most_likes most_makes recently_updated].map { |sort| ["sort", sort] }
+      filters = Category::FILTERS.map { |slug| ["category[]", slug] }
+      expect(controls).to eq([["q", nil], [nil, "Search"], *sorts, *filters])
+    end
+
+    it "offers relevance with a search text and the liked filter to a signed-in user" do
+      post login_authentication_path, params: { username_email: user.username, password: "asa32A353#" }
+
+      get search_path(q: "lamp")
+
+      expect(controls.slice(2, 6))
+        .to eq([%w[sort relevance], %w[sort newest], %w[sort most_likes], %w[sort most_makes],
+                %w[sort recently_updated], %w[liked 1]])
+    end
+  end
+
   describe "the heading" do
     it "is the one the other project lists use" do
       get explore_path
