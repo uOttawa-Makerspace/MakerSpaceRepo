@@ -24,21 +24,21 @@ const bindRemoveLink = oncePerElement((button) =>
   }),
 );
 
-const bindSaveForLater = oncePerElement((button) =>
-  button.addEventListener("click", function () {
-    let past_exp = document.getElementById("project_proposal_past_experiences");
-    let past_exp_add = past_exp.value + "|";
-    while (document.getElementsByClassName("main_ul")[0].lastChild) {
-      past_exp_add +=
-        document.getElementsByClassName("main_ul")[0].lastChild.lastChild
-          .lastChild.value + ",";
-      document
-        .getElementsByClassName("main_ul")[0]
-        .removeChild(document.getElementsByClassName("main_ul")[0].lastChild);
-    }
-    past_exp.value = past_exp_add;
-  }),
-);
+// The link fields are sent as part of the past experiences text. They are moved
+// into it only when the form is sent, so a refused send keeps them on the page.
+function saveLinks() {
+  let past_exp = document.getElementById("project_proposal_past_experiences");
+  let past_exp_add = past_exp.value + "|";
+  while (document.getElementsByClassName("main_ul")[0].lastChild) {
+    past_exp_add +=
+      document.getElementsByClassName("main_ul")[0].lastChild.lastChild
+        .lastChild.value + ",";
+    document
+      .getElementsByClassName("main_ul")[0]
+      .removeChild(document.getElementsByClassName("main_ul")[0].lastChild);
+  }
+  past_exp.value = past_exp_add;
+}
 
 const bindSubmitChecks = oncePerElement((form) =>
   form.addEventListener("submit", (e) => {
@@ -81,6 +81,7 @@ const bindSubmitChecks = oncePerElement((form) =>
         );
       }
     }
+    if (!e.defaultPrevented) saveLinks();
   }),
 );
 
@@ -111,18 +112,10 @@ const showSavedLinks = oncePerElement((savedLinks) => {
   }
 });
 
-function proposalForm() {
-  return (
-    document.getElementById("new_project_proposal") ||
-    document.getElementsByClassName("edit_project_proposal")[0]
-  );
-}
-
 onEveryPageLoad(() => {
   bindAddLink(document.getElementById("link-list"));
   bindRemoveLink(document.getElementById("remove-link-list"));
-  bindSaveForLater(document.getElementById("waiting-save-button"));
-  bindSubmitChecks(proposalForm());
+  bindSubmitChecks(document.getElementById("project_proposal_form"));
   bindInputRows(document.getElementById("new-file-input"));
   bindInputRows(document.getElementById("new-photo-input"));
   showSavedLinks(document.getElementById("ignore_past_experiences"));

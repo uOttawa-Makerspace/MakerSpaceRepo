@@ -19,6 +19,29 @@ async function load(html) {
 
 const $ = (id) => document.getElementById(id);
 const links = () => [...document.querySelectorAll(".main_ul li input")];
+// The proposal form as the app renders it, new and edit alike: one id, the two
+// checked editors, the past experiences text, the link buttons and the submit.
+const proposalForm = (extra = "") => `
+  <form id="project_proposal_form"
+        data-client-background-missing="Please enter client's background"
+        data-description-missing="Please enter a description of your project">
+    <div><trix-editor input="project_proposal_client_background"></trix-editor></div>
+    <div><trix-editor input="project_proposal_description"></trix-editor></div>
+    <input type="hidden" id="project_proposal_past_experiences" value="notes">
+    <button type="button" id="link-list"></button>
+    <button type="button" id="remove-link-list"></button>
+    <ul class="main_ul"></ul>
+    <input type="submit" id="waiting-save-button">
+    ${extra}
+  </form>`;
+const fill = (background, description) => {
+  const [bg, desc] = document.querySelectorAll("trix-editor");
+  bg.value = background;
+  desc.value = description;
+  bg.focus = vi.fn();
+  desc.focus = vi.fn();
+  return [bg, desc];
+};
 const submit = (form) => {
   const event = new Event("submit", { cancelable: true });
   form.dispatchEvent(event);
@@ -76,19 +99,33 @@ describe("past experience links", () => {
     expect(links()).toHaveLength(1);
   });
 
-  it("moves the links into the past experiences text when saving for later", async () => {
-    await load(`${page}<input id="project_proposal_past_experiences" value="notes">
-      <button id="waiting-save-button"></button>`);
+  const addTwoLinks = () => {
     $("link-list").click();
     $("link-list").click();
     links()[0].value = "https://a";
     links()[1].value = "https://b";
-    $("waiting-save-button").click();
+  };
+
+  it("moves the links into the past experiences text when the form is sent", async () => {
+    await load(proposalForm());
+    fill("Acme", "A robot");
+    addTwoLinks();
+    submit($("project_proposal_form"));
 
     expect($("project_proposal_past_experiences").value).toBe(
       "notes|https://b,https://a,",
     );
     expect(links()).toHaveLength(0);
+  });
+
+  it("keeps the link fields when the send is refused", async () => {
+    await load(proposalForm());
+    fill("", "A robot");
+    addTwoLinks();
+    submit($("project_proposal_form"));
+
+    expect($("project_proposal_past_experiences").value).toBe("notes");
+    expect(links().map((i) => i.value)).toEqual(["https://a", "https://b"]);
   });
 
   it("restores saved links as fields", async () => {
@@ -117,34 +154,17 @@ describe("past experience links", () => {
 });
 
 describe("submit checks", () => {
-  const editors = () => `
-    <form id="new_project_proposal"
-          data-client-background-missing="Please enter client's background"
-          data-description-missing="Please enter a description of your project">
-      <div><trix-editor input="project_proposal_client_background"></trix-editor></div>
-      <div><trix-editor input="project_proposal_description"></trix-editor></div>
-    </form>`;
-
-  const fill = (background, description) => {
-    const [bg, desc] = document.querySelectorAll("trix-editor");
-    bg.value = background;
-    desc.value = description;
-    bg.focus = vi.fn();
-    desc.focus = vi.fn();
-    return [bg, desc];
-  };
-
   it("lets a complete proposal through", async () => {
-    await load(editors());
+    await load(proposalForm());
     fill("Acme", "A robot");
-    expect(submit($("new_project_proposal")).defaultPrevented).toBe(false);
+    expect(submit($("project_proposal_form")).defaultPrevented).toBe(false);
     expect(document.querySelectorAll(".invalid-feedback")).toHaveLength(0);
   });
 
   it("stops an empty client background and explains why", async () => {
-    await load(editors());
+    await load(proposalForm());
     const [bg] = fill("", "A robot");
-    const event = submit($("new_project_proposal"));
+    const event = submit($("project_proposal_form"));
     expect(event.defaultPrevented).toBe(true);
     expect(bg.focus).toHaveBeenCalled();
     expect(bg.classList.contains("is-invalid")).toBe(true);
@@ -154,9 +174,9 @@ describe("submit checks", () => {
   });
 
   it("stops an empty description and explains why", async () => {
-    await load(editors());
+    await load(proposalForm());
     const [, desc] = fill("Acme", "");
-    expect(submit($("new_project_proposal")).defaultPrevented).toBe(true);
+    expect(submit($("project_proposal_form")).defaultPrevented).toBe(true);
     expect(desc.focus).toHaveBeenCalled();
     expect(
       desc.parentElement.querySelector(".invalid-feedback").innerText,
@@ -164,22 +184,11 @@ describe("submit checks", () => {
   });
 
   it("does not repeat the explanation on a second attempt", async () => {
-    await load(editors());
+    await load(proposalForm());
     fill("", "");
-    submit($("new_project_proposal"));
-    submit($("new_project_proposal"));
+    submit($("project_proposal_form"));
+    submit($("project_proposal_form"));
     expect(document.querySelectorAll(".invalid-feedback")).toHaveLength(2);
-  });
-
-  it("also checks the edit form", async () => {
-    await load(
-      editors().replace(
-        'id="new_project_proposal"',
-        'class="edit_project_proposal" id="edit"',
-      ),
-    );
-    fill("", "x");
-    expect(submit($("edit")).defaultPrevented).toBe(true);
   });
 });
 
