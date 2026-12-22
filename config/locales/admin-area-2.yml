@@ -94,7 +94,7 @@ en:
       new_title: "Create a new Contact Info"
       name_placeholder: "Write the space's name here"
       name_label: "Name of the Space"
-      associated_space: "Assosciated Space"
+      associated_space: "Associated Space"
       select_space: "Select a Space or enter a custom name"
       url_label: "URL of the Space"
       url_placeholder: "Write the url for the space"

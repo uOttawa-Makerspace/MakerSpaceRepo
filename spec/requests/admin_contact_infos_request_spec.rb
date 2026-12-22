@@ -354,6 +354,14 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)",
                            "contact_info[opening_hours_attributes][0][target_en]" => "Desk")
       expect(stored_choice(stored)).to eq(["Pop-up desk", nil])
     end
+
+    it "names the box \"Associated Space\" and labels the web address once on the edit page" do
+      get edit_admin_contact_info_path(stored)
+      page = Nokogiri::HTML5(response.body)
+
+      expect(page.at_css("label#contact_info_space_label").text).to eq("Associated Space")
+      expect(page.css("label[for=contact_info_url]").size).to eq(1)
+    end
   end
 
   describe "space dropdown order" do
