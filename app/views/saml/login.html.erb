@@ -25,11 +25,13 @@
     </div>
   <% else %>
     <div class="mb-3">
-      <%= text_field_tag :username, params[:username], autocapitalize: 'off', autocorrect: 'off', autofocus: 'autofocus', spellcheck: 'false', class: 'form-control', placeholder: t('saml.login.username_or_email') %>
+      <%= label_tag :username, t('saml.login.username_or_email'), class: 'visually-hidden' %>
+      <%= text_field_tag :username, params[:username], autocomplete: 'username', autocapitalize: 'off', autocorrect: 'off', autofocus: 'autofocus', spellcheck: 'false', class: 'form-control', placeholder: t('saml.login.username_or_email') %>
     </div>
 
     <div class="mb-3">
-      <%= password_field_tag :password, params[:password], class: 'form-control', placeholder: t('saml.login.password') %>
+      <%= label_tag :password, t('saml.login.password'), class: 'visually-hidden' %>
+      <%= password_field_tag :password, params[:password], autocomplete: 'current-password', class: 'form-control', placeholder: t('saml.login.password') %>
     </div>
 
     <div class="mb-3">

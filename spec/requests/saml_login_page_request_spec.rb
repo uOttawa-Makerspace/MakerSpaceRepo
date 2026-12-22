@@ -27,6 +27,17 @@ RSpec.describe "SAML sign-in page", type: :request do
         expect(page_html.css(".navbar-toggler, .collapse")).to be_empty
         expect(page_html.at_css("nav form[action='/locale'] button").text.strip).to eq(I18n.t("name", locale: other))
       end
+
+      it "gives the username and password boxes a label and an autocomplete value" do
+        get "/saml/auth", params: { SAMLRequest: authn_request, locale: locale }
+
+        boxes = { "username" => %w[username_or_email username], "password" => %w[password current-password] }
+        boxes.each do |id, (key, autocomplete)|
+          label = page_html.at_css("label.visually-hidden[for='#{id}']")
+          expect(label&.text).to eq(I18n.t("saml.login.#{key}", locale: locale))
+          expect(page_html.at_css("input##{id}")["autocomplete"]).to eq(autocomplete)
+        end
+      end
     end
   end
 
