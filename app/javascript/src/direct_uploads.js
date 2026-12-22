@@ -1,5 +1,6 @@
 import "@rails/actiontext";
 import * as ActiveStorage from "@rails/activestorage";
+import { pageText } from "./request_error";
 ActiveStorage.start();
 
 // Why a file pasted into the trix editor is refused, or null when it is taken
@@ -36,6 +37,33 @@ function submitButtons(target) {
   return form.querySelectorAll("input[type=submit], button[type=submit]");
 }
 
+// Says on a button that the form is busy. An <input> shows only its value; a
+// <button> takes a spinner before the text.
+function showBusy(btn, text) {
+  if (btn.tagName === "INPUT") {
+    btn.value = text;
+    return;
+  }
+  const spinner = document.createElement("i");
+  spinner.className = "fa fa-spinner fa-spin me-1";
+  btn.replaceChildren(spinner, ` ${text}`);
+}
+
+// Keeps a button's own label. Each file of a form announces itself, so the label
+// is read only the first time, before it says the form is busy.
+function keepLabel(btn) {
+  btn.dataset.originalText ??=
+    btn.tagName === "INPUT" ? btn.value : btn.innerHTML;
+}
+
+function restoreLabel(btn) {
+  const label = btn.dataset.originalText;
+  if (label === undefined) return;
+  if (btn.tagName === "INPUT") btn.value = label;
+  else btn.innerHTML = label;
+  delete btn.dataset.originalText;
+}
+
 addEventListener("direct-upload:initialize", (event) => {
   const { target, detail } = event;
   const { id, file } = detail;
@@ -47,9 +75,8 @@ addEventListener("direct-upload:initialize", (event) => {
   // Disable form submit buttons while uploading
   submitButtons(target).forEach((btn) => {
     btn.disabled = true;
-    btn.dataset.originalText = btn.innerHTML || btn.value;
-    btn.innerHTML =
-      '<i class="fa fa-spinner fa-spin me-1"></i> Uploading package to storage...';
+    keepLabel(btn);
+    showBusy(btn, pageText("uploadUploading"));
   });
 
   // Insert Bootstrap progress bar directly below the input
@@ -75,7 +102,12 @@ addEventListener("direct-upload:initialize", (event) => {
 addEventListener("direct-upload:start", (event) => {
   const { id } = event.detail;
   const element = document.getElementById(`direct-upload-${id}`);
-  if (element) element.classList.remove("direct-upload--pending");
+  if (!element) return;
+  element.classList.remove("direct-upload--pending");
+  // Files go up one after another, and the end of the one before said "Saving...".
+  submitButtons(event.target).forEach((btn) =>
+    showBusy(btn, pageText("uploadUploading")),
+  );
 });
 
 addEventListener("direct-upload:progress", (event) => {
@@ -94,7 +126,8 @@ const errorLine = (message) => {
   line.className = "text-danger small";
   const icon = document.createElement("i");
   icon.className = "fa fa-exclamation-triangle";
-  line.append(icon, ` Direct upload failed: ${message}`);
+  const reason = pageText("uploadFailed").replace("%{error}", () => message);
+  line.append(icon, ` ${reason}`);
   return line;
 };
 
@@ -108,7 +141,7 @@ addEventListener("direct-upload:error", (event) => {
   }
   submitButtons(event.target).forEach((btn) => {
     btn.disabled = false;
-    if (btn.dataset.originalText) btn.innerHTML = btn.dataset.originalText;
+    restoreLabel(btn);
   });
 });
 
@@ -118,14 +151,20 @@ addEventListener("direct-upload:end", (event) => {
     `direct-upload-progress-${id}`,
   );
   const percentElement = document.getElementById(`direct-upload-percent-${id}`);
-  if (progressElement) {
-    progressElement.classList.remove("progress-bar-animated");
-    progressElement.classList.add("bg-success");
-  }
-  if (percentElement) percentElement.textContent = "Uploaded! Saving...";
+  // Active Storage ends a failed upload too, after its error took the bar away:
+  // nothing is being saved then, and the buttons keep their own labels.
+  if (!percentElement) return;
+  progressElement.classList.remove("progress-bar-animated");
+  progressElement.classList.add("bg-success");
+  percentElement.textContent = pageText("uploadUploaded");
 
-  submitButtons(event.target).forEach((btn) => {
-    btn.innerHTML =
-      '<i class="fa fa-spinner fa-spin me-1"></i> Saving module...';
-  });
+  submitButtons(event.target).forEach((btn) =>
+    showBusy(btn, pageText("uploadSaving")),
+  );
 });
+
+// When a send is over and the form is still there (the connection dropped, say),
+// its buttons carry their own labels again.
+addEventListener("turbo:submit-end", (event) =>
+  submitButtons(event.target).forEach(restoreLabel),
+);

@@ -139,7 +139,7 @@
         <% @project_requirements.each do |project_requirement| %>
             <% project_required = project_requirement.required_project %>
             <div class="col-md-4 mb-5 mt-3 card" style="border-width:2px !important;">
-                <form class="w-auto d-inline-block">
+                <div class="w-auto d-inline-block">
                     <div class="mb-3">
                         <%= link_to 'Edit', edit_proficient_project_path(project_required.id), class: 'btn btn-primary', style: 'opacity: 0.5' if current_user.admin? %>
                     </div>
@@ -149,11 +149,13 @@
                     <div class="mb-3">
                         <%= button_to 'Unfollow', project_requirement, method: :delete, class: 'btn btn-danger', style: 'opacity: 0.5', **confirmation_options(t('confirmations.proficient_projects.remove_requirement')) if current_user.admin? %>
                     </div>
-                </form>
-                <a href="<%= proficient_project_path(project_required.id) %>">
-                    <div class="card card-image projects-image" style="background-image: url(<%= url_for(image_at_size(project_required.photos.first.image, :project_card)) %>);">
-                    </div>
-                </a>
+                </div>
+                <% if (photo = project_required.photos.first) %>
+                    <a href="<%= proficient_project_path(project_required.id) %>">
+                        <div class="card card-image projects-image" style="background-image: url(<%= url_for(image_at_size(photo.image, :project_card)) %>);">
+                        </div>
+                    </a>
+                <% end %>
                 <div>
                     <a href="<%= proficient_project_path(project_required.id) %>">
                         <h6 class="pt-3 fw-bold text-center"><strong><%= project_required.localized_title %></strong></h6></a>
@@ -170,15 +172,17 @@
     <div class="row text-center">
         <% @inverse_required_projects.each do |inverse_required_project| %>
             <div class="col-md-4 mb-5 mt-3 card" style="border-width:2px !important;">
-                <form class="w-auto d-inline-block">
+                <div class="w-auto d-inline-block">
                     <div class="mb-3 mx-auto">
                         <p><h6 class="text-center py-3"><strong><%= inverse_required_project.training.localized_name %></strong></h6></p>
                     </div>
-                </form>
-                <a href="<%= proficient_project_path(inverse_required_project.id) %>">
-                    <div class="card card-image projects-image" style="background-image: url(<%= url_for(image_at_size(inverse_required_project.photos.first.image, :project_card)) %>);">
-                    </div>
-                </a>
+                </div>
+                <% if (photo = inverse_required_project.photos.first) %>
+                    <a href="<%= proficient_project_path(inverse_required_project.id) %>">
+                        <div class="card card-image projects-image" style="background-image: url(<%= url_for(image_at_size(photo.image, :project_card)) %>);">
+                        </div>
+                    </a>
+                <% end %>
                 <div>
                     <a href="<%= proficient_project_path(inverse_required_project.id) %>">
                         <h6 class="pt-3 fw-bold text-center"><strong><%= inverse_required_project.localized_title %></strong></h6>
