@@ -274,6 +274,11 @@ created_at: (i + 1).minutes.ago) end
       expect_two_pages(category_path(slug: "mobile-development"), [12, 1], items: titles)
     end
 
+    it "pages an equipment list 12 a page" do
+      repos!(13).each { |repo| Equipment.create!(repository_id: repo.id, name: "Laser Cutter") }
+      expect_two_pages(equipment_path(slug: "laser-cutter"), [12, 1], items: titles)
+    end
+
     it "pages the liked list 12 a page" do
       repos!(13).each { |repo| Like.create!(user_id: viewer.id, repository_id: repo.id) }
       sign_in(viewer)
@@ -700,7 +705,8 @@ created_at: (i + 1).minutes.ago) end
 
       before do
         tied(26) do |title|
-          repo = create(:repository, title: title)
+          repo = create(:repository, title: title, category: "Mobile")
+          Equipment.create!(repository_id: repo.id, name: "Laser Cutter")
           Like.create!(user_id: member.id, repository_id: repo.id)
         end
         Repository.update_all(like: 1)
@@ -708,6 +714,8 @@ created_at: (i + 1).minutes.ago) end
 
       {
         "Explore" => -> { explore_path },
+        "a category" => -> { category_path(slug: "mobile-development") },
+        "a piece of equipment" => -> { equipment_path(slug: "laser-cutter") },
         "the liked projects" => -> { likes_user_path(member.username) }
       }.each do |list, path|
         it "shows each project once in #{list} sorted by likes" do
