@@ -1,7 +1,7 @@
 <div class="container mt-5">
   <h1><%= t('admin_pages.memberships.title') %></h1>
 
-  <table class="table table-striped mt-4">
+  <%= render TableComponent.new(name: t('admin_pages.memberships.title'), space_above: :large) do %>
     <thead>
       <tr>
         <th scope="col"><%= t('admin_pages.memberships.id') %></th>
@@ -31,5 +31,5 @@
         </tr>
       <% end %>
     </tbody>
-  </table>
+  <% end %>
 </div>

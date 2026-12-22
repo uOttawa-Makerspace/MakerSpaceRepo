@@ -28,6 +28,13 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     boxed_tables.map(&:last).zip(selectors).each { |table, selector| expect(table.matches?(selector)).to be(true) }
   end
 
+  it "boxes the membership tiers" do
+    create(:membership_tier)
+    get admin_memberships_path
+
+    expect_boxed(["Membership Tiers", "table.table-striped.mt-4"])
+  end
+
   it "boxes the change history, the first component built on the table" do
     AdminChange.create!(subject: create(:user, :regular_user), actor: admin, action: "account_locked", details: {},
                         occurred_at: Time.current)
