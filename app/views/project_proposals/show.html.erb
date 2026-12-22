@@ -239,7 +239,7 @@
                     <b class="d-block mb-2"><%= t('repository.categories') %></b>
                     <div class="d-flex flex-wrap gap-1">
                         <% @project_proposal.categories.each do |category| %>
-                            <%= link_to category.name, category_path(slug: category.name.gsub(' ', '-').downcase), class: "badge bg-primary text-decoration-none" %>
+                            <%= link_to category.name, category_path(slug: category.slug), class: "badge bg-primary text-decoration-none" %>
                         <% end %>
                     </div>
                 </div>

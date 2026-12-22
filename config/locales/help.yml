@@ -8,6 +8,11 @@ en:
       email: Email address
       subject: Subject
       type_of_request: Type of request
+      request_types:
+        general: General question
+        technical: Technical issue
+        feature: Feature request
+        other: Other
       comments: Comments
       comments_placeholder: Please explain your issue and be as descriptive as you can. You can paste images.
       submit: Submit
@@ -17,11 +22,16 @@ fr:
     show:
       title: Centre d'Aide
       subtitle: Si vous avez des questions, des problèmes, ou des idées, contactez-nous!
-      share_email: Partager votre courriel avec l'equipe si nous avous besoin de vous contacter
+      share_email: Partager votre courriel avec l'équipe si nous avons besoin de vous contacter
       name: Nom
-      email: Address de courriel
+      email: Adresse de courriel
       subject: Sujet
       type_of_request: Type de demande
+      request_types:
+        general: Question générale
+        technical: Problème technique
+        feature: Demande de fonctionnalité
+        other: Autre
       comments: Commentaire
-      comments_placeholder: Expliquer votre problème s'il vous plaît, et soyez aussi descriptif que nécessaire. Vous pouvez coller des images
+      comments_placeholder: Expliquez votre problème s'il vous plaît, et soyez aussi descriptif que nécessaire. Vous pouvez coller des images
       submit: Soumettre

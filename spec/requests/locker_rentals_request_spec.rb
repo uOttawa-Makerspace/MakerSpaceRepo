@@ -16,9 +16,8 @@ require "rails_helper"
 # * `LockerOption` is a persisted name/value config table shared across
 #   requests; each example resets the two locker keys so behavior starts from
 #   the "fresh install" default (lockers_enabled => false).
-# * SHOPIFY IS NETWORK-REACHABLE FROM TESTS (config/credentials.yml.enc ships a
-#   :test shopify config). Every example that can reach a
-#   Shopify edge stubs exactly the seam the code itself uses:
+# * The test environment has a made-up Shopify config, so every example that can
+#   reach a Shopify edge stubs exactly the seam the code itself uses:
 #   `LockerRental#checkout_link` (invoice-URL boundary used by the
 #   await_payment show view).
 # * Rails 8.1 maps `config.action_dispatch.show_exceptions = false` to
@@ -721,8 +720,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
     describe "for an await_payment rental (checkout CTA)", mutant_expression: "LockerRentalsController#show" do
       before do
         # Shipped seam: show.html.erb dereferences LockerRental#checkout_link,
-        # a Shopify draft-order invoice URL (network-backed; the committed
-        # credentials make real network REACHABLE in this env). We stub the
+        # a Shopify draft-order invoice URL (network-backed). We stub the
         # model boundary exactly like the JobOrders chunk pins its pay page.
         allow_any_instance_of(LockerRental).to receive(:checkout_link)
           .and_return("https://checkout.example/invoice-1")
@@ -1200,8 +1198,8 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
     describe "Shopify sync boundary (cancel path)", mutant_expression: "LockerRentalsController#update" do
       # SEAM: LockerRental#sync_shopify_draft_order_after_commit (called by the controller after commit) destroys the Shopify draft
       # order when state flips to :cancelled. On cancel, Payments::ShopifyAdapter::DraftRemoval starts
-      # the Shopify session then runs draftOrderDelete GraphQL. Because the
-      # committed credentials make that call REAL network, we pin the
+      # the Shopify session then runs draftOrderDelete GraphQL. Because
+      # that is an HTTP call, we pin the
       # trigger contract at the seam level here and cover the GraphQL side in
       # the MODEL contract spec with a response-object stub.
       it "cancels a rental that never had a draft order (sync calls destroy... and it no-ops false)" do

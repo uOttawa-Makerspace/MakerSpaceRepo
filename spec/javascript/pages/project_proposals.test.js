@@ -113,7 +113,7 @@ describe("past experience links", () => {
     submit($("project_proposal_form"));
 
     expect($("project_proposal_past_experiences").value).toBe(
-      "notes|https://b,https://a,",
+      "notes|https://a,https://b,",
     );
     expect(links()).toHaveLength(0);
   });
@@ -143,6 +143,18 @@ describe("past experience links", () => {
       "https://c",
       "https://d",
     ]);
+  });
+
+  it("restores only the links when the text has a comma", async () => {
+    await load(`<ul class="main_ul"></ul>
+      <input id="ignore_past_experiences" value="<div>wood, steel</div>|https://a,">`);
+    expect(links().map((i) => i.value)).toEqual(["https://a"]);
+  });
+
+  it("restores the links saved with no text", async () => {
+    await load(`<ul class="main_ul"></ul>
+      <input id="ignore_past_experiences" value="|https://a,">`);
+    expect(links().map((i) => i.value)).toEqual(["https://a"]);
   });
 
   it("restores nothing when there are no saved links", async () => {

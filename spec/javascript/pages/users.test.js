@@ -425,4 +425,107 @@ describe("role spaces", () => {
       spaces: { 9: ["1", "2", "3"] },
     });
   });
+
+  describe("when a save is answered", () => {
+    const row = `${BASE}<div>
+      <input type="checkbox" class="set-user-space-button" id="s1" data-user-id="9" data-space-id="1" checked>
+      <input type="checkbox" class="set-user-space-button" id="s2" data-user-id="9" data-space-id="2">
+      <input type="checkbox" class="set-user-space-button" id="s3" data-user-id="9" data-space-id="3">
+    </div>`;
+    const saved = () => ({ ok: true, text: () => Promise.resolve("") });
+    const refused = () => ({
+      ok: false,
+      text: () => Promise.resolve('{"error":"Spaces were not changed"}'),
+    });
+    const ticked = () => ["s1", "s2", "s3"].filter((id) => $(id).checked);
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+    // fetch answers only when the example says so
+    let answers;
+    let fetchMock;
+    beforeEach(() => {
+      load(row);
+      toasts.length = 0;
+      answers = [];
+      fetchMock = vi.fn(
+        () =>
+          new Promise((resolve, reject) => answers.push({ resolve, reject })),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+    });
+    const answer = async (index, response) => {
+      answers[index].resolve(response);
+      await settle();
+    };
+
+    it("keeps the box as clicked when the change is saved", async () => {
+      $("s2").click();
+      await answer(0, saved());
+      expect(ticked()).toEqual(["s1", "s2"]);
+      expect(toasts).toEqual([]);
+    });
+
+    it("shows the reason and unticks the box when the change is refused", async () => {
+      $("s2").click();
+      await answer(0, refused());
+      expect(ticked()).toEqual(["s1"]);
+      expect(toasts).toEqual([
+        { message: "Spaces were not changed", type: "error" },
+      ]);
+    });
+
+    it("ticks the box again when the connection drops on an untick", async () => {
+      document.documentElement.dataset.requestNetwork = "Server unreachable";
+      $("s1").click();
+      answers[0].reject(new Error("offline"));
+      await settle();
+      expect(ticked()).toEqual(["s1"]);
+      expect(toasts).toEqual([
+        { message: "Server unreachable", type: "error" },
+      ]);
+    });
+
+    it("sends a second click only after the first is answered", async () => {
+      $("s2").click();
+      $("s3").click();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      await answer(0, saved());
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body).spaces).toEqual({
+        9: ["1", "2", "3"],
+      });
+    });
+
+    it("leaves both boxes ticked when the first save fails and the second is kept", async () => {
+      $("s2").click();
+      $("s3").click();
+      await answer(0, refused());
+      expect(ticked()).toEqual(["s1", "s2", "s3"]);
+      await answer(1, saved());
+      expect(ticked()).toEqual(["s1", "s2", "s3"]);
+    });
+
+    it("goes back to the first save when the second is refused", async () => {
+      $("s2").click();
+      $("s3").click();
+      await answer(0, saved());
+      await answer(1, refused());
+      expect(ticked()).toEqual(["s1", "s2"]);
+    });
+
+    it("goes back to the stored boxes when both saves fail", async () => {
+      $("s2").click();
+      $("s3").click();
+      await answer(0, refused());
+      await answer(1, refused());
+      expect(ticked()).toEqual(["s1"]);
+    });
+
+    it("sends a click made after the last answer at once", async () => {
+      $("s2").click();
+      await answer(0, saved());
+      $("s3").click();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+  });
 });

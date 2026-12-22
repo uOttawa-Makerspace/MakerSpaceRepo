@@ -565,7 +565,10 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "PATCH /admin/users/set_role", mutant_expression: "Admin::UsersController#set_role" do
+  describe "PATCH /admin/users/set_role",
+    mutant_expression: ["Admin::UsersController#set_role",
+                        "User.change_roles!", "User.change_roles_and_spaces!",
+                        "User#change_role!", "User.guarding_last_admin!"] do
     before { login!(admin) }
 
     it "changes roles for several users, redirecting back (html)" do
@@ -774,7 +777,9 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "DELETE /admin/users/delete_user (soft delete)", mutant_expression: "Admin::UsersController#delete_user" do
+  describe "DELETE /admin/users/delete_user (soft delete)",
+    mutant_expression: ["Admin::UsersController#delete_user",
+                        "User.delete_account!", "User.guarding_last_admin!"] do
     before { login!(admin) }
 
     it "refuses an admin who was demoted after the request was authorised" do
@@ -1060,7 +1065,9 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "PATCH /admin/users/restore_user", mutant_expression: "Admin::UsersController#restore_user" do
+  describe "PATCH /admin/users/restore_user",
+    mutant_expression: ["Admin::UsersController#restore_user",
+                        "User.restore_account!", "User#restore!"] do
     before { login!(admin) }
 
     it "restores a soft-deleted user and their repositories" do
@@ -1258,7 +1265,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user last-admin guard",
-    mutant_expression: "Admin::UsersController#toggle_lock_user" do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user", "User.guarding_last_admin!"] do
     before { login!(admin) }
 
     # locking cannot remove the last usable admin

@@ -22,6 +22,11 @@ RSpec.describe "Admin keys",
     { number: 21, space_id: space.id, key_type: "regular", status: "inventory" }.merge(extra)
   end
 
+  # The problems listed on a form the server sent back.
+  def refusals
+    Nokogiri::HTML(response.body).css("#error_explanation li").map(&:text)
+  end
+
   describe "auth matrix" do
     calls = {
       index: -> { get admin_keys_path },
@@ -92,8 +97,8 @@ RSpec.describe "Admin keys",
     it "refuses a status or key type outside the list with a message and creates nothing" do
       [{ status: "bogus" }, { key_type: "bogus" }].each do |bad|
         expect { post admin_keys_path, params: { key: key_attrs(bad) } }.not_to change(Key, :count)
-        expect(response).to redirect_to(new_admin_key_path)
-        expect(flash[:alert]).to include("Selection is not valid.")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(refusals).to include(a_string_including("Selection is not valid."))
       end
     end
 
@@ -104,10 +109,10 @@ RSpec.describe "Admin keys",
       expect(Key.last).to have_attributes(number: "21", space_id: space.id, status: "inventory", key_type: "regular")
     end
 
-    it "redirects to new with an alert for an invalid key (duplicate number in a space)" do
+    it "shows the form again for an invalid key (duplicate number in a space)" do
       expect { post admin_keys_path, params: { key: key_attrs(number: 11) } }.not_to change(Key, :count)
-      expect(response).to redirect_to(new_admin_key_path)
-      expect(flash[:alert]).to eq("The key was not created. Number A key already has that number")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(refusals).to eq(["Number A key already has that number"])
     end
 
     it "requires a custom keycode for non-regular keys" do
@@ -131,9 +136,10 @@ RSpec.describe "Admin keys",
       expect(KeyTransaction.count).to eq(0)
     end
 
-    it "redirects to the edit path on an invalid update" do
+    it "shows the edit form again on an invalid update" do
       patch admin_key_path(key), params: { key: { number: "" } }
-      expect(flash[:alert]).to eq("The key was not updated. Number A key number is required")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(refusals).to eq(["Number A key number is required"])
       expect(key.reload.number).not_to eq("")
     end
 

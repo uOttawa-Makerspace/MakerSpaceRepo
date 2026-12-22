@@ -130,15 +130,24 @@ function bindKeyCertUploads() {
   });
 }
 
-// Saves the spaces checked beside the changed box as the user's spaces.
-function saveUserSpaces(box) {
-  const userId = box.dataset.userId;
-  const spaces = [
-    ...box.parentElement.querySelectorAll("input.set-user-space-button"),
-  ]
-    .filter((other) => other.checked)
-    .map((other) => other.dataset.spaceId);
-  fetch("/admin/users/set_role/", {
+// The save under way for each user's row of space boxes.
+const spaceSaves = new WeakMap();
+
+// A box's defaultChecked is what is stored for it, as far as the page knows.
+function setStored(boxes, checked) {
+  boxes.forEach((box) => {
+    box.defaultChecked = checked.includes(box);
+  });
+}
+
+function showStored(boxes) {
+  boxes.forEach((box) => {
+    box.checked = box.defaultChecked;
+  });
+}
+
+function sendUserSpaces(userId, spaces) {
+  return requestJson("/admin/users/set_role/", {
     method: "PATCH",
     headers: csrfHeaders({
       Accept: "application/json",
@@ -146,6 +155,29 @@ function saveUserSpaces(box) {
     }),
     body: JSON.stringify({ user_ids: [userId], spaces: { [userId]: spaces } }),
   });
+}
+
+// Saves the spaces checked beside the changed box as the user's spaces. Saves of one row go one at a
+// time, in the order of the clicks; once the last is answered, the boxes show what is stored.
+// A save still waiting for its turn is not sent if the page is left, and an answer that never comes
+// counts as a refusal.
+function saveUserSpaces(box) {
+  const userId = box.dataset.userId;
+  const row = box.parentElement;
+  const boxes = [...row.querySelectorAll("input.set-user-space-button")];
+  const checked = boxes.filter((other) => other.checked);
+  const spaces = checked.map((other) => other.dataset.spaceId);
+  const send = () =>
+    sendUserSpaces(userId, spaces)
+      .then(() => setStored(boxes, checked))
+      .catch(reportFailure);
+  const previous = spaceSaves.get(row);
+  const save = (previous ? previous.then(send) : send()).then(() => {
+    if (spaceSaves.get(row) !== save) return;
+    spaceSaves.delete(row);
+    showStored(boxes);
+  });
+  spaceSaves.set(row, save);
 }
 
 function bindUserSpaceButtons() {
