@@ -20,7 +20,7 @@ class SamlIdpController < ApplicationController
   # SessionsController#login_authentication (one limit, window and cache key per IP).
   # Only the credential submission is counted.
   rate_limit(**SessionsController::SIGN_IN_RATE_LIMIT, only: :auth, if: -> { params[:submit] == "sign_in" }, with: -> {
-    @error_message = "Too many requests. Please wait a few minutes and try again."
+    @error_message = t("saml.login.too_many_requests")
     render template: "saml/login", status: :too_many_requests
   })
 

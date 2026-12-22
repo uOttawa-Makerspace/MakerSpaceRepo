@@ -46,6 +46,16 @@ RSpec.describe "SAML sign-in page", type: :request do
         expect(page_html.at_css("input#password")["value"]).to be_nil
         expect(response.body).not_to include("not-the-password")
       end
+
+      it "says in the page's language that there were too many tries" do
+        allow(RateLimitCounter).to receive(:increment).and_return(SessionsController::SIGN_IN_RATE_LIMIT[:to] + 1)
+        sign_in_with(password, locale: locale)
+
+        expect(response).to have_http_status(:too_many_requests)
+        message = I18n.t("saml.login.too_many_requests", locale: locale, raise: true)
+        expect(page_html.at_css(".alert").text).to include(message)
+        expect(page_html.at_css("input#password")["value"]).to be_nil
+      end
     end
   end
 
