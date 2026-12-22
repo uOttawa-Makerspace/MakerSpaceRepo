@@ -162,7 +162,7 @@ RSpec.describe ScormExtractor do
     end
   end
 
-  describe "file paths in the package" do
+  describe "file paths in the package", mutant_expression: ["ScormExtractor*", "ScormExtractor::PackagePath*"] do
     # Zip::OutputStream refuses (or alters) some names, so each entry is written
     # under a same-length placeholder and renamed in the archive bytes.
     # (Backslashes cannot reach the extractor: rubyzip reads them back as "/".)
