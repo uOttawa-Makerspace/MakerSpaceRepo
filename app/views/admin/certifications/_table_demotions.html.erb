@@ -17,19 +17,18 @@
     <% @demotions.each do |demotion| %>
       <tr>
         <td class="username"><%= link_to demotion.user.name.titleize, user_path(demotion.user.username) %></td>
-        <% if demotion.training_session.present? %>
+        <% earned_on = l(demotion.created_at, format: :admin_date) %>
+        <% if (source = demotion.earned_through) %>
           <td>
-            <%= link_to '', staff_training_session_path(demotion.training_session.id), class: 'mb-2' %>
-            <%= sanitize(certification_status(demotion.training_session.level)) %>
+            <%= link_to demotion.training.localized_name, [:staff, source] if demotion.training_known? && demotion.training %>
+            <%= sanitize(certification_status(demotion.earned_level)) %>
           </td>
-          <td><%= demotion.trainer.name %></td>
-          <td>
-              <%= link_to l(demotion.created_at, format: :admin_date), staff_training_session_path(id: demotion.training_session.id), style: 'text-decoration:underline;' %>
-          </td>
+          <td><%= staff_user_name(demotion.trainer) %></td>
+          <td><%= link_to earned_on, [:staff, source], style: 'text-decoration:underline;' %></td>
         <% else %>
-          <% 3.times do %>
-            <td></td>
-          <% end %>
+          <td></td>
+          <td></td>
+          <td><%= earned_on %></td>
         <% end %>
         <td><%= l(demotion.updated_at, format: :admin_date) %></td>
         <td><%= demotion.demotion_reason %></td>

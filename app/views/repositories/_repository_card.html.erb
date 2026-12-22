@@ -9,7 +9,7 @@
 
     <%= link_to repository_path(user_username: repository.user_username, id: repository.slug), class: "card-body py-2 d-flex flex-column" do %>
         <p class="fw-bolder fs-5 line-clamp-3 mb-0"><%= repository.title %></p>
-        <p class="line-clamp-3 mb-auto"><%= strip_tags(sanitize(repository.description.truncate(250).split('<br>').first)) %></p>
+        <p class="line-clamp-3 mb-auto"><%= strip_tags(sanitize(repository.description.to_s.truncate(250).split('<br>').first)) %></p>
     <% end %>
     <div class="card-footer d-flex">
         <span class="fw-bolder me-auto"><%= t('common.by') %> <%= link_to repository.user_username, user_path(repository.user_username) %></span>

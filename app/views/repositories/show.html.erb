@@ -161,7 +161,7 @@
             <b><%= t('repository.categories') %></b>
             <ul class="list-group mb-3">
                 <% @repository.categories.find_each do |category| %>
-                    <%= link_to category.name, category_path(slug: category.name.gsub(' ', '-').downcase),
+                    <%= link_to category.name, category_path(slug: category.slug),
                                 class: "list-group-item list-group-item-action text-primary" %>
                 <% end %>
             </ul>
@@ -171,7 +171,7 @@
             <b><%= t('repository.equipment') %></b>
             <ul class="list-group">
                 <% @repository.equipments.find_each do |equipment| %>
-                    <%= link_to equipment.name, equipment_path(slug: equipment.name.gsub(' ', '-').downcase),
+                    <%= link_to equipment.name, equipment_path(slug: equipment.slug),
                                 class: "list-group-item list-group-item-action text-primary" %>
                 <% end %>
             </ul>

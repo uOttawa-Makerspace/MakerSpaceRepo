@@ -5,7 +5,7 @@
   
   <% if @active_memberships.any? %>
     <%= render AlertComponent.new(kind: :success) do %>
-      <h4><%= t('memberships.purchase.active.heading') %></h4>
+      <h4><%= t('memberships.purchase.active.heading', count: @active_memberships.length) %></h4>
       <% @active_memberships.each_with_index do |membership, i| %>
         <% if i != 0 %><hr /><% end %>
         <p>

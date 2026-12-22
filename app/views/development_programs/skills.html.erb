@@ -68,7 +68,7 @@
             <b><%= cert.training.localized_name %> </b> <br/>
             <%= vite_image_tag(cert.get_badge_path, class: 'skills-badges', alt: t('common.names.medal_image')) %>
             <br/>
-            <%= cert.training_session.level %>
+            <%= cert.earned_level %>
           </div>
         <% end %>
 

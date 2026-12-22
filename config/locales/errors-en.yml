@@ -120,6 +120,7 @@ en:
       certifications:
         not_updated: "The certification was not updated."
         not_deleted: "The certification was not deleted."
+        restore_without_training: "The certification was not restored: nothing says which training it was for."
         restore_duplicate: "The certification was not restored: the user already holds an active certification for this training and level."
       job_types:
         not_created: "The job type was not created."
@@ -158,8 +159,6 @@ en:
         cannot_promote: "The member was not promoted. Only regular team members can be promoted to team lead."
         cannot_demote: "The member was not demoted. Only team leads can be demoted to regular member."
       keys:
-        not_created: "The key was not created."
-        not_updated: "The key was not updated."
         not_deleted: "The key was not deleted."
         not_assigned: "The key was not assigned."
         not_revoked: "The key was not revoked."
