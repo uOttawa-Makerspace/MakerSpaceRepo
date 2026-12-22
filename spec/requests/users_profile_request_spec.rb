@@ -1301,4 +1301,23 @@ RSpec.describe "Users profile (HTTP contract)",
       expect(makes_count).to eq("2")
     end
   end
+
+  describe "the delete-account dialog", mutant_expression: ["UsersController#show"] do
+    def dialog_forms
+      Nokogiri::HTML5(response.body).css("#delete-modal form").size
+    end
+
+    it "is part of the profile page for admins only" do
+      [user, staff].each do |viewer|
+        login!(viewer)
+        get user_path(viewer.username)
+        expect(response).to have_http_status(:ok)
+        expect(Nokogiri::HTML5(response.body).css("#delete-modal")).to be_empty
+      end
+
+      login!(admin)
+      get user_path(other.username)
+      expect(dialog_forms).to eq(1)
+    end
+  end
 end
