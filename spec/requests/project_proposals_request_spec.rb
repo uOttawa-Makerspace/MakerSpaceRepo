@@ -139,6 +139,19 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(response.body).to include("1\u00A0500\u00A0$").and include("20\u00A0$")
     end
 
+    it "links the web addresses under past attempts and shows any other text as it is" do
+      addresses = ["https://example.com/a", "http://example.com/b", "https://fr.example.com/wiki/Énergie"]
+      others = ["example.com/c", "ftp://example.com/d", "mailto:someone", "notes:our wiki"]
+      approved.update!(past_experiences: "Two tries|#{(addresses + others).join(',')},")
+
+      get project_proposal_path(approved)
+
+      expect(response).to have_http_status(:ok)
+      attempts = Nokogiri::HTML(response.body).at_xpath("//div[contains(@class, 'card')][div[text()='Past attempts']]")
+      expect(attempts.css("a").map { |a| [a.text, a["href"]] }).to eq(addresses.map { |address| [address, address] })
+      expect(attempts.text).to include("Two tries", *others)
+    end
+
     it "finds a proposal by slug or by id" do
       get project_proposal_path(approved)
       expect(response).to have_http_status(:ok)

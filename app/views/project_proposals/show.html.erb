@@ -130,7 +130,7 @@
                     <% end %>
                     <% if experiences[1].present? %>
                         <% experiences[1].split(',').each do |link| %>
-                            <%= link_to link, link, target: '_blank', rel: 'noopener' %> <br>
+                            <%= link_to_if http_url(link), link, http_url(link), target: '_blank', rel: 'noopener' %> <br>
                         <% end %>
                     <% end %>
                 </div>
