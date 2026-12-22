@@ -22,9 +22,6 @@ app/views/announcements/edit.html.erb
 app/views/announcements/index.html.erb
 app/views/announcements/new.html.erb
 app/views/announcements/show.html.erb
-app/views/carts/_cart_row.html.erb
-app/views/carts/_shopping_cart.html.erb
-app/views/carts/index.html.erb
 app/views/changelog/index.html.erb
 app/views/chat_messages/_chat.html.erb
 app/views/chat_messages/_message.html.erb
@@ -73,7 +70,6 @@ app/views/msr_mailer/send_new_project_proposals.html.erb
 app/views/msr_mailer/send_profile_update.html.erb
 app/views/msr_mailer/send_training_report.html.erb
 app/views/msr_mailer/send_weekly_report.html.erb
-app/views/order_items/_checked_out_cart.html.erb
 app/views/order_items/approve_order_item_modal.html.erb
 app/views/order_items/order_item_modal.html.erb
 app/views/order_items/revoke_order_item_modal.html.erb
