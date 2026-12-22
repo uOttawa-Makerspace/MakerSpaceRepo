@@ -34,6 +34,8 @@ class UsersController < SessionsController
                 ]
 
   before_action :ensure_staff, only: %i[flag unflag remove_flag change_programs]
+  # The list brings its own container, like the other project lists.
+  before_action :no_container, only: :likes
 
   # Re-authentication (the current password on change_password / change_email) is throttled
   # per signed-in user, one budget shared with every other re-check (see ReauthThrottle).

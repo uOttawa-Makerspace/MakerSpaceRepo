@@ -304,6 +304,19 @@ RSpec.describe "Project card pages", type: :request do
     end
   end
 
+  describe "the box around a list" do
+    it "is the list's own container alone on the category, equipment and liked pages" do
+      [category_path(slug: "wearable"),
+       equipment_path(slug: "laser-cutter"),
+       likes_user_path(viewer.username)].each do |path|
+        get path
+
+        expect(doc.at_css("main#main-content")["class"].split).not_to include("container-lg"), path
+        expect(doc.at_css("main#main-content #repositories-index")["class"].split).to include("container"), path
+      end
+    end
+  end
+
   describe "page links" do
     before { 13.times { |i| project!("Project #{i}", days_ago: i + 1, likes: 0) } }
 
