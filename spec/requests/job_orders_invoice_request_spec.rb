@@ -46,6 +46,16 @@ RSpec.describe "Job order invoice", type: :request, mutant_expression: "JobOrder
     expect(shown_total(response.body)).to eq(BigDecimal("58.5"))
   end
 
+  it "sets its viewport to the width of the device" do
+    order = add_quoted_tasks!(make_job_order!(owner: owner, status_key: :paid))
+    session_login!(owner)
+
+    get job_order_invoice_path(order)
+
+    meta = Nokogiri::HTML(response.body).at_css("meta[name='viewport']")
+    expect(meta&.[]("content")).to eq("width=device-width, initial-scale=1")
+  end
+
   describe "the date", mutant_expression: "JobOrdersController#invoice" do
     it "is the day of the order's latest status" do
       order = add_quoted_tasks!(make_job_order!(owner: owner, status_key: :paid))

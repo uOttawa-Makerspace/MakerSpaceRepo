@@ -24,5 +24,22 @@ RSpec.describe LockerRentalsHelper, type: :helper do
       expect(Nokogiri::HTML(helper.locker_rental_state_display(rental)).text).to eq("Await payment")
       expect(Nokogiri::HTML(I18n.with_locale(:fr) { helper.locker_rental_state_display(rental) }).text).to eq("En attente de paiement")
     end
+
+    {
+      "reviewing" => ["text-bg-secondary", "fa-solid fa-hourglass-half"],
+      "await_payment" => ["text-bg-info", "fa-solid fa-credit-card"],
+      "active" => ["text-bg-success", "fa-solid fa-circle-check"],
+      "cancelled" => ["text-bg-danger", "fa-solid fa-circle-xmark"]
+    }.each do |state, (colour, icon)|
+      it "draws a #{state} rental as a #{colour} badge with its icon before the name" do
+        html = helper.locker_rental_state_display(LockerRental.new(state: state))
+        badge = Nokogiri::HTML5.fragment(html).at_css("span")
+
+        expect(badge["class"]).to eq("badge #{colour}")
+        expect(badge.element_children.map { |child| [child.name, child["class"]] }).to eq([["i", "#{icon} me-1"]])
+        expect(badge.children.first.name).to eq("i")
+        expect(badge.text).to eq(I18n.t("lockers.state_badge.#{state}"))
+      end
+    end
   end
 end

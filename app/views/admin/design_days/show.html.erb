@@ -18,7 +18,7 @@
         </div>
 
         <div class="form-text ms-3">
-            <%= t('admin_pages.design_days.current_url') %> <a id="sheet_key_preview_url" href="https://docs.google.com/spreadsheets/d/<%= @design_day.sheet_key %>"><%= "https://docs.google.com/spreadsheets/d/#{@design_day.sheet_key}" %></a>
+            <%= t('admin_pages.design_days.current_url') %> <a id="sheet_key_preview_url" class="text-break" href="https://docs.google.com/spreadsheets/d/<%= @design_day.sheet_key %>"><%= "https://docs.google.com/spreadsheets/d/#{@design_day.sheet_key}" %></a>
             <br />
             <span id="sheet_key_may_be_invalid" hidden="true"><%= t('admin_pages.design_days.invalid_key') %></span>
         </div>

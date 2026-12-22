@@ -209,11 +209,11 @@
                     <li class="text-body-secondary mb-2">
                         Validation:
                         <% if @project_proposal.approved? %>
-                            <span class="badge text-bg-success"><%= t('project_proposal.validation.approved') %></span>
+                            <%= render BadgeComponent.new(t('project_proposal.validation.approved'), kind: :success) %>
                         <% elsif @project_proposal.not_approved? %>
-                            <span class="badge text-bg-danger"><%= t('project_proposal.validation.declined') %></span>
+                            <%= render BadgeComponent.new(t('project_proposal.validation.declined'), kind: :danger) %>
                         <% else %>
-                            <span class="badge text-bg-warning"><%= t('project_proposal.validation.not_validated') %></span>
+                            <%= render BadgeComponent.new(t('project_proposal.validation.not_validated'), kind: :warning) %>
                         <% end %>
                     </li>
                 <% end %>

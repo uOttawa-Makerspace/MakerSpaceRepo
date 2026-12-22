@@ -5,21 +5,21 @@
                 <span class="text-body-secondary fw-semibold small">#<%= project_proposal.id %></span>
 
                 <% if project_proposal.approved? %>
-                    <span class="badge text-bg-success">Approved</span>
+                    <%= render BadgeComponent.new("Approved", kind: :success) %>
                 <% elsif project_proposal.not_approved? %>
-                    <span class="badge text-bg-danger">Not Approved</span>
+                    <%= render BadgeComponent.new("Not Approved", kind: :danger) %>
                 <% else %>
-                    <span class="badge text-bg-warning">Pending</span>
+                    <%= render BadgeComponent.new("Pending", kind: :warning) %>
                 <% end %>
 
                 <% if project_proposal.active_semester_label %>
-                    <span class="badge text-bg-info"><%= project_proposal.active_semester_label %></span>
+                    <%= render BadgeComponent.new(project_proposal.active_semester_label, kind: :info) %>
                 <% end %>
 
                 <% if project_proposal.linked_project_proposal.present? %>
-                    <span class="badge text-bg-secondary small">
+                    <%= render BadgeComponent.new(kind: :neutral, small: true) do %>
                         <i class="fa-solid fa-code-branch"></i> Rev of <%= link_to "##{project_proposal.linked_project_proposal_id}", project_proposal_path(project_proposal.linked_project_proposal), class: 'text-white text-decoration-underline' %>
-                    </span>
+                    <% end %>
                 <% end %>
 
                 <h2 class="fs-6 fw-bold mb-0 ms-1">
