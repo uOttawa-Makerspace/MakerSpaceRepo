@@ -95,6 +95,39 @@ RSpec.describe "Repository sort order",
       end
     end
 
+    # What the form of the page last shown sends as the sort when a text is typed and nothing else is touched.
+    def ticked_sort
+      Nokogiri::HTML(response.body).at_css("#explore-filters input[name=sort][checked]")["value"]
+    end
+
+    it "brings the most relevant first for a text typed on the explore page, or on the search page without a text" do
+      [explore_path, explore_path(sort: "unknown"), search_path].each do |start|
+        get start
+        get search_path, params: { q: "Lamp", sort: ticked_sort }
+
+        expect(card_titles).to eq(["Lamp", "Lamp Stand", "Tall Lamp Stand Kit"])
+      end
+    end
+
+    it "keeps a sort chosen before the next text is typed, also newest and also when the text was cleared" do
+      {
+        search_path(q: "Kit", sort: "newest") => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"],
+        search_path(q: "", sort: "newest") => ["Tall Lamp Stand Kit", "Lamp Stand", "Lamp"],
+        explore_path(sort: "most_makes") => ["Lamp Stand", "Tall Lamp Stand Kit", "Lamp"]
+      }.each do |start, order|
+        get start
+        get search_path, params: { q: "Lamp", sort: ticked_sort }
+
+        expect(card_titles).to eq(order)
+      end
+    end
+
+    it "sends newest when it is picked in place of another chosen sort" do
+      get search_path, params: { q: "", sort: "most_likes" }
+
+      expect(Nokogiri::HTML(response.body).at_css("#sort_newest")["value"]).to eq("newest")
+    end
+
     it "puts the closest title first among matches the sort ranks equal" do
       repos.each { |repo| repo.update!(like: 5) }
 
@@ -115,12 +148,13 @@ RSpec.describe "Repository sort order",
   # The explore and search pages mark the sort applied: newest when none (or an unknown one) was asked for, and
   # relevance instead when there is a search text. Relevance is offered only with a search text.
   describe "explore page sort control", mutant_expression: ["SearchController#explore", "SearchController#search"] do
-    def checked_sorts
-      Nokogiri::HTML(response.body).css("input[name=sort][checked]").map { |radio| radio["value"] }
-    end
+    def checked_sorts = sorts("[checked]")
 
-    def offered_sorts
-      Nokogiri::HTML(response.body).css("input[name=sort]").map { |radio| radio["value"] }
+    def offered_sorts = sorts
+
+    # By id: "newest" sends no value while there is no search text.
+    def sorts(state = "")
+      Nokogiri::HTML(response.body).css("input[name=sort]#{state}").map { |radio| radio["id"].delete_prefix("sort_") }
     end
 
     {

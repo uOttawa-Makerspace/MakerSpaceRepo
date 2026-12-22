@@ -18,7 +18,11 @@ module RepositorySorting
 
   # The sort applied: the requested one when it is known, newest otherwise.
   def sort_key
-    SORT_ORDERS.key?(params[:sort]) ? params[:sort] : "newest"
+    sort_chosen? ? params[:sort] : "newest"
+  end
+
+  def sort_chosen?
+    SORT_ORDERS.key?(params[:sort])
   end
 
   def sort_order
