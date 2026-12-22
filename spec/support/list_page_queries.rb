@@ -52,7 +52,7 @@ module ListPageQueries
 
     "#{small.size} queries for #{shown_small} rows, #{large.size} for #{shown_large}. " \
       "Statements that ran a different number of times:\n" +
-      changed.map { |sql, (before, after)| "  #{before} -> #{after}: #{sql}" }.join("\n")
+      changed.map { |sql, (before, after)| "  #{before} -> #{after}: #{sql.truncate(400)}" }.join("\n")
   end
 
   # Statement text without its values => [times in the short page, times in the long one], where they differ.
@@ -66,7 +66,7 @@ module ListPageQueries
   # The values gone, and a list of them written once whatever its length.
   def shape(sql)
     sql.gsub(/'[^']*'/, "?").gsub(/\b\d+\b/, "?").squish
-       .gsub(/\(\$?\?(?:, \$?\?)*\)/, "(?)").truncate(400)
+       .gsub(/\(\$?\?(?:, \$?\?)*\)/, "(?)")
   end
 end
 

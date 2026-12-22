@@ -55,6 +55,12 @@ RSpec.describe ListPageQueries do
       .to be_empty
   end
 
+  it "tells two long statements apart that differ only at the end" do
+    columns = (0..80).map { |i| "t0.c#{i} AS t0_r#{i}" }.join(", ")
+    first, second = ["SELECT #{columns} FROM a WHERE x", "SELECT #{columns} FROM a WHERE y"]
+    expect(described_class.difference([first, first, second], [first, second, second]).values).to eq([[2, 1], [1, 2]])
+  end
+
   # A store that kept entries could answer for a query on the second load and hide it (the announcement bar is
   # read through Rails.cache on every page).
   it "runs against a cache store that keeps nothing" do

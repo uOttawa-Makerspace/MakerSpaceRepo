@@ -40,7 +40,7 @@ module RunTwiceExampleScan
     return false unless call?(node) && INCLUDES.include?(node.name) && !skipped?(node)
 
     name = first_argument(node)
-    name.is_a?(Prism::StringNode) && name.unescaped == EXAMPLE
+    name.is_a?(Prism::StringNode) && name.unescaped == EXAMPLE && block_statements(node).none? { |inner| skips?(inner) }
   end
 
   # :skip, skip: or pending: among the arguments.

@@ -84,5 +84,14 @@ RSpec.describe "Jobs run twice guard" do
       expect(covered?("RSpec.describe CardTapJob, :skip do\n  #{example}\nend")).to be(false)
       expect(covered?("RSpec.describe CardTapJob do\n  x#{example}\nend")).to be(false)
     end
+
+    it "does not count an example whose own block skips it" do
+      with_block = lambda do |line|
+        %(RSpec.describe CardTapJob do\n  it_behaves_like "a job that is safe to run twice" do\n    #{line}\n  end\nend)
+      end
+      expect(covered?(with_block.call("before { travel_to(time) }"))).to be(true)
+      expect(covered?(with_block.call("before { skip 'later' }"))).to be(false)
+      expect(covered?(with_block.call("skip"))).to be(false)
+    end
   end
 end
