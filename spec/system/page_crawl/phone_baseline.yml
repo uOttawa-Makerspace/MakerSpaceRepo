@@ -17,12 +17,6 @@ admin/design_days/show.html.erb:
 admin/spaces/edit.html.erb:
   admin:
   - 'crosses the screen edge: input.btn.btn-primary'
-coupon_codes/edit.html.erb:
-  admin:
-  - 'crosses the screen edge: input.btn.btn-primary'
-coupon_codes/index.html.erb:
-  admin:
-  - 'crosses the screen edge: input.btn.btn-primary'
 development_programs/skills.html.erb:
   admin:
   - 'crosses the screen edge: img.skills-badges'
