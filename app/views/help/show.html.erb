@@ -25,8 +25,7 @@
             <div class="mb-3">
                 <%= f.label :type_of_request, t('.type_of_request'), class: 'form-label' %>
                 <%# The label is translated; the value sent stays the English one. %>
-                <% request_types = { general: "General question", technical: "Technical issue", feature: "Feature request", other: "Other" } %>
-                <%= f.select :type_of_request, request_types.map { |key, value| [t(".request_types.#{key}"), value] }, {}, class: 'form-select' %>
+                <%= f.select :type_of_request, Help::REQUEST_TYPES.values.map { |type| [Help.request_type_label(type), type] }, {}, class: 'form-select' %>
             </div>
             <div class="mb-3">
                 <%= f.label :comments, t('.comments'), id: 'help_comments_label', class: 'form-label' %>

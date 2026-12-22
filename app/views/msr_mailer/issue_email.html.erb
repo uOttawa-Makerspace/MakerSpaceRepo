@@ -27,6 +27,9 @@
     <% end %>
     <br />
     <%= t(".subject_line_html", subject: tag.b(@subject)) %> <br>
+    <% if @type_of_request %>
+        <%= t(".type_of_request", type: Help.request_type_label(@type_of_request)) %> <br>
+    <% end %>
     <%= @comments %>
 
     <% if @app_version.present? %>
