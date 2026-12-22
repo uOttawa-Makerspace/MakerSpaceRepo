@@ -459,7 +459,7 @@
 1	app/models/lab_session.rb	Rails/SkipsModelValidations
 1	app/models/learning_module.rb	Rails/SkipsModelValidations
 1	app/models/learning_module.rb	Style/NumericPredicate
-4	app/models/learning_module.rb	Style/RedundantSelf
+3	app/models/learning_module.rb	Style/RedundantSelf
 1	app/models/like.rb	Rails/InverseOf
 1	app/models/like.rb	Rails/SkipsModelValidations
 1	app/models/locker.rb	Rails/UniqueValidationWithoutIndex

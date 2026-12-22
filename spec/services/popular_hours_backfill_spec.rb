@@ -28,7 +28,7 @@ RSpec.describe PopularHoursBackfill do
     described_class.new(from: from, to: to, now: at, dir: dir)
   end
 
-  describe "the head count at a past moment" do
+  describe "the head count at a past moment", mutant_expression: "PopularHour*" do
     let(:at) { zone.local(2026, 3, 4, 15, 50) }
 
     it "counts the sessions started this hour or still running, and leaves out those that start after the sample" do
@@ -48,7 +48,7 @@ RSpec.describe PopularHoursBackfill do
     end
   end
 
-  describe "the live task's result" do
+  describe "the live task's result", mutant_expression: "PopularHour*" do
     it "is what the earlier inline logic produced for the same sessions" do
       session(sign_in: now - 10.minutes, sign_out: now + 1.hour)
       session(sign_in: now - 3.hours, sign_out: now + 20.minutes)
@@ -67,7 +67,7 @@ RSpec.describe PopularHoursBackfill do
     end
   end
 
-  describe "#run!" do
+  describe "#run!", mutant_expression: ["PopularHoursBackfill#run!", "PopularHour*"] do
     it "folds one sample per hour at minute 50 with the live running-mean logic, and reports the counts" do
       session(sign_in: zone.local(2026, 3, 4, 15, 10), sign_out: zone.local(2026, 3, 4, 15, 40))
       session(sign_in: zone.local(2026, 3, 4, 15, 20), sign_out: zone.local(2026, 3, 4, 17, 5))
@@ -139,7 +139,8 @@ RSpec.describe PopularHoursBackfill do
     end
   end
 
-  describe "hours the hourly task already recorded" do
+  describe "hours the hourly task already recorded",
+           mutant_expression: ["PopularHour*", "PopularHoursBackfill*", "PopularHoursBackfill#run!"] do
     it "are skipped and reported, and the rest are sampled" do
       session(sign_in: zone.local(2026, 3, 4, 15, 10), sign_out: zone.local(2026, 3, 4, 18, 0))
       row(hour: 15)
@@ -154,7 +155,8 @@ RSpec.describe PopularHoursBackfill do
     end
   end
 
-  describe "the fold lock" do
+  describe "the fold lock",
+           mutant_expression: ["PopularHour*", "PopularHoursBackfill*", "PopularHoursBackfill#run!"] do
     def advisory_locks_held
       ActiveRecord::Base.connection.select_value(
         "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted"
@@ -219,6 +221,130 @@ RSpec.describe PopularHoursBackfill do
 
       expect(outcome).to eq(restored: 1, missing: [gone.id])
       expect(kept.reload.count).to eq(2)
+    end
+  end
+
+  describe "its input and bookkeeping", mutant_expression: ["PopularHoursBackfill*", "PopularHoursBackfill#run!"] do
+    def recorded(from, to) = Setting.set(described_class::RANGES_KEY, [[from, to]].to_json)
+
+    it "takes the last full hour before now when no end is given" do
+      result = described_class.new(from: "2026-03-04T15:00", now: now, dir: dir).run!
+
+      expect(result.last_hour).to eq(zone.local(2026, 3, 4, 17, 0))
+    end
+
+    it "accepts times as well as text" do
+      result = backfill(zone.local(2026, 3, 4, 15, 0), zone.local(2026, 3, 4, 17, 0)).run!
+
+      expect([result.first_hour, result.last_hour, 
+result.hours_sampled]).to eq([zone.local(2026, 3, 4, 15, 0), zone.local(2026, 3, 4, 16, 0), 2])
+    end
+
+    it "writes the snapshot into its directory, named after the moment it was taken" do
+      result = backfill("2026-03-04T15:00", "2026-03-04T16:00").run!
+
+      expect(result.snapshot_path).to eq(dir.join("popular_hours_snapshot_20260304T232000Z.json").to_s)
+      expect(File).to exist(result.snapshot_path)
+    end
+
+    it "allows a range before one already backfilled, and refuses one that shares its first or last hour" do
+      recorded(zone.local(2026, 3, 4, 15, 0).iso8601, zone.local(2026, 3, 4, 16, 0).iso8601)
+
+      [["16:00", "17:00"], ["14:00", "16:00"]].each do |first, last|
+        expect { backfill("2026-03-04T#{first}", "2026-03-04T#{last}").run! }
+          .to raise_error(described_class::Refused, /Already backfilled/)
+      end
+      expect { backfill("2026-03-04T13:00", "2026-03-04T15:00").run! }.not_to raise_error
+    end
+
+    it "keeps every range it recorded, and ignores a blank note" do
+      Setting.set(described_class::RANGES_KEY, "")
+
+      backfill("2026-03-04T13:00", "2026-03-04T14:00").run!
+      backfill("2026-03-04T15:00", "2026-03-04T16:00").run!
+
+      kept = JSON.parse(Setting.get(described_class::RANGES_KEY)).map do |first, last|
+        [Time.zone.parse(first), Time.zone.parse(last)]
+      end
+      expect(kept).to eq([[zone.local(2026, 3, 4, 13), zone.local(2026, 3, 4, 13)],
+                          [zone.local(2026, 3, 4, 15), zone.local(2026, 3, 4, 15)]])
+    end
+
+    it "names the range that is already backfilled when it refuses" do
+      recorded(zone.local(2026, 3, 4, 15, 0).iso8601, zone.local(2026, 3, 4, 16, 0).iso8601)
+
+      expect { backfill("2026-03-04T16:00", "2026-03-04T17:00").run! }
+        .to raise_error(described_class::Refused,
+                        "Already backfilled from 2026-03-04T15:00:00-05:00 " \
+                        "to 2026-03-04T16:00:00-05:00; nothing was changed")
+    end
+
+    it "starts at the first hour whose sample at minute 50 is not before the start" do
+      firsts = %w[15:00 15:30 15:50 15:51 15:59].map do |time|
+        backfill("2026-03-04T#{time}", "2026-03-04T18:00").send(:instance_variable_get, :@hours).first
+      end
+
+      expect(firsts).to eq([15, 15, 15, 16, 16].map { |hour| zone.local(2026, 3, 4, hour) })
+    end
+
+    it "says what it was asked for when there is no full hour, and when a value is not a time" do
+      expect { backfill("2026-03-04T17:00", "2026-03-04T17:30") }
+        .to raise_error(described_class::Refused,
+                        "No full hour between 2026-03-04 17:00:00 -0500 and 2026-03-04 17:30:00 -0500")
+      expect { backfill("not a time") }
+        .to raise_error(described_class::Refused,
+                        'Invalid start "not a time": use YYYY-MM-DDTHH:MM in the app time zone')
+      expect { backfill("2026-03-04T15:00", "tomorrow-ish") }
+        .to raise_error(described_class::Refused,
+                        'Invalid end "tomorrow-ish": use YYYY-MM-DDTHH:MM in the app time zone')
+    end
+
+    it "treats a blank end as no end" do
+      result = described_class.new(from: "2026-03-04T15:00", to: "", now: now, dir: dir).run!
+
+      expect(result.last_hour).to eq(zone.local(2026, 3, 4, 17, 0))
+    end
+
+    it "writes the rows in id order with times in UTC, and puts the earlier ranges back on restore" do
+      session(sign_in: zone.local(2026, 3, 4, 15, 10), sign_out: zone.local(2026, 3, 4, 16, 10))
+      rows = [row(hour: 15), row(hour: 16), row(hour: 17)]
+      earlier = [[zone.local(2026, 3, 3, 15).iso8601, zone.local(2026, 3, 3, 16).iso8601]].to_json
+      Setting.set(described_class::RANGES_KEY, earlier)
+      rows.first.update_columns(count: 0) # rewrites the row, so an unordered read no longer returns it first
+
+      result = backfill("2026-03-04T15:00", "2026-03-04T16:00").run!
+      snapshot = JSON.parse(File.read(result.snapshot_path))
+
+      expect(snapshot["rows"].map { |r| r["id"] }).to eq(rows.map(&:id).sort)
+      expect(snapshot["rows"].map { |r| r["updated_at"] }).to all(end_with("Z"))
+      expect(snapshot["ranges_before"]).to eq(earlier)
+
+      described_class.restore!(result.snapshot_path)
+
+      expect(Setting.get(described_class::RANGES_KEY)).to eq(earlier)
+    end
+
+    it "skips no hour when the hourly task has not recorded any, even with blank or half notes" do
+      session(sign_in: zone.local(2026, 3, 4, 15, 10), sign_out: zone.local(2026, 3, 4, 16, 0))
+      row(hour: 15)
+      [["", ""], ["2026-03-04T15:00:00-05:00", nil], [nil, "2026-03-04T15:00:00-05:00"]].each do |since, through|
+        Setting.where(key: [PopularHour::LIVE_SINCE_KEY, PopularHour::LIVE_THROUGH_KEY]).delete_all
+        Setting.set(PopularHour::LIVE_SINCE_KEY, since) unless since.nil?
+        Setting.set(PopularHour::LIVE_THROUGH_KEY, through) unless through.nil?
+        Setting.where(key: described_class::RANGES_KEY).delete_all
+
+        expect(backfill("2026-03-04T15:00", "2026-03-04T16:00").run!.hours_skipped).to eq([])
+      end
+    end
+
+    it "skips the hours from the first to the last one the hourly task recorded, both included" do
+      Setting.set(PopularHour::LIVE_SINCE_KEY, zone.local(2026, 3, 4, 15).iso8601)
+      Setting.set(PopularHour::LIVE_THROUGH_KEY, zone.local(2026, 3, 4, 16).iso8601)
+
+      result = backfill("2026-03-04T14:00", "2026-03-04T18:00").run!
+
+      expect(result.hours_skipped).to eq([zone.local(2026, 3, 4, 15), zone.local(2026, 3, 4, 16)])
+      expect(result.hours_sampled).to eq(2)
     end
   end
 
