@@ -72,7 +72,8 @@ RSpec.describe FeedItems, type: :model, mutant_expression: "FeedItems*" do
 
     [
       nil, "", "   ", "javascript:alert(1)", "ftp://example.test/a", "/relative/path", "example.test/a",
-      "https://", "http:///nohost", "https://exa mple.test", "mailto:a@example.test", 42, ["https://example.test"]
+      "https://", "http:///nohost", "https://exa mple.test", "mailto:a@example.test", "mailto:someone", "mailto:",
+      "gid:x", "ftp://example.test/?\nhttps://example.test", 42, ["https://example.test"]
     ].each do |input|
       it "returns nil for #{input.inspect}" do
         expect(described_class.web_url(input)).to be_nil
