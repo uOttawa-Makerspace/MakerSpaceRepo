@@ -374,6 +374,11 @@ jobs:
       - name: Lint ERB views
         run: bin/erb-lint
 
+      # In this job so the deploy jobs, which wait for it, also wait for this check.
+      - name: Lint Ruby
+        if: ${{ !cancelled() }}
+        run: bin/ruby-lint
+
   security:
     if: github.event_name != 'pull_request' || (github.head_ref != 'staging' && github.head_ref != 'master')
     runs-on: ubuntu-latest
