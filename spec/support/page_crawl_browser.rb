@@ -244,12 +244,11 @@ module PageCrawl
       (found[:errors][path] ||= []).concat(messages) if messages.any?
     end
 
-    def area_users
-      { "regular" => :regular_user, "volunteer" => :volunteer_with_volunteer_program, "staff" => :staff }
-        .to_h do |role, trait|
-          name = "crawl#{role}"
-          [role, create(:user, trait, username: name, email: "#{name}@uottawa.ca", name: "Crawl #{role.capitalize}")]
-        end
+    def area_users(world)
+      users = { "regular" => :regular_user, "volunteer" => :volunteer_with_volunteer_program, "staff" => :staff }
+              .transform_values { |trait| create(:user, trait) }
+      world.fix_user_names
+      users.each_value(&:reload)
     end
 
     def owned(list, shard) = list.select { |key| Browser.shard_of(key) == shard }
@@ -292,7 +291,7 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     expect(shard_files.size).to eq(PageCrawl::Browser::SHARDS)
 
     world = PageCrawl::World.new(self)
-    admin.reload # the world gave every user a fixed name
+    admin.reload # the world gave every user a fixed, long name
     admin_pages = crawl_pages(world, sign_in: true)
     guest_pages = crawl_pages(world, sign_in: false).except(*admin_pages.keys)
     admin_pages.select! { |key, _| PageCrawl::Browser.shard_of(key) == shard }
@@ -304,7 +303,7 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     crawl(admin_pages, "admin", found)
     visit root_path
     expect_signed_in # the session lasted the whole crawl
-    crawl_area_pages(area_users, found) if shard == PageCrawl::Browser::AREA_SHARD
+    crawl_area_pages(area_users(world), found) if shard == PageCrawl::Browser::AREA_SHARD
 
     crawled = admin_pages.keys + guest_pages.keys
     expected = owned(YAML.safe_load_file(PageCrawl::Browser.templates_file), shard)

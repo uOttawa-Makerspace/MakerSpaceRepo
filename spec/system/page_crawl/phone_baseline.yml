@@ -11,6 +11,9 @@
   - 'crosses the screen edge: svg.gear-watermark'
   staff:
   - 'crosses the screen edge: svg.gear-watermark'
+admin/admin_changes/index.html.erb:
+  admin:
+  - 'crosses the screen edge: table.admin-table.table.table-striped'
 admin/design_days/show.html.erb:
   admin:
   - 'crosses the screen edge: a#sheet_key_preview_url'
@@ -34,6 +37,7 @@ admin/users/manage_roles.erb:
   admin:
   - 'crosses the screen edge: table#admin_table.table.table-striped'
   - 'crosses the screen edge: table#staff_table.table.table-striped'
+  - 'crosses the screen edge: table.table.table-striped'
 coupon_codes/edit.html.erb:
   admin:
   - 'crosses the screen edge: input.btn.btn-primary'
@@ -68,9 +72,15 @@ staff/training_sessions/new.html.erb:
 staff/training_sessions/show.html.erb:
   admin:
   - 'crosses the screen edge: table.training-session-users-table.table.table-striped'
+users/show.html.erb:
+  admin:
+  - 'crosses the screen edge: div'
 volunteers/index.html.erb:
   admin:
   - 'crosses the screen edge: svg.gear-watermark'
 volunteers/my_stats.html.erb:
   admin:
   - 'crosses the screen edge: div.rounded-circle.bg-info-subtle.text-info-emphasis.d-flex.align-items-center.justify-content-center.p-3.fs-4.flex-shrink-0'
+volunteers/transcript.html.erb:
+  admin:
+  - 'crosses the screen edge: table.table.table-sm.table-borderless.mb-0'

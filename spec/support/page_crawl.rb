@@ -263,15 +263,24 @@ module PageCrawl
       fix_user_names
     end
 
-    # The factory's usernames and emails are random, and a long one can push a
-    # table past the edge of a phone: give every user of the world a fixed one.
+    public
+
+    # The factory's usernames and emails are random, and how long one is can
+    # decide whether a table crosses the edge of a phone. Every user of the
+    # world gets fixed, made-up ones as long as the longest one percent of real
+    # ones, on purpose, so a page that breaks only for a long name fails: 16
+    # characters for a username, 30 for an email and 29 for a name. Calling it
+    # again renames only users created since.
     def fix_user_names
       User.unscoped.order(:id).each.with_index(1) do |user, number|
-        name = format("crawluser%02d", number)
-        user.update_columns(username: name, email: "#{name}@uottawa.ca")
+        user.update_columns(username: format("crawlmember%05d", number),
+                            email: format("crawlmemberaddr%04d@uottawa.ca", number),
+                            name: format("Placeholder Testingsurname%03d", number))
       end
       records[:target_username] = records[:target]&.reload&.username
     end
+
+    private
 
     def seed_job_order_world
       @ctx.seed_job_statuses!
