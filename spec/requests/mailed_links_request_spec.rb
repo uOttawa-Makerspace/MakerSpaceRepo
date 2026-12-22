@@ -92,11 +92,20 @@ RSpec.describe "Mails with a personal link", type: :request do
       expect(deliver).to be_empty
     end
 
-    it "goes to the address it was asked for when the account's address has changed since" do
-      asked_for = user.email
+    it "is not sent once the account's address has changed" do
       user.update_columns(email: "moved@example.test")
 
-      expect(deliver.sole.to).to eq([asked_for])
+      expect(deliver).to be_empty
+    end
+
+    it "is sent to the address it was asked for when only the case of the stored address has changed" do
+      asked_for = user.email
+      user.update_columns(email: asked_for.upcase)
+
+      mail = deliver.sole
+
+      expect(mail.to).to eq([asked_for])
+      expect(works_at?(1.hour, token_in(mail), &resolve)).to be(true)
     end
 
     it "is still sent when an admin locks or deactivates the account meanwhile" do
@@ -104,6 +113,75 @@ RSpec.describe "Mails with a personal link", type: :request do
       user.deactivate!
 
       expect(works_at?(1.hour, token_in(deliver.sole), &resolve)).to be(true)
+    end
+  end
+
+  describe "a password reset link already mailed" do
+    let(:new_password) { "Brand-new-pw-7731!" }
+    let!(:token) { user.generate_token_for(:password_reset) }
+
+    def reset_with(token)
+      patch reset_password_confirmation_users_path,
+            params: { token: token, password: new_password, password_confirmation: new_password }
+    end
+
+    def expect_link_refused
+      get reset_password_form_users_path(token: token)
+      expect(response).to redirect_to(forgot_password_path)
+      expect { reset_with(token) }.not_to(change { user.reload.password })
+    end
+
+    it "shows neither the address nor the password hash to whoever reads it" do
+      contents = Base64.decode64(token.split("--").first)
+      hash_parts = user.password.to_s.chars.each_cons(8).map(&:join)
+
+      expect(contents).to include(user.id.to_s)
+      expect(contents.downcase).not_to include(user.email.downcase)
+      expect(hash_parts.select { |part| contents.include?(part) }).to eq([])
+    end
+
+    it "stops working once the account's address changes" do
+      sign_in_as(user)
+      post confirm_edited_email_users_path, params: { token: user.generate_email_change_token("new@example.test") }
+      expect(user.reload.email).to eq("new@example.test")
+      delete perform_logout_path
+
+      expect_link_refused
+    end
+
+    it "keeps working when only the case of the stored address changes" do
+      user.update_columns(email: user.email.upcase)
+
+      reset_with(token)
+
+      expect(user.reload.pword).to eq(new_password)
+    end
+
+    it "keeps working after a sign-in that leaves the password hash as it is" do
+      sign_in_as(user)
+      delete perform_logout_path
+
+      reset_with(token)
+
+      expect(user.reload.pword).to eq(new_password)
+    end
+
+    context "when the sign-in hashes the password again" do
+      around do |example|
+        original = BCrypt::Engine.cost
+        example.run
+      ensure
+        BCrypt::Engine.cost = original
+      end
+
+      before { BCrypt::Engine.cost += 1 }
+
+      it "stops working" do
+        expect { sign_in_as(user) }.to(change { user.reload.password })
+        delete perform_logout_path
+
+        expect_link_refused
+      end
     end
   end
 
@@ -405,11 +483,22 @@ RSpec.describe "Mails with a personal link", type: :request do
       token_in(ActionMailer::Base.deliveries.sole)
     end
 
-    it "delivers a password reset" do
-      token = user.generate_token_for(:password_reset)
-      queue("forgot_password", user.email, token)
+    # What the previous release's reset token held: the account and the end of its password hash.
+    def previous_reset_token(account)
+      definition = User.token_definitions.fetch(:password_reset)
+      definition.message_verifier.generate(
+        [account.id, account.password.to_s.last(10)], purpose: definition.full_purpose, expires_in: 2.hours
+      )
+    end
 
-      expect(delivered_token).to eq(token)
+    it "does not send a password reset whose token was made by the previous release" do
+      allow(Rails.logger).to receive(:info).and_call_original
+      queue("forgot_password", user.email, previous_reset_token(user))
+      perform_enqueued_jobs
+
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(Rails.logger).to have_received(:info)
+        .with("MsrMailer#forgot_password not sent: its link no longer applies (user #{user.id})")
     end
 
     it "delivers an account unlock" do

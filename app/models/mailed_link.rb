@@ -8,7 +8,7 @@
 module MailedLink
   def self.request(record, purpose, **details)
     { record:, purpose:, details:, requested_at: Time.current,
-      fingerprint: fingerprint(record.link_payload(purpose, **details)) }
+      fingerprint: keyed_digest(record.link_payload(purpose, **details)) }
   end
 
   # The token of a request, or nil when its link no longer applies: its time is over, the record takes no link any
@@ -19,13 +19,13 @@ module MailedLink
     return unless expires_at.future? && record.link_open?
 
     payload = record.link_payload(purpose, **details)
-    record.sign_link(purpose, payload, expires_at:) if fingerprint(payload) == request[:fingerprint]
+    record.sign_link(purpose, payload, expires_at:) if keyed_digest(payload) == request[:fingerprint]
   end
 
-  # Tells whether what the link is made from is the same, without holding it.
-  def self.fingerprint(payload)
-    key = Rails.application.key_generator.generate_key("mailed link fingerprint")
+  # Tells whether what a link is made from is the same, without holding it: for a queued request and for a token,
+  # which is signed but can be read by whoever holds it.
+  def self.keyed_digest(payload)
+    key = Rails.application.key_generator.generate_key("mailed link digest")
     OpenSSL::HMAC.hexdigest("SHA256", key, payload.to_json)
   end
-  private_class_method :fingerprint
 end

@@ -505,9 +505,10 @@ class User < ApplicationRecord
   EMAIL_CHANGE_VERIFIER = -> { Rails.application.message_verifier(:email_change) }
 
   # purpose-scoped, expiring reset token that dies with the
-  # password it was issued for (the digest changes on every reset).
+  # password it was issued for (the digest changes on every reset)
+  # and with the email address it was mailed to (letter case aside). The token holds a keyed digest of the two.
   generates_token_for :password_reset, expires_in: 2.hours do
-    password&.last(10)
+    MailedLink.keyed_digest([password&.last(10), self.class.normalize_value_for(:email, email)])
   end
 
   # confirmation (3 days, dies once confirmed) and unlock (1 hour, dies
