@@ -500,6 +500,22 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(Nokogiri::HTML(response.body).css(".h2").map { |h| h.text.squish }).to include("2.5")
     end
 
+    it "shows a skill without tracks as its name and count alone, with no empty box under them" do
+      create(:skill, name: "Textiles")
+      create(:training, skill: create(:skill, name: "Machine Shop"))
+      vol_login!(create(:user, :volunteer_with_volunteer_program))
+
+      get my_stats_volunteers_path
+
+      cards = Nokogiri::HTML(response.body).css("#skills-pane .card:has(> .card-header h2)")
+                      .index_by { |card| card.at_css("> .card-header h2").text.squish }
+      expect(cards["Textiles"].at_css("> .card-header").text.squish).to eq("Textiles 0 tracks")
+      expect(cards["Textiles"].css("> .card-body")).to be_empty
+      expect(cards["Textiles"].at_css("> .card-header")["class"].split).to include("border-bottom-0")
+      expect(cards["Machine Shop"].css("> .card-body .card").size).to eq(1)
+      expect(cards["Machine Shop"].at_css("> .card-header")["class"].split).to include("border-bottom")
+    end
+
     it "paginates the user's approved processed requests" do
       user = create(:user, :volunteer_with_volunteer_program)
       create_list(:volunteer_task_request, 2, :approved, user: user)
