@@ -752,12 +752,15 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       expect(add_button).to be_empty
     end
 
-    it "is offered to staff" do
-      vol_sign_in_as(:staff)
+    # With a shift listed, the page has no empty state, whose own link has the same text and address.
+    it "is offered to staff in the page header" do
+      staff = vol_sign_in_as(:staff)
+      ShadowingHour.create!(user: staff, space: create(:space), event_id: "a",
+                            start_time: 1.day.from_now, end_time: 2.days.from_now)
 
       get shadowing_shifts_volunteers_path
 
-      expect(add_button).to include("Add Shadowing Shift")
+      expect(add_button.count("Add Shadowing Shift")).to eq(1)
     end
   end
 end
