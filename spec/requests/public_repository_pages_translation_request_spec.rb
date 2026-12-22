@@ -70,6 +70,17 @@ RSpec.describe "Public repository pages in English and French",
     end
   end
 
+  describe "liked projects" do
+    it "names the chosen category on the filter button in the page's language" do
+      post login_authentication_path, params: { username_email: owner.username, password: "asa32A353#" }
+
+      { "en" => "Filter by Virtual Reality", "fr" => "Filtrer par Réalité virtuelle" }.each do |locale, text|
+        visit(likes_user_path(owner.username), locale, category: "virtual-reality")
+        expect(Nokogiri::HTML(response.body).at_css("#category-dropdown-menu").text.squish).to eq(text)
+      end
+    end
+  end
+
   describe "category and equipment" do
     it "keeps the English category wording" do
       text = visit(category_path(slug: "wearable"), "en")
