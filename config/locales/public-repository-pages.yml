@@ -5,6 +5,9 @@ en:
   time:
     formats:
       published: "%b %e %Y"
+  date:
+    formats:
+      card: "%d %b %Y"
   search:
     sort_names:
       newest: "Newest"
@@ -48,6 +51,10 @@ en:
     show:
       featured: "This is a featured project!"
       size_kb: "%{size} KB"
+    card:
+      likes:
+        one: "%{count} like"
+        other: "%{count} likes"
   users:
     repositories:
       none_repositories: "%{username} doesn't have any repositories yet."
@@ -62,6 +69,9 @@ fr:
   time:
     formats:
       published: "%e %b %Y"
+  date:
+    formats:
+      card: "%d %b %Y"
   search:
     sort_names:
       newest: "Plus récent"
@@ -105,6 +115,10 @@ fr:
     show:
       featured: "Ce projet est en vedette !"
       size_kb: "%{size} Ko"
+    card:
+      likes:
+        one: "%{count} mention J'aime"
+        other: "%{count} mentions J'aime"
   users:
     repositories:
       none_repositories: "%{username} n'a pas encore de dépôts."

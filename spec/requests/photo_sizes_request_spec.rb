@@ -109,7 +109,8 @@ RSpec.describe "Photo sizes", type: :request,
 
       get user_path(viewer.username)
 
-      image = page.at_css(".card img[alt='Card photo']")
+      card = page.css(".card").find { |found| found.at_css(".media-card-title a")&.text == "Card photo" }
+      image = card.at_css("img")
       expect(variant_of(image["src"])).to eq([card_size, blob.signed_id])
       expect(image["loading"]).to eq("lazy")
     end

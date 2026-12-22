@@ -1,19 +1,22 @@
-<div class="card h-100 shadow">
-    <%= link_to repository_path(repository.user_username, repository.slug), class: 'card-img-top border-bottom', style: 'height: 16rem' do %>
-        <% if repository.photos.any? %>
-            <%= image_tag(url_for(repository.thumbnail_variant(:repo_display_wrapper)), alt: repository.title, class: 'w-100 h-100 object-fit-cover', loading: 'lazy') %>
-        <% else %>
-            <%= vite_image_tag 'images/C_square.svg', alt: repository.title, class: 'w-100 h-100 object-fit-fit' %>
-        <% end %>
-    <% end %>
-
-    <%= link_to repository_path(user_username: repository.user_username, id: repository.slug), class: "card-body py-2 d-flex flex-column" do %>
-        <p class="fw-bolder fs-5 line-clamp-3 mb-0"><%= repository.title %></p>
-        <p class="line-clamp-3 mb-auto"><%= strip_tags(sanitize(repository.description.truncate(250).split('<br>').first)) %></p>
-    <% end %>
-    <div class="card-footer d-flex">
+<%# What a repository's card holds. `heading` is the level of its title, see MediaCardComponent. %>
+<% heading = local_assigns.fetch(:heading, :h2) %>
+<% thumbnail = repository.thumbnail_variant(:repo_display_wrapper) %>
+<%= render MediaCardComponent.new(
+      title: repository.title,
+      href: repository_path(repository.user_username, repository.slug),
+      image: (url_for(thumbnail) if thumbnail),
+      text: strip_tags(sanitize(repository.description.to_s.truncate(250).split('<br>').first)),
+      heading: heading) do |card| %>
+    <% card.with_footer do %>
         <span class="fw-bolder me-auto"><%= t('common.by') %> <%= link_to repository.user_username, user_path(repository.user_username) %></span>
-        <span class="text-primary me-2"><i class="fa-solid fa-heart"></i> <%= repository.like %></span>
-        <span title="<%= repository.created_at.to_date.to_fs :long %>"><%= repository.created_at.to_date.to_fs :rfc822 %></span>
-    </div>
-</div>
+        <% if repository.featured %>
+            <span class="text-warning-emphasis" title="<%= t('search.category.featured') %>">
+                <i class="fa-solid fa-star" aria-hidden="true"></i><span class="visually-hidden"><%= t('search.category.featured') %></span>
+            </span>
+        <% end %>
+        <span class="text-primary">
+            <i class="fa-solid fa-heart" aria-hidden="true"></i> <span aria-hidden="true"><%= repository.like %></span><span class="visually-hidden"><%= t('repositories.card.likes', count: repository.like.to_i) %></span>
+        </span>
+        <%= card_date(repository.created_at) %>
+    <% end %>
+<% end %>

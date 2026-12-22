@@ -75,7 +75,7 @@ RSpec.describe "Repository sort order",
     end
 
     def card_titles
-      Nokogiri::HTML(response.body).css(".card-body p.fw-bolder").map { |title| title.text.squish }
+      Nokogiri::HTML(response.body).css(".card-body .media-card-title").map { |title| title.text.squish }
     end
 
     {

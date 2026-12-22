@@ -300,14 +300,6 @@ $dropdown-connection-size: 1rem;
   }
 }
 
-.line-clamp-3 {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  max-height: 4.5rem;
-}
-
 @include media-breakpoint-down(xl) {
   .hide-on-mobile {
     display: none;
@@ -676,6 +668,7 @@ trix-toolbar .trix-button-group--file-tools {
 @import "../stylesheets/job_orders";
 @import "../stylesheets/learning_area";
 @import "../stylesheets/licenses";
+@import "../stylesheets/media_card";
 @import "../stylesheets/password_entry";
 @import "../stylesheets/printers";
 @import "../stylesheets/proficient_projects";

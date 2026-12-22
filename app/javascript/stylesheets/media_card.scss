@@ -1,0 +1,31 @@
+// MediaCardComponent: a picture, a title whose link covers the card, a short text and a footer.
+.media-card-picture {
+  height: 16rem;
+}
+
+// Three lines at most, whatever their height, and a word longer than the card breaks.
+.media-card-title,
+.media-card-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+// The title link is the card's one link, so its focus ring goes round the whole card.
+.media-card-title a:focus-visible {
+  outline-color: transparent;
+
+  &::after {
+    border-radius: var(--bs-border-radius);
+    outline: 3px solid var(--focus-ring-color);
+    outline-offset: -0.1875rem;
+  }
+}
+
+// Above the title link's cover, so the footer's links and hints still work.
+.media-card-footer :is(a, [title]) {
+  position: relative;
+  z-index: 2;
+}
