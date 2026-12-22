@@ -299,7 +299,8 @@ section#volunteersIndex {
 // 5. Dark Mode Adjustments
 // ==========================================================================
 [data-bs-theme="dark"] {
-  #myCcBlack {
+  #myCcBlack,
+  .profile-head .ccs {
     filter: invert(1) brightness(1.8);
   }
 }

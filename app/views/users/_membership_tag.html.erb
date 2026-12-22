@@ -1,6 +1,6 @@
 <% active_membership = user.memberships.active.order(end_date: :desc).first %>
 <% if active_membership %>
-    <%= link_to memberships_path, class: "d-flex align-items-center gap-2 my-3 text-black fw-normal btn btn-light rounded-pill glow", style: "width: fit-content;" do %>
+    <%= link_to memberships_path, class: "d-flex align-items-center gap-2 my-3 text-body fw-normal btn border bg-body-tertiary rounded-pill glow", style: "width: fit-content;" do %>
         <% if active_membership.membership_tier.title_en.downcase.include?('faculty') %>
             <i class="fa-solid fa-building-columns text-primary fs-5"></i>
             Engineering membership!
@@ -10,7 +10,7 @@
         <% end %>
     <% end %>
 <% else %>
-    <%= link_to memberships_path, class: "d-flex align-items-center gap-2 my-3 text-black fw-normal btn btn-light rounded-pill", style: "width: fit-content;" do %>
+    <%= link_to memberships_path, class: "d-flex align-items-center gap-2 my-3 text-body fw-normal btn border bg-body-tertiary rounded-pill", style: "width: fit-content;" do %>
         <i class="fa-solid fa-circle-xmark text-muted fs-5"></i>
         No active membership
     <% end %>

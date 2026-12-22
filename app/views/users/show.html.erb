@@ -6,14 +6,14 @@
         <%= image_tag @repo_user.display_avatar, alt: t('common.names.avatar'), class: 'profile-img' %>
         <!--      MORE INFO Section-->
         <div class="profile-work">
-            <p><%= t('.more_info') %></p>
+            <p class="fw-bold text-body-secondary"><%= t('.more_info') %></p>
             <i class="fa-solid fa-location-arrow"></i> <%= @repo_user.location.presence %><br />
             <i class="fa-regular fa-clock"></i> <%= t('.joined_on') %> <%= @repo_user.created_at.to_date.to_fs :long %><br />
             <% if (web_address = @repo_user.web_address) %>
                 <i class="fa-solid fa-link"></i>
                 <%= link_to web_address.sub(%r{\Ahttps?://}i, ''), web_address, target: '_blank', rel: 'noopener noreferrer' %><br />
             <% end %>
-            <p><%= t('.skills') %></p>
+            <p class="fw-bold text-body-secondary"><%= t('.skills') %></p>
             <% @certifications.each do |certification| %>
                 <div class="d-flex flex-nowrap justify-content-between">
                     <% if current_user.staff? && certification.training_session %>
@@ -25,7 +25,7 @@
                 </div>
             <% end %>
             <% if current_user.staff? || @repo_user == current_user %>
-                <p><%= t('walk_in_safety_sheet.title') %></p>
+                <p class="fw-bold text-body-secondary"><%= t('walk_in_safety_sheet.title') %></p>
                 <%= link_to walk_in_safety_sheets_path, class: 'mb-3' do %>
                     <% if @repo_user.walk_in_safety_sheets.any? %>
                         <%= t('.sheet_signed') %>
