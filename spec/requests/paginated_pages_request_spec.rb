@@ -300,29 +300,6 @@ created_at: (i + 1).minutes.ago) end
     end
   end
 
-  describe "volunteer hours" do
-    let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
-
-    def hours!(count)
-      Array.new(count) do |i|
-        task = create(:volunteer_task, title: format("Hours Task %02d", i))
-        create(:volunteer_hour, :approved1, user: volunteer, volunteer_task: task, created_at: (i + 1).minutes.ago)
-      end
-    end
-
-    it "lists 50 of a volunteer's hours a page" do
-      hours!(51)
-      sign_in(volunteer)
-      expect_two_pages(volunteer_hours_path, [50, 1], items: rows_of)
-    end
-
-    it "shows no page links for a single page" do
-      hours!(1)
-      sign_in(volunteer)
-      expect_no_page_links(volunteer_hours_path)
-    end
-  end
-
   describe "volunteer tasks" do
     let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
 
@@ -448,52 +425,8 @@ created_at: (i + 1).minutes.ago) end
       end
     end
 
-    describe "volunteer hour requests and per-volunteer totals" do
-      let(:staff) { create(:user, :staff) }
-
-      def hours!(count, label, approval)
-        Array.new(count) do |i|
-          task = create(:volunteer_task, title: format("%s Hours %02d", label, i))
-          create(:volunteer_hour, volunteer_task: task, total_time: 1, approval: approval,
-                 created_at: (i + 1).minutes.ago)
-        end
-      end
-
-      before { sign_in(staff) }
-
-      it "pages the new requests 15 a page on the new page key" do
-        hours!(16, "Fresh", nil)
-        expect_pages_under("new_page", volunteer_hour_requests_volunteer_hours_path, /Fresh Hours \d+/, [15, 1])
-      end
-
-      it "pages the old requests 15 a page on the old page key" do
-        hours!(16, "Old", true)
-        expect_pages_under("old_page", volunteer_hour_requests_volunteer_hours_path, /Old Hours \d+/, [15, 1])
-      end
-
-      it "moves one list without moving the other" do
-        hours!(16, "Fresh", nil)
-        hours!(16, "Old", true)
-        get volunteer_hour_requests_volunteer_hours_path, params: { old_page: 2 }
-        expect([names(/Fresh Hours \d+/).size, names(/Old Hours \d+/).size]).to eq([15, 1])
-        get volunteer_hour_requests_volunteer_hours_path, params: { new_page: 2 }
-        expect([names(/Fresh Hours \d+/).size, names(/Old Hours \d+/).size]).to eq([1, 15])
-      end
-
-      it "shows no page links for a single page" do
-        hours!(1, "Fresh", nil)
-        hours!(1, "Old", true)
-        expect_no_links_to_page_two("new_page", volunteer_hour_requests_volunteer_hours_path)
-        expect(hrefs_to_page_two("old_page")).to be_empty
-      end
-
-      it "puts each page bar below its table, not inside it" do
-        hours!(16, "Fresh", nil)
-        hours!(16, "Old", true)
-        get volunteer_hour_requests_volunteer_hours_path
-        expect(doc.css("table .pagination")).to be_empty
-        expect(doc.css("table + nav .pagination, table + div .pagination").size).to eq(2)
-      end
+    describe "per-volunteer hour totals" do
+      before { sign_in(create(:user, :staff)) }
 
       it "puts the volunteers' page bar below the table" do
         Array.new(16) { |i| create(:user, :volunteer_with_volunteer_program, name: format("Below %02d", i)) }

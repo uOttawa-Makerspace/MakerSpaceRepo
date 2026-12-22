@@ -17,24 +17,6 @@
   }
 }
 
-.destroy-button {
-  font:
-    500 0.9em "Roboto",
-    sans-serif;
-  padding: 0.4rem 0.8rem;
-  border: none;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border-radius: 3px;
-  background-color: var(--mr-color-danger);
-  color: var(--mr-color-text-on-action);
-
-  &:hover {
-    cursor: pointer;
-    background-color: darken(mr-palette("red-503"), 5%);
-  }
-}
-
 table {
   width: 100%;
 
@@ -57,30 +39,6 @@ table {
   td.action-cell {
     padding: 8px 4px;
     white-space: nowrap;
-
-    .visit-button,
-    .destroy-button {
-      font:
-        500 11px "Roboto",
-        sans-serif;
-      padding: 0.35rem 0.6rem;
-      border: none;
-      text-transform: uppercase;
-      border-radius: 3px;
-      margin: 2px;
-      display: inline-block;
-    }
-
-    // A secondary action: Bootstrap's secondary grey, one value in both themes
-    // (white text on it 4.95:1).
-    .visit-button {
-      background-color: $secondary;
-      color: var(--mr-color-text-on-action);
-    }
-    .destroy-button {
-      background-color: var(--mr-color-danger);
-      color: var(--mr-color-text-on-action);
-    }
   }
 
   div#sesh-users {

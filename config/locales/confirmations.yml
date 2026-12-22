@@ -36,14 +36,12 @@ en:
     printer_types:
       delete: "Delete this printer model? A model that still has printers cannot be deleted."
     volunteer_tasks:
-      delete: "Delete this volunteer task? This also deletes all the volunteer hours logged for it."
+      delete: "Delete this volunteer task?"
       submit_for_review: "Submit this task as completed for staff review?"
       submit_for_approval: "Have you completed all the requirements? Submit this task for staff approval?"
       remove_user: "Remove this user from the task?"
       approve_request: "Approve this task? This credits %{cc} CC and logs %{hours} hours for %{name}."
       deny_request: "Deny the completion request from %{name}?"
-    volunteer_hours:
-      delete: "Delete this volunteer hour entry?"
     questions:
       delete: "Delete this question?"
       delete_image: "Delete this image?"
@@ -165,14 +163,12 @@ fr:
     printer_types:
       delete: "Supprimer ce modèle d'imprimante? Un modèle qui a encore des imprimantes ne peut pas être supprimé."
     volunteer_tasks:
-      delete: "Supprimer cette tâche de bénévolat? Toutes les heures de bénévolat qui y sont associées seront aussi supprimées."
+      delete: "Supprimer cette tâche de bénévolat?"
       submit_for_review: "Soumettre cette tâche comme terminée pour examen par le personnel?"
       submit_for_approval: "Avez-vous rempli toutes les exigences? Soumettre cette tâche à l'approbation du personnel?"
       remove_user: "Retirer cet utilisateur de la tâche?"
       approve_request: "Approuver cette tâche? Cela crédite %{cc} CC et enregistre %{hours} heures pour %{name}."
       deny_request: "Refuser la demande de fin de tâche de %{name}?"
-    volunteer_hours:
-      delete: "Supprimer cette entrée d'heures de bénévolat?"
     questions:
       delete: "Supprimer cette question?"
       delete_image: "Supprimer cette image?"

@@ -132,7 +132,7 @@ RSpec.describe "Style ratchets" do
       "render BadgeComponent instead of writing the badge classes."
     ],
     "Hand-written tables in views and components, TableComponent and mail templates aside" => [
-      96, StyleRatchet.markup_without("table_component"), :hand_tables,
+      93, StyleRatchet.markup_without("table_component"), :hand_tables,
       "render TableComponent instead of writing <table>."
     ],
     "Hand-written alert boxes in views and components (literal classes; AlertComponent and mail aside)" => [

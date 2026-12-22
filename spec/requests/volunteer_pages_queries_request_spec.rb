@@ -23,20 +23,6 @@ RSpec.describe "Volunteer pages with several rows",
     end
   end
 
-  it "lists pending and processed hour requests" do
-    tasks.each_with_index do |task, i|
-      volunteers.each do |volunteer|
-        create(:volunteer_hour, user: volunteer, volunteer_task: task, total_time: 1 + i, approval: nil)
-        create(:volunteer_hour, user: volunteer, volunteer_task: task, total_time: 5 + i, approval: true)
-      end
-    end
-    vol_login!(staff)
-
-    get volunteer_hour_requests_volunteer_hours_path
-    expect(response).to have_http_status(:ok)
-    expect(response.body.scan("visit-button").size).to eq(12)
-  end
-
   it "lists every scheduled shadowing shift for staff" do
     [staff, *volunteers].each_with_index do |user, i|
       [makerspace, brunsfield].each_with_index do |space, j|

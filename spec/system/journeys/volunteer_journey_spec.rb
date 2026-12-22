@@ -54,12 +54,11 @@ RSpec.describe "Journey: volunteer task", type: :system do
     updated = deliver_mail.find { |m| m.subject == "Your request was updated: Stocktake" }
     expect(updated.to).to eq([volunteer.email])
 
-    # the approved hour is dated on the day of approval, so the volunteer's hours page lists it
+    # the approved hour is dated on the day of approval and counts in the volunteer's My stats
     expect(VolunteerHour.find_by(user: volunteer).date_of_task.to_date).to eq(Date.current)
     as_actor(:volunteer) do
-      visit volunteer_hours_path
-      expect(page).to have_text(/stocktake/i)
-      expect(page).to have_text("5.0 Hours")
+      visit my_stats_volunteers_path
+      expect(page).to have_css("h2", exact_text: "5.0")
     end
   end
 end

@@ -24,12 +24,8 @@ resources :volunteer_task_joins, only: [:create] do
   collection { post :remove }
 end
 
-resources :volunteer_hours, only: %i[index create new edit destroy update] do
-  collection do
-    get :volunteer_hour_requests
-    put :update_approval
-    get :volunteer_hour_per_user
-  end
+resources :volunteer_hours, only: [] do
+  collection { get :volunteer_hour_per_user }
 end
 
 resources :require_trainings, only: [:create] do

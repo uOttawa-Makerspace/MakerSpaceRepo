@@ -3,9 +3,7 @@
 
     <h2><%= t('volunteer_area.hours.per_user.title') %></h2>
     <h5><%= t('volunteer_area.hours.per_user.volunteers_html', count: @total_volunteers) %></h5>
-    <h5><%= t('volunteer_area.hours.per_user.requested_html', hours: @total_volunteer_hours_requested) %></h5>
     <h5><%= t('volunteer_area.hours.per_user.approved_html', hours: @total_volunteer_hour_approved) %></h5>
-    <h5><%= t('volunteer_area.hours.per_user.rejected_html', hours: @total_volunteer_hour_rejected) %></h5>
 
     <% if !@users_with_volunteer_hours.blank? %>
 

@@ -512,16 +512,24 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
   describe "DELETE /volunteer_tasks/:id", mutant_expression: "VolunteerTasksController#destroy" do
     before { vol_login!(staff) }
 
-    it "destroys a task with nothing awarded, with its required trainings, joins, requests and pending hours" do
+    it "destroys a task without hours or CC, with its required trainings, joins and requests" do
       task.create_certifications([create(:training).id])
       create(:volunteer_task_join, :active, volunteer_task: task)
       create(:volunteer_task_request, :approved, volunteer_task: task)
-      create(:volunteer_hour, :not_processed, volunteer_task: task)
       expect { delete volunteer_task_path(task) }.to change(VolunteerTask, :count).by(-1)
       expect(response).to redirect_to(volunteer_tasks_path)
       expect(flash[:notice]).to eq("Volunteer Task Deleted")
-      expect([RequireTraining, VolunteerTaskJoin, VolunteerTaskRequest, VolunteerHour].map { |m| m.where(volunteer_task_id: task.id).count })
-        .to eq([0, 0, 0, 0])
+      expect([RequireTraining, VolunteerTaskJoin, VolunteerTaskRequest].map { |m| m.where(volunteer_task_id: task.id).count })
+        .to eq([0, 0, 0])
+    end
+
+    it "refuses to delete a task with only a pending hour, keeping the hour, and says why" do
+      hour = create(:volunteer_hour, :not_processed, volunteer_task: task)
+      expect { delete volunteer_task_path(task) }.not_to change(VolunteerTask, :count)
+      expect(hour.reload.volunteer_task_id).to eq(task.id)
+      expect(flash[:alert]).to eq(
+        "The volunteer task was not deleted. This task has volunteer hours or CC recorded and cannot be deleted."
+      )
     end
 
     # awarded hours and CC are kept: the delete is refused with a message and nothing changes
@@ -535,7 +543,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
       expect { delete volunteer_task_path(task) }.not_to change(&counts)
       expect(response).to redirect_to(volunteer_tasks_path)
       expect(flash[:alert]).to eq(
-        "The volunteer task was not deleted. This task has approved hours or CC awarded and cannot be deleted."
+        "The volunteer task was not deleted. This task has volunteer hours or CC recorded and cannot be deleted."
       )
       expect(awardee.get_total_hours).to eq(10)
       expect(awardee.get_total_cc).to eq(40)
@@ -553,7 +561,7 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
       delete volunteer_task_path(task, locale: "fr")
       expect(flash[:alert]).to eq(
         "La tâche de bénévolat n'a pas été supprimée. " \
-        "Cette tâche a des heures approuvées ou des CC attribués et ne peut pas être supprimée."
+        "Des heures de bénévolat ou des CC sont enregistrés pour cette tâche; elle ne peut pas être supprimée."
       )
     end
 

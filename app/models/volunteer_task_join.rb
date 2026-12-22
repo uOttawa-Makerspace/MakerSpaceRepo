@@ -38,8 +38,6 @@ class VolunteerTaskJoin < ApplicationRecord
     end
   end
 
-  # Joins whose task the volunteer is on or has completed: the tasks hours can be logged against.
-  scope :worked_on, -> { where(state: %w[joined completed]) }
   scope :active, -> { where(active: true) }
   scope :not_active, -> { where(active: false) }
   scope :user_type_volunteer, -> { where(user_type: "Volunteer") }
