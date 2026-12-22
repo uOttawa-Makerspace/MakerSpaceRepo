@@ -24,21 +24,21 @@ const bindRemoveLink = oncePerElement((button) =>
   }),
 );
 
-const bindSaveForLater = oncePerElement((button) =>
-  button.addEventListener("click", function () {
-    let past_exp = document.getElementById("project_proposal_past_experiences");
-    let past_exp_add = past_exp.value + "|";
-    while (document.getElementsByClassName("main_ul")[0].firstChild) {
-      past_exp_add +=
-        document.getElementsByClassName("main_ul")[0].firstChild.lastChild
-          .lastChild.value + ",";
-      document
-        .getElementsByClassName("main_ul")[0]
-        .removeChild(document.getElementsByClassName("main_ul")[0].firstChild);
-    }
-    past_exp.value = past_exp_add;
-  }),
-);
+// The link fields are sent as part of the past experiences text. They are moved
+// into it only when the form is sent, so a refused send keeps them on the page.
+function saveLinks() {
+  let past_exp = document.getElementById("project_proposal_past_experiences");
+  let past_exp_add = past_exp.value + "|";
+  while (document.getElementsByClassName("main_ul")[0].firstChild) {
+    past_exp_add +=
+      document.getElementsByClassName("main_ul")[0].firstChild.lastChild
+        .lastChild.value + ",";
+    document
+      .getElementsByClassName("main_ul")[0]
+      .removeChild(document.getElementsByClassName("main_ul")[0].firstChild);
+  }
+  past_exp.value = past_exp_add;
+}
 
 const bindSubmitChecks = oncePerElement((form) =>
   form.addEventListener("submit", (e) => {
@@ -55,8 +55,7 @@ const bindSubmitChecks = oncePerElement((form) =>
         let clientFeedback = document.createElement("div");
         clientFeedback.classList.add("invalid-feedback");
 
-        clientFeedback.innerText =
-          "Veuillez entrer le contexte du client / Please enter client's background";
+        clientFeedback.innerText = form.dataset.clientBackgroundMissing;
         clientBackground.parentElement.appendChild(clientFeedback);
         clientBackground.classList.add("is-invalid");
       }
@@ -75,14 +74,14 @@ const bindSubmitChecks = oncePerElement((form) =>
       ) {
         let projectDescriptionFeedback = document.createElement("div");
         projectDescriptionFeedback.classList.add("invalid-feedback");
-        projectDescriptionFeedback.innerText =
-          "Veuillez entrer une description de votre projet / Please enter a description of your project";
+        projectDescriptionFeedback.innerText = form.dataset.descriptionMissing;
         projectDescription.classList.add("is-invalid");
         projectDescription.parentElement.appendChild(
           projectDescriptionFeedback,
         );
       }
     }
+    if (!e.defaultPrevented) saveLinks();
   }),
 );
 
@@ -102,7 +101,7 @@ const showSavedLinks = oncePerElement((savedLinks) => {
     listDiv.classList.add("mb-3");
     listInput.classList.add("form-control");
     listInput.setAttribute("type", "text");
-    listInput.placeholder = "Ajoutez un lien / Add a link";
+    listInput.placeholder = savedLinks.dataset.linkPlaceholder;
     listInput.value = url;
     listDiv.appendChild(listInput);
     listItem.appendChild(listDiv);
@@ -110,18 +109,10 @@ const showSavedLinks = oncePerElement((savedLinks) => {
   }
 });
 
-function proposalForm() {
-  return (
-    document.getElementById("new_project_proposal") ||
-    document.getElementsByClassName("edit_project_proposal")[0]
-  );
-}
-
 onEveryPageLoad(() => {
   bindAddLink(document.getElementById("link-list"));
   bindRemoveLink(document.getElementById("remove-link-list"));
-  bindSaveForLater(document.getElementById("waiting-save-button"));
-  bindSubmitChecks(proposalForm());
+  bindSubmitChecks(document.getElementById("project_proposal_form"));
   bindInputRows(document.getElementById("new-file-input"));
   bindInputRows(document.getElementById("new-photo-input"));
   showSavedLinks(document.getElementById("ignore_past_experiences"));

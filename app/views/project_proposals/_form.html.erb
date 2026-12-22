@@ -1,5 +1,12 @@
-<%= form_with model: @project_proposal, multipart: true do |f| %>
+<%= form_with model: @project_proposal, multipart: true, id: 'project_proposal_form',
+              data: {
+                  client_background_missing: t('project_proposal.form.client_background_missing'),
+                  description_missing: t('project_proposal.form.description_missing')
+              } do |f| %>
     <%
+      organisation, individual = ProjectProposal::CLIENT_TYPES
+      low, medium, high = ProjectProposal::CLIENT_INTERESTS
+      general, client_specific, not_applicable = ProjectProposal::PROJECT_TYPES
       past_exp_full = @project_proposal.past_experiences.to_s
       past_exp_parts = past_exp_full.split('|')
       past_exp_text = if past_exp_parts[0].present?
@@ -11,7 +18,7 @@
                       end
     %>
     <% if past_exp_full.present? %>
-        <%= hidden_field_tag :ignore_past_experiences, past_exp_full %>
+        <%= hidden_field_tag :ignore_past_experiences, past_exp_full, data: { link_placeholder: t('project_proposal.form.link_placeholder') } %>
     <% end %>
 
     <div class="mb-3 required">
@@ -37,16 +44,16 @@
         <div class="form-text"><%= t('project_proposal.new.client_type_sub') %></div>
         <div class='checkbox-list form-check d-grid gap-2' role="radiogroup" aria-labelledby="project_proposal_client_type_label">
             <div>
-                <%= f.radio_button :client_type, 'Organization / Organisation',
-                                   checked: @project_proposal.client_type.blank? || @project_proposal.client_type == 'Organization / Organisation',
+                <%= f.radio_button :client_type, organisation,
+                                   checked: @project_proposal.client_type.blank? || @project_proposal.client_type == organisation,
                                    class: 'show_extra form-check-input d-inline' %>
-                <%= f.label :client_type, t('project_proposal.new.organisation'), value: 'Organization / Organisation', class: 'form-check-label d-inline' %>
+                <%= f.label :client_type, t('project_proposal.new.organisation'), value: organisation, class: 'form-check-label d-inline' %>
             </div>
             <div>
-                <%= f.radio_button :client_type, 'Individual / Individuel',
-                                   checked: (@project_proposal.client_type == 'Individual / Individuel'),
+                <%= f.radio_button :client_type, individual,
+                                   checked: (@project_proposal.client_type == individual),
                                    class: 'show_extra form-check-input d-inline' %>
-                <%= f.label :client_type, t('project_proposal.new.individual'), value: 'Individual / Individuel', class: 'form-check-label d-inline' %>
+                <%= f.label :client_type, t('project_proposal.new.individual'), value: individual, class: 'form-check-label d-inline' %>
             </div>
         </div>
     </div>
@@ -62,22 +69,22 @@
         <div class="form-text"><%= t('project_proposal.new.client_level_of_interest_sub') %></div>
         <div class='checkbox-list form-check d-grid gap-2' role="radiogroup" aria-labelledby="project_proposal_client_interest_label">
             <div>
-                <%= f.radio_button :client_interest, 'Low / Faible',
-                                   checked: @project_proposal.client_interest.blank? || @project_proposal.client_interest == 'Low / Faible',
+                <%= f.radio_button :client_interest, low,
+                                   checked: @project_proposal.client_interest.blank? || @project_proposal.client_interest == low,
                                    class: 'show_extra form-check-input d-inline' %>
-                <%= f.label :client_interest, t('project_proposal.new.low'), value: 'Low / Faible', class: 'form-check-label d-inline' %>
+                <%= f.label :client_interest, t('project_proposal.new.low'), value: low, class: 'form-check-label d-inline' %>
             </div>
             <div>
-                <%= f.radio_button :client_interest, 'Medium / Moyen',
-                                   checked: (@project_proposal.client_interest == 'Medium / Moyen'),
+                <%= f.radio_button :client_interest, medium,
+                                   checked: (@project_proposal.client_interest == medium),
                                    class: 'show_extra form-check-input d-inline' %>
-                <%= f.label :client_interest, t('project_proposal.new.medium'), value: 'Medium / Moyen', class: 'form-check-label d-inline' %>
+                <%= f.label :client_interest, t('project_proposal.new.medium'), value: medium, class: 'form-check-label d-inline' %>
             </div>
             <div>
-                <%= f.radio_button :client_interest, 'High / Élevé',
-                                   checked: (@project_proposal.client_interest == 'High / Élevé'),
+                <%= f.radio_button :client_interest, high,
+                                   checked: (@project_proposal.client_interest == high),
                                    class: 'show_extra form-check-input d-inline' %>
-                <%= f.label :client_interest, t('project_proposal.new.high'), value: 'High / Élevé', class: 'form-check-label d-inline' %>
+                <%= f.label :client_interest, t('project_proposal.new.high'), value: high, class: 'form-check-label d-inline' %>
             </div>
         </div>
     </div>
@@ -155,11 +162,13 @@
             </div>
 
             <p class="file-upload-drop-message">
-                <span class="text-muted"><i class="fa-solid fa-cloud-arrow-up"></i> or drag & drop images here</span>
+                <span class="text-muted"><i class="fa-solid fa-cloud-arrow-up"></i> <%= t('project_proposal.form.drop_images_html') %></span>
             </p>
 
             <div data-file-upload-proposal-preview
                  data-file-upload-sortable
+                 data-file-upload-delete-label="<%= t('common.delete') %>"
+                 data-file-upload-drag-label="<%= t('project_proposal.form.drag_to_reorder') %>"
                  class="file-upload-preview-pane">
                 <%= hidden_field_tag "project_proposal[photos][]", "" %>
                 <% @project_proposal.photos_in_upload_order.each do |photo| %>
@@ -226,22 +235,22 @@
         <div class="form-text"><%= t('project_proposal.new.project_type_sub') %></div>
         <div class='checkbox-list form-check d-grid gap-2' role="radiogroup" aria-labelledby="project_proposal_project_type_label">
             <div>
-                <%= f.radio_button :project_type, 'General',
-                                   checked: @project_proposal.project_type.blank? || @project_proposal.project_type == 'General',
+                <%= f.radio_button :project_type, general,
+                                   checked: @project_proposal.project_type.blank? || @project_proposal.project_type == general,
                                    class: 'show_extra form-check-input d-inline' %>
-                <%= f.label :project_type, t('project_proposal.new.general'), value: 'General', class: 'form-check-label d-inline' %>
+                <%= f.label :project_type, t('project_proposal.new.general'), value: general, class: 'form-check-label d-inline' %>
             </div>
             <div>
-                <%= f.radio_button :project_type, 'Spécifique au client / Client Specific',
-                                   checked: (@project_proposal.project_type == 'Spécifique au client / Client Specific'),
+                <%= f.radio_button :project_type, client_specific,
+                                   checked: (@project_proposal.project_type == client_specific),
                                    class: 'show_extra form-check-input d-inline' %>
-                <%= f.label :project_type, t('project_proposal.new.client_specific'), value: 'Spécifique au client / Client Specific', class: 'form-check-label d-inline' %>
+                <%= f.label :project_type, t('project_proposal.new.client_specific'), value: client_specific, class: 'form-check-label d-inline' %>
             </div>
             <div>
-                <%= f.radio_button :project_type, 'N/A | S/O',
-                                   checked: ['N/A | S/O', 'S/O | N/A'].include?(@project_proposal.project_type),
+                <%= f.radio_button :project_type, not_applicable,
+                                   checked: [not_applicable, 'S/O | N/A'].include?(@project_proposal.project_type),
                                    class: 'show_extra form-check-input d-inline' %>
-                <%= f.label :project_type, t('project_proposal.new.not_applicable'), value: 'N/A | S/O', class: 'form-check-label d-inline' %>
+                <%= f.label :project_type, t('project_proposal.new.not_applicable'), value: not_applicable, class: 'form-check-label d-inline' %>
             </div>
         </div>
     </div>
@@ -261,9 +270,9 @@
     <% end %>
 
     <div class="text-center mt-5">
-        <%= f.submit (@project_proposal.persisted? ? t('project_proposal.edit.update_proposal', default: 'Update Project Proposal') : t('project_proposal.new.create_proposal', default: 'Create Project Proposal')),
+        <%= f.submit (@project_proposal.persisted? ? t('project_proposal.edit.update_proposal') : t('project_proposal.new.create_proposal')),
                 class: 'btn btn-primary',
                 id: 'waiting-save-button',
-                data: { disable_with: 'Saving...' } %>
+                data: { disable_with: t('project_proposal.form.saving') } %>
     </div>
 <% end %>
