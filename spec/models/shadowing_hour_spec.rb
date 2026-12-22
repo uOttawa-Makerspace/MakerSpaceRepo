@@ -214,3 +214,86 @@ RSpec.describe ShadowingHour, type: :model do
     end
   end
 end
+
+# The calls to Google, faked at the service boundary.
+RSpec.describe ShadowingHour, "the Google client", type: :model do
+  let(:authorization) { instance_double(Google::Auth::ServiceAccountCredentials) }
+  let(:service) { instance_double(Google::Apis::CalendarV3::CalendarService, :authorization= => nil) }
+  let(:user) { create(:user, :staff, name: "Vera", email: "vera@example.test") }
+  let(:space) { create(:space, name: "Makerspace") }
+  let(:calendars) { Rails.application.credentials[:test][:calendar] }
+
+  before do
+    allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(authorization)
+    allow(Google::Apis::CalendarV3::CalendarService).to receive(:new).and_return(service)
+  end
+
+  it "signs in as the service account" do
+    expect(described_class.authorizer).to be(authorization)
+  end
+
+  it "signs each call with that account before making it" do
+    signed = []
+    allow(service).to receive(:authorization=) { |value| signed << value }
+    allow(service).to receive_messages(insert_event: :made, get_event: :read, delete_event: :deleted)
+
+    expect(described_class.create_event("2030-05-06T09:00:00", "2030-05-06T11:00:00", user, "makerspace")).to eq(:made)
+    expect(described_class.get_event("e1", "makerspace")).to eq(:read)
+    expect(described_class.delete_event("e1", "Makerspace")).to eq(:deleted)
+    expect(signed).to eq([authorization] * 3)
+  end
+
+  it "invites the volunteer outside the test environment" do
+    allow(Rails.env).to receive(:test?).and_return(false)
+    sent = nil
+    allow(service).to receive(:insert_event) { |_calendar, event, _options| sent = event }
+
+    described_class.create_event("2030-05-06T09:00:00", "2030-05-06T11:00:00", user, "makerspace")
+
+    expect(sent.attendees.map(&:email)).to eq(["vera@example.test"])
+    expect([sent.start.date_time, sent.end.date_time, sent.end.time_zone])
+      .to eq(["2030-05-06T09:00:00", "2030-05-06T11:00:00", "America/Toronto"])
+  end
+
+  describe "#cancel" do
+    it "removes the event under the id and space the row has now, not the ones read earlier" do
+      shift = create(:shadowing_hour, user: user, space: space, event_id: "old")
+      stale = described_class.find(shift.id)
+      shift.update!(event_id: "new", space: create(:space, name: "Brunsfield Centre"))
+
+      expect(service).to receive(:delete_event).with(calendars[:brunsfield], "new")
+
+      expect(stale.cancel).to eq(:removed)
+    end
+  end
+
+  it "reports a failed delete with where it happened and the event" do
+    allow(service).to receive(:delete_event).and_raise(Google::Apis::ClientError.new("refused", status_code: 403))
+    expect(Rails.error).to receive(:report)
+      .with(instance_of(Google::Apis::ClientError), handled: true, severity: :error,
+            context: { source: "shadowing_hour.delete_event", event_id: "e1" })
+
+    expect(described_class.delete_event("e1", "Makerspace")).to eq("error")
+  end
+
+  it "says which shift's event Google reports cancelled" do
+    shift = create(:shadowing_hour, user: user, space: space, event_id: "abc")
+    allow(service).to receive(:insert_event).and_raise(Google::Apis::ClientError.new("duplicate", status_code: 409))
+    allow(service).to receive(:get_event).and_return(Google::Apis::CalendarV3::Event.new(status: "cancelled"))
+    reported = nil
+    allow(Rails.error).to receive(:report) { |error, **options| reported = [error.message, options[:context]] }
+
+    shift.publish_to_calendar
+
+    expect(reported).to eq(["Google Calendar reports the shadowing shift's event cancelled",
+                            { source: "shadowing_hour.publish_to_calendar", shadowing_hour_id: shift.id }])
+  end
+
+  it "puts nothing on the calendar for a shift without an end" do
+    shift = create(:shadowing_hour, user: user, space: space)
+    shift.update_columns(end_time: nil) # an older row
+    expect(service).not_to receive(:insert_event)
+
+    shift.reload.publish_to_calendar
+  end
+end
