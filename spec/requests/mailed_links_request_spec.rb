@@ -100,7 +100,7 @@ RSpec.describe "Mails with a personal link", type: :request do
 
     it "is sent to the address it was asked for when only the case of the stored address has changed" do
       asked_for = user.email
-      user.update_columns(email: asked_for.upcase)
+      store_email(user, asked_for.upcase)
 
       mail = deliver.sole
 
@@ -150,7 +150,7 @@ RSpec.describe "Mails with a personal link", type: :request do
     end
 
     it "keeps working when only the case of the stored address changes" do
-      user.update_columns(email: user.email.upcase)
+      store_email(user, user.email.upcase)
 
       reset_with(token)
 
