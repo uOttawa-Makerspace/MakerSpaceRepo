@@ -25,17 +25,6 @@ class VolunteerHour < ApplicationRecord
     approved.sum(:total_time)
   end
 
-  # Hours of every row, by review state, in one query: requested (all hours, pending included), approved and
-  # rejected, each a decimal (0.0 when there are none).
-  def self.totals_by_approval
-    by_approval = group(:approval).sum(:total_time)
-    {
-      requested: by_approval.values.sum(BigDecimal(0)),
-      approved: by_approval.fetch(true, BigDecimal(0)),
-      rejected: by_approval.fetch(false, BigDecimal(0))
-    }
-  end
-
   # Approved and rejected hours of each of the users with their tasks, approved first, in one query:
   # { user_id => [hours] }. A user without such hours reads as an empty list.
   def self.reviewed_for(user_ids)

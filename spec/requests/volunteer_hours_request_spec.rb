@@ -62,51 +62,28 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
 
     before { vol_sign_in_as(:staff) }
 
-    it "shows zero hours and no member table when nobody logged hours" do
+    it "shows zero approved hours and no member table when nobody has hours" do
       page = per_user_page
-      expect(header_lines(page)).to include(
-        a_string_including("requested until now: 0.0 hours"),
-        a_string_including("approved until now: 0.0 hours"),
-        a_string_including("rejected until now: 0.0 hours")
-      )
+      expect(header_lines(page)).to eq(["Total number of Volunteers: 0", "Total volunteer hours approved until now: 0.0 hours"])
       expect(page.css("td.username")).to be_empty
       expect(page.css("#query")).to be_empty
     end
 
-    it "shows the requested, approved and rejected totals of every hour, and the number of volunteers" do
+    it "shows the number of volunteers and the approved hours only, leaving pending and rejected ones out" do
       make_hour(approval: true, total_time: 2)
-      make_hour(approval: true, total_time: 1.5)
+      make_hour(approval: true, total_time: 0.25)
       make_hour(user: other_volunteer, approval: false, total_time: 4)
       make_hour(user: other_volunteer, approval: nil, total_time: 8)
       create(:user, :volunteer_with_volunteer_program)
-      lines = header_lines(per_user_page)
-      expect(lines).to include(
-        "Total number of Volunteers: 3",
-        "Total volunteer hours requested until now: 15.5 hours",
-        "Total volunteer hours approved until now: 3.5 hours",
-        "Total volunteer hours rejected until now: 4.0 hours"
-      )
+      expect(header_lines(per_user_page))
+        .to eq(["Total number of Volunteers: 3", "Total volunteer hours approved until now: 2.25 hours"])
     end
 
-    it "shows each total as a decimal when hours are fractional and 0.0 for a state without hours" do
-      make_hour(approval: true, total_time: 0.25)
-      make_hour(approval: nil, total_time: 1.75)
-      lines = header_lines(per_user_page)
-      expect(lines).to include(
-        "Total volunteer hours requested until now: 2.0 hours",
-        "Total volunteer hours approved until now: 0.25 hours",
-        "Total volunteer hours rejected until now: 0.0 hours"
-      )
-    end
-
-    it "counts only rejected hours as rejected and shows 0.0 approved" do
-      make_hour(approval: false, total_time: 2.5)
-      lines = header_lines(per_user_page)
-      expect(lines).to include(
-        "Total volunteer hours requested until now: 2.5 hours",
-        "Total volunteer hours approved until now: 0.0 hours",
-        "Total volunteer hours rejected until now: 2.5 hours"
-      )
+    it "does not list a member whose only hours are pending, and leaves the row stored" do
+      pending_only = make_hour(approval: nil, total_time: 8)
+      page = per_user_page
+      expect(page.css("td.username")).to be_empty
+      expect(pending_only.reload).to have_attributes(approval: nil, total_time: 8)
     end
 
     it "lists each volunteer with hours once, not volunteers without hours or users outside the program" do

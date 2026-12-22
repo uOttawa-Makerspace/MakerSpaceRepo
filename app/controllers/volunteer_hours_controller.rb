@@ -7,11 +7,9 @@ class VolunteerHoursController < VolunteersController
   before_action :ensure_staff, only: :volunteer_hour_per_user
 
   def volunteer_hour_per_user
-    totals = VolunteerHour.totals_by_approval
-    @total_volunteer_hours_requested = totals[:requested]
-    @total_volunteer_hour_approved = totals[:approved]
-    @total_volunteer_hour_rejected = totals[:rejected]
-    scope = User.where(id: User.volunteers.joins(:volunteer_hours)).by_name
+    @total_volunteer_hour_approved = VolunteerHour.approved_hours_total
+    # Pending hours are neither counted nor shown, so they do not put a member on the list.
+    scope = User.where(id: User.volunteers.joins(:volunteer_hours).merge(VolunteerHour.processed)).by_name
     @pagy, @users_with_volunteer_hours = pagy(scope, limit: 15)
     @total_volunteers = User.volunteers.count
     user_ids = @users_with_volunteer_hours.map(&:id)

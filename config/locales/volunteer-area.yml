@@ -212,9 +212,7 @@ en:
       per_user:
         title: "Volunteer hour per user"
         volunteers_html: "Total number of Volunteers: <b>%{count}</b>"
-        requested_html: "Total volunteer hours <b>requested</b> until now: <b>%{hours} hours</b>"
         approved_html: 'Total volunteer hours <b class="text-success">approved</b> until now: <b>%{hours} hours</b>'
-        rejected_html: 'Total volunteer hours <b class="text-danger">rejected</b> until now: <b>%{hours} hours</b>'
         find_placeholder: "Find by: User"
         total_time: "Total Time Worked"
         information: "Information"
@@ -608,9 +606,7 @@ fr:
       per_user:
         title: "Heures de bénévolat par utilisateur"
         volunteers_html: "Nombre total de bénévoles : <b>%{count}</b>"
-        requested_html: "Total des heures de bénévolat <b>demandées</b> à ce jour : <b>%{hours} heures</b>"
         approved_html: 'Total des heures de bénévolat <b class="text-success">approuvées</b> à ce jour : <b>%{hours} heures</b>'
-        rejected_html: 'Total des heures de bénévolat <b class="text-danger">refusées</b> à ce jour : <b>%{hours} heures</b>'
         find_placeholder: "Rechercher par utilisateur"
         total_time: "Temps total travaillé"
         information: "Informations"
