@@ -1,0 +1,10 @@
+<div class="dropdown">
+  <button class="btn btn-outline-secondary dropdown-toggle shadow-sm" type="button" id="<%= id %>" data-bs-toggle="dropdown" aria-expanded="false">
+    <%= label %>
+  </button>
+  <ul class="<%= menu_classes %>" aria-labelledby="<%= id %>">
+    <% links.each do |link| %>
+      <li><%= link %></li>
+    <% end %>
+  </ul>
+</div>
