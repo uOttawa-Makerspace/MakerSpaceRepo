@@ -164,6 +164,11 @@ class Certification < ApplicationRecord
     self.share_token = self.class.generate_share_token if share_token.blank?
   end
 
+  # The training session or the project approval that granted it; nil for an old row that names neither.
+  def earned_through
+    training_session || proficient_project_session
+  end
+
   # The level it was earned at: the training session's, or its own when it was earned through a proficient project.
   def earned_level
     training_session ? training_session.level : level
@@ -178,10 +183,16 @@ class Certification < ApplicationRecord
   # project. Returns the people.
   def self.preload_for_people(users)
     ActiveRecord::Associations::Preloader.new(records: users, associations: :certifications).call
-    certs = users.flat_map(&:certifications)
+    preload_trainings_and_trainers(users.flat_map(&:certifications))
+    users
+  end
+
+  # Loads the training and the trainer of each certification, through its session or its proficient project, in the
+  # same number of queries however many there are. Returns the certifications.
+  def self.preload_trainings_and_trainers(certs)
     preload_trainings(certs)
     preload_by_origin(certs, :user, :user)
-    users
+    certs
   end
 
   # The user's highest certification in each training they hold one for, with the training and
@@ -221,12 +232,14 @@ class Certification < ApplicationRecord
   private_class_method :highest_of
 
   # Inactive certifications whose user name, training name (either language) or demotion reason
-  # contains the text.
+  # contains the text, whether earned in a training session or through a proficient project.
+  # Each is listed once: a project approved again after a revoke adds a second session to the same certification.
   def self.filter_by_attribute(value)
     return inactive if value.blank?
 
-    inactive.joins(:user, :training)
+    matching = inactive.joins(:user).with_training
       .matching_text(value, "demotion_reason", "users.name", "trainings.name_en", "trainings.name_fr")
+    inactive.where(id: matching.select(:id))
   end
 
   # Certifications with their training known in SQL, whether earned in a training session or

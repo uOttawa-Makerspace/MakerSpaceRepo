@@ -30,8 +30,8 @@ class Admin::CertificationsController < AdminAreaController
   end
 
   def demotions
-    search_params = params[:search]
-    @demotions = Certification.filter_by_attribute(search_params)
+    demoted = Certification.filter_by_attribute(params[:search]).includes(:user, :demotion_staff)
+    @demotions = Certification.preload_trainings_and_trainers(demoted.order(updated_at: :desc, id: :desc).to_a)
     respond_to do |format|
       format.html
       format.js
