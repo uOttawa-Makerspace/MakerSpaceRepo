@@ -8,6 +8,24 @@ module ApplicationHelper
     ImageVariants.at_size(image, variant)
   end
 
+  FORM_PAGE_ACTIONS = { "create" => "new", "update" => "edit" }.freeze
+
+  # The path of the page being shown, for something that comes back to it. A page drawn by a refused create or update
+  # is at the address the form was sent to, which answers no visit, so it is the form's own page when there is one.
+  def shown_page_path
+    return request.path if request.get? || request.head?
+
+    form_page_path || request.path
+  end
+
+  # The new or edit page behind a create or update, nil when the action is neither or the page has no route.
+  def form_page_path
+    page = FORM_PAGE_ACTIONS[action_name]
+    url_for(request.path_parameters.except(:format).merge(action: page, only_path: true)) if page
+  rescue ActionController::UrlGenerationError
+    nil
+  end
+
   # The translated texts the page's JavaScript shows when a request fails and the server gave no reason
   # (see app/javascript/src/request_error.js), and the texts of the page widgets (tables, pickers, date
   # pickers; see app/javascript/src/page_locale.js). Rendered as data attributes of the layout's <html> element.
