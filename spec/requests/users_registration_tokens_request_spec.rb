@@ -1057,15 +1057,6 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       expect(deliveries).to be_empty
     end
 
-    it "already used" do
-      login!(user)
-      other = create(:user, :regular_user)
-      post change_email_users_path, params: change_params.merge(new_email: other.email, confirm_new_email: other.email)
-      expect(flash[:alert]).to eq("This email is already used by a MakerRepo Account.")
-      perform_enqueued_jobs
-      expect(deliveries).to be_empty
-    end
-
     it "missing addresses" do
       login!(user)
       post change_email_users_path, params: { current_password: password }

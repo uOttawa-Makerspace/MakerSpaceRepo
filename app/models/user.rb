@@ -18,6 +18,7 @@ class User < ApplicationRecord
   include DateRangeFilterable
   include SearchableByText
   include MailedLinks
+  include EmailRequests
 
   # ============================================
   # Constants
@@ -998,7 +999,7 @@ class User < ApplicationRecord
   end
 
   def email_held_by_any_account?
-    User.unscoped.exists?(["lower(email) = ?", email.to_s.strip.downcase])
+    User.unscoped.holding_email(email).exists?
   end
 
   # Sets a password typed in a form, where password_confirmation holds what was typed again. Only the hash is

@@ -132,7 +132,8 @@ RSpec.describe "The arguments of queued mails", type: :request do
 
   def account_mail_samples
     {
-      sign_up_attempt_email: [user.email], email_changed_email: [user, "old@example.test"],
+      sign_up_attempt_email: [user.email], email_change_attempt_email: [user.email],
+      email_changed_email: [user, "old@example.test"],
       username_changed_email: [user, "old-name"], confirm_password_change: [user], welcome_email: [user],
       send_profile_update: [["someone@example.test"]], send_kit_email: [user, 1], send_admin_pp_evaluation: [1],
       send_user_pp_evaluation: [1, user], send_results_pp: [1, user, "Passed"], repo_report: [user, user]

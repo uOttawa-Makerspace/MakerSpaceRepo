@@ -257,26 +257,7 @@ class UsersController < SessionsController
       return
     end
 
-    if params[:new_email].present? and params[:confirm_new_email].present?
-      if params[:new_email] != params[:confirm_new_email]
-        flash[:alert] = "This confirmation email isn't matching the new email"
-      elsif (shape_error = User.email_shape_error(params[:new_email]))
-        flash[:alert] = shape_error
-      elsif User.find_by_email(params[:new_email]).present?
-        flash[:alert] = 'This email is already used by a MakerRepo Account.'
-      else
-        MsrMailer.email_confirmation_email(
-          params[:new_email],
-          @user,
-          MailedLink.request(@user, :email_change, new_email: params[:new_email])
-        ).deliver_later
-        flash[:notice] = 'A confirmation email has been sent to the new email'
-      end
-    else
-      flash[
-        :alert
-      ] = 'There was a problem with the email, please try sending the email again.'
-    end
+    answer_email_change
     redirect_to settings_admin_path
   end
 
@@ -584,6 +565,42 @@ class UsersController < SessionsController
       nil
     else
       'Incorrect current password.'
+    end
+  end
+
+  def answer_email_change
+    new_email, confirmation = params.values_at(:new_email, :confirm_new_email)
+                                    .map { |typed| User.normalize_value_for(:email, typed.to_s) }
+    if new_email.blank? || confirmation.blank?
+      flash[:alert] = 'There was a problem with the email, please try sending the email again.'
+    elsif new_email != confirmation
+      flash[:alert] = "This confirmation email isn't matching the new email"
+    else
+      request_email_change(new_email)
+    end
+  end
+
+  def request_email_change(address)
+    if (shape_error = User.email_shape_error(address))
+      flash[:alert] = shape_error
+    elsif @user.own_email?(address)
+      flash[:alert] = t('users.change_email.own_address')
+    else
+      mail_email_change(address)
+      flash[:notice] = t('users.change_email.confirmation_sent')
+    end
+  end
+
+  # One mail either way: the confirmation link, or word to the owner of an address another account has. Both are
+  # limited alike, to MAIL_PER_ADDRESS_LIMIT an hour for one address; the answer is the same over the limit.
+  def mail_email_change(address)
+    return unless mail_budget_left?('email-change', address)
+
+    if User.holding_email(address).exists?
+      MsrMailer.email_change_attempt_email(address).deliver_later
+    else
+      link = MailedLink.request(@user, :email_change, new_email: address)
+      MsrMailer.email_confirmation_email(address, @user, link).deliver_later
     end
   end
 

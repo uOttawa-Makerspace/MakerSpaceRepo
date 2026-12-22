@@ -20,11 +20,19 @@ class MsrMailer < ApplicationMailer
   # Sent to an address that already has an account when someone tries to sign up with it.
   # French first, then English. Nothing is sent when no account has the address any more.
   def sign_up_attempt_email(email)
-    @user = User.where("lower(email) = ?", email.to_s.strip.downcase).first
+    @user = User.holding_email(email).first
     return if @user.nil?
 
     @subject = "MakerRepo - #{I18n.t('msr_mailer.sign_up_attempt.subject', locale: :fr)} // #{I18n.t('msr_mailer.sign_up_attempt.subject', locale: :en)}"
     mail(to: @user.email, subject: @subject)
+  end
+
+  # Sent to an address that already has an account when a member asks to change theirs to it. It names no one.
+  # Nothing is sent when no account has the address any more.
+  def email_change_attempt_email(email)
+    return unless User.holding_email(email).exists?
+
+    mail(to: email)
   end
 
   def email_confirmation_email(new_email, user, link)
