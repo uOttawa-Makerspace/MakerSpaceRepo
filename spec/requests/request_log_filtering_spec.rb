@@ -3,7 +3,8 @@
 require "rails_helper"
 
 # The page to go back to (back_to, return_to) is a whole address and can hold a link's token in its query, so the
-# request log shows neither: not in the parameters line, the redirect line or the request line.
+# request log shows neither: not in the parameters line, the redirect line or the request line. The old address of
+# the rewards page, which claim links in earlier mails use, does not show their token either.
 RSpec.describe "The request log and the page to go back to", type: :request do
   let(:password) { "asa32A353#" }
   let(:user) { create(:user, :regular_user) }
@@ -12,14 +13,23 @@ RSpec.describe "The request log and the page to go back to", type: :request do
   let(:logged) { StringIO.new }
 
   around do |example|
-    originals = [Rails.logger, ActionController::Base.logger]
-    Rails.logger = ActionController::Base.logger = ActiveSupport::Logger.new(logged, level: :info)
+    originals = [Rails.logger, ActionController::Base.logger, ActiveSupport::LogSubscriber.logger]
+    Rails.logger = ActionController::Base.logger =
+      ActiveSupport::LogSubscriber.logger = ActiveSupport::Logger.new(logged, level: :info)
     example.run
   ensure
-    Rails.logger, ActionController::Base.logger = originals
+    Rails.logger, ActionController::Base.logger, ActiveSupport::LogSubscriber.logger = originals
   end
 
   def log_lines(start) = logged.string.lines.map(&:strip).select { |line| line.include?(start) }
+
+  it "leaves the token out of the answer to an old claim link" do
+    get "/cc_moneys/link_cc_to_user?token=#{token}"
+
+    expect(response).to redirect_to(link_page)
+    expect(log_lines('Started GET "/cc_moneys')).to contain_exactly(a_string_including("token=[FILTERED]"))
+    expect(logged.string).not_to include(token)
+  end
 
   it "leaves the address out of the redirect to the sign-in page and of the request for that page" do
     get link_page
