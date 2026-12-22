@@ -139,7 +139,8 @@ RSpec.describe PopularHoursBackfill do
     end
   end
 
-  describe "hours the hourly task already recorded", mutant_expression: "PopularHour*" do
+  describe "hours the hourly task already recorded",
+           mutant_expression: ["PopularHour*", "PopularHoursBackfill*", "PopularHoursBackfill#run!"] do
     it "are skipped and reported, and the rest are sampled" do
       session(sign_in: zone.local(2026, 3, 4, 15, 10), sign_out: zone.local(2026, 3, 4, 18, 0))
       row(hour: 15)
@@ -154,7 +155,8 @@ RSpec.describe PopularHoursBackfill do
     end
   end
 
-  describe "the fold lock", mutant_expression: "PopularHour*" do
+  describe "the fold lock",
+           mutant_expression: ["PopularHour*", "PopularHoursBackfill*", "PopularHoursBackfill#run!"] do
     def advisory_locks_held
       ActiveRecord::Base.connection.select_value(
         "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted"
@@ -248,11 +250,11 @@ result.hours_sampled]).to eq([zone.local(2026, 3, 4, 15, 0), zone.local(2026, 3,
     it "allows a range before one already backfilled, and refuses one that shares its first or last hour" do
       recorded(zone.local(2026, 3, 4, 15, 0).iso8601, zone.local(2026, 3, 4, 16, 0).iso8601)
 
-      expect { backfill("2026-03-04T13:00", "2026-03-04T15:00").run! }.not_to raise_error
       [["16:00", "17:00"], ["14:00", "16:00"]].each do |first, last|
         expect { backfill("2026-03-04T#{first}", "2026-03-04T#{last}").run! }
           .to raise_error(described_class::Refused, /Already backfilled/)
       end
+      expect { backfill("2026-03-04T13:00", "2026-03-04T15:00").run! }.not_to raise_error
     end
 
     it "keeps every range it recorded, and ignores a blank note" do
@@ -308,6 +310,7 @@ result.hours_sampled]).to eq([zone.local(2026, 3, 4, 15, 0), zone.local(2026, 3,
       rows = [row(hour: 15), row(hour: 16), row(hour: 17)]
       earlier = [[zone.local(2026, 3, 3, 15).iso8601, zone.local(2026, 3, 3, 16).iso8601]].to_json
       Setting.set(described_class::RANGES_KEY, earlier)
+      rows.first.update_columns(count: 0) # rewrites the row, so an unordered read no longer returns it first
 
       result = backfill("2026-03-04T15:00", "2026-03-04T16:00").run!
       snapshot = JSON.parse(File.read(result.snapshot_path))
@@ -358,8 +361,7 @@ result.hours_sampled]).to eq([zone.local(2026, 3, 4, 15, 0), zone.local(2026, 3,
       output = nil
       travel_to(now) do
         expect { Rake::Task["popular_hours:backfill"].invoke("2026-03-04T15:00", "2026-03-04T16:00") }
-          .to output(/Snapshot of the rows before the change: (\S+\.json)\nHours sampled: 1\n.*Rows changed: 1\n/m)
-          .to_stdout
+          .to output(/Snapshot of the rows before the change: (\S+\.json)\nHours sampled: 1\nRows changed: 1\nHours skipped .*: 0/).to_stdout
         Rake::Task["popular_hours:backfill"].reenable
         expect { Rake::Task["popular_hours:backfill"].invoke("2026-03-04T15:00", "2026-03-04T16:00") }
           .to raise_error(SystemExit).and output(/Already backfilled/).to_stderr

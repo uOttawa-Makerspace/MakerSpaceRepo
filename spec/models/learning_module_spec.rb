@@ -365,6 +365,13 @@ scorm_status_changed_at: now - 1.day)
 
         lm.reload
         expect([lm.scorm_status, lm.scorm_status_changed_at, lm.scorm_prefix]).to eq(["ready", now - 1.hour, "scorm/x"])
+
+        state(:pending, changed_at: now - 1.minute, prefix: "scorm/x")
+
+        expect { expect(lm.retry_scorm_extraction).to be(false) }.not_to have_enqueued_job(ExtractScormJob)
+
+        lm.reload
+        expect([lm.scorm_status, lm.scorm_status_changed_at]).to eq(["pending", now - 1.minute])
       end
     end
   end
@@ -412,8 +419,8 @@ scorm_status_changed_at: now - 1.day)
     it "lists stored photos by attachment id, whatever order the database returns them in" do
       lm = create(:learning_module)
       %w[first.png second.png third.png].each { |name| lm.photos.attach(photo(name)) }
-      lm.photos.attachments.first.update!(created_at: 1.day.ago) # moves the row in the table
       lm = LearningModule.find(lm.id)
+      lm.association(:photos_attachments).load_target.reverse!
 
       expect(lm.photos_in_upload_order.map { |a| a.filename.to_s }).to eq(%w[first.png second.png third.png])
       expect(lm.photos_in_upload_order.map(&:id)).to eq(lm.photos_in_upload_order.map(&:id).sort)

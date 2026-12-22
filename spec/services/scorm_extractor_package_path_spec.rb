@@ -72,14 +72,15 @@ RSpec.describe ScormExtractor::PackagePath do
 
   describe "#non_content?" do
     it "is true for a name with nothing in it, dot files and folders, and operating system metadata" do
-      names = ["./", "/", ".DS_Store", "a/.hidden/b.js", "__MACOSX/._a.html", "a/__MACOSX/b", "Icon\r", "a/Icon\r"]
+      names = ["./", "/", ".DS_Store", "a/.hidden/b.js", "__MACOSX/._a.html", "a/__MACOSX/b", "Icon\r", "a/Icon\r",
+               "a/..b"]
 
       expect(names.map { |name| path(name).non_content? }).to all(be(true))
     end
 
     it "is false for ordinary files, and for a climb out of the folder (that is unsafe, not junk)" do
-      expect(["a/b.html", "a/b.c.html", "a/..b", "../a.html", "a/../b.html"].map { |name| path(name).non_content? })
-        .to eq([false, false, true, false, false])
+      expect(["a/b.html", "a/b.c.html", "../a.html", "a/../b.html"].map { |name| path(name).non_content? })
+        .to eq([false, false, false, false])
     end
   end
 

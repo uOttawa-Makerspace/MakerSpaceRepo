@@ -292,21 +292,23 @@ REPOSITORY_ZIP_MAX_CACHED_ZIP_BYTES: "1.5")
     end
 
     it "removes a partial build only when it is a plain file more than an hour old, never what a link points to" do
+      now = Time.utc(2026, 3, 4, 12)
+      touched = ->(file, time) { file.tap { File.utime(time, time, file) } }
+      partial = ->(name, time) { touched.call(dir.join(name).tap { |f| File.write(f, "p") }, time) }
       outside = Pathname(Dir.mktmpdir("outside"))
-      target = age(outside.join("precious.dat").tap { |f| File.write(f, "keep me") }, 5.hours)
+      target = touched.call(outside.join("precious.dat").tap { |f| File.write(f, "keep me") }, now - 5.hours)
       link = dir.join("makerepo_5.abc.tmp")
       File.symlink(target, link)
-      folder = dir.join("makerepo_6.abc.tmp").tap(&:mkpath)
-      File.utime(ago(5.hours), ago(5.hours), folder)
-      exactly_old_enough = age(dir.join("makerepo_7.abc.tmp").tap { |f| File.write(f, "p") }, 1.hour - 5.seconds)
-      older = age(dir.join("makerepo_8.abc.tmp").tap { |f| File.write(f, "p") }, 1.hour + 5.seconds)
+      folder = touched.call(dir.join("makerepo_6.abc.tmp").tap(&:mkpath), now - 5.hours)
+      exactly_an_hour = partial.call("makerepo_7.abc.tmp", now - 1.hour)
+      older = partial.call("makerepo_8.abc.tmp", now - 1.hour - 1.second)
 
-      described_class.cleanup!(directory: dir)
+      described_class.cleanup!(now: now, directory: dir)
 
       expect(File.symlink?(link)).to be(true)
       expect(target.read).to eq("keep me")
       expect(folder).to be_directory
-      expect(exactly_old_enough).to exist
+      expect(exactly_an_hour).to exist
       expect(older).not_to exist
     ensure
       FileUtils.rm_rf(outside.to_s)
@@ -500,7 +502,7 @@ file: { io: StringIO.new(content), filename: name, content_type: "text/plain" })
 
       statements = capture_queries { cache.fetch }
 
-      expect(statements.count { |sql| sql.include?('FROM "active_storage_blobs"') }).to be <= 1
+      expect(statements.count { |sql| sql.include?('FROM "active_storage_blobs"') }).to eq(1)
     end
 
     it "removes a stale zip when none of the files can be found any more" do
@@ -589,7 +591,7 @@ ENV.to_h.merge("REPOSITORY_ZIP_CACHE_MAX_BYTES" => (3 + described_class::ENTRY_O
       expect(cache_dir.children).to be_empty
     end
 
-    it "makes room by removing the least recently used zip of another repository" do
+    it "makes room by removing the zip of another repository" do
       attach("a.txt", "abc")
       stub_const("ENV", ENV.to_h.merge("REPOSITORY_ZIP_CACHE_MAX_BYTES" => (10 * 1024).to_s))
       cache_dir.mkpath
@@ -601,7 +603,7 @@ ENV.to_h.merge("REPOSITORY_ZIP_CACHE_MAX_BYTES" => (3 + described_class::ENTRY_O
       expect(other).not_to exist
     end
 
-    it "keeps no zip, no leftover and no stale file when every file vanishes while it is being read" do
+    it "keeps no zip and no leftover when every file vanishes while it is being read" do
       attach("a.txt")
       allow_any_instance_of(ActiveStorage::Blob).to receive(:download).and_raise(ActiveStorage::FileNotFoundError)
 
@@ -630,7 +632,7 @@ ENV.to_h.merge("REPOSITORY_ZIP_CACHE_MAX_BYTES" => (3 + described_class::ENTRY_O
 file: { io: StringIO.new(content), filename: name, content_type: "text/plain" }).file
     end
 
-    it "streams each file's bytes into the zip, in chunks, whole" do
+    it "streams each file's bytes into the zip, whole" do
       file = attach("big.txt", "x" * 200_000)
       buffer = StringIO.new
       ZipKit::Streamer.open(buffer) { |zip| described_class.write_entries(zip, [["big.txt", file]]) }

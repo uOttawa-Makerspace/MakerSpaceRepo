@@ -152,7 +152,7 @@ RSpec.describe ScormExtractor do
     it "does not publish its result when a retry took over meanwhile" do
       lm = module_with(files)
       allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_wrap_original do |m, **args|
-        lm.reload.update!(scorm_status_changed_at: 1.second.from_now)
+        LearningModule.where(id: lm.id).update_all(scorm_status_changed_at: 1.second.from_now)
         m.call(**args)
       end
       ScormExtractor.extract(lm)
@@ -432,7 +432,7 @@ RSpec.describe ScormExtractor do
     it "removes the files it uploaded when a newer run took over" do
       lm = module_with(files)
       allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_wrap_original do |m, **args|
-        lm.reload.update!(scorm_status_changed_at: 1.second.from_now)
+        LearningModule.where(id: lm.id).update_all(scorm_status_changed_at: 1.second.from_now)
         m.call(**args)
       end
       ScormExtractor.extract(lm)
@@ -515,11 +515,14 @@ RSpec.describe ScormExtractor do
     it "leaves other modules alone when one is extracted or fails" do
       other = module_with(files)
       failing = module_with("index.html" => "x")
+      good = module_with(files)
       other_before = other.reload.attributes.slice("scorm_status", "scorm_status_changed_at", "scorm_prefix")
 
       ScormExtractor.extract(failing)
+      ScormExtractor.extract(good)
 
       expect(failing.reload.scorm_status).to eq("failed")
+      expect(good.reload.scorm_status).to eq("ready")
       after = other.reload.attributes.slice("scorm_status", "scorm_status_changed_at", "scorm_prefix")
       expect(after).to eq(other_before)
     end
@@ -527,10 +530,15 @@ RSpec.describe ScormExtractor do
     it "stamps the time of the failure" do
       lm = module_with("index.html" => "x")
       freeze_time do
+        claimed_at = Time.current
+        allow(Zip::File).to receive(:open).and_wrap_original do |original, *args, &block|
+          travel 1.minute # after the claim has written its own time
+          original.call(*args, &block)
+        end
+
         ScormExtractor.extract(lm)
 
-        lm.reload
-        expect(lm.scorm_status_changed_at).to eq(Time.current)
+        expect(lm.reload.scorm_status_changed_at).to eq(claimed_at + 1.minute)
       end
     end
 
@@ -572,7 +580,7 @@ RSpec.describe ScormExtractor do
     it "says in the log when a newer run took over" do
       lm = module_with(files)
       allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_wrap_original do |m, **args|
-        lm.reload.update!(scorm_status_changed_at: 1.second.from_now)
+        LearningModule.where(id: lm.id).update_all(scorm_status_changed_at: 1.second.from_now)
         m.call(**args)
       end
       allow(Rails.logger).to receive(:info).and_call_original
