@@ -114,15 +114,18 @@ module PhoneCheck
 
   module_function
 
+  # Digits in a selector (a record's id) are written N so the message is the same on every run.
+  def name_of(selector) = selector.to_s.gsub(/\d+/, "N")
+
   # The messages for the menu buttons whose target is missing or leads to
   # nothing usable.
   def menu_problems(buttons, once_open: false)
     buttons.filter_map do |button|
       if button["found"].zero?
-        "menu button #{button['toggle']} points at #{button['target'].inspect}, which is not on the page"
+        "menu button #{button['toggle']} points at #{name_of(button['target']).inspect}, which is not on the page"
       elsif button["controls"].zero? && (button["menu"] || button["text"].zero?)
         suffix = " once open" if once_open
-        "menu #{button['target']} (#{button['toggle']}) has no usable link or control#{suffix}"
+        "menu #{name_of(button['target'])} (#{button['toggle']}) has no usable link or control#{suffix}"
       end
     end
   end
@@ -133,6 +136,15 @@ module PhoneCheckHelpers
   def resize_to_phone
     page.current_window.resize_to(PhoneCheck::WIDTH, PhoneCheck::HEIGHT)
     wait_until("phone width") { page.evaluate_script("window.innerWidth") == PhoneCheck::WIDTH }
+  end
+
+  # Runs the block with the window at phone size, then puts the size back.
+  def on_phone
+    desktop = page.current_window.size
+    resize_to_phone
+    yield
+  ensure
+    page.current_window.resize_to(*desktop)
   end
 
   def crossing_elements = page.evaluate_script(PhoneCheck::CROSSING_ELEMENTS)
@@ -168,7 +180,8 @@ module PhoneCheckHelpers
     PhoneCheck.menu_problems([open_and_read(button)], once_open: true)
   rescue Capybara::ExpectationNotMet, Capybara::ElementNotFound, Selenium::WebDriver::Error::ElementClickInterceptedError,
          Selenium::WebDriver::Error::ElementNotInteractableError => e
-    ["menu #{button['target']} (#{button['toggle']}) cannot be opened with a tap: #{e.class.name.demodulize}"]
+    target = PhoneCheck.name_of(button["target"])
+    ["menu #{target} (#{button['toggle']}) cannot be opened with a tap: #{e.class.name.demodulize}"]
   end
 
   # Taps the button open, reads what shows, taps it closed; returns the button's
