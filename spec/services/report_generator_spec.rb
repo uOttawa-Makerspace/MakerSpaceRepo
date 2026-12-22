@@ -59,7 +59,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_kit_purchased_report" do
+  describe ".generate_kit_purchased_report", mutant_expression: ReportMutantExpressions::KITS do
     it "lists kit name, buyer, date and delivery status and honors the range" do
       buyer = create(:user, name: "Kit Buyer")
       kit = create(:project_kit, user: buyer, created_at: march_10)
@@ -74,7 +74,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_visitors_report" do
+  describe ".generate_visitors_report", mutant_expression: ReportMutantExpressions::VISITORS do
     it "makes an Overview sheet, a per-space sheet and a Programs sheet" do
       space = create(:space, name: "Unit Space")
       user = create(:user, :student, created_at: march_10)
@@ -129,7 +129,8 @@ RSpec.describe ReportGenerator do
       expect(package.workbook.worksheets).to be_empty
     end
 
-    it "new_projects: returns a package for an empty and for a populated range" do
+    it "new_projects: returns a package for an empty and for a populated range",
+       mutant_expression: ReportMutantExpressions::NEW_PROJECTS do
       expect(described_class.generate_new_projects_report(from, to)).to be_a(Axlsx::Package)
       create(:repository, created_at: march_10)
       expect(described_class.generate_new_projects_report(from, to)).to be_a(Axlsx::Package)

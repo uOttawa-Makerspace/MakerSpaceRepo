@@ -48,7 +48,7 @@ RSpec.describe ReportGenerator do
     UoengProfile.create!(user: user, faculty_code: faculty_code, faculty: faculty, source: "email", checked_at: march_10)
   end
 
-  describe ".generate_visitors_report" do
+  describe ".generate_visitors_report", mutant_expression: ReportMutantExpressions::VISITORS do
     let!(:alpha) { create(:space, name: "Alpha") }
     let!(:beta) { create(:space, name: "Beta") }
 
@@ -97,6 +97,17 @@ RSpec.describe ReportGenerator do
         ["Other Departments", 1, nil, 1, nil, "Doctorate"], ["Other Departments", 1, nil, 1, nil, "Masters"],
         ["Other Departments", 1, nil, 1, nil, "None"], ["EECS", 1, nil, 2, nil, "Bachelors"]
       )
+    end
+
+    it "lists genders, and a department's levels, alphabetically whoever visited first" do
+      gamma = create(:space, name: "Gamma")
+      { "Male" => "Master of Civil Engineering", "Female" => "BASc in Civil Engineering" }.each do |gender, program|
+        user = student("Civil #{gender}", gender: gender, program: program)
+        create(:lab_session, space: gamma, user: user, created_at: march_10)
+      end
+      b = blocks(grid(described_class.generate_visitors_report(from, to))["Gamma"])
+      expect(b[3].drop(1).map(&:first)).to eq(%w[Female Male])
+      expect(b[6].drop(1).map { |row| row[5] }).to eq(%w[Bachelors Masters])
     end
 
     it "keeps a French faculty other than Génie as stored and leaves a missing faculty blank" do
@@ -182,6 +193,23 @@ RSpec.describe ReportGenerator do
       )
     end
 
+    it "counts the visits from the first to the last instant of the range" do
+      [from - 1.second, from, to].each do |at|
+        create(:lab_session, space: beta, user: create(:user, :student), created_at: at)
+      end
+      rows = grid(described_class.generate_visitors_report(from, to))["Report"]
+      expect(rows).to include(["CEED-Wide total visitors", 7])
+    end
+
+    it "Programs sheet counts a program once however it is padded, and a blank one under None" do
+      ["  ((Master of Arts  ", ""].each do |program|
+        user = student("Padded #{program.length}")
+        user.update_columns(program: program)
+        create(:lab_session, space: alpha, user: user, created_at: march_10)
+      end
+      expect(sheets["Programs"]).to include(["Master of Arts", 2, nil, 2], ["None", 2, nil, 2])
+    end
+
     it "counts a visit created on the last instant of the end date but not the next day" do
       create(:lab_session, space: beta, user: create(:user, :student), created_at: Time.utc(2026, 3, 31, 23, 59, 59))
       rows = grid(described_class.generate_visitors_report(from, DateTime.new(2026, 3, 31).end_of_day))["Report"]
@@ -210,7 +238,8 @@ RSpec.describe ReportGenerator do
       zeta.update_columns(name: "Zeta")
     end
 
-    it "visitors: the space sheets and every group follow the first visit to each" do
+    it "visitors: the space sheets and every group follow the first visit to each",
+       mutant_expression: ReportMutantExpressions::VISITORS do
       book = grid(described_class.generate_visitors_report(from, to))
       expect(book.keys).to eq(%w[Report Zeta Alpha Programs])
       identity, _gender, faculty, identity_faculty, department = blocks(book["Report"])[2..6]
@@ -785,7 +814,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_new_projects_report" do
+  describe ".generate_new_projects_report", mutant_expression: ReportMutantExpressions::NEW_PROJECTS do
     it "counts categories, equipment, licenses and share types, then lists each project" do
       one = create(:repository, title: "Robot Arm", created_at: march_10)
       create(:category, repository: one, name: "Robotics")
@@ -810,6 +839,28 @@ RSpec.describe ReportGenerator do
       expect(report.find { |r| r.first == "Lamp" }[3]).to eq("Robotics")
     end
 
+    it "names every member and category of a project, and links its page" do
+      project = create(:repository, title: "Arm", created_at: march_10)
+      project.users = [create(:user, name: "Ann Ames"), create(:user, name: "Bob Burr")]
+      create(:category, repository: project, name: "Robotics")
+      create(:category, repository: project, name: "Art")
+      rows = grid(described_class.generate_new_projects_report(from, to))["Report"]
+      expect(rows.first(3)).to eq([["New Projects"], ["From", "2026-03-01"], ["To", "2026-03-31"]])
+      title, users, url, categories = rows.last
+      expect(title).to eq("Arm")
+      expect(users.split(", ")).to contain_exactly("Ann Ames", "Bob Burr")
+      expect(categories.split(", ")).to contain_exactly("Robotics", "Art")
+      expect(url).to eq("/#{project.user_username}/#{project.id}")
+    end
+
+    it "takes the projects from the first to the last instant of the range" do
+      { "Before" => from - 1.second, "First" => from, "Last" => to, "After" => to + 1.second }.each do |title, at|
+        create(:repository, title: title, created_at: at)
+      end
+      rows = grid(described_class.generate_new_projects_report(from, to))["Report"]
+      expect(rows[5..].map(&:first)).to contain_exactly("First", "Last")
+    end
+
     it "with no projects has zero totals and only the header row" do
       sheets = grid(described_class.generate_new_projects_report(from, to))
       expect(sheets["Statistics"]).to include(["Total New Projects", 0], ["Categories"], ["Total", 0])
@@ -817,7 +868,16 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_kit_purchased_report" do
+  describe ".generate_kit_purchased_report", mutant_expression: ReportMutantExpressions::KITS do
+    it "is titled with its dates and takes the kits from the first to the last instant of the range" do
+      { "Before" => from - 1.second, "First" => from, "Last" => to, "After" => to + 1.second }.each do |name, at|
+        create(:project_kit, user: create(:user, name: name), created_at: at)
+      end
+      rows = grid(described_class.generate_kit_purchased_report(from, to))["Report"]
+      expect(rows.first(3)).to eq([["Purchased kits"], ["From", "2026-03-01"], ["To", "2026-03-31"]])
+      expect(rows[5..].map { |row| row[1] }).to contain_exactly("First", "Last")
+    end
+
     it "lists delivered and undelivered kits with the buyer and a Delivered column" do
       project = create(:proficient_project, title: "Blinky")
       create(:project_kit, proficient_project: project, user: create(:user, name: "Kit Kat"), created_at: march_10)
@@ -835,6 +895,36 @@ RSpec.describe ReportGenerator do
       rows = grid(described_class.generate_peak_hours_report(DateTime.new(2026, 3, 1), DateTime.new(2026, 3, 2)))["Sheet1"]
       expect(rows[4]).to eq(["Date"])
       expect(rows[5..]).to eq([["2026-03-01"], ["2026-03-02"]])
+    end
+
+    it "counts from the start of the first day to the end of the last, under every hour in between" do
+      day = ->(date, hour) { Time.zone.local(2026, 3, date, hour) }
+      [day[8, 23], day[9, 0], day[10, 13], day[10, 4], day[11, 9], day[11, 23] + 3599, day[12, 0]].each do |at|
+        create(:lab_session, sign_in_time: at, created_at: march_10)
+      end
+      rows = grid(described_class.generate_peak_hours_report(day[9, 12], day[11, 12]))["Sheet1"]
+      expect(rows[4]).to eq(["Date", *(0..23).map { |hour| format("%02i:00", hour) }])
+      expect(rows[5..].map { |row| [row.first, row.drop(1).sum] }).to eq(
+        [["2026-03-09", 1], ["2026-03-10", 2], ["2026-03-11", 2]]
+      )
+    end
+
+    it "starts its columns at the earliest hour of any day and ends them at the latest" do
+      [[9, 14], [10, 8], [11, 19], [12, 11]].each do |date, hour|
+        create(:lab_session, sign_in_time: Time.zone.local(2026, 3, date, hour), created_at: march_10)
+      end
+      report = described_class.generate_peak_hours_report(Time.zone.local(2026, 3, 9), Time.zone.local(2026, 3, 12))
+      rows = grid(report)["Sheet1"]
+      expect(rows[4].values_at(1, -1)).to eq(%w[08:00 19:00])
+    end
+
+    it "takes no columns from the visits just outside the listed days" do
+      [[9, 22], [10, 12], [11, 3]].each do |date, hour|
+        create(:lab_session, sign_in_time: Time.zone.local(2026, 3, date, hour), created_at: march_10)
+      end
+      day = Time.zone.local(2026, 3, 10)
+      rows = grid(described_class.generate_peak_hours_report(day, day.end_of_day))["Sheet1"]
+      expect(rows[4..]).to eq([%w[Date 12:00], ["2026-03-10", 1]])
     end
 
     it "an inverted range gives no day rows" do
@@ -885,6 +975,16 @@ RSpec.describe ReportGenerator do
 
   describe ".generate_space_present_users_report" do
     on_a_server_in_another_zone
+
+    it "leaves out a visit that has not started yet" do
+      space = create(:space)
+      { "Here Now" => -1.hour, "Comes Later" => 1.hour }.each do |name, offset|
+        create(:lab_session, space: space, user: create(:user, name: name),
+                             sign_in_time: offset.from_now, sign_out_time: 2.hours.from_now)
+      end
+      rows = grid(described_class.generate_space_present_users_report(space.id))["Report"]
+      expect(rows[4..].map(&:first)).to eq(["Here Now"])
+    end
 
     it "stamps the report with the current time in Toronto and lists nobody when the space is empty" do
       # 03:30:45 UTC on the 11th is still the evening of the 10th in Toronto

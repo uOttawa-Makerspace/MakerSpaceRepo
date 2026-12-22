@@ -75,7 +75,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_visitors_report" do
+  describe ".generate_visitors_report", mutant_expression: ReportMutantExpressions::VISITORS do
     let!(:alpha) { create(:space, name: "Alpha") }
     let!(:beta) { create(:space, name: "Beta") }
 
@@ -127,6 +127,26 @@ RSpec.describe ReportGenerator do
         "Beta" => [[1, 29.7], [2, 28.05], [3, 4.95], [4, 24.75], [5, 4.95], [6, 16.5]],
         "Programs" => [[1, 36.3], [2, 28.05], [3, 4.95], [4, 24.75]]
       )
+    end
+  end
+
+  describe "titles and table headings" do
+    before { six_people }
+
+    # The run properties of a cell's text: which of bold and underline it has.
+    def emphasis(sheet, ref)
+      sheet.css("c[r=#{ref}] rPr > *").to_h { |property| [property.name, property["val"]] }.slice("b", "u")
+    end
+
+    it "writes a title bold and underlined, and each heading cell bold over a thick black line" do
+      package = described_class.generate_new_users_report(from, to)
+      faculties = xml_parts(package).fetch("xl/worksheets/sheet2.xml")
+      expect(emphasis(faculties, "A5")).to eq("b" => "1", "u" => "single")
+      expect(%w[A6 B6].map { |ref| emphasis(faculties, ref) }).to eq([{ "b" => "1" }] * 2)
+      headings = layout(package)["Faculties"][:rows][6]
+      expect(headings.map { |cell| look(cell[1])[:edges] }).to eq([%w[bottom]] * 2)
+      line = @styles.css("borders border bottom[style]").map { |edge| [edge["style"], edge.at_css("color")["rgb"]] }
+      expect(line).to include(%w[thick 00000000])
     end
   end
 
