@@ -101,7 +101,7 @@ RSpec.describe "Sign-in answers", type: :request,
   end
 
   describe "a locked account" do
-    before { user.update_columns(locked: true, locked_until: 5.minutes.from_now, auth_attempts: 5) } # rubocop:disable Rails/SkipsModelValidations -- a lock as left by earlier failed sign-ins
+    before { user.update_columns(locked: true, locked_until: 5.minutes.from_now, auth_attempts: 5) }
 
     it "tells a page the account is locked, with a mailto link to the support address" do
       sign_in_with(user.username)

@@ -260,7 +260,7 @@ RSpec.describe "Shared controller answers", type: :request,
     it "is never a cart that was already checked out, which is forgotten" do
       sign_in(buyer)
       add_to_cart(alpha)
-      buyer.orders.last.update_columns(status: "completed") # rubocop:disable Rails/SkipsModelValidations -- completes the cart without the order callbacks
+      buyer.orders.last.update_columns(status: "completed")
 
       expect(cart_page).not_to include("Alphaprint")
       expect(session[:order_id]).to be_nil

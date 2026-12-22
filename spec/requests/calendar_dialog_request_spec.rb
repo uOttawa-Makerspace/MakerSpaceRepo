@@ -146,7 +146,7 @@ RSpec.describe "Calendar dialog answers",
 
     it "refuses a delete of a series whose stored rule no longer validates, and keeps the rule" do
       hourly = "DTSTART:20270405T140000Z\nRRULE:FREQ=HOURLY;COUNT=3"
-      series.update_column(:recurrence_rule, hourly) # rubocop:disable Rails/SkipsModelValidations -- stores a series rule the form would not write
+      series.update_column(:recurrence_rule, hourly)
       delete delete_with_scope_admin_event_path(series), params: { scope: "single", start_date: "2027-04-05T14:00:00Z" }, headers: turbo
       expect_refusal("Failed to update event")
       expect(series.reload.recurrence_rule).to eq(hourly)
@@ -259,7 +259,7 @@ RSpec.describe "Calendar dialog answers",
 
       it "refuses a delete of a series whose stored rule no longer validates, and keeps the rule" do
         hourly = "DTSTART:20270405T140000Z\nRRULE:FREQ=HOURLY;COUNT=3"
-        repeating.update_column(:recurrence_rule, hourly) # rubocop:disable Rails/SkipsModelValidations -- stores a series rule the form would not write
+        repeating.update_column(:recurrence_rule, hourly)
         delete delete_with_scope_staff_unavailability_path(repeating), params: { scope: "single", start_date: "2027-04-05T14:00:00Z" }, headers: turbo
         expect_refusal("Failed to update")
         expect(repeating.reload.recurrence_rule).to eq(hourly)

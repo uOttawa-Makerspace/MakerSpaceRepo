@@ -74,7 +74,7 @@ RSpec.describe "Hidden repository files on the Active Storage routes", type: :re
 
     it "answers 404 to an admin whose session was ended by a password change since sign-in" do
       content_login!(admin)
-      admin.update_columns(token_version: admin.token_version + 1) # rubocop:disable Rails/SkipsModelValidations -- ends the session as a password change would, without its mail
+      admin.update_columns(token_version: admin.token_version + 1)
       expect_refused
     end
 

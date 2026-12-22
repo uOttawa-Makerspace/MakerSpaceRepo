@@ -15,7 +15,7 @@ RSpec.describe "Shared repository gate helpers", type: :request,
   let!(:open_repo) { create(:repository, owner: owner, title: "Open Plans", users: [owner]) }
   let!(:secret) { create(:repository, :private, owner: owner, title: "Hidden Plans", users: [owner]) }
 
-  before { secret.update_columns(password: BCrypt::Password.create("open-sesame")) } # rubocop:disable Rails/SkipsModelValidations -- stores a hashed password without going through the setter
+  before { secret.update_columns(password: BCrypt::Password.create("open-sesame")) }
 
   describe "a public repository" do
     it "sends a stranger refused an edit to the owner's address, whatever username the request used" do
