@@ -1,0 +1,9 @@
+<%= tag.div(id: "error_explanation", class: css_class) do %>
+  <h2><%= heading %></h2>
+
+  <ul>
+    <% record.errors.full_messages.each do |message| %>
+      <li><%= message %></li>
+    <% end %>
+  </ul>
+<% end %>

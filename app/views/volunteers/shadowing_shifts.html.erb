@@ -1,29 +1,13 @@
 <div class="py-3 py-md-4">
   <!-- Top Navigation & Header -->
-  <div class="row align-items-center justify-content-between mb-4 g-3">
-    <div class="col-12 col-md-auto">
-      <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
-        <ol class="breadcrumb mb-0 small">
-          <li class="breadcrumb-item">
-            <%= link_to volunteers_path, class: "text-decoration-none text-body-secondary" do %>
-              <i class="fa-solid fa-hand-holding-heart me-1"></i><%= t('volunteer_area.shared.volunteers') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item">
-            <%= link_to calendar_volunteers_path, class: "text-decoration-none text-body-secondary" do %>
-              <%= t('volunteer_area.shared.calendar') %>
-            <% end %>
-          </li>
-          <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= t('volunteer_area.shifts.title') %></li>
-        </ol>
-      </nav>
-      <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
-        <i class="fa-solid fa-user-clock text-primary"></i>
-        <span><%= t('volunteer_area.shifts.title') %></span>
-      </h1>
-      <p class="text-body-secondary small mb-0 mt-1"><%= t('volunteer_area.shifts.subtitle') %></p>
-    </div>
-    <div class="col-12 col-md-auto d-flex flex-wrap gap-2">
+  <%= render VolunteerPageHeaderComponent.new(
+        crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path], [t('volunteer_area.shared.calendar'), calendar_volunteers_path]],
+        current_crumb: t('volunteer_area.shifts.title'),
+        icon: "fa-user-clock",
+        title: t('volunteer_area.shifts.title'),
+        subtitle: t('volunteer_area.shifts.subtitle')
+      ) do |header| %>
+    <% header.with_actions do %>
       <%= link_to calendar_volunteers_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-calendar-days"></i>
         <span><%= t('volunteer_area.shifts.view_calendar') %></span>
@@ -34,8 +18,8 @@
           <span><%= t('volunteer_area.shared.add_shadowing_shift') %></span>
         <% end %>
       <% end %>
-    </div>
-  </div>
+    <% end %>
+  <% end %>
 
   <!-- Metric Overview Cards -->
   <div class="row g-3 mb-4">

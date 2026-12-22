@@ -1,0 +1,26 @@
+<div class="row align-items-center justify-content-between mb-4 g-3">
+  <div class="col-12 col-md-auto">
+    <nav aria-label="<%= t('common.names.breadcrumb') %>" class="mb-1">
+      <ol class="breadcrumb mb-0 small">
+        <% crumbs.each_with_index do |(label, path), index| %>
+          <li class="breadcrumb-item">
+            <%= link_to path, class: "text-decoration-none text-body-secondary" do %>
+              <% if index.zero? %><i class="fa-solid fa-hand-holding-heart me-1"></i><% end %><%= label %>
+            <% end %>
+          </li>
+        <% end %>
+        <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= current_crumb %></li>
+      </ol>
+    </nav>
+    <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
+      <i class="fa-solid <%= icon %> text-primary"></i>
+      <span><%= title %></span>
+    </h1>
+    <% if details? %>
+      <%= details %>
+    <% elsif subtitle %>
+      <p class="text-body-secondary small mb-0 mt-1"><%= subtitle %></p>
+    <% end %>
+  </div>
+  <%= tag.div(actions, class: actions_class) %>
+</div>

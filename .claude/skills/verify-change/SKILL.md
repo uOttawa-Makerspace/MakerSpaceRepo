@@ -27,7 +27,7 @@ Include uncommitted files. Group them: Ruby (`*.rb`, `*.rake`), templates (`app/
 
 ## 3. Linters
 
-- Ruby: `bundle exec rubocop <changed Ruby files>`. A new `Metrics/CyclomaticComplexity` offence, or a method already over 7 that grew, fails the change.
+- Ruby: `bin/ruby-lint` (RuboCop on the whole repository against the committed baseline, as CI runs it). It fails on any new offence, on a method newly over a complexity of 7, and on one already over it that grew. `bundle exec rubocop <file>` shows a file's offences.
 - Templates changed: `bin/erb-lint` (it lints all of `app/views` against the committed baseline).
 - JavaScript changed: `yarn vitest run <matching spec/javascript files>`, then `yarn lint:js` and `yarn typecheck:js`. For coverage thresholds as CI runs them: `yarn test:js:coverage`.
 
@@ -41,7 +41,7 @@ Report each check that ran, with its command and its real result, copied from th
 
 ```
 rspec spec/models/locker_option_spec.rb spec/requests/locker_checkout_link_request_spec.rb: 48 examples, 0 failures
-rubocop (3 files): no offenses
+bin/ruby-lint: no new offenses
 bin/erb-lint: no new offenses
 brakeman -w1: 0 warnings
 not run: system specs (not asked), yarn test:js (no JavaScript changed)
