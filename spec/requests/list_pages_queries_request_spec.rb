@@ -22,6 +22,16 @@ RSpec.describe "List pages queries", :aggregate_failures, type: :request do
     end
   end
 
+  describe "the expired locker rentals" do
+    before { sign_in_as(:admin) }
+
+    it_behaves_like "a list page whose queries do not grow with its rows" do
+      let(:load_page) { -> { get(expired_locker_rentals_path) } }
+      let(:add_rows) { ->(count) { count.times { create(:locker_rental, :active, owned_until: 2.days.ago) } } }
+      let(:rows_shown) { rows_in("tbody tr") }
+    end
+  end
+
   describe "the volunteer list" do
     before { sign_in_as(:staff) }
 
