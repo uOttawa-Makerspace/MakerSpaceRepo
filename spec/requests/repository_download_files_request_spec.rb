@@ -18,6 +18,8 @@ RSpec.describe "Repository zip download",
                  "RepositoriesController#download_throttled",
                  "RepositoriesController#zip_download_name",
                  "RepositoriesController#send_zip",
+                 "Repository::ZipCache*",
+                 "Repository::ZipCache#fetch",
                ] do
   include ContentSpecHelpers
 

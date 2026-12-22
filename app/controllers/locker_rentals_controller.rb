@@ -16,7 +16,7 @@ class LockerRentalsController < SessionsController
 
   def expired
     @expired_locker_rentals =
-      LockerRental.active.where(owned_until: ..DateTime.current)
+      LockerRental.active.where(owned_until: ..DateTime.current).includes(:locker, :rented_by)
   end
 
   def admin
