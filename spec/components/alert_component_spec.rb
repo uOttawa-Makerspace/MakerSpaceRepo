@@ -39,6 +39,20 @@ RSpec.describe AlertComponent, type: :component do
     expect(page).to have_css("div.alert[role='status']")
   end
 
+  it "takes a page's attributes and layout classes beside its own class and role" do
+    render_inline(described_class.new(kind: :info, role: "status", id: "note", class: "mb-3",
+                                      data: { controller: "note" })) { "Wait" }
+
+    element = page.find("div#note[data-controller='note']")
+    expect([element[:class], element[:role]]).to eq(["alert alert-info mb-3", "status"])
+  end
+
+  it "writes no role when none is given" do
+    render_inline(described_class.new(kind: :info, aria: { live: "polite" })) { "Wait" }
+
+    expect(page).to have_css("div.alert[aria-live='polite']:not([role])")
+  end
+
   it "escapes text that is not marked safe" do
     render_inline(described_class.new(kind: :info)) { "<script>alert(1)</script> & <b>x</b>" }
 
@@ -96,20 +110,28 @@ RSpec.describe AlertComponent, type: :component do
   end
 
   describe "arguments outside the lists" do
-    it "raises for an unknown kind" do
-      expect { described_class.new(kind: :purple) }.to raise_error(KeyError)
+    it "raises for an unknown kind, naming the component and the kinds it knows" do
+      expect { described_class.new(kind: :purple) }
+        .to raise_error(KeyError, /AlertComponent has no kind :purple\. It knows :success, :info, :warning/)
     end
 
-    it "raises for an unknown layout" do
-      expect { described_class.new(kind: :info, layout: :wide) }.to raise_error(KeyError)
+    it "raises for an unknown layout, naming the component and the layouts it knows" do
+      expect { described_class.new(kind: :info, layout: :wide) }
+        .to raise_error(KeyError, /AlertComponent has no layout :wide\. It knows :default, :centered, :flash\./)
     end
 
     it "raises for an unknown role" do
       expect { described_class.new(kind: :info, role: "dialog") }.to raise_error(ArgumentError, /unknown role/)
     end
 
-    it "does not take a class string" do
-      expect { described_class.new(kind: :info, class: "mt-5") }.to raise_error(ArgumentError)
+    it "does not take a look as a class" do
+      expect { described_class.new(kind: :info, class: "border-0") }
+        .to raise_error(ArgumentError, /class comment of AlertComponent/)
+    end
+
+    it "does not take a misspelt option" do
+      expect { described_class.new(kind: :info, dismisable: true) }
+        .to raise_error(ArgumentError, /AlertComponent takes no dismisable\./)
     end
   end
 

@@ -1,4 +1,4 @@
-<%= tag.div(class: classes, role: role) do %>
+<%= tag.div(**html_attributes(class: classes, role: role)) do %>
   <% if default_close? %>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="<%= t('common.close') %>"></button>
   <% end %>
