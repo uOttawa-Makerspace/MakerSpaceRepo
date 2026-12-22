@@ -1,7 +1,7 @@
 <li class="list-group-item">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
     <h4 class="h6 mb-0"><%= @check.title %></h4>
-    <span class="badge <%= badge_class %>"><%= level %></span>
+    <%= render BadgeComponent.new(level, kind: badge_kind) %>
   </div>
   <p class="mt-1 mb-2">
     <%= hint %>

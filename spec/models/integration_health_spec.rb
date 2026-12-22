@@ -17,7 +17,7 @@ RSpec.describe IntegrationHealth, type: :model do
   def translated?(key) = %i[en fr].all? { |locale| I18n.exists?(key, locale) }
 
   it "gives every level a badge and a name" do
-    expect(IntegrationHealthCheckComponent::BADGES.keys).to eq(described_class::LEVELS)
+    expect(IntegrationHealthCheckComponent::BADGE_KINDS.keys).to eq(described_class::LEVELS)
     expect(described_class::LEVELS.reject { |level| translated?("integration_health.levels.#{level}") }).to eq([])
   end
 

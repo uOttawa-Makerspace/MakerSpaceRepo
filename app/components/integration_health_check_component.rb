@@ -5,8 +5,7 @@
 # admin there), and the facts it read. Times are shown in the app's time zone; a setting reads "set" or "missing",
 # never its value.
 class IntegrationHealthCheckComponent < ViewComponent::Base
-  BADGES = { ok: "text-bg-success", warning: "text-bg-warning", failing: "text-bg-danger",
-             off: "text-bg-secondary" }.freeze
+  BADGE_KINDS = { ok: :success, warning: :warning, failing: :danger, off: :neutral }.freeze
 
   def initialize(check:)
     super()
@@ -21,7 +20,7 @@ class IntegrationHealthCheckComponent < ViewComponent::Base
 
   def level = t("integration_health.levels.#{status.level}")
 
-  def badge_class = BADGES.fetch(status.level)
+  def badge_kind = BADGE_KINDS.fetch(status.level)
 
   def hint = t("#{scope}.#{status.reason}", env: Rails.env)
 
