@@ -4,7 +4,7 @@
 # that show unpaid checkouts too (the admin user inspection), pending (checkout open) or unpaid (failed or expired).
 class MembershipStatusBadgeComponent < ViewComponent::Base
   # The badge kind of each state; a state not listed is neutral.
-  KINDS = { upcoming: :info, active: :success, pending: :warning }.freeze
+  BADGE_KINDS = { upcoming: :info, active: :success, pending: :warning }.freeze
 
   def initialize(membership:)
     super()
@@ -23,6 +23,6 @@ class MembershipStatusBadgeComponent < ViewComponent::Base
   end
 
   def kind
-    KINDS.fetch(state, :neutral)
+    BADGE_KINDS.fetch(state, :neutral)
   end
 end
