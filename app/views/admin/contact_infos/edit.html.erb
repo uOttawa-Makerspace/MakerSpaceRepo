@@ -1,4 +1,5 @@
 <section>
+  <%= render FormErrorsComponent.new(record: @contact_info, heading: t('admin.contact_infos.errors_heading', count: @contact_info.errors.count), contained: true) %>
   <h2 class="text-center py-3 fw-bold"><%= t('admin_pages.contact_infos.edit_title') %></h2>
   <div class="my-3">
     <div class="row">

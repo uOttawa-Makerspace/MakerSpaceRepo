@@ -64,9 +64,10 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)",
       patch admin_contact_info_path(info), params: { contact_info: { opening_hours_attributes: [
         { id: hours.id, target_en: "Staff", target_fr: "Personnel", sunday_closed_all_day: "bogus" }
       ] } }
-      expect(response).to redirect_to(admin_contact_infos_path)
-      expect(flash[:alert]).to include("Selection is not valid.")
-      expect(hours.reload.sunday_closed_all_day).to eq(hours.sunday_closed_all_day)
+      expect(response).to have_http_status(:unprocessable_content)
+      errors = Nokogiri::HTML5(response.body).css("#error_explanation li").map(&:text)
+      expect(errors.join).to include("Selection is not valid.")
+      expect(hours.reload).to have_attributes(target_en: nil, target_fr: nil, sunday_closed_all_day: "open")
     end
 
     it "new renders" do
@@ -226,13 +227,74 @@ RSpec.describe "Admin::ContactInfos (HTTP contract)",
       expect(Nokogiri::HTML(response.body).css("select#contact_info_space_id option[selected]")).to be_empty
     end
 
-    it "keeps the full ordered list with nothing selected when a failed create re-renders the new form" do
+    it "keeps the full ordered list and the chosen space when a failed create re-renders the new form" do
       allow_any_instance_of(ContactInfo).to receive(:save) { |record| record.errors.add(:email, "is invalid") && false }
       post admin_contact_infos_path, params: valid_params(space_id: @zulu.id.to_s)
       doc = Nokogiri::HTML(response.body)
       pairs = doc.css("select#contact_info_space_id option").map { [it.text, it["value"].to_i] }
       expect(pairs).to eq(Space.order(:name).pluck(:name, :id))
-      expect(doc.css("select#contact_info_space_id option[selected]")).to be_empty
+      expect(doc.css("select#contact_info_space_id option[selected]").map { it["value"].to_i }).to eq([@zulu.id])
+    end
+
+    def field(name)
+      "contact_info[opening_hours_attributes][0][#{name}]"
+    end
+
+    def submit_new_form(values)
+      submit_rendered_form("form[id^=new_contact_info]", values)
+    end
+
+    # A footer without a header is refused.
+    def refused_create(values)
+      get new_admin_contact_info_path
+      typed = { field(:notes_en) => "Closed on holidays", "contact_info[email]" => "x@example.com" }
+      submit_new_form(typed.merge(values))
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    def sent_again(name)
+      forms = RenderedForm::Form.all(Nokogiri::HTML5(response.body))
+      form = forms.find { it.node.matches?("form[id^=new_contact_info]") }
+      form.pairs.filter_map { |pair_name, value| value if pair_name == name }
+    end
+
+    it "shows hours as ticked on the untouched new form" do
+      get new_admin_contact_info_path
+      expect(Nokogiri::HTML5(response.body).at_css("input#contact_info_show_hours")["checked"]).to eq("checked")
+    end
+
+    it "keeps the chosen space and the unticked hours of a refused create, and saves them when sent again" do
+      expect { refused_create("contact_info[space_id]" => @zulu.id.to_s, "contact_info[show_hours]" => "0") }
+        .not_to change(ContactInfo, :count)
+      expect([sent_again("contact_info[space_id]"), sent_again("contact_info[show_hours]")])
+        .to eq([[@zulu.id.to_s], ["0"]])
+
+      expect { submit_new_form(field(:target_en) => "Weekdays") }.to change(ContactInfo, :count).by(1)
+      expect(ContactInfo.order(:id).last).to have_attributes(space_id: @zulu.id, name: "Zulu Lab", show_hours: false)
+    end
+
+    it "keeps a typed label through a refused create, and saves it when sent again" do
+      expect { refused_create("contact_info[space_id]" => "Pop-up desk") }.not_to change(ContactInfo, :count)
+      expect(sent_again("contact_info[space_id]")).to eq(["Pop-up desk"])
+
+      expect { submit_new_form(field(:target_en) => "Weekdays") }.to change(ContactInfo, :count).by(1)
+      expect(ContactInfo.order(:id).last).to have_attributes(space_id: nil, name: "Pop-up desk", show_hours: true)
+    end
+
+    it "keeps a cleared space cleared through a refused create, instead of choosing the first one" do
+      refused_create("contact_info[space_id]" => "")
+      expect(sent_again("contact_info[space_id]")).to eq([""])
+    end
+
+    it "names the missing header as the form's own labels do" do
+      { "en" => "table header", "fr" => "en-tête" }.each do |locale, words|
+        get new_admin_contact_info_path(locale: locale)
+        labels = Nokogiri::HTML5(response.body).css("label[for*=_target_]").map { it.text.downcase }
+        expect(labels.size).to eq(2)
+        expect(labels).to all(include(words))
+        expect(I18n.t("activerecord.errors.models.opening_hour.attributes.base.header_missing", locale: locale))
+          .to include(words)
+      end
     end
   end
 end

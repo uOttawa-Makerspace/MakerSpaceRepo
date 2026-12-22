@@ -1,12 +1,12 @@
 class Admin::ContactInfosController < AdminAreaController
-  before_action :load_space_options, only: %i[new create edit]
+  before_action :load_space_options, only: %i[new create edit update]
 
   def index
     @contact_infos = ContactInfo.all.order(name: :asc)
   end
 
   def new
-    @contact_info = ContactInfo.new
+    @contact_info = ContactInfo.new(show_hours: true)
     @contact_info.opening_hours.build
   end
 
@@ -31,9 +31,11 @@ class Admin::ContactInfosController < AdminAreaController
   end
 
   def update
-    contact_info = ContactInfo.find(params[:id])
-    write_flash(contact_info, "errors.admin.contact_infos.not_updated", I18n.t("admin_pages.contact_infos.flash.updated")) { contact_info.update(contact_infos_params) }
-    redirect_to admin_contact_infos_path
+    @contact_info = ContactInfo.find(params[:id])
+    updated = I18n.t("admin_pages.contact_infos.flash.updated")
+    save_form(:edit, "errors.admin.contact_infos.not_updated", updated, to: admin_contact_infos_path) do
+      @contact_info.update(contact_infos_params)
+    end
   end
 
   def destroy
