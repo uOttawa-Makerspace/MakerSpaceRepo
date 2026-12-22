@@ -186,8 +186,8 @@
                               <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, aligned: true, padding: :medium) do %>
                                 <i class="fa-solid fa-award"></i>
                                 <span><%= training_name %></span>
-                                <% if cert.training_session&.level.present? %>
-                                  <span class="badge bg-body text-body-emphasis rounded-pill ms-1"><%= cert.training_session.level %></span>
+                                <% if cert.earned_level.present? %>
+                                  <span class="badge bg-body text-body-emphasis rounded-pill ms-1"><%= cert.earned_level %></span>
                                 <% end %>
                               <% end %>
                             <% end %>
@@ -310,8 +310,8 @@
                               <%= render BadgeComponent.new(kind: :neutral, look: :muted, small: true, aligned: true, padding: :medium) do %>
                                 <i class="fa-solid fa-award"></i>
                                 <span><%= training_name %></span>
-                                <% if cert.training_session&.level.present? %>
-                                  <span class="badge bg-body text-body-emphasis rounded-pill ms-1"><%= cert.training_session.level %></span>
+                                <% if cert.earned_level.present? %>
+                                  <span class="badge bg-body text-body-emphasis rounded-pill ms-1"><%= cert.earned_level %></span>
                                 <% end %>
                               <% end %>
                             <% end %>

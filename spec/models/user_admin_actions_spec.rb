@@ -90,7 +90,8 @@ RSpec.describe User, "admin actions on an account", type: :model do
   describe "#update_standing! on a certification" do
     let(:certification) { create(:certification) }
 
-    it "demotes, recording who did it and why, and flags the user" do
+    it "demotes, recording who did it and why, and flags the user",
+       mutant_expression: ["User", "Certification#update_standing!"] do
       certification.update_standing!({ active: false, demotion_reason: "Unsafe" }, by: admin)
       expect(Certification.unscoped.find(certification.id))
         .to have_attributes(active: false, demotion_staff_id: admin.id, demotion_reason: "Unsafe")
