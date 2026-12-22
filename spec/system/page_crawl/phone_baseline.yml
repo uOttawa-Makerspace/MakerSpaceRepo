@@ -34,12 +34,6 @@ coupon_codes/edit.html.erb:
 coupon_codes/index.html.erb:
   admin:
     - "crosses the screen edge: input.btn.btn-primary"
-development_programs/skills.html.erb:
-  admin:
-    - "crosses the screen edge: img.skills-badges"
-    - "menu #panel-N (button.accordion-button.collapsed) has no usable link or control"
-    - "menu #panel-N (button.accordion-button.collapsed) has no usable link or control
-      once open"
 job_orders/invoice.html.erb:
   admin:
     - "crosses the screen edge: div.invoice-box > table"
