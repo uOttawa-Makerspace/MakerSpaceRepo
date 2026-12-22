@@ -158,11 +158,11 @@
 
     <h3><%= t('admin_area.spaces.edit.register_heading') %></h3>
     <p><%= t('admin_area.spaces.edit.register_intro') %></p>
-    <%= form_with url: admin_pi_readers_path, scope: :pi_reader_params, method: :post, class: 'd-flex gap-2' do |f| %>
+    <%= form_with url: admin_pi_readers_path, scope: :pi_reader_params, method: :post, class: 'd-flex flex-column flex-lg-row gap-2' do |f| %>
       <%= f.text_field :pi_mac_address, class: 'form-control', placeholder: t('admin_area.spaces.edit.mac_placeholder'), required: true %>
       <%= f.text_field :pi_location, class: 'form-control', placeholder: t('admin_area.spaces.edit.location_placeholder') %>
       <%= f.hidden_field :space_id, value: @space.id %>
-      <%= f.submit t('admin_area.spaces.edit.register_reader', space: @space.name), class: 'btn btn-primary' %>
+      <%= f.submit t('admin_area.spaces.edit.register_reader', space: @space.name), class: 'btn btn-primary text-wrap flex-lg-shrink-0' %>
     <% end %>
   </div>
 
