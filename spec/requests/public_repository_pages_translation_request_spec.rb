@@ -62,7 +62,7 @@ RSpec.describe "Public repository pages in English and French",
     end
 
     it "has a French and an English name for every category filter" do
-      SearchController::SLUG_TO_CATEGORY_MODEL.each_key do |slug|
+      Category::FILTERS.each do |slug|
         key = "search.explore.categories.#{slug.tr('-/', '__')}"
         expect(I18n.exists?(key, :en)).to be(true), key
         expect(I18n.exists?(key, :fr)).to be(true), key

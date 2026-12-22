@@ -243,8 +243,6 @@
 1	app/controllers/rfid_controller.rb	Style/MixinUsage
 4	app/controllers/saml_idp_controller.rb	Layout/LineLength
 1	app/controllers/saml_idp_controller.rb	Metrics/AbcSize
-1	app/controllers/search_controller.rb	Metrics/AbcSize
-1	app/controllers/search_controller.rb	Rails/IndexBy
 3	app/controllers/sessions_controller.rb	Layout/LineLength
 2	app/controllers/sessions_controller.rb	Lint/ImplicitStringConcatenation
 1	app/controllers/sessions_controller.rb	Metrics/AbcSize

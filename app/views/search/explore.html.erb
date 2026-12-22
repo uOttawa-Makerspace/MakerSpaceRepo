@@ -44,7 +44,7 @@ end %>
                         <%= check_box_tag :liked, '1', params[:liked].present?, class: 'form-check-input', form: "SearchForm" %>
                     </div>
                 <% end %>
-                <% SearchController::SLUG_TO_CATEGORY_MODEL.each_key do |slug| %>
+                <% Category::FILTERS.each do |slug| %>
                     <div class="form-check">
                         <%= label_tag "category_#{slug}", category_filter_name(slug), for: "category_#{slug}", class: 'form-check-label' %>
                         <%= check_box_tag 'category[]', slug, params[:category]&.include?(slug), id: "category_#{slug}", class: 'form-check-input', form: "SearchForm" %>
