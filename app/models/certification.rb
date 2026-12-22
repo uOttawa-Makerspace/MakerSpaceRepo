@@ -164,8 +164,13 @@ class Certification < ApplicationRecord
     self.share_token = self.class.generate_share_token if share_token.blank?
   end
 
+  # The level it was earned at: the training session's, or its own when it was earned through a proficient project.
+  def earned_level
+    training_session ? training_session.level : level
+  end
+
   def get_badge_path
-    "images/badges/#{TrainingLevel.medal(training_session&.level)}.png"
+    "images/badges/#{TrainingLevel.medal(earned_level)}.png"
   end
 
   # Loads what a list of people shows of their certifications, in the same number of queries however many there
@@ -251,7 +256,8 @@ class Certification < ApplicationRecord
   end
   private_class_method :top_ranked
 
-  # Loads the training of each certification, through its session or its proficient project.
+  # Loads the training of each certification, through its session or its proficient project. The empty session of a
+  # project certification is marked loaded too (no query), since #training looks at it first.
   def self.preload_trainings(certs)
     by_session, by_project = certs.partition(&:training_session_id)
     ActiveRecord::Associations::Preloader.new(records: by_session, associations: { training_session: :training }).call
@@ -261,10 +267,10 @@ class Certification < ApplicationRecord
     ).call
   end
 
-  # A session certification ranks by its session's level, a project-only one by its own level.
+  # A certification ranks by the level it was earned at.
   # A level outside Beginner, Intermediate and Advanced has no rank.
   def rank
-    TrainingLevel.rank(training_session_id ? training_session.level : level)
+    TrainingLevel.rank(earned_level)
   end
 
   def training_known?
