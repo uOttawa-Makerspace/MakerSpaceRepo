@@ -112,15 +112,16 @@ jobs:
       # ruby-vips loads libvips over FFI, so only the shared library is needed,
       # not the -dev headers (which pull in dozens of extra packages).
       # The 6 MB of packages usually download in a second, but on some runners Ubuntu's mirror
-      # took over two minutes, so they are kept between runs. Which packages are missing depends
-      # on the runner image, so each image has its own copy (GitHub sets ImageOS and ImageVersion).
+      # took over two minutes, so they are kept between runs: saved right after they are installed,
+      # so that a run whose specs fail keeps them too. Which packages are missing depends on the
+      # runner image, so each image has its own copy (GitHub sets ImageOS and ImageVersion).
       - name: Name the runner image
         id: runner-image
         run: echo "name=${ImageOS:?}-${ImageVersion:?}" >> "$GITHUB_OUTPUT"
 
-      - name: Cache the libvips packages
+      - name: Restore the libvips packages
         id: cache-libvips
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: tmp/libvips
           key: libvips-${{ steps.runner-image.outputs.name }}-${{ runner.arch }}
@@ -136,6 +137,13 @@ jobs:
 
       - name: Install libvips
         run: sudo dpkg --install tmp/libvips/*.deb
+
+      - name: Save the libvips packages
+        if: steps.cache-libvips.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: tmp/libvips
+          key: ${{ steps.cache-libvips.outputs.cache-primary-key }}
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
