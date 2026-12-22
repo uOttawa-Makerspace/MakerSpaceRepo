@@ -61,6 +61,22 @@ RSpec.describe "Language switch on a refused form", type: :request do
     expect(return_to).to eq(["#{new_admin_job_type_path}?from=settings"])
   end
 
+  def pinned_address
+    Nokogiri::HTML(response.body).at_css("#add-new-quick-access")["data-path"]
+  end
+
+  it "names the form's page on the quick access pin of a refused form" do
+    post admin_job_types_path, params: { job_type: { name: "Laser" } }
+
+    expect(pinned_address).to eq(new_admin_job_type_path)
+  end
+
+  it "leaves the quick access pin of a visited page to read the address bar" do
+    get new_admin_job_type_path
+
+    expect(pinned_address).to be_nil
+  end
+
   it "leaves a failed sign-in at the address it was drawn at" do
     delete logout_path
     post login_authentication_path, params: { username_email: "nobody@example.com", password: "wrong" }

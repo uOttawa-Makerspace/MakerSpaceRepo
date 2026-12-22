@@ -15,7 +15,8 @@
           <% end %>
         </li>
       <% else %>
-        <li class="nav-item" id="add-new-quick-access">
+        <%# A refused form's own address answers no visit, so the button names the page to save. %>
+        <li class="nav-item" id="add-new-quick-access"<%= tag.attributes(data: { path: (shown_page_path unless request.get?) }) %>>
           <a class="btn btn-link p-0 text-secondary fs-6 text-decoration-none"><i class="fa-solid fa-thumbtack"></i> <%= t("quick_access_link.pin") %></a>
         </li>
       <% end %>

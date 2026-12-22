@@ -37,27 +37,28 @@ document.addEventListener("turbo:load", function () {
     });
   }
 
-  if (document.getElementById("add-new-quick-access")) {
-    document
-      .getElementById("add-new-quick-access")
-      .addEventListener("click", () => {
-        // Get window title and path
-        let title = document.title.split("|").at(0).trim();
-        let path = window.location.pathname;
-        // Send request to server
-        fetch("/quick_access_links/create", {
-          method: "POST",
-          headers: csrfHeaders({
-            "Content-Type": "application/json",
-            accept: "application/json",
-          }),
-          body: JSON.stringify({
-            name: title,
-            path: path,
-          }),
-        }).then(() => {
-          Turbo.visit(window.location.href);
-        });
+  const pin = document.getElementById("add-new-quick-access");
+  if (pin) {
+    pin.addEventListener("click", () => {
+      // Get window title and path
+      let title = document.title.split("|").at(0).trim();
+      // A page whose own address cannot be visited names the one to save.
+      const named = pin.dataset.path;
+      let path = named || window.location.pathname;
+      // Send request to server
+      fetch("/quick_access_links/create", {
+        method: "POST",
+        headers: csrfHeaders({
+          "Content-Type": "application/json",
+          accept: "application/json",
+        }),
+        body: JSON.stringify({
+          name: title,
+          path: path,
+        }),
+      }).then(() => {
+        Turbo.visit(named || window.location.href);
       });
+    });
   }
 });
