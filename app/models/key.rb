@@ -120,6 +120,12 @@ class Key < ApplicationRecord
     all.to_a.tap { |keys| ActiveRecord::Associations::Preloader.new(records: keys.select(&:key_type_regular?), associations: :space).call }
   end
 
+  # The code itself, and the key's admin page, are for admins; other staff see its number, with the space of a
+  # regular key or the kind of any other.
+  def keycode_visible_to?(viewer)
+    viewer.admin?
+  end
+
   def get_keycode
     key_type_regular? ? space.keycode : custom_keycode
   end

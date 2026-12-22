@@ -4,6 +4,8 @@ en:
       owned: "List of Keys owned by %{name}:"
       supervised: "List of Keys being supervised by %{name}:"
       none: None
+      number_of_kind: "%{kind} #%{number}"
+      number_in_space: "Key #%{number}, %{space}"
     unlinked_card_menu:
       not_set: RFID card not set
       recent_cards: Recent non-registered cards
@@ -86,9 +88,11 @@ en:
 fr:
   users:
     keys_tab:
-      owned: "Clés détenues par %{name} :"
-      supervised: "Clés supervisées par %{name} :"
+      owned: "Clés détenues par %{name} :"
+      supervised: "Clés supervisées par %{name} :"
       none: Aucune
+      number_of_kind: "%{kind} n° %{number}"
+      number_in_space: "Clé n° %{number}, %{space}"
     unlinked_card_menu:
       not_set: Carte RFID non configurée
       recent_cards: Cartes récentes non enregistrées
