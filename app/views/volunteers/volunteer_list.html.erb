@@ -183,7 +183,7 @@
                           <% v.certifications.each do |cert| %>
                             <% training_name = cert.training&.localized_name %>
                             <% if training_name.present? %>
-                              <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, icon: true, padding: :medium) do %>
+                              <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, aligned: true, padding: :medium) do %>
                                 <i class="fa-solid fa-award"></i>
                                 <span><%= training_name %></span>
                                 <% if cert.training_session&.level.present? %>
@@ -307,7 +307,7 @@
                           <% v.certifications.each do |cert| %>
                             <% training_name = cert.training&.localized_name %>
                             <% if training_name.present? %>
-                              <%= render BadgeComponent.new(kind: :neutral, look: :muted, small: true, icon: true, padding: :medium) do %>
+                              <%= render BadgeComponent.new(kind: :neutral, look: :muted, small: true, aligned: true, padding: :medium) do %>
                                 <i class="fa-solid fa-award"></i>
                                 <span><%= training_name %></span>
                                 <% if cert.training_session&.level.present? %>

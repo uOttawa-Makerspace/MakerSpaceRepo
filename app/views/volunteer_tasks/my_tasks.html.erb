@@ -175,12 +175,12 @@
                     <!-- Space Badge -->
                     <td class="py-3">
                       <% if vt.space&.name&.downcase&.include?("makerspace") %>
-                        <%= render BadgeComponent.new(kind: :accent, look: :soft, small: true, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :accent, look: :soft, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-solid fa-cube"></i>
                           <span><%= vt.space.name.capitalize %></span>
                         <% end %>
                       <% else %>
-                        <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-solid fa-industry"></i>
                           <span><%= vt.space&.name&.capitalize || t('volunteer_area.shared.general') %></span>
                         <% end %>
@@ -190,11 +190,11 @@
                     <!-- CC & Hours Badges -->
                     <td class="py-3">
                       <div class="d-inline-flex flex-column gap-1">
-                        <%= render BadgeComponent.new(kind: :warning, look: :soft, pill: true, small: true, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :warning, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-solid fa-coins text-warning"></i>
                           <span><%= t('volunteer_area.shared.cc_amount', cc: vt.cc) %></span>
                         <% end %>
-                        <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-regular fa-clock text-primary"></i>
                           <span><%= t('volunteer_area.shared.hours_short', hours: vt.hours) %></span>
                         <% end %>
@@ -222,12 +222,12 @@
                     <!-- Status Badge -->
                     <td class="py-3">
                       <% if under_review %>
-                        <%= render BadgeComponent.new(kind: :warning, look: :soft, pill: true, small: true, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :warning, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-solid fa-hourglass-half text-warning"></i>
                           <span><%= t('volunteer_area.shared.under_review') %></span>
                         <% end %>
                       <% else %>
-                        <%= render BadgeComponent.new(kind: :success, look: :soft, pill: true, small: true, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :success, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-solid fa-circle-play text-success"></i>
                           <span><%= t('volunteer_area.shared.in_progress') %></span>
                         <% end %>
@@ -337,11 +337,11 @@
                     <!-- Rewards -->
                     <td class="py-3">
                       <div class="d-inline-flex flex-column gap-1">
-                        <%= render BadgeComponent.new(kind: :warning, look: :soft, pill: true, small: true, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :warning, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-solid fa-coins text-warning"></i>
                           <span><%= t('volunteer_area.shared.cc_gain', cc: vt.cc) %></span>
                         <% end %>
-                        <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                           <i class="fa-regular fa-clock text-primary"></i>
                           <span><%= t('volunteer_area.shared.hours_short', hours: vt.hours) %></span>
                         <% end %>
@@ -350,7 +350,7 @@
 
                     <!-- Status -->
                     <td class="py-3">
-                      <%= render BadgeComponent.new(kind: :success, look: :soft, pill: true, small: true, icon: true, padding: :medium) do %>
+                      <%= render BadgeComponent.new(kind: :success, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                         <i class="fa-solid fa-circle-check"></i>
                         <span><%= t('volunteer_area.tasks.mine.approved_verified') %></span>
                       <% end %>

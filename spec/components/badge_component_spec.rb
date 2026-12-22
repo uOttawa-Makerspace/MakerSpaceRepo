@@ -31,9 +31,9 @@ RSpec.describe BadgeComponent, type: :component do
     }
   }
 
-  it "has a solid and a soft recipe here for every kind" do
-    expect(recipes[:solid].keys).to eq(described_class::KINDS)
-    expect(recipes[:soft].keys).to eq(described_class::KINDS)
+  it "has a recipe here for every kind of every look, and draws every kind both solid and soft" do
+    expect(described_class::LOOKS.transform_values(&:keys)).to eq(recipes.transform_values(&:keys))
+    expect(recipes[:soft].keys).to eq(recipes[:solid].keys)
   end
 
   recipes.each do |look, kinds|
@@ -56,7 +56,7 @@ RSpec.describe BadgeComponent, type: :component do
     { pill: true } => "rounded-pill",
     { small: true } => "small",
     { uppercase: true } => "text-uppercase",
-    { icon: true } => "d-inline-flex align-items-center gap-1",
+    { aligned: true } => "d-inline-flex align-items-center gap-1",
     { padding: :medium } => "py-1 px-2",
     { padding: :large } => "px-3 py-2"
   }.each do |option, classes|
@@ -66,7 +66,7 @@ RSpec.describe BadgeComponent, type: :component do
   end
 
   it "combines the options in one badge" do
-    element = badge("x", kind: :neutral, look: :muted, pill: true, small: true, uppercase: true, icon: true,
+    element = badge("x", kind: :neutral, look: :muted, pill: true, small: true, uppercase: true, aligned: true,
                          padding: :large)
 
     expect(element[:class]).to eq(
@@ -113,7 +113,7 @@ RSpec.describe BadgeComponent, type: :component do
     expect { described_class.new("x", kind: :info, padding: :huge) }.to raise_error(KeyError)
   end
 
-  (BadgeComponent::KINDS - [:neutral]).each do |kind|
+  (BadgeComponent::LOOKS[:solid].keys - [:neutral]).each do |kind|
     it "raises for a muted #{kind} badge: muted is neutral only" do
       expect { described_class.new("x", kind: kind, look: :muted) }.to raise_error(KeyError)
     end
@@ -121,10 +121,10 @@ RSpec.describe BadgeComponent, type: :component do
 
   it "raises for an unknown option" do
     expect { described_class.new("x", kind: :info, rounded: true) }
-      .to raise_error(ArgumentError, /unknown option rounded/)
+      .to raise_error(KeyError, /rounded/)
   end
 
   it "does not take a class string" do
-    expect { described_class.new("x", kind: :info, class: "mt-5") }.to raise_error(ArgumentError)
+    expect { described_class.new("x", kind: :info, class: "mt-5") }.to raise_error(KeyError, /class/)
   end
 end

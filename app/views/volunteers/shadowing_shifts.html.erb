@@ -110,12 +110,12 @@
                     <!-- Space Badge -->
                     <td class="ps-3 ps-md-4 py-3">
                       <% if s.space&.name&.downcase&.include?("makerspace") %>
-                        <%= render BadgeComponent.new(kind: :accent, look: :soft, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :accent, look: :soft, aligned: true, padding: :medium) do %>
                           <i class="fa-solid fa-cube"></i>
                           <span><%= s.space.name.capitalize %></span>
                         <% end %>
                       <% else %>
-                        <%= render BadgeComponent.new(kind: :warning, look: :soft, icon: true, padding: :medium) do %>
+                        <%= render BadgeComponent.new(kind: :warning, look: :soft, aligned: true, padding: :medium) do %>
                           <i class="fa-solid fa-industry"></i>
                           <span><%= s.space&.name&.capitalize || t('volunteer_area.shared.space') %></span>
                         <% end %>
@@ -223,12 +223,12 @@
                       <!-- Space -->
                       <td class="py-3">
                         <% if s.space&.name&.downcase&.include?("makerspace") %>
-                          <%= render BadgeComponent.new(kind: :accent, look: :soft, icon: true, padding: :medium) do %>
+                          <%= render BadgeComponent.new(kind: :accent, look: :soft, aligned: true, padding: :medium) do %>
                             <i class="fa-solid fa-cube"></i>
                             <span><%= s.space.name.capitalize %></span>
                           <% end %>
                         <% else %>
-                          <%= render BadgeComponent.new(kind: :warning, look: :soft, icon: true, padding: :medium) do %>
+                          <%= render BadgeComponent.new(kind: :warning, look: :soft, aligned: true, padding: :medium) do %>
                             <i class="fa-solid fa-industry"></i>
                             <span><%= s.space&.name&.capitalize || t('volunteer_area.shared.space') %></span>
                           <% end %>
