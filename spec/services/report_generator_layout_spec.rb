@@ -130,7 +130,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_certifications_report" do
+  describe ".generate_certifications_report", mutant_expression: ReportMutantExpressions::CERTIFICATIONS do
     let!(:alpha) { create(:space, name: "Alpha") }
     let!(:beta) { create(:space, name: "Beta") }
     let(:laser) { create(:training, name: "Laser") }
@@ -233,7 +233,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_training_attendees_report" do
+  describe ".generate_training_attendees_report", mutant_expression: ReportMutantExpressions::ATTENDEES do
     let!(:alpha) { create(:space, name: "Alpha") }
 
     before do

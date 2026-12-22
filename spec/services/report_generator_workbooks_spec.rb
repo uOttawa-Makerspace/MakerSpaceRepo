@@ -254,7 +254,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_trainings_report" do
+  describe ".generate_trainings_report", mutant_expression: ReportMutantExpressions::TRAININGS do
     let!(:alpha) { create(:space, name: "Alpha") }
     let(:laser) { create(:training, name_en: "Laser", name: "Laser") }
     let(:saw) { create(:training, name_en: "Saw", name: "Saw") }
@@ -297,6 +297,22 @@ RSpec.describe ReportGenerator do
       expect(rows.last[5]).to be_nil
     end
 
+    it "takes the sessions from the first to the last instant of the range" do
+      { "After" => to + 1.second, "Last" => to, "Third" => march_10 + 1.day, "Before" => from - 1.second,
+        "Second" => march_10, "First" => from }.each do |course, at|
+        create(:training_session, space: alpha, training: laser, course: course, created_at: at)
+      end
+      rows = grid(described_class.generate_trainings_report(from, to))["Report"]
+      expect(rows[5]).to eq(["Laser", 4, 0])
+      expect(rows[8..].map { |row| row[2] }).to contain_exactly("First", "Second", "Third", "Last")
+    end
+
+    it "keeps a training name that looks like a number as text in the summary" do
+      numbered = create(:training, name: "2024", name_en: "2024")
+      create(:training_session, space: alpha, training: numbered, created_at: march_10)
+      expect(grid(described_class.generate_trainings_report(from, to))["Report"][5]).to eq(["2024", 1, 0])
+    end
+
     it "with nothing in the range has only the two header rows" do
       rows = grid(described_class.generate_trainings_report(from, to))["Report"]
       expect(rows).to eq(
@@ -307,7 +323,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_certifications_report" do
+  describe ".generate_certifications_report", mutant_expression: ReportMutantExpressions::CERTIFICATIONS do
     let!(:alpha) { create(:space, name: "Alpha") }
     let(:laser) { create(:training, name: "Laser") }
     let(:saw) { create(:training, name: "Saw") }
@@ -364,6 +380,37 @@ RSpec.describe ReportGenerator do
       beta = create(:space, name: "Beta")
       cert(create(:training_session, space: beta, training: saw, created_at: march_10), "P5")
       expect(sheets.keys).to eq(%w[Beta Alpha Unknown total])
+    end
+
+    it "lists the trainings by name and the courses in that order, each training apart under the same course" do
+      welding = create(:training, name: "Welding")
+      drill = create(:training, name: "Drill")
+      beta = create(:space, name: "Beta")
+      { welding => "ZZZ1", drill => "BBB1" }.each do |training, course|
+        cert(create(:training_session, space: beta, training: training, course: course, created_at: march_10), course)
+      end
+      cert(create(:training_session, space: beta, training: welding, course: "AAA1", created_at: march_10), "Q1")
+      cert(create(:training_session, space: beta, training: drill, course: "AAA1", created_at: march_10), "Q2")
+      rows = sheets["Beta"]
+      expect(rows[5].compact).to eq(%w[AAA1 BBB1 MCG1 Open ZZZ1 Total])
+      expect(rows[7..].map(&:first)).to eq(%w[Drill Laser Saw Welding Total])
+      expect(rows[7]).to eq(["Drill", 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 2, 2])
+    end
+
+    it "puts a training's courses in course order, whichever space each was held in" do
+      anvil = create(:training, name: "Anvil")
+      { alpha => "YYY1", create(:space, name: "Beta") => "AAA0" }.each do |space, course|
+        cert(create(:training_session, space: space, training: anvil, course: course, created_at: march_10), course)
+      end
+      expect(sheets["total"][5].compact).to eq(%w[AAA0 YYY1 MCG1 Open Total])
+    end
+
+    it "counts the sessions from the first to the last instant of the range" do
+      saws = [from - 1.second, from, to, to + 1.second].map do |at|
+        create(:training_session, space: alpha, training: saw, course: "EDGE", created_at: at)
+      end
+      saws.each_with_index { |session, i| cert(session, "E#{i}") }
+      expect(sheets["total"].last.last(2)).to eq([5, 6])
     end
 
     it "with no certificates in the range is a single total sheet with only a Total row" do
@@ -543,7 +590,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_training_attendees_report" do
+  describe ".generate_training_attendees_report", mutant_expression: ReportMutantExpressions::ATTENDEES do
     on_a_server_in_another_zone
 
     let!(:alpha) { create(:space, name: "Alpha") }
@@ -685,6 +732,44 @@ RSpec.describe ReportGenerator do
       cert.update_columns(user_id: nil)
       rows = grid(described_class.generate_training_attendees_report(from, to))["Report - Alpha"]
       expect(rows[5]).to eq(["Unknown", nil, "Laser", "2026-03-10 11:00", "Ina Instructor", "MCG1", "Alpha"])
+    end
+
+    it "lists a sheet per space by name, then each space's lines by session time and by attendee name" do
+      zeta = create(:space, name: "Zeta")
+      attend(lena, create(:training_session, space: zeta, training: laser, created_at: march_10 - 1.day), march_10)
+      later = create(:training_session, space: alpha, training: laser, course: "Later", created_at: march_10 + 1.day)
+      earlier = create(:training_session, space: alpha, training: laser, course: "Earlier", created_at: march_10)
+      attend(create(:user, name: "Abe Last"), later, march_10)
+      ["Mia Second", "Zed Third", "Amy First"].each { |name| attend(create(:user, name: name), earlier, march_10) }
+      book = grid(described_class.generate_training_attendees_report(from, to))
+      expect(book.keys).to eq(["Report - Alpha", "Report - Zeta"])
+      expect(book["Report - Alpha"][5..8].map { |row| row[0] }).to eq(["Amy First", "Mia Second", "Zed Third", "Abe Last"])
+    end
+
+    it "lists the certificates from the first to the last instant of the range, averaged to one decimal" do
+      sessions = Array.new(3) { create(:training_session, space: alpha, training: laser, created_at: march_10) }
+      { "Before" => from - 1.second, "First" => from, "Last" => to, "After" => to + 1.second }.each do |name, at|
+        attend(create(:user, name: "#{name} Edge"), sessions.first, at)
+      end
+      sessions.each { |session| attend(create(:user), session, march_10) }
+      rows = grid(described_class.generate_training_attendees_report(from, to))["Report - Alpha"]
+      names = rows.map(&:first).grep(/ Edge\z/)
+      expect(names).to contain_exactly("First Edge", "Last Edge")
+      month = rows.index { |row| row.first == "Month" }
+      # 5 certificates over 3 sessions
+      expect(rows[month + 1].last).to eq(1.7)
+    end
+
+    it "starts and ends its month columns on the Toronto days of the range, the last day included" do
+      attend(lena, create(:training_session, space: alpha, training: laser, created_at: march_10), march_10)
+      months = lambda do |first, last|
+        create(:certification, training_session: TrainingSession.order(:id).first, created_at: first + 1.second)
+        grid(described_class.generate_training_attendees_report(first, last))["Report - Alpha"]
+          .find { |row| row.first == "Month" }.drop(1)
+      end
+      # 02:00 UTC on the first of a month is still the month before in Toronto
+      expect(months.call(Time.utc(2026, 3, 1, 2), Time.utc(2026, 5, 1, 2))).to eq(%w[February March April])
+      expect(months.call(Time.zone.local(2026, 3, 1), Time.zone.local(2026, 4, 1))).to eq(%w[March April])
     end
 
     it "a session without a space gets its own sheet named for an unknown space" do

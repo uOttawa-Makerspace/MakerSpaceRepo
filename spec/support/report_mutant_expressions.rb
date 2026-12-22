@@ -22,4 +22,27 @@ module ReportMutantExpressions
       :year_row_types,
       :labelled_counts
     )
+  TRAININGS = of(:generate_trainings_report, :get_trainings)
+  SESSION = of(:generate_training_session_report, :session_summary_rows)
+  CERTIFICATIONS =
+    of(
+      :generate_certifications_report,
+      :get_certifications,
+      :certification_rows,
+      :certification_spaces,
+      :certifications_sheet,
+      :certification_headings,
+      :certification_counts,
+      :course_certification_counts
+    )
+  ATTENDEES =
+    of(
+      :generate_training_attendees_report,
+      :attendees_sheet,
+      :attendee_row,
+      :attendee_session_cells,
+      :attendee_averages,
+      :calendar_periods,
+      :average_attendees_per_session
+    )
 end

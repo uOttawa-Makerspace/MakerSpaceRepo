@@ -89,21 +89,25 @@ RSpec.describe ReportGenerator do
       create(:certification, user: learner, training_session: session, training: training, created_at: march_10)
     end
 
-    it "trainings: the training, course, instructor and space" do
+    it "trainings: the training, course, instructor and space",
+       mutant_expression: ReportMutantExpressions::TRAININGS do
       expect(text_cells(described_class.generate_trainings_report(from, to)))
         .to include("-302", "-304", "-303", "-301")
     end
 
-    it "certifications: the training and the course" do
+    it "certifications: the training and the course",
+       mutant_expression: ReportMutantExpressions::CERTIFICATIONS do
       expect(text_cells(described_class.generate_certifications_report(from, to))).to include("-302", "-304")
     end
 
-    it "attendees: the name, email, training, instructor, course, facility and student number" do
+    it "attendees: the name, email, training, instructor, course, facility and student number",
+       mutant_expression: ReportMutantExpressions::ATTENDEES do
       expect(text_cells(described_class.generate_training_attendees_report(from, to)))
         .to include(formula, "-306", "-302", "-303", "-304", "-301", "0307")
     end
 
-    it "one session: the training, space, instructor, course and each trainee's name and email" do
+    it "one session: the training, space, instructor, course and each trainee's name and email",
+       mutant_expression: ReportMutantExpressions::SESSION do
       expect(text_cells(described_class.generate_training_session_report(session.id)))
         .to include("-302", "-301", "-303", "-304", formula, "-306")
     end

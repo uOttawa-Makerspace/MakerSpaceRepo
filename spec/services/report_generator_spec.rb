@@ -102,17 +102,20 @@ RSpec.describe ReportGenerator do
                              space: space, created_at: march_10)
     end
 
-    it "trainings: a workbook that names the training" do
+    it "trainings: a workbook that names the training",
+       mutant_expression: ReportMutantExpressions::TRAININGS do
       all_cells = sheets_of(described_class.generate_trainings_report(from, to)).values.flatten
       expect(all_cells).to include("Unit Training")
     end
 
-    it "certifications: a workbook that names the training and the space" do
+    it "certifications: a workbook that names the training and the space",
+       mutant_expression: ReportMutantExpressions::CERTIFICATIONS do
       all_cells = sheets_of(described_class.generate_certifications_report(from, to)).values.flatten
       expect(all_cells).to include("Unit Training")
     end
 
-    it "training_attendees: one 'Report - <space>' sheet per space with a header and an attendee row" do
+    it "training_attendees: one 'Report - <space>' sheet per space with a header and an attendee row",
+       mutant_expression: ReportMutantExpressions::ATTENDEES do
       sheets = sheets_of(described_class.generate_training_attendees_report(from, to))
       expect(sheets.keys).to eq(["Report - Unit Space"])
       rows = sheets["Report - Unit Space"]
@@ -120,7 +123,8 @@ RSpec.describe ReportGenerator do
       expect(rows.flatten).to include("Lena Learner", "lena@uottawa.ca")
     end
 
-    it "training_attendees: an empty range returns a package with no worksheets at all" do
+    it "training_attendees: an empty range returns a package with no worksheets at all",
+       mutant_expression: ReportMutantExpressions::ATTENDEES do
       package = described_class.generate_training_attendees_report(DateTime.new(2019, 1, 1), DateTime.new(2019, 1, 2))
       expect(package.workbook.worksheets).to be_empty
     end
@@ -144,7 +148,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_training_session_report" do
+  describe ".generate_training_session_report", mutant_expression: ReportMutantExpressions::SESSION do
     it "lists type, location, date, instructor, course and the trainees (name, email)" do
       instructor = create(:user, :staff, name: "Ina Instructor")
       session = create(:training_session, user: instructor, course: "Intro", created_at: march_10)
