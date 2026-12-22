@@ -4,10 +4,10 @@
            locals: { title: content_for(:title), repositories: @repositories, pagy: @pagy, empty_text: t('search.no_projects') } do %>
   <!-- Projects Toggle (All vs Featured) -->
   <div class="btn-group shadow-sm" role="group" aria-label="<%= t('common.names.project_filter') %>">
-    <%= link_to category_path(slug: params[:slug]), class: "btn #{params['featured'] ? 'btn-outline-primary' : 'btn-primary'}" do %>
+    <%= link_to category_path(slug: params[:slug]), class: "btn py-1 #{params['featured'] ? 'btn-outline-primary' : 'btn-primary'}", aria: { current: ("true" unless params['featured']) } do %>
       <%= t('search.category.all_projects') %>
     <% end %>
-    <%= link_to category_path(slug: params[:slug], featured: 'yes'), class: "btn #{params['featured'] ? 'btn-primary' : 'btn-outline-primary'}" do %>
+    <%= link_to category_path(slug: params[:slug], featured: 'yes'), class: "btn py-1 #{params['featured'] ? 'btn-primary' : 'btn-outline-primary'}", aria: { current: ("true" if params['featured']) } do %>
       <%= t('search.category.featured_projects') %> <span class="ms-1"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
     <% end %>
   </div>
