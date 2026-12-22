@@ -250,6 +250,12 @@ RSpec.describe RecurrenceRuleValidator do
       expect(described_class.error_for(nil)).to eq(RecurrenceRuleValidator::UNPARSEABLE)
     end
 
+    it "refuses a frequency it does not know, and a rule without one whatever else it holds" do
+      ["FREQ=FORTNIGHTLY", "FREQ=", "COUNT=3", "BYHOUR=1"].each do |body|
+        expect(error(body)).to eq(RecurrenceRuleValidator::UNPARSEABLE), body
+      end
+    end
+
     it "refuses a count or interval the repeat library cannot use" do
       %w[FREQ=DAILY;COUNT=abc FREQ=DAILY;COUNT=-1 FREQ=DAILY;INTERVAL=0 FREQ=DAILY;INTERVAL=x].each do |body|
         expect(error(body)).to eq(RecurrenceRuleValidator::UNPARSEABLE), body
