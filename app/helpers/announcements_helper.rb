@@ -29,7 +29,7 @@ module AnnouncementsHelper
     end
   end
 
-  ANNOUNCEMENT_BAR_STYLES = {
+  ANNOUNCEMENT_BARS = {
     admins: [:secondary, "To Admins:"],
     staff: [:info, "To Staff:"],
     all_users: [:primary, "To All Users: "],

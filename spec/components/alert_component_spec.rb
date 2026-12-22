@@ -20,8 +20,8 @@ RSpec.describe AlertComponent, type: :component do
     expect(page.find("div.alert")[:class]).to eq("alert alert-danger text-center")
   end
 
-  it "puts the banner classes after the dismissal classes on the banner layout" do
-    render_inline(described_class.new(kind: :success, layout: :banner, dismissible: true)) { "Done" }
+  it "puts the flash classes after the dismissal classes on the flash layout" do
+    render_inline(described_class.new(kind: :success, layout: :flash, dismissible: true)) { "Done" }
 
     expect(page.find("div.alert")[:class])
       .to eq("alert alert-success alert-dismissible fade show col-md-12 text-center")
@@ -74,9 +74,9 @@ RSpec.describe AlertComponent, type: :component do
       expect(page).to have_no_css("button.btn-close")
     end
 
-    it "is replaced by the close slot, which comes after the text" do
+    it "is replaced by the close_button slot, which comes after the text" do
       render_inline(described_class.new(kind: :info, dismissible: true)) do |alert|
-        alert.with_close { '<a class="own-close" href="/x">x</a>'.html_safe }
+        alert.with_close_button { '<a class="own-close" href="/x">x</a>'.html_safe }
         "Body"
       end
 
@@ -84,6 +84,15 @@ RSpec.describe AlertComponent, type: :component do
       expect(page).to have_css("div.alert-dismissible a.own-close")
       expect(page.find("div.alert").text.squish).to eq("Body x")
     end
+  end
+
+  it "raises for a close_button slot on an alert that is not dismissible" do
+    expect do
+      render_inline(described_class.new(kind: :info)) do |alert|
+        alert.with_close_button { "x" }
+        "Body"
+      end
+    end.to raise_error(ArgumentError, /dismissible: true/)
   end
 
   describe "arguments outside the lists" do

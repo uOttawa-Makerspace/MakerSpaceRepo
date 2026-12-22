@@ -1,14 +1,15 @@
 # frozen_string_literal: true
 
 # The coloured message box (Bootstrap "alert"): flash messages, the announcements bar and the inline notices
-# and empty-state messages on a page. The body is the block; it is written as given, so a caller that
-# passes user text must pass it escaped or sanitised, as in any view.
+# and empty-state messages on a page. The body is the block. A plain string the block returns is escaped;
+# only markup marked safe is kept, so markup a user wrote is sanitised before it is passed in.
 #
 # kind:        the colour, one of KINDS.
-# layout:      :inline (the box as Bootstrap draws it), :centered (text centred) or :banner (full width,
+# layout:      :default (the box as Bootstrap draws it), :centered (text centred) or :flash (full width,
 #              centred, as the flash messages are drawn).
-# dismissible: adds the close button, placed before the body. The `close` slot replaces that button with
-#              the caller's own, placed after the body (the announcements bar posts the dismissal).
+# dismissible: adds the close button, placed before the body. The `close_button` slot replaces that button
+#              with the caller's own, placed after the body (the announcements bar posts the dismissal).
+#              The slot on an alert that is not dismissible raises.
 # role:        nil, "alert" or "status".
 #
 # An argument outside the lists raises, so a typo shows up in the first spec or page that uses it.
@@ -26,9 +27,9 @@ class AlertComponent < ViewComponent::Base
 
   # The classes a layout adds before and after the dismissal classes.
   LAYOUTS = {
-    inline: [[], []],
+    default: [[], []],
     centered: [%w[text-center], []],
-    banner: [[], %w[col-md-12 text-center]]
+    flash: [[], %w[col-md-12 text-center]]
   }.freeze
 
   ROLES = [nil, "alert", "status"].freeze
@@ -45,9 +46,9 @@ class AlertComponent < ViewComponent::Base
     "alert_light" => :light
   }.freeze
 
-  renders_one :close
+  renders_one :close_button
 
-  def initialize(kind:, layout: :inline, dismissible: false, role: nil)
+  def initialize(kind:, layout: :default, dismissible: false, role: nil)
     super()
     @kind = KINDS.fetch(kind)
     @before, @after = LAYOUTS.fetch(layout)
@@ -55,6 +56,10 @@ class AlertComponent < ViewComponent::Base
     raise ArgumentError, "unknown role #{role.inspect}" unless ROLES.include?(role)
 
     @role = role
+  end
+
+  def before_render
+    raise ArgumentError, "a close button needs dismissible: true" if close_button? && !@dismissible
   end
 
   private
@@ -66,6 +71,6 @@ class AlertComponent < ViewComponent::Base
   end
 
   def default_close?
-    @dismissible && !close?
+    @dismissible && !close_button?
   end
 end

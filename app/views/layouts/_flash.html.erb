@@ -1,6 +1,6 @@
 <% flash.each do |key, msg| %>
   <% kind = AlertComponent::FLASH_KINDS[key] %>
   <% if kind %>
-    <%= render(AlertComponent.new(kind: kind, layout: :banner, dismissible: true, role: "alert")) { sanitize(msg) } %>
+    <%= render(AlertComponent.new(kind: kind, layout: :flash, dismissible: true, role: "alert")) { sanitize(msg) } %>
   <% end %>
 <% end %>

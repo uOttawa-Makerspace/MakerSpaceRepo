@@ -1,6 +1,6 @@
 <%# The locker product could not be read from Shopify: prices and variant details are missing from this page. %>
 <% if @locker_product.unavailable? %>
-    <div class="alert alert-warning" role="status">
+    <%= render AlertComponent.new(kind: :warning, role: "status") do %>
         <i class="fa-solid fa-triangle-exclamation me-1"></i> <%= t('lockers.shopify_unavailable') %>
-    </div>
+    <% end %>
 <% end %>
