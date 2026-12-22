@@ -200,7 +200,7 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
       end
 
       def rows
-        Nokogiri::HTML(response.body).css("table.table-0 tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
+        Nokogiri::HTML(response.body).css("table#printers-0 tbody tr").map { |tr| tr.css("td").map { |td| td.text.squish } }
       end
 
       it "lists each printer with its last user, in-use state and active issues" do
@@ -217,7 +217,7 @@ RSpec.describe "Printers", type: :request, mutant_expression: "PrintersControlle
 
       it "gives the Notify failed button the user of the printer's last session, in use or not" do
         get staff_printers_updates_printers_path
-        buttons = Nokogiri::HTML(response.body).css("table.table-0 tbody tr").map do |tr|
+        buttons = Nokogiri::HTML(response.body).css("table#printers-0 tbody tr").map do |tr|
           tr.at_css("button.print-failed-button")&.then { |b| [b["data-username"], b["data-printer-number"]] }
         end
         expect(buttons).to eq([[alice.username, printers[0].id.to_s], nil, [bob.username, printers[2].id.to_s]])

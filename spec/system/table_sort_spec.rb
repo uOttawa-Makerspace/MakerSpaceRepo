@@ -106,7 +106,7 @@ RSpec.describe "Table sort arrows on a date column in French", type: :system, sk
 
   def dates = all("table.sessions-table tbody tr td:first-child").map { |cell| cell.text[0, 10] }
 
-  def sort_dates = find("table.sessions-table th", text: "Date").find("i").click
+  def sort_dates = find("table.sessions-table th", text: "Date").find("button").click
 
   it "sorts the oldest first, then the newest first" do
     sort_dates

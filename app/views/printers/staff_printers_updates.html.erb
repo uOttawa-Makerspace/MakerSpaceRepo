@@ -23,13 +23,13 @@
     <% @printer_types.each_with_index do |pt, index| %>
       <div class="mb-3">
         <h2><%= pt.name %></h2>
-        <%= render TableComponent.new(name: t('table_names.printers', model: pt.name), sort_name: "table-#{index}") do %>
+        <%= render TableComponent.new(name: t('table_names.printers', model: pt.name), id: "printers-#{index}", sortable: true) do %>
           <thead class="table-primary text-center">
-          <th>Printer Number<span onclick="sortTable('table-<%= index %>', 0)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>User<span onclick="sortTable('table-<%= index %>', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>Time<span onclick="sortTable('table-<%= index %>', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>In Use<span onclick="sortTable('table-<%= index %>', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-          <th>Maintainance<span onclick="sortTable('table-<%= index %>', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
+          <%= render SortableHeaderComponent.new("Printer Number") %>
+          <%= render SortableHeaderComponent.new("User") %>
+          <%= render SortableHeaderComponent.new("Time") %>
+          <%= render SortableHeaderComponent.new("In Use") %>
+          <%= render SortableHeaderComponent.new("Maintainance") %>
           <th>Action</th>
           </thead>
           <tbody>
