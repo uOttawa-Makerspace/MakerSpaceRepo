@@ -7,9 +7,9 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
 }} */ (/** @type {unknown} */ (Controller));
 
 // A popup the stylesheet shows while its element is hovered or has the keyboard
-// focus (a click alone does not count). Inside a table that can scroll it would be cut off at the edge of the box, so
-// there it is placed against the window while it shows. Elsewhere the
-// stylesheet's own placing stays.
+// focus (a click alone does not count). Inside a table that can scroll it would
+// be cut off at the edge of the box, so there it is placed against the window
+// while it shows. Elsewhere the stylesheet's own placing stays.
 export default class extends TypedController {
   static targets = ["popup"];
 
