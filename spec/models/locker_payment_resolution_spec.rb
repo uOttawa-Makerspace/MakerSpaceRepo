@@ -39,19 +39,18 @@ RSpec.describe LockerPayment, "resolution and amounts", type: :model,
 
   describe "#resolve!" do
     it "stores who, when and the cleaned note, and sets reversed_at only for a refund" do
-      freeze_time do
-        refunded = create(:locker_payment, :held)
-        dismissed = create(:locker_payment, :held)
+      refunded = create(:locker_payment, :held)
+      dismissed = create(:locker_payment, :held)
 
+      travel_to(moment) do
         expect(refunded.resolve!("refunded", by: staff, note: "  a\u0000b  ")).to be(true)
         expect(dismissed.resolve!(:dismissed, by: staff)).to be(true)
-
-        expect(refunded).to have_attributes(status: "refunded", resolved_by_id: staff.id, resolved_at: Time.current,
-                                            updated_at: Time.current, resolution_note: "ab", reversed_at: Time.current)
-        expect(dismissed.reload).to have_attributes(status: "dismissed", resolved_by_id: staff.id,
-                                                    resolved_at: Time.current,
-                                                    updated_at: Time.current, resolution_note: nil, reversed_at: nil)
       end
+
+      expect(refunded).to have_attributes(status: "refunded", resolved_by_id: staff.id, resolved_at: moment,
+                                          updated_at: moment, resolution_note: "ab", reversed_at: moment)
+      expect(dismissed.reload).to have_attributes(status: "dismissed", resolved_by_id: staff.id, resolved_at: moment,
+                                                  updated_at: moment, resolution_note: nil, reversed_at: nil)
     end
 
     it "writes the reversal of the payment's ledger entry for a refund only, once" do
@@ -75,7 +74,7 @@ RSpec.describe LockerPayment, "resolution and amounts", type: :model,
 
       travel_to(moment) { payment.resolve!("refunded", by: staff) }
 
-      expect(payment.reload.reversed_at).to eq(voided_at)
+      expect(payment.reload).to have_attributes(status: "refunded", reversed_at: voided_at)
     end
 
     it "names an unknown resolution in the error and changes nothing" do
@@ -88,17 +87,15 @@ RSpec.describe LockerPayment, "resolution and amounts", type: :model,
 
   describe "#mark_applied!" do
     it "applies a held payment for the user who assigned the rental, and only that payment" do
-      freeze_time do
-        payment = create(:locker_payment, :held)
-        other = create(:locker_payment, :held)
+      payment = create(:locker_payment, :held)
+      other = create(:locker_payment, :held)
 
-        expect(payment.mark_applied!(by: staff)).to be(true)
+      travel_to(moment) { expect(payment.mark_applied!(by: staff)).to be(true) }
 
-        expect(payment).to have_attributes(status: "applied", resolved_by_id: staff.id, resolved_at: Time.current,
-                                           updated_at: Time.current)
-        expect(other.reload.status).to eq("held")
-        expect(payment.mark_applied!(by: staff)).to be(false)
-      end
+      expect(payment).to have_attributes(status: "applied", resolved_by_id: staff.id, resolved_at: moment,
+                                         updated_at: moment)
+      expect(other.reload.status).to eq("held")
+      expect(payment.mark_applied!(by: staff)).to be(false)
     end
 
     it "applies without a user, and leaves a payment that is not held alone" do
@@ -147,7 +144,7 @@ amount: BigDecimal("42.50"))
       expect(payment.reload.ledger_entry_id).to be_nil
     end
 
-    it "does not link again a payment that has its entry, and keeps the loaded record in step with the stored one" do
+    it "keeps the loaded record in step with the stored one once it links the entry" do
       payment = create(:locker_payment, amount: 10)
       entry = PaymentLedgerEntry.record_payment(provider: Payments::ShopifyAdapter::PROVIDER,
                                                 provider_ref: payment.shopify_order_id, amount: 10)
@@ -156,6 +153,17 @@ amount: BigDecimal("42.50"))
 
       expect(payment.ledger_entry_id).to eq(entry.id)
       expect(payment).not_to be_changed
+    end
+
+    it "does not link again a payment whose row was linked to another entry after it was loaded" do
+      payment = create(:locker_payment, amount: 10)
+      other_entry = PaymentLedgerEntry.record_payment(provider: Payments::ShopifyAdapter::PROVIDER,
+                                                      provider_ref: "#{payment.shopify_order_id}-other", amount: 10)
+      described_class.where(id: payment.id).update_all(ledger_entry_id: other_entry.id)
+
+      expect(payment.record_in_ledger).to be_nil
+
+      expect(described_class.where(id: payment.id).pick(:ledger_entry_id)).to eq(other_entry.id)
     end
   end
 end

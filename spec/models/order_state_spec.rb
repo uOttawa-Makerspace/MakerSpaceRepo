@@ -95,7 +95,7 @@ quantity: quantity)
         queries << payload[:sql] unless payload[:name] == "SCHEMA"
       end
       begin
-        items.each { |item| [item.proficient_project.cc, item.files.attached?] }
+        items.each { |item| [item.charge, item.proficient_project.cc, item.files.attached?] }
       ensure
         ActiveSupport::Notifications.unsubscribe(subscriber)
       end
@@ -126,7 +126,7 @@ quantity: quantity)
       cart = Order.create!(user: user)
       expect { |block| cart.change_items!(&block) }.to yield_with_args(cart)
 
-      cart.update_column(:status, "completed")
+      described_class.where(id: cart.id).update_all(status: "completed")
       expect { cart.change_items! { raise "must not run" } }.to raise_error(Order::CartClosed) { |error|
         expect(error.order).to eq(cart)
         expect(error.message).to eq("order #{cart.id} is no longer in progress")
@@ -159,14 +159,16 @@ quantity: quantity)
       other = create(:user, :regular_user)
       project = create(:proficient_project, cc: 10)
       order = Order.create!(user: user, status: :completed)
+      CcMoney.create!(user: user, cc: -1, order: order)
       CcMoney.create!(user: other, cc: -10, order: order, proficient_project: project)
       CcMoney.create!(user: user, cc: 0, order: order, proficient_project: project)
       CcMoney.create!(user: user, cc: 7, order: order)
 
       expect(order.cancel!(by: admin)).to eq(:cancelled)
 
-      expect(order.cc_moneys.order(:id).pluck(:user_id, 
-:cc)).to eq([[other.id, -10], [user.id, 0], [user.id, 7], [other.id, 10]])
+      expect(order.cc_moneys.order(:id).pluck(:user_id, :cc))
+        .to eq([[user.id, -1], [other.id, -10], [user.id, 0], [user.id, 7], [user.id, 1], [other.id, 10]])
+      expect(order.cc_moneys.order(:id).last.proficient_project).to eq(project)
     end
   end
 

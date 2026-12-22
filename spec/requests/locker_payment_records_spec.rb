@@ -80,8 +80,19 @@ RSpec.describe "Locker payment records", type: :request,
   end
 
   describe "a paid order",
-    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
-                        "ShopOrderApplier::LockerHandler"] do
+    mutant_expression: [
+      "CustomWebhooksController#orders_paid",
+      "CustomWebhooksController#orders_fulfilled",
+      "ShopOrderApplier::LockerHandler",
+      "LockerPayment.insert_with_ledger_entry",
+      "LockerPayment#record_in_ledger",
+      "LockerPayment#link_ledger_entry",
+      "LockerPayment#mark_applied!",
+      "LockerPayment#resolve!",
+      "LockerPayment#resolution_columns",
+      "LockerPayment#first_reversal_time",
+      "LockerPayment#record_reversal_in_ledger",
+    ] do
     it "by card activates the rental, keeps its draft id and records one applied payment" do
       rental = with_draft(create(:locker_rental, :await_payment))
       deliver(:paid, payload(rental, id: 5001))
@@ -143,8 +154,19 @@ RSpec.describe "Locker payment records", type: :request,
   end
 
   describe "a held payment",
-    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
-                        "ShopOrderApplier::LockerHandler"] do
+    mutant_expression: [
+      "CustomWebhooksController#orders_paid",
+      "CustomWebhooksController#orders_fulfilled",
+      "ShopOrderApplier::LockerHandler",
+      "LockerPayment.insert_with_ledger_entry",
+      "LockerPayment#record_in_ledger",
+      "LockerPayment#link_ledger_entry",
+      "LockerPayment#mark_applied!",
+      "LockerPayment#resolve!",
+      "LockerPayment#resolution_columns",
+      "LockerPayment#first_reversal_time",
+      "LockerPayment#record_reversal_in_ledger",
+    ] do
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update!(state: :cancelled) } }
 
     before { deliver(:paid, payload(rental, id: 5004)) }
@@ -268,8 +290,19 @@ RSpec.describe "Locker payment records", type: :request,
   end
 
   describe "a checkout or ledger row already there",
-    mutant_expression: ["CustomWebhooksController#orders_paid", "CustomWebhooksController#orders_fulfilled",
-                        "ShopOrderApplier::LockerHandler"] do
+    mutant_expression: [
+      "CustomWebhooksController#orders_paid",
+      "CustomWebhooksController#orders_fulfilled",
+      "ShopOrderApplier::LockerHandler",
+      "LockerPayment.insert_with_ledger_entry",
+      "LockerPayment#record_in_ledger",
+      "LockerPayment#link_ledger_entry",
+      "LockerPayment#mark_applied!",
+      "LockerPayment#resolve!",
+      "LockerPayment#resolution_columns",
+      "LockerPayment#first_reversal_time",
+      "LockerPayment#record_reversal_in_ledger",
+    ] do
     let(:check_adapter) { instance_double(Payments::ShopifyAdapter) }
     let(:reports) { [] }
 

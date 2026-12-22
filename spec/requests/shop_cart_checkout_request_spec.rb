@@ -334,7 +334,7 @@ RSpec.describe "Shop cart and checkout (HTTP contract)",
     def close_cart_before_the_lock
       completed = OrderStatus.find_by!(name: "Completed")
       allow_any_instance_of(Order).to receive(:change_items!).and_wrap_original do |m, *args, &block|
-        m.receiver.update_columns(status: "completed", order_status_id: completed.id)
+        Order.where(id: m.receiver.id).update_all(status: "completed", order_status_id: completed.id)
         m.call(*args, &block)
       end
     end
