@@ -38,6 +38,14 @@ RSpec.describe "SAML sign-in page", type: :request do
           expect(page_html.at_css("input##{id}")["autocomplete"]).to eq(autocomplete)
         end
       end
+
+      it "keeps the username and empties the password box when the sign-in is refused" do
+        sign_in_with("not-the-password", locale: locale)
+
+        expect(page_html.at_css("input#username")["value"]).to eq(user.username)
+        expect(page_html.at_css("input#password")["value"]).to be_nil
+        expect(response.body).not_to include("not-the-password")
+      end
     end
   end
 

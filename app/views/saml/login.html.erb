@@ -31,7 +31,7 @@
 
     <div class="mb-3">
       <%= label_tag :password, t('saml.login.password'), class: 'visually-hidden' %>
-      <%= password_field_tag :password, params[:password], autocomplete: 'current-password', class: 'form-control', placeholder: t('saml.login.password') %>
+      <%= password_field_tag :password, nil, autocomplete: 'current-password', class: 'form-control', placeholder: t('saml.login.password') %>
     </div>
 
     <div class="mb-3">
