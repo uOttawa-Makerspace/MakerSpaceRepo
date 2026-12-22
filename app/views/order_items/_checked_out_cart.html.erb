@@ -1,6 +1,6 @@
 <%# A checked-out order, read-only: what was stored when it was paid. Reads the stored columns
     only (a legacy row may have a NULL quantity, price or amount), so it never raises. %>
-<div class="alert alert-warning" role="alert"><%= @refusal_message %></div>
+<%= render(AlertComponent.new(kind: :warning, role: "alert")) { @refusal_message } %>
 <p>This order was checked out with:</p>
 <ul class="list-unstyled">
   <% @order_items.each do |order_item| %>

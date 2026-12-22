@@ -144,6 +144,15 @@ Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs f
 
 `scripts/security_audit.sh` runs the same security checks as CI (Brakeman, bundle-audit, ruby-audit) and lists outdated gems; run it inside the devcontainer before opening a pull request.
 
+### Ruby lint
+
+`bin/ruby-lint` runs RuboCop on the repository (about 7 seconds; not on the scripts in `bin`, which rubocop-rails leaves out) and fails on new offences only. CI runs it in the `erb-lint` job, which the deploy jobs wait for. The offences the code already had are in `config/ruby-lint-baseline.txt`, as a count per file and cop; a count may fall but not rise. A method over a cyclomatic complexity of 7 is listed by name with its complexity as the count, so it may not grow, and a new one fails. (Methods of one name in a file are told apart only by rank, so two of them changed together can hide each other.)
+
+- A failure prints the file, the cop, and the count in the baseline and now (`2 -> 3`). `bundle exec rubocop <file>` shows where.
+- Fix the new offence. Where the cop is wrong for that line, use an inline `rubocop:disable` with the reason.
+- After fixing old offences or renaming a file, run `bin/ruby-lint --update` and commit the baseline. Never use it to accept a new offence.
+- A RuboCop update does not turn on the cops it adds (`NewCops: disable` in `.rubocop.yml`). A cop that got stricter can still report more on old code; update the baseline in the same pull request as the version.
+
 ### Stylesheet lint
 
 `yarn lint:css` runs stylelint over the stylesheets in `app/javascript` and `app/components` (`.scss` and `.css`, read with the `postcss-scss` parser, with the `stylelint-scss` plugin for the Sass-aware rules). The `js` CI job runs it after `yarn lint:js`. The rules are in `stylelint.config.mjs`, written out there rather than taken from a shared config. They catch mistakes only: unknown properties, values, functions, units and at-rules, invalid hex colours, duplicate properties, selectors, variables and mixins, shorthands that override earlier longhands, deprecated properties and keywords, selectors that lose to an earlier, more specific one. They do not enforce style or ordering, and they do not count hex colours or `!important`; `spec/config/style_ratchet_spec.rb` does that.

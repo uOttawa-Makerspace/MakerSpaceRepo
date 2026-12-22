@@ -25,7 +25,7 @@ RSpec.describe ScormExtractor do
     learning_module = create(:learning_module)
     package = { io: StringIO.new(zip), filename: "package.zip", content_type: "application/zip" }
     learning_module.scorm_package.attach(package)
-    learning_module.update_columns(scorm_status: LearningModule.scorm_statuses[:pending]) # rubocop:disable Rails/SkipsModelValidations
+    learning_module.update_columns(scorm_status: LearningModule.scorm_statuses[:pending])
     described_class.new(learning_module).extract
     learning_module.reload
   end

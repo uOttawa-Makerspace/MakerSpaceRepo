@@ -675,4 +675,25 @@ RSpec.describe "Volunteer tasks (HTTP contract)", type: :request, mutant_express
       expect(available).not_to include(regular.id, gone_staff.id)
     end
   end
+
+  describe "the header's Create Task button", mutant_expression: "VolunteerTasksController#index" do
+    it "is not offered to a volunteer" do
+      vol_login!(volunteer)
+
+      get volunteer_tasks_path
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(%(href="#{new_volunteer_task_path}"))
+      expect(response.body).not_to include("Create Task")
+    end
+
+    it "is offered to staff" do
+      vol_login!(staff)
+
+      get volunteer_tasks_path
+
+      expect(response.body).to include(%(href="#{new_volunteer_task_path}"))
+      expect(response.body).to include("Create Task")
+    end
+  end
 end
