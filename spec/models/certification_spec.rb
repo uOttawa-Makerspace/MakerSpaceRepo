@@ -204,10 +204,19 @@ RSpec.describe Certification, type: :model do
         expect(certification.get_badge_path).to eq("images/badges/golden.png")
       end
 
-      it "returns the no-medal path for a certification without a training session" do
-        certification = create(:certification)
-        certification.update_column(:training_session_id, nil)
-        expect(certification.reload.get_badge_path).to eq("images/badges/none.png")
+      it "returns the medal of its own level for a certification without a training session" do
+        certification = Certification.create!(user: create(:user), level: "Advanced")
+        expect(certification.get_badge_path).to eq("images/badges/golden.png")
+      end
+    end
+
+    context "#earned_level" do
+      it "is the session's level, or the certification's own without a session" do
+        session = create(:training_session, level: "Intermediate")
+        from_session = Certification.create!(user: create(:user), training_session: session, level: "Beginner")
+        without_session = Certification.create!(user: create(:user), level: "Advanced")
+
+        expect([from_session, without_session].map(&:earned_level)).to eq(%w[Intermediate Advanced])
       end
     end
 

@@ -50,6 +50,24 @@ RSpec.describe "List pages queries", :aggregate_failures, type: :request do
     end
   end
 
+  describe "the demotions list" do
+    before { sign_in_as(:admin) }
+
+    # One certification earned in a session and one earned through a project, each demoted by a staff member of its own.
+    def demote_two
+      in_session = create(:certification)
+      approval = create(:proficient_project_session,
+                        certification: Certification.create!(user: create(:user), level: "Beginner"))
+      [in_session, approval.certification].each { |record| record.deactivate(create(:user, :staff), "Unsafe") }
+    end
+
+    it_behaves_like "a list page whose queries do not grow with its rows" do
+      let(:load_page) { -> { get(demotions_admin_certifications_path) } }
+      let(:add_rows) { ->(count) { count.times { demote_two } } }
+      let(:rows_shown) { rows_in("#table-js-demotions tbody tr") }
+    end
+  end
+
   describe "the training session pages" do
     let(:space) { create(:space) }
     let(:trainer) { sign_in_as(:staff).tap { |user| user.update!(space_id: space.id) } }
