@@ -41,21 +41,24 @@ RSpec.describe ReportGenerator do
     create(:user, :student, created_at: march_10).tap { |user| user.update_columns(**columns) }
   end
 
-  it "new users: the name, username, email, gender, identity, faculty, program and student number" do
+  it "new users: the name, username, email, gender, identity, faculty, program and student number",
+     mutant_expression: ReportMutantExpressions::NEW_USERS do
     person(name: formula, username: "+1+1", email: "-101", gender: "-102", identity: "-103",
            faculty: "@SUM(1)", program: "-104", student_id: "0105")
     text = text_cells(described_class.generate_new_users_report(from, to))
     expect(text).to include(formula, "+1+1", "-101", "-102", "-103", "@SUM(1)", "-104", "0105")
   end
 
-  it "new users: the year of study and the counts stay numbers" do
+  it "new users: the year of study and the counts stay numbers",
+     mutant_expression: ReportMutantExpressions::NEW_USERS do
     person(name: "Ada", year_of_study_entered: "3")
     report = cells(described_class.generate_new_users_report(from, to))
     expect(report).to include([3, :float, false], ["Ada", :string, false])
     expect(report).to include(["Total new users", :string, false], [1, :float, false])
   end
 
-  it "new users: a year of study that is not a number is a text row label, a numbered one stays a number" do
+  it "new users: a year of study that is not a number is a text row label, a numbered one stays a number",
+     mutant_expression: ReportMutantExpressions::NEW_USERS do
     person(year_of_study_entered: "=1+1")
     person(year_of_study_entered: "1e3")
     person(year_of_study_entered: "3")

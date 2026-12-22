@@ -220,7 +220,8 @@ RSpec.describe ReportGenerator do
       expect(department.drop(1).map(&:first)).to eq(["Other Departments", "EECS"])
     end
 
-    it "new users: the user list, the identities and the departments follow the users' creation" do
+    it "new users: the user list, the identities and the departments follow the users' creation",
+       mutant_expression: ReportMutantExpressions::NEW_USERS do
       book = grid(described_class.generate_new_users_report(from, to))
       report = book["Report"]
       expect(report[(report.index { |row| row.first == "Overview" } + 1)..].first(2)).to eq([["grad", 1], ["undergrad", 1]])
@@ -228,7 +229,8 @@ RSpec.describe ReportGenerator do
       expect(blocks(book["Faculties"])[2].drop(2).map(&:first)).to eq(["Other Departments", "EECS"])
     end
 
-    it "new users: the faculties and the levels of study in alphabetical order of the stored value, a missing one last" do
+    it "new users: the faculties and the levels of study in alphabetical order of the stored value, a missing one last",
+       mutant_expression: ReportMutantExpressions::NEW_USERS do
       { "Telfer" => "community_member", "Medicine" => nil, nil => "faculty_member", "" => "unknown" }.each do |faculty, identity|
         student("Faculty #{faculty || "missing"}").update_columns(faculty: faculty, identity: identity)
       end
@@ -241,7 +243,8 @@ RSpec.describe ReportGenerator do
       )
     end
 
-    it "new users: programs with the same count in alphabetical order, a missing one last" do
+    it "new users: programs with the same count in alphabetical order, a missing one last",
+       mutant_expression: ReportMutantExpressions::NEW_USERS do
       student("Third Arts", program: "Master of Arts")
       student("Fourth None").update_columns(program: nil)
       programs = blocks(grid(described_class.generate_new_users_report(from, to))["Faculties"])[3]
@@ -370,7 +373,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_new_users_report" do
+  describe ".generate_new_users_report", mutant_expression: ReportMutantExpressions::NEW_USERS do
     on_a_server_in_another_zone
 
     let(:new_users_header) do
@@ -513,6 +516,18 @@ RSpec.describe ReportGenerator do
       student("Nora Nogender").update_columns(gender: nil)
       rows = grid(described_class.generate_new_users_report(from, to))["Demographics"]
       expect(blocks(rows).last).to eq([["Gender"], ["Female", 1], ["Male", 2], ["Other", 1], ["Unknown", 1]])
+    end
+
+    it "Report: seven blank rows for the chart, the identity counts, a blank row, then the user table" do
+      rows = sheets["Report"]
+      expect(rows[3..9]).to all(be_empty)
+      expect(rows[10..14]).to eq([["Overview"], ["undergrad", 3], ["community_member", 1], [], new_users_header])
+    end
+
+    it "Faculties: lists the most common program first" do
+      create_list(:user, 2, :student, created_at: march_10, program: "PhD Physics")
+      programs = blocks(grid(described_class.generate_new_users_report(from, to))["Faculties"])[3]
+      expect(programs[1]).to eq(["PhD Physics", 3])
     end
 
     it "includes soft-deleted users and excludes users outside the range" do

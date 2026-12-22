@@ -24,6 +24,11 @@ RSpec.describe ReportGenerator do
       expect(described_class.get_new_users(from, to)).to contain_exactly(inside)
     end
 
+    it "includes users created at the first and the last instant of the range" do
+      edges = [from, to].map { |at| create(:user, created_at: at) }
+      expect(described_class.get_new_users(from, to)).to match_array(edges)
+    end
+
     it "includes users whose account was soft-deleted" do
       deleted = create(:user, created_at: march_10)
       deleted.soft_delete!
@@ -31,7 +36,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_new_users_report" do
+  describe ".generate_new_users_report", mutant_expression: ReportMutantExpressions::NEW_USERS do
     it "returns an Axlsx package with a Demographics sheet: total, year of study, level, gender" do
       create(:user, :student, created_at: march_10, year_of_study: 3, gender: "Female")
       create(:user, :student, created_at: march_10, year_of_study: 3, gender: "Male")
@@ -192,6 +197,16 @@ RSpec.describe ReportGenerator do
   end
 
   describe "program helpers" do
+    it "files every engineering discipline and degree name the reports know" do
+      departments = ["BASc in Computer Engineering", "BASc in Electrical Engineering", "Chemical Engineering",
+                     "Biomedical Sciences"].map { |program| described_class.get_program_department(program) }
+      expect(departments).to eq(["EECS", "EECS", "Chemical & Biological", "Chemical & Biological"])
+      levels = ["BSc in Physics", "Bachelor of Arts", "Doctorate in Chemistry"].map do |program|
+        described_class.get_study_level(program)
+      end
+      expect(levels).to eq(%w[Bachelors Bachelors Doctorate])
+    end
+
     it "get_program_department buckets programs by regex, defaulting to Other Departments" do
       expect(described_class.get_program_department("BASc in Mechanical Engineering")).to eq("Mechanical")
       expect(described_class.get_program_department("BASc in Software Engineering")).to eq("EECS")
