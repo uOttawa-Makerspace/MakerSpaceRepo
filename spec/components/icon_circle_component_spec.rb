@@ -20,7 +20,7 @@ RSpec.describe IconCircleComponent, type: :component do
     solid: { info: "bg-info text-white", success: "bg-success text-white" },
     muted: { neutral: "bg-body-secondary text-body-secondary" }
   }
-  around_colour = lambda do |colour, display = "d-flex", size = "p-3 fs-4"|
+  around_colour = lambda do |colour, display = "d-flex", size = "icon-circle-medium fs-4"|
     "rounded-circle #{colour} #{display} align-items-center justify-content-center #{size} flex-shrink-0"
   end
 
@@ -47,17 +47,16 @@ RSpec.describe IconCircleComponent, type: :component do
   end
 
   {
-    small: ["d-flex", "p-2 fs-5", "fa-solid fa-coins"],
-    medium: ["d-flex", "p-3 fs-4", "fa-solid fa-coins"],
-    large: ["d-inline-flex", "p-4 fs-1", "fa-solid fa-coins"],
-    row: ["d-flex", "icon-circle-row", "fa-solid fa-coins"],
-    compact: ["d-flex", "icon-circle-compact", "fa-solid fa-coins small"]
-  }.each do |size, (display, classes, icon_classes)|
+    small: ["d-flex", "icon-circle-small fs-5"],
+    medium: ["d-flex", "icon-circle-medium fs-4"],
+    large: ["d-inline-flex", "icon-circle-large fs-1"],
+    row: ["d-flex", "icon-circle-row"]
+  }.each do |size, (display, classes)|
     it "draws the #{size} size" do
       element = circle(size: size)
 
       expect(element[:class]).to eq(around_colour.call(recipes[:soft][:warning], display, classes))
-      expect(element.find("i")[:class]).to eq(icon_classes)
+      expect(element.find("i")[:class]).to eq("fa-solid fa-coins")
     end
   end
 
@@ -70,7 +69,7 @@ RSpec.describe IconCircleComponent, type: :component do
     { look: :outline } => /has no look :outline\. It knows :soft, :solid, :muted\./,
     { look: :solid } => /has no solid kind :warning\. It knows :info, :success\./,
     { look: :muted } => /has no muted kind :warning\. It knows :neutral\./,
-    { size: :huge } => /has no size :huge\. It knows :small, :medium, :large, :row, :compact\./,
+    { size: :huge } => /has no size :huge\. It knows :small, :medium, :large, :row\./,
     { icon_style: :duotone } => /has no icon style :duotone\. It knows :solid, :regular\./
   }.each do |option, message|
     it "raises for #{option}" do

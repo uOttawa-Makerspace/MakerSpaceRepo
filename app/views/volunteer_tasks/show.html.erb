@@ -82,9 +82,7 @@
     </div>
   <% elsif @volunteer_task.status == "completed" %>
     <div class="alert alert-secondary border border-secondary-subtle bg-body-tertiary text-body-secondary rounded-3 shadow-sm mb-4 d-flex align-items-center gap-3 p-3 p-md-4">
-      <div class="rounded-circle bg-secondary-subtle text-secondary d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-        <i class="fa-solid fa-flag-checkered"></i>
-      </div>
+      <%= render IconCircleComponent.new("fa-flag-checkered", kind: :neutral) %>
       <div>
         <h6 class="fw-bold text-body-emphasis mb-0"><%= t('volunteer_area.tasks.show.completed_title') %></h6>
         <p class="small mb-0 text-body-secondary"><%= t('volunteer_area.tasks.show.completed_body') %></p>

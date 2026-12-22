@@ -15,7 +15,7 @@
 #
 # A page may also pass the attributes and layout classes of ApplicationComponent; they go on the card.
 class StatCardComponent < ApplicationComponent
-  VALUE_KINDS = { neutral: "text-body-emphasis", success: "text-success", warning: "text-warning" }.freeze
+  VALUE_KINDS = { neutral: "text-body-emphasis", success: "text-success", warning: "text-warning-emphasis" }.freeze
 
   ICON_POSITIONS = {
     after: "align-items-center justify-content-between",

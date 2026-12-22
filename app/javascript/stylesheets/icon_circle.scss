@@ -1,10 +1,21 @@
-// IconCircleComponent: the two sizes that are set in pixels, for table rows.
+// IconCircleComponent: each size is as wide as it is high, so the spot is round. The first three are the icon's own
+// size (1em) and the space around it.
+.icon-circle-small {
+  width: calc(1em + 1rem);
+  height: calc(1em + 1rem);
+}
+
+.icon-circle-medium {
+  width: calc(1em + 2rem);
+  height: calc(1em + 2rem);
+}
+
+.icon-circle-large {
+  width: calc(1em + 3rem);
+  height: calc(1em + 3rem);
+}
+
 .icon-circle-row {
   width: 36px;
   height: 36px;
-}
-
-.icon-circle-compact {
-  width: 34px;
-  height: 34px;
 }

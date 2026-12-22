@@ -316,7 +316,7 @@
                     <!-- Task Title -->
                     <td class="ps-3 ps-md-4 py-3">
                       <div class="d-flex align-items-center gap-2">
-                        <%= render IconCircleComponent.new("fa-list-check", kind: :accent, size: :compact) %>
+                        <%= render IconCircleComponent.new("fa-list-check", kind: :accent, size: :row) %>
                         <div>
                           <%= link_to vtr.volunteer_task.localized_title.capitalize, volunteer_task_path(vtr.volunteer_task.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                           <span class="text-body-secondary small"><%= task_category_name(vtr.volunteer_task.category) %></span>

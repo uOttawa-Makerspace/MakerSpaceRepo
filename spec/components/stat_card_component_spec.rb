@@ -24,7 +24,8 @@ RSpec.describe StatCardComponent, type: :component do
 
     expect(element[:class]).to eq("card border rounded-3 shadow-sm bg-body h-100")
     expect(element).to have_css(
-      "div.card-body > div.rounded-circle.bg-info-subtle.text-info-emphasis.p-3.fs-4 > i.fa-solid.fa-clock"
+      "div.card-body > div.rounded-circle.bg-info-subtle.text-info-emphasis.icon-circle-medium.fs-4 " \
+      "> i.fa-solid.fa-clock"
     )
     expect(element.find(".card-body")[:class])
       .to eq("card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2")
@@ -37,7 +38,9 @@ RSpec.describe StatCardComponent, type: :component do
     )
   end
 
-  { success: "text-success", warning: "text-warning", neutral: "text-body-emphasis" }.each do |value_kind, colour|
+  {
+    success: "text-success", warning: "text-warning-emphasis", neutral: "text-body-emphasis"
+  }.each do |value_kind, colour|
     it "writes a #{value_kind} value in #{colour}" do
       expect(card(value_kind: value_kind)).to have_css("span.h2.#{colour}", exact_text: "12")
     end

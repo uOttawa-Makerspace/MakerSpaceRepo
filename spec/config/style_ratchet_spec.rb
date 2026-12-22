@@ -160,7 +160,7 @@ RSpec.describe "Style ratchets" do
       "draw a menu of links with LinkMenuComponent."
     ],
     "Hand-written round icon spots in views, components and helpers, IconCircleComponent aside" => [
-      5, StyleRatchet.markup_without("icon_circle_component"), :icon_circles, "render IconCircleComponent."
+      4, StyleRatchet.markup_without("icon_circle_component"), :icon_circles, "render IconCircleComponent."
     ],
     "Hand-written number cards in views, components and helpers (an h6 label over an h2 value)" => [
       4, StyleRatchet.markup_without("stat_card_component"), :number_cards, "render StatCardComponent."

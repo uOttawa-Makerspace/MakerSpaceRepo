@@ -9,8 +9,7 @@
 # look:       :soft (a pale fill), :solid (the kind's colour, filled; :info and :success) or :muted (grey;
 #             :neutral only).
 # size:       :medium (beside a number or a message), :small (beside a card's heading), :large (alone above the
-#             message of an empty list), :row (beside a name in a table row) or :compact (a tighter table row,
-#             with a smaller icon).
+#             message of an empty list) or :row (beside a name in a table row).
 # icon_style: :solid or :regular (the outlined drawing).
 #
 # A page may also pass the attributes and layout classes of ApplicationComponent (class: "mb-3").
@@ -32,13 +31,12 @@ class IconCircleComponent < ApplicationComponent
     }
   }.freeze
 
-  # [the circle's display, its own classes, the icon's classes]
+  # [the circle's display, its own classes]
   SIZES = {
-    small: ["d-flex", "p-2 fs-5", nil],
-    medium: ["d-flex", "p-3 fs-4", nil],
-    large: ["d-inline-flex", "p-4 fs-1", nil],
-    row: ["d-flex", "icon-circle-row", nil],
-    compact: ["d-flex", "icon-circle-compact", "small"]
+    small: ["d-flex", "icon-circle-small fs-5"],
+    medium: ["d-flex", "icon-circle-medium fs-4"],
+    large: ["d-inline-flex", "icon-circle-large fs-1"],
+    row: ["d-flex", "icon-circle-row"]
   }.freeze
 
   ICON_STYLES = { solid: "fa-solid", regular: "fa-regular" }.freeze
@@ -49,9 +47,9 @@ class IconCircleComponent < ApplicationComponent
   def initialize(icon, kind:, look: :soft, size: :medium, icon_style: :solid, **attributes) # rubocop:disable Metrics/ParameterLists
     super(**attributes)
     colour = choose("#{look} kind", choose("look", LOOKS, look), kind)
-    display, own_size, icon_size = choose("size", SIZES, size)
+    display, own_size = choose("size", SIZES, size)
     @classes = "rounded-circle #{colour} #{display} align-items-center justify-content-center #{own_size} flex-shrink-0"
-    @icon_classes = [choose("icon style", ICON_STYLES, icon_style), checked_icon(icon), icon_size].compact.join(" ")
+    @icon_classes = "#{choose('icon style', ICON_STYLES, icon_style)} #{checked_icon(icon)}"
   end
 
   def call

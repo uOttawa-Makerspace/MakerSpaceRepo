@@ -17,7 +17,7 @@ RSpec.describe "Volunteer number cards", type: :request do
     circle = body.at_css(".rounded-circle")
     label = body.at_css("h6, .h6").xpath("text()").text.squish # without what only a screen reader gets
     [label, value.text.squish, circle.at_css("i")["class"][/fa-(?!solid|regular)[\w-]+/],
-     circle["class"][/\bbg-[\w-]+/], value["class"][/text-(body-emphasis|success|warning)/]]
+     circle["class"][/\bbg-[\w-]+/], value["class"][/text-(body-emphasis|success|warning-emphasis)/]]
   end
 
   def join(state_task = task)
@@ -77,7 +77,7 @@ RSpec.describe "Volunteer number cards", type: :request do
 
     expect(number_cards).to eq(
       [["Total Requests", "3", "fa-list-check", "bg-primary-subtle", "text-body-emphasis"],
-       ["Pending Review", "2", "fa-hourglass-half", "bg-warning-subtle", "text-warning"],
+       ["Pending Review", "2", "fa-hourglass-half", "bg-warning-subtle", "text-warning-emphasis"],
        ["Processed History", "1", "fa-circle-check", "bg-success-subtle", "text-success"]]
     )
   end
