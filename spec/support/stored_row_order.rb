@@ -2,11 +2,24 @@
 
 # A query without ORDER BY gets its rows in whatever order Postgres reads them. For a table scan that is storage
 # order, which changes as rows are updated and the space of deleted rows is reused, so a spec that relies on it
-# passes or fails by chance. store_rows_newest_first stores a table's rows again, newest (highest id) first, in a
-# fresh empty table file, and makes the rest of the example read tables by scanning them, so every unordered read
-# of that table comes back newest first. A spec uses it to prove that the code orders the rows itself.
+# passes or fails by chance. A spec uses one of these to prove that the code orders the rows itself.
+#
+# move_to_end deletes one row and inserts it again with the same values and id, which stores it apart from its old
+# place, behind the rows made just before; an update is not enough, as an index scan can still find the updated row
+# where it was. Use it to move a single row, before other rows refer to it.
+#
+# store_rows_newest_first stores a whole table's rows again, newest (highest id) first, in a fresh empty table file,
+# and makes the rest of the example read tables by scanning them, so every unordered read of that table comes back
+# newest first. It cannot be used on a table that other tables refer to (TRUNCATE refuses it).
 # TRUNCATE is transactional in Postgres: the example's rollback brings the table back as it was.
 module StoredRowOrder
+  def move_to_end(record)
+    row = record.class.unscoped.where(id: record.id)
+    attributes = row.first.attributes_before_type_cast
+    row.delete_all
+    record.class.insert!(attributes)
+  end
+
   def store_rows_newest_first(table)
     connection = ActiveRecord::Base.connection
     quoted = connection.quote_table_name(table)
