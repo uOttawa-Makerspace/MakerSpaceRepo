@@ -246,6 +246,7 @@ fr:
         linked_trainings: "formations créées au départ pour cet espace"
         keys: "clés"
         key_requests: "demandes de clés"
+        shifts: "anciens quarts de travail"
       user:
         student_id: Numéro d'étudiant
         email: Adresse courriel

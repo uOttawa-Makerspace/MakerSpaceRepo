@@ -21,7 +21,7 @@ class Space < ApplicationRecord
   has_many :shadowing_hours, dependent: :restrict_with_error
   has_many :users_with_current_space, -> { including_deleted }, class_name: "User"
   has_many :staff_spaces, dependent: :destroy
-  has_many :shifts, dependent: :destroy
+  has_many :shifts, dependent: :restrict_with_error
   has_many :sub_spaces, dependent: :destroy
   has_many :sub_space_bookings, through: :sub_spaces
   has_many :staff_needed_calendars, dependent: :destroy
@@ -32,13 +32,13 @@ class Space < ApplicationRecord
   # A space with user history cannot be deleted: walk-in safety sheets, lab sessions, training sessions (with
   # their certifications and exams), volunteer tasks (with their hours) and sub space bookings feed reports and
   # course records. Nor can a space that is still the current space of a user (users.space_id): that column is
-  # left as it is. Contact entries, events, shadowing hours, kiosk sign-ins, card reader logs and trainings that
-  # point at the space keep it too, as do keys and key requests: a regular key reads its space's keycode. The
-  # delete is refused with an explanation instead. The check runs before anything is destroyed (prepend), so the
-  # sub spaces are not taken along with their bookings.
+  # left as it is. Contact entries, events, staff shifts, shadowing hours, kiosk sign-ins, card reader logs and
+  # trainings that point at the space keep it too, as do keys and key requests: a regular key reads its space's
+  # keycode. The delete is refused with an explanation instead. The check runs before anything is destroyed
+  # (prepend), so the sub spaces are not taken along with their bookings.
   BLOCKING_ASSOCIATIONS = %i[
     walk_in_safety_sheets lab_sessions training_sessions volunteer_tasks sub_space_bookings users_with_current_space
-    contact_infos events shadowing_hours kiosk_sign_events tap_box_logs linked_trainings keys key_requests
+    contact_infos events shadowing_hours kiosk_sign_events tap_box_logs linked_trainings keys key_requests shifts
   ].freeze
   REFUSAL_KEY = :"restrict_dependent_destroy.has_many"
   before_destroy :refuse_deletion_while_history_exists, prepend: true

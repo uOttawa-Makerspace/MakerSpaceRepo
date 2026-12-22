@@ -522,7 +522,10 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         "card reader logs" => -> { TapBoxLog.create!(event_type: TapBoxLog::INFO, message: "tap", space: space) },
         "trainings first created for this space" => -> { create(:training, space_id: space.id) },
         "keys" => -> { create(:key, :regular_key_type, space: space) },
-        "key requests" => -> { create(:key_request, :all_questions_answered, space: space) }
+        "key requests" => -> { create(:key_request, :all_questions_answered, space: space) },
+        "old staff shifts" => lambda do
+          Shift.create!(space_id: space.id, start_datetime: 1.day.ago, end_datetime: 1.hour.ago)
+        end
       }
 
       history.each do |name, make|
