@@ -15,7 +15,7 @@ class KeyCertificationsController < SessionsController
 
   def update
     saved = @key_certification.attach_pdf_uploads(params)
-    @error = @key_certification.errors.full_messages.to_sentence unless saved
+    @error = ErrorSentences.of(@key_certification) unless saved
 
     respond_to do |format|
       format.html { redirect_back_or_to @user, alert: @error }

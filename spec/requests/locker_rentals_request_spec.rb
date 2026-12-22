@@ -926,8 +926,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
               params: { locker_rental: { state: "active", locker_id: "" } }
 
         expect(response).to redirect_to(locker_rentals_path)
-        expect(flash[:alert]).to start_with("Failed to update locker rental.<br>")
-        expect(flash[:alert]).to include("Locker This field is required.")
+        expect(flash[:alert]).to eq("Failed to update locker rental. Locker This field is required.")
         expect(rental.reload.state).to eq("reviewing")
       end
 

@@ -433,7 +433,7 @@ class ProjectProposalsController < SessionsController
     return validation_message(@project_proposal, key) unless @refused_files_alert
 
     others = @project_proposal.errors.reject { |e| e.attribute == :project_files && e.message == @refused_files_alert }
-    [@refused_files_alert, others.map(&:full_message).to_sentence].compact_blank.join(' ')
+    ErrorSentences.join([@refused_files_alert, *others.map(&:full_message)])
   end
 
   # The flash lives in the 4 KB cookie session, so names are shortened and capped.
@@ -444,7 +444,8 @@ class ProjectProposalsController < SessionsController
   end
 
   def truncated_error_messages(messages)
-    messages.first(3).map { |m| m.to_s.truncate(120) }.join('; ').presence || t('project_proposal.flash.some_files_not_uploaded')
+    shown = messages.first(3).map { |m| m.to_s.truncate(120) }
+    ErrorSentences.join(shown).presence || t('project_proposal.flash.some_files_not_uploaded')
   end
 
   def set_project_proposal

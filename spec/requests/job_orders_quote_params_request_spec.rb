@@ -268,6 +268,19 @@ RSpec.describe "Job order quote params", type: :request, mutant_expression: "Job
       expect(flash[:alert]).to include("RepoFile1.pdf is too large")
     end
 
+    it "names every fault of a refused staff file, each as a sentence" do
+      cap = SniffedUploadValidation::DOCUMENT_MAX_SIZE
+      allow_any_instance_of(ActiveStorage::Blob).to receive(:byte_size).and_return(cap + 1)
+      quote("job_task_quote_price_#{task.id}" => "10", "task_#{task.id}_staff_files" => [FilesTestHelper.mp4])
+      expect_quoted
+      rules = JobTask.validators_on(:staff_files)
+      types = rules.filter_map { |rule| rule.options[:allow] }.flatten.join(", ")
+      expect(flash[:alert]).to eq(
+        "These staff files were not attached: 1sec.mp4. Staff files 1sec.mp4 is too large (maximum is 200 MB). " \
+        "Staff files file should be one of #{types}."
+      )
+    end
+
     it "attaches nothing when no staff files are sent" do
       quote("job_task_quote_price_#{task.id}" => "10")
       expect_quoted

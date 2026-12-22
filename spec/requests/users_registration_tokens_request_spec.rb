@@ -900,12 +900,14 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     end
 
     it "names every strength problem in the alert and sends no mail" do
-      problems = User.find(user.id).plaintext_password_problems("abc")
       p = reset_params(user, pw: "abc")
       perform_enqueued_jobs { patch reset_password_confirmation_users_path, params: p }
       expect(response).to have_http_status(:found)
       expect(response).to redirect_to(reset_password_form_users_path(token: p[:token]))
-      expect(flash[:alert]).to eq("Your password was not changed: #{problems.to_sentence}.")
+      expect(flash[:alert]).to eq(
+        "Your password was not changed: Password is too short. " \
+        "Password does not have enough unique characters. Password is too common."
+      )
       perform_enqueued_jobs
       expect(deliveries).to be_empty
       expect(user.reload.token_version).to eq(0)

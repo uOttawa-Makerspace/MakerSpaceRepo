@@ -170,7 +170,7 @@ class VolunteerTasksController < SessionsController
   end
 
   def task_refusal(task)
-    task.errors.full_messages.to_sentence
+    ErrorSentences.of(task)
   end
 
   # New photos (at most five) are added before any ticked one is removed, so a refused photo

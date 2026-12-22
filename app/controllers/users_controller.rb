@@ -295,8 +295,8 @@ class UsersController < SessionsController
       redirect_to root_path
     elsif (problems = user.plaintext_password_problems(params[:password])).any?
       # the strength rules see the plain password
-      # A problem may already end its sentence with a full stop (the blank message does).
-      flash[:alert] = "#{t('errors.users.password_not_changed')} #{problems.to_sentence.delete_suffix('.')}."
+      reasons = ErrorSentences.sentence(ErrorSentences.join(problems))
+      flash[:alert] = "#{t('errors.users.password_not_changed')} #{reasons}"
       redirect_to reset_password_form_users_path(token: params[:token])
     else
       store_reset_password(user)
@@ -604,9 +604,9 @@ class UsersController < SessionsController
   # The validation error when the address itself was refused, otherwise the
   # address was taken by another account in the meantime.
   def email_update_failure_alert(user)
-    reason = user.errors.full_messages_for(:email).to_sentence.presence ||
+    reason = ErrorSentences.join(user.errors.full_messages_for(:email)).presence ||
              'the address may already be used by another account'
-    "The email could not be updated: #{reason}. Please request a new change."
+    "The email could not be updated: #{ErrorSentences.sentence(reason)} Please request a new change."
   end
 
   # Applies the address; false (nothing changed) when it is rejected, e.g. taken

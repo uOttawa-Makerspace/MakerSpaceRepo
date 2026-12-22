@@ -1172,7 +1172,8 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
                       images: [unreadable_image], files: [content_named_upload("run.exe", type: "application/x-msdownload")] }
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to eq(
-        "The project proposal was not saved because the type or size of these files is not allowed: run.exe. Photos could not be read as images"
+        "The project proposal was not saved because the type or size of these files is not allowed: run.exe. " \
+        "Photos could not be read as images."
       )
       expect(photo_names).to eq(["drop.png"])
       expect(file_names).to be_empty

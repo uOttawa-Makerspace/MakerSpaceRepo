@@ -431,7 +431,7 @@ class User < ApplicationRecord
   def self.email_shape_error(address)
     probe = new
     EmailValidator.new(attributes: [:email], typo_check: false).validate_each(probe, :email, address)
-    probe.errors.full_messages_for(:email).to_sentence.presence
+    ErrorSentences.join(probe.errors.full_messages_for(:email)).presence
   end
 
   REPORT_FACULTY_LABELS = { '' => 'None', 'Génie' => 'Engineering' }.freeze
