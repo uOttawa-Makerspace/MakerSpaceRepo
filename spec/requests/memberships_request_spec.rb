@@ -107,6 +107,22 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       expect(controller.instance_variable_get(:@is_user_cutoff)).to be(false)
     end
 
+    { "en" => ["Active Membership", "Active Memberships"], "fr" => ["Adhésion Active", "Adhésions Actives"] }
+      .each do |locale, (one, several)|
+      it "heads the active memberships in the singular or the plural (#{locale})" do
+        create(:membership, user: user, membership_tier: tier)
+        shop_log_in!(user)
+        heading = lambda do
+          get your_memberships_memberships_path(locale: locale)
+          Nokogiri::HTML(response.body).at_css(".alert-success h4").text.strip
+        end
+
+        expect(heading.call).to eq(one)
+        create(:membership, user: user, membership_tier: tier)
+        expect(heading.call).to eq(several)
+      end
+    end
+
     context "with a membership queued behind the current one" do
       let(:day_tier) do
         create(:membership_tier, title_en: "1 Day Membership", title_fr: "Adhésion 1 jour", duration: 1)

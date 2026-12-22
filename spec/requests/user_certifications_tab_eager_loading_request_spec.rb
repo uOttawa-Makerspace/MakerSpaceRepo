@@ -50,7 +50,10 @@ RSpec.describe "Profile certifications tab",
     end
   end
 
-  it "loads the trainings and trainers of all listed certifications in a fixed number of queries" do
+  it "loads the trainings and trainers of all listed certifications in a fixed number of queries",
+     mutant_expression: ["UsersController*", "UsersController#show", "Certification.highest_certifications",
+                         "Certification.certifications_with_training", "Certification.preload_by_origin",
+                         "Certification.highest_of"] do
     certify(create(:training), "Beginner")
     certify_through_project(create(:training), "Beginner")
     two = queries_reading_the_list

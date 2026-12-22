@@ -28,13 +28,13 @@ const bindSaveForLater = oncePerElement((button) =>
   button.addEventListener("click", function () {
     let past_exp = document.getElementById("project_proposal_past_experiences");
     let past_exp_add = past_exp.value + "|";
-    while (document.getElementsByClassName("main_ul")[0].lastChild) {
+    while (document.getElementsByClassName("main_ul")[0].firstChild) {
       past_exp_add +=
-        document.getElementsByClassName("main_ul")[0].lastChild.lastChild
+        document.getElementsByClassName("main_ul")[0].firstChild.lastChild
           .lastChild.value + ",";
       document
         .getElementsByClassName("main_ul")[0]
-        .removeChild(document.getElementsByClassName("main_ul")[0].lastChild);
+        .removeChild(document.getElementsByClassName("main_ul")[0].firstChild);
     }
     past_exp.value = past_exp_add;
   }),
@@ -92,24 +92,21 @@ const bindSubmitChecks = oncePerElement((form) =>
 const showSavedLinks = oncePerElement((savedLinks) => {
   const list = document.getElementsByClassName("main_ul")[0];
   if (list.children.length > 0) return;
-  let urls = savedLinks.value.split(/[|,]/);
-  console.log(urls);
-  if (urls[0] != "") {
-    for (let i = 1; i < urls.length; i++) {
-      if (urls[i] == "") continue;
-      //urls[i] = urls[i].split(",")[1];
-      let listItem = document.createElement("li");
-      let listDiv = document.createElement("div");
-      let listInput = document.createElement("input");
-      listDiv.classList.add("mb-3");
-      listInput.classList.add("form-control");
-      listInput.setAttribute("type", "text");
-      listInput.placeholder = "Ajoutez un lien / Add a link";
-      listInput.value = urls[i];
-      listDiv.appendChild(listInput);
-      listItem.appendChild(listDiv);
-      list.appendChild(listItem);
-    }
+  // The text ends at the first bar. Every part after it is kept as links.
+  const [, ...links] = savedLinks.value.split("|");
+  for (const url of links.join(",").split(",")) {
+    if (url == "") continue;
+    let listItem = document.createElement("li");
+    let listDiv = document.createElement("div");
+    let listInput = document.createElement("input");
+    listDiv.classList.add("mb-3");
+    listInput.classList.add("form-control");
+    listInput.setAttribute("type", "text");
+    listInput.placeholder = "Ajoutez un lien / Add a link";
+    listInput.value = url;
+    listDiv.appendChild(listInput);
+    listItem.appendChild(listDiv);
+    list.appendChild(listItem);
   }
 });
 

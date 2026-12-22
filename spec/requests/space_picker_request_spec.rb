@@ -42,7 +42,7 @@ RSpec.describe "Current space picker", type: :request, mutant_expression: "Staff
 
   it "renders on the staff dashboard as a large inline select in the heading" do
     get staff_dashboard_index_path
-    expect(attrs).to eq(base_attrs("form-select fs-2 w-auto d-inline-block"))
+    expect(attrs).to eq(base_attrs("form-select fs-2 w-auto mw-100 d-inline-block"))
     expect(options).to eq(expected_options)
     expect(picker.parent.name).to eq("h1")
   end
@@ -56,7 +56,7 @@ RSpec.describe "Current space picker", type: :request, mutant_expression: "Staff
 
   it "renders on the new training session form" do
     get new_staff_training_session_path
-    expect(attrs).to eq(base_attrs("form-select fs-3 w-auto d-inline-block pe-0"))
+    expect(attrs).to eq(base_attrs("form-select fs-3 w-auto mw-100 d-inline-block pe-5 pe-md-0"))
     expect(options).to eq(expected_options)
     expect(picker.parent.name).to eq("strong")
   end

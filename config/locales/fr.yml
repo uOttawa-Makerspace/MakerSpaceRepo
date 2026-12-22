@@ -203,10 +203,10 @@ fr:
         accept_waiver_html: "En cochant cette case, <strong>J’ACCEPTE ET J’ASSUME PLEINEMENT</strong> tous les risques et dangers pour la santé et la sécurité que peut comporter ma participation."
   exams:
     sent_to_user:
-      one: "L'examen a été envoyé à %{name}. Il contient 1 question."
+      one: "L'examen a été envoyé à %{name}. Il contient %{count} question."
       other: "L'examen a été envoyé à %{name}. Il contient %{count} questions."
     sent_to_all:
-      one: "Les examens ont été envoyés à tous les utilisateurs de cette formation. Chaque examen contient 1 question."
+      one: "Les examens ont été envoyés à tous les utilisateurs de cette formation. Chaque examen contient %{count} question."
       other: "Les examens ont été envoyés à tous les utilisateurs de cette formation. Chaque examen contient %{count} questions."
     no_questions: "Cette formation n'a aucune question à ce niveau; aucun examen n'a donc été créé."
   sessions:

@@ -5,10 +5,10 @@
     <dt class="col-sm-5"><%= t('.sign_in') %></dt>
     <dd class="col-sm-7">
       <% if refusal %>
-        <span class="badge text-bg-danger"><%= t('.cannot_sign_in') %></span>
+        <%= render BadgeComponent.new(t('.cannot_sign_in'), kind: :danger) %>
         <%= t(".refusals.#{refusal}") %>
       <% else %>
-        <span class="badge text-bg-success"><%= t('.can_sign_in') %></span>
+        <%= render BadgeComponent.new(t('.can_sign_in'), kind: :success) %>
       <% end %>
     </dd>
     <dt class="col-sm-5"><%= t('.role') %></dt>

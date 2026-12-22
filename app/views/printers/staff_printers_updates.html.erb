@@ -23,7 +23,7 @@
     <% @printer_types.each_with_index do |pt, index| %>
       <div class="mb-3">
         <h2><%= pt.name %></h2>
-        <table class="table table-striped <%= "table-#{index}" %>">
+        <%= render TableComponent.new(name: t('table_names.printers', model: pt.name), sort_name: "table-#{index}") do %>
           <thead class="table-primary text-center">
           <th>Printer Number<span onclick="sortTable('table-<%= index %>', 0)"><i class="fa-solid fa-arrow-down"></i></span></th>
           <th>User<span onclick="sortTable('table-<%= index %>', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
@@ -62,7 +62,8 @@
                             data-action="print-failed#fill" data-username="<%= last_session.user&.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
                     <% end %>
                     <div class="btn-group" role="group">
-                      <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown">Maintenance</button>
+                      <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                              data-bs-popper-config='{"strategy":"fixed"}'>Maintenance</button>
                       <ul class="dropdown-menu">
                         <li>
                           <%= button_to printer_path(printer, printer: { maintenance: !printer.maintenance }), method: :patch, class: 'dropdown-item' do %>
@@ -81,7 +82,7 @@
               <% end %>
             </tr>
           </tbody>
-        </table>
+        <% end %>
       </div>
     <% end %>
   </div>

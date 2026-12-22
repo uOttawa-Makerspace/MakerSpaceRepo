@@ -13,7 +13,7 @@ require "rails_helper"
 # locked): a stranger's failed logins cannot stop the owner from changing their
 # password, and changing it clears a timed lockout.
 RSpec.describe "Current-password re-authentication", type: :request,
-  mutant_expression: ["UsersController*", "ReauthThrottle#limit_reauth_attempts",
+  mutant_expression: ["UsersController*", "ReauthThrottle#limit_reauth_attempts", "User#count_reauth_attempt!",
                       "ReauthThrottle#current_password_submitted?"] do
   let(:password) { "asa32A353#" }
   let(:new_password) { "NewPassw0rd!x#9" }

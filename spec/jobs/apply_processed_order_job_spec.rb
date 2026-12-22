@@ -164,7 +164,7 @@ RSpec.describe ApplyProcessedOrderJob, type: :job,
       hook(payload)
       expect_retry
 
-      stub_shopify_credentials! # the config is fixed: the fake credentials are back
+      restore_credentials! # the config is fixed: the fake credentials are back
       prime_shopify_context!
       stub_shopify_graphql("query NodeMetafields", { "node" => { "metafields" => { "edges" => [
         { "node" => { "namespace" => "makerepo", "key" => "membership_db_reference", "value" => pending.id.to_s } }

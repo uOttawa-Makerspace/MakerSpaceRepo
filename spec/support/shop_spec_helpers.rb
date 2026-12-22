@@ -2,9 +2,8 @@
 
 # Shared helpers for the Shop characterization specs (chunk 8).
 #
-# * `block_external_http!` is a safety net: Shopify credentials ship in the test
-#   config, so the network is reachable from specs. Request specs go through
-#   Rack::Test, so nothing legitimate opens a socket; any attempt raises.
+# * `block_external_http!` is a safety net: request specs go through Rack::Test, so
+#   nothing legitimate opens a socket; any attempt raises.
 # * `shop_log_in!` drives the real login POST (see job_orders_request_spec).
 module ShopSpecHelpers
   class NetworkBlocked < StandardError; end

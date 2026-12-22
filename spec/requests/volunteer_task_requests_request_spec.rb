@@ -116,6 +116,71 @@ RSpec.describe "Volunteer task requests (HTTP contract)",
     end
   end
 
+  # The search results are answered without the page around them and replace one list of the page, so their
+  # page links must lead back to the page.
+  describe "page links of a searched list",
+    mutant_expression: ["VolunteerTaskRequestsController#paginate_list", "VolunteerTaskRequestsController#index"] do
+    before { vol_login!(create(:user, :staff)) }
+
+    def requests!(count, title, approval)
+      Array.new(count) do |i|
+        create(:volunteer_task_request, user: volunteer, approval: approval,
+          volunteer_task: create(:volunteer_task, title: "#{title} #{i}"))
+      end
+    end
+
+    def page
+      Nokogiri::HTML(response.body)
+    end
+
+    def rows(list)
+      page.css("#{list} tbody tr").size
+    end
+
+    def follow_page_two(key)
+      link = page.css("a[href*='#{key}=2']").first
+      expect(link).to be_present
+      expect(URI.parse(link["href"]).path).to eq(volunteer_task_requests_path)
+      get link["href"]
+    end
+
+    { "pending" => nil, "processed" => true }.each do |tab, approval|
+      it "shows page two of the searched #{tab} list on the page, on its tab, with the search applied and typed in" do
+        requests!(16, "Sweeping", approval)
+        requests!(1, "Painting", approval)
+        get public_send(:"search_#{tab}_volunteer_task_requests_path", "search_#{tab}": "sweeping")
+
+        follow_page_two("page_#{tab}")
+
+        expect(response).to have_http_status(:ok)
+        expect(page.at_css("##{tab}-pane")["class"].split).to include("active")
+        expect(page.at_css("##{tab}-tab")["class"].split).to include("active")
+        expect(page.at_css("input#search_#{tab}")["value"]).to eq("sweeping")
+        expect(rows("##{tab}-pane")).to eq(1)
+        expect(page.at_css("##{tab}-pane tbody").text).to match(/sweeping/i)
+      end
+    end
+
+    it "stays on the pending tab from a page that had been on page two of the processed list" do
+      requests!(16, "Sweeping", nil)
+      requests!(16, "Painting", true)
+      get volunteer_task_requests_path(page_processed: 2)
+
+      follow_page_two("page_pending")
+
+      expect(page.at_css("#pending-pane")["class"].split).to include("active")
+      expect(rows("#pending-pane")).to eq(1)
+      expect(rows("#processed-pane")).to eq(1)
+    end
+
+    it "leaves both search fields empty without a search" do
+      get volunteer_task_requests_path
+
+      fields = page.css("input#search_pending, input#search_processed")
+      expect(fields.map { |field| field["value"].to_s }).to eq(["", ""])
+    end
+  end
+
   describe "POST /volunteer_task_requests/create_request",
     mutant_expression: "VolunteerTaskRequestsController#create_request" do
     def assign!(user, to: task)

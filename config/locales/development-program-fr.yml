@@ -23,6 +23,8 @@ fr:
       all_videos: Toutes les videos
 
   devprog:
+    skills_page:
+      no_trainings: "Aucune formation pour cette compétence pour le moment."
     nav:
       learning_area: "Zone d'apprentissage"
       new_module: "Nouveau module"
