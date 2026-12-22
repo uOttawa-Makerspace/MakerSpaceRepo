@@ -135,7 +135,7 @@ RSpec.describe AdminChange, type: :model do
     end
   end
 
-  describe "admin lock" do
+  describe "admin lock", mutant_expression: ["AdminChange", "User#admin_lock!", "User#admin_unlock!"] do
     it "records a lock and an unlock, and nothing for a repeated one" do
       2.times { member.admin_lock!(by: admin) }
       2.times { member.admin_unlock!(by: admin) }
