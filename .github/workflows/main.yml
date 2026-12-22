@@ -303,6 +303,8 @@ jobs:
           pattern: coverage-shard-*
 
       - name: Merge coverage
+        # Named, bash runs with pipefail: a merge that fails must fail the step, not only its pipe to tee
+        shell: bash
         run: |
           shopt -s nullglob
           parts=(coverage/coverage-shard-*/.resultset.json)
