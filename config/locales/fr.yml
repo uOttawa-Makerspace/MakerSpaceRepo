@@ -238,6 +238,12 @@ fr:
         volunteer_tasks: "tâches de bénévolat"
         sub_space_bookings: "réservations de sous-espaces"
         users_with_current_space: "utilisateurs dont c'est l'espace courant"
+        contact_infos: "fiches de coordonnées"
+        events: "événements"
+        shadowing_hours: "périodes d'observation"
+        kiosk_sign_events: "connexions au kiosque"
+        tap_box_logs: "journaux des lecteurs de cartes"
+        linked_trainings: "formations créées au départ pour cet espace"
       user:
         student_id: Numéro d'étudiant
         email: Adresse courriel

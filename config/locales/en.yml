@@ -208,6 +208,12 @@ en:
         volunteer_tasks: "volunteer tasks"
         sub_space_bookings: "sub space bookings"
         users_with_current_space: "users with current space"
+        contact_infos: "contact entries"
+        events: "events"
+        shadowing_hours: "shadowing hours"
+        kiosk_sign_events: "kiosk sign-ins"
+        tap_box_logs: "card reader logs"
+        linked_trainings: "trainings first created for this space"
       user:
         student_id: "Student Number"
         email: "Email"

@@ -510,6 +510,42 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(reader.reload.space_id).to eq(space.id)
       end
 
+      # One record of each kind that keeps a space, with the name the message gives it.
+      history = {
+        "contact entries" => -> { create(:contact_info, space_id: space.id) },
+        "events" => -> { create(:event, space: space) },
+        "shadowing hours" => -> { create(:shadowing_hour, space: space) },
+        "kiosk sign-ins" => lambda do
+          user = create(:user)
+          KioskSignEvent.create!(actor: user, visitor: user, space: space, action: "sign_in", created_at: Time.current)
+        end,
+        "card reader logs" => -> { TapBoxLog.create!(event_type: TapBoxLog::INFO, message: "tap", space: space) },
+        "trainings first created for this space" => -> { create(:training, space_id: space.id) }
+      }
+
+      history.each do |name, make|
+        it "refuses both the request and the confirmation while the space has #{name}, and changes nothing" do
+          record = instance_exec(&make)
+          reader = create(:pi_reader, space: space)
+
+          refusal = "Cannot delete record because dependent #{name} exist"
+
+          destroy_space("ALPHA")
+          expect(flash[:alert]).to eq(refusal)
+          expect(space.reload.destroy_admin_id).to be_nil
+
+          space.update!(destroy_admin_id: admin.id)
+          sign_in_as(:admin)
+          expect { destroy_space("ALPHA") }.not_to(change { [Space.count, SubSpace.count, record.reload.attributes] })
+
+          expect(response).to redirect_to(admin_spaces_path)
+          expect(flash[:alert]).to eq("The space was not deleted. #{refusal}")
+          expect(flash[:notice]).to be_nil
+          expect(space.reload.destroy_admin_id).to be_nil
+          expect(reader.reload.space_id).to eq(space.id)
+        end
+      end
+
       it "records no request and says why when the space no longer saves (a blank name stored earlier)" do
         space.update_columns(name: "")
 
