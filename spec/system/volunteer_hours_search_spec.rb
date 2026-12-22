@@ -38,4 +38,20 @@ RSpec.describe "Volunteer hours per user search", type: :system do
     click_on "Search"
     expect(page).to have_css("td.username", count: 2)
   end
+
+  it "keeps an opened member's rows inside the screen of a phone, with the link to correct them in reach" do
+    task.update!(title: "Openhousepreparationmeeting")
+    Capybara.reset_sessions!
+    log_in_as(create(:user, :admin), to: volunteer_hour_per_user_volunteer_hours_path)
+
+    on_phone do
+      open_details_of("Sam Sample")
+      expect(page).to have_css("tr.collapse.show")
+      wait_for_page_settled
+      expect(crossing_elements).to eq([])
+      click_on "Correct hours"
+      expect(page).to have_css("h1", text: "Correct volunteer hours")
+      expect(crossing_elements).to eq([])
+    end
+  end
 end
