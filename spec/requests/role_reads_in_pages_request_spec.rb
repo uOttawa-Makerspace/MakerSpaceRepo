@@ -39,11 +39,14 @@ RSpec.describe "Role reads in pages", type: :request do
       Nokogiri::HTML(response.body).css("a.demote-button").size
     end
 
-    it "lets the staff member who trained the learner demote the certification" do
+    it "offers the staff member who trained the learner no demote button, which only admins can use" do
       content_login!(trainer)
       get user_path(learner.username)
 
-      expect(demote_buttons).to eq(1)
+      expect(response).to have_http_status(:ok)
+      expect(demote_buttons).to eq(0)
+      get open_modal_admin_certifications_path(id: Certification.find_by!(user: learner).id), xhr: true
+      expect(response).to have_http_status(:forbidden)
     end
 
     it "does not let another staff member demote it" do
