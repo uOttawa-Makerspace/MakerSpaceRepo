@@ -1,0 +1,45 @@
+<%# The sort and filter panels of the explore and search pages. They stand in the left column from the md breakpoint
+    up; below it they open from one button, which counts the filters on, and they start closed on every load so that
+    the projects come first. %>
+<%# What is ticked and counted is what the page's listing applies. Only the search page sets @liked_only. %>
+<% chosen = filtered_categories %>
+
+<button type="button" id="explore-filters-toggle" class="btn btn-outline-primary w-100 mb-3 d-md-none collapsed"
+        data-bs-toggle="collapse" data-bs-target="#explore-filters" aria-controls="explore-filters" aria-expanded="false">
+    <%= t('explore.sort_and_filter', count: chosen.size + (@liked_only ? 1 : 0)) %>
+    <i class="fa-solid fa-chevron-down ms-1" aria-hidden="true"></i>
+</button>
+
+<div id="explore-filters" class="collapse d-md-block" data-forget-state>
+    <fieldset class="card mb-3">
+        <legend class="card-header px-2 fs-6 fw-semibold mb-0"><%= t('home.sort.by') %></legend>
+        <div class="card-body p-2">
+            <% sort_options.each do |sort| %>
+                <div class="form-check">
+                    <%= radio_button_tag :sort, sort, checked: sort_key == sort.to_s, class: 'form-check-input', form: 'SearchForm' %>
+                    <%= label_tag "sort_#{sort}", t('home.sort')[sort], class: 'form-check-label' %>
+                </div>
+            <% end %>
+        </div>
+    </fieldset>
+
+    <fieldset class="card mb-3">
+        <legend class="card-header px-2 fs-6 fw-semibold mb-0"><%= t('explore.filter_by') %></legend>
+        <div class="card-body p-2">
+            <% if signed_in? %>
+                <div class="form-check">
+                    <%= check_box_tag :liked, '1', @liked_only, class: 'form-check-input', form: "SearchForm" %>
+                    <%= label_tag :liked, t('explore.liked'), class: 'form-check-label' %>
+                </div>
+            <% end %>
+            <% Category::FILTERS.each do |slug| %>
+                <%# A name like GNG2101/GNG2501 may break after its slash in a narrow column. %>
+                <% name = safe_join(category_filter_name(slug).split("/"), safe_join(["/", tag.wbr])) %>
+                <div class="form-check">
+                    <%= check_box_tag 'category[]', slug, chosen.include?(slug), id: "category_#{slug}", class: 'form-check-input', form: "SearchForm" %>
+                    <%= label_tag "category_#{slug}", name, for: "category_#{slug}", class: 'form-check-label' %>
+                </div>
+            <% end %>
+        </div>
+    </fieldset>
+</div>

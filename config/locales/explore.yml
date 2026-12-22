@@ -5,6 +5,10 @@ en:
     sort_by: "Sort By"
     filter_by: "Filter by"
     liked: "Your Likes"
+    sort_and_filter:
+      zero: "Sort and filter"
+      one: "Sort and filter (%{count} filter on)"
+      other: "Sort and filter (%{count} filters on)"
 
 fr:
   explore:
@@ -13,3 +17,7 @@ fr:
     sort_by: "Trier par"
     filter_by: "Filtrer par"
     liked: "Vos favoris"
+    sort_and_filter:
+      zero: "Trier et filtrer"
+      one: "Trier et filtrer (%{count} filtre actif)"
+      other: "Trier et filtrer (%{count} filtres actifs)"

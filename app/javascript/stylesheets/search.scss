@@ -1,3 +1,19 @@
 section#repositories-index {
   min-height: calc(100vh - 65px - 6rem);
 }
+
+// The button that opens the explore filters on a phone.
+#explore-filters-toggle[aria-expanded="true"] .fa-chevron-down {
+  transform: rotate(180deg);
+}
+
+// Without JavaScript nothing can open the filters: they stand open and the button is left out.
+@media (scripting: none) {
+  #explore-filters.collapse:not(.show) {
+    display: block;
+  }
+
+  #explore-filters-toggle {
+    display: none;
+  }
+}

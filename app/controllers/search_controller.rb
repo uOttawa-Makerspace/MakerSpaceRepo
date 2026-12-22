@@ -7,6 +7,7 @@ class SearchController < SessionsController
   before_action :current_user
   before_action :no_container
   before_action :set_query
+  before_action :set_liked_only, only: :search
 
   helper_method :sort_options
 
@@ -60,9 +61,14 @@ class SearchController < SessionsController
     @query ? [:relevance, *SEARCH_SORT_BY_OPTIONS] : SEARCH_SORT_BY_OPTIONS
   end
 
+  # Whether the liked filter is on. Only the search page applies it, and only for a signed-in user.
+  def set_liked_only
+    @liked_only = signed_in? && params[:liked].present?
+  end
+
   # The signed-in user's liked repositories only, when the liked filter is on.
   def liked_only(scope)
-    return scope unless signed_in? && params[:liked].present?
+    return scope unless @liked_only
 
     scope.includes(:likes).where(likes: { user_id: @user.id })
   end

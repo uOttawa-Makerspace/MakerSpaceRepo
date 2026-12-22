@@ -21,37 +21,7 @@ end %>
 <div class="container-fluid">
     <div class="row gx-3">
         <aside class="col-md-2">
-            <fieldset class="card mb-3">
-                <legend class="card-header px-2 fs-6 fw-semibold mb-0"><%= t('home.sort.by') %></legend>
-                <div class="card-body p-2">
-                    <% sort_options.each do |sort| %>
-                        <div class="form-check">
-                            <%= radio_button_tag :sort, sort, checked: sort_key == sort.to_s, class: 'form-check-input', form: 'SearchForm' %>
-                            <%= label_tag "sort_#{sort}", t('home.sort')[sort], class: 'form-check-label' %>
-                        </div>
-                    <% end %>
-                </div>
-            </fieldset>
-
-            <fieldset class="card mb-3">
-                <legend class="card-header px-2 fs-6 fw-semibold mb-0"><%= t('explore.filter_by') %></legend>
-                <div class="card-body p-2">
-                    <% if signed_in? %>
-                        <div class="form-check">
-                            <%= check_box_tag :liked, '1', params[:liked].present?, class: 'form-check-input', form: "SearchForm" %>
-                            <%= label_tag :liked, t('explore.liked'), class: 'form-check-label' %>
-                        </div>
-                    <% end %>
-                    <% Category::FILTERS.each do |slug| %>
-                        <%# A name like GNG2101/GNG2501 may break after its slash in a narrow column. %>
-                        <% name = safe_join(category_filter_name(slug).split("/"), safe_join(["/", tag.wbr])) %>
-                        <div class="form-check">
-                            <%= check_box_tag 'category[]', slug, params[:category]&.include?(slug), id: "category_#{slug}", class: 'form-check-input', form: "SearchForm" %>
-                            <%= label_tag "category_#{slug}", name, for: "category_#{slug}", class: 'form-check-label' %>
-                        </div>
-                    <% end %>
-                </div>
-            </fieldset>
+            <%= render 'search/sort_and_filter' %>
         </aside>
 
         <section class="col-md-10">
