@@ -4,8 +4,9 @@ require "rails_helper"
 
 # The page to go back to (back_to, return_to) is a whole address and can hold a link's token in its query, so the
 # request log shows neither: not in the parameters line, the redirect line or the request line. The old address of
-# the rewards page, which claim links in earlier mails use, does not show their token either.
-RSpec.describe "The request log and the page to go back to", type: :request do
+# the rewards page, which claim links in earlier mails use, does not show their token either. Nor does it show the
+# code of a space or of a key.
+RSpec.describe "The request log", type: :request do
   let(:password) { "asa32A353#" }
   let(:user) { create(:user, :regular_user) }
   let(:token) { "SecretToken123" }
@@ -59,5 +60,27 @@ RSpec.describe "The request log and the page to go back to", type: :request do
     expect(response).to redirect_to(link_page)
     expect(log_lines("Parameters:")).to contain_exactly(a_string_including('"return_to" => "[FILTERED]"'))
     expect(logged.string).not_to include(token)
+  end
+
+  it "leaves out the code of a space and of a key" do
+    space = create(:space)
+    post login_authentication_path, params: { username_email: create(:user, :admin).username, password: password }
+    logged.truncate(0)
+
+    patch update_keycode_admin_spaces_path, params: { space_id: space.id, keycode: "Code4821" }
+    post admin_spaces_path, params: { space_params: { name: "Print room", keycode: "Code4822" } }
+    post admin_keys_path,
+         params: { key: { number: 5, key_type: "keycard", status: "inventory", custom_keycode: "Code4823" } }
+
+    expect([space.reload.keycode, Space.find_by!(name: "Print room").keycode, Key.last.custom_keycode])
+      .to eq(%w[Code4821 Code4822 Code4823])
+    expect(log_lines("Parameters:")).to match(
+      [
+        a_string_including('"keycode" => "[FILTERED]"'),
+        a_string_including('"keycode" => "[FILTERED]"'),
+        a_string_including('"custom_keycode" => "[FILTERED]"')
+      ]
+    )
+    expect(logged.string).not_to include("Code482")
   end
 end
