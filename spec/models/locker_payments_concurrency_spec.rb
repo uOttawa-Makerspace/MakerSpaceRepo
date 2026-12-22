@@ -7,7 +7,8 @@ require "rails_helper"
 #   1. a rental activation vs User#deactivate!, in either order: never "active for a renter who was
 #      already deactivated" (the renter row is read FOR SHARE, which conflicts with deactivate!'s update)
 #   2. two simultaneous deliveries of the same Shopify order record one payment and activate once
-RSpec.describe LockerRental, "payments under concurrency", type: :model do
+RSpec.describe LockerRental, "payments under concurrency", type: :model,
+                                                             mutant_expression: ["LockerRental*", "LockerPayment.insert_with_ledger_entry"] do
   self.use_transactional_tests = false
   include ActiveJob::TestHelper
 

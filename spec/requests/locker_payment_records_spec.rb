@@ -7,7 +7,10 @@ require "rails_helper"
 # held payments refunded, dismissed or settled by an assignment, the checkout link (a new draft, a replaced one),
 # the draft removed when a rental is cancelled or starts a new term, and the draft sweep. Each example pins what
 # the rental and payment columns become, and the payment checkout records and ledger entries written beside them.
-RSpec.describe "Locker payment records", type: :request, mutant_expression: "CustomWebhooksController*" do
+RSpec.describe "Locker payment records", type: :request,
+  mutant_expression: ["CustomWebhooksController*", "LockerPayment.insert_with_ledger_entry", "LockerPayment#record_in_ledger",
+                      "LockerPayment#link_ledger_entry", "LockerPayment#mark_applied!", "LockerPayment#resolve!",
+                      "LockerPayment#resolution_columns", "LockerPayment#first_reversal_time", "LockerPayment#record_reversal_in_ledger"] do
   include ActiveJob::TestHelper
   include ActiveSupport::Testing::TimeHelpers
 

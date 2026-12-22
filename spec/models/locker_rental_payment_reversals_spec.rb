@@ -16,7 +16,9 @@ RSpec.describe LockerRental::PaymentReversals, type: :model do
 
   def outcome_of(payment) = rental.reverse_voided_payment(payment)&.outcome
 
-  describe "LockerPayment#reverse_voided!" do
+  describe "LockerPayment#reverse_voided!",
+           mutant_expression: ["LockerPayment#reverse_voided!", "LockerPayment#record_reversal_in_ledger", "LockerPayment#record_in_ledger",
+                               "LockerPayment#link_ledger_entry"] do
     it "reverses once: reversed_at, and one reversal entry pointing at the payment's entry, the status kept" do
       payment = paid
       expect(payment.reverse_voided!).to be(true)
