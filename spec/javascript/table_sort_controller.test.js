@@ -8,6 +8,7 @@ let application;
 afterEach(() => {
   application.stop();
   document.body.innerHTML = "";
+  document.documentElement.removeAttribute("lang");
 });
 
 const header = (text) =>
@@ -150,7 +151,32 @@ describe("table-sort", () => {
     await start(table(rows(["9", "10", "n/a", "", "2"])));
 
     sort("A");
-    expect(column()).toEqual(["", "10", "2", "9", "n/a"]);
+    expect(column()).toEqual(["", "2", "9", "10", "n/a"]);
+  });
+
+  it.each([
+    ["UM2P - 10", "UM2P - 2", "UM2P - 1"],
+    ["Dismissed by: 10 Users", "Dismissed by: 2 Users", "Dismissed by: 1 User"],
+  ])("counts a number inside a text by its value: %s", async (...texts) => {
+    await start(table(rows(texts)));
+
+    sort("A");
+    expect(column()).toEqual([...texts].reverse());
+    sort("A");
+    expect(column()).toEqual(texts);
+  });
+
+  it("keeps date keys in their order, empty cells lowest", async () => {
+    const keys = [
+      "2026-01-09T23:00:00Z",
+      "",
+      "2026-01-10T02:00:00Z",
+      "2025-12-31T10:00:00Z",
+    ];
+    await start(table(rows(keys)));
+
+    sort("A");
+    expect(column()).toEqual(["", keys[3], keys[0], keys[2]]);
   });
 
   it("sorts by the sort key a cell gives, and by its text when the key is empty", async () => {
@@ -186,6 +212,26 @@ describe("table-sort", () => {
     expect(column()).toEqual(["a", "b", "c", "d"]);
     expect(column(0, "u")).toEqual(["z", "y"]);
     expect(sorted("u")).toEqual([null, null]);
+  });
+
+  it.each(["en", "fr", ""])(
+    "sorts accented words beside their plain letters on a page in %j",
+    async (lang) => {
+      document.documentElement.lang = lang;
+      await start(table(rows(["Zoé", "Élodie", "Emma", "Adam", "eve"])));
+
+      sort("A");
+      expect(column()).toEqual(["Adam", "Élodie", "Emma", "eve", "Zoé"]);
+    },
+  );
+
+  // Swedish puts ö after z, where English puts it beside o.
+  it("orders words as the page's language does", async () => {
+    document.documentElement.lang = "sv";
+    await start(table(rows(["ö", "z", "o"])));
+
+    sort("A");
+    expect(column()).toEqual(["o", "z", "ö"]);
   });
 
   it("works from a box around the table", async () => {

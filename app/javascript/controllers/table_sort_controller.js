@@ -16,24 +16,38 @@ function isNumberColumn(keys) {
   return filled.length > 0 && filled.every((key) => NUMBER.test(key));
 }
 
-// In a column of numbers, an empty cell is lower than every number.
-function comparableKeys(keys) {
-  if (!isNumberColumn(keys)) return keys.map((key) => key.toLowerCase());
-  return keys.map((key) => (key === "" ? -Infinity : parseFloat(key)));
-}
-
-function compareKeys(a, b) {
+function compareNumbers(a, b) {
   if (a < b) return -1;
   return a > b ? 1 : 0;
+}
+
+// Texts compare as the page's language orders them, ignoring case: an accented
+// letter sorts beside its plain one, and a number inside a text counts by its
+// value.
+function textOrder() {
+  return new Intl.Collator(document.documentElement.lang || undefined, {
+    sensitivity: "accent",
+    numeric: true,
+  }).compare;
+}
+
+// The keys of a column in the form they are compared in, and how to compare
+// them. An empty cell is lower than every number, and than every text.
+function comparison(keys) {
+  if (!isNumberColumn(keys)) return { values: keys, compare: textOrder() };
+  const values = keys.map((key) => (key === "" ? -Infinity : parseFloat(key)));
+  return { values, compare: compareNumbers };
 }
 
 // Rows with equal keys keep their order in both directions.
 function sortRows(body, column, sign) {
   const rows = [...body.children];
-  const keys = comparableKeys(rows.map((row) => sortKey(row, column)));
+  const { values, compare } = comparison(
+    rows.map((row) => sortKey(row, column)),
+  );
   rows
-    .map((row, i) => ({ row, key: keys[i] }))
-    .sort((a, b) => sign * compareKeys(a.key, b.key))
+    .map((row, i) => ({ row, key: values[i] }))
+    .sort((a, b) => sign * compare(a.key, b.key))
     .forEach(({ row }) => body.appendChild(row));
 }
 

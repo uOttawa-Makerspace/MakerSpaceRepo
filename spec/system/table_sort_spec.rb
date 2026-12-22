@@ -72,6 +72,16 @@ RSpec.describe "Table sort arrows", type: :system do
     audit_accessibility
   end
 
+  it "puts an accented word beside its plain letter, not after Z" do
+    create(:announcement, :volunteer, description: "Élodie note")
+    create(:announcement, :volunteer, description: "Zoé note")
+    visit admin_announcements_path
+
+    sort_by("Description")
+    expect(page).to have_css("table.sessions-table th[aria-sort='ascending']", text: "Description")
+    expect(descriptions).to eq(["Alpha note", "Bravo note", "charlie note", "Élodie note", "Zoé note"])
+  end
+
   it "keeps a direction for each column, so a column sorts ascending on its first click" do
     sort_by("Description")
     expect(page).to have_css("table.sessions-table tbody tr:first-child td:nth-child(2)", text: "Alpha note")
