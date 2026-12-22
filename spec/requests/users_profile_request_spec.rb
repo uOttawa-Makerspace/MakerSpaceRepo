@@ -428,20 +428,23 @@ RSpec.describe "Users profile (HTTP contract)",
       expect(response.body).not_to include(repo.title)
     end
 
-    it "shows the profile's repository cards 18 to a page, newest first" do
+    it "shows the profile's repository cards 18 to a page, newest first, and numbers the tab with all of them" do
       repos = Array.new(19) do |i|
         create(:repository, owner: user, users: [user], title: format("Paged Repo %02d", i),
                             created_at: (i + 1).minutes.ago)
       end
       card_titles = -> { Nokogiri::HTML(response.body).css(".card .fs-5").map { |t| t.text.strip } }
+      tab_numbers = -> { Nokogiri::HTML(response.body).css("#user-show-links .number").map(&:text) }
 
       get user_path(user.username)
       expect(card_titles.call).to eq(repos.first(18).map(&:title))
       expect(response.body).not_to include("Paged Repo 18")
       expect(response.body).to include("Displaying")
+      expect(tab_numbers.call).to eq(%w[19 0 0])
 
       get user_path(user.username, page: 2)
       expect(card_titles.call).to eq(["Paged Repo 18"])
+      expect(tab_numbers.call).to eq(%w[19 0 0])
     end
 
     it "pages the makes tab 18 to a page on its own page key" do
@@ -459,13 +462,14 @@ RSpec.describe "Users profile (HTTP contract)",
       expect(card_titles.call).to eq(["Paged Make 18"])
     end
 
-    it "counts the makes above the makes tab and links to their next page" do
+    it "counts the makes on the makes tab and above its cards, and links to their next page" do
       own = create_list(:repository, 2, owner: user, users: [user])
       19.times { |i| create(:repository, owner: user, users: [user], title: "Make #{i}", make_id: own.first.id) }
       bar = -> { Nokogiri::HTML(response.body).at_css("section.mb-3") }
 
       get user_path(user.username, show: :makes)
       expect(bar.call.at_css("small").text.squish).to eq("Displaying 1 - 18 of 19 makes")
+      expect(Nokogiri::HTML(response.body).css("#user-show-links .number").map(&:text)).to eq(%w[2 19 0])
 
       get bar.call.at_css("a.page-link[rel='next']")["href"]
       expect(bar.call.at_css("small").text.squish).to eq("Displaying 19 - 19 of 19 makes")
