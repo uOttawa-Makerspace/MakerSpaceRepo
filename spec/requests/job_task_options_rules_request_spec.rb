@@ -215,4 +215,70 @@ RSpec.describe "Job order wizard saved input", type: :request, mutant_expression
       expect(saved_option_ids).to be_empty
     end
   end
+
+  describe "services" do
+    let(:group) { create(:job_service_group, job_type: print_type, name: "PLA", text_field: :option) }
+    let(:service) { create(:job_service, job_service_group: group, name: "PLA white") }
+
+    def choose_service(id, **extra)
+      patch job_order_job_task_path(order, task),
+            params: { step: "2", job_task: { job_service_id: id }.merge(extra) }
+    end
+
+    def expect_service_refused
+      expect_refused("Job service is not available for this task", step: 2)
+      expect(task.reload.job_service_id).to be_nil
+    end
+
+    it "refuses the row an admin's edit left behind" do
+      old_id = service.id
+      session_login!(create(:user, :admin))
+      patch admin_job_service_path(service), params: { job_service: { name: "PLA white", internal_price: 20 } }
+      session_login!(owner)
+
+      choose_service(old_id)
+
+      expect_service_refused
+    end
+
+    it "refuses a service in a deleted group" do
+      service
+      group.update_column(:is_deleted, true)
+
+      choose_service(service.id)
+
+      expect_service_refused
+    end
+
+    it "refuses a new custom service in a deleted group, and keeps none" do
+      group.update_column(:is_deleted, true)
+
+      expect do
+        patch job_order_job_task_path(order, task), params: {
+          step: "2", "job_service_name_#{group.id}" => "Glow", job_task: { job_service_id: "custom" }
+        }
+      end.not_to change(JobService, :count)
+
+      expect_service_refused
+    end
+
+    it "still saves a new custom service in a listed group" do
+      patch job_order_job_task_path(order, task), params: {
+        step: "2", "job_service_name_#{group.id}" => "Glow", job_task: { job_service_id: "custom" }
+      }
+
+      expect(task.reload.job_service).to have_attributes(name: "Glow", user_created: true, is_deleted: false)
+    end
+
+    it "keeps a since-deleted service the task already has while the rest of the step is saved" do
+      task.update!(job_service: service)
+      service.update_column(:is_deleted, true)
+
+      choose_service(service.id, user_files: [FilesTestHelper.png])
+
+      expect(flash[:alert]).to be_nil
+      expect(task.reload.job_service_id).to eq(service.id)
+      expect(task.user_files.count).to eq(1)
+    end
+  end
 end

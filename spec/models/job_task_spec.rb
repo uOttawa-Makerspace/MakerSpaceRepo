@@ -171,6 +171,46 @@ RSpec.describe JobTask, type: :model do
     end
   end
 
+  describe "the service a task is given" do
+    let(:job_type) { create(:job_type) }
+    let(:group) { create(:job_service_group, job_type: job_type) }
+    let(:order) { create(:job_order) }
+    let(:task) { order.job_tasks.create!(title: "Task #1", job_type: job_type) }
+
+    def errors_for(service)
+      task.job_service = service
+      task.valid?
+      task.errors.map(&:type)
+    end
+
+    it "may not be a deleted one, listed or custom" do
+      [false, true].each do |custom|
+        service = create(:job_service, job_service_group: group, user_created: custom, is_deleted: true)
+        task.new_custom_service = service
+        expect(errors_for(service)).to eq([:not_available_for_task])
+      end
+    end
+
+    it "may not be one in a deleted group, listed or custom" do
+      group.update_column(:is_deleted, true)
+
+      [false, true].each do |custom|
+        service = create(:job_service, job_service_group: group, user_created: custom)
+        task.new_custom_service = service
+        expect(errors_for(service)).to eq([:not_available_for_task])
+      end
+    end
+
+    it "only has to be kept by a task that already has it" do
+      service = create(:job_service, job_service_group: group)
+      task.update!(job_service: service)
+      service.update_column(:is_deleted, true)
+      group.update_column(:is_deleted, true)
+
+      expect(JobTask.find(task.id).update(title: "Renamed")).to be true
+    end
+  end
+
   describe "#custom_service_in" do
     let(:job_type) { create(:job_type) }
     let(:group) { create(:job_service_group, job_type: job_type) }

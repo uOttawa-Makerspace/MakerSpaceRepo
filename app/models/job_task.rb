@@ -161,17 +161,25 @@ class JobTask < ApplicationRecord
     job_task_options.map { |o| [o.job_option_id, o.option_file_attachment&.blob_id] }.sort_by { |o| o.map(&:to_i) }
   end
 
-  # A listed service must be in a group of the task's job type; a custom one must be the one just made for this task
-  # or already be on a task of this order.
+  # Checked only when the task is given a service, so a task keeps one that is deleted later.
   def job_service_belongs_to_task
     return if job_service.blank?
 
-    allowed =
-      if job_service.user_created?
-        job_service == new_custom_service || job_order.job_tasks.exists?(job_service_id: job_service.id)
-      else
-        job_type_id.present? && job_service.job_service_group&.job_type_id == job_type_id
-      end
-    errors.add(:job_service, :not_available_for_task) unless allowed
+    errors.add(:job_service, :not_available_for_task) if job_service_deleted? || !job_service_fits_task?
+  end
+
+  # Whether the service or its group is deleted. The wizard lists neither.
+  def job_service_deleted?
+    job_service.is_deleted || job_service.job_service_group&.is_deleted
+  end
+
+  # A listed service must be in a group of the task's job type; a custom one must be the one just made for this task
+  # or already be on a task of this order.
+  def job_service_fits_task?
+    if job_service.user_created?
+      job_service == new_custom_service || job_order.job_tasks.exists?(job_service_id: job_service.id)
+    else
+      job_type_id.present? && job_service.job_service_group&.job_type_id == job_type_id
+    end
   end
 end
