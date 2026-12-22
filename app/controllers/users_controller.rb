@@ -37,6 +37,11 @@ class UsersController < SessionsController
   # The list brings its own container, like the other project lists.
   before_action :no_container, only: :likes
 
+  # A request can mail any address that is typed, so a member can make only so many. Before the re-authentication
+  # limit: the password of a refused request is neither checked nor counted.
+  rate_limit to: 10, within: 1.hour, only: :change_email, name: 'email-change-member', by: -> { @user.id },
+             with: -> { redirect_to settings_admin_path, alert: t('users.change_email.rate_limited') }
+
   # Re-authentication (the current password on change_password / change_email) is throttled
   # per signed-in user, one budget shared with every other re-check (see ReauthThrottle).
   include ReauthThrottle

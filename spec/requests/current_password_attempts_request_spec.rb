@@ -103,11 +103,11 @@ RSpec.describe "Current-password re-authentication", type: :request,
 
     it "a blank or missing current password is a validation error and does not count" do
       log_in!
-      8.times { instance_exec("", &attempt) }
+      5.times { instance_exec("", &attempt) }
       expect(flash[:alert]).to eq("Please enter your current password.")
       expect(signed_in?).to be(true)
       5.times { instance_exec("wrong-password", &attempt) }
-      expect(signed_in?).to be(true) # 5 counted, not 13
+      expect(signed_in?).to be(true) # 5 counted, not 10
     end
   end
 

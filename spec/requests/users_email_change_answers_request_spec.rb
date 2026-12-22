@@ -152,6 +152,46 @@ RSpec.describe "Asking to change the email address", type: :request do
     end
   end
 
+  it "takes 10 requests an hour from one member, whatever the addresses, then asks to try again later" do
+    10.times { |number| ask("free#{number}@example.test") }
+    follow_redirect!
+    expect(response.body).to include(confirmation_sent)
+
+    ask("one-more@example.test")
+    expect(response).to redirect_to(settings_admin_path)
+    expect(flash.to_hash).to eq("alert" => "Too many requests, please try again later.")
+    ask("one-more@example.test", locale: "fr")
+    expect(flash.to_hash).to eq("alert" => "Trop de demandes. Veuillez réessayer plus tard.")
+    expect(delivered.size).to eq(10)
+
+    travel 61.minutes
+    post login_authentication_path, params: { username_email: user.username, password: password }
+    ask("one-more@example.test", locale: "en")
+    expect(flash[:notice]).to eq(confirmation_sent)
+  end
+
+  it "does not count the right password of a refused request as a wrong one" do
+    16.times { |number| ask("free#{number}@example.test") }
+    expect(flash[:alert]).to eq("Too many requests, please try again later.")
+
+    get settings_admin_path
+    expect(response).to have_http_status(:ok)
+    new_password = "Another4321#x"
+    patch change_password_user_path(user.username),
+          params: { user: { old_password: password, password: new_password, password_confirmation: new_password } }
+    expect(user.reload.authenticate_password(new_password)).to be_truthy
+  end
+
+  it "counts the requests of each member on their own" do
+    other = create(:user, :regular_user, locale: "en")
+    10.times { |number| ask("free#{number}@example.test") }
+
+    post login_authentication_path, params: { username_email: other.username, password: password }
+    ask("another@example.test")
+
+    expect(flash.to_hash).to eq("notice" => confirmation_sent)
+  end
+
   describe "the member's own address" do
     it "says so, in either letter case, and sends nothing" do
       ask(user.email.upcase)
