@@ -195,7 +195,7 @@ describe("accordion state", () => {
 
 describe("header login modal and quick access", () => {
   it("focuses the username field when the login modal opens", () => {
-    document.body.innerHTML = `<div id="sticky-header"></div>
+    document.body.innerHTML = `<div id="site-header"></div>
       <div id="loginModal"><input id="login_modal_username_email"></div>`;
     load();
     $("loginModal").dispatchEvent(new Event("shown.bs.modal"));
@@ -206,7 +206,7 @@ describe("header login modal and quick access", () => {
     window.happyDOM.setURL("http://localhost/spaces/3");
     document.head.innerHTML = '<meta name="csrf-token" content="tok">';
     document.title = "My Space | MakerRepo";
-    document.body.innerHTML = `<div id="sticky-header"></div><button id="add-new-quick-access"></button>`;
+    document.body.innerHTML = `<div id="site-header"></div><button id="add-new-quick-access"></button>`;
     const fetchMock = vi.fn(async () => ({}));
     vi.stubGlobal("fetch", fetchMock);
     load();
@@ -228,7 +228,7 @@ describe("header login modal and quick access", () => {
     window.happyDOM.setURL("http://localhost/admin/job_types");
     document.head.innerHTML = '<meta name="csrf-token" content="tok">';
     document.title = "New Job Type | MakerRepo";
-    document.body.innerHTML = `<div id="sticky-header"></div>
+    document.body.innerHTML = `<div id="site-header"></div>
       <button id="add-new-quick-access" data-path="/admin/job_types/new"></button>`;
     const fetchMock = vi.fn(async () => ({}));
     vi.stubGlobal("fetch", fetchMock);
