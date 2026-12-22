@@ -2,12 +2,12 @@
   <!-- Top Navigation & Header -->
   <%= render VolunteerPageHeaderComponent.new(
         crumbs: [[t('volunteer_area.shared.volunteer_tasks'), volunteer_tasks_path]],
-        current: t('volunteer_area.tasks.form.new_breadcrumb'),
+        current_crumb: t('volunteer_area.tasks.form.new_breadcrumb'),
         icon: "fa-circle-plus",
         title: t('volunteer_area.tasks.form.new_title'),
+        subtitle: t('volunteer_area.tasks.form.new_subtitle'),
         actions_layout: :single
       ) do |header| %>
-    <% header.with_subtitle { t('volunteer_area.tasks.form.new_subtitle') } %>
     <% header.with_actions do %>
       <%= link_to volunteer_tasks_path, class: "btn btn-outline-secondary w-100 w-md-auto d-inline-flex align-items-center justify-content-center gap-2" do %>
         <i class="fa-solid fa-arrow-left"></i>

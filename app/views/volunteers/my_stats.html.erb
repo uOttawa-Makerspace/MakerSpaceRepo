@@ -4,11 +4,11 @@
   <!-- Top Navigation & Header -->
   <%= render VolunteerPageHeaderComponent.new(
         crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path]],
-        current: t('volunteer_area.shared.my_stats'),
+        current_crumb: t('volunteer_area.shared.my_stats'),
         icon: "fa-chart-line",
-        title: t('volunteer_area.stats.title')
+        title: t('volunteer_area.stats.title'),
+        subtitle: t('volunteer_area.stats.subtitle')
       ) do |header| %>
-    <% header.with_subtitle { t('volunteer_area.stats.subtitle') } %>
     <% header.with_actions do %>
       <span class="badge bg-body-tertiary text-body-emphasis border border-secondary-subtle px-3 py-2 rounded-pill d-inline-flex align-items-center gap-2 small">
         <i class="fa-solid fa-user-check text-success"></i>

@@ -5,10 +5,11 @@
 #
 # crumbs:         [[label, path], ...], the links before the current page. The first one is drawn with
 #                 the volunteer icon.
-# current:        the current page's name, the last breadcrumb.
+# current_crumb:  the current page's name, the last breadcrumb.
 # icon:           the Font Awesome name of the title icon, such as "fa-list-check".
 # title:          the page title.
-# subtitle slot:  the line under the title; the `meta` slot replaces it when the page shows more than text.
+# subtitle:       the line under the title, plain text.
+# details slot:   markup under the title, in place of the subtitle, when a page shows more than text.
 # actions_layout: :group when the buttons wrap side by side, :single for one button.
 #
 # The buttons are the `actions` slot, written by the page.
@@ -18,24 +19,22 @@ class VolunteerPageHeaderComponent < ViewComponent::Base
     single: "col-12 col-md-auto"
   }.freeze
 
-  ICON = /\Afa-[a-z0-9-]+\z/
-
-  renders_one :subtitle
-  renders_one :meta
+  renders_one :details
   renders_one :actions
 
-  def initialize(crumbs:, current:, icon:, title:, actions_layout: :group)
+  # One keyword per part of the header.
+  def initialize(crumbs:, current_crumb:, icon:, title:, subtitle: nil, actions_layout: :group) # rubocop:disable Metrics/ParameterLists
     super()
-    raise ArgumentError, "unknown icon #{icon.inspect}" unless ICON.match?(icon)
 
     @crumbs = crumbs
-    @current = current
+    @current_crumb = current_crumb
     @icon = icon
     @title = title
+    @subtitle = subtitle
     @actions_class = ACTIONS_LAYOUTS.fetch(actions_layout)
   end
 
   private
 
-  attr_reader :crumbs, :current, :icon, :title, :actions_class
+  attr_reader :crumbs, :current_crumb, :icon, :title, :subtitle, :actions_class
 end

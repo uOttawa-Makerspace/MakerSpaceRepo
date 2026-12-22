@@ -2,11 +2,11 @@
   <!-- Top Navigation & Header -->
   <%= render VolunteerPageHeaderComponent.new(
         crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path]],
-        current: t('volunteer_area.shared.volunteer_tasks'),
+        current_crumb: t('volunteer_area.shared.volunteer_tasks'),
         icon: "fa-list-check",
-        title: t('volunteer_area.shared.volunteer_tasks')
+        title: t('volunteer_area.shared.volunteer_tasks'),
+        subtitle: t('volunteer_area.tasks.index.subtitle')
       ) do |header| %>
-    <% header.with_subtitle { t('volunteer_area.tasks.index.subtitle') } %>
     <% header.with_actions do %>
       <%= link_to my_tasks_volunteer_tasks_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-clipboard-user"></i>

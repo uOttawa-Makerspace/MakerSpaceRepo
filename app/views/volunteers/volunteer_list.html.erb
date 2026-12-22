@@ -2,11 +2,11 @@
   <!-- Header & Breadcrumb -->
   <%= render VolunteerPageHeaderComponent.new(
         crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path]],
-        current: t('volunteer_area.shared.directory'),
+        current_crumb: t('volunteer_area.shared.directory'),
         icon: "fa-users",
-        title: t('volunteer_area.shared.volunteer_directory')
+        title: t('volunteer_area.shared.volunteer_directory'),
+        subtitle: t('volunteer_area.list.subtitle')
       ) do |header| %>
-    <% header.with_subtitle { t('volunteer_area.list.subtitle') } %>
     <% header.with_actions do %>
       <%= link_to emails_volunteers_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-envelope"></i>

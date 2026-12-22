@@ -8,11 +8,11 @@
   <!-- Top Navigation & Header -->
   <%= render VolunteerPageHeaderComponent.new(
         crumbs: [[t('volunteer_area.shared.volunteer_tasks'), volunteer_tasks_path]],
-        current: truncate(@volunteer_task.localized_title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 30),
+        current_crumb: truncate(@volunteer_task.localized_title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 30),
         icon: "fa-file-lines",
         title: @volunteer_task.localized_title.to_s.capitalize
       ) do |header| %>
-    <% header.with_meta do %>
+    <% header.with_details do %>
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
         <!-- Category Badge -->
         <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle text-uppercase small">

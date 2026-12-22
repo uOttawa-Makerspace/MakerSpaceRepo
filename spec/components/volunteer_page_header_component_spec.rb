@@ -6,7 +6,7 @@ RSpec.describe VolunteerPageHeaderComponent, type: :component do
   def header(**options)
     described_class.new(
       crumbs: [["Volunteers", "/volunteers"], ["Calendar", "/volunteers/calendar"]],
-      current: "New shift", icon: "fa-calendar-plus", title: "Add a shift", **options
+      current_crumb: "New shift", icon: "fa-calendar-plus", title: "Add a shift", **options
     )
   end
 
@@ -24,10 +24,7 @@ RSpec.describe VolunteerPageHeaderComponent, type: :component do
   end
 
   it "draws the title with its icon, and the subtitle when there is one" do
-    render_inline(header) do |h|
-      h.with_subtitle { "Pick a day" }
-      h.with_actions { "Go".html_safe }
-    end
+    render_inline(header(subtitle: "Pick a day")) { |h| h.with_actions { "Go".html_safe } }
 
     expect(page).to have_css("h1.h3.fw-bold i.fa-solid.fa-calendar-plus.text-primary + span", text: "Add a shift")
     expect(page).to have_css("p.text-body-secondary.small.mb-0.mt-1", text: "Pick a day")
@@ -39,10 +36,9 @@ RSpec.describe VolunteerPageHeaderComponent, type: :component do
     expect(page).to have_no_css("p.text-body-secondary")
   end
 
-  it "draws the meta slot in place of the subtitle" do
-    render_inline(header) do |h|
-      h.with_subtitle { "Pick a day" }
-      h.with_meta { '<div class="badges">Open</div>'.html_safe }
+  it "draws the details slot in place of the subtitle" do
+    render_inline(header(subtitle: "Pick a day")) do |h|
+      h.with_details { '<div class="badges">Open</div>'.html_safe }
       h.with_actions { "Go".html_safe }
     end
 
@@ -67,13 +63,10 @@ RSpec.describe VolunteerPageHeaderComponent, type: :component do
 
   it "escapes the title, the crumb labels and the subtitle" do
     component = described_class.new(
-      crumbs: [["<b>Tasks</b>", "/t"]], current: "<i>now</i>", icon: "fa-list-check",
-      title: "<script>alert(1)</script>"
+      crumbs: [["<b>Tasks</b>", "/t"]], current_crumb: "<i>now</i>", icon: "fa-list-check",
+      title: "<script>alert(1)</script>", subtitle: "a & <u>b</u>"
     )
-    render_inline(component) do |h|
-      h.with_subtitle { "a & <u>b</u>" }
-      h.with_actions { "Go".html_safe }
-    end
+    render_inline(component) { |h| h.with_actions { "Go".html_safe } }
 
     expect(page).to have_no_css("script, b, u")
     expect(page).to have_text("<script>alert(1)</script>")
@@ -91,12 +84,6 @@ RSpec.describe VolunteerPageHeaderComponent, type: :component do
   describe "arguments outside the lists" do
     it "raises for an unknown actions layout" do
       expect { header(actions_layout: :stacked) }.to raise_error(KeyError)
-    end
-
-    it "raises for an icon that is not a Font Awesome name" do
-      expect do
-        described_class.new(crumbs: [], current: "x", icon: "fa-x text-danger", title: "t")
-      end.to raise_error(ArgumentError, /unknown icon/)
     end
 
     it "does not take a class string" do

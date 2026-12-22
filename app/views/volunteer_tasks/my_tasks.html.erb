@@ -18,11 +18,11 @@
   <!-- Top Navigation & Header -->
   <%= render VolunteerPageHeaderComponent.new(
         crumbs: [[t('volunteer_area.shared.volunteer_tasks'), volunteer_tasks_path]],
-        current: t('volunteer_area.shared.my_assigned_tasks'),
+        current_crumb: t('volunteer_area.shared.my_assigned_tasks'),
         icon: "fa-list-check",
-        title: t('volunteer_area.shared.my_assigned_tasks')
+        title: t('volunteer_area.shared.my_assigned_tasks'),
+        subtitle: t('volunteer_area.tasks.mine.subtitle')
       ) do |header| %>
-    <% header.with_subtitle { t('volunteer_area.tasks.mine.subtitle') } %>
     <% header.with_actions do %>
       <%= link_to transcript_volunteers_path, class: "btn btn-outline-primary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center", target: "_blank", rel: "noopener" do %>
         <i class="fa-solid fa-file-lines"></i>

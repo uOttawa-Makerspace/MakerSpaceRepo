@@ -2,11 +2,11 @@
   <!-- Top Navigation & Header -->
   <%= render VolunteerPageHeaderComponent.new(
         crumbs: [[t('volunteer_area.shared.volunteers'), volunteers_path]],
-        current: t('volunteer_area.shared.calendar'),
+        current_crumb: t('volunteer_area.shared.calendar'),
         icon: "fa-calendar-days",
-        title: t('volunteer_area.calendar.title')
+        title: t('volunteer_area.calendar.title'),
+        subtitle: t('volunteer_area.calendar.subtitle')
       ) do |header| %>
-    <% header.with_subtitle { t('volunteer_area.calendar.subtitle') } %>
     <% header.with_actions do %>
       <%= link_to shadowing_shifts_volunteers_path, class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-user-clock"></i>

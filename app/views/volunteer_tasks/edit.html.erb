@@ -2,11 +2,11 @@
   <!-- Top Navigation & Header -->
   <%= render VolunteerPageHeaderComponent.new(
         crumbs: [[t('volunteer_area.shared.volunteer_tasks'), volunteer_tasks_path], [truncate(@volunteer_task.title.presence || t('volunteer_area.shared.task_number', id: @volunteer_task.id), length: 25), volunteer_task_path(@volunteer_task)]],
-        current: t('volunteer_area.shared.edit'),
+        current_crumb: t('volunteer_area.shared.edit'),
         icon: "fa-pen-to-square",
-        title: t('volunteer_area.tasks.form.edit_title')
+        title: t('volunteer_area.tasks.form.edit_title'),
+        subtitle: t('volunteer_area.tasks.form.edit_subtitle')
       ) do |header| %>
-    <% header.with_subtitle { t('volunteer_area.tasks.form.edit_subtitle') } %>
     <% header.with_actions do %>
       <%= link_to volunteer_task_path(@volunteer_task), class: "btn btn-outline-secondary d-inline-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 justify-content-center" do %>
         <i class="fa-solid fa-eye"></i>

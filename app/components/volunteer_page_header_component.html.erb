@@ -9,16 +9,16 @@
             <% end %>
           </li>
         <% end %>
-        <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= current %></li>
+        <li class="breadcrumb-item active text-primary fw-medium" aria-current="page"><%= current_crumb %></li>
       </ol>
     </nav>
     <h1 class="h3 fw-bold text-body-emphasis mb-0 d-flex align-items-center gap-2">
       <i class="fa-solid <%= icon %> text-primary"></i>
       <span><%= title %></span>
     </h1>
-    <% if meta? %>
-      <%= meta %>
-    <% elsif subtitle? %>
+    <% if details? %>
+      <%= details %>
+    <% elsif subtitle %>
       <p class="text-body-secondary small mb-0 mt-1"><%= subtitle %></p>
     <% end %>
   </div>
