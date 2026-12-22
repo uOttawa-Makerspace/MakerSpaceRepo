@@ -99,13 +99,14 @@ table {
   div.users-count {
     cursor: pointer;
     padding: 10px;
-    &:hover div#sesh-users {
+    &:hover div#sesh-users,
+    &:focus-within div#sesh-users {
       visibility: visible;
     }
   }
 
   // As for #cert-details (staff.scss): no room to scroll to a hidden popup.
-  .table-scroll & div.users-count:not(:hover) div#sesh-users {
+  .table-scroll & div.users-count:not(:hover, :focus-within) div#sesh-users {
     width: 0;
     height: 0;
     padding: 0;
