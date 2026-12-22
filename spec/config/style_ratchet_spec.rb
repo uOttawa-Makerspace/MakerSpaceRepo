@@ -13,9 +13,13 @@ require "spec_helper"
 # - inline styles in app/views and app/components ERB templates: style= attributes and style: / "style" =>
 #   options passed to Rails helpers, both of which render a style attribute. Mail templates (app/views/*_mailer/
 #   and layouts/mailer.*) are left out: mail clients need inline styles.
-# - <table tags written by hand in app/views, where TableComponent draws the box that keeps a wide table on a
-#   phone's screen, and alert boxes written by hand there (class "alert alert-...") that AlertComponent draws.
-#   Mail templates and app/components are left out.
+# - tables written by hand in app/views and app/components (.erb and .rb): <table, tag.table and
+#   content_tag :table. TableComponent, which draws the box that keeps a wide table on a phone's screen, is the
+#   one place left out.
+# - alert boxes written by hand in the same files: one class value (a string, a list or %w) that holds both
+#   alert and an alert-... class, in either order. AlertComponent is the one place left out. Classes put
+#   together in Ruby (class_names, a variable, a second string) and in JavaScript are not counted.
+#   Mail templates are left out of both.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -25,8 +29,9 @@ module StyleRatchet
   HEX_COLOUR = /#(?:\h{8}|\h{6}|\h{3,4})(?![\w-])/
   IMPORTANT = /!\s*important\b/i
   INLINE_STYLE = /(?<![\w-])["']?style["']?(?:\s*=|:(?!:))/
-  HAND_TABLE = /<table(?![\w-])/i
-  HAND_ALERT = /(?<![\w-])alert alert-/
+  HAND_TABLE = /<table(?![\w-])|(?<![\w-])tag\.table\b|\bcontent_tag[\s(]+(?::table\b|["']table["'])/i
+  # What follows class=, class: or "class" =>: a quoted string, a list or a %w list, one capture each.
+  CLASS_VALUE = /(?<![\w-])class["']?(?:\s*=>?|:)\s*(?:"([^"]*)"|'([^']*)'|\[([^\]]*)\]|%w[\[({]([^\])}]*))/
   CSS_COMMENT = %r{/\*.*?\*/|(?<!\S)//[^\n]*}m
   TOKENS = %r{(?:\A|/)tokens/}
   MAIL_TEMPLATE = %r{\Aapp/views/(?:[^/]+_mailer/|layouts/mailer\.)}
@@ -41,9 +46,17 @@ module StyleRatchet
 
   def self.hand_tables(text) = text.scan(HAND_TABLE).size
 
-  def self.hand_alerts(text) = text.scan(HAND_ALERT).size
+  def self.hand_alerts(text) = text.scan(CLASS_VALUE).count { |values| alert_box?(values.compact.first) }
 
-  def self.view_templates = templates.grep(%r{\Aapp/views/})
+  def self.alert_box?(class_value)
+    classes = class_value.scan(/[^\s"',\[\]]+/)
+    classes.include?("alert") && classes.any? { |name| name.start_with?("alert-") }
+  end
+
+  # The views and components that write markup, without the component that draws the thing counted.
+  def self.markup_without(component)
+    glob("app/{views,components}/**/*.{erb,rb}").grep_v(MAIL_TEMPLATE).grep_v(%r{/#{component}\.})
+  end
 
   def self.stylesheets = glob("app/{javascript,components}/**/*.{scss,css}")
 
@@ -89,12 +102,12 @@ RSpec.describe "Style ratchets" do
       312, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
     ],
-    "Hand-written tables in view templates" => [
-      96, StyleRatchet.view_templates, :hand_tables,
+    "Hand-written tables in views and components, TableComponent and mail templates aside" => [
+      96, StyleRatchet.markup_without("table_component"), :hand_tables,
       "render TableComponent instead of writing <table>."
     ],
-    "Hand-written alert boxes in view templates" => [
-      43, StyleRatchet.view_templates, :hand_alerts,
+    "Hand-written alert boxes in views and components (literal classes; AlertComponent and mail aside)" => [
+      45, StyleRatchet.markup_without("alert_component"), :hand_alerts,
       "render AlertComponent instead of writing the alert classes."
     ]
   }
@@ -147,28 +160,59 @@ RSpec.describe StyleRatchet do
   end
 
   describe ".hand_tables" do
-    it "counts opening table tags, not closing ones, the Rails table helpers or longer names" do
-      html = %(<table class="a">\n<TABLE>\n</table><table-row><%= t("table.title") %><tbody>)
+    it "counts opening table tags, not closing ones, a translation key or longer names" do
+      html = %(<table class="a">\n<TABLE>\n</table><table-row><%= t("table.title") %><tbody><%= tag.tbody %>)
       expect(described_class.hand_tables(html)).to eq(2)
+    end
+
+    it "counts the Rails helpers that build a table" do
+      erb = [
+        %(<%= tag.table do %><% end %><%= content_tag :table do %><% end %>),
+        %(<%= content_tag(:table, rows) %><%= content_tag "table", rows %><%= content_tag('table') %>),
+      ].join
+      expect(described_class.hand_tables(erb)).to eq(5)
     end
   end
 
   describe ".hand_alerts" do
-    it "counts alert boxes written in a class, in HTML or a Rails helper" do
-      erb = %(<div class="alert alert-info"></div><%= tag.div "x", class: 'mb-2 alert alert-danger' %>)
-      expect(described_class.hand_alerts(erb)).to eq(2)
+    it "counts an alert box written in an HTML class, in either quote and either order" do
+      html = [
+        %(<div class="alert alert-info"></div><p class='alert-danger mb-2 alert'></p>),
+        %(<b class="alert mb-2 alert-<%= type %>"></b>),
+      ].join
+      expect(described_class.hand_alerts(html)).to eq(3)
     end
 
-    it "does not count other classes that hold the word, or a JavaScript alert" do
-      html = %(<i class="custom-alert alert-icon" data-x="flash-alert alert-x"></i><script>alert("a")</script>)
+    it "counts one written in the class given to a Rails helper, as a string or a list" do
+      erb = [
+        %(<%= tag.div "x", class: 'mb-2 alert alert-danger' %><%= tag.div "x", "class" => "alert alert-info" %>),
+        %(<%= tag.div "x", :class => "alert-info alert" %><%= tag.div class: ["alert", "alert-info"] %>),
+        %(<%= tag.div class: %w[alert-info mb-2 alert] %>),
+      ].join
+      expect(described_class.hand_alerts(erb)).to eq(5)
+    end
+
+    it "does not count other classes that hold the word, one half alone, or a JavaScript alert" do
+      html = [
+        %(<i class="custom-alert alert-icon" data-x="flash-alert alert-x"></i><b class="alert"></b>),
+        %(<p class="alert-link"></p><div data-class="alert alert-info"></div><script>alert("a")</script>),
+      ].join
       expect(described_class.hand_alerts(html)).to eq(0)
     end
   end
 
-  describe ".view_templates" do
-    it "holds views only, without mail templates" do
-      expect(described_class.view_templates).to all(start_with("app/views/"))
-      expect(described_class.view_templates.grep(StyleRatchet::MAIL_TEMPLATE)).to eq([])
+  describe ".markup_without" do
+    it "holds views and components, templates and classes, without mail templates" do
+      files = described_class.markup_without("alert_component")
+
+      expect(files).to include("app/views/layouts/application.html.erb", "app/components/table_component.html.erb",
+                               "app/components/table_component.rb")
+      expect(files.grep(StyleRatchet::MAIL_TEMPLATE)).to eq([])
+    end
+
+    it "leaves out the named component's class and template, and nothing that only ends like it" do
+      expect(described_class.markup_without("table_component").grep(%r{/table_component\.})).to eq([])
+      expect(described_class.markup_without("component")).to include("app/components/alert_component.rb")
     end
   end
 
