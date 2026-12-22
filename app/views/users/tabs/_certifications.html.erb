@@ -7,6 +7,7 @@
 <% if certifications.empty? %>
   <p class="fs-4"><%= t('.none') %></p>
 <% else %>
+<div class="table-responsive">
 <table class="table table-striped text-center">
   <thead class="text-uppercase">
   <tr>
@@ -54,6 +55,7 @@
     <% end %>
   </tbody>
 </table>
+</div>
 <% end %>
 
 <% if @user.admin? %>
