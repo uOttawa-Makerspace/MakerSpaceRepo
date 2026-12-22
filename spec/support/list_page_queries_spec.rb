@@ -57,7 +57,8 @@ RSpec.describe ListPageQueries do
 
   it "tells two long statements apart that differ only at the end" do
     columns = (0..80).map { |i| "t0.c#{i} AS t0_r#{i}" }.join(", ")
-    first, second = ["SELECT #{columns} FROM a WHERE x", "SELECT #{columns} FROM a WHERE y"]
+    first = "SELECT #{columns} FROM a WHERE x"
+    second = "SELECT #{columns} FROM a WHERE y"
     expect(described_class.difference([first, first, second], [first, second, second]).values).to eq([[2, 1], [1, 2]])
   end
 
