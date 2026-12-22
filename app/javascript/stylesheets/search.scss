@@ -1,38 +1,3 @@
 section#repositories-index {
   min-height: calc(100vh - 65px - 6rem);
 }
-
-// Custom modern hover effect for Bootstrap cards
-.repository-card {
-  transition:
-    transform 0.2s ease-in-out,
-    box-shadow 0.2s ease-in-out;
-  border-radius: 0.5rem;
-
-  &:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.175) !important;
-  }
-
-  .repo-display-wrapper {
-    height: 220px;
-    background-size: cover;
-    background-position: center;
-    border-top-left-radius: 0.5rem;
-    border-top-right-radius: 0.5rem;
-    transition: opacity 0.2s ease-in-out;
-
-    &:hover {
-      opacity: 0.9;
-    }
-  }
-}
-
-// Legacy featured styling
-a.featured {
-  font:
-    400 0.9rem "Roboto",
-    helvetica,
-    sans-serif;
-  color: var(--bs-secondary-color);
-}

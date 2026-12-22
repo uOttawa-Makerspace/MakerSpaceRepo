@@ -60,8 +60,8 @@
       <br />
     <% end %>
     <br />
-    <table class="training-session-users-table table table-striped">
-        Users in this training session
+    Users in this training session
+    <%= render TableComponent.new(name: t('table_names.session_users'), sort_name: 'training-session-users-table') do %>
         <thead class="table-primary">
         <tr class="text-center">
            <th class="action-header">Remove From This Session</th>
@@ -92,10 +92,10 @@
           <td class="certifications-cell">
             <% if user.certifications.first.present? %>
               <% user.certifications.each do |certification| %>
-                <div class="cert-name" style="display:inline" >
+                <div class="cert-name" style="display:inline" tabindex="0" data-controller="floating-popup">
                   <div class="cert-holder" style="display:inline">
                     <%= certification.training.localized_name %>
-                    <div id="cert-details" style="display:inline">
+                    <div id="cert-details" style="display:inline" data-floating-popup-target="popup">
                       <%= certification.training.localized_name %> <br>
                       <%= certification.trainer.name %> <br>
                       <%= certification.updated_at.strftime('%B %d, %Y') %>
@@ -107,7 +107,7 @@
             <% end %>
           </td>
           <td>
-            <% exams = @current_training_session.exams.where(user_id: user.id).order(:created_at) %>
+            <% exams = @exams_by_user.fetch(user.id, []) %>
             <% if !exams.blank? %>
               <% exams.each_with_index do |exam, i| %>
                 E<%= i + 1 %>:
@@ -124,10 +124,10 @@
               <br />
             <% end %>
           </td>
-          <td><%= (Certification.held_by(user.id, @current_training_session.training_id, @current_training_session.level).exists? ? @current_training_session.training.name : nil) || 'None' %></td>
+          <td><%= (@holder_ids.include?(user.id) ? @current_training_session.training.name : nil) || 'None' %></td>
         </tr>
       <% end %>
-    </table>
+    <% end %>
     <br />
     <br />
     <div class="text-center">
@@ -143,8 +143,8 @@
     </div>
     <br />
     <br />
-    <table class="space-users-table table table-striped">
-        Users inside <%= @current_training_session.space&.name %>
+    Users inside <%= @current_training_session.space&.name %>
+    <%= render TableComponent.new(name: t('table_names.space_users', space: @current_training_session.space&.name), sort_name: 'space-users-table') do %>
       <thead class="table-primary">
         <tr class="text-center">
            <th class="action-header">Add To This Session</th>
@@ -153,7 +153,7 @@
            <th>Certifications <span onclick="sortTable('space-users-table', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
          </tr>
       </thead>
-      <% (@current_training_session.space&.signed_in_users || []).each do |user| %>
+      <% @people_inside.each do |user| %>
         <% unless @current_training_session.users.include? user %>
           <tr>
             <td class="action-cell">
@@ -174,10 +174,10 @@
             <td class="certifications-cell">
               <% if user.certifications.first.present? %>
                 <% user.certifications.each do |certification| %>
-                    <div class="cert-name" style="display:inline" >
+                    <div class="cert-name" style="display:inline" tabindex="0" data-controller="floating-popup">
                       <div class="cert-holder" style="display:inline">
                         <%= certification.training.localized_name %>
-                        <div id="cert-details" style="display:inline">
+                        <div id="cert-details" style="display:inline" data-floating-popup-target="popup">
                           <%= certification.training.localized_name %> <br>
                           <%= certification.trainer.name %> <br>
                           <%= certification.updated_at.strftime('%B %d, %Y') %>
@@ -191,7 +191,7 @@
           </tr>
         <% end %>
       <% end %>
-    </table>
+    <% end %>
     <br />
     <br />
       <% if @user.admin? || @current_training_session.user == @user %>

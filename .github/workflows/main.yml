@@ -16,8 +16,9 @@ permissions:
   contents: read
   packages: write
 
+# No job gets the credentials key: the test environment has its own made-up credentials
+# (config/test_credentials.rb), so runs for Dependabot and forks are the same as any other.
 env:
-  RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
   RAILS_ENV: test
   RUBYOPT: "-W0"
 
@@ -147,9 +148,6 @@ jobs:
           if [ ! -f certs/saml.crt ]; then
             openssl req -x509 -newkey rsa:2048 -keyout certs/saml.key -out certs/saml.crt -days 365 -nodes -subj "/C=CA/ST=Ontario/L=Ottawa/O=uOttawa/OU=Richard L'Abbé Makerspace/CN=makerepo.com/emailAddress=ci@makerepo.com"
           fi
-
-      - name: Create Credentials File
-        run: echo '${{ secrets.CREDENTIALS_JSON }}' > config/makerepo-1632742c49cc.json
 
       # System specs drive headless Chrome. ubuntu-latest ships matched Google Chrome
       # (on PATH) and chromedriver ($CHROMEWEBDRIVER); spec/support/system.rb reads

@@ -45,6 +45,7 @@ A new route also gets its row in `spec/fixtures/role_matrix.yml`; `spec/controll
 
 ## Outside services
 
+- The test environment has its own made-up credentials (`config/test_credentials.rb`) and needs no key, so the suite also runs for Dependabot and forks. When code reads a new credential that a spec needs, add a made-up value there; a section left out reads as not configured.
 - Stub outside services (Shopify, Google, GitHub, any HTTP) at the boundary. WebMock blocks real connections in specs (`spec/support/webmock.rb`); add a stub for the exact request, or use the helpers in `spec/support/` that already exist for Shopify.
 - Development credentials can reach live services. Never run a spec, script or console session that would call them for real.
 

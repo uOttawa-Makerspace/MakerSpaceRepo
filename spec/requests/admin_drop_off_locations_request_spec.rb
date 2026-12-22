@@ -55,6 +55,15 @@ RSpec.describe "Admin drop-off locations", type: :request, mutant_expression: "A
       expect(DropOffLocation.last.name).to eq("Lab door")
     end
 
+    it "creates from what the New page's form sends" do
+      get new_admin_drop_off_location_path
+      field = Nokogiri::HTML5(response.body).at_css("form[action='#{admin_drop_off_locations_path}'] input[type=text]")
+
+      expect { post admin_drop_off_locations_path, params: { field["name"] => "Lab door" } }
+        .to change { DropOffLocation.where(name: "Lab door").count }.by(1)
+      expect(response).to redirect_to(admin_drop_off_locations_path)
+    end
+
     it "refuses a blank or missing name and says why" do
       expect { post admin_drop_off_locations_path, params: { name: "" } }.not_to change(DropOffLocation, :count)
       expect(response).to redirect_to(admin_drop_off_locations_path)

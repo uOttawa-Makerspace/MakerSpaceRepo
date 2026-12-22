@@ -785,12 +785,13 @@ class SubSpaceBookingController < SessionsController
     @user.admin? && !booking.owned_by?(@user)
   end
 
-  # The bookings of one status (a SubSpaceBooking status scope) that have not ended yet.
+  # The bookings of one status (a SubSpaceBooking status scope) that have not ended yet, the first asked for first
+  # among those that start together.
   def current_bookings(in_status, page_key: "pending_page")
     scope = in_status
               .where("sub_space_bookings.end_time > ?", @current_time)
               .includes(:display_user, sub_space: :space)
-              .order(start_time: :asc)
+              .order(start_time: :asc, id: :asc)
 
     pagy(scope, page_key: page_key, limit: 15)
   end

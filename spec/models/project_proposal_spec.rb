@@ -24,6 +24,24 @@ RSpec.describe ProjectProposal, type: :model do
       end
     end
 
+    context "project_cost" do
+      { en: "Coût prévu du projet invalide / Estimated cost can not be below 0",
+        fr: "Le coût prévu du projet ne peut pas être inférieur à 0." }.each do |locale, message|
+        it "gives the same message for a missing, non-numeric or negative cost in #{locale}" do
+          [nil, "abc", -1].each do |cost|
+            proposal = ProjectProposal.new(project_cost: cost)
+
+            said = I18n.with_locale(locale) do # the message is worded when it is read
+              proposal.validate
+              proposal.errors[:project_cost]
+            end
+
+            expect(said).to eq([message]), "for #{cost.inspect}"
+          end
+        end
+      end
+    end
+
     context "email" do
       it do
         should validate_presence_of(:email).with_message(

@@ -1207,6 +1207,10 @@ class User < ApplicationRecord
     viewer == self || viewer.staff?
   end
 
+  def certifications_visible_to?(viewer)
+    viewer == self || viewer.staff?
+  end
+
   # The CC Money balance is private to its owner and staff; reputation is public.
   def cc_balance_visible_to?(viewer)
     viewer == self || viewer.staff?
@@ -1529,7 +1533,7 @@ class User < ApplicationRecord
 
   # Trainings with no active certification (see held_training_ids).
   def remaining_trainings
-    Training.all.where.not(id: held_training_ids)
+    Training.where.not(id: held_training_ids).order(:id)
   end
 
   # Holds an active certification in a training whose English name contains "Shop Fundamentals"

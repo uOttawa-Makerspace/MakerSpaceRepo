@@ -89,6 +89,7 @@ class JobTasksController < SessionsController
       .where(job_types: { id: @job_task.job_type_id })
       .where("job_options.is_deleted = FALSE OR job_options.id IN (?)",
             @job_task.job_task_options.pluck(:job_option_id))
+      .order(:id)
     @task_options_by_option = @job_task.job_task_options.includes(option_file_attachment: :blob).index_by(&:job_option_id)
     @other_task_by_option = @job_task.other_task_ids_using(@options.select(&:is_job_wide).map(&:id))
   end

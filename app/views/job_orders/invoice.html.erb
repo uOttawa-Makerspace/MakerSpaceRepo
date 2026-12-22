@@ -2,6 +2,7 @@
 <html lang="<%= I18n.locale %>">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= t('job_orders.invoice_page.title') %></title>
 
   <style>
@@ -80,6 +81,22 @@
               width: 100%;
               display: block;
               text-align: center;
+          }
+
+          /* Long links and file names wrap, and the logo shrinks, so the table fits a phone. */
+          .invoice-box table td:first-child {
+              overflow-wrap: anywhere;
+          }
+
+          /* A price or the total stays on one line. */
+          .invoice-box table tr.item td:nth-child(2),
+          .invoice-box table tr.total td:nth-child(2) {
+              white-space: nowrap;
+          }
+
+          .invoice-box img {
+              max-width: 100%;
+              height: auto;
           }
       }
 

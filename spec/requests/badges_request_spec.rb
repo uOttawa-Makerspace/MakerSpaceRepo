@@ -365,6 +365,20 @@ RSpec.describe "Badges, licenses and the development-program pages",
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Laser EN")
     end
+
+    { "en" => "No trainings for this skill yet.",
+      "fr" => "Aucune formation pour cette compétence pour le moment." }.each do |locale, message|
+      it "says in #{locale} that a skill without trainings has none, and only for that skill" do
+        empty = create(:skill)
+        log_in!(earner)
+
+        get skills_development_programs_path(locale: locale)
+
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("#panel-#{empty.id}").text.strip).to eq(message)
+        expect(page.at_css("#panel-#{skill.id}").text).not_to include(message)
+      end
+    end
   end
 
   describe "POST /development_programs/join_development_program",

@@ -52,7 +52,7 @@ RSpec.describe "Proficient project title and description by language", type: :re
     end
   end
 
-  shared_examples "the English text" do |locale|
+  shared_examples "the English text" do |locale, cart_label|
     it "shows the English title on the project cards and in the project details (#{locale})" do
       get proficient_projects_path(locale:)
       expect(doc.css("h6.fw-bold strong").map(&:text)).to include("Laser coaster")
@@ -75,7 +75,7 @@ RSpec.describe "Proficient project title and description by language", type: :re
     it "shows the English title in the cart, the orders and the kits (#{locale})" do
       cart_for(member).order_items.create!(proficient_project: project, quantity: 1)
       get carts_path(locale:)
-      expect(page_text).to include("Proficient Project: Laser coaster")
+      expect(page_text).to include("#{cart_label} Laser coaster")
 
       completed_order_item
       get orders_path(locale:)
@@ -88,8 +88,8 @@ RSpec.describe "Proficient project title and description by language", type: :re
   end
 
   describe "English text", mutant_expression: ["OrderItemsController#create", "OrderItemsController#update"] do
-    include_examples "the English text", "en"
-    include_examples "the English text", "fr"
+    include_examples "the English text", "en", "Proficient Project:"
+    include_examples "the English text", "fr", "Projet de compétence :"
 
     it "names the English title in the member's project mails, whatever their language" do
       expect(deliver { MsrMailer.send_kit_email(member, project.id) }).to include("projet Laser coaster")
@@ -136,7 +136,7 @@ RSpec.describe "Proficient project title and description by language", type: :re
     it "shows the French title in the cart, the orders and the kits of French pages" do
       cart_for(member).order_items.create!(proficient_project: project, quantity: 1)
       get carts_path(locale: "fr")
-      expect(page_text).to include("Proficient Project: Sous-verre au laser")
+      expect(page_text).to include("Projet de compétence : Sous-verre au laser")
 
       completed_order_item
       get orders_path(locale: "fr")

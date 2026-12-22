@@ -200,6 +200,16 @@ class TrainingSession < ApplicationRecord
     CertifyResult.new(duplicates: duplicates, failed: failed.keys, reasons: failed, self_skipped: self_skipped)
   end
 
+  # The session's exams by the id of the user who took them, each user's oldest first.
+  def exams_by_user
+    exams.order(:created_at).group_by(&:user_id)
+  end
+
+  # The ids of the enrolled users who already hold the session's training at its level (Certification.held_by).
+  def holder_ids
+    Certification.held_by(users.map(&:id), training_id, level).pluck(:user_id).to_set
+  end
+
   # Whether the session's training has questions at the session's level, so an exam can be drawn from them.
   def questions_at_level?
     training.questions.exists?(level:)

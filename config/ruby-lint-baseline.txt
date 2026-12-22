@@ -241,8 +241,6 @@
 1	app/controllers/rfid_controller.rb	Style/MixinUsage
 4	app/controllers/saml_idp_controller.rb	Layout/LineLength
 1	app/controllers/saml_idp_controller.rb	Metrics/AbcSize
-1	app/controllers/search_controller.rb	Metrics/AbcSize
-1	app/controllers/search_controller.rb	Rails/IndexBy
 3	app/controllers/sessions_controller.rb	Layout/LineLength
 2	app/controllers/sessions_controller.rb	Lint/ImplicitStringConcatenation
 1	app/controllers/sessions_controller.rb	Metrics/AbcSize
@@ -333,7 +331,6 @@
 2	app/helpers/job_orders_helper.rb	Rails/HelperInstanceVariable
 1	app/helpers/learning_area_helper.rb	Rails/HelperInstanceVariable
 1	app/helpers/learning_area_helper.rb	Style/HashLikeCase
-1	app/helpers/locker_rentals_helper.rb	Style/IfUnlessModifier
 1	app/helpers/staff_dashboard_helper.rb	Layout/LineLength
 1	app/helpers/staff_dashboard_helper.rb	Style/ConditionalAssignment
 1	app/helpers/staff_dashboard_helper.rb	Style/IfUnlessModifier
@@ -1689,7 +1686,7 @@
 2	spec/requests/project_proposals_request_spec.rb	Metrics/AbcSize
 3	spec/requests/project_proposals_request_spec.rb	Style/StringConcatenation
 29	spec/requests/public_pages_translation_request_spec.rb	Layout/LineLength
-17	spec/requests/public_repository_pages_translation_request_spec.rb	Layout/LineLength
+16	spec/requests/public_repository_pages_translation_request_spec.rb	Layout/LineLength
 19	spec/requests/questions_request_spec.rb	Layout/LineLength
 1	spec/requests/questions_request_spec.rb	Lint/AmbiguousBlockAssociation
 3	spec/requests/questions_request_spec.rb	Style/RegexpLiteral
@@ -1740,7 +1737,7 @@
 7	spec/requests/shop_order_routing_spec.rb	Layout/LineLength
 9	spec/requests/shop_order_routing_spec.rb	Metrics/CyclomaticComplexity	writes_during
 1	spec/requests/shop_order_routing_spec.rb	Metrics/PerceivedComplexity
-19	spec/requests/shopify_http_contract_spec.rb	Layout/LineLength
+18	spec/requests/shopify_http_contract_spec.rb	Layout/LineLength
 1	spec/requests/shopify_http_contract_spec.rb	Rails/IndexWith
 1	spec/requests/sign_up_language_request_spec.rb	Layout/LineLength
 2	spec/requests/signup_captcha_request_spec.rb	Layout/LineLength
@@ -1947,7 +1944,6 @@
 2	spec/support/shop_spec_helpers.rb	Style/AccessorGrouping
 1	spec/support/shopify_context_isolation.rb	Layout/LineLength
 2	spec/support/shopify_http_helpers.rb	Layout/LineLength
-1	spec/support/shopify_http_helpers.rb	Metrics/AbcSize
 2	spec/support/spaces_spec_helpers.rb	Metrics/AbcSize
 1	spec/support/spaces_spec_helpers.rb	Rails/TimeZone
 1	spec/support/spaces_spec_helpers.rb	Style/StringConcatenation

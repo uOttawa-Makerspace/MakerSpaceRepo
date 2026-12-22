@@ -4,7 +4,8 @@ require "rails_helper"
 
 # The CC balance is the sum of the user's cc_moneys (get_total_cc). The users.wallet column is
 # kept with its last stored values but is no longer written; the JSON `wallet` key sends the balance.
-RSpec.describe User, "wallet", type: :model do
+RSpec.describe User, "wallet", type: :model,
+  mutant_expression: ["User", "User#serializable_hash"] do
   let(:user) { create(:user, :regular_user) }
 
   it "has a column default of 0 (the factory seeds 1000)" do

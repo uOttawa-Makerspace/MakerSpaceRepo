@@ -53,6 +53,8 @@ class ProjectProposal < ApplicationRecord
   # The client types the form offers. A proposal sent without one keeps none.
   CLIENT_TYPES = ["Organization / Organisation", "Individual / Individuel"].freeze
   validates :client_type, inclusion: { in: CLIENT_TYPES }, allow_nil: true
+  # The levels of client interest the form offers.
+  CLIENT_INTERESTS = ["Low / Faible", "Medium / Moyen", "High / Élevé"].freeze
 
   scope :approved, -> { where(approved: :approved) }
   scope :not_approved, -> { where(approved: :not_approved) }
@@ -96,35 +98,8 @@ class ProjectProposal < ApplicationRecord
             .order(Arel.sql("similarity(LOWER(description), #{n}) DESC"))
         end
 
-  validates :username,
-            presence: {
-              message: 'Veuillez entrer votre nom / Please enter your name.'
-            }
-
-  validates :title,
-            presence: {
-              message:
-                'Veuillez entrer le titre du projet / Please enter the project\'s title'
-            }
-
-  validates :email,
-            presence: {
-              message:
-                'Veuillez entrer votre addresse couriel / Please enter your email address'
-            }
-
-  validates :client,
-            presence: {
-              message:
-                'Veuillez entrer le nom du client / Please enter the client\'s name'
-            }
-
-  validates :project_cost,
-            numericality: {
-              greater_than_or_equal_to: 0,
-              message:
-                'Coût prévu du projet invalide / Estimated cost can not be below 0'
-            }
+  validates :username, :title, :email, :client, presence: true
+  validates :project_cost, numericality: { greater_than_or_equal_to: 0, message: :invalid_project_cost }
 
   validate :season_and_year_together, if: -> { season_changed? || year_changed? }
 
@@ -171,8 +146,13 @@ class ProjectProposal < ApplicationRecord
     [id, title_in_database.to_s.parameterize.presence].compact.join('-')
   end
 
+  # A season and a semester as the reader's language names them.
+  def self.season_label(season) = I18n.t(season, scope: "project_proposal.seasons")
+
+  def self.semester_label(season, year) = "#{season_label(season)} #{year}"
+
   def active_semester_label
-    "#{season.capitalize} #{year}" if season && year
+    self.class.semester_label(season, year) if season && year
   end
 
   # Saves this new proposal as a revision of +original+. It shares the original's photo and file blobs (nothing is
@@ -196,13 +176,7 @@ class ProjectProposal < ApplicationRecord
   end
 
   def approval_status
-    if approved?
-      'Yes'
-    elsif not_approved?
-      'No'
-    else
-      'Not validated'
-    end
+    I18n.t(approved || "pending", scope: "project_proposal.approval_status")
   end
 
   # The photos in upload order (by attachment id). Sorts the attachments already loaded when they

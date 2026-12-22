@@ -24,6 +24,15 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(response.body).not_to include("Laser Secret Prototype")
     end
 
+    it "shows the card of a project stored without a description, by its title" do
+      pub_robot.update_columns(description: nil)
+      get explore_path
+      expect(response).to have_http_status(:ok)
+      cards = Capybara.string(response.body)
+      expect(cards).to have_css(".card .card-body", text: /\ARobot Arm\z/, normalize_ws: true)
+      expect(cards).to have_css(".card .card-body", text: "Laser Cut Lamp A lamp", normalize_ws: true)
+    end
+
     it "paginates by 12" do
       create_list(:repository, 12)
       get explore_path
@@ -358,15 +367,12 @@ RSpec.describe "Search and explore", type: :request, mutant_expression: "SearchC
       expect(repos).to eq([])
     end
 
-    it "reads the category options once for a known slug and not at all for an unknown one" do
-      option_reads = lambda do |path|
-        capture_queries(ignore: []) { get path }.grep(/FROM "category_options"/).size
+    it "returns an empty page for a slug that is a null byte" do
+      %w[/category/%00 /equipment/%00 /explore?category=%00].each do |path|
+        get path
+        expect(response).to have_http_status(:ok), path
+        expect(repos).to eq([]), path
       end
-
-      expect(option_reads.call(category_path(slug: "wearable"))).to eq(1)
-      expect(option_reads.call(category_path(slug: "nope"))).to eq(0)
-      expect(response).to have_http_status(:ok)
-      expect(repos).to eq([])
     end
 
     it "has no top-level likes or category featured routes" do

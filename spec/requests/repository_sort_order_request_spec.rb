@@ -75,7 +75,7 @@ RSpec.describe "Repository sort order",
     end
 
     def card_titles
-      Nokogiri::HTML(response.body).css(".card-body p.fw-bolder").map { |title| title.text.squish }
+      Nokogiri::HTML(response.body).css(".card-body .media-card-title").map { |title| title.text.squish }
     end
 
     {
@@ -156,7 +156,7 @@ RSpec.describe "Repository sort order",
 
     before { post login_authentication_path, params: { username_email: owner.username, password: "asa32A353#" } }
 
-    { "most_likes" => "Sort by Most Likes", "unknown" => "Sort by Newest", ["most_likes"] => "Sort by Newest" }
+    { "most_likes" => "Most Likes", "unknown" => "Newest", ["most_likes"] => "Newest" }
       .each do |sort, label|
         it "names the sort applied for #{sort.inspect}" do
           get likes_user_path(owner.username), params: { sort: sort }
@@ -166,10 +166,10 @@ RSpec.describe "Repository sort order",
         end
       end
 
-    it "names no sort when none is chosen" do
+    it "names the newest when none is chosen" do
       get likes_user_path(owner.username)
 
-      expect(sort_label).to eq("Sort by")
+      expect(sort_label).to eq("Newest")
     end
   end
 end

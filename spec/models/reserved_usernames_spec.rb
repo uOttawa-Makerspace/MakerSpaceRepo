@@ -16,7 +16,7 @@ RSpec.describe "Reserved usernames" do
     expect(ReservedUsernames.all).to include("admin", "search", "faq", "help", "login", "staff", "settings")
   end
 
-  describe "User validation" do
+  describe "User validation", mutant_expression: "User#username_not_reserved" do
     it "rejects a new user named like a route, whatever the case" do
       %w[admin Search FAQ staff Settings].each do |name|
         user = build(:user, :regular_user, username: name)

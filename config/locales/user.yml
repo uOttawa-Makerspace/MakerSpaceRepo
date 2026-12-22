@@ -47,6 +47,12 @@ en:
         full_time: Full time
         current_semester: Enrolled this semester
         checked_at: "checked %{date}"
+      certifications:
+        training: "Training"
+        trainer: "Trainer"
+        created_on: "Created on"
+        action: "Action"
+        none: "No certifications yet."
       # The admin Account tab on a member's profile: password reset link, rename form and delete button
       rename:
         reset_intro: "Send a password reset email to the user associated with this account. This will auto-fill and auto-submit the password reset email."
@@ -122,6 +128,12 @@ fr:
         full_time: Temps plein
         current_semester: Inscrit ce trimestre
         checked_at: "vérifié le %{date}"
+      certifications:
+        training: "Formation"
+        trainer: "Formateur"
+        created_on: "Créée le"
+        action: "Action"
+        none: "Aucune certification pour le moment."
       rename:
         reset_intro: "Envoyer un courriel de réinitialisation du mot de passe à l'utilisateur de ce compte. Le formulaire de réinitialisation sera rempli et envoyé automatiquement."
         reset_link: "Aller au formulaire de réinitialisation"

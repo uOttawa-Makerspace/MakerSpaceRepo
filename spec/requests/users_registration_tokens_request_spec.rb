@@ -52,7 +52,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     FactoryBot.attributes_for(:user, :regular_user, password: password, name: "Pat Member").merge(overrides)
   end
 
-  describe "POST /new (registration)", mutant_expression: "UsersController#create" do
+  describe "POST /new (registration)",
+    mutant_expression: ["UsersController#create", "User#only_email_taken?", "User#email_held_by_any_account?"] do
     it "creates an unconfirmed user, emails a confirmation link, redirects with notice" do
       attrs = registration_params
       expect { perform_enqueued_jobs { post users_path, params: { user: attrs } } }.to change(User, :count).by(1)
@@ -440,7 +441,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     end
   end
 
-  describe "POST /confirm", mutant_expression: "UsersController#apply_confirmation" do
+  describe "POST /confirm",
+    mutant_expression: ["UsersController#apply_confirmation", "User#confirm_email!"] do
     let(:unconfirmed) { create(:user, :regular_user_not_confirmed) }
     let(:confirm_token) { unconfirmed.generate_token_for(:email_confirmation) }
 
@@ -620,7 +622,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
   end
 
   describe "password reset (GET /reset_password_form, PATCH /reset_password_confirmation)",
-    mutant_expression: ["UsersController#reset_password_form", "UsersController#reset_password_confirmation"] do
+    mutant_expression: ["UsersController#reset_password_form", "UsersController#reset_password_confirmation",
+                        "User#store_new_password!"] do
     it "renders the form with the token as a hidden field" do
       token = user.generate_token_for(:password_reset)
       get reset_password_form_users_path, params: { token: token }

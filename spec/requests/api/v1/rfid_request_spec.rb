@@ -398,7 +398,8 @@ RSpec.describe "/api/v1 RFID",
       expect(LabSession.count).to eq(0)
     end
 
-    describe "card_number validation" do
+    describe "card_number validation",
+      mutant_expression: ["Api::V1::RfidTapsController#create", "Rfid.valid_card_number?"] do
       [
         ["a blank string", "   "],
         ["an over-long string (65 chars)", "A" * 65],

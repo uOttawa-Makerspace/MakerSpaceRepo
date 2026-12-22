@@ -8,7 +8,7 @@
             <div class="card">
                 <%= vite_image_tag 'images/locker/STEM_lockers.jpg', alt: '', class: 'card-img-top' %>
                 <div class="card-body">
-                    <p class="fs-5"><span class="badge text-bg-success"><%= t('lockers.rentals_index.active') %></span> <%= "#{t('lockers.locker')} ##{rental.locker.specifier}" %> </p>
+                    <p class="fs-5"><%= render BadgeComponent.new(t('lockers.rentals_index.active'), kind: :success) %> <%= "#{t('lockers.locker')} ##{rental.locker.specifier}" %> </p>
                     <p><%= rental.owned_until ? t('lockers.rentals_index.until', date: l(rental.owned_until.to_date, format: :rental_date)) : t('lockers.indefinite') %></p>
                     <%= link_to t('lockers.rentals_index.view_details'), locker_rental_path(rental), class: 'btn btn-secondary' %>
                 </div>
@@ -20,9 +20,9 @@
             <div class="card-body">
                 <p class="fs-3 card-title"><%= t('lockers.rentals_index.ceed_lockers') %></p>
                 <% if @own_locker_rentals.reviewing.any? %>
-                    <span class="badge text-bg-secondary"><%= t('lockers.rentals_index.under_review') %></span>
+                    <%= render BadgeComponent.new(t('lockers.rentals_index.under_review'), kind: :neutral) %>
                 <% elsif @own_locker_rentals.await_payment.any? %>
-                    <span class="badge text-bg-info"><%= t('lockers.rentals_index.awaiting_payment') %></span>
+                    <%= render BadgeComponent.new(t('lockers.rentals_index.awaiting_payment'), kind: :info) %>
                 <% end %>
                 <p class="card-text"><%= t('lockers.rentals_index.ceed_lockers_intro') %></p>
                 <% if @own_locker_rentals.pending.any? %>

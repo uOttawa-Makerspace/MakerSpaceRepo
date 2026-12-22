@@ -48,7 +48,7 @@ class JobOrdersController < SessionsController
     @job_orders = []
     @archived_job_orders = []
     @drafts = []
-    @user.job_orders.not_deleted.includes(latest_job_order_status: :job_status).each do |jo|
+    @user.job_orders.not_deleted.includes(latest_job_order_status: :job_status).order(:id).each do |jo|
       next unless jo.latest_status
 
       if jo.latest_status.job_status == JobStatus.draft
@@ -75,7 +75,7 @@ class JobOrdersController < SessionsController
     end
 
     @job_order.load_status_history
-    @staff = User.staff
+    @staff = User.staff.by_name
     @message = processed_message_text
     mark_chat_read_by_owner
     flash.now[:notice] = t("job_orders.alerts.action_required_scroll_to_timeline") if owner_input_needed?
@@ -248,11 +248,11 @@ class JobOrdersController < SessionsController
   end
 
   def admin
-    @staff = User.staff
+    @staff = User.staff.by_name
 
     # get all stuff for filtering
     @statuses = JobStatus.where.not(name: "Draft")
-    @job_types = JobType.all
+    @job_types = JobType.order(:id)
 
     @job_orders = JobOrder.without_drafts.includes(:user, :assigned_staff, latest_job_order_status: :job_status, job_tasks: :job_type)
                        .order(created_at: :desc)
@@ -453,7 +453,7 @@ class JobOrdersController < SessionsController
   # names of the staff files it attached. Validation failures and a failed rename raise, which rolls the transition
   # back.
   def apply_quote_params!
-    @job_order.job_tasks.includes(:job_task_quote, :job_task_options).find_each do |task|
+    @job_order.job_tasks.includes(:job_task_quote, :job_task_options).each do |task|
       apply_task_quote_params!(task)
     end
     replace_quote_line_items! if params[:job_quote_line_items].present?

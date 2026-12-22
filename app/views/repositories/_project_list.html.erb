@@ -1,0 +1,25 @@
+<%# A page that lists projects: the heading, the page's controls (the block), the cards or the sentence for an empty list, and the page links. %>
+<%# locals: (title:, repositories:, pagy:, empty_text:) %>
+<section id="repositories-index" class="container py-4">
+  <%= render 'repositories/page_heading', title: title %>
+
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mb-4">
+    <%= yield %>
+  </div>
+
+  <section id="repositories-container">
+    <% if repositories.load.empty? %>
+      <p class="text-center text-body-secondary fs-5 py-5"><%= empty_text %></p>
+    <% else %>
+      <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4 mb-5">
+        <% repositories.each do |repository| %>
+          <div class="col">
+            <%= render 'repositories/repository_card', repository: repository %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%= render PaginationComponent.new(pagy: pagy) %>
+  </section>
+</section>

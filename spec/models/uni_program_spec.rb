@@ -93,21 +93,24 @@ RSpec.describe UniProgram, type: :model do
       expect(UniProgram.programs_by_faculty(keep: "Old Program")).to eq("Engineering" => ["CS", "Old Program"])
     end
 
-    it "still resolve to a department for users who have them" do
+    it "still resolve to a department for users who have them",
+       mutant_expression: ["UniProgram", "User#department"] do
       create(:uni_program, faculty: "Engineering", program: "Old Program 2", department: "EECS", active: false)
       user = build(:user, program: "Old Program 2")
 
       expect(user.department).to eq("EECS")
     end
 
-    it "resolve to the active program's department when both share a name" do
+    it "resolve to the active program's department when both share a name",
+       mutant_expression: ["UniProgram", "User#department"] do
       create(:uni_program, faculty: "Engineering", program: "Shared Name", department: "Retired Dept", active: false)
       create(:uni_program, faculty: "Engineering", program: "Shared Name", level: "Doctorate", department: "Active Dept")
 
       expect(build(:user, program: "Shared Name").department).to eq("Active Dept")
     end
 
-    it "resolve to the same department every time when all matches are inactive" do
+    it "resolve to the same department every time when all matches are inactive",
+       mutant_expression: ["UniProgram", "User#department"] do
       create(:uni_program, faculty: "Engineering", program: "Gone", department: "Zeta", active: false)
       create(:uni_program, faculty: "Engineering", program: "Gone", level: "Doctorate", department: "Alpha", active: false)
 

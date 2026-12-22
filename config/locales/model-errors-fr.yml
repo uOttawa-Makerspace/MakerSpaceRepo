@@ -6,6 +6,18 @@ fr:
       models:
         project_proposal:
           attributes:
+            username:
+              blank: "Veuillez entrer votre nom."
+            title:
+              blank: "Veuillez entrer le titre du projet."
+            email:
+              blank: "Veuillez entrer votre adresse courriel."
+            client:
+              blank: "Veuillez entrer le nom du client."
+            project_cost:
+              invalid_project_cost: "Le coût prévu du projet ne peut pas être inférieur à 0."
+            photos:
+              unreadable: "contient au moins un fichier qui ne peut pas être lu comme une image"
             base:
               semester_incomplete: "Choisissez à la fois une saison et une année, ou aucune des deux."
             project_type:

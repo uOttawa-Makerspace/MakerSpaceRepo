@@ -1,0 +1,4 @@
+<%= render BadgeComponent.new(kind: kind, look: :soft, small: @small, aligned: true, padding: :medium) do %>
+  <i class="fa-solid <%= icon_class %>"></i>
+  <span><%= label %></span>
+<% end %>
