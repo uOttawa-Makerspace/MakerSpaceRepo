@@ -16,8 +16,9 @@ require "zlib"
 # Each page is then opened again at 390px wide, as the same role, and checked
 # by spec/support/phone_check.rb: nothing crosses the screen edge, and every
 # visible menu button leads to something usable (each distinct menu is tapped
-# open once per role). One page of each area bar is also opened on a phone as a
-# regular and a staff user, whose menus differ from the admin's.
+# open once per role). One shard also opens a page under each area bar on a
+# phone as a regular, a volunteer program member and a staff user, whose menus
+# differ from the admin's (Browser::AREA_PAGES).
 # The no-500 breadth check for all roles lives in
 # spec/requests/page_crawl_spec.rb.
 #
@@ -27,8 +28,9 @@ require "zlib"
 # - axe_baseline.yml: known axe violations (view => rule => violating nodes).
 #   It may only shrink: a violation it does not list fails, and so does a
 #   listed one that no longer occurs.
-# - phone_baseline.yml: known phone problems (view => role => problems), with
-#   the same rule: it may only shrink.
+# - phone_baseline.yml: known phone problems (view, or the path for an area
+#   role => role => problems, one line for each occurrence), with the same
+#   rule: it may only shrink.
 #
 # The colour rules are left out (colour is a design decision), and so are the
 # documents inside frames (outside sites, stored PDFs, SCORM packages): the
@@ -47,7 +49,16 @@ module PageCrawl
   # Settings and pure helpers of the browser crawl.
   module Browser
     SHARDS = 5
-    AREA_TRIES = 3
+    # The pages whose area bar is checked for the roles other than guest and
+    # admin, whose menus differ there: for each role, one page under each bar
+    # it can open (the volunteer program member only has its own menu in the
+    # Volunteer bar). One shard visits them all.
+    AREA_PAGES = {
+      "regular" => %w[/sub_space_booking /volunteers /development_programs],
+      "volunteer" => %w[/volunteers],
+      "staff" => %w[/sub_space_booking /volunteers /development_programs /staff_dashboard]
+    }.freeze
+    AREA_SHARD = 0
     DIR = "spec/system/page_crawl"
     CLOCK = Time.utc(2027, 3, 16, 16) # noon in Toronto
     FAKER_SEED = 20_270_316
@@ -96,13 +107,28 @@ module PageCrawl
       end
     end
 
+    # The part of the phone baseline the shard checks: the area roles' entries
+    # belong to AREA_SHARD, every other entry to the shard of its page.
+    def phone_baseline(known, shard)
+      known.to_h { |key, roles| [key, roles.select { |role, _| phone_shard(key, role) == shard }] }
+           .reject { |_, roles| roles.empty? }
+    end
+
+    def phone_shard(key, role) = AREA_PAGES.key?(role) ? AREA_SHARD : shard_of(key)
+
     # Lines for each key and role whose phone problems differ from the baseline:
     # "+" for a problem the baseline does not list, "-" for a listed one that no
-    # longer occurs.
+    # longer occurs. A problem found twice on a page is listed twice.
     def phone_changes(actual, baseline)
       now = phone_lines(actual)
       was = phone_lines(baseline)
-      (now - was).map { |line| "+ #{line}" } + (was - now).map { |line| "- #{line}" }
+      surplus(now, was).map { |line| "+ #{line}" } + surplus(was, now).map { |line| "- #{line}" }
+    end
+
+    # The lines, one for each copy that `others` does not match.
+    def surplus(lines, others)
+      counts = others.tally
+      lines.tally.flat_map { |line, count| [line] * [count - counts.fetch(line, 0), 0].max }
     end
 
     def phone_lines(by_key)
@@ -158,8 +184,7 @@ module PageCrawl
     # Opens each page as `role`; collects the axe rule counts by key and the
     # console errors by path. A fragment is audited without the rules about the
     # document. Then the same pages are opened again on a phone and checked
-    # (spec/support/phone_check.rb): the problems go by key and role. Returns
-    # the pages by the menu of their area bar.
+    # (spec/support/phone_check.rb): the problems go by key and role.
     def crawl(pages, role, found)
       pages.each { |key, (path, fragment)| audit_on_desktop(key, path, fragment, found) }
       crawl_on_phone(pages, role, found)
@@ -173,48 +198,39 @@ module PageCrawl
       note_console_errors(found, path)
     end
 
-    # The regular and staff users see other menus than the admin in the area
-    # bars (MakerRoom, Staff Area, Admin Area, Volunteer, Development Program),
-    # so for each bar the first of its pages the role is not sent away from
-    # (at most AREA_TRIES of them) is opened on a phone for each.
-    def crawl_area_pages_as_others(areas, found)
-      { "regular" => create(:user, :regular_user), "staff" => create(:user, :staff) }.each do |role, user|
-        log_in_as(user)
-        opened = Set.new
-        on_phone { areas.each_value { |pages| first_page_on_phone(pages.first(Browser::AREA_TRIES), role, opened, found) } }
-      end
-    end
-
-    def first_page_on_phone(pages, role, opened, found)
-      pages.each do |key, (path, _fragment)|
-        problems = phone_visit(path, role, opened, found, true) or next
-        (found[:phone][key] ||= {})[role] = problems if problems.any?
-        break
-      end
-    end
-
-    # Opens the pages on a phone as `role` and records their problems; returns
-    # the pages by the menu of their area bar (none for a page without one).
     def crawl_on_phone(pages, role, found)
       opened = Set.new
       on_phone do
-        pages.each_with_object({}) do |(key, value), areas|
-          problems = phone_visit(value.first, role, opened, found, false)
-          (found[:phone][key] ||= {})[role] = problems if problems.any?
-          menu = area_menu and (areas[menu] ||= []) << [key, value]
+        pages.each do |key, (path, _fragment)|
+          visit path
+          check_on_phone(key, path, role, opened, found)
         end
       end
     end
 
-    # Opens the page on the phone and returns its problems; nil when the role is
-    # sent to another page and `same_path_only` is set.
-    def phone_visit(path, role, opened, found, same_path_only)
-      visit path
-      expect(page).to have_css("body")
-      return if same_path_only && URI.parse(page.current_url).path != URI.parse(path).path
+    # Opens the AREA_PAGES of each of the users, keyed by role, on a phone. A
+    # role sent away from one of its pages fails the crawl.
+    def crawl_area_pages(users, found)
+      users.each do |role, user|
+        log_in_as(user)
+        opened = Set.new
+        on_phone { Browser::AREA_PAGES.fetch(role).each { |path| check_area_page(path, role, opened, found) } }
+      end
+    end
 
-      wait_for_page_settled
-      phone_problems(role, opened).tap { note_console_errors(found, path) }
+    def check_area_page(path, role, opened, found)
+      visit path
+      expect(page).to have_current_path(path, ignore_query: true)
+      check_on_phone(path, path, role, opened, found)
+    end
+
+    # Records the problems of the page open on the phone under its key and role.
+    def check_on_phone(key, path, role, opened, found)
+      expect(page).to have_css("body")
+      wait_for_built_page
+      problems = phone_problems(role, opened)
+      (found[:phone][key] ||= {})[role] = problems if problems.any?
+      note_console_errors(found, path)
     end
 
     def note_axe_violations(key, path, fragment, found)
@@ -226,6 +242,14 @@ module PageCrawl
     def note_console_errors(found, path)
       messages = JsErrorCheck.collect(page).map { |e| e[:message] }
       (found[:errors][path] ||= []).concat(messages) if messages.any?
+    end
+
+    def area_users
+      { "regular" => :regular_user, "volunteer" => :volunteer_with_volunteer_program, "staff" => :staff }
+        .to_h do |role, trait|
+          name = "crawl#{role}"
+          [role, create(:user, trait, username: name, email: "#{name}@uottawa.ca", name: "Crawl #{role.capitalize}")]
+        end
     end
 
     def owned(list, shard) = list.select { |key| Browser.shard_of(key) == shard }
@@ -268,6 +292,7 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     expect(shard_files.size).to eq(PageCrawl::Browser::SHARDS)
 
     world = PageCrawl::World.new(self)
+    admin.reload # the world gave every user a fixed name
     admin_pages = crawl_pages(world, sign_in: true)
     guest_pages = crawl_pages(world, sign_in: false).except(*admin_pages.keys)
     admin_pages.select! { |key, _| PageCrawl::Browser.shard_of(key) == shard }
@@ -276,10 +301,10 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     found = { axe: {}, phone: {}, errors: {} }
     crawl(guest_pages, "guest", found)
     log_in_as(admin)
-    areas = crawl(admin_pages, "admin", found)
+    crawl(admin_pages, "admin", found)
     visit root_path
     expect_signed_in # the session lasted the whole crawl
-    crawl_area_pages_as_others(areas, found)
+    crawl_area_pages(area_users, found) if shard == PageCrawl::Browser::AREA_SHARD
 
     crawled = admin_pages.keys + guest_pages.keys
     expected = owned(YAML.safe_load_file(PageCrawl::Browser.templates_file), shard)
@@ -287,7 +312,7 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     baseline = known.slice(*owned(known.keys, shard))
     changes = PageCrawl::Browser.baseline_changes(found[:axe], baseline)
     phone_known = YAML.safe_load_file(PageCrawl::Browser.phone_baseline_file) || {}
-    phone_baseline = phone_known.slice(*owned(phone_known.keys, shard))
+    phone_baseline = PageCrawl::Browser.phone_baseline(phone_known, shard)
     phone_changes = PageCrawl::Browser.phone_changes(found[:phone], phone_baseline)
     write_report(shard, crawled, found) if changes.any? || phone_changes.any? || ENV["CRAWL_REPORT"]
 

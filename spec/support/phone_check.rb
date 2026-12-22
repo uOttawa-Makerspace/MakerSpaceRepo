@@ -83,7 +83,7 @@ module PhoneCheck
     (function () {
       #{HELPERS}
       var toggles = document.querySelectorAll('.navbar-toggler, [data-bs-toggle="collapse"], [data-bs-toggle="offcanvas"]');
-      return Array.from(toggles).filter(function (t) { return t.matches("button, a, .navbar-toggler") && shown(t); }).map(function (toggle, i) {
+      return Array.from(toggles).filter(function (t) { return t.matches("button, a, [role=button], .navbar-toggler") && shown(t); }).map(function (toggle, i) {
         toggle.setAttribute("data-phone-toggle", i);
         var selector = toggle.getAttribute("data-bs-target") || toggle.getAttribute("href");
         var roots = selector && selector !== "#" ? Array.from(document.querySelectorAll(selector)) : [];
@@ -151,8 +151,13 @@ module PhoneCheckHelpers
 
   def crossing_elements = page.evaluate_script(PhoneCheck::CROSSING_ELEMENTS)
 
-  # The id of the menu in the area bar below the main header, nil without one.
-  def area_menu = page.evaluate_script("document.querySelector('nav.navbar-staff .navbar-collapse')?.id")
+  # Waits for what the user would see of a page built by its scripts: the
+  # controllers it downloads on demand (the calendars) are in place, its data
+  # tables are built, and it has settled.
+  def wait_for_built_page
+    expect(page).to have_no_css("html[data-controllers-loading], [data-datatable]:not(.dataTable)", visible: :all)
+    wait_for_page_settled
+  end
 
   def menu_buttons = page.evaluate_script(PhoneCheck::MENU_BUTTONS)
 
