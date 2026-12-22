@@ -44,6 +44,22 @@ RSpec.describe "Profile page keys and lockers",
     expect(key_links(1)).to match_array(supervised.map(&:custom_keycode))
   end
 
+  def headings = html.css("#keys-manager h5").map { |h| h.text.squish }
+
+  {
+    "en" => ["List of Keys owned by %s:", "List of Keys being supervised by %s:", "None"],
+    "fr" => ["Clés détenues par %s :", "Clés supervisées par %s :", "Aucune"]
+  }.each do |locale, (owned, supervised, none)|
+    it "heads the two key lists and says when one is empty (#{locale})" do
+      sign_in_as(:staff)
+
+      get user_path(member.username, locale: locale)
+
+      expect(headings).to eq([format(owned, member.name), format(supervised, member.name)])
+      expect(html.css("#keys-manager > div > div").map { |part| part.text.squish }).to all(end_with(none))
+    end
+  end
+
   it "shows each active rental's locker" do
     rentals = rentals!(2)
     sign_in_as(:staff)

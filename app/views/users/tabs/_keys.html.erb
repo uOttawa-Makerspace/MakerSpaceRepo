@@ -1,9 +1,9 @@
 <div>
   <div class="mb-3">
-    <h5>List of Keys owned by <%= @repo_user.name %>:</h5>
+    <h5><%= t('users.keys_tab.owned', name: @repo_user.name) %></h5>
 
     <% if @keys_owned.empty? %>
-      None
+      <%= t('users.keys_tab.none') %>
     <% else %>
       <ul>
         <% @keys_owned.each do |key| %>
@@ -13,10 +13,10 @@
     <% end %>
   </div>
   <div>
-    <h5>List of Keys being supervised by <%= @repo_user.name %>:</h5>
+    <h5><%= t('users.keys_tab.supervised', name: @repo_user.name) %></h5>
 
     <% if @keys_supervising.empty? %>
-      None
+      <%= t('users.keys_tab.none') %>
     <% else %>
       <ul>
         <% @keys_supervising.each do |key| %>
