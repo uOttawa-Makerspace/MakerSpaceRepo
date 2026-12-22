@@ -104,6 +104,15 @@ table {
     }
   }
 
+  // As for #cert-details (staff.scss): no room to scroll to a hidden popup.
+  .table-scroll & div.users-count:not(:hover) div#sesh-users {
+    width: 0;
+    height: 0;
+    padding: 0;
+    border-width: 0;
+    overflow: hidden;
+  }
+
   div.clickable-username:hover {
     background-color: var(--bs-secondary-bg);
   }
