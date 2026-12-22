@@ -1,9 +1,10 @@
-<% if params[:show] == 'repositories' && @repositories.empty? %>
-    <%= tag.div(t('.none_repositories', username: @repo_user.username), class: 'empty-repo') %>
+<%# The first tab, with no tab named, lists the repositories too. %>
+<% if params[:show].in?([nil, 'repositories']) && @repositories.empty? %>
+    <%= tag.p(t('.none_repositories', username: @repo_user.username), class: 'text-center text-body-secondary fs-5 py-5') %>
 <% elsif params[:show] == 'makes' && @makes.empty? %>
-    <%= tag.div(t('.none_makes', username: @repo_user.username), class: 'empty-repo') %>
+    <%= tag.p(t('.none_makes', username: @repo_user.username), class: 'text-center text-body-secondary fs-5 py-5') %>
 <% elsif params[:show] == 'projects_assigned' && @joined_projects.empty? %>
-    <%= tag.div(t('.none_joined_projects', username: @repo_user.username), class: 'empty-repo') %>
+    <%= tag.p(t('.none_joined_projects', username: @repo_user.username), class: 'text-center text-body-secondary fs-5 py-5') %>
 <% elsif params[:show] == 'projects_assigned' %>
     <%# Every joined project is listed, so the line counts them as one page. %>
     <% joined = @joined_projects.load.size %>
