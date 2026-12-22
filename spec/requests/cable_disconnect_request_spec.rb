@@ -25,7 +25,8 @@ RSpec.describe "Cable disconnects",
     user
   end
 
-  it "disconnects on logout, and does nothing for a guest logout" do
+  it "disconnects on logout, and does nothing for a guest logout",
+     mutant_expression: "SessionsController#logout" do
     get logout_path
     expect(disconnected).to be_empty
     user = login!(create(:user, :regular_user))

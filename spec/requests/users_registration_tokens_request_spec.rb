@@ -160,7 +160,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
         expect(JSON.parse(response.body)).to eq("message" => created_notice)
       end
 
-      it "sends at most three notices an hour to one address, answering the same each time" do
+      it "sends at most three notices an hour to one address, answering the same each time",
+         mutant_expression: ["UsersController#create", "SessionsController#mail_budget_left?"] do
         5.times do
           sign_up_with(existing.email)
           expect(response).to redirect_to(root_path)
@@ -336,7 +337,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     end
   end
 
-  describe "POST /resend_confirmation", mutant_expression: "UsersController#send_confirmation" do
+  describe "POST /resend_confirmation",
+    mutant_expression: ["UsersController#send_confirmation", "SessionsController#mail_budget_left?"] do
     let(:notice) { "If that email belongs to an account that still needs confirming, a confirmation email has been sent." }
 
     it "emails a fresh confirmation link to a known address" do
@@ -543,7 +545,8 @@ RSpec.describe "User registration and tokens (HTTP contract)",
   end
 
   describe "password reset request (StaticPages#reset_password)",
-    mutant_expression: ["StaticPagesController#forgot_password", "StaticPagesController#reset_password"] do
+    mutant_expression: ["StaticPagesController#forgot_password", "StaticPagesController#reset_password",
+                        "SessionsController#mail_budget_left?"] do
     it "GET /forgot_password renders" do
       get forgot_password_path
       expect(response).to have_http_status(:ok)
