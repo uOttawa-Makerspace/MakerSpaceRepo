@@ -136,4 +136,47 @@ RSpec.describe "Admin demotions list",
 
     expect(links_of_the_training_column.map(&:first)).to eq(["Découpe"])
   end
+
+  describe "restoring from the list",
+           mutant_expression: [
+             "Admin::CertificationsController#update",
+             "Certification#restore_refusal",
+             "Certification#cleared_flag"
+           ] do
+    let(:learner) { create(:user, :regular_user) }
+
+    def update_certification(certification, params, **options)
+      patch admin_certification_path(certification, **options), params: { certification: params }
+      Certification.unscoped.find(certification.id)
+    end
+
+    it "takes the flag away in either language, whichever the certification was demoted in" do
+      %i[en fr].product(%i[en fr]).each do |demoted_in, restored_in|
+        certification = Certification.create!(user: learner, training_session: laser_session, level: "Intermediate")
+        update_certification(certification, { active: "false", demotion_reason: "Unsafe" }, locale: demoted_in)
+        expect(learner.reload.flag_message).to include(demoted_in == :fr ? "Découpe" : "Laser")
+
+        restored = update_certification(certification, { active: "true", demotion_reason: "" }, locale: restored_in)
+
+        expect(restored.active).to be(true)
+        expect(learner.reload).to have_attributes(flagged: false, flag_message: "")
+        restored.destroy!
+      end
+    end
+
+    it "refuses a certification that names no training, and changes neither it nor the member's flag" do
+      certifications = [demoted("Dee Old"), demoted_from_project("Cam Maker")]
+      certifications.last.reload.proficient_project_session.proficient_project.update_columns(training_id: nil)
+
+      certifications.each do |certification|
+        certification.user.update_columns(flagged: true, flag_message: "Owes a key")
+        kept = update_certification(certification, { active: "true", demotion_reason: "" })
+
+        expect(response).to redirect_to(demotions_admin_certifications_path)
+        expect(flash[:alert]).to eq("The certification was not restored: nothing says which training it was for.")
+        expect(kept).to have_attributes(active: false, demotion_reason: "Unsafe", demotion_staff: admin)
+        expect(kept.user).to have_attributes(flagged: true, flag_message: "Owes a key")
+      end
+    end
+  end
 end

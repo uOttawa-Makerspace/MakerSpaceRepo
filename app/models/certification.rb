@@ -63,6 +63,15 @@ class Certification < ApplicationRecord
     training_id.present? && Certification.held_by(user_id, training_id, level).exists?
   end
 
+  # Why this deactivated certification cannot be restored, as the key of a message, or nil when it can be: nothing
+  # says which training it was for, or the user holds the same one already.
+  def restore_refusal
+    return if active
+    return :restore_without_training unless training_known? && training
+
+    :restore_duplicate if duplicate_held?
+  end
+
   # Every certification (active or not) a user earned through approvals of any proficient project
   # of the training at the level. The project session carries no link to the order item, so user,
   # training and level identify it. A certification earned in a training session has no project
@@ -330,8 +339,11 @@ class Certification < ApplicationRecord
     "; This user was demoted in '#{name}' because '#{reason}'"
   end
 
+  # The sentence names the training in the language of the admin who demoted, so it is looked for in both.
   def cleared_flag(past_reason)
-    message = user.flag_message.to_s.gsub(demotion_sentence(training.name_en, past_reason), "")
+    message = [training.name_en, training.name_fr].inject(user.flag_message.to_s) do |text, name|
+      text.gsub(demotion_sentence(name, past_reason), "")
+    end
     { flag_message: message, flagged: message.blank? ? false : user.flagged }
   end
 
