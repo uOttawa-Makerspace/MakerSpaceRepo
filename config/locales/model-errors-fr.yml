@@ -257,6 +257,11 @@ fr:
           attributes:
             expires_at:
               after_family_cap: "ne doit pas dépasser la limite de la famille de jetons"
+        volunteer_hour:
+          attributes:
+            base:
+              correction_invalid: "Entrez un nombre d'heures de 0 à 999.99, avec au plus 2 décimales."
+              correction_outdated: "Quelqu'un d'autre a modifié ces heures pendant que ce formulaire était ouvert. Elles sont maintenant de %{current}. Vérifiez-les et enregistrez de nouveau."
         volunteer_task:
           attributes:
             photos:

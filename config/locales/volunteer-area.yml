@@ -218,6 +218,14 @@ en:
         total_time: "Total Time Worked"
         information: "Information"
         time_worked: "Time Worked: %{hours}"
+        correct: "Correct hours"
+      correction:
+        title: "Correct volunteer hours"
+        member: "Member"
+        task: "Task"
+        stored: "Stored hours"
+        hours: "Corrected hours"
+        cc_unchanged: "This changes the hours only; the CC awarded for this task stays as it is."
     calendar:
       title: "Shadowing Calendar"
       subtitle: "View scheduled volunteer shadowing shifts across Makerspace and Brunsfield Centre."
@@ -372,6 +380,8 @@ en:
       signatory: "Authorized Signatory / CEED Staff"
       university: "University of Ottawa"
     flash:
+      hours_corrected: "The hours of %{name} for %{task} are now %{hours}."
+      hours_unchanged: "The hours of %{name} for %{task} were already %{hours}; nothing changed."
       no_access: "You cannot access this area."
       request_not_assigned: "You must be assigned to this task to submit it."
       request_already_sent: "You have already sent a request for this task."
@@ -613,6 +623,14 @@ fr:
         total_time: "Temps total travaillé"
         information: "Informations"
         time_worked: "Temps travaillé : %{hours}"
+        correct: "Corriger les heures"
+      correction:
+        title: "Corriger des heures de bénévolat"
+        member: "Membre"
+        task: "Tâche"
+        stored: "Heures enregistrées"
+        hours: "Heures corrigées"
+        cc_unchanged: "Seules les heures changent; les CC accordés pour cette tâche restent les mêmes."
     calendar:
       title: "Calendrier d'observation"
       subtitle: "Consultez les périodes d'observation prévues au Makerspace et au Centre Brunsfield."
@@ -767,6 +785,8 @@ fr:
       signatory: "Signataire autorisé / Personnel du CEED"
       university: "Université d'Ottawa"
     flash:
+      hours_corrected: "Les heures de %{name} pour %{task} sont maintenant de %{hours}."
+      hours_unchanged: "Les heures de %{name} pour %{task} étaient déjà de %{hours}; rien n'a changé."
       no_access: "Vous ne pouvez pas accéder à cette zone."
       request_not_assigned: "Vous devez être assigné à cette tâche pour la soumettre."
       request_already_sent: "Vous avez déjà envoyé une demande pour cette tâche."

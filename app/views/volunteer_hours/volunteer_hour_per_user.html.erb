@@ -50,6 +50,13 @@
                       </td>
                       <td><%= t('volunteer_area.hours.per_user.time_worked', hours: vh.total_time) %></td>
                       <td><%= return_approval(vh.approval) %></td>
+                      <% if current_user.admin? %>
+                        <td>
+                          <% if vh.correctable_by?(current_user) %>
+                            <%= link_to t('volunteer_area.hours.per_user.correct'), new_volunteer_hour_correction_path(vh) %>
+                          <% end %>
+                        </td>
+                      <% end %>
                     </tr>
                   <% end %>
                   </tbody>
