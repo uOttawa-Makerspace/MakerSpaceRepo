@@ -4,7 +4,7 @@
 # (spec/system/phone_overflow_spec.rb) and the browser page crawl
 # (spec/support/page_crawl_browser.rb).
 #
-# 1. No visible element crosses the screen edge. The page itself hides
+# 1. No visible element (fully transparent ones do not count) crosses the screen edge. The page itself hides
 #    horizontal scrolling (html and body), so the check measures the elements,
 #    not the scroll width. A part that scrolls on purpose (carousel, responsive
 #    table) is skipped; a part that is merely clipped (the footer) is not. Only
@@ -35,7 +35,8 @@ module PhoneCheck
         if (r.width === 0 || r.height === 0 || (r.right <= width + 1 && r.left >= -1)) return false;
         for (var a = el; a && a !== document.body; a = a.parentElement) {
           var s = getComputedStyle(a);
-          if (s.position === "fixed" || s.visibility === "hidden" || (a !== el && scrolls.test(s.overflowX))) return false;
+          if (s.position === "fixed" || s.visibility === "hidden" || s.opacity === "0") return false;
+          if (a !== el && scrolls.test(s.overflowX)) return false;
         }
         return true;
       });
@@ -89,6 +90,7 @@ module PhoneCheck
         var menu = toggle.classList.contains("navbar-toggler") || toggle.getAttribute("data-bs-toggle") === "offcanvas" ||
           roots.some(function (r) { return r.matches(".navbar-collapse, .offcanvas"); });
         return { index: i, toggle: describe(toggle), target: selector, found: roots.length, menu: menu,
+                 offcanvas: toggle.getAttribute("data-bs-toggle") === "offcanvas",
                  controls: roots.reduce(function (n, r) { return n + controlsIn(r, false); }, 0),
                  text: roots.reduce(function (n, r) { return n + textIn(r); }, 0) };
       });
@@ -182,7 +184,7 @@ module PhoneCheckHelpers
   rescue Capybara::ExpectationNotMet, Capybara::ElementNotFound, Selenium::WebDriver::Error::ElementClickInterceptedError,
          Selenium::WebDriver::Error::ElementNotInteractableError => e
     target = PhoneCheck.name_of(button["target"])
-    ["menu #{target} (#{button['toggle']}) cannot be opened with a tap: #{e.class.name.demodulize}"]
+    ["menu #{target} (#{button['toggle']}) cannot be opened and closed with a tap: #{e.class.name.demodulize}"]
   end
 
   # Taps the button open, reads what shows, taps it closed; returns the button's
@@ -194,7 +196,8 @@ module PhoneCheckHelpers
     find(toggle).click
     wait_until("#{target} still opening") { settled_state(target, open: true) }
     shown = button.merge(target_state(target).slice("controls", "text"))
-    find(toggle).click
+    # An open offcanvas panel covers its button; the user closes it with its close button.
+    find(button["offcanvas"] ? "#{target} [data-bs-dismiss='offcanvas']" : toggle).click
     wait_until("#{target} still closing") { settled_state(target, open: false) }
     shown
   end
