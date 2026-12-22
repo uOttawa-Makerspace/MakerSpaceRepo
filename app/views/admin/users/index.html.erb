@@ -50,7 +50,7 @@
       <p style="color:gray;text-align:center;padding-top:15px;"><%= t('admin_area.users.index.no_users') %></p>
     <% else %>
       <% direction = params[:direction] == 'asc' ? 'desc' : 'asc' %>
-      <%= render TableComponent.new(name: t('table_names.users'), id: 'admin-index', borders: :cells) do %>
+      <%= render TableComponent.new(name: t('table_names.users'), id: 'admin-index', kind: :admin_list) do %>
         <thead>
         <th>
           <%= link_to t('admin_area.users.columns.username'), sort: 'username', direction: direction, p: params[:p], location: params[:location] %>

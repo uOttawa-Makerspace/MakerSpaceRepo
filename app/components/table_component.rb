@@ -9,26 +9,26 @@
 # id:          the table's id, for scripts that look the table up by id (DataTables, "select all").
 # sort_name:   the class sortTable and findSession (src/sorting.js) look the table up by.
 # align:       :start or :center, the alignment of the cells' text.
-# borders:     :rows (a line between rows) or :cells (every cell boxed, the admin lists).
+# kind:        :plain (a line between rows) or :admin_list (every cell boxed, the lists of the admin area).
 #
 # Space around a table belongs to the page.
 #
 # A value outside these lists raises, so a typo shows up in the first spec or page that uses it.
 class TableComponent < ViewComponent::Base
   ALIGN = { start: nil, center: "text-center" }.freeze
-  BORDERS = { rows: nil, cells: "admin-table" }.freeze
+  KINDS = { plain: nil, admin_list: "admin-table" }.freeze
 
   # One class name, so that it cannot be used to pass styling in.
   SORT_NAME = /\A[a-z0-9]+(-[a-z0-9]+)*\z/
 
-  def initialize(name:, id: nil, sort_name: nil, align: :start, borders: :rows)
+  def initialize(name:, id: nil, sort_name: nil, align: :start, kind: :plain)
     super()
     raise ArgumentError, "a table needs a name" if name.blank?
 
     @name = name
     @id = id
     @sort_name = checked_sort_name(sort_name)
-    @looks = [BORDERS.fetch(borders), ALIGN.fetch(align)]
+    @looks = [KINDS.fetch(kind), ALIGN.fetch(align)]
   end
 
   private

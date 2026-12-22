@@ -48,7 +48,7 @@ RSpec.describe TableComponent, type: :component do
   end
 
   { align: { start: nil, center: "text-center" },
-    borders: { rows: nil, cells: "admin-table" } }.each do |option, values|
+    kind: { plain: nil, admin_list: "admin-table" } }.each do |option, values|
     values.each do |value, added|
       it "#{option}: #{value.inspect} adds #{added || 'nothing'}" do
         render_table(option => value)

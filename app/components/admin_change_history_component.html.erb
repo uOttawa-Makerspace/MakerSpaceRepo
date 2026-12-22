@@ -1,7 +1,7 @@
 <% if @changes.empty? %>
   <p><%= t('admin_changes.empty') %></p>
 <% else %>
-  <%= render TableComponent.new(name: t('admin_changes.table_name'), borders: :cells) do %>
+  <%= render TableComponent.new(name: t('admin_changes.table_name'), kind: :admin_list) do %>
     <thead class="table-primary">
       <tr>
         <th scope="col"><%= t('admin_changes.when') %></th>
