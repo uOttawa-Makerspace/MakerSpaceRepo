@@ -68,9 +68,9 @@
       <div class="tab-pane fade show active p-0" id="makerspace-pane" role="tabpanel" aria-labelledby="makerspace-tab">
         <div class="d-flex align-items-center justify-content-between p-3 border-bottom bg-body-secondary">
           <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill">
+            <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true) do %>
               <i class="fa-solid fa-circle fa-2xs me-1"></i><%= t('volunteer_area.calendar.live_sync') %>
-            </span>
+            <% end %>
             <span class="fw-semibold text-body-emphasis small"><%= t('volunteer_area.calendar.makerspace_schedule') %></span>
           </div>
           <%= link_to "https://calendar.google.com/calendar/u/0/embed?src=makerepo.com_u2jeqjrkg8tdhob2vd32a5ad44@group.calendar.google.com&ctz=America/Toronto", target: "_blank", rel: "noopener noreferrer", class: "btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" do %>
@@ -93,9 +93,9 @@
       <div class="tab-pane fade p-0" id="brunsfield-pane" role="tabpanel" aria-labelledby="brunsfield-tab">
         <div class="d-flex align-items-center justify-content-between p-3 border-bottom bg-body-secondary">
           <div class="d-flex align-items-center gap-2">
-            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill">
+            <%= render BadgeComponent.new(kind: :warning, look: :soft, pill: true) do %>
               <i class="fa-solid fa-circle fa-2xs me-1"></i><%= t('volunteer_area.calendar.live_sync') %>
-            </span>
+            <% end %>
             <span class="fw-semibold text-body-emphasis small"><%= t('volunteer_area.calendar.brunsfield_schedule') %></span>
           </div>
           <%= link_to "https://calendar.google.com/calendar/u/0/embed?src=makerepo.com_oja9edaumo42l9c9ktqnj52n6c@group.calendar.google.com&ctz=America/Toronto", target: "_blank", rel: "noopener noreferrer", class: "btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1" do %>

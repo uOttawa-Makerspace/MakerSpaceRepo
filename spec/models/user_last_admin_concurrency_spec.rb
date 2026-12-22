@@ -4,7 +4,8 @@ require "rails_helper"
 
 # Real second connections, deterministic interleaving (the main thread waits until
 # Postgres reports the other backend blocked on a lock; no sleeps for ordering).
-RSpec.describe User, "last-admin guard under concurrency", type: :model do
+RSpec.describe User, "last-admin guard under concurrency", type: :model,
+  mutant_expression: ["User", "User.guarding_last_admin!"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
@@ -68,7 +69,8 @@ RSpec.describe User, "last-admin guard under concurrency", type: :model do
   end
 end
 
-RSpec.describe User, "last-admin guard locking", type: :model do
+RSpec.describe User, "last-admin guard locking", type: :model,
+  mutant_expression: ["User", "User.guarding_last_admin!"] do
   self.use_transactional_tests = false
 
   # plain is created first, so its id is lower than every admin's
@@ -134,7 +136,8 @@ RSpec.describe User, "last-admin guard locking", type: :model do
   end
 end
 
-RSpec.describe User, "last-admin guard vs a role change between check and write", type: :model do
+RSpec.describe User, "last-admin guard vs a role change between check and write", type: :model,
+  mutant_expression: ["User", "User.guarding_last_admin!"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).
@@ -202,7 +205,8 @@ RSpec.describe User, "last-admin guard vs a role change between check and write"
   end
 end
 
-RSpec.describe User, "last-admin guard vs refresh-token rotation", type: :model do
+RSpec.describe User, "last-admin guard vs refresh-token rotation", type: :model,
+  mutant_expression: ["User", "User.guarding_last_admin!"] do
   self.use_transactional_tests = false
 
   # Declared above the let!s, so it runs first: the cleanup finds the rows by id (spec/support/created_rows_mark.rb).

@@ -183,13 +183,13 @@
                           <% v.certifications.each do |cert| %>
                             <% training_name = cert.training&.localized_name %>
                             <% if training_name.present? %>
-                              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2 small">
+                              <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, aligned: true, padding: :medium) do %>
                                 <i class="fa-solid fa-award"></i>
                                 <span><%= training_name %></span>
-                                <% if cert.training_session&.level.present? %>
-                                  <span class="badge bg-body text-body-emphasis rounded-pill ms-1"><%= cert.training_session.level %></span>
+                                <% if cert.earned_level.present? %>
+                                  <span class="badge bg-body text-body-emphasis rounded-pill ms-1"><%= cert.earned_level %></span>
                                 <% end %>
-                              </span>
+                              <% end %>
                             <% end %>
                           <% end %>
                         </div>
@@ -307,13 +307,13 @@
                           <% v.certifications.each do |cert| %>
                             <% training_name = cert.training&.localized_name %>
                             <% if training_name.present? %>
-                              <span class="badge bg-body-secondary text-body-secondary border border-secondary-subtle d-inline-flex align-items-center gap-1 py-1 px-2 small">
+                              <%= render BadgeComponent.new(kind: :neutral, look: :muted, small: true, aligned: true, padding: :medium) do %>
                                 <i class="fa-solid fa-award"></i>
                                 <span><%= training_name %></span>
-                                <% if cert.training_session&.level.present? %>
-                                  <span class="badge bg-body text-body-emphasis rounded-pill ms-1"><%= cert.training_session.level %></span>
+                                <% if cert.earned_level.present? %>
+                                  <span class="badge bg-body text-body-emphasis rounded-pill ms-1"><%= cert.earned_level %></span>
                                 <% end %>
-                              </span>
+                              <% end %>
                             <% end %>
                           <% end %>
                         </div>

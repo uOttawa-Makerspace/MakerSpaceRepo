@@ -57,7 +57,9 @@ RSpec.describe AdminChange, type: :model do
     end
   end
 
-  describe "role changes" do
+  describe "role changes",
+    mutant_expression: ["AdminChange", "User#change_role!", "User.change_roles!", "User.change_roles_and_spaces!",
+                        "User.promote_and_add_spaces!"] do
     it "records one row per user whose role changed, with the old and new role" do
       staff = create(:user, :staff)
       User.change_roles!([member.id, staff.id], "staff", by: admin)
@@ -114,13 +116,13 @@ RSpec.describe AdminChange, type: :model do
       expect(rows).to be_empty
     end
 
-    it "records only what add_spaces! added" do
+    it "records only what add_spaces! added", mutant_expression: ["AdminChange", "User#add_spaces!"] do
       staff.add_spaces!([kept.id, added.id], by: admin)
       expect(rows).to eq([row(staff, "spaces_changed", added: held(added), removed: [])])
     end
   end
 
-  describe "deactivation" do
+  describe "deactivation", mutant_expression: ["AdminChange", "User#deactivate!", "User#reactivate!"] do
     it "records a deactivation and a reactivation, and nothing for a repeated one" do
       2.times { member.deactivate!(by: admin) }
       2.times { member.reactivate!(by: admin) }
@@ -133,7 +135,7 @@ RSpec.describe AdminChange, type: :model do
     end
   end
 
-  describe "admin lock" do
+  describe "admin lock", mutant_expression: ["AdminChange", "User#admin_lock!", "User#admin_unlock!"] do
     it "records a lock and an unlock, and nothing for a repeated one" do
       2.times { member.admin_lock!(by: admin) }
       2.times { member.admin_unlock!(by: admin) }
@@ -163,7 +165,8 @@ RSpec.describe AdminChange, type: :model do
     end
   end
 
-  describe "account deletion" do
+  describe "account deletion",
+    mutant_expression: ["AdminChange", "User.delete_account!", "User.restore_account!"] do
     it "records a deletion and a restore, and nothing for a repeated restore" do
       User.delete_account!(member, by: admin)
       2.times { User.restore_account!(User.unscoped.find(member.id), by: admin) }
@@ -225,7 +228,7 @@ RSpec.describe AdminChange, type: :model do
     end
   end
 
-  describe "certifications" do
+  describe "certifications", mutant_expression: ["AdminChange", "Certification#update_standing!"] do
     let(:certification) { create(:certification) }
 
     it "records a demotion and a restore, and nothing for a change of the reason alone" do
