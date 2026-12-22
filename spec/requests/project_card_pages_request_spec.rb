@@ -69,7 +69,7 @@ RSpec.describe "Project card pages", type: :request do
       expect(tiles.map { |tile| tile.text.squish }).to match([include("12 Nov 2026"), include("11 Nov 2026")])
     end
 
-    it "marks a featured project with a star and its name for a screen reader, on every list" do
+    it "marks a featured project with a star, named for a screen reader, on the category, equipment and liked pages" do
       older.update_columns(featured: true)
 
       [category_path(slug: "wearable"),
@@ -82,7 +82,7 @@ RSpec.describe "Project card pages", type: :request do
       end
     end
 
-    it "gives each card one link to its project, on every list" do
+    it "gives each card one link to its project on the category, equipment and liked pages" do
       [category_path(slug: "wearable"),
        equipment_path(slug: "laser-cutter"),
        likes_user_path(viewer.username)].each do |path|
@@ -137,13 +137,12 @@ RSpec.describe "Project card pages", type: :request do
       end)
     end
 
-    it "leads from the liked page's category menu to each category and back to all" do
+    it "leads from the liked page's category menu back to all, and to a category whose key holds a slash" do
       get likes_user_path(viewer.username)
 
       hrefs = doc.css("#category-dropdown-menu + ul a").map { |a| a["href"] }
       expect(hrefs.first).to eq("/#{viewer.username}/likes")
-      expect(hrefs).to include("/#{viewer.username}/likes?category=wearable",
-                               "/#{viewer.username}/likes?category=gng2101%2Fgng2501")
+      expect(hrefs).to include("/#{viewer.username}/likes?category=gng2101%2Fgng2501")
     end
   end
 
@@ -184,6 +183,15 @@ RSpec.describe "Project card pages", type: :request do
   end
 
   describe "the liked page's menus" do
+    it "link to all and then to each category filter, in their order" do
+      get likes_user_path(viewer.username)
+
+      expect(doc.css("#category-dropdown-menu + ul a").map { |a| Rack::Utils.parse_query(URI(a["href"]).query) })
+        .to eq([{}] + Category::FILTERS.map { |slug| { "category" => slug } })
+      expect(doc.css("#category-dropdown-menu + ul a").map { |a| URI(a["href"]).path }.uniq)
+        .to eq(["/#{viewer.username}/likes"])
+    end
+
     it "keep the chosen sort when another category is picked" do
       get likes_user_path(viewer.username, sort: "most_likes")
 
@@ -209,6 +217,44 @@ RSpec.describe "Project card pages", type: :request do
       expect(doc.at_css("#category-dropdown-menu + ul a").text.squish).to eq("Toutes les catégories")
       expect(doc.at_css("#repositories-index").text).to include("Aucun projet aimé à afficher.")
       expect(doc.at_css("#repositories-index").text).not_to include("My Likes", "All categories", "All / Tous")
+    end
+  end
+
+  describe "a list with a project, in French" do
+    before { project!("Lampe", days_ago: 3, likes: 7).then { project!("Boîte", days_ago: 2, likes: 1) } }
+
+    it "writes each card's date, its hint and its likes in French" do
+      [category_path(slug: "wearable", locale: "fr"),
+       equipment_path(slug: "laser-cutter", locale: "fr"),
+       likes_user_path(viewer.username, locale: "fr")].each do |path|
+        get path
+
+        footers = tiles.map { |tile| tile.at_css(".card-footer") }
+        expect(footers.map { |footer| footer.at_css(".text-primary .visually-hidden").text })
+          .to eq(["1 mention J'aime", "7 mentions J'aime"]), path
+        expect(footers.map { |footer| footer.css("[title]").last }.map { |date| [date.text, date["title"]] })
+          .to eq([["12 nov. 2026", "12 novembre 2026"], ["11 nov. 2026", "11 novembre 2026"]]), path
+        expect(footers.first.text.squish).to start_with("par cardowner")
+      end
+    end
+  end
+
+  describe "a sort that is not one of the sorts" do
+    before do
+      project!("Liked Less", days_ago: 1, likes: 0)
+      project!("Liked More", days_ago: 2, likes: 9)
+    end
+
+    it "lists the newest first and marks Newest, on the category and the equipment page" do
+      [category_path(slug: "wearable", sort: "bogus"),
+       equipment_path(slug: "laser-cutter", sort: "bogus")].each do |path|
+        get path
+
+        expect(response).to have_http_status(:ok), path
+        expect(tiles.map { |tile| title_link(tile).text }).to eq(["Liked Less", "Liked More"]), path
+        expect(current_links("sort-dropdown-menu")).to eq(["Newest"]), path
+        expect(doc.at_css("#sort-dropdown-menu").text.squish).to eq("Newest")
+      end
     end
   end
 
