@@ -78,6 +78,14 @@ RSpec.describe "Header menu toggler on a phone", type: :system, skip_bullet: tru
     expect_toggler_opening("volunteerNavbarContent", I18n.t("volunteers.navbar.my_stats"))
   end
 
+  it "shows the Volunteer bar without a toggler to someone outside the program, who has no menu to open" do
+    page.driver.browser.manage.window.resize_to(390, 900)
+    log_in_as(create(:user, :regular_user), to: volunteers_path)
+    bar = page.find("nav", text: "Volunteer Program")
+    expect(bar).to have_css(".navbar-brand")
+    expect(bar).to have_no_css(".navbar-toggler", visible: :all)
+  end
+
   it "puts the Development Program header's toggler at the end of the bar, and it opens the menu" do
     open_at_phone_width(development_programs_path)
     expect_toggler_opening("devprog-nav", I18n.t("layouts.development_program_header.learning_area"))
