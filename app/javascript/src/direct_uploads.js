@@ -211,3 +211,37 @@ addEventListener("direct-upload:end", (event) => {
 addEventListener("turbo:submit-end", (event) =>
   submitButtons(event.target).forEach(restoreLabel),
 );
+
+// A page shown again from a copy, by Back, can show a form as it was while it
+// uploaded or sent. Such a form is put back as it was before, files still chosen.
+function resetUploadForm(form) {
+  undoUploads(form);
+  form.removeAttribute("data-direct-uploads-processing");
+  submitButtons(form).forEach((btn) => {
+    if (btn.dataset.originalText === undefined) return;
+    btn.disabled = false;
+    restoreLabel(btn);
+  });
+  form
+    .querySelectorAll("input[type=file][data-direct-upload-url]")
+    .forEach((input) => (input.disabled = false));
+}
+
+const uploadForms = () =>
+  [...document.forms].filter((form) =>
+    form.querySelector("[data-upload-field]"),
+  );
+
+// The browser's memory keeps the page it left as it was: a form whose upload is
+// over needs putting back, one still going up (Active Storage marks it so) carries
+// on by itself.
+addEventListener("pageshow", (event) => {
+  if (!event.persisted) return;
+  uploadForms()
+    .filter((form) => !form.hasAttribute("data-direct-uploads-processing"))
+    .forEach(resetUploadForm);
+});
+
+// Turbo's copy of a page is only markup: whatever it shows of an upload is over. A
+// page fresh from the server shows none.
+addEventListener("turbo:load", () => uploadForms().forEach(resetUploadForm));

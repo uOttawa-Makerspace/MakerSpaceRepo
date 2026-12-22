@@ -403,6 +403,83 @@ describe("a failed try", () => {
   });
 });
 
+describe("a page shown again from a copy", () => {
+  const shown = (persisted) => {
+    const event = new Event("pageshow");
+    event.persisted = persisted;
+    dispatchEvent(event);
+  };
+  const form = () => document.querySelector("form");
+  // A form as it stands after (or while) its file went up
+  const upload = () => {
+    $("pkg").dataset.directUploadUrl = "/uploads";
+    fire($("pkg"), "direct-upload:initialize", {
+      id: 1,
+      file: { name: "a.zip" },
+    });
+    const field = document.createElement("input");
+    field.type = "hidden";
+    field.id = "field";
+    $("pkg").before(field);
+    fire($("pkg"), "direct-upload:start", { id: 1 });
+    $("pkg").disabled = true;
+  };
+  const expectAsBefore = () => {
+    expect($("field")).toBeNull();
+    expect($("direct-upload-1")).toBeNull();
+    expect($("send").value).toBe("Save");
+    expect($("send").disabled).toBe(false);
+    expect($("btn").innerHTML).toBe("Create <b>it</b>");
+    expect($("pkg").disabled).toBe(false);
+    expect($("video-label").classList.contains("d-none")).toBe(false);
+    expect(form().hasAttribute("data-direct-uploads-processing")).toBe(false);
+  };
+
+  it("puts back a form sent from the browser's memory", () => {
+    upload();
+    shown(true);
+    expectAsBefore();
+  });
+
+  it("leaves a first showing and a form still uploading as they are", () => {
+    upload();
+    shown(false);
+    expect($("field")).not.toBeNull();
+    form().setAttribute("data-direct-uploads-processing", "");
+    shown(true);
+    expect($("field")).not.toBeNull();
+    expect($("send").disabled).toBe(true);
+  });
+
+  it("puts back a form Turbo copied while it was uploading", () => {
+    upload();
+    form().setAttribute("data-direct-uploads-processing", "");
+    dispatchEvent(new Event("turbo:load"));
+    expectAsBefore();
+  });
+
+  it("puts back a form Turbo copied after its upload had finished", () => {
+    upload();
+    fire($("pkg"), "direct-upload:end", { id: 1 });
+    dispatchEvent(new Event("turbo:load"));
+    expectAsBefore();
+  });
+
+  it("leaves a form with no upload alone", () => {
+    $("btn").disabled = true;
+    shown(true);
+    dispatchEvent(new Event("turbo:load"));
+    expect($("btn").disabled).toBe(true);
+  });
+
+  it("leaves a button the upload never touched disabled", () => {
+    upload();
+    delete $("btn").dataset.originalText;
+    shown(true);
+    expect($("btn").disabled).toBe(true);
+  });
+});
+
 describe("direct upload details", () => {
   const init = (id = 7, name = "mod.zip") =>
     fire($("pkg"), "direct-upload:initialize", { id, file: { name } });
