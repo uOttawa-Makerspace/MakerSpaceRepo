@@ -7,7 +7,9 @@ require "rails_helper"
 # header never carries the owner's username. People who may open the repository are sent to the owner's address.
 RSpec.describe "Redirects for a locked private repository",
   type: :request,
-  mutant_expression: "RepositoriesController*" do
+  mutant_expression: ["RepositoriesController*", "SessionsController#denial_username",
+                      "SessionsController#ensure_repository_unlocked",
+                      "SessionsController#repository_unlocked?"] do
   include ContentSpecHelpers
 
   let(:owner) { create(:user, :regular_user, username: "quillowner") }
