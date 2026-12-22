@@ -148,7 +148,7 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
     it "lists reviewed rows with task, hours and outcome, approved first, and no pending rows", :skip_bullet do
       get volunteer_hour_per_user_volunteer_hours_path
       page = Nokogiri::HTML(response.body)
-      rows = page.css("th.volunteer_task").map { |th| th.parent.css("th").map { |c| c.text.squish } }
+      rows = page.css("td.volunteer_task").map { |th| th.parent.css("td").map { |c| c.text.squish } }
       expect(response).to have_http_status(:ok)
       expect(rows.map(&:first)).to match_array(["booth", "front desk", "front desk"])
       expect(rows.map(&:last)).to eq(["Approved", "Approved", "Not Approved"])
@@ -168,7 +168,7 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
         detail = main.next_element
         [cell.text.squish,
           {total: main.css("b").text.strip,
-           rows: detail.css("th.volunteer_task").map { |th| th.parent.css("th").map { |c| c.text.squish } }}]
+           rows: detail.css("td.volunteer_task").map { |th| th.parent.css("td").map { |c| c.text.squish } }}]
       end
       expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.titleize })
       expect(members[owner.name.titleize][:total]).to eq("3.0")
@@ -192,6 +192,66 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
 
     it "loads each row's task without one query per row" do
       get volunteer_hour_per_user_volunteer_hours_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "searching the members by name", mutant_expression: "VolunteerHoursController*" do
+    def member_named(name)
+      create(:user, :volunteer_with_volunteer_program, name: name).tap { |user| make_hour(user: user, approval: true) }
+    end
+
+    def listed(params)
+      get volunteer_hour_per_user_volunteer_hours_path(params)
+      Nokogiri::HTML(response.body).css("td.username").map { |cell| cell.text.squish }
+    end
+
+    before { vol_sign_in_as(:staff) }
+
+    it "finds a member who is on a later page, ignoring case and accents" do
+      (1..15).each { |i| member_named(format("Ana %02d", i)) }
+      member_named("Zoé Tremblay")
+
+      expect(listed({})).not_to include("Zoé Tremblay")
+      expect(listed({query: " zoe "})).to eq(["Zoé Tremblay"])
+    end
+
+    it "also finds by username, and takes % and _ as they are typed" do
+      found = member_named("Sam Sample")
+      member_named("Pat Other")
+
+      expect(listed({query: found.username})).to eq(["Sam Sample"])
+      expect(listed({query: "%"})).to be_empty
+      expect(listed({query: "_"})).to be_empty
+    end
+
+    it "keeps the search text in the box and in the page links, and the totals cover everyone" do
+      (1..16).each { |i| member_named(format("Ana %02d", i)) }
+      member_named("Bob")
+
+      expect(listed({query: "ana"}).size).to eq(15)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("#query")["value"]).to eq("ana")
+      expect(page.css("a.page-link").filter_map { |a| a["href"] }).to all(include("query=ana"))
+      expect(page.css("h5").last.text.squish).to include("#{VolunteerHour.approved_hours_total} hours")
+      expect(listed({query: "ana", page: 2})).to eq(["Ana 16"])
+    end
+
+    it "says that nobody matches instead of showing an empty table, and keeps the box" do
+      member_named("Sam Sample")
+
+      expect(listed({query: "nobody <here>"})).to be_empty
+      page = Nokogiri::HTML(response.body)
+      expect(page.text.squish).to include('No member matches "nobody <here>".')
+      expect(page.css("table")).to be_empty
+      expect(page.at_css("#query")["value"]).to eq("nobody <here>")
+    end
+
+    it "lists everyone again when the box is sent empty, and takes a text that is not a string" do
+      member_named("Sam Sample")
+
+      expect(listed({query: ""})).to eq(["Sam Sample"])
+      expect(listed({query: ["a", "b"]})).to be_empty
       expect(response).to have_http_status(:ok)
     end
   end

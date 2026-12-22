@@ -210,10 +210,11 @@ en:
       columns:
         user: "User"
       per_user:
-        title: "Volunteer hour per user"
+        title: "Volunteer hours per user"
         volunteers_html: "Total number of Volunteers: <b>%{count}</b>"
         approved_html: 'Total volunteer hours <b class="text-success">approved</b> until now: <b>%{hours} hours</b>'
         find_placeholder: "Find by: User"
+        no_match: 'No member matches "%{query}".'
         total_time: "Total Time Worked"
         information: "Information"
         time_worked: "Time Worked: %{hours}"
@@ -608,6 +609,7 @@ fr:
         volunteers_html: "Nombre total de bénévoles : <b>%{count}</b>"
         approved_html: 'Total des heures de bénévolat <b class="text-success">approuvées</b> à ce jour : <b>%{hours} heures</b>'
         find_placeholder: "Rechercher par utilisateur"
+        no_match: "Aucun membre ne correspond à « %{query} »."
         total_time: "Temps total travaillé"
         information: "Informations"
         time_worked: "Temps travaillé : %{hours}"
