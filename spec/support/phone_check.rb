@@ -149,7 +149,8 @@ module PhoneCheckHelpers
 
   def crossing_elements = page.evaluate_script(PhoneCheck::CROSSING_ELEMENTS)
 
-  def area_bar? = page.evaluate_script("document.querySelector('nav.navbar-staff') !== null")
+  # The id of the menu in the area bar below the main header, nil without one.
+  def area_menu = page.evaluate_script("document.querySelector('nav.navbar-staff .navbar-collapse')?.id")
 
   def menu_buttons = page.evaluate_script(PhoneCheck::MENU_BUTTONS)
 

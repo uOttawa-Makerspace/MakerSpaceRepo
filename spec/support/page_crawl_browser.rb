@@ -16,7 +16,7 @@ require "zlib"
 # Each page is then opened again at 390px wide, as the same role, and checked
 # by spec/support/phone_check.rb: nothing crosses the screen edge, and every
 # visible menu button leads to something usable (each distinct menu is tapped
-# open once per role). Pages with an area bar are also opened on a phone as a
+# open once per role). One page of each area bar is also opened on a phone as a
 # regular and a staff user, whose menus differ from the admin's.
 # The no-500 breadth check for all roles lives in
 # spec/requests/page_crawl_spec.rb.
@@ -47,6 +47,7 @@ module PageCrawl
   # Settings and pure helpers of the browser crawl.
   module Browser
     SHARDS = 5
+    AREA_TRIES = 3
     DIR = "spec/system/page_crawl"
     CLOCK = Time.utc(2027, 3, 16, 16) # noon in Toronto
     FAKER_SEED = 20_270_316
@@ -158,7 +159,7 @@ module PageCrawl
     # console errors by path. A fragment is audited without the rules about the
     # document. Then the same pages are opened again on a phone and checked
     # (spec/support/phone_check.rb): the problems go by key and role. Returns
-    # the keys of the pages with an area bar.
+    # the pages by the menu of their area bar.
     def crawl(pages, role, found)
       pages.each { |key, (path, fragment)| audit_on_desktop(key, path, fragment, found) }
       crawl_on_phone(pages, role, found)
@@ -172,26 +173,35 @@ module PageCrawl
       note_console_errors(found, path)
     end
 
-    # The regular and staff users see other menus than the admin on the pages
-    # with an area bar, so those pages are opened on a phone for each.
-    def crawl_area_pages_as_others(pages, found)
+    # The regular and staff users see other menus than the admin in the area
+    # bars (MakerRoom, Staff Area, Admin Area, Volunteer, Development Program),
+    # so for each bar the first of its pages the role is not sent away from
+    # (at most AREA_TRIES of them) is opened on a phone for each.
+    def crawl_area_pages_as_others(areas, found)
       { "regular" => create(:user, :regular_user), "staff" => create(:user, :staff) }.each do |role, user|
         log_in_as(user)
-        crawl_on_phone(pages, role, found, same_path_only: true)
+        opened = Set.new
+        on_phone { areas.each_value { |pages| first_page_on_phone(pages.first(Browser::AREA_TRIES), role, opened, found) } }
+      end
+    end
+
+    def first_page_on_phone(pages, role, opened, found)
+      pages.each do |key, (path, _fragment)|
+        problems = phone_visit(path, role, opened, found, true) or next
+        (found[:phone][key] ||= {})[role] = problems if problems.any?
+        break
       end
     end
 
     # Opens the pages on a phone as `role` and records their problems; returns
-    # the keys of the pages with an area bar (MakerRoom, Staff Area, Admin Area,
-    # Volunteer, Development Program), whose menu depends on who is signed in.
-    # `same_path_only` leaves out a page the role is sent away from.
-    def crawl_on_phone(pages, role, found, same_path_only: false)
+    # the pages by the menu of their area bar (none for a page without one).
+    def crawl_on_phone(pages, role, found)
       opened = Set.new
       on_phone do
-        pages.filter_map do |key, (path, _fragment)|
-          problems = phone_visit(path, role, opened, found, same_path_only) or next
+        pages.each_with_object({}) do |(key, value), areas|
+          problems = phone_visit(value.first, role, opened, found, false)
           (found[:phone][key] ||= {})[role] = problems if problems.any?
-          key if area_bar?
+          menu = area_menu and (areas[menu] ||= []) << [key, value]
         end
       end
     end
@@ -266,10 +276,10 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     found = { axe: {}, phone: {}, errors: {} }
     crawl(guest_pages, "guest", found)
     log_in_as(admin)
-    area_keys = crawl(admin_pages, "admin", found)
+    areas = crawl(admin_pages, "admin", found)
     visit root_path
     expect_signed_in # the session lasted the whole crawl
-    crawl_area_pages_as_others(admin_pages.slice(*area_keys), found)
+    crawl_area_pages_as_others(areas, found)
 
     crawled = admin_pages.keys + guest_pages.keys
     expected = owned(YAML.safe_load_file(PageCrawl::Browser.templates_file), shard)
