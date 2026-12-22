@@ -8,7 +8,11 @@ require "rails_helper"
 # the other and the payment is never reversed; with it the delivery waits, then finds the applied cancellation and
 # reverses the payment. Deterministic interleaving: the main thread waits until Postgres reports a backend blocked on a
 # lock.
-RSpec.describe ShopOrderApplier, "cash delivery and cancellation under concurrency", type: :model do
+RSpec.describe ShopOrderApplier, "cash delivery and cancellation under concurrency", type: :model,
+  mutant_expression: [
+    "ShopOrderApplier*",
+    "ProcessedOrder.lock_order!",
+  ] do
   self.use_transactional_tests = false
   include ActiveJob::TestHelper
 
