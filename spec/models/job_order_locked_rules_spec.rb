@@ -365,10 +365,12 @@ RSpec.describe JobOrder, "locked operations", type: :model,
     end
 
     it "is refused from any other status" do
-      order = order_in(:waiting_processed)
+      (JobStatus::STATUS_NAMES.keys - %i[being_processed]).each do |key|
+        order = order_in(key)
 
-      expect(order.complete!(by: staff).reason).to eq(:wrong_state)
-      expect(statuses(order).size).to eq(1)
+        expect(order.complete!(by: staff).reason).to eq(:wrong_state), key.to_s
+        expect(statuses(order).size).to eq(1)
+      end
     end
 
     it "is refused while a service line has no price" do
@@ -379,7 +381,7 @@ RSpec.describe JobOrder, "locked operations", type: :model,
       expect(statuses(order).size).to eq(1)
     end
 
-    it "is refused without a member of staff to record it" do
+    it "is refused without anyone to record it" do
       order = order_in(:being_processed)
 
       expect(order.complete!(by: nil).reason).to eq(:invalid_status_row)

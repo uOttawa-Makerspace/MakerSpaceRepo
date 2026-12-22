@@ -94,9 +94,9 @@ RSpec.describe JobOrder, "money rules", type: :model,
       end
     end
 
-    it "settles every other move as unpaid, also from no status and from Picked-Up" do
+    it "settles every other move as unpaid, also from no status, Completed and Picked-Up" do
       others = keys - %i[completed paid picked_up]
-      ([nil, :picked_up] + others).each do |from|
+      ([nil, :completed, :picked_up] + others).each do |from|
         others.each { |to| expect(settlement(from, to)).to eq(:unpaid), "#{from.inspect} -> #{to}" }
       end
     end

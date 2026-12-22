@@ -483,8 +483,7 @@ RSpec.describe JobOrder, type: :model do
                                "JobOrder#checkout_link_under_lock",
                                "JobOrder#retire_unusable_draft",
                                "JobOrder#create_draft_order_keeping_id",
-                               "JobOrder#locked_operation",
-                               "JobOrder#service_price_refusal"] do
+                               "JobOrder#locked_operation"] do
     before { seed_job_types! }
 
     let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/inv-1" } }

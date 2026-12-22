@@ -56,9 +56,11 @@ RSpec.describe JobTask, "services and options", type: :model,
 
     it "is refused when it belongs to another order's task or to none, whatever was made for this task" do
       create(:job_order).job_tasks.create!(title: "Theirs").update_columns(job_service_id: custom.id)
-      task.new_custom_service = create(:job_service, job_service_group: group, user_created: true)
+      on_no_task, just_made = create_list(:job_service, 2, job_service_group: group, user_created: true)
+      task.new_custom_service = just_made
 
       expect(refused?(task, custom)).to be(true)
+      expect(refused?(task, on_no_task)).to be(true)
     end
   end
 

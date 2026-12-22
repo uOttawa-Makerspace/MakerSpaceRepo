@@ -175,6 +175,7 @@ RSpec.describe JobOrder, "statuses, links and contents", type: :model,
       order.job_tasks.create!(title: "Flat").create_job_task_quote!(price: 1, service_price: 0, service_quantity: 0)
       # an updated row is stored again after the others, so an unordered read now returns the first task last
       serviced.touch
+      read_rows_in_stored_order
 
       tasks = fresh.invoice_tasks
 
@@ -190,6 +191,8 @@ RSpec.describe JobOrder, "statuses, links and contents", type: :model,
   end
 
   describe "a chat message" do
+    include_context "with no chat extra recipients"
+
     def post(text)
       message = nil
       ActionMailer::Base.deliveries.clear
@@ -203,8 +206,7 @@ RSpec.describe JobOrder, "statuses, links and contents", type: :model,
       expect(order.chat_messages.reload.map { |saved| [saved.message, saved.sender] })
         .to eq([["Your part is ready to check", staff]])
       expect(message).to be_persisted
-      expect(recipients).to include("owner@example.com")
-      expect(recipients).not_to include("staff@example.com")
+      expect(recipients).to eq(["owner@example.com"])
     end
 
     it "is neither saved nor mailed when blank" do
