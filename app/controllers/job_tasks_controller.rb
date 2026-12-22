@@ -227,11 +227,9 @@ class JobTasksController < SessionsController
   def job_task_params
     params.require(:job_task).permit(
       :job_type_id,
-      :comments,
       :job_service_id,
       job_task_options_attributes: [:id, :job_option_id, :option_file, :_destroy],
-      user_files: [],
-      staff_files: []
+      user_files: []
     )
   rescue ActionController::ParameterMissing
     {}
