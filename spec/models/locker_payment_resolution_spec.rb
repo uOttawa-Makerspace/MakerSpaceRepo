@@ -2,7 +2,6 @@
 
 require "rails_helper"
 
-# rubocop:disable Rails/SkipsModelValidations -- sets up stored states that validations and callbacks would not write
 
 # What staff's decision on a held payment, the settlement by an assignment and Shopify's void write, and how a Shopify
 # amount is read, by the stored rows and the values returned.
@@ -160,4 +159,3 @@ amount: BigDecimal("42.50"))
     end
   end
 end
-# rubocop:enable Rails/SkipsModelValidations

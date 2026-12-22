@@ -2,7 +2,6 @@
 
 require "rails_helper"
 
-# rubocop:disable Rails/SkipsModelValidations -- sets up stored states that validations and callbacks would not write
 
 # What an order is (completed, cancelled, which status it shows), what checkout returns for each way it can end, and
 # the status check that lists and settles the orders whose two status columns disagree. The charge and the rows a
@@ -293,4 +292,3 @@ quantity: quantity)
     end
   end
 end
-# rubocop:enable Rails/SkipsModelValidations

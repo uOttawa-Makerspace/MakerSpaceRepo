@@ -1,14 +1,4 @@
-<% if @key.errors.any? %>
-  <div id="error_explanation">
-    <h2><%= t('admin_pages.keys.errors_heading', count: @key.errors.count) %></h2>
-
-    <ul>
-      <% @key.errors.full_messages.each do |message| %>
-        <li><%= message %></li>
-      <% end %>
-    </ul>
-  </div>
-<% end %>
+<%= render FormErrorsComponent.new(record: @key, heading: t('admin_pages.keys.errors_heading', count: @key.errors.count)) %>
 
 <section>
   <h2 class="mb-3 fw-bold py-3 text-center"><%= t('admin_pages.keys.edit_title') %></h2>

@@ -17,10 +17,13 @@ module DirectUploadAuthentication
   extend ActiveSupport::Concern
 
   MAX_BYTE_SIZE = 1.gigabyte
+  # What the stock action needs to know about a file; without one of them it raises.
+  REQUIRED_KEYS = %i[filename byte_size checksum].freeze
 
   included do
     before_action :require_signed_in_user
     before_action :refuse_while_previewing
+    before_action :refuse_incomplete
     before_action :limit_byte_size
   end
 
@@ -71,11 +74,19 @@ module DirectUploadAuthentication
     [session[:locale], session_user&.locale].find { |locale| available.include?(locale.to_s) } || I18n.default_locale
   end
 
-  def limit_byte_size
-    raw = params.dig(:blob, :byte_size)
-    return if raw.nil? # the blob validations reject a missing size
+  # A request with no blob at all is left to the stock action, which answers 400.
+  def refuse_incomplete
+    blob = params[:blob]
+    return if blob.blank?
 
-    byte_size = Integer(raw.to_s, 10)
+    complete = blob.is_a?(ActionController::Parameters) && REQUIRED_KEYS.none? { |key| blob[key].nil? }
+    head :unprocessable_content unless complete
+  end
+
+  def limit_byte_size
+    return if params[:blob].blank?
+
+    byte_size = Integer(params[:blob][:byte_size].to_s, 10)
     head :content_too_large if byte_size > MAX_BYTE_SIZE
   rescue ArgumentError, TypeError
     # ActiveRecord would still cast "5000000000.0" or " 5000000000", so do not let it through

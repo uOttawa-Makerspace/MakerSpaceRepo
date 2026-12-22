@@ -941,4 +941,26 @@ RSpec.describe ApplyProcessedOrderJob, type: :job,
       end
     end
   end
+
+  describe "run twice" do
+    let(:token) { (Time.current + ProcessedOrder::LEASE).floor(6) }
+    let!(:stored_order) do
+      payload = JSON.parse(cc_payload(email: user.email, quantity: 3).merge(id: 7500).to_json)
+      ProcessedOrder.receive!(provider: "shopify", order_id: "7500", topic: "orders/paid", payload: payload,
+                              name: nil).first
+    end
+
+    # Run twice with the same lease token, as a duplicate delivery of the job would.
+    it_behaves_like "a job that is safe to run twice" do
+      before { stored_order.update!(leased_until: token) }
+
+      let(:run_job) { -> { described_class.perform_now(stored_order.id, token) } }
+      let(:stored_state) do
+        lambda do
+          SafeToRunTwice.table(ProcessedOrder, CcMoney, Membership, LockerRental, LockerPayment, PaymentCheckout,
+                               PaymentLedgerEntry, AdminChange)
+        end
+      end
+    end
+  end
 end

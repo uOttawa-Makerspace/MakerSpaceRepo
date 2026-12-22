@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe GoogleCalendar::ResendJob, type: :job do
+  include ActiveSupport::Testing::TimeHelpers
+
   it "queues the push and the removal that were never confirmed, and nothing recent" do
     GoogleCalendar::PendingChange.ask_push(7).update_columns(updated_at: 1.hour.ago)
     GoogleCalendar::PendingChange.ask_removal(8, "aaa", "cal").update_columns(updated_at: 1.hour.ago)
@@ -44,5 +46,19 @@ RSpec.describe GoogleCalendar::ResendJob, type: :job do
 
     expect(service).to have_received(:insert_event).once
     expect(GoogleCalendar::PendingChange.count).to eq(0)
+  end
+
+  describe "run twice" do
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        GoogleCalendar::PendingChange.create!(action: GoogleCalendar::PendingChange::PUSH, event_id: 7,
+                                              updated_at: 1.hour.ago)
+        GoogleCalendar::PendingChange.create!(action: GoogleCalendar::PendingChange::REMOVE, event_id: 8,
+                                              google_event_id: "aaa", calendar_id: "cal", updated_at: 1.hour.ago)
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(GoogleCalendar::PendingChange) } }
+    end
   end
 end

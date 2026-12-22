@@ -57,4 +57,26 @@ RSpec.describe GoogleCalendar::EventDeleteJob, type: :job do
     allow(GoogleCalendar::EventPublisher).to receive(:authorizer).and_raise(Signet::RemoteServerError, "down")
     expect { described_class.perform_now("abc123", calendar_id, 7) }.to have_enqueued_job(described_class).with("abc123", calendar_id, 7)
   end
+
+  describe "run twice" do
+    let!(:google_calls) { [] }
+
+    before do
+      GoogleCalendar::PendingChange.ask_removal(7, "abc123", calendar_id)
+      deleted = []
+      allow(service).to receive(:delete_event) do |calendar, google_event_id|
+        google_calls << ["delete_event", calendar, google_event_id]
+        raise client_error(404) if deleted.include?(google_event_id) # Google no longer has it
+
+        deleted << google_event_id
+      end
+    end
+
+    it_behaves_like "a job that is safe to run twice" do
+      let(:run_job) { -> { described_class.perform_now("abc123", calendar_id, 7) } }
+      let(:stored_state) { -> { SafeToRunTwice.table(GoogleCalendar::PendingChange) } }
+      let(:outside_writes) { -> { google_calls } }
+      let(:repeat_reason) { "a repeat removal is answered with 404 for a copy that is gone, which counts as done" }
+    end
+  end
 end

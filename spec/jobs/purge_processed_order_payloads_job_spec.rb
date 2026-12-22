@@ -7,6 +7,8 @@ RSpec.describe PurgeProcessedOrderPayloadsJob, type: :job,
     "PurgeProcessedOrderPayloadsJob*",
     "ProcessedOrder.purge_payloads!",
   ] do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:now) { Time.zone.local(2026, 11, 3, 12, 0, 0) }
   let(:body) { { "id" => 1, "email" => "x@example.com" } }
 
@@ -75,6 +77,20 @@ RSpec.describe PurgeProcessedOrderPayloadsJob, type: :job,
     %w[production staging].each do |env|
       expect(config.dig(env, "purge_processed_order_payloads", "class")).to eq("PurgeProcessedOrderPayloadsJob")
       expect(config.dig(env, "purge_processed_order_payloads", "schedule")).to eq("every day at 4am")
+    end
+  end
+
+  describe "run twice" do
+    around { |example| travel_to(now) { example.run } }
+
+    it_behaves_like "a job that is safe to run twice" do
+      before do
+        stored(1, status: "applied", applied_at: now - 100.days)
+        stored(2, status: "applied", applied_at: now - 1.day)
+      end
+
+      let(:run_job) { -> { described_class.perform_now } }
+      let(:stored_state) { -> { SafeToRunTwice.table(ProcessedOrder) } }
     end
   end
 end

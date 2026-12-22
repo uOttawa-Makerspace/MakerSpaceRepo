@@ -131,18 +131,27 @@ Rolling a migration back by hand (`db:migrate:down`) is possible for most of the
 
 ## Continuous integration
 
-The workflow `.github/workflows/main.yml` runs the RSpec suite as three shards on three runners, so each shard stays well inside its 15-minute limit:
+The workflow `.github/workflows/main.yml` runs the RSpec suite as four shards on four runners, so each shard stays well inside its 15-minute limit:
 
 - `test-plan` picks the per-file runtime log saved by an earlier run (or an empty one) and hands the same copy to every shard.
-- `test (shard N/3)` runs `CI=1 COVERAGE=1 SPEC_SHARD=N/3 bin/parallel_rspec`. `.github/scripts/spec-shard.rb` splits the spec files by recorded runtime, or by file size when the log is missing or too small, and stops with an error unless every spec file is in exactly one shard. Inside a shard, the files run one process per core as before. A failing shard does not stop the other two.
-- `coverage` merges the three shards' SimpleCov results with `bin/coverage_collate` into the `coverage` artifact and writes the totals to the run summary. It also merges the three runtime logs (`.github/scripts/runtime-log-merge.rb`) and saves them for the next run. It fails when a shard's results are missing.
-- The image builds, and so the deploys, run only when all three shards and the coverage job passed.
+- `test (shard N/4)` runs `CI=1 COVERAGE=1 SPEC_SHARD=N/4 bin/parallel_rspec`. `.github/scripts/spec-shard.rb` splits the spec files by recorded runtime, or by file size when the log is missing or too small, and stops with an error unless every spec file is in exactly one shard. Inside a shard, the files run one process per core as before. A failing shard does not stop the others.
+- `coverage` merges the four shards' SimpleCov results with `bin/coverage_collate` into the `coverage` artifact and writes the totals to the run summary. It also merges the four runtime logs (`.github/scripts/runtime-log-merge.rb`) and saves them for the next run. It fails when a shard's results are missing.
+- The image builds, and so the deploys, run only when all four shards and the coverage job passed.
 
-The accessibility reports and failure screenshots are uploaded per shard (`axe-report-shard-N`, `capybara-failures-shard-N`). To run one shard locally, use `SPEC_SHARD=2/3 bin/parallel_rspec`; without `SPEC_SHARD` the script runs the whole suite as before. The status checks are named `test (shard 1/3)`, `test (shard 2/3)`, `test (shard 3/3)` and `coverage`; a branch rule that requires a check named `test` has to list these instead.
+The accessibility reports and failure screenshots are uploaded per shard (`axe-report-shard-N`, `capybara-failures-shard-N`). To run one shard locally, use `SPEC_SHARD=2/4 bin/parallel_rspec`; without `SPEC_SHARD` the script runs the whole suite as before. The status checks are named `test (shard 1/4)` to `test (shard 4/4)` and `coverage`; a branch rule that requires a check named `test` has to list these instead.
 
 Two duplication reports run locally and are not CI checks: `bin/dup-ruby` runs flay on `app` and `lib` (pass paths or flay options, such as `-d` for diffs, to change that), and `yarn dup:js` runs jscpd on `app/javascript` with the settings in `.jscpd.json`.
 
 `scripts/security_audit.sh` runs the same security checks as CI (Brakeman, bundle-audit, ruby-audit) and lists outdated gems; run it inside the devcontainer before opening a pull request.
+
+### Ruby lint
+
+`bin/ruby-lint` runs RuboCop on the repository (about 7 seconds; not on the scripts in `bin`, which rubocop-rails leaves out) and fails on new offences only. CI runs it in the `erb-lint` job, which the deploy jobs wait for. The offences the code already had are in `config/ruby-lint-baseline.txt`, as a count per file and cop; a count may fall but not rise. A method over a cyclomatic complexity of 7 is listed by name with its complexity as the count, so it may not grow, and a new one fails. (Methods of one name in a file are told apart only by rank, so two of them changed together can hide each other.)
+
+- A failure prints the file, the cop, and the count in the baseline and now (`2 -> 3`). `bundle exec rubocop <file>` shows where.
+- Fix the new offence. Where the cop is wrong for that line, use an inline `rubocop:disable` with the reason.
+- After fixing old offences or renaming a file, run `bin/ruby-lint --update` and commit the baseline. Never use it to accept a new offence.
+- A RuboCop update does not turn on the cops it adds (`NewCops: disable` in `.rubocop.yml`). A cop that got stricter can still report more on old code; update the baseline in the same pull request as the version.
 
 ### Stylesheet lint
 

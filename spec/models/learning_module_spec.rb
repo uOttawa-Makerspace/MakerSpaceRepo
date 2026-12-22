@@ -240,4 +240,263 @@ RSpec.describe LearningModule, type: :model do
       expect(lm.localized_description(:fr)).to eq("<p>Cut</p>")
     end
   end
+
+  describe "#level_name" do
+    it "is the stored level text, as the training levels are written" do
+      expect(create(:learning_module, level: "Intermediate").level_name).to eq("Intermediate")
+      expect(create(:learning_module, level: "General").level_name).to eq("General")
+    end
+
+    it "is nil for a module with no level yet" do
+      expect(LearningModule.new(level: nil).level_name).to be_nil
+    end
+  end
+
+  describe "the state of a SCORM extraction" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:now) { Time.zone.local(2027, 3, 1, 12, 0) }
+    let(:lm) { create(:learning_module, :with_scorm_object) }
+
+    def state(status, changed_at: now, error: nil, prefix: nil)
+      lm.update!(scorm_status: status, scorm_status_changed_at: changed_at, scorm_error: error, scorm_prefix: prefix)
+      lm.reload
+    end
+
+    around { |example| travel_to(now) { example.run } }
+
+    describe "#scorm_stalled?" do
+      it "is false for a module without a package, however old its status" do
+        plain = create(:learning_module)
+        plain.update!(scorm_status: :pending, 
+scorm_status_changed_at: now - 1.day)
+
+        expect(plain.reload.scorm_stalled?).to be(false)
+      end
+
+      it "is true for a pending or processing extraction with no status time" do
+        expect([state(:pending, changed_at: nil).scorm_stalled?, state(:processing, changed_at: nil).scorm_stalled?])
+          .to eq([true, true])
+      end
+
+      it "is true once a pending or processing extraction is older than 15 minutes, not before" do
+        expect(state(:pending, changed_at: now - 15.minutes).scorm_stalled?).to be(false)
+        expect(state(:pending, changed_at: now - 15.minutes - 1.second).scorm_stalled?).to be(true)
+        expect(state(:processing, changed_at: now - 14.minutes).scorm_stalled?).to be(false)
+        expect(state(:processing, changed_at: now - 16.minutes).scorm_stalled?).to be(true)
+      end
+
+      it "is false for a ready or failed extraction, however old" do
+        expect(state(:ready, changed_at: now - 1.day).scorm_stalled?).to be(false)
+        expect(state(:failed, changed_at: now - 1.day).scorm_stalled?).to be(false)
+      end
+    end
+
+    describe "#scorm_problem" do
+      it "is nil without a package" do
+        plain = create(:learning_module)
+        plain.update!(scorm_status: :failed, scorm_error: "broken")
+
+        expect(plain.reload.scorm_problem).to be_nil
+      end
+
+      it "is the reason of a failed extraction, or a standard sentence when there is none" do
+        expect(state(:failed, error: "no imsmanifest.xml found").scorm_problem).to eq("no imsmanifest.xml found")
+        expect(state(:failed, error: "").scorm_problem).to eq("The package could not be processed.")
+        expect(state(:failed, error: nil).scorm_problem).to eq("The package could not be processed.")
+      end
+
+      it "says the extraction did not finish when it is stalled" do
+        expect(state(:processing, changed_at: now - 1.hour).scorm_problem)
+          .to eq("Extraction did not finish. The background worker may not be running.")
+      end
+
+      it "is nil while an extraction is recent or done" do
+        expect(state(:pending).scorm_problem).to be_nil
+        expect(state(:processing).scorm_problem).to be_nil
+        expect(state(:ready).scorm_problem).to be_nil
+      end
+    end
+
+    describe "#scorm_trackable?" do
+      it "needs both a package and an extracted prefix" do
+        expect(state(:ready, prefix: "scorm/x").scorm_trackable?).to be(true)
+        expect(state(:pending, prefix: "scorm/x").scorm_trackable?).to be(true)
+        expect(state(:ready, prefix: nil).scorm_trackable?).to be(false)
+        expect(state(:ready, prefix: "").scorm_trackable?).to be(false)
+
+        plain = create(:learning_module)
+        plain.update!(scorm_prefix: "scorm/x")
+        expect(plain.reload.scorm_trackable?).to be(false)
+      end
+    end
+
+    describe "#scorm_retryable?" do
+      it "is true for a failed or a stalled extraction with a package" do
+        expect(state(:failed).scorm_retryable?).to be(true)
+        expect(state(:pending, changed_at: now - 1.hour).scorm_retryable?).to be(true)
+      end
+
+      it "is false for a recent or finished one, and without a package" do
+        expect(state(:pending).scorm_retryable?).to be(false)
+        expect(state(:processing).scorm_retryable?).to be(false)
+        expect(state(:ready, changed_at: now - 1.day).scorm_retryable?).to be(false)
+
+        plain = create(:learning_module)
+        plain.update!(scorm_status: :failed)
+        expect(plain.reload.scorm_retryable?).to be(false)
+      end
+    end
+
+    describe "#retry_scorm_extraction" do
+      it "starts again: pending, no error, a fresh status time, and one extraction queued" do
+        state(:failed, changed_at: now - 1.hour, error: "no imsmanifest.xml found")
+
+        expect { expect(lm.retry_scorm_extraction).to be(true) }.to have_enqueued_job(ExtractScormJob).with(lm.id).once
+
+        lm.reload
+        expect([lm.scorm_status, lm.scorm_error, lm.scorm_status_changed_at]).to eq(["pending", nil, now])
+      end
+
+      it "refuses and changes nothing for an extraction that is recent or done" do
+        state(:ready, changed_at: now - 1.hour, prefix: "scorm/x")
+
+        expect { expect(lm.retry_scorm_extraction).to be(false) }.not_to have_enqueued_job(ExtractScormJob)
+
+        lm.reload
+        expect([lm.scorm_status, lm.scorm_status_changed_at, lm.scorm_prefix]).to eq(["ready", now - 1.hour, "scorm/x"])
+
+        state(:pending, changed_at: now - 1.minute, prefix: "scorm/x")
+
+        expect { expect(lm.retry_scorm_extraction).to be(false) }.not_to have_enqueued_job(ExtractScormJob)
+
+        lm.reload
+        expect([lm.scorm_status, lm.scorm_status_changed_at]).to eq(["pending", now - 1.minute])
+      end
+    end
+  end
+
+  describe "#process_scorm_package" do
+    include ActiveJob::TestHelper
+
+    it "queues one extraction for a package uploaded with the save, and acts once per save" do
+      lm = build(:learning_module, :with_scorm_object)
+      lm.save!
+
+      allow(Rails.logger).to receive(:info).and_call_original
+
+      expect { lm.process_scorm_package }.to have_enqueued_job(ExtractScormJob).with(lm.id).once
+      expect { lm.process_scorm_package }.not_to have_enqueued_job
+      expect(Rails.logger).to have_received(:info).with("Queued SCORM extract for learning module #{lm.id}").once
+    end
+
+    it "does nothing for a save that left the package alone" do
+      lm = create(:learning_module, :with_scorm_object)
+      lm.process_scorm_package
+      lm = LearningModule.find(lm.id)
+      lm.update!(description: "changed")
+
+      expect { lm.process_scorm_package }.not_to have_enqueued_job
+    end
+
+    it "queues the purge of the extracted files when the package was removed, and acts once per save" do
+      lm = create(:learning_module, :with_scorm_object)
+      lm.scorm_package_files.attach(io: StringIO.new("<p>x</p>"), filename: "index.html", content_type: "text/html")
+      lm = LearningModule.find(lm.id)
+      lm.update!(scorm_package: nil)
+
+      expect { lm.process_scorm_package }.to have_enqueued_job(ActiveStorage::PurgeJob).once
+      expect { lm.process_scorm_package }.not_to have_enqueued_job
+      expect(ExtractScormJob).not_to have_been_enqueued
+    end
+  end
+
+  describe "#photos_in_upload_order" do
+    def photo(name = "avatar.png")
+      { io: File.open(Rails.root.join("spec/support/assets/avatar.png")), filename: name, content_type: "image/png" }
+    end
+
+    it "lists stored photos by attachment id, whatever order the database returns them in" do
+      lm = create(:learning_module)
+      %w[first.png second.png third.png].each { |name| lm.photos.attach(photo(name)) }
+      lm = LearningModule.find(lm.id)
+      lm.association(:photos_attachments).load_target.reverse!
+
+      expect(lm.photos_in_upload_order.map { |a| a.filename.to_s }).to eq(%w[first.png second.png third.png])
+      expect(lm.photos_in_upload_order.map(&:id)).to eq(lm.photos_in_upload_order.map(&:id).sort)
+    end
+
+    it "lists photos that are not saved yet in the order they were sent" do
+      lm = build(:learning_module)
+      lm.photos.attach(photo("one.png"))
+      lm.photos.attach(photo("two.png"))
+
+      expect(lm.photos_in_upload_order.map { |a| a.filename.to_s }).to eq(%w[one.png two.png])
+    end
+  end
+
+  describe ".preload_content_attachments" do
+    let(:names) { %i[photos_attachments videos_attachments project_files_attachments] }
+
+    def upload(name, type) = { io: StringIO.new("data"), filename: name, content_type: type }
+
+    it "loads photos, videos and project files with their blobs for modules without a package, not the packaged ones" do
+      plain = create(:learning_module)
+      plain.photos.attach(io: File.open(Rails.root.join("spec/support/assets/avatar.png")),
+                          filename: "a.png", content_type: "image/png")
+      plain.videos.attach(upload("v.mp4", "video/mp4"))
+      plain.project_files.attach(upload("p.txt", "text/plain"))
+      plain = LearningModule.find(plain.id)
+      packaged = LearningModule.find(create(:learning_module, :with_scorm_object).id)
+
+      described_class.preload_content_attachments([plain, packaged])
+
+      expect(names.map { |name| packaged.association(name).loaded? }).to eq([false, false, false])
+      queries = count_queries do
+        [plain.photos, plain.videos, plain.project_files].flat_map do |files|
+          files.attachments.map { |attachment| attachment.blob.filename.to_s }
+        end
+      end
+      expect(queries).to eq(0)
+    end
+  end
+
+  describe "#set_order" do
+    it "puts each new module one after the last, starting at 0" do
+      orders = Array.new(3) { create(:learning_module).order }
+
+      expect(orders).to eq([0, 1, 2])
+    end
+  end
+
+  describe "title uniqueness" do
+    it "lets two modules of one training have different titles" do
+      training = create(:training)
+      create(:learning_module, training: training, title: "Laser basics")
+
+      expect(build(:learning_module, training: training, title: "Laser safety")).to be_valid
+    end
+  end
+
+  describe "#extract_valid_urls" do
+    def valid_urls(description) = build(:learning_module, description: description).extract_valid_urls
+
+    it "keeps each wiki address once" do
+      expect(valid_urls("https://en.wiki.makerepo.com/a https://en.wiki.makerepo.com/a")).to eq(["https://en.wiki.makerepo.com/a"])
+    end
+
+    it "accepts the wiki host itself and its subdomains only" do
+      expect(valid_urls("https://wiki.makerepo.com/a https://fr.wiki.makerepo.com/b https://evilwiki.makerepo.com/c " \
+                        "https://wiki.makerepo.com.example.org/d https://example.org/wiki.makerepo.com"))
+        .to eq(%w[https://wiki.makerepo.com/a https://fr.wiki.makerepo.com/b])
+    end
+
+    it "leaves out text that looks like an address but cannot be read as one" do
+      expect(valid_urls("see a:078[ and https://en.wiki.makerepo.com/ok")).to eq(["https://en.wiki.makerepo.com/ok"])
+    end
+
+    it "leaves out an address without a host" do
+      expect(valid_urls("mailto:someone@example.org")).to eq([])
+    end
+  end
 end

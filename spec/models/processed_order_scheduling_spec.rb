@@ -2,7 +2,6 @@
 
 require "rails_helper"
 
-# rubocop:disable Rails/SkipsModelValidations -- sets up stored states that validations and callbacks would not write
 
 # The inbox scheduler of ProcessedOrder (what is handed out, failed, reported and purged, and when) pinned by its
 # outcomes: the rows it changes, the values it returns and what it reports. The job specs
@@ -505,4 +504,3 @@ context: { shopify_order_id: stranded.provider_ref, attempts: 2 })
     end
   end
 end
-# rubocop:enable Rails/SkipsModelValidations

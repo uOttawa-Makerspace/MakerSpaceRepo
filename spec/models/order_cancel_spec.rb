@@ -60,8 +60,8 @@ RSpec.describe Order, "#cancel!", mutant_expression: ["Order#cancel!", "Order#re
   end
 
   it "cancels an order whose user is gone, refunding the rows it has" do
-    CcMoney.where(order_id: order.id).update_all(user_id: nil) # rubocop:disable Rails/SkipsModelValidations -- an order whose buyer is gone, which validations refuse
-    order.update_columns(user_id: nil) # rubocop:disable Rails/SkipsModelValidations -- an order whose buyer is gone, which validations refuse
+    CcMoney.where(order_id: order.id).update_all(user_id: nil)
+    order.update_columns(user_id: nil)
     expect(order.cancel!(by: admin)).to eq(:cancelled)
     expect(order.cc_moneys.where(cc: 1..).count).to eq(2)
   end
