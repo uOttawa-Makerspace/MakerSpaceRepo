@@ -331,7 +331,6 @@
 2	app/helpers/job_orders_helper.rb	Rails/HelperInstanceVariable
 1	app/helpers/learning_area_helper.rb	Rails/HelperInstanceVariable
 1	app/helpers/learning_area_helper.rb	Style/HashLikeCase
-1	app/helpers/locker_rentals_helper.rb	Style/IfUnlessModifier
 1	app/helpers/staff_dashboard_helper.rb	Layout/LineLength
 1	app/helpers/staff_dashboard_helper.rb	Style/ConditionalAssignment
 1	app/helpers/staff_dashboard_helper.rb	Style/IfUnlessModifier

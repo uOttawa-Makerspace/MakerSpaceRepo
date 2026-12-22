@@ -109,17 +109,7 @@
                   <tr>
                     <!-- Space Badge -->
                     <td class="ps-3 ps-md-4 py-3">
-                      <% if s.space&.name&.downcase&.include?("makerspace") %>
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
-                          <i class="fa-solid fa-cube"></i>
-                          <span><%= s.space.name.capitalize %></span>
-                        </span>
-                      <% else %>
-                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
-                          <i class="fa-solid fa-industry"></i>
-                          <span><%= s.space&.name&.capitalize || t('volunteer_area.shared.space') %></span>
-                        </span>
-                      <% end %>
+                      <%= render VolunteerSpaceBadgeComponent.new(space: s.space, small: false, fallback: t('volunteer_area.shared.space')) %>
                     </td>
 
                     <!-- Date -->
@@ -222,17 +212,7 @@
 
                       <!-- Space -->
                       <td class="py-3">
-                        <% if s.space&.name&.downcase&.include?("makerspace") %>
-                          <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
-                            <i class="fa-solid fa-cube"></i>
-                            <span><%= s.space.name.capitalize %></span>
-                          </span>
-                        <% else %>
-                          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2">
-                            <i class="fa-solid fa-industry"></i>
-                            <span><%= s.space&.name&.capitalize || t('volunteer_area.shared.space') %></span>
-                          </span>
-                        <% end %>
+                        <%= render VolunteerSpaceBadgeComponent.new(space: s.space, small: false, fallback: t('volunteer_area.shared.space')) %>
                       </td>
 
                       <!-- Date -->

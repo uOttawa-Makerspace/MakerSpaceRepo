@@ -1,29 +1,19 @@
 module LockerRentalsHelper
+  # The badge kind and icon of each rental state; a state not listed is neutral, without an icon.
+  STATE_BADGES = {
+    'reviewing' => [:neutral, 'fa-solid fa-hourglass-half'],
+    'await_payment' => [:info, 'fa-solid fa-credit-card'],
+    'active' => [:success, 'fa-solid fa-circle-check'],
+    'cancelled' => [:danger, 'fa-solid fa-circle-xmark']
+  }.freeze
+
   def locker_rental_state_display(locker_rental)
     return '' unless locker_rental
 
-    locker_rental_state_color = {
-      'reviewing' => 'badge text-bg-secondary',
-      'await_payment' => 'badge text-bg-info',
-      'active' => 'badge text-bg-success',
-      'cancelled' => 'badge text-bg-danger'
-    }
+    kind, icon_class = STATE_BADGES.fetch(locker_rental.state, [:neutral, nil])
 
-    locker_rental_state_icon = {
-      'reviewing' => 'fa-solid fa-hourglass-half',
-      'await_payment' => 'fa-solid fa-credit-card',
-      'active' => 'fa-solid fa-circle-check',
-      'cancelled' => 'fa-solid fa-circle-xmark'
-    }
-
-    color_class = locker_rental_state_color[locker_rental.state] || 'badge text-bg-secondary'
-    icon_class = locker_rental_state_icon[locker_rental.state]
-
-    tag.span class: color_class do
-      if icon_class
-        concat tag.i(class: "#{icon_class} me-1")
-      end
-      concat t("lockers.state_badge.#{locker_rental.state}")
+    render BadgeComponent.new(kind: kind) do
+      safe_join([(tag.i(class: "#{icon_class} me-1") if icon_class), t("lockers.state_badge.#{locker_rental.state}")])
     end
   end
 
