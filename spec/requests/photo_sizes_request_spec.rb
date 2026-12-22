@@ -82,7 +82,7 @@ RSpec.describe "Photo sizes", type: :request,
 
       get likes_user_path(viewer.username)
 
-      src = background_url(page.at_css("#repositories-container .repo-display-wrapper"))
+      src = page.at_css("#repositories-container .card img")["src"]
       expect(variant_of(src)).to eq([card_size, blob.signed_id])
     end
 
@@ -91,7 +91,7 @@ RSpec.describe "Photo sizes", type: :request,
 
       get equipment_path(slug: "laser-cutter")
 
-      src = background_url(page.at_css("#repositories-container .repo-display-wrapper"))
+      src = page.at_css("#repositories-container .card img")["src"]
       expect(variant_of(src)).to eq([card_size, blob.signed_id])
     end
 
@@ -100,7 +100,7 @@ RSpec.describe "Photo sizes", type: :request,
 
       get category_path(slug: "wearable")
 
-      src = background_url(page.at_css("#repositories-container .repo-display-wrapper"))
+      src = page.at_css("#repositories-container .card img")["src"]
       expect(variant_of(src)).to eq([card_size, blob.signed_id])
     end
 
@@ -122,7 +122,7 @@ RSpec.describe "Photo sizes", type: :request,
 
     get user_path(viewer.username, show: "projects_assigned")
 
-    src = background_url(page.at_css(".repository-container .repo-display-wrapper"))
+    src = page.at_css(".card img")["src"]
     expect(variant_of(src)).to eq([[900, 900], proposal.photos.first.blob.signed_id])
   end
 
@@ -135,7 +135,7 @@ RSpec.describe "Photo sizes", type: :request,
 
     get user_path(viewer.username, show: "projects_assigned")
 
-    src = background_url(page.at_css(".repository-container .repo-display-wrapper"))
+    src = page.at_css(".card img")["src"]
     expect(variant_of(src).last).to eq(first.blob.signed_id)
   end
 

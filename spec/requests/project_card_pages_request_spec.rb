@@ -14,14 +14,14 @@ RSpec.describe "Project card pages", type: :request do
 
   def doc = Nokogiri::HTML(response.body)
 
-  def tiles = doc.css("#repositories-container .repository-container, #repositories-container .card")
+  def tiles = doc.css("#repositories-container .card")
 
   def title_link(tile) = tile.css("a").find { |a| a["href"].start_with?("/#{owner.username}/") && a.text.present? }
 
   def shown(tile)
     { title: title_link(tile).text.squish, href: title_link(tile)["href"],
       author: tile.at_css("a[href='/#{owner.username}']").text.squish,
-      likes: tile.at_css(".likes, .text-danger small, .card-footer .text-primary").text[/\d+/] }
+      likes: tile.at_css(".card-footer .text-primary .visually-hidden").text }
   end
 
   def project!(title, days_ago:, likes:, **attrs)
@@ -33,44 +33,60 @@ RSpec.describe "Project card pages", type: :request do
     end
   end
 
-  def menu_hrefs(menu) = menu.css("a.dropdown-item, ul.filter a").map { |a| a["href"] }
+  def menu_hrefs(menu) = menu.css("a.dropdown-item").map { |a| a["href"] }
+
+  def current_links(menu_id)
+    doc.css("##{menu_id} + ul a[aria-current='true'].active").map { |a| a.text.squish }
+  end
 
   describe "the lists" do
     let!(:older) { project!("Older Lamp", days_ago: 3, likes: 7) }
     let!(:newer) { project!("Newer Box", days_ago: 2, likes: 0) }
 
-    def expected(repo, likes, address = repo.slug)
-      { title: repo.title, href: "/#{owner.username}/#{address}", author: owner.username, likes: likes }
+    def expected(repo, likes)
+      { title: repo.title, href: "/#{owner.username}/#{repo.slug}", author: owner.username, likes: likes }
     end
 
     it "shows a category's projects, newest first" do
       get category_path(slug: "wearable")
 
-      expect(tiles.map { |tile| shown(tile) }).to eq([expected(newer, "0"), expected(older, "7")])
-      expect(tiles.map { |tile| tile.text.squish }).to match([include("2 days ago"), include("3 days ago")])
+      expect(tiles.map { |tile| shown(tile) }).to eq([expected(newer, "0 likes"), expected(older, "7 likes")])
+      expect(tiles.map { |tile| tile.text.squish }).to match([include("12 Nov 2026"), include("11 Nov 2026")])
     end
 
     it "shows an equipment's projects, newest first" do
       get equipment_path(slug: "laser-cutter")
 
-      expect(tiles.map { |tile| shown(tile) }).to eq([expected(newer, "0"), expected(older, "7")])
-      expect(tiles.map { |tile| tile.text.squish }).to match([include("2 days ago"), include("3 days ago")])
+      expect(tiles.map { |tile| shown(tile) }).to eq([expected(newer, "0 likes"), expected(older, "7 likes")])
+      expect(tiles.map { |tile| tile.text.squish }).to match([include("12 Nov 2026"), include("11 Nov 2026")])
     end
 
-    it "shows the liked projects, newest first, each at its id address" do
+    it "shows the liked projects, newest first, each at its usual address" do
       get likes_user_path(viewer.username)
 
       expect(tiles.map { |tile| shown(tile) })
-        .to eq([expected(newer, "0", newer.id), expected(older, "7", older.id)])
-      expect(tiles.map { |tile| tile.text.squish }).to match([include("2 days ago"), include("3 days ago")])
+        .to eq([expected(newer, "0 likes"), expected(older, "7 likes")])
+      expect(tiles.map { |tile| tile.text.squish }).to match([include("12 Nov 2026"), include("11 Nov 2026")])
     end
 
-    it "marks a featured project on the category page only" do
+    it "marks a featured project with a star and its name for a screen reader, on every list" do
       older.update_columns(featured: true)
 
-      get category_path(slug: "wearable")
+      [category_path(slug: "wearable"), equipment_path(slug: "laser-cutter"), likes_user_path(viewer.username)].each do |path|
+        get path
 
-      expect(tiles.map { |tile| tile.css(".fa-star").size }).to eq([0, 1])
+        expect(tiles.map { |tile| tile.css(".fa-star[aria-hidden='true'] + .visually-hidden").map(&:text) })
+          .to eq([[], ["Featured"]]), path
+      end
+    end
+
+    it "gives each card one link to its project, on every list" do
+      [category_path(slug: "wearable"), equipment_path(slug: "laser-cutter"), likes_user_path(viewer.username)].each do |path|
+        get path
+
+        expect(tiles.map { |tile| tile.css("a").count { |a| a["href"].start_with?("/#{owner.username}/") } })
+          .to eq([1, 1]), path
+      end
     end
 
     it "lists a project that has no description on the category page" do
@@ -124,6 +140,104 @@ RSpec.describe "Project card pages", type: :request do
       expect(hrefs.first).to eq("/#{viewer.username}/likes")
       expect(hrefs).to include("/#{viewer.username}/likes?category=wearable",
                                "/#{viewer.username}/likes?category=gng2101%2Fgng2501")
+    end
+  end
+
+  describe "the current link of each menu" do
+    it "is the sort applied on the category and equipment pages" do
+      [category_path(slug: "wearable", sort: "most_likes"), equipment_path(slug: "laser-cutter", sort: "most_likes")].each do |path|
+        get path
+
+        expect(current_links("sortDropdown").size).to eq(1), path
+        expect(current_links("sortDropdown").first).to start_with("Most Likes")
+        expect(doc.at_css("#sortDropdown").text.squish).to eq("Most Likes")
+      end
+    end
+
+    it "is the newest on a page whose sort was not chosen or is not known" do
+      [category_path(slug: "wearable"), equipment_path(slug: "laser-cutter", sort: ["x"])].each do |path|
+        get path
+
+        expect(response).to have_http_status(:ok), path
+        expect(current_links("sortDropdown").first).to start_with("Newest")
+        expect(doc.at_css("#sortDropdown").text.squish).to eq("Newest")
+      end
+    end
+
+    it "is the chosen category and sort on the liked page" do
+      get likes_user_path(viewer.username, category: "wearable", sort: "most_makes")
+
+      expect(current_links("category-dropdown-menu")).to eq(["Wearable"])
+      expect(current_links("sort-dropdown-menu")).to eq(["Most Makes"])
+    end
+
+    it "is every category on a liked page without one" do
+      get likes_user_path(viewer.username)
+
+      expect(current_links("category-dropdown-menu")).to eq(["All categories"])
+    end
+  end
+
+  describe "the liked page's menus" do
+    it "offer every category filter by its name" do
+      get likes_user_path(viewer.username)
+
+      expect(doc.css("#category-dropdown-menu + ul a").map { |a| a.text.squish })
+        .to eq(["All categories", "Internet of Things", "Course-related Projects", "GNG2101/GNG2501", "GNG1103/GNG1503",
+                "Health Sciences", "Wearable", "Mobile Development", "Virtual Reality", "Other Projects",
+                "uOttawa Team Projects"])
+    end
+
+    it "are in French with the page" do
+      get likes_user_path(viewer.username, locale: "fr")
+
+      expect(doc.at_css("h1").text).to eq("Mes projets aimés")
+      expect(doc.at_css("title").text).to include("Mes projets aimés")
+      expect(doc.at_css("#category-dropdown-menu + ul a").text.squish).to eq("Toutes les catégories")
+      expect(doc.at_css("#repositories-index").text).to include("Aucun projet aimé à afficher.")
+      expect(doc.at_css("#repositories-index").text).not_to include("My Likes", "All categories", "All / Tous")
+    end
+  end
+
+  describe "an empty list" do
+    {
+      "a category" => [-> { category_path(slug: "wearable") }, "No projects to show yet."],
+      "a category's featured projects" => [-> { category_path(slug: "wearable", featured: "yes") }, "No projects to show yet."],
+      "an equipment" => [-> { equipment_path(slug: "laser-cutter") }, "No projects to show yet."],
+      "the liked projects" => [-> { likes_user_path(viewer.username) }, "No liked projects to show."]
+    }.each do |name, (path, sentence)|
+      it "says so for #{name}" do
+        get instance_exec(&path)
+
+        expect(doc.at_css("#repositories-container p").text).to eq(sentence)
+        expect(tiles).to be_empty
+      end
+    end
+
+    it "is not said once something is listed" do
+      project!("Only Lamp", days_ago: 1, likes: 0)
+
+      get category_path(slug: "wearable")
+
+      expect(doc.at_css("#repositories-container").text).not_to include("No projects to show")
+    end
+  end
+
+  describe "the joined projects tab" do
+    it "shows each joined proposal as a card with one link, its author and the day it was added" do
+      author = create(:user, :regular_user, username: "teammate")
+      proposal = create(:project_proposal, user: author, title: "Bike rack")
+      proposal.update_columns(created_at: 4.days.ago)
+      ProjectJoin.create!(user: viewer, project_proposal: proposal)
+
+      get user_path(viewer.username, show: "projects_assigned")
+
+      card = doc.at_css(".card")
+      expect(card.css("a").map { |a| [a.text.squish, a["href"]] })
+        .to eq([["Bike rack", project_proposal_path(proposal)], ["teammate", user_path("teammate")]])
+      expect(card.css("h2.media-card-title a").size).to eq(1)
+      expect(card.text.squish).to include("by teammate", "10 Nov 2026")
+      expect(card.at_css("[title='November 10, 2026']").text).to eq("10 Nov 2026")
     end
   end
 

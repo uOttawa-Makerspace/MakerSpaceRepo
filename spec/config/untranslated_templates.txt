@@ -140,7 +140,6 @@ app/views/users/_flag.html.erb
 app/views/users/_membership_tag.html.erb
 app/views/users/_tablist.html.erb
 app/views/users/confirm_edited_email.html.erb
-app/views/users/likes.html.erb
 app/views/users/new.html.erb
 app/views/users/reset_password_form.html.erb
 app/views/users/show.html.erb

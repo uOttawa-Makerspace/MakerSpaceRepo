@@ -1145,10 +1145,10 @@ RSpec.describe "Users profile (HTTP contract)",
       13.times { |i| Like.create!(user_id: viewer.id, repository_id: create(:repository, user_id: other.id, title: "Extra #{i}", share_type: "public").id) }
       login!(viewer)
       get likes_user_path(viewer.username)
-      expect(response.body.scan('class="repository-container"').size).to eq(12)
+      expect(Nokogiri::HTML(response.body).css("#repositories-container .card").size).to eq(12)
       expect(response.body).not_to include("Hidden Thing")
       get likes_user_path(viewer.username, page: 2)
-      expect(response.body.scan('class="repository-container"').size).to eq(2)
+      expect(Nokogiri::HTML(response.body).css("#repositories-container .card").size).to eq(2)
       expect(response.body).not_to include("Hidden Thing")
     end
   end

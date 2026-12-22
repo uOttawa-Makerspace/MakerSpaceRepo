@@ -108,15 +108,6 @@ fr:
     categories_title: "Catégories"
     categories:
       filter: "Filtrer par"
-      wearables: "Technologie portable"
-      mobile_development: "Développment mobile"
-      gng_2101: "GNG 2501"
-      health_sciences: "Sciences de la santé"
-      iot: "Internet des objets"
-      gng_1103: "GNG 1503"
-      vr: "Réalité virtuelle"
-      team_projects: "Projets d'équipe uOttawa"
-      other_projects: "Autres projets"
     sort:
       by: "Trier par"
       relevance: "Pertinence"

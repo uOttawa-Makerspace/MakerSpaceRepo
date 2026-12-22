@@ -85,7 +85,7 @@ RSpec.describe "Public repository pages in English and French",
     it "keeps the English category wording" do
       text = visit(category_path(slug: "wearable"), "en")
       expect(text).to include("All projects", "Featured projects", "Newest / Plus récent", "Most Likes / Plus d'Aimes", "Most Makes / Plus de fabrications", "Recently Updated / Récemment mis à jour")
-      expect(text).to include("by #{repo.user_username}", "ago")
+      expect(text).to include("by #{repo.user_username}", repo.created_at.strftime("%d %b %Y"))
       expect(visit(category_path(slug: "wearable"), "en", sort: "most_likes")).to include("Most Likes")
     end
 
