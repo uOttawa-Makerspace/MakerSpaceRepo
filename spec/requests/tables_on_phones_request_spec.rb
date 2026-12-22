@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# The data tables of the admin and staff lists are drawn by TableComponent, which keeps a wide table inside its own
+# box on a phone. Each page is checked for the box, the table's name and the hooks its scripts look the table up by.
+RSpec.describe "Tables that scroll in their own box", type: :request do
+  let(:space) { create(:space, name: "Makerspace") }
+  let(:training) { create(:training, spaces: [space]) }
+  let!(:admin) { create(:user, :admin) }
+
+  before { log_in!(admin) }
+
+  # [name, the table's selector] of each boxed table of the page, in page order.
+  def boxed_tables
+    response.parsed_body.css("div.table-scroll[data-controller='table-scroll']").map do |box|
+      [box["data-table-scroll-name-value"], box.at_css("> table")]
+    end
+  end
+
+  def expect_boxed(*expected)
+    expect(response).to have_http_status(:ok)
+    expect(boxed_tables.map(&:first)).to eq(expected.map(&:first))
+    expect_tables(expected.map(&:last))
+  end
+
+  def expect_tables(selectors)
+    boxed_tables.map(&:last).zip(selectors).each { |table, selector| expect(table.matches?(selector)).to be(true) }
+  end
+
+  it "boxes the change history, the first component built on the table" do
+    AdminChange.create!(subject: create(:user, :regular_user), actor: admin, action: "account_locked", details: {},
+                        occurred_at: Time.current)
+    get admin_admin_changes_path
+
+    expect_boxed(["Recorded changes", "table.admin-table"])
+  end
+end

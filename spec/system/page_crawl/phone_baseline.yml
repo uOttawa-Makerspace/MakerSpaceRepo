@@ -11,9 +11,6 @@
   - 'crosses the screen edge: svg.gear-watermark'
   staff:
   - 'crosses the screen edge: svg.gear-watermark'
-admin/admin_changes/index.html.erb:
-  admin:
-  - 'crosses the screen edge: table.admin-table.table.table-striped'
 admin/design_days/show.html.erb:
   admin:
   - 'crosses the screen edge: a#sheet_key_preview_url'
