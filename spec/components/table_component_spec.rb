@@ -48,9 +48,7 @@ RSpec.describe TableComponent, type: :component do
   end
 
   { align: { start: nil, center: "text-center" },
-    borders: { rows: nil, cells: "admin-table" },
-    space_above: { none: nil, medium: "mt-3", large: "mt-4" },
-    space_below: { normal: nil, large: "mb-5" } }.each do |option, values|
+    borders: { rows: nil, cells: "admin-table" } }.each do |option, values|
     values.each do |value, added|
       it "#{option}: #{value.inspect} adds #{added || 'nothing'}" do
         render_table(option => value)
@@ -61,6 +59,12 @@ RSpec.describe TableComponent, type: :component do
 
     it "raises on an unknown #{option}" do
       expect { described_class.new(name: "x", option => :sideways) }.to raise_error(KeyError)
+    end
+  end
+
+  it "takes no option that places or styles the table" do
+    %i[class space_above space_below].each do |option|
+      expect { described_class.new(name: "x", option => "mt-3") }.to raise_error(ArgumentError, /unknown keyword/)
     end
   end
 

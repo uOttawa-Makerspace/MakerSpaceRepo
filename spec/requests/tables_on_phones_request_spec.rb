@@ -32,7 +32,8 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     create(:membership_tier)
     get admin_memberships_path
 
-    expect_boxed(["Membership Tiers", "table.table-striped.mt-4"])
+    expect_boxed(["Membership Tiers", "table.table-striped"])
+    expect(response.parsed_body.css("h1.mb-4 + div.table-scroll").size).to eq(1)
   end
 
   it "boxes the five tables of a space" do
@@ -48,13 +49,14 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
   it "boxes the training sessions of the admin area" do
     get admin_training_sessions_path
 
-    expect_boxed(["Training sessions", "table.text-center.mt-3"])
+    expect_boxed(["Training sessions", "table.text-center"])
+    expect(response.parsed_body.css("div.mt-3 > div.table-scroll").size).to eq(1)
   end
 
   it "boxes the trainings, keeping the id DataTables is started on" do
     get admin_trainings_path
 
-    expect_boxed(["Trainings", "table#trainings-table.mb-5"])
+    expect_boxed(["Trainings", "table#trainings-table"])
   end
 
   it "boxes the users of the admin area, with their cells boxed" do

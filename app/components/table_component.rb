@@ -10,36 +10,30 @@
 # sort_name:   the class sortTable and findSession (src/sorting.js) look the table up by.
 # align:       :start or :center, the alignment of the cells' text.
 # borders:     :rows (a line between rows) or :cells (every cell boxed, the admin lists).
-# space_above: :none, :medium or :large.
-# space_below: :normal or :large.
+#
+# Space around a table belongs to the page.
 #
 # A value outside these lists raises, so a typo shows up in the first spec or page that uses it.
 class TableComponent < ViewComponent::Base
   ALIGN = { start: nil, center: "text-center" }.freeze
   BORDERS = { rows: nil, cells: "admin-table" }.freeze
-  SPACE_ABOVE = { none: nil, medium: "mt-3", large: "mt-4" }.freeze
-  SPACE_BELOW = { normal: nil, large: "mb-5" }.freeze
 
   # One class name, so that it cannot be used to pass styling in.
   SORT_NAME = /\A[a-z0-9]+(-[a-z0-9]+)*\z/
 
-  def initialize(name:, id: nil, sort_name: nil, **looks)
+  def initialize(name:, id: nil, sort_name: nil, align: :start, borders: :rows)
     super()
     raise ArgumentError, "a table needs a name" if name.blank?
 
     @name = name
     @id = id
     @sort_name = checked_sort_name(sort_name)
-    @looks = look_classes(**looks)
+    @looks = [BORDERS.fetch(borders), ALIGN.fetch(align)]
   end
 
   private
 
   attr_reader :name, :id
-
-  def look_classes(borders: :rows, align: :start, space_above: :none, space_below: :normal)
-    [BORDERS.fetch(borders), ALIGN.fetch(align), SPACE_ABOVE.fetch(space_above), SPACE_BELOW.fetch(space_below)]
-  end
 
   def checked_sort_name(sort_name)
     return sort_name if sort_name.nil? || sort_name.match?(SORT_NAME)

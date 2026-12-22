@@ -2,7 +2,7 @@
   <h2 class="text-center fw-bold py-3"><%= t('admin_area.trainings.manager') %></h2>
   <p class="text-center"><%= link_to t('admin.training.title'), new_admin_training_path, class: 'btn btn-secondary' %></p>
   <br />
-  <%= render TableComponent.new(name: t('table_names.trainings'), id: 'trainings-table', space_below: :large) do %>
+  <%= render TableComponent.new(name: t('table_names.trainings'), id: 'trainings-table') do %>
   <thead class="table-primary">
     <tr class="text-center">
       <th><%= t('admin_area.trainings.skill_type') %></th>

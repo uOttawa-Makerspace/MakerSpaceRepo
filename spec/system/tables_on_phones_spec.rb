@@ -34,6 +34,33 @@ RSpec.describe "A table wider than the screen", type: :system do
     JS
   end
 
+  # The pixels between the bottom of the first element and the top of the second.
+  def space_between(above, below)
+    page.evaluate_script(<<~JS, find(above), find(below))
+      Math.round(arguments[1].getBoundingClientRect().top - arguments[0].getBoundingClientRect().bottom)
+    JS
+  end
+
+  it "keeps the space above the membership tiers and the admin training sessions" do
+    create(:membership_tier)
+    visit admin_memberships_path
+    wait_for_built_page
+    expect(space_between(".container h1", ".table-scroll table")).to eq(24)
+
+    visit admin_training_sessions_path
+    wait_for_built_page
+    expect(space_between("form.row", ".table-scroll table")).to eq(16)
+  end
+
+  it "keeps the space below the trainings table" do
+    create(:training, spaces: [space])
+    visit admin_trainings_path
+    wait_for_built_page
+
+    expect(page).to have_css("table#trainings-table.dataTable")
+    expect(find("#trainings-table").evaluate_script("getComputedStyle(this).marginBottom")).to eq("48px")
+  end
+
   it "is a named region that the keyboard scrolls on a phone" do
     on_phone do
       printer_usage

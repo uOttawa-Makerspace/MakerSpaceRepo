@@ -63,8 +63,8 @@
     </div>
   <% end %>
 </div>
-<div>
-  <%= render TableComponent.new(name: t('table_names.training_sessions'), align: :center, space_above: :medium) do %>
+<div class="mt-3">
+  <%= render TableComponent.new(name: t('table_names.training_sessions'), align: :center) do %>
     <thead class="table-primary">
     <tr>
       <th><%= t('admin_area.training_sessions.columns.date') %> <span onclick="sortTable('sessions-table', 0, true)"><i class="fa-solid fa-arrow-down"></i></span></th>
