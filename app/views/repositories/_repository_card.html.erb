@@ -5,18 +5,20 @@
       title: repository.title,
       href: repository_path(repository.user_username, repository.slug),
       image: (url_for(thumbnail) if thumbnail),
-      text: strip_tags(sanitize(repository.description.to_s.truncate(250).split('<br>').first)),
+      text: card_summary(repository),
       heading: heading) do |card| %>
     <% card.with_footer do %>
-        <span class="fw-bolder me-auto"><%= t('common.by') %> <%= link_to repository.user_username, user_path(repository.user_username) %></span>
-        <% if repository.featured %>
-            <span class="text-warning-emphasis" title="<%= t('search.category.featured') %>">
-                <i class="fa-solid fa-star" aria-hidden="true"></i><span class="visually-hidden"><%= t('search.category.featured') %></span>
+        <%= card_byline(repository.owner) %>
+        <span class="d-flex gap-2 text-nowrap">
+            <% if repository.featured %>
+                <span class="text-warning-emphasis" title="<%= t('search.category.featured') %>">
+                    <i class="fa-solid fa-star" aria-hidden="true"></i><span class="visually-hidden"><%= t('search.category.featured') %></span>
+                </span>
+            <% end %>
+            <span class="text-primary">
+                <i class="fa-solid fa-heart" aria-hidden="true"></i> <span aria-hidden="true"><%= repository.like %></span><span class="visually-hidden"><%= t('repositories.card.likes', count: repository.like.to_i) %></span>
             </span>
-        <% end %>
-        <span class="text-primary">
-            <i class="fa-solid fa-heart" aria-hidden="true"></i> <span aria-hidden="true"><%= repository.like %></span><span class="visually-hidden"><%= t('repositories.card.likes', count: repository.like.to_i) %></span>
+            <%= card_date(repository.created_at) %>
         </span>
-        <%= card_date(repository.created_at) %>
     <% end %>
 <% end %>
