@@ -40,7 +40,9 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       expect(issue.reload.active).to be true
     end
 
-    it "blocks guests and regular users from create, update, destroy and update_notification_email" do
+    it "blocks guests and regular users from create, update, destroy and update_notification_email",
+       mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#update",
+                           "PrinterIssuesController#destroy", "PrinterIssuesController#update_notification_email"] do
       expect { post printer_issues_path, params: { printer_issue: { printer_id: printer.id, summary: "x" } } }.not_to change(PrinterIssue, :count)
       patch printer_issue_path(issue), params: { printer_issue: { active: false } }
       expect(issue.reload.active).to be true
@@ -88,6 +90,23 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       expect(json["issues"].first).to include("id" => issue.id, "printer_id" => printer.id, "active" => true, "reporter" => issue.reporter.name)
     end
 
+    it "titles the form for a new issue and for an edit, and offers staff no way to destroy" do
+      get new_printer_issue_path
+      expect(Capybara.string(response.body)).to have_css("h1", text: "Create new issue")
+      expect(Capybara.string(response.body)).to have_no_button("Destroy issue")
+      get edit_printer_issue_path(issue)
+      expect(Capybara.string(response.body)).to have_css("h1", text: "Edit issue ##{issue.id}")
+      expect(Capybara.string(response.body)).to have_no_button("Destroy issue")
+    end
+
+    it "returns the summary, description and creation time in the JSON list as stored" do
+      get printer_issues_path(format: :json)
+      listed = json["issues"].first
+      expect(listed["summary"]).to eq(issue.summary)
+      expect(listed["description"]).to eq(issue.description)
+      expect(Time.zone.parse(listed["created_at"])).to be_within(1.second).of(issue.created_at)
+    end
+
     it "renders show, new and edit" do
       get printer_issue_path(issue)
       expect(response).to have_http_status(:ok)
@@ -128,13 +147,15 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
         expect(created).to have_attributes(printer_id: printer.id, reporter_id: staff.id, active: true, summary: "Bed issue: warped", description: "Corner lifts")
       end
 
-      it "emails nothing when no maintenance address is set" do
+      it "emails nothing when no maintenance address is set",
+         mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
         ActionMailer::Base.deliveries.clear
         perform_enqueued_jobs { post printer_issues_path, params: params }
         expect(ActionMailer::Base.deliveries).to be_empty
       end
 
-      it "delivers a notification to the maintenance address when set" do
+      it "delivers a notification to the maintenance address when set",
+         mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
         Setting.maintenance_email = "maint@example.com"
         ActionMailer::Base.deliveries.clear
         perform_enqueued_jobs { post printer_issues_path, params: params }
@@ -159,6 +180,47 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       it "re-renders the form on an unknown printer (same failure branch)" do
         expect { post printer_issues_path, params: { printer_issue: { printer_id: 0, summary: "x" } } }.not_to change(PrinterIssue, :count)
         expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "re-renders the form, not a 400, when the printer or the summary is not sent at all" do
+        expect { post printer_issues_path, params: { printer_issue: { summary: "No printer chosen" } } }
+          .not_to change(PrinterIssue, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect { post printer_issues_path, params: { printer_issue: { printer_id: printer.id } } }
+          .not_to change(PrinterIssue, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to start_with("The printer issue was not created. Summary")
+      end
+
+      it "does not show the refusal again on the next page" do
+        post printer_issues_path, params: { printer_issue: { printer_id: printer.id, summary: "" } }
+        expect(response.body).to include("The printer issue was not created.")
+        get printer_issues_path
+        expect(response.body).not_to include("The printer issue was not created.")
+      end
+
+      it "re-renders the form that was asked for, filled in with what was typed" do
+        post printer_issues_path,
+             params: { printer_issue: { printer_id: printer.id, summary: "", description: "Corner lifts" } }
+        form = Nokogiri::HTML(response.body)
+        expect(form.at_css("h1").text).to eq("Create new issue")
+        expect(form.at_css("select#printer_issue_printer_id option[selected]")["value"]).to eq(printer.id.to_s)
+        expect(form.at_css("input[type=hidden][value='Corner lifts']")).to be_present
+      end
+
+      it "queues the notification and shows no alert when a maintenance address is set",
+         mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
+        Setting.maintenance_email = "maint@example.com"
+        expect { post printer_issues_path, params: params }.to have_enqueued_mail(MsrMailer, :new_printer_issue).once
+        expect(flash[:alert]).to be_nil
+        expect(response).to redirect_to(printer_issue_path(PrinterIssue.last))
+      end
+
+      it "shows no alert when there is no maintenance address to notify",
+         mutant_expression: ["PrinterIssuesController#create", "PrinterIssuesController#send_notification_email"] do
+        expect { post printer_issues_path, params: params }.not_to have_enqueued_mail
+        expect(response).to redirect_to(printer_issue_path(PrinterIssue.last))
+        expect(flash[:alert]).to be_nil
       end
 
       it "ignores a reporter_id param (reporter is always current_user)" do
@@ -255,7 +317,8 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
   describe "as admin" do
     before { sign_in_as(:admin) }
 
-    it "stores a valid address, clears a blank one and rejects garbage" do
+    it "stores a valid address, clears a blank one and rejects garbage",
+       mutant_expression: "PrinterIssuesController#update_notification_email" do
       patch update_notification_email_printer_issues_path, params: { notification_email: " maint@example.com " }
       expect(response).to redirect_to(printer_issues_path)
       expect(flash[:notice]).to eq("Notification email updated to maint@example.com.")
@@ -268,18 +331,62 @@ RSpec.describe "Printer issues", type: :request, mutant_expression: "PrinterIssu
       expect(Setting.maintenance_email).to be_blank
     end
 
+    it "offers an admin the destroy button on an edit page only" do
+      get edit_printer_issue_path(issue)
+      expect(Capybara.string(response.body)).to have_button("Destroy issue")
+      get new_printer_issue_path
+      expect(Capybara.string(response.body)).to have_css("h1", text: "Create new issue")
+      expect(Capybara.string(response.body)).to have_no_button("Destroy issue")
+    end
+
+    describe "the notification address", mutant_expression: "PrinterIssuesController#update_notification_email" do
+      def submit(value)
+        patch update_notification_email_printer_issues_path, params: { notification_email: value }
+      end
+
+      it "stores a plain address as it was typed, without the spaces around it" do
+        ["a@b", "first.last@example.org", "  spaced@example.org", "spaced2@example.org  "].each do |typed|
+          submit(typed)
+          expect(response).to redirect_to(printer_issues_path)
+          expect(flash[:notice]).to eq("Notification email updated to #{typed.strip}.")
+          expect(Setting.maintenance_email).to eq(typed.strip)
+        end
+      end
+
+      it "refuses text that is not one address and keeps the stored one" do
+        Setting.maintenance_email = "kept@example.org"
+        ["@b.c", "a@", "a b@c.d", "a@b c", "a@b@c", "nobody", "line\nbreak@example.org"].each do |typed|
+          submit(typed)
+          expect(flash[:alert]).to eq("Invalid email address."), typed.inspect
+          expect(flash[:notice]).to be_nil
+          expect(Setting.maintenance_email).to eq("kept@example.org")
+        end
+      end
+
+      it "clears the address for a blank or missing value, and says so" do
+        Setting.maintenance_email = "kept@example.org"
+        submit("   ")
+        expect(flash[:notice]).to eq("Notification email removed.")
+        expect(Setting.maintenance_email).to be_blank
+        Setting.maintenance_email = "kept@example.org"
+        patch update_notification_email_printer_issues_path
+        expect(flash[:notice]).to eq("Notification email removed.")
+        expect(Setting.maintenance_email).to be_blank
+      end
+    end
+
     it "shows admins the edit form" do
       get printer_issues_path
       expect(response.body).to include("name=\"notification_email\"")
     end
 
-    it "destroys an issue with a 303 to the list" do
+    it "destroys an issue with a 303 to the list", mutant_expression: "PrinterIssuesController#destroy" do
       expect { delete printer_issue_path(issue) }.to change(PrinterIssue, :count).by(-1)
       expect(response).to redirect_to(printer_issues_path)
       expect(response).to have_http_status(:see_other)
     end
 
-    it "answers not found when destroying an unknown issue" do
+    it "answers not found when destroying an unknown issue", mutant_expression: "PrinterIssuesController#destroy" do
       delete printer_issue_path(0)
       expect(response).to have_http_status(:not_found)
     end

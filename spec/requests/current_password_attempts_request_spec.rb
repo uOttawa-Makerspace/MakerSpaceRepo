@@ -12,7 +12,9 @@ require "rails_helper"
 # and carry on. Re-authentication never touches the login lockout (auth_attempts,
 # locked): a stranger's failed logins cannot stop the owner from changing their
 # password, and changing it clears a timed lockout.
-RSpec.describe "Current-password re-authentication", type: :request, mutant_expression: "UsersController*" do
+RSpec.describe "Current-password re-authentication", type: :request,
+  mutant_expression: ["UsersController*", "ReauthThrottle#limit_reauth_attempts",
+                      "ReauthThrottle#current_password_submitted?"] do
   let(:password) { "asa32A353#" }
   let(:new_password) { "NewPassw0rd!x#9" }
   let!(:user) { create(:user, :regular_user) }
@@ -62,6 +64,13 @@ RSpec.describe "Current-password re-authentication", type: :request, mutant_expr
       expect(user.reload.locked).to be(false)
       expect(user.authenticate_password(password)).to be(true)
       expect(instance_exec(&succeeded)).to be(false)
+    end
+
+    it "the submission over the limit empties the cookie session itself, not only the stored credentials" do
+      log_in!
+      expect(session[:user_id]).to eq(user.id)
+      6.times { instance_exec("wrong-password", &attempt) }
+      expect(session[:user_id]).to be_nil
     end
 
     it "after the sign-out the owner signs in again and the CORRECT current password works" do
