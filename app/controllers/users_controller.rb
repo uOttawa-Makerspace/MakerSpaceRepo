@@ -64,6 +64,7 @@ class UsersController < SessionsController
 
     if !verify_turnstile
       @new_user.validate
+      hide_taken_email
       flash.now[:alert] = 'Captcha error, try again.'
       respond_to do |format|
         format.html { render :new, status: :unprocessable_content }
@@ -451,15 +452,19 @@ class UsersController < SessionsController
     return answer_taken_email_sign_up if saved.nil?
     return accept_new_account if saved
 
-    # Whether an address already has an account is never told to the visitor. An address
-    # taken since the first check leaves nothing else to report.
-    @new_user.errors.delete(:email, :taken)
+    # An address taken since the first check leaves nothing else to report.
+    hide_taken_email
     return answer_taken_email_sign_up if @new_user.errors.empty?
 
     respond_to do |format|
       format.html { render 'new', status: :unprocessable_content }
       format.json { render json: @new_user.errors, status: :unprocessable_content }
     end
+  end
+
+  # Whether an address already has an account is never told to the visitor.
+  def hide_taken_email
+    @new_user.errors.delete(:email, :taken)
   end
 
   def accept_new_account
