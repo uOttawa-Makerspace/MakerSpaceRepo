@@ -27,7 +27,7 @@ document.addEventListener("trix-attachment-add", (e) => {
 
 // Direct Upload Event Handlers with Bootstrap Progress Bars
 
-// Video fields some upload forms show; hidden once an upload begins
+// Video fields some upload forms show; hidden while an upload runs
 const VIDEO_FIELDS = ["video", "video-label", "video-2", "video-label-2"];
 
 // The submit buttons of the form holding the upload's input, if any
@@ -64,13 +64,44 @@ function restoreLabel(btn) {
   delete btn.dataset.originalText;
 }
 
+// Active Storage puts a hidden field with a file's id before the file input, and
+// takes away only the failed file's one: a second try would send the files that
+// went up twice. The field is marked so that a failed try can be taken back.
+function markUploadField(input) {
+  const field = input.previousElementSibling;
+  if (input.type === "file" && field) field.dataset.uploadField = "";
+}
+
+function setVideoFieldsHidden(hidden) {
+  VIDEO_FIELDS.forEach((fieldId) =>
+    document.getElementById(fieldId)?.classList.toggle("d-none", hidden),
+  );
+}
+
+// Takes back what a try added to a form or hid on the page, but for the line
+// saying which file failed
+function undoUploads(form) {
+  setVideoFieldsHidden(false);
+  form
+    .querySelectorAll("[data-upload-field], .direct-upload:not(.border-danger)")
+    .forEach((element) => element.remove());
+}
+
+// The line of an earlier try's failed file goes when a new try begins
+function removeFailedLines(input) {
+  input
+    .closest("form")
+    ?.querySelectorAll(".direct-upload.border-danger")
+    .forEach((element) => element.remove());
+}
+
 addEventListener("direct-upload:initialize", (event) => {
   const { target, detail } = event;
   const { id, file } = detail;
 
-  VIDEO_FIELDS.forEach((fieldId) =>
-    document.getElementById(fieldId)?.classList.add("d-none"),
-  );
+  removeFailedLines(target);
+
+  setVideoFieldsHidden(true);
 
   // Disable form submit buttons while uploading
   submitButtons(target).forEach((btn) => {
@@ -100,6 +131,7 @@ addEventListener("direct-upload:initialize", (event) => {
 });
 
 addEventListener("direct-upload:start", (event) => {
+  markUploadField(event.target);
   const { id } = event.detail;
   const element = document.getElementById(`direct-upload-${id}`);
   if (!element) return;
@@ -147,6 +179,8 @@ addEventListener("direct-upload:error", (event) => {
   if (element) {
     element.classList.add("border-danger");
     element.replaceChildren(errorLine(failureText(file.name, error)));
+    const form = element.closest("form");
+    if (form) undoUploads(form);
   }
   submitButtons(event.target).forEach((btn) => {
     btn.disabled = false;

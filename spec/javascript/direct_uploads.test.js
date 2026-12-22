@@ -323,6 +323,86 @@ describe("direct upload progress", () => {
   });
 });
 
+describe("a failed try", () => {
+  // What Active Storage does before it says a file starts
+  const startFile = (id) => {
+    const field = document.createElement("input");
+    field.type = "hidden";
+    field.name = "files[]";
+    field.id = `field-${id}`;
+    $("pkg").before(field);
+    fire($("pkg"), "direct-upload:start", { id });
+  };
+  const init = (id) =>
+    fire($("pkg"), "direct-upload:initialize", {
+      id,
+      file: { name: `${id}.zip` },
+    });
+
+  it("hides the video fields while files go up and shows them again when one fails", () => {
+    const hidden = () =>
+      ["video", "video-label", "video-2", "video-label-2"].map((id) =>
+        $(id).classList.contains("d-none"),
+      );
+    init(1);
+    startFile(1);
+    expect(hidden()).toEqual([true, true, true, true]);
+
+    fire($("pkg"), "direct-upload:error", failure(1));
+
+    expect(hidden()).toEqual([false, false, false, false]);
+  });
+
+  it("takes away the fields and lines of the other files, and keeps the failed one's line", () => {
+    $("pkg").insertAdjacentHTML(
+      "beforebegin",
+      '<input type="hidden" name="files[]" id="saved">',
+    );
+    [1, 2, 3].forEach(init);
+    startFile(1);
+    fire($("pkg"), "direct-upload:end", { id: 1 });
+    startFile(2);
+    // Active Storage removes the failed file's field itself
+    $("field-2").remove();
+
+    fire($("pkg"), "direct-upload:error", failure(2));
+
+    expect($("field-1")).toBeNull();
+    expect($("saved")).not.toBeNull();
+    expect($("direct-upload-1")).toBeNull();
+    expect($("direct-upload-3")).toBeNull();
+    expect($("direct-upload-2")).not.toBeNull();
+  });
+
+  it("takes the failed line away when a new try begins", () => {
+    init(1);
+    fire($("pkg"), "direct-upload:error", failure(1));
+
+    init(4);
+    init(5);
+
+    expect($("direct-upload-1")).toBeNull();
+    expect($("direct-upload-4")).not.toBeNull();
+    expect($("direct-upload-5")).not.toBeNull();
+  });
+
+  it("says which file failed outside a form too", () => {
+    document.body.innerHTML = '<input type="file" id="pkg">';
+    init(1);
+    fire($("pkg"), "direct-upload:error", failure(1, "x", "1.zip"));
+    expect($("direct-upload-1").textContent).toBe(
+      " 1.zip could not be uploaded.",
+    );
+  });
+
+  it("marks no field for an upload from the editor", () => {
+    document.body.innerHTML =
+      '<input type="hidden" id="body"><trix-editor></trix-editor>';
+    fire(document.querySelector("trix-editor"), "direct-upload:start", {});
+    expect($("body").dataset.uploadField).toBeUndefined();
+  });
+});
+
 describe("direct upload details", () => {
   const init = (id = 7, name = "mod.zip") =>
     fire($("pkg"), "direct-upload:initialize", { id, file: { name } });

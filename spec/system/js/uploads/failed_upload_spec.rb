@@ -44,6 +44,19 @@ RSpec.describe "Failed direct upload", type: :system, skip_bullet: true do
     accept_confirm_click(button.value, I18n.t("confirmations.proficient_projects.submit", locale: locale))
   end
 
+  it "attaches each file once when the form is sent again after one of several failed", js_errors: :allow do
+    choose_files(pdf, png)
+    refuse_upload_of("test.png")
+    submit_project
+    expect(page).to have_css(".direct-upload", count: 1, exact_text: I18n.t("uploads.failed", file: "test.png"))
+    uploads_work_again
+
+    submit_project
+
+    expect(page).to have_text("Congratulations on submitting this proficient project!")
+    expect(item.reload.files.map { |file| file.filename.to_s }).to contain_exactly("RepoFile1.pdf", "test.png")
+  end
+
   describe "on the French page", js_errors: :allow do
     let(:locale) { "fr" }
 
