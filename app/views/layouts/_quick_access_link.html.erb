@@ -8,16 +8,18 @@
       <% end %>
     </ul>
     <ul class="navbar-nav ms-auto d-flex flex-row align-items-center mb-0">
-      <% if QuickAccessLink.where(user: current_user).where(path: request.path_info).present? %>
+      <%# A refused form's own address answers no visit, so pin and unpin name the form's page to save and to come back to. %>
+      <% form_page = shown_page_path unless request.get? %>
+      <% if (pinned = QuickAccessLink.find_by(user: current_user, path: shown_page_path)) %>
         <li class="nav-item">
-          <%= button_to quick_access_links_delete_path(QuickAccessLink.where(user: current_user).where(path: request.path_info).first.id), class: 'btn btn-link p-0 text-secondary fs-6 text-decoration-none', method: :delete do %>
+          <%= button_to quick_access_links_delete_path(pinned), params: { back_to: form_page }.compact, class: 'btn btn-link p-0 text-secondary fs-6 text-decoration-none', method: :delete do %>
             <i class="fa-solid fa-thumbtack"></i> <%= t("quick_access_link.unpin") %>
           <% end %>
         </li>
       <% else %>
-        <li class="nav-item" id="add-new-quick-access">
+        <%= tag.li class: "nav-item", id: "add-new-quick-access", data: { path: form_page } do %>
           <a class="btn btn-link p-0 text-secondary fs-6 text-decoration-none"><i class="fa-solid fa-thumbtack"></i> <%= t("quick_access_link.pin") %></a>
-        </li>
+        <% end %>
       <% end %>
     </ul>
   </div>

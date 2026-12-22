@@ -67,7 +67,8 @@ RSpec.describe JobOrder, type: :model do
     end
   end
 
-  describe "the latest status (the highest status row id)" do
+  describe "the latest status (the highest status row id)",
+           mutant_expression: ["JobOrder", "JobOrder#latest_status", "JobOrder#current_status"] do
     before { seed_job_statuses! }
 
     let(:owner) { create(:user, :regular_user) }
@@ -295,7 +296,8 @@ RSpec.describe JobOrder, type: :model do
     end
   end
 
-  describe "#prefix_file_names", mutant_expression: "PrefixedFileNames#prefix_blob_names" do
+  describe "#prefix_file_names",
+           mutant_expression: ["PrefixedFileNames#prefix_blob_names", "JobOrder#prefix_file_names"] do
     it "prefixes stored user file blobs with the order id, twice-save safe" do
       order = create(:job_order, user: create(:user, :regular_user))
       order.update!(user_files: [FilesTestHelper.stl])
@@ -465,7 +467,23 @@ RSpec.describe JobOrder, type: :model do
     end
   end
 
-  describe "Shopify draft order helpers (GraphQL client stubbed at the boundary)" do
+  describe "Shopify draft order helpers (GraphQL client stubbed at the boundary)",
+           mutant_expression: ["JobOrder",
+                               "JobOrder#quote_fingerprint",
+                               "JobOrder#quote_snapshot",
+                               "JobOrder#total_price",
+                               "JobOrder#parts_charged?",
+                               "JobOrder#quote_lines",
+                               "JobOrder#task_quote_lines",
+                               "JobOrder.money_string",
+                               "JobOrder#checkout_link",
+                               "JobOrder#serve_checkout_link",
+                               "JobOrder#current_draft_link",
+                               "JobOrder#locked_checkout_link",
+                               "JobOrder#checkout_link_under_lock",
+                               "JobOrder#retire_unusable_draft",
+                               "JobOrder#create_draft_order_keeping_id",
+                               "JobOrder#locked_operation"] do
     before { seed_job_types! }
 
     let!(:shopify) { stub_shopify_admin!.tap { |fake| fake.invoice_url = "https://pay.example/inv-1" } }

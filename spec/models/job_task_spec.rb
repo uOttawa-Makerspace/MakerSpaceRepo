@@ -51,7 +51,8 @@ RSpec.describe JobTask, type: :model do
     it { should have_many_attached(:staff_files) }
   end
 
-  describe "uploads", mutant_expression: "PrefixedFileNames#prefix_blob_names" do
+  describe "uploads",
+           mutant_expression: ["PrefixedFileNames#prefix_blob_names", "JobTask#prefix_file_names"] do
     include JobOrderSpecHelpers
 
     let(:order) { create(:job_order, user: create(:user, :regular_user)) }
