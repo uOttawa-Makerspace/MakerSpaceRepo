@@ -15,20 +15,10 @@
     <% header.with_details do %>
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
         <!-- Category Badge -->
-        <%= render BadgeComponent.new(task_category_name(@volunteer_task.category, @volunteer_task.category.to_s.capitalize), kind: :neutral, look: :muted, small: true, uppercase: true) %>
+        <%= render VolunteerCategoryBadgeComponent.new(category: @volunteer_task.category) %>
 
         <!-- Space Badge -->
-        <% if @volunteer_task.space&.name&.downcase&.include?("makerspace") %>
-          <%= render BadgeComponent.new(kind: :accent, look: :soft, small: true, aligned: true, padding: :medium) do %>
-            <i class="fa-solid fa-cube"></i>
-            <span><%= @volunteer_task.space.name.capitalize %></span>
-          <% end %>
-        <% else %>
-          <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, aligned: true, padding: :medium) do %>
-            <i class="fa-solid fa-industry"></i>
-            <span><%= @volunteer_task.space&.name&.capitalize || t('volunteer_area.shared.general') %></span>
-          <% end %>
-        <% end %>
+        <%= render VolunteerSpaceBadgeComponent.new(space: @volunteer_task.space) %>
 
         <!-- Task Status Badge -->
         <% if @volunteer_task.status == 'completed' %>

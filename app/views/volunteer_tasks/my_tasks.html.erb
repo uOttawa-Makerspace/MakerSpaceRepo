@@ -166,7 +166,7 @@
                     <td class="ps-3 ps-md-4 py-3">
                       <div class="d-flex flex-column gap-1">
                         <div>
-                          <%= render BadgeComponent.new(task_category_name(vt.category, vt.category.to_s.capitalize), kind: :neutral, look: :muted, small: true, uppercase: true) %>
+                          <%= render VolunteerCategoryBadgeComponent.new(category: vt.category) %>
                         </div>
                         <%= link_to vt.localized_title.to_s.capitalize, volunteer_task_path(vt.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                       </div>
@@ -174,17 +174,7 @@
 
                     <!-- Space Badge -->
                     <td class="py-3">
-                      <% if vt.space&.name&.downcase&.include?("makerspace") %>
-                        <%= render BadgeComponent.new(kind: :accent, look: :soft, small: true, aligned: true, padding: :medium) do %>
-                          <i class="fa-solid fa-cube"></i>
-                          <span><%= vt.space.name.capitalize %></span>
-                        <% end %>
-                      <% else %>
-                        <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, aligned: true, padding: :medium) do %>
-                          <i class="fa-solid fa-industry"></i>
-                          <span><%= vt.space&.name&.capitalize || t('volunteer_area.shared.general') %></span>
-                        <% end %>
-                      <% end %>
+                      <%= render VolunteerSpaceBadgeComponent.new(space: vt.space) %>
                     </td>
 
                     <!-- CC & Hours Badges -->

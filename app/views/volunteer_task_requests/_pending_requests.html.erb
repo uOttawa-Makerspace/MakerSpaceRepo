@@ -44,7 +44,7 @@
             <td class="py-3">
               <div class="d-flex flex-column gap-1">
                 <div>
-                  <%= render BadgeComponent.new(task_category_name(task.category, task.category.to_s.capitalize), kind: :neutral, look: :muted, small: true, uppercase: true) %>
+                  <%= render VolunteerCategoryBadgeComponent.new(category: task.category) %>
                 </div>
                 <%= link_to task.localized_title.to_s.capitalize, volunteer_task_path(task.id), class: "fw-semibold text-body-emphasis text-decoration-none d-block lh-sm hover-primary" %>
               </div>
@@ -52,17 +52,7 @@
 
             <!-- Space Badge -->
             <td class="py-3">
-              <% if task.space&.name&.downcase&.include?("makerspace") %>
-                <%= render BadgeComponent.new(kind: :accent, look: :soft, small: true, aligned: true, padding: :medium) do %>
-                  <i class="fa-solid fa-cube"></i>
-                  <span><%= task.space.name.capitalize %></span>
-                <% end %>
-              <% else %>
-                <%= render BadgeComponent.new(kind: :warning, look: :soft, small: true, aligned: true, padding: :medium) do %>
-                  <i class="fa-solid fa-industry"></i>
-                  <span><%= task.space&.name&.capitalize || t('volunteer_area.shared.general') %></span>
-                <% end %>
-              <% end %>
+              <%= render VolunteerSpaceBadgeComponent.new(space: task.space) %>
             </td>
 
             <!-- Rewards & Hours -->
