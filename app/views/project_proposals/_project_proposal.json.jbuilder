@@ -10,8 +10,8 @@ json.extract! project_proposal,
               :youtube_link,
               :created_at,
               :updated_at,
-              :area,
-              :client_type
+              :area
+json.extract!(project_proposal, :client_type) if ProjectProposal.client_visible_to?(current_user)
 json.url project_proposal_path(project_proposal, format: :json)
 # the submitter's name/email and the client are contact details; only
 # the proposal's owner and admins get them.

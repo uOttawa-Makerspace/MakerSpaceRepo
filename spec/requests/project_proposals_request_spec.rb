@@ -1811,8 +1811,9 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
   describe "JSON contact details",
     mutant_expression: ["ProjectProposalsController#index", "ProjectProposalsController#show"] do
     let(:public_keys) do
-      %w[id user_id admin_id approved title description youtube_link created_at updated_at area client_type url]
+      %w[id user_id admin_id approved title description youtube_link created_at updated_at area url]
     end
+    let(:signed_in_keys) { public_keys + %w[client_type] }
     let(:contact_keys) { %w[username email client] }
 
     it "omits username, email and client for guests and unrelated users" do
@@ -1826,7 +1827,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
       content_login!(other)
       get project_proposal_path(approved, format: :json)
-      expect(JSON.parse(response.body).keys).to match_array(public_keys)
+      expect(JSON.parse(response.body).keys).to match_array(signed_in_keys)
       expect(response.body).not_to include(approved.email, approved.client)
     end
 
@@ -1834,12 +1835,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       content_login!(owner)
       get project_proposal_path(approved, format: :json)
       body = JSON.parse(response.body)
-      expect(body.keys).to match_array(public_keys + contact_keys)
+      expect(body.keys).to match_array(signed_in_keys + contact_keys)
       expect(body.values_at(*contact_keys)).to eq([approved.username, approved.email, approved.client])
 
       content_sign_in_as(:admin)
       get project_proposal_path(approved, format: :json)
-      expect(JSON.parse(response.body).keys).to match_array(public_keys + contact_keys)
+      expect(JSON.parse(response.body).keys).to match_array(signed_in_keys + contact_keys)
     end
 
     it "leaves the HTML pages unaffected" do
