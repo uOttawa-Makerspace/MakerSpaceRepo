@@ -4,7 +4,8 @@ require "rails_helper"
 require "rake"
 require Rails.root.join("db/migrate/20261118120100_create_order_status_settlements")
 
-RSpec.describe "orders:status_check" do
+RSpec.describe "orders:status_check",
+               mutant_expression: ["Order.status_mismatched", "Order.settle_mismatched_statuses!", "Order.record_settlement"] do
   let(:user) { create(:user, :regular_user) }
   let(:connection) { ActiveRecord::Base.connection }
   let(:completed_row) { OrderStatus.find_by!(name: "Completed") }
