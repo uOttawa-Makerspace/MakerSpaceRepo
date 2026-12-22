@@ -15,7 +15,8 @@ RSpec.describe "Volunteer number cards", type: :request do
   def read_card(body)
     value = body.at_css("h2, .h2")
     circle = body.at_css(".rounded-circle")
-    [body.at_css("h6, .h6").text.squish, value.text.squish, circle.at_css("i")["class"][/fa-(?!solid|regular)[\w-]+/],
+    label = body.at_css("h6, .h6").xpath("text()").text.squish # without what only a screen reader gets
+    [label, value.text.squish, circle.at_css("i")["class"][/fa-(?!solid|regular)[\w-]+/],
      circle["class"][/\bbg-[\w-]+/], value["class"][/text-(body-emphasis|success|warning)/]]
   end
 

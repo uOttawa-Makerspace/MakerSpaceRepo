@@ -25,41 +25,26 @@
   <div class="row g-3 mb-4">
     <!-- Available Tasks -->
     <div class="col-12 col-sm-4">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.tasks.index.available_tasks') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= @available_volunteer_tasks.count %></h2>
-          </div>
-          <%= render IconCircleComponent.new("fa-door-open", kind: :success) %>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.tasks.index.available_tasks'),
+            value: @available_volunteer_tasks.count,
+            icon: "fa-door-open",
+            kind: :success) %>
     </div>
 
     <!-- Assigned Tasks -->
     <div class="col-12 col-sm-4">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.in_progress') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= @assigned_volunteer_tasks.count %></h2>
-          </div>
-          <%= render IconCircleComponent.new("fa-hourglass-half", kind: :warning) %>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.shared.in_progress'),
+            value: @assigned_volunteer_tasks.count,
+            icon: "fa-hourglass-half",
+            kind: :warning) %>
     </div>
 
     <!-- Completed Tasks -->
     <div class="col-12 col-sm-4">
-      <div class="card border rounded-3 shadow-sm bg-body h-100">
-        <div class="card-body p-3 p-md-4 d-flex align-items-center justify-content-between gap-2">
-          <div>
-            <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.completed') %></h6>
-            <h2 class="fw-bold text-body-emphasis mb-0"><%= @completed_volunteer_tasks.count %></h2>
-          </div>
-          <%= render IconCircleComponent.new("fa-circle-check", kind: :neutral) %>
-        </div>
-      </div>
+      <%= render StatCardComponent.new(label: t('volunteer_area.shared.completed'),
+            value: @completed_volunteer_tasks.count,
+            icon: "fa-circle-check",
+            kind: :neutral) %>
     </div>
   </div>
 

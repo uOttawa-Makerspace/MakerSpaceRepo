@@ -491,13 +491,13 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       user = create(:user, :volunteer_with_volunteer_program)
       vol_login!(user)
       get my_stats_volunteers_path
-      expect(Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }).to include("0.0")
+      expect(Nokogiri::HTML(response.body).css(".h2").map { |h| h.text.squish }).to include("0.0")
 
       task = create(:volunteer_task)
       create(:volunteer_hour, user: user, volunteer_task: task, approval: true, total_time: 2.5)
       create(:volunteer_hour, user: user, volunteer_task: task, approval: nil, total_time: 8)
       get my_stats_volunteers_path
-      expect(Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }).to include("2.5")
+      expect(Nokogiri::HTML(response.body).css(".h2").map { |h| h.text.squish }).to include("2.5")
     end
 
     it "paginates the user's approved processed requests" do

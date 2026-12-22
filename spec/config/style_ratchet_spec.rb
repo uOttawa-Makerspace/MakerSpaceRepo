@@ -29,11 +29,11 @@ require "spec_helper"
 # - hand-written picture cards (the card-img-top class) in app/views: MediaCardComponent draws them;
 # - hand-written dropdown menus (the dropdown-menu class) in app/views outside layouts/: LinkMenuComponent draws a
 #   menu of links.
-# - round icon spots written by hand in app/views, app/components and app/helpers: an element whose class holds
-#   rounded-circle and whose first child is an <i> icon. IconCircleComponent draws them. A circle of initials or
-#   of a step number is not one. The class may be a class= attribute or a class: option, in either quote. Still not
-#   counted: classes in a list or put together in Ruby, an attribute holding ">" between the class and the icon,
-#   and an icon given to the helper before its class: (tag.span(tag.i, class: ...)).
+# - round icon spots written by hand in app/views, app/components and app/helpers: rounded-circle in a class=
+#   attribute or a class: option, with an <i> icon as the first thing inside. IconCircleComponent draws them.
+#   Not counted: classes in a list or built in Ruby, ">" in a later attribute, an icon passed to a helper.
+# - number cards written by hand in the same files: <h6>...</h6> directly followed by <h2. StatCardComponent draws
+#   them. Labels and values made with classes or Rails helpers are not counted.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -58,6 +58,7 @@ module StyleRatchet
   # A class= attribute or a class: option that holds rounded-circle, then an <i> as the first thing inside.
   ICON_CIRCLE = /(?<![\w-])class(?:=|:\s*)(["'])(?:(?!\1).)*?(?<![\w-])rounded-circle(?![\w-])(?:(?!\1).)*\1
                  [^>]*>\s*<i(?![\w-])/mx
+  NUMBER_CARD = %r{<h6(?![\w-])(?:(?!</h6>).)*</h6>\s*<h2(?![\w-])}m
 
   def self.strip_css_comments(text) = text.gsub(CSS_COMMENT, " ")
 
@@ -90,6 +91,8 @@ module StyleRatchet
   def self.dropdown_menus(text) = text.scan(DROPDOWN_MENU).size
 
   def self.icon_circles(text) = text.scan(ICON_CIRCLE).size
+
+  def self.number_cards(text) = text.scan(NUMBER_CARD).size
 
   def self.stylesheets = glob("app/{javascript,components}/**/*.{scss,css}")
 
@@ -158,6 +161,9 @@ RSpec.describe "Style ratchets" do
     ],
     "Hand-written round icon spots in views, components and helpers, IconCircleComponent aside" => [
       5, StyleRatchet.markup_without("icon_circle_component"), :icon_circles, "render IconCircleComponent."
+    ],
+    "Hand-written number cards in views, components and helpers (an h6 label over an h2 value)" => [
+      4, StyleRatchet.markup_without("stat_card_component"), :number_cards, "render StatCardComponent."
     ]
   }
 
@@ -361,6 +367,18 @@ RSpec.describe StyleRatchet do
       html = %(<div class="rounded-circle"><%= name.first %></div><div class="rounded-circle"><span>1</span></div>) +
              %(<div class="rounded-circle"></div><i class="x"></i><b class="rounded-circle-x"><i></i></b>)
       expect(described_class.icon_circles(html)).to eq(0)
+    end
+  end
+
+  describe ".number_cards" do
+    it "counts an h6 label directly followed by an h2 value" do
+      html = %(<h6 class="small"><%= t("a") %></h6>\n  <h2 class="fw-bold">3</h2>) * 2
+      expect(described_class.number_cards(html)).to eq(2)
+    end
+
+    it "does not count a heading on its own, or with something between" do
+      html = %(<h6>a</h6><p>b</p><h2>c</h2><h2>d</h2><h6>e</h6><h5>f</h5>)
+      expect(described_class.number_cards(html)).to eq(0)
     end
   end
 
