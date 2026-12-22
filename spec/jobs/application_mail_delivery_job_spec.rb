@@ -106,6 +106,38 @@ RSpec.describe ApplicationMailDeliveryJob, type: :job do
     expect(ActionMailer::Base.deliveries).to be_empty
   end
 
+  describe "a record that cannot be loaded" do
+    let(:logged) { StringIO.new }
+
+    around do |example|
+      original = Rails.logger
+      Rails.logger = ActiveSupport::Logger.new(logged)
+      example.run
+    ensure
+      Rails.logger = original
+    end
+
+    before { send_welcome_mail }
+
+    it "drops the mail with a warning when the record no longer exists" do
+      user.destroy!
+
+      expect { perform_enqueued_jobs }.not_to raise_error
+      expect(logged.string).to include("Discarded ApplicationMailDeliveryJob")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "fails the job, and drops nothing, when the database cannot be reached" do
+      allow(GlobalID::Locator).to receive(:locate).and_raise(ActiveRecord::ConnectionNotEstablished, "connection lost")
+
+      expect { perform_enqueued_jobs }.to raise_error(ActiveJob::DeserializationError) do |error|
+        expect(error.cause).to be_a(ActiveRecord::ConnectionNotEstablished)
+      end
+      expect(logged.string).not_to include("Discarded")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+  end
+
   context "with a queued chat notification" do
     let(:order) { create(:job_order) }
     let(:sender) { create(:user, :staff) }
