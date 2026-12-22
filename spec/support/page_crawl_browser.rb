@@ -13,15 +13,24 @@ require "zlib"
 # shard then opens the pages of the views it owns (a stable hash of the view's
 # key) in headless Chrome, audits them with axe (spec/support/axe_audit.rb) and
 # expects no SEVERE console error outside spec/support/js_error_allowlist.rb.
+# Each page is then opened again at 390px wide, as the same role, and checked
+# by spec/support/phone_check.rb: nothing crosses the screen edge, and every
+# visible menu button leads to something usable (each distinct menu is tapped
+# open once per role). One shard also opens a page under each area bar on a
+# phone as a regular, a volunteer program member and a staff user, whose menus
+# differ from the admin's (Browser::AREA_PAGES).
 # The no-500 breadth check for all roles lives in
 # spec/requests/page_crawl_spec.rb.
 #
-# Two committed lists, each checked by the shard that owns an entry:
+# Three committed lists, each checked by the shard that owns an entry:
 # - templates.yml: every crawled view. It may only grow: a view that is no
 #   longer crawled fails with its name, and a newly crawled one must be added.
 # - axe_baseline.yml: known axe violations (view => rule => violating nodes).
 #   It may only shrink: a violation it does not list fails, and so does a
 #   listed one that no longer occurs.
+# - phone_baseline.yml: known phone problems (view, or the path for an area
+#   role => role => problems, one line for each occurrence), with the same
+#   rule: it may only shrink.
 #
 # The colour rules are left out (colour is a design decision), and so are the
 # documents inside frames (outside sites, stored PDFs, SCORM packages): the
@@ -40,6 +49,23 @@ module PageCrawl
   # Settings and pure helpers of the browser crawl.
   module Browser
     SHARDS = 5
+    # The pages whose area bar is checked for the roles other than guest and
+    # admin, each with the id of the menu its bar must have (nil: a bar without
+    # a menu button). A regular and a staff user open one page under each bar
+    # they can open. The volunteer program member opens only the two whose menus
+    # differ from a regular user's; its MakerRoom and Job Orders menus are the
+    # same. One shard visits them all.
+    AREA_PAGES = {
+      "regular" => { "/sub_space_booking" => "navbarSubSpaceBooking", "/volunteers" => nil,
+                     "/development_programs" => "devprog-nav", "/job_orders/landing" => "navbarJobOrders" },
+      "volunteer" => { "/volunteers" => "volunteerNavbarContent", "/development_programs" => "devprog-nav" },
+      "staff" => { "/sub_space_booking" => "navbarSubSpaceBooking", "/volunteers" => "volunteerNavbarContent",
+                   "/development_programs" => "devprog-nav", "/job_orders/landing" => "navbarJobOrders",
+                   "/staff_dashboard" => "staffNavbarContent",
+                   "/locker_rentals/assign_locker" => "adminNavbarContent" }
+    }.freeze
+    AREA_BAR = ".navbar-staff"
+    AREA_SHARD = 0
     DIR = "spec/system/page_crawl"
     CLOCK = Time.utc(2027, 3, 16, 16) # noon in Toronto
     FAKER_SEED = 20_270_316
@@ -51,6 +77,7 @@ module PageCrawl
 
     def templates_file = Rails.root.join(DIR, "templates.yml")
     def baseline_file = Rails.root.join(DIR, "axe_baseline.yml")
+    def phone_baseline_file = Rails.root.join(DIR, "phone_baseline.yml")
 
     # The key of a rendered view: "gem-name:path" inside a loaded gem,
     # "bundle:path" elsewhere under the bundle path, otherwise its path under
@@ -84,6 +111,36 @@ module PageCrawl
         (now.keys | was.keys).sort.filter_map do |rule|
           "#{key}: #{rule} #{was[rule] || 0} -> #{now[rule] || 0} nodes" unless now[rule] == was[rule]
         end
+      end
+    end
+
+    # The part of the phone baseline the shard checks: the area roles' entries
+    # belong to AREA_SHARD, every other entry to the shard of its page.
+    def phone_baseline(known, shard)
+      known.to_h { |key, roles| [key, roles.select { |role, _| phone_shard(key, role) == shard }] }
+           .reject { |_, roles| roles.empty? }
+    end
+
+    def phone_shard(key, role) = AREA_PAGES.key?(role) ? AREA_SHARD : shard_of(key)
+
+    # Lines for each key and role whose phone problems differ from the baseline:
+    # "+" for a problem the baseline does not list, "-" for a listed one that no
+    # longer occurs. A problem found twice on a page is listed twice.
+    def phone_changes(actual, baseline)
+      now = phone_lines(actual)
+      was = phone_lines(baseline)
+      surplus(now, was).map { |line| "+ #{line}" } + surplus(was, now).map { |line| "- #{line}" }
+    end
+
+    # The lines, one for each copy that `others` does not match.
+    def surplus(lines, others)
+      counts = others.tally
+      lines.tally.flat_map { |line, count| [line] * [count - counts.fetch(line, 0), 0].max }
+    end
+
+    def phone_lines(by_key)
+      by_key.sort.flat_map do |key, roles|
+        roles.sort.flat_map { |role, problems| problems.map { |problem| "#{key} (#{role}): #{problem}" } }
       end
     end
   end
@@ -131,19 +188,85 @@ module PageCrawl
       view && Browser.view_key(view.payload[:identifier])
     end
 
-    # Opens each page; collects the axe rule counts by key and the console
-    # errors by path. A fragment is audited without the rules about the document.
-    def crawl(pages, found)
-      pages.each do |key, (path, fragment)|
-        visit path
-        expect(page).to have_css("body")
-        wait_for_page_settled
-        skip = fragment ? AxeAudit::DOCUMENT_RULES : []
-        violations = AxeAudit.record(AxeAudit.run(page, skip:, frames: false), path, key)
-        found[:axe][key] = violations.map(&:rule).tally.sort.to_h if violations.any?
-        messages = JsErrorCheck.collect(page).map { |e| e[:message] }
-        found[:errors][path] = messages if messages.any?
+    # Opens each page as `role`; collects the axe rule counts by key and the
+    # console errors by path. A fragment is audited without the rules about the
+    # document. Then the same pages are opened again on a phone and checked
+    # (spec/support/phone_check.rb): the problems go by key and role.
+    def crawl(pages, role, found)
+      pages.each { |key, (path, fragment)| audit_on_desktop(key, path, fragment, found) }
+      crawl_on_phone(pages, role, found)
+    end
+
+    def audit_on_desktop(key, path, fragment, found)
+      visit path
+      expect(page).to have_css("body")
+      wait_for_page_settled
+      note_axe_violations(key, path, fragment, found)
+      note_console_errors(found, path)
+    end
+
+    def crawl_on_phone(pages, role, found)
+      opened = Set.new
+      on_phone do
+        pages.each do |key, (path, _fragment)|
+          visit path
+          check_on_phone(key, path, role, opened, found)
+        end
       end
+    end
+
+    # Opens the AREA_PAGES of each of the users, keyed by role, on a phone. A
+    # role sent away from one of its pages fails the crawl, and so does a page
+    # whose bar does not have the menu button listed for the role.
+    def crawl_area_pages(users, found)
+      users.each do |role, user|
+        log_in_as(user)
+        opened = Set.new
+        on_phone do
+          Browser::AREA_PAGES.fetch(role).each { |path, menu| check_area_page(path, menu, role, opened, found) }
+        end
+      end
+    end
+
+    def check_area_page(path, menu, role, opened, found)
+      visit path
+      expect(page).to have_current_path(path, ignore_query: true)
+      check_on_phone(path, path, role, opened, found)
+      expect_area_menu(menu, "#{path} as #{role}")
+    end
+
+    # The page has one area bar, whose only menu button opens `menu` (nil: it has no button).
+    def expect_area_menu(menu, shown)
+      expect(page).to have_css(Browser::AREA_BAR, count: 1)
+      menus = page.all("#{Browser::AREA_BAR} .navbar-toggler", minimum: 0).map { |button| button["data-bs-target"] }
+      expect(menus).to eq(menu ? ["##{menu}"] : []), "#{shown} shows the area menus #{menus}"
+    end
+
+    # Records the problems of the page open on the phone under its key and role.
+    def check_on_phone(key, path, role, opened, found)
+      expect(page).to have_css("body")
+      wait_for_built_page
+      problems = phone_problems(role, opened)
+      (found[:phone][key] ||= {})[role] = problems if problems.any?
+      note_console_errors(found, path)
+    end
+
+    def note_axe_violations(key, path, fragment, found)
+      skip = fragment ? AxeAudit::DOCUMENT_RULES : []
+      violations = AxeAudit.record(AxeAudit.run(page, skip:, frames: false), path, key)
+      found[:axe][key] = violations.map(&:rule).tally.sort.to_h if violations.any?
+    end
+
+    def note_console_errors(found, path)
+      messages = JsErrorCheck.collect(page).map { |e| e[:message] }
+      (found[:errors][path] ||= []).concat(messages) if messages.any?
+    end
+
+    def area_users(world)
+      users = { "regular" => :regular_user, "volunteer" => :volunteer_with_volunteer_program, "staff" => :staff }
+              .transform_values { |trait| create(:user, trait) }
+      world.fix_user_names
+      users.each_value(&:reload)
     end
 
     def owned(list, shard) = list.select { |key| Browser.shard_of(key) == shard }
@@ -155,9 +278,10 @@ module PageCrawl
 
     def report_file(shard) = Rails.root.join(AxeAudit::REPORT_DIR, "page_crawl_shard#{shard}.yml")
 
-    def write_report(shard, crawled, axe)
+    def write_report(shard, crawled, found)
       FileUtils.mkdir_p(Rails.root.join(AxeAudit::REPORT_DIR))
-      report_file(shard).write({ "templates" => crawled.sort, "axe" => axe.sort.to_h }.to_yaml)
+      report_file(shard).write({ "templates" => crawled.sort, "axe" => found[:axe].sort.to_h,
+                                 "phone" => found[:phone].sort.to_h }.to_yaml)
     end
   end
 end
@@ -185,24 +309,32 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
     expect(shard_files.size).to eq(PageCrawl::Browser::SHARDS)
 
     world = PageCrawl::World.new(self)
+    # before the crawl, so its paths and sign-ins use the fixed, long names
+    world.fix_user_names
+    world.fix_space_names
+    admin.reload
     admin_pages = crawl_pages(world, sign_in: true)
     guest_pages = crawl_pages(world, sign_in: false).except(*admin_pages.keys)
     admin_pages.select! { |key, _| PageCrawl::Browser.shard_of(key) == shard }
     guest_pages.select! { |key, _| PageCrawl::Browser.shard_of(key) == shard }
 
-    found = { axe: {}, errors: {} }
-    crawl(guest_pages, found)
+    found = { axe: {}, phone: {}, errors: {} }
+    crawl(guest_pages, "guest", found)
     log_in_as(admin)
-    crawl(admin_pages, found)
+    crawl(admin_pages, "admin", found)
     visit root_path
     expect_signed_in # the session lasted the whole crawl
+    crawl_area_pages(area_users(world), found) if shard == PageCrawl::Browser::AREA_SHARD
 
     crawled = admin_pages.keys + guest_pages.keys
     expected = owned(YAML.safe_load_file(PageCrawl::Browser.templates_file), shard)
     known = YAML.safe_load_file(PageCrawl::Browser.baseline_file)
     baseline = known.slice(*owned(known.keys, shard))
     changes = PageCrawl::Browser.baseline_changes(found[:axe], baseline)
-    write_report(shard, crawled, found[:axe]) if changes.any? || ENV["CRAWL_REPORT"]
+    phone_known = YAML.safe_load_file(PageCrawl::Browser.phone_baseline_file) || {}
+    phone_baseline = PageCrawl::Browser.phone_baseline(phone_known, shard)
+    phone_changes = PageCrawl::Browser.phone_changes(found[:phone], phone_baseline)
+    write_report(shard, crawled, found) if changes.any? || phone_changes.any? || ENV["CRAWL_REPORT"]
 
     aggregate_failures do
       gone = expected - crawled
@@ -216,6 +348,13 @@ RSpec.shared_examples "a browser page crawl shard" do |shard|
         #{new_violation_details(found[:axe], baseline).join("\n")}
         A count that went down is a fix: copy the lower counts from
         #{report_file(shard).relative_path_from(Rails.root)} into the baseline.
+      MSG
+      expect(phone_changes).to be_empty, <<~MSG
+        The phone checks (#{PhoneCheck::WIDTH}px wide) differ from #{PageCrawl::Browser::DIR}/phone_baseline.yml:
+        #{phone_changes.join("\n")}
+        "+" is a new problem: fix the page (the baseline only shrinks). "-" is a listed problem that no
+        longer occurs: remove it from the baseline. #{report_file(shard).relative_path_from(Rails.root)}
+        holds what this shard found.
       MSG
       expect(found[:errors]).to eq({})
     end
