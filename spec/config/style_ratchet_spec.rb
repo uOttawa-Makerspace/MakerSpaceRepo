@@ -29,6 +29,11 @@ require "spec_helper"
 # - hand-written picture cards (the card-img-top class) in app/views: MediaCardComponent draws them;
 # - hand-written dropdown menus (the dropdown-menu class) in app/views outside layouts/: LinkMenuComponent draws a
 #   menu of links.
+# - round icon spots written by hand in app/views, app/components and app/helpers: an element whose class holds
+#   rounded-circle and whose first child is an <i> icon. IconCircleComponent draws them. A circle of initials or
+#   of a step number is not one. The class may be a class= attribute or a class: option, in either quote. Still not
+#   counted: classes in a list or put together in Ruby, an attribute holding ">" between the class and the icon,
+#   and an icon given to the helper before its class: (tag.span(tag.i, class: ...)).
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
 # contrast notes that quote colours are not design values. Templates are scanned as they are.
 module StyleRatchet
@@ -50,6 +55,9 @@ module StyleRatchet
   # The class inside a class= attribute or a class: option.
   PICTURE_CARD = /class[=:]\s*["'][^"']*?(?<![\w-])card-img-top(?![\w-])/
   DROPDOWN_MENU = /class[=:]\s*["'][^"']*?(?<![\w-])dropdown-menu(?![\w-])/
+  # A class= attribute or a class: option that holds rounded-circle, then an <i> as the first thing inside.
+  ICON_CIRCLE = /(?<![\w-])class(?:=|:\s*)(["'])(?:(?!\1).)*?(?<![\w-])rounded-circle(?![\w-])(?:(?!\1).)*\1
+                 [^>]*>\s*<i(?![\w-])/mx
 
   def self.strip_css_comments(text) = text.gsub(CSS_COMMENT, " ")
 
@@ -80,6 +88,8 @@ module StyleRatchet
   def self.picture_cards(text) = text.scan(PICTURE_CARD).size
 
   def self.dropdown_menus(text) = text.scan(DROPDOWN_MENU).size
+
+  def self.icon_circles(text) = text.scan(ICON_CIRCLE).size
 
   def self.stylesheets = glob("app/{javascript,components}/**/*.{scss,css}")
 
@@ -124,7 +134,7 @@ RSpec.describe "Style ratchets" do
       "raise the selector's specificity, or set the Bootstrap variable the rule overrides, instead of !important."
     ],
     "Inline styles in view and component templates" => [
-      303, StyleRatchet.templates, :inline_styles,
+      300, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
     ],
     "Hand-written badges in views, components and helpers (literal classes; BadgeComponent and mail aside)" => [
@@ -145,6 +155,9 @@ RSpec.describe "Style ratchets" do
     "Hand-written dropdown menus in views outside layouts" => [
       13, StyleRatchet.views.grep_v(%r{\Aapp/views/layouts/}), :dropdown_menus,
       "draw a menu of links with LinkMenuComponent."
+    ],
+    "Hand-written round icon spots in views, components and helpers, IconCircleComponent aside" => [
+      5, StyleRatchet.markup_without("icon_circle_component"), :icon_circles, "render IconCircleComponent."
     ]
   }
 
@@ -325,6 +338,29 @@ RSpec.describe StyleRatchet do
       html = %(<img class="card-img-top w-100"><ul class="dropdown-menu dropdown-menu-end" id="sort-dropdown-menu">) +
              %(<b class="card-img-top-left"></b><%= x class: "card-img-top" %><style>.dropdown-menu { }</style>)
       expect([described_class.picture_cards(html), described_class.dropdown_menus(html)]).to eq([2, 1])
+    end
+  end
+
+  describe ".icon_circles" do
+    it "counts a round element that starts with an icon, over one line or several" do
+      html = %(<div class="rounded-circle p-3">\n  <i class="fa-solid fa-x"></i></div>) +
+             %(<span class="d-flex rounded-circle"\n      style="width: 72px;">\n<i class="fa-x"></i></span>)
+      expect(described_class.icon_circles(html)).to eq(2)
+    end
+
+    it "counts single quotes and the class: option of a Rails helper" do
+      html = [
+        %(<div class='rounded-circle'><i></i></div>),
+        %(<%= tag.div class: "rounded-circle p-3" do %>\n  <i class="fa-x"></i><% end %>),
+        %(<%= tag.span class: 'rounded-circle' do %><i></i><% end %>),
+      ].join
+      expect(described_class.icon_circles(html)).to eq(3)
+    end
+
+    it "does not count initials, a step number, a picture or a longer class" do
+      html = %(<div class="rounded-circle"><%= name.first %></div><div class="rounded-circle"><span>1</span></div>) +
+             %(<div class="rounded-circle"></div><i class="x"></i><b class="rounded-circle-x"><i></i></b>)
+      expect(described_class.icon_circles(html)).to eq(0)
     end
   end
 

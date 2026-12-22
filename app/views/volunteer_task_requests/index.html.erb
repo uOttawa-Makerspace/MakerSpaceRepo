@@ -29,9 +29,7 @@
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.requests.index.total') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= @total_count %></h2>
           </div>
-          <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-list-check"></i>
-          </div>
+          <%= render IconCircleComponent.new("fa-list-check", kind: :accent) %>
         </div>
       </div>
     </div>
@@ -44,9 +42,7 @@
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.requests.index.pending') %></h6>
             <h2 class="fw-bold text-warning mb-0"><%= @pending_count %></h2>
           </div>
-          <div class="rounded-circle bg-warning-subtle text-warning d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-hourglass-half"></i>
-          </div>
+          <%= render IconCircleComponent.new("fa-hourglass-half", kind: :warning) %>
         </div>
       </div>
     </div>
@@ -59,9 +55,7 @@
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.requests.index.processed') %></h6>
             <h2 class="fw-bold text-success mb-0"><%= @processed_count %></h2>
           </div>
-          <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-circle-check"></i>
-          </div>
+          <%= render IconCircleComponent.new("fa-circle-check", kind: :success) %>
         </div>
       </div>
     </div>

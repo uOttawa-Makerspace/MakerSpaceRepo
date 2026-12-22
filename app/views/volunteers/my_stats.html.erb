@@ -35,9 +35,7 @@
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.total_ccs') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= user.get_total_cc %></h2>
           </div>
-          <div class="rounded-circle bg-warning-subtle text-warning d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-coins"></i>
-          </div>
+          <%= render IconCircleComponent.new("fa-coins", kind: :warning) %>
         </div>
       </div>
     </div>
@@ -50,9 +48,7 @@
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.stats.hours_logged') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= user.get_total_hours %></h2>
           </div>
-          <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-clock-rotate-left"></i>
-          </div>
+          <%= render IconCircleComponent.new("fa-clock-rotate-left", kind: :accent) %>
         </div>
       </div>
     </div>
@@ -65,9 +61,7 @@
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.stats.approved_tasks') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= @processed_volunteer_task_requests&.size || 0 %></h2>
           </div>
-          <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-circle-check"></i>
-          </div>
+          <%= render IconCircleComponent.new("fa-circle-check", kind: :success) %>
         </div>
       </div>
     </div>
@@ -80,9 +74,7 @@
             <h6 class="text-body-secondary text-uppercase fw-semibold small mb-1"><%= t('volunteer_area.shared.certifications') %></h6>
             <h2 class="fw-bold text-body-emphasis mb-0"><%= @certifications&.size || 0 %></h2>
           </div>
-          <div class="rounded-circle bg-info-subtle text-info-emphasis d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-            <i class="fa-solid fa-award"></i>
-          </div>
+          <%= render IconCircleComponent.new("fa-award", kind: :info) %>
         </div>
       </div>
     </div>
@@ -337,9 +329,7 @@
                     <!-- Task Title -->
                     <td class="ps-3 ps-md-4 py-3">
                       <div class="d-flex align-items-center gap-2">
-                        <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px;">
-                          <i class="fa-solid fa-list-check small"></i>
-                        </div>
+                        <%= render IconCircleComponent.new("fa-list-check", kind: :accent, size: :compact) %>
                         <div>
                           <%= link_to vtr.volunteer_task.localized_title.capitalize, volunteer_task_path(vtr.volunteer_task.id), class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm" %>
                           <span class="text-body-secondary small"><%= task_category_name(vtr.volunteer_task.category) %></span>
@@ -384,9 +374,7 @@
 
         <% else %>
           <div class="text-center py-5 px-3">
-            <div class="rounded-circle bg-body-secondary text-body-secondary d-inline-flex align-items-center justify-content-center p-4 fs-1 mb-3">
-              <i class="fa-solid fa-folder-open"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-folder-open", kind: :neutral, look: :muted, size: :large, class: "mb-3") %>
             <h5 class="fw-bold text-body-emphasis"><%= t('volunteer_area.stats.no_activity_title') %></h5>
             <p class="text-body-secondary small mb-3"><%= t('volunteer_area.stats.no_activity_body') %></p>
             <%= link_to volunteer_tasks_path, class: "btn btn-primary btn-sm d-inline-flex align-items-center gap-1 shadow-sm" do %>

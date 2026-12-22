@@ -58,9 +58,7 @@
   <% if is_assigned_to_user %>
     <div class="alert alert-success border border-success-subtle bg-success-subtle text-success-emphasis rounded-3 shadow-sm mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 p-3 p-md-4">
       <div class="d-flex align-items-center gap-3">
-        <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-          <i class="fa-solid fa-user-check"></i>
-        </div>
+        <%= render IconCircleComponent.new("fa-user-check", kind: :success, look: :solid) %>
         <div>
           <h5 class="fw-bold mb-1"><%= t('volunteer_area.tasks.show.assigned_title') %></h5>
           <p class="small mb-0 opacity-75"><%= t('volunteer_area.tasks.show.assigned_body') %></p>
@@ -95,9 +93,7 @@
   <% else %>
     <% unless current_user.staff? %>
       <div class="alert alert-info border border-info-subtle bg-info-subtle text-info-emphasis rounded-3 shadow-sm mb-4 d-flex align-items-center gap-3 p-3 p-md-4">
-        <div class="rounded-circle bg-info text-white d-flex align-items-center justify-content-center p-3 fs-4 flex-shrink-0">
-          <i class="fa-solid fa-circle-info"></i>
-        </div>
+        <%= render IconCircleComponent.new("fa-circle-info", kind: :info, look: :solid) %>
         <div>
           <h6 class="fw-bold mb-1"><%= t('volunteer_area.tasks.show.admin_assigned_title') %></h6>
           <p class="small mb-0 opacity-75"><%= t('volunteer_area.tasks.show.admin_assigned_body') %></p>

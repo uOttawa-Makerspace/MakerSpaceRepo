@@ -28,9 +28,7 @@
         <!-- Card Header -->
         <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-2">
-            <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center p-2 fs-5">
-              <i class="fa-solid fa-mail-bulk"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-mail-bulk", kind: :accent, size: :small) %>
             <div>
               <h5 class="card-title fw-bold text-body-emphasis mb-0"><%= t('volunteer_area.emails.all') %></h5>
               <span class="text-body-secondary small"><%= t('volunteer_area.emails.all_hint') %></span>
@@ -87,9 +85,7 @@
         <!-- Card Header -->
         <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-2">
-            <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center p-2 fs-5">
-              <i class="fa-solid fa-user-check"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-user-check", kind: :success, size: :small) %>
             <div>
               <h5 class="card-title fw-bold text-body-emphasis mb-0"><%= t('volunteer_area.shared.active_volunteers') %></h5>
               <span class="text-body-secondary small"><%= t('volunteer_area.emails.active_hint') %></span>
@@ -146,9 +142,7 @@
         <!-- Card Header -->
         <div class="card-header bg-body-tertiary border-bottom p-3 p-md-4 d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-2">
-            <div class="rounded-circle bg-secondary-subtle text-body-secondary d-flex align-items-center justify-content-center p-2 fs-5">
-              <i class="fa-solid fa-user-clock"></i>
-            </div>
+            <%= render IconCircleComponent.new("fa-user-clock", kind: :neutral, size: :small) %>
             <div>
               <h5 class="card-title fw-bold text-body-emphasis mb-0"><%= t('volunteer_area.shared.inactive_volunteers') %></h5>
               <span class="text-body-secondary small"><%= t('volunteer_area.emails.inactive_hint') %></span>
