@@ -117,8 +117,8 @@
                                 <%= render UnlinkedCardMenuComponent.new(user: @repo_user, cards: Rfid.recent_unset_with_space,
                                                                          menu_id: 'rfidUnregisterMenu') %>
                             <% end %>
-                    </div>
                         <% end %>
+                    </div>
                 </div>
             </div>
         </div>
@@ -180,7 +180,6 @@
                             </div>
                         </div>
                     </div>
-        </div>
                 <% end %>
             <% else %>
                 <div class="tab-pane fade" id="user-restore" role="tabpanel" aria-labelledby="restore-tab">
@@ -189,9 +188,9 @@
                         <br></br>
                         <%= button_to 'Restore User', restore_user_admin_users_path(id: @repo_user.id), method: :patch, class: 'btn btn-success w-25 mx-auto' %>
                     </div>
-            <% end %>
                 </div>
-    </div>
+            <% end %>
+        </div>
     <!-- FOOTER Section-->
     <section id="user-show-links">
         <%= link_to "#{user_path(show: :repositories)}#user-show-links", class: ('tab-active' if !params[:show] || params[:show].eql?('repositories')) do %>
@@ -250,4 +249,5 @@
             </div>
         </div>
     </div>
+</div>
 </div>
