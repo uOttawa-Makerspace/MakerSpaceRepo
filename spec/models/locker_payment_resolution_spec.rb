@@ -141,6 +141,7 @@ RSpec.describe LockerPayment, "resolution and amounts", type: :model,
       create(:locker_payment, amount: 10).update_columns(ledger_entry_id: entry.id)
 
       expect(payment.record_in_ledger).to be_nil
+      expect(payment.ledger_entry_id).to be_nil
       expect(payment.reload.ledger_entry_id).to be_nil
     end
 
@@ -163,6 +164,7 @@ RSpec.describe LockerPayment, "resolution and amounts", type: :model,
 
       expect(payment.record_in_ledger).to be_nil
 
+      expect(payment.ledger_entry_id).to be_nil
       expect(described_class.where(id: payment.id).pick(:ledger_entry_id)).to eq(other_entry.id)
     end
   end

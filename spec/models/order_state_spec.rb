@@ -87,7 +87,10 @@ RSpec.describe Order, "state and checkout", type: :model,
 
     it "loads the projects and files of every item at once, so pricing the cart asks the database nothing more" do
       cart = Order.create!(user: user)
-      2.times { add_item(cart, 5) }
+      2.times do |number|
+        add_item(cart, 5).files.attach(io: StringIO.new("part #{number}"), filename: "part#{number}.txt",
+                                       content_type: "text/plain")
+      end
       items = Order.find(cart.id).cart_items
 
       queries = []
@@ -95,12 +98,12 @@ RSpec.describe Order, "state and checkout", type: :model,
         queries << payload[:sql] unless payload[:name] == "SCHEMA"
       end
       begin
-        items.each { |item| [item.charge, item.proficient_project.cc, item.files.attached?] }
+        read = items.map { |item| [item.charge, item.proficient_project.cc, item.files.map(&:content_type)] }
       ensure
         ActiveSupport::Notifications.unsubscribe(subscriber)
       end
 
-      expect(items.size).to eq(2)
+      expect(read).to eq([[5, 5, ["text/plain"]]] * 2)
       expect(queries).to be_empty
     end
 
