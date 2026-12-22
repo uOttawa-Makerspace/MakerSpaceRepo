@@ -13,12 +13,25 @@ RSpec.describe "A table wider than the screen", type: :system do
 
   def scrolled(selector) = page.evaluate_script("document.querySelector(arguments[0]).scrollLeft", selector)
 
-  def printer_usage
-    printer_type = create(:printer_type, name: "Ultimaker S5 Pro Bundle", short_form: "S5")
+  # The short form is part of each printer's name, the first column of the table.
+  def printer_usage(short_form: "S5")
+    printer_type = create(:printer_type, name: "Ultimaker S5 Pro Bundle", short_form: short_form)
     member = create(:user, :regular_user, username: "crawlmember00001")
     create(:printer, printer_type: printer_type, number: "01").assign_to!(member)
     visit staff_printers_updates_printers_path
     wait_for_built_page
+  end
+
+  # Whether the last entry of the open menu is hit where it is drawn: nothing is scrolled to reach it.
+  def last_entry_tappable?
+    page.evaluate_script(<<~JS)
+      (function () {
+        var entries = document.querySelectorAll(".dropdown-menu.show .dropdown-item");
+        var last = entries[entries.length - 1];
+        var r = last.getBoundingClientRect();
+        return last.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      })()
+    JS
   end
 
   it "is a named region that the keyboard scrolls on a phone" do
@@ -34,31 +47,33 @@ RSpec.describe "A table wider than the screen", type: :system do
     end
   end
 
-  it "shows the whole menu of a row outside the box" do
+  it "opens a row's menu without the box growing, its last entry ready to tap" do
     on_phone do
       printer_usage
+      scroll_to(find_button("Maintenance"), align: :top)
       click_button "Maintenance"
 
       expect(page).to have_css(".table-scroll .dropdown-menu.show")
-      # what a tap on the last entry of the menu would reach
-      reached = page.evaluate_script(<<~JS)
-        (function () {
-          var entries = document.querySelectorAll(".dropdown-menu.show .dropdown-item");
-          var last = entries[entries.length - 1];
-          last.scrollIntoView({ block: "center", inline: "nearest" });
-          var r = last.getBoundingClientRect();
-          return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === last;
-        })()
+      wait_until("the last entry cannot be tapped where it is") { last_entry_tappable? }
+      expect(page.evaluate_script(<<~JS)).to be(true)
+        (function (box) { return box.scrollHeight <= box.clientHeight; })(document.querySelector(".table-scroll"))
       JS
-      expect(reached).to be(true)
     end
   end
 
-  it "adds no region and no tab stop on a wide screen" do
-    printer_usage
+  it "leaves a table wider than its box as it is from 1200px: no scrolling box, region or tab stop" do
+    printer_usage(short_form: "x" * 300)
+    page.current_window.resize_to(1200, 900)
+    wait_until("1200px wide") { page.evaluate_script("window.innerWidth") == 1200 }
 
-    expect(page).to have_css(".table-scroll")
+    expect(page.evaluate_script(<<~JS)).to eq([true, "visible"])
+      (function (box) {
+        return [box.scrollWidth > box.clientWidth, getComputedStyle(box).overflowX];
+      })(document.querySelector(".table-scroll"))
+    JS
     expect(page).to have_no_css(".table-scroll[role], .table-scroll[tabindex], .table-scroll[aria-label]")
+  ensure
+    page.current_window.resize_to(*SYSTEM_WINDOW_SIZE)
   end
 
   it "still sorts inside the box on a phone" do

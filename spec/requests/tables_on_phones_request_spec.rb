@@ -85,7 +85,7 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     expect_boxed(["Printer models", "table"])
   end
 
-  it "boxes each printer model's usage, and opens its menu against the window so the box cannot cut it off" do
+  it "boxes each printer model's usage, keeping the class it is sorted by" do
     %i[UM2P RPL2].each { |model| create(:printer, printer_type: create(:printer_type, model)) }
     get staff_printers_updates_printers_path
 
