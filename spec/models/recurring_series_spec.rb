@@ -418,6 +418,17 @@ RSpec.describe RecurringSeries do
       end
     end
 
+    it "keeps the phase of an interval of two digits over a window of several intervals" do
+      start = at(2026, 11, 2, 9)
+      from = at(2029, 1, 1)
+      to = at(2029, 12, 31)
+      found = starting(series("RRULE:FREQ=WEEKLY;INTERVAL=12;BYDAY=MO", start, start + 1.hour), from, to)
+
+      expect(found.occurrences.map { |o| o.starts_at.to_i })
+        .to eq(walked("FREQ=WEEKLY;INTERVAL=12;BYDAY=MO", start, from, to))
+      expect(found.occurrences.size).to be >= 4
+    end
+
     it "costs a few steps for a window in the year 9000, with an interval and without" do
       start = at(2026, 11, 2, 9)
       [["FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", 3], ["FREQ=DAILY;INTERVAL=3", 7], ["FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=5", 2],
