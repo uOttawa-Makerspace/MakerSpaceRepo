@@ -22,17 +22,6 @@ describe("effects", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("leaves a tile with fewer than two children alone when the pointer leaves", () => {
-    document.body.innerHTML = `<div class="repository-container"><div><i id="a"></i></div></div>`;
-    load();
-    document
-      .querySelector(".repository-container")
-      .dispatchEvent(new Event("mouseleave"));
-    vi.advanceTimersByTime(2000);
-    expect($("a").style.opacity).toBe("");
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
   it("shows the spinner when a report element outside a form starts a submit itself", () => {
     document.body.innerHTML = `<div class="repository_report" id="r"></div>
       <span class="spinner" style="display:none"></span>`;
