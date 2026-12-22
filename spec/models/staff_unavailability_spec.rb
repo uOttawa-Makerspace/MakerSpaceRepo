@@ -72,6 +72,16 @@ RSpec.describe StaffUnavailability, "#feed_rows", type: :model do
     }])
   end
 
+  it "reads an empty repeat rule as a single entry" do
+    hours = { start_time: zone.local(2027, 3, 15, 9), end_time: zone.local(2027, 3, 15, 11) }
+    unavailability = create(:staff_unavailability, recurrence_rule: "", **hours)
+
+    listed = unavailability.feed_rows(week, row).sole
+
+    expect(listed[:id]).to eq(unavailability.id)
+    expect(listed[:extendedProps][:series]).to be_nil
+  end
+
   it "is each occurrence of a series in the window, with what the dialogs show of its repeat" do
     unavailability = create(:staff_unavailability, start_time: zone.local(2027, 1, 4, 9), end_time: zone.local(2027, 1, 4, 10),
                                                    recurrence_rule: "RRULE:FREQ=WEEKLY;BYDAY=MO,WE")
