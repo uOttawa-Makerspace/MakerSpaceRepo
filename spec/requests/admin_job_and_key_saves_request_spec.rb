@@ -356,4 +356,56 @@ RSpec.describe "Admin job settings and key saves",
       expect(field("key[number]")["value"]).to eq("11")
     end
   end
+
+  describe "the wording of the forms" do
+    def label_of(field_id)
+      page_doc.at_css("main form label[for='#{field_id}']").text.strip
+    end
+
+    def title
+      page_doc.at_css("main h1").text
+    end
+
+    it "asks for the name of the option, not of a service group" do
+      get new_admin_job_option_path
+      expect(label_of("job_option_name")).to eq("Name of the Option")
+
+      get new_admin_job_option_path(locale: "fr")
+      expect([label_of("job_option_name"), label_of("job_option_name_fr")])
+        .to eq(["Nom de l'option", "Nom de l'option en français (facultatif)"])
+    end
+
+    it "titles the new service page as a service" do
+      get new_admin_job_service_path
+      expect(title).to eq("New Service")
+
+      get new_admin_job_service_path(locale: "fr")
+      expect(title).to eq("Nouveau service")
+    end
+
+    {
+      "job_type" => ["Créer le type de commande", "Modifier le type de commande"],
+      "job_service_group" => ["Créer le groupe de services", "Modifier le groupe de services"],
+      "job_service" => ["Créer le service", "Modifier le service"],
+      "job_option" => ["Créer l'option", "Modifier l'option"]
+    }.each do |model, (create_label, update_label)|
+      it "words the #{model.humanize(capitalize: false)} buttons in French" do
+        record = create(model.to_sym)
+
+        get send("new_admin_#{model}_path", locale: "fr")
+        expect(submit_label).to eq(create_label)
+        get send("edit_admin_#{model}_path", record, locale: "fr")
+        expect(submit_label).to eq(update_label)
+      end
+    end
+
+    it "words the button of a refused option edit in French" do
+      create(:job_option, name: "Taken")
+      option = create(:job_option, name: "Expedited")
+
+      patch admin_job_option_path(option, locale: "fr"), params: { job_option: { name: "Taken", fee: "1" } }
+
+      expect(submit_label).to eq("Modifier l'option")
+    end
+  end
 end

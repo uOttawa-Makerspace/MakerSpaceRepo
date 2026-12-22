@@ -3,5 +3,6 @@
 
   <%# A refused update shows an unsaved draft, so the edit page names what the form changes. %>
   <%= render 'form', url: admin_job_option_path(params[:id]), method: :patch,
-                     submit: t('helpers.submit.update', model: JobOption.model_name.human) %>
+                     submit: t('helpers.submit.job_option.update',
+                               default: t('helpers.submit.update', model: JobOption.model_name.human)) %>
 </div>

@@ -449,12 +449,14 @@ en:
         other: "%{count} errors prohibited this option from being saved:"
       job_type: "Job Type"
       service_group_name: "Name of the Service Group"
+      option_name: "Name of the Option"
       new_option: "New Option"
       edit_option: "Edit Job Order Option"
       fees: "Fees ($)"
       need_files: "Need files?"
       job_wide: "Applies to all tasks in job order?"
       new_service_group: "New Service Group"
+      new_service: "New Service"
       editing_service_group: "Editing Service Group"
       text_field_input: "Accept text-field input"
       option: "Option"
@@ -485,6 +487,21 @@ en:
         job_type_created: "The Job Type has been created!"
         job_type_updated: "The Job Type has been updated"
 fr:
+  # The submit buttons of the job order settings forms. English reads the default "Create Job option".
+  helpers:
+    submit:
+      job_type:
+        create: "Créer le type de commande"
+        update: "Modifier le type de commande"
+      job_service_group:
+        create: "Créer le groupe de services"
+        update: "Modifier le groupe de services"
+      job_service:
+        create: "Créer le service"
+        update: "Modifier le service"
+      job_option:
+        create: "Créer l'option"
+        update: "Modifier l'option"
   admin_pages:
     common:
       action: "Action"
@@ -931,12 +948,14 @@ fr:
         other: "%{count} erreurs ont empêché l'enregistrement de cette option :"
       job_type: "Type de commande"
       service_group_name: "Nom du groupe de services"
+      option_name: "Nom de l'option"
       new_option: "Nouvelle option"
       edit_option: "Modifier l'option de commande"
       fees: "Frais ($)"
       need_files: "Fichiers requis?"
       job_wide: "S'applique à toutes les tâches de la commande?"
       new_service_group: "Nouveau groupe de services"
+      new_service: "Nouveau service"
       editing_service_group: "Modification du groupe de services"
       text_field_input: "Accepter une saisie de texte"
       option: "Option"
