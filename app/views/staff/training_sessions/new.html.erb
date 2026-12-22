@@ -57,7 +57,7 @@
 
             <td class="certifications-cell">
               <% if user.certifications.first.present? %>
-                <% user.certifications.includes(training_session: %i[training user]).to_a.each do |certification| %>
+                <% user.certifications.each do |certification| %>
                   <div class="cert-name" style="display:inline" tabindex="0" data-controller="floating-popup">
                     <div class="cert-holder" style="display:inline">
                       <%= certification.training.name_en %>
