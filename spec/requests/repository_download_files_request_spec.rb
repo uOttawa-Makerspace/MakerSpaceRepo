@@ -231,7 +231,10 @@ RSpec.describe "Repository zip download",
     end
   end
 
-  describe "rate limit" do
+  describe "rate limit",
+    mutant_expression: %w[
+      AnswersThrottledPage* RepositoriesController#download_throttled RepositoriesController#download_files
+    ] do
     before do
       add_file("a.txt")
     end
@@ -241,7 +244,25 @@ RSpec.describe "Repository zip download",
       expect(response).to have_http_status(:ok)
       download
       expect(response).to have_http_status(:too_many_requests)
-      expect(response.body).to include("Too many downloads")
+      expect(response.media_type).to eq("text/html")
+      expect(Nokogiri::HTML(response.body).at_css("main h1").text).to eq("Too many requests")
+      expect(response.body).to include("Please wait a few minutes and try again.")
+    end
+
+    it "gives that page in French" do
+      address = download_files_repositories_path(owner.username, repo.id, locale: "fr")
+      21.times { get address, headers: { "Accept" => "text/html" } }
+      expect(response).to have_http_status(:too_many_requests)
+      expect(Nokogiri::HTML(response.body).at_css("main h1").text).to eq("Trop de demandes")
+      expect(response.body).to include("Veuillez patienter quelques minutes et réessayer.")
+    end
+
+    it "keeps the one plain line for a request that does not ask for a page" do
+      20.times { download }
+      get download_files_repositories_path(owner.username, repo.id), headers: { "Accept" => "*/*" }
+      expect(response).to have_http_status(:too_many_requests)
+      expect(response.media_type).to eq("text/plain")
+      expect(response.body).to eq("Too many downloads, please try again later.")
     end
 
     it "counts per address too" do

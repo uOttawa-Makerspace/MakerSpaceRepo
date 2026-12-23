@@ -65,6 +65,9 @@ fr:
       not_found:
         title: "Page introuvable"
         text: "Cette page ou cet élément est introuvable. Il a peut-être été supprimé, ou le lien est erroné."
+      too_many_requests:
+        title: "Trop de demandes"
+        text: "Veuillez patienter quelques minutes et réessayer."
       unprocessable:
         title: "La demande n'a pas pu être traitée"
         text: "Votre demande n'a pas pu être traitée. Revenez en arrière, rechargez la page et réessayez. Si le problème persiste, communiquez avec le personnel du makerspace en indiquant la référence ci-dessous."

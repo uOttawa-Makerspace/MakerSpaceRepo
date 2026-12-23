@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class BadgesController < DevelopmentProgramsController
+  include AnswersThrottledPage
+
   skip_before_action :grant_access, only: [:show]
   skip_authorization only: :show, reason: "Public: a badge page can be viewed without signing in"
 
@@ -58,7 +60,7 @@ class BadgesController < DevelopmentProgramsController
   end
 
   def badge_throttled
-    render plain: "Too many requests, please try again later.", status: :too_many_requests
+    answer_throttled("Too many requests, please try again later.")
   end
 
   def badge_scope(search_term = nil)

@@ -1,6 +1,7 @@
 class RepositoriesController < SessionsController
   include BCrypt
   include AnswersUserPicker
+  include AnswersThrottledPage
   include ZipKit::RailsStreaming
   before_action :current_user
   before_action :signed_in,
@@ -356,7 +357,7 @@ class RepositoriesController < SessionsController
   end
 
   def download_throttled
-    render plain: "Too many downloads, please try again later.", status: :too_many_requests
+    answer_throttled("Too many downloads, please try again later.")
   end
 
   def zip_download_name
