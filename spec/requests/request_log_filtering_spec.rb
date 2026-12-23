@@ -15,11 +15,13 @@ RSpec.describe "The request log", type: :request do
 
   around do |example|
     originals = [Rails.logger, ActionController::Base.logger, ActiveSupport::LogSubscriber.logger]
-    Rails.logger = ActionController::Base.logger =
-      ActiveSupport::LogSubscriber.logger = ActiveSupport::Logger.new(logged, level: :info)
-    example.run
-  ensure
-    Rails.logger, ActionController::Base.logger, ActiveSupport::LogSubscriber.logger = originals
+    begin
+      Rails.logger = ActionController::Base.logger =
+        ActiveSupport::LogSubscriber.logger = ActiveSupport::Logger.new(logged, level: :info)
+      example.run
+    ensure
+      Rails.logger, ActionController::Base.logger, ActiveSupport::LogSubscriber.logger = originals
+    end
   end
 
   def log_lines(start) = logged.string.lines.map(&:strip).select { |line| line.include?(start) }
