@@ -488,15 +488,20 @@ class RepositoriesController < SessionsController
     end
   end
 
-  # A public share type clears the password; a private one changes it only when a new one is sent.
+  # A public share type clears the password; a private one changes it only when one is typed in the box.
   def password_attributes
     if repository_params[:share_type].eql?("public")
       { password: nil }
-    elsif params[:password].present?
-      { password: BCrypt::Password.create(params[:password].join("")) }
+    elsif !typed_password.empty?
+      { password: BCrypt::Password.create(typed_password) }
     else
       {}
     end
+  end
+
+  # The words in the password box, which the form sends as a list.
+  def typed_password
+    Array(params[:password]).join
   end
 
   # The names a refused form sent for a multiple select, so the form shown again keeps them; nil when the
