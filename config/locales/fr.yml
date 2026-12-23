@@ -584,6 +584,7 @@ fr:
       updated_job_status_to_x: "Vous avez mis a jour le status de la commande à : %{status} !"
       reminder_recorded_email_failed: "Rappel enregistré, mais le courriel n'a pas pu être envoyé. Utilisez « Rappel » de nouveau. Référence : %{reference}."
       decline_recorded_email_failed: "Devis refusé, mais le courriel n'a pas pu être envoyé. Référence : %{reference}."
+      no_email_customer_deleted: "Aucun courriel n'a été envoyé : le compte du client a été supprimé."
       decision_saved_email_failed: "Votre décision a été enregistrée, mais un courriel à ce sujet n'a pas pu être envoyé. Référence : %{reference}."
       payment_link_unavailable: "Le lien de paiement est temporairement indisponible. Veuillez réessayer dans quelques minutes."
       requote_draft_order_failed: "Le devis de cette commande n'a pas pu être mis à jour car son lien de paiement existant n'a pas pu être annulé. Rien n'a été modifié. Veuillez réessayer plus tard. Référence : %{reference}."

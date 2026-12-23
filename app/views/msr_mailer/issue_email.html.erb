@@ -19,7 +19,7 @@
     <%= t(".reported_by_html", name: tag.b(@name)) %>
     <% if @account %>
         <br />
-        <b><%= t(".account") %> </b> <%= @account.name %> (<%= @account.username %>, <%= @account.email %>)
+        <b><%= t(".account") %> </b> <%= DisplayUser.marked(@account.name, deleted: @account.deleted?) %> (<%= @account.username %>, <%= @account.email %>)
     <% end %>
     <% if @share_email %>
         <br />

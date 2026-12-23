@@ -41,12 +41,14 @@ class MsrMailer < ApplicationMailer
     @token = link_token(link)
     return skip_dead_link("email_confirmation_email", "user #{user.id}") unless @token
 
-    mail(to: new_email, locale: user.locale)
+    mail(to: new_email, locale: user.locale, for_account: false)
   end
 
   def email_changed_email(user, old_email)
+    return if user.deleted?
+
     @user = user
-    mail(to: old_email, locale: user.locale)
+    mail(to: old_email, locale: user.locale, for_account: false)
   end
 
   # Tells a member that an admin changed their username, with the old and the new one and a link to the profile.
@@ -80,7 +82,7 @@ class MsrMailer < ApplicationMailer
     @hash = link_token(link)
     return skip_dead_link("send_cc_money_email", "cc_money #{link[:record].id}") unless @hash
 
-    mail(to: email) # subject from msr_mailer.send_cc_money_email.subject, in the recipient's language
+    mail(to: email, for_account: false) # subject from msr_mailer.send_cc_money_email.subject, in the recipient's language
   end
 
   def send_kit_email(user, pp)
@@ -117,7 +119,7 @@ class MsrMailer < ApplicationMailer
     @pp = oi.proficient_project
     @oi = oi
     @user = user
-    mail(to: @user.email)
+    mail(to: @user&.email)
   end
 
   def repo_report(repository, user)
@@ -182,6 +184,7 @@ class MsrMailer < ApplicationMailer
 
     mail(
       to: to,
+      for_account: false,
       subject: "CDEL Reports from #{start_date.to_date} to #{end_date.to_date}",
       body: ""
     )
@@ -218,7 +221,7 @@ class MsrMailer < ApplicationMailer
   def issue_email_copy_to_team(name, email, subject, comments, share_email, app_version = nil, contact_email: nil,
                                account: nil, type_of_request: nil)
     assign_issue(name, email, subject, comments, share_email, app_version, contact_email:, account:, type_of_request:)
-    mail(to: "uottawa.makerepo@gmail.com", locale: :en, template_name: "issue_email",
+    mail(to: "uottawa.makerepo@gmail.com", locale: :en, for_account: false, template_name: "issue_email",
          subject: I18n.t("msr_mailer.issue_email.subject", locale: :en, subject: @subject))
   end
 
@@ -255,14 +258,14 @@ class MsrMailer < ApplicationMailer
     @exam = exam
     @result = result
     @training_session = exam.training_session
-    email = @user.email
+    email = @user&.email
     mail(to: email)
   end
 
   # result: as for #finishing_exam. A fail with no retake says why (attempts used up, or no questions to
   # draw a retake from: add some) instead of saying nothing more is needed.
   def exam_results_staff(user, exam, result: exam.status.to_sym)
-    @user = user
+    @user = user || exam.display_user
     @exam = exam
     @result = result
     @training_session = exam.training_session
@@ -270,7 +273,8 @@ class MsrMailer < ApplicationMailer
     email = @staff.email
     mail(
       to: email,
-      subject: subject_for(email, name: @user.name.split.first.capitalize)
+      subject: subject_for(email, name: DisplayUser.marked(@user.name.split.first.capitalize,
+                                                           deleted: @user.deleted?, locale: recipient_locale(email)))
     )
   end
 
@@ -284,10 +288,9 @@ class MsrMailer < ApplicationMailer
     volunteer_id,
     staff_id
   )
-    staff = (User.find(staff_id) if staff_id)
     @volunteer_task = VolunteerTask.find(volunteer_task_id)
-    @volunteer = User.find(volunteer_id)
-    email_staff = (staff ? staff.email : "volunteer@makerepo.com")
+    @volunteer = User.unscoped.find(volunteer_id)
+    email_staff = staff_id ? User.unscoped.find(staff_id).email : "volunteer@makerepo.com"
     mail(
       to: email_staff,
       subject: subject_for(email_staff, task: @volunteer_task.localized_title(recipient_locale(email_staff)).capitalize)
@@ -299,14 +302,10 @@ class MsrMailer < ApplicationMailer
     volunteer_id,
     staff_id
   )
-    if staff_id
-      staff = User.find(staff_id)
-      @email_staff = staff.email
-    else
-      @email_staff = "volunteer@makerepo.com"
-    end
+    staff = User.find_by(id: staff_id) if staff_id
+    @email_staff = staff&.email || "volunteer@makerepo.com"
     @volunteer_task = VolunteerTask.find(volunteer_task_id)
-    volunteer = User.find(volunteer_id)
+    volunteer = User.unscoped.find(volunteer_id)
     email_volunteer = volunteer.email
     mail(
       to: email_volunteer,
@@ -317,7 +316,7 @@ class MsrMailer < ApplicationMailer
   def send_notification_for_task_request(volunteer_task_id, volunteer_id)
     @email_staff = "volunteer@makerepo.com"
     @volunteer_task = VolunteerTask.find(volunteer_task_id)
-    volunteer = User.find(volunteer_id)
+    volunteer = User.unscoped.find(volunteer_id)
     email_volunteer = volunteer.email
     mail(
       to: email_volunteer,
@@ -331,7 +330,7 @@ class MsrMailer < ApplicationMailer
     volunteer_task_request =
       VolunteerTaskRequest.find(volunteer_task_request_id)
     @volunteer_task = volunteer_task_request.volunteer_task
-    email_volunteer = volunteer_task_request.user.email
+    email_volunteer = volunteer_task_request.user&.email
     mail(
       to: email_volunteer,
       subject: subject_for(email_volunteer, task: @volunteer_task.localized_title(recipient_locale(email_volunteer)).capitalize)

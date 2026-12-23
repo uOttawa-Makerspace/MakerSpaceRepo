@@ -1,7 +1,10 @@
 class Exam < ApplicationRecord
   include Ownable
 
+  include DisplayUser
+
   belongs_to :user, optional: true
+  display_user_for :user
   belongs_to :training_session, optional: true
   has_many :exam_questions, dependent: :destroy
   has_many :questions, through: :exam_questions

@@ -4,7 +4,7 @@ require "rails_helper"
 
 # Mail is rendered in the language the recipient saved on their account. The mailer layout names the language it
 # was rendered in (<html lang>), so that is what these examples read.
-RSpec.describe ApplicationMailer, type: :mailer do
+RSpec.describe ApplicationMailer, type: :mailer, mutant_expression: ["ApplicationMailer*", "ApplicationMailer#mail"] do
   include ActiveJob::TestHelper
 
   def html_lang(mail) = mail.body.encoded[/<html[^>]*\blang="([^"]*)"/, 1]
