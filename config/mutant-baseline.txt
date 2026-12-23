@@ -892,15 +892,15 @@
 1	KeyRequestDenyFormComponent#url
 11	KeyRequestMailer#send_key_request_denied
 2	KeyRequestsController#create
-16	KeyRequestsController#ensure_editable
 2	KeyRequestsController#index
 48	KeyRequestsController#key_request_params
 28	KeyRequestsController#normalize_boolean_fields
 2	KeyRequestsController#redirect_to_first_step
+2	KeyRequestsController#redirect_to_unsaved_step
 2	KeyRequestsController#set_key_request
 3	KeyRequestsController#show
 3	KeyRequestsController#steps
-32	KeyRequestsController#update_steps
+3	KeyRequestsController#update_steps
 5	KeyRequestsController#wizard_step
 23	KeyTransaction#close!
 1	KioskController#refuse_space

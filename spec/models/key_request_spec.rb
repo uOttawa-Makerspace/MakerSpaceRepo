@@ -223,6 +223,35 @@ RSpec.describe KeyRequest, type: :model do
     end
   end
 
+  describe "#save_answers" do
+    let(:kr) do
+      create(:key_request, :all_questions_answered, user: create(:user, :staff),
+                           supervisor: create(:user, :admin), space: create(:space))
+    end
+
+    %i[in_progress denied].each do |status|
+      it "saves the answers of a #{status} request" do
+        kr.update!(status: status)
+        expect(kr.save_answers("question_1" => "911")).to be(true)
+        expect(kr.reload.question_1).to eq("911")
+      end
+    end
+
+    it "leaves a request submitted since it was loaded as it is, without an error" do
+      stale = described_class.find(kr.id)
+      expect(kr.submit).to be_truthy
+
+      expect(stale.save_answers("question_1" => "911")).to be(false)
+      expect(stale.errors).to be_empty
+      expect(kr.reload.question_1).not_to eq("911")
+    end
+
+    it "names why an answer was not saved" do
+      expect(kr.save_answers(phone_number: "12")).to be(false)
+      expect(kr.errors[:phone_number]).not_to be_empty
+    end
+  end
+
   describe "#approve" do
     let(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: create(:user, :staff), supervisor: create(:user, :admin), space: create(:space)) }
 

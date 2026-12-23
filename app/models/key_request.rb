@@ -33,6 +33,14 @@ class KeyRequest < ApplicationRecord
     end
   end
 
+  # Saves what the owner typed in the form, under the same lock as submit, so a request submitted meanwhile
+  # is not changed. A request that may no longer be edited is refused without errors.
+  def save_answers(answers)
+    with_lock do
+      editable_by_owner? && update(answers)
+    end
+  end
+
   # An admin's approval of a waiting request; true only for the call that changed it (see answer_while_waiting).
   def approve
     answer_while_waiting(status: :approved)
