@@ -22,7 +22,8 @@ class Staff::TrainingSessionsController < StaffDashboardController
   }.freeze
 
   def index
-    scope = TrainingSession.where(user_id: @user.id).order(created_at: :desc)
+    # reorder: the model's default order is by last change.
+    scope = TrainingSession.where(user_id: @user.id).reorder(created_at: :desc, id: :desc)
                            .preload(:training, :user, :space, :certifications, :users)
     @pagy, @sessions = pagy(scope, limit: 50)
 
