@@ -10,11 +10,11 @@
 
 <%# A refused POST redirects back here with its reason (a stale form, a role preview). %>
 <% if flash[:alert] %>
-  <%= render(AlertComponent.new(kind: :danger)) { flash[:alert] } %>
+  <%= render(AlertComponent.new(kind: :danger, class: "mt-3")) { flash[:alert] } %>
 <% end %>
 
 <% if @error_message %>
-  <%= render(AlertComponent.new(kind: :danger)) { @error_message } %>
+  <%= render(AlertComponent.new(kind: :danger, class: "mt-3")) { @error_message } %>
 <% end %>
 
 <%# .presence: defence in depth, a blank Signature/SigAlg must never be carried forward even though the controller already 400s on blank values. %>
