@@ -11,7 +11,7 @@ RSpec.describe KeyRequest, type: :model do
 
   describe "Validations" do
     before :each do
-      @user = create(:user, :regular_user)
+      @user = create(:user, :admin)
       @space = create(:space)
     end
 
@@ -220,6 +220,65 @@ RSpec.describe KeyRequest, type: :model do
     it "refuses a reason longer than the limit and changes nothing" do
       expect(kr.deny("x" * (KeyRequest::MAX_DENIAL_REASON_LENGTH + 1))).to be_falsey
       expect(kr.reload).to have_attributes(status: "waiting_for_approval", denial_reason: nil)
+    end
+  end
+
+  describe "the supervisor" do
+    let(:admin) { create(:user, :admin) }
+    let(:kr) do
+      create(:key_request, :all_questions_answered, user: create(:user, :staff),
+                           supervisor: admin, space: create(:space))
+    end
+    let(:message) { "The supervisor must be an admin" }
+
+    def supervisor_errors(request)
+      request.validate
+      request.errors[:supervisor]
+    end
+
+    it "may be an admin" do
+      expect(supervisor_errors(build(:key_request, supervisor: admin))).to be_empty
+    end
+
+    %i[regular_user volunteer staff].each do |role|
+      it "may not be chosen among #{role} accounts" do
+        other = create(:user, role)
+        expect(supervisor_errors(build(:key_request, supervisor: other))).to eq([message])
+
+        expect(kr.update(supervisor_id: other.id)).to be(false)
+        expect(kr.errors[:supervisor]).to eq([message])
+        expect(kr.reload.supervisor_id).to eq(admin.id)
+      end
+    end
+
+    it "may not be an account that does not exist or was deleted" do
+      kr
+      deleted = create(:user, :admin)
+      deleted.update_columns(deleted: true)
+
+      [deleted.id, User.unscoped.maximum(:id) + 1].each do |id|
+        expect(kr.update(supervisor_id: id)).to be(false)
+        expect(kr.errors[:supervisor]).to eq(["A supervisor is required"])
+      end
+    end
+
+    it "is still required" do
+      expect(kr.update(supervisor_id: nil)).to be(false)
+      expect(kr.errors[:supervisor]).to eq(["A supervisor is required"])
+      expect(supervisor_errors(build(:key_request, supervisor: nil))).to eq(["A supervisor is required"])
+    end
+
+    { "is no longer an admin" => { role: "staff" }, "was deleted" => { deleted: true } }.each do |what, columns|
+      it "keeps a request valid when its supervisor #{what}" do
+        kr
+        admin.update_columns(columns)
+        old = described_class.find(kr.id)
+
+        expect(supervisor_errors(old)).to be_empty
+        expect(old.submit).to be_truthy
+        expect(old.approve).to be(true)
+        expect(old.reload).to have_attributes(status: "approved", supervisor_id: admin.id)
+      end
     end
   end
 

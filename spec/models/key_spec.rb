@@ -18,7 +18,7 @@ RSpec.describe Key, type: :model do
   describe "Validations" do
     before :each do
       @space = create(:space)
-      @user = create(:user, :regular_user)
+      @user = create(:user, :admin)
       @kr =
         create(
           :key_request,

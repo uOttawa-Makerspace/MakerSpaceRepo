@@ -79,7 +79,10 @@ class KeyRequest < ApplicationRecord
   ]
 
   validates :user, presence: true
-  validates :supervisor, presence: true
+  # Only a newly chosen supervisor is checked (as JobOrder's assignee), so an old request whose supervisor
+  # is no longer an admin, or whose account was deleted, stays valid.
+  validates :supervisor, presence: true, if: :supervisor_to_check?
+  validate :supervisor_must_be_admin, if: :supervisor_to_check?
   validates :space, presence: true
   validates :user_status, presence: true
 
@@ -113,5 +116,16 @@ class KeyRequest < ApplicationRecord
                 question_number: i
               },
               unless: :editable_by_owner?
+  end
+
+  private
+
+  def supervisor_to_check?
+    supervisor_id.nil? || will_save_change_to_supervisor_id?
+  end
+
+  # A missing account is the presence check's to name.
+  def supervisor_must_be_admin
+    errors.add(:supervisor, :not_admin) unless supervisor.nil? || supervisor.admin?
   end
 end

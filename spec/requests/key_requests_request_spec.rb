@@ -135,6 +135,17 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       expect(flash[:alert]).to be_nil
     end
 
+    { "en" => "The supervisor must be an admin",
+      "fr" => "Le superviseur doit être administrateur" }.each do |locale, message|
+      it "refuses a supervisor who is not an admin, saying so in #{locale}" do
+        attrs = valid_attrs.merge(supervisor_id: create(:user, :staff).id)
+        expect { post key_requests_path, params: { key_request: attrs, locale: locale } }
+          .not_to change(KeyRequest, :count)
+        expect(response).to have_http_status(:ok)
+        expect(flash[:alert]).to include(message)
+      end
+    end
+
     it "refuses a second request with a notice" do
       create(:key_request, :status_in_progress, user: staff, supervisor: supervisor, space: space)
       expect { post key_requests_path, params: { key_request: valid_attrs } }.not_to change(KeyRequest, :count)
