@@ -103,9 +103,13 @@ class LockersController < AdminAreaController
 
   def price
     # Updates db value
+    # The page leaves the value empty for a link without a product number; the model refuses that and anything else
+    # that is not a product's number.
     LockerOption.locker_product_link =
-      "gid://shopify/Product/#{params.require(:value)}"
+      "gid://shopify/Product/#{params[:value]}"
     redirect_to lockers_path
+  rescue ActiveRecord::RecordInvalid
+    redirect_to lockers_path, alert: I18n.t('errors.lockers.product_link_invalid')
   end
 
   def enabled

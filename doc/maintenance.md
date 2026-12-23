@@ -74,6 +74,7 @@ SELECT program, level, faculty FROM (SELECT DISTINCT program, level, faculty, de
 SELECT volunteer_task_id, user_id, array_agg(id) FROM volunteer_task_joins WHERE active GROUP BY 1,2 HAVING count(*)>1;  -- only the known pair 301, 302
 SELECT user_id, space_id FROM staff_spaces GROUP BY 1,2 HAVING count(*)>1;
 SELECT count(*) FROM design_days;                -- at most 1
+SELECT name, array_agg(id) FROM locker_options GROUP BY 1 HAVING count(*)>1;
 SELECT count(*) FROM printer_sessions WHERE printer_id IS NULL;
 SELECT lower(name), array_agg(id) FROM spaces GROUP BY 1 HAVING count(*)>1;
 SELECT count(*) FROM space_manager_joins WHERE user_id IS NULL OR space_id IS NULL;
@@ -338,6 +339,10 @@ The migration `StoreRepeatRulesInTorontoTime` (20261109130000) rewrites the stor
 - Rolling it back (`bin/rails db:migrate:down VERSION=20261109130000`) puts the recorded old text back, skips rows deleted since, and drops the record table. It refuses, changing nothing, while any rewritten rule has been edited since; the message gives the count. Those rules can be listed with `SELECT r.table_name, r.record_id FROM recurrence_rule_rewrites r JOIN events e ON r.table_name = 'events' AND e.id = r.record_id WHERE e.recurrence_rule IS DISTINCT FROM r.new_rule` (and the same with `staff_unavailabilities`).
 
 Rehearsed on a copy of a recent backup: 344 rules (18 events, 326 unavailabilities), all rewritten, none left as they were; every rewritten rule gave the same start, feed text, Google lines and server occurrences; down restored the rules exactly (checksums of the rule and of every other column equal to before); a second up gave the same text; a down after one rule was edited refused and changed nothing.
+
+### Deploy step: one row per locker setting
+
+The release that adds `index_locker_options_on_name` (migration `20261223110000`) needs no manual step; `web` builds the unique index on `locker_options.name` on boot. If a setting is stored twice the migration stops, naming the setting and the row ids, and changes nothing. Keep the row holding the value in use, settle the others by hand with the maintainers' approval, and deploy again. Rolling it back only removes the index, but this release cannot save a locker setting without it: put the previous image back first.
 
 ### Deploy step: one dismissal per user and announcement
 

@@ -18,13 +18,13 @@ class LockerOption < ApplicationRecord
 
   # Store the main product GID for a shopify product. This used to be a public
   # facing link, but we delisted the locker product and now can't access without
-  # admin auth.
+  # admin auth. A value that is not a product gid raises ActiveRecord::RecordInvalid.
   def self.locker_product_link=(link)
-    find_or_create_by(name: LOCKER_PRODUCT_LINK).update(value: link)
+    store_setting(LOCKER_PRODUCT_LINK, link)
   end
 
   def self.locker_product_link
-    find_or_create_by(name: LOCKER_PRODUCT_LINK).value
+    setting_value(LOCKER_PRODUCT_LINK)
   end
 
   # The linked locker product for the pages: its variants and prices, or unavailable when Shopify did not answer.
@@ -42,9 +42,8 @@ class LockerOption < ApplicationRecord
     {
       title: product['title'],
       status: product['status'],
-      updated_at: product['updated_at'],
       id: product['id'],
-      image: product['media']['nodes'].first&.dig('preview', 'image', 'url'),
+      image: first_photo(product['media']),
       variants:
         product['variants']['nodes'].each_with_object({}) do |node, memo|
           memo[node['id']] = {
@@ -53,7 +52,7 @@ class LockerOption < ApplicationRecord
             title: node['title'],
             price: node['price'],
             sku: node['sku'],
-            image: node['media']['nodes'].first&.dig('preview', 'url')
+            image: first_photo(node['media'])
           }
         end
     }
@@ -63,17 +62,34 @@ class LockerOption < ApplicationRecord
     nil
   end
 
+  # The address of the first photo in the `media` of a product or of a variant, as
+  # Payments::ShopifyCatalog.product_query asks for it; nil without one.
+  def self.first_photo(media)
+    media['nodes'].first&.dig('preview', 'image', 'url')
+  end
+  private_class_method :first_photo
+
   # Sitewide locker disable switch
   def self.lockers_enabled=(enabled)
-    # HACK: force bool
-    if enabled
-      find_or_create_by(name: LOCKERS_ENABLED).update(value: 't')
-    else
-      find_or_create_by(name: LOCKERS_ENABLED).update(value: 'f')
-    end
+    store_setting(LOCKERS_ENABLED, enabled ? 't' : 'f')
   end
 
   def self.lockers_enabled
-    find_or_create_by(name: LOCKERS_ENABLED).value == 't'
+    setting_value(LOCKERS_ENABLED) == 't'
   end
+
+  # Reading stores nothing: a setting without a row has no value.
+  def self.setting_value(name)
+    find_by(name: name)&.value
+  end
+
+  # Saves a setting, creating its row the first time. The insert leaves a row that is already there
+  # (ON CONFLICT DO NOTHING on the unique name), so two first writes at once make one row and each then saves its value
+  # in it. find_or_create_by is not enough: when the other row is stored between its read and its uniqueness
+  # validation, it answers an unsaved record. A value the model refuses raises.
+  def self.store_setting(name, value)
+    insert({ name: name }, unique_by: :name) # rubocop:disable Rails/SkipsModelValidations -- the name is one of the constants
+    find_by!(name: name).update!(value: value)
+  end
+  private_class_method :setting_value, :store_setting
 end

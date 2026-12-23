@@ -244,6 +244,7 @@ en:
         staff_only: "Only staff members can access this area."
     lockers:
       range_invalid: "Enter a first and last locker number, the last not smaller than the first"
+      product_link_invalid: "That is not a Shopify product link. The locker product was not changed."
       not_accepted: "New locker rentals are not currently accepted."
       renter_not_found: "User not found"
       request_type_not_offered: "The request type is not one you can choose"
