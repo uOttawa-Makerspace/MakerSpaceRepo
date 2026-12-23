@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# A10: a user's open websocket connections are closed when the credentials or
+# A user's open websocket connections are closed when the credentials or
 # rights behind them change (the handshake re-checks everything on reconnect).
 RSpec.describe "Cable disconnects",
   type: :request,

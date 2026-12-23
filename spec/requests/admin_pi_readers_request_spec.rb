@@ -231,7 +231,7 @@ RSpec.describe "Admin pi readers",
     expect(legacy.reload.space_id).to eq(space.id)
   end
 
-  it "names the reader's space in the staff unlinked-cards menu even when the card's mac differs in case (A10 round 3)" do
+  it "names the reader's space in the staff unlinked-cards menu even when the card's mac differs in case" do
     sign_in_as(:staff)
     reader = create(:pi_reader, space: space)
     reader.update_column(:pi_mac_address, reader.pi_mac_address.upcase)

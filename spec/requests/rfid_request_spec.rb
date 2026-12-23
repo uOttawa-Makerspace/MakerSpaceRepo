@@ -54,7 +54,7 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
       expect(LabSession.where(user: owner).active).to be_empty
     end
 
-    it "accepts the registered mac in any case, with hyphens or padding (A10 review: MAC normalization)" do
+    it "accepts the registered mac in any case, with hyphens or padding (MAC normalization)" do
       mac = pi_reader.pi_mac_address
       ["#{mac.upcase}", mac.tr(":", "-"), "  #{mac.upcase.tr(':', '-')} "].each do |variant|
         post rfid_card_number_path, params: { rfid: rfid.card_number, mac_address: variant }, as: :json
@@ -523,7 +523,7 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
     end
   end
 
-  # A10 review item 3: unregistered readers leave a bounded trace so an admin can discover their MAC
+  # Unregistered readers leave a bounded trace so an admin can discover their MAC
   describe "unregistered reader discovery trace",
     mutant_expression: ["RfidController#card_number",
                                   "RfidController#rejected_taps_exceeded?",
@@ -848,7 +848,7 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
       expect(response).to have_http_status(:too_many_requests)
     end
 
-    describe "per reader mac AND source IP (A10 review: a known MAC cannot lock the door out)" do
+    describe "per reader mac AND source IP (a known MAC cannot lock the door out)" do
       let(:attacker) { { "REMOTE_ADDR" => "203.0.113.9" } }
 
       it "lets a flood from another IP exhaust only its own bucket, not the real reader's" do
