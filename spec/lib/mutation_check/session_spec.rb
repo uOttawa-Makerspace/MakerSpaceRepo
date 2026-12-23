@@ -73,4 +73,11 @@ RSpec.describe MutationCheck::Session do
 
     expect(described_class::TIMEOUT).to eq(configured)
   end
+
+  it "does not take a mutant without a process status for a crash" do
+    missing = result(killed: false)
+    missing["mutation_result"]["isolation_result"]["process_status"] = nil
+
+    expect(read([ missing ]).crashes).to eq(0)
+  end
 end

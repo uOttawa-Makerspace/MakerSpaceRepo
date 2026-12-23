@@ -6,7 +6,7 @@ module MutationCheck
   # changed methods, as mutant resolves them. A missing database would make every mutant of that worker count as
   # surviving. Files under lib/ are not autoloaded, so they are required first.
   class Preflight
-    def initialize(jobs:, constants:, requires: [])
+    def initialize(jobs:, constants:, requires:)
       @jobs = jobs
       @constants = constants
       @requires = requires
@@ -29,9 +29,10 @@ module MutationCheck
       "The application cannot load #{unknown.join(', ')}." if unknown.any?
     end
 
+    # Those of the workers after the first, whose database is the one the application is connected to.
     def worker_databases
       base = ActiveRecord::Base.connection_db_config.database
-      [ base ] + (2..@jobs).map { |number| "#{base}#{number}" }
+      (2..@jobs).map { |number| "#{base}#{number}" }
     end
 
     def existing_databases

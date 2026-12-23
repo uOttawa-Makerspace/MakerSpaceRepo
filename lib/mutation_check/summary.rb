@@ -12,7 +12,7 @@ module MutationCheck
     SLOW_REMEDY = "Tag the example groups that check such a method with `mutant_expression:`, so that a mutant of it " \
                   "runs only those (\"Mutation testing\" in doc/maintenance.md)."
 
-    def initialize(verdict:, baseline:, unmutable: [], limit_minutes: nil)
+    def initialize(verdict:, baseline:, unmutable:, limit_minutes:)
       @verdict = verdict
       @baseline = baseline
       @unmutable = unmutable
@@ -38,7 +38,7 @@ module MutationCheck
     end
 
     def slow
-      title = "Not checked: its specs take longer than the #{Session::TIMEOUT.to_i} seconds a mutant gets"
+      title = "Not checked: its specs take longer than the #{Session::TIMEOUT} seconds a mutant gets"
       found = list(title, quoted(@verdict.slow))
       "#{found}\n\n#{SLOW_REMEDY}" if found
     end
@@ -53,9 +53,7 @@ module MutationCheck
     end
 
     def lower
-      return "" unless @baseline.fewer.positive?
-
-      ", #{@baseline.fewer} fewer than the baseline#{advice_to_update}"
+      ", #{@baseline.fewer} fewer than the baseline#{advice_to_update}" if @baseline.fewer.positive?
     end
 
     def advice_to_update

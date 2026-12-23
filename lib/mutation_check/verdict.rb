@@ -5,7 +5,7 @@ module MutationCheck
   # `methods` what its session recorded (Session#methods), `stopped` whether the time limit ended it, and `subjects`
   # the number mutant reported when it finished by itself (nil when it did not report).
   class Verdict
-    def initialize(expected:, methods:, stopped:, subjects: nil)
+    def initialize(expected:, methods:, stopped:, subjects:)
       @expected = expected
       @methods = methods
       @stopped = stopped

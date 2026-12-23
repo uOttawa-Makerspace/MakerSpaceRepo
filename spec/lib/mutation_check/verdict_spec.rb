@@ -88,4 +88,19 @@ RSpec.describe MutationCheck::Verdict do
     expect(verdict([], stopped: true, subjects: nil).problems).to eq([ message ])
     expect(verdict([ method_result("A#a", run: 1) ], stopped: true, subjects: nil).problems).to eq([ message ])
   end
+
+  it "names every method that crashed or fails on the unchanged code" do
+    methods = %w[A#a A#b].map { |name| method_result(name, crashes: 1, failed_unchanged: true) }
+
+    expect(verdict(methods).problems).to eq([
+      "Mutants crashed their process, which mutant counts as surviving: A#a (1), A#b (1).",
+      "The specs do not pass on the unchanged code of A#a, A#b." ])
+  end
+
+  it "does not call a method the time limit kept mutant from reaching one it passed over" do
+    result = verdict([ method_result("A#a") ], stopped: true, subjects: nil)
+
+    expect(result.not_selected).to be_empty
+    expect(result.not_checked).to eq([ "A#b" ])
+  end
 end

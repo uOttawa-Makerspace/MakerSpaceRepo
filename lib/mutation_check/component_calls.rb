@@ -9,13 +9,13 @@ module MutationCheck
 
     # `subject` is mutant's subject name ("BadgeComponent#call"); anything but a component's call method is left alone.
     def self.recompile(subject)
-      name, method = subject.split("#", 2)
+      name, method = subject.split("#")
       return unless method&.match?(CALL)
 
       component = name.safe_constantize
       return unless component.is_a?(Class) && component <= ViewComponent::Base
 
-      [ component, *component.descendants ].each { |each| each.__vc_compile(force: true) if each.__vc_compiled? }
+      [ component, *component.descendants ].each { |each| each.__vc_compile(force: true) }
     end
   end
 end
