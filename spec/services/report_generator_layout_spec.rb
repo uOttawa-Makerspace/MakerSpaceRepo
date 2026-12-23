@@ -14,15 +14,21 @@ RSpec.describe ReportGenerator do
 
   # { sheet name => { merges:, rows: { row number => [[ref, style index, type]] }, cols: } } and the styles part.
   def layout(package)
+    parts = xml_parts(package)
+    names = parts["xl/workbook.xml"].css("sheet").map { |s| s["name"] }
+    @styles = parts["xl/styles.xml"]
+    names.each_with_index.to_h { |name, i| [name, sheet_layout(parts["xl/worksheets/sheet#{i + 1}.xml"])] }
+  end
+
+  # { path in the workbook file => parsed XML without namespaces }
+  def xml_parts(package)
     parts = {}
     Zip::InputStream.open(StringIO.new(package.to_stream.read)) do |zip|
       while (entry = zip.get_next_entry)
         parts[entry.name] = Nokogiri::XML(zip.read).remove_namespaces!
       end
     end
-    names = parts["xl/workbook.xml"].css("sheet").map { |s| s["name"] }
-    @styles = parts["xl/styles.xml"]
-    names.each_with_index.to_h { |name, i| [name, sheet_layout(parts["xl/worksheets/sheet#{i + 1}.xml"])] }
+    parts
   end
 
   def sheet_layout(doc)
@@ -69,7 +75,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_visitors_report" do
+  describe ".generate_visitors_report", mutant_expression: ReportMutantExpressions::VISITORS do
     let!(:alpha) { create(:space, name: "Alpha") }
     let!(:beta) { create(:space, name: "Beta") }
 
@@ -124,7 +130,27 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_certifications_report" do
+  describe "titles and table headings" do
+    before { six_people }
+
+    # The run properties of a cell's text: which of bold and underline it has.
+    def emphasis(sheet, ref)
+      sheet.css("c[r=#{ref}] rPr > *").to_h { |property| [property.name, property["val"]] }.slice("b", "u")
+    end
+
+    it "writes a title bold and underlined, and each heading cell bold over a thick black line" do
+      package = described_class.generate_new_users_report(from, to)
+      faculties = xml_parts(package).fetch("xl/worksheets/sheet2.xml")
+      expect(emphasis(faculties, "A5")).to eq("b" => "1", "u" => "single")
+      expect(%w[A6 B6].map { |ref| emphasis(faculties, ref) }).to eq([{ "b" => "1" }] * 2)
+      headings = layout(package)["Faculties"][:rows][6]
+      expect(headings.map { |cell| look(cell[1])[:edges] }).to eq([%w[bottom]] * 2)
+      line = @styles.css("borders border bottom[style]").map { |edge| [edge["style"], edge.at_css("color")["rgb"]] }
+      expect(line).to include(%w[thick 00000000])
+    end
+  end
+
+  describe ".generate_certifications_report", mutant_expression: ReportMutantExpressions::CERTIFICATIONS do
     let!(:alpha) { create(:space, name: "Alpha") }
     let!(:beta) { create(:space, name: "Beta") }
     let(:laser) { create(:training, name: "Laser") }
@@ -172,7 +198,7 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_new_users_report" do
+  describe ".generate_new_users_report", mutant_expression: ReportMutantExpressions::NEW_USERS do
     before { six_people }
 
     let(:book) { layout(described_class.generate_new_users_report(from, to)) }
@@ -192,7 +218,42 @@ RSpec.describe ReportGenerator do
     end
   end
 
-  describe ".generate_training_attendees_report" do
+  describe "the new users gender chart", mutant_expression: ReportMutantExpressions::NEW_USERS do
+    before do
+      { "Male" => 3, "Female" => 2, "Other" => 1, "Prefer not to specify" => 4, nil => 6 }.each do |gender, count|
+        create_list(:user, count, created_at: march_10).each { |user| user.update_columns(gender: gender) }
+      end
+      create(:user, created_at: Time.utc(2026, 2, 1), gender: "Male")
+    end
+
+    let(:parts) { xml_parts(described_class.generate_new_users_report(from, to)) }
+    let(:chart) { parts.fetch("xl/charts/chart1.xml") }
+
+    it "is a titled, tilted pie with a legend and a percentage on each slice" do
+      expect(chart.css("plotArea pie3DChart").size).to eq(1)
+      expect(chart.at_css("chart > title").text).to eq("Gender of new users")
+      expect(chart.at_css("view3D rotX")["val"]).to eq("90")
+      expect(chart.at_css("chart > legend")).to be_present
+      expect(chart.at_css("dLbls showPercent")["val"]).to eq("true")
+      expect(chart.at_css("dLbls dLblPos")["val"]).to eq("bestFit")
+    end
+
+    it "draws the males, the females and the other answers in their colours, leaving out users with no gender" do
+      series = chart.at_css("ser")
+      expect(series.css("cat v").map(&:text)).to eq(["Male", "Female", "Other/Prefer not to specify"])
+      expect(series.css("val v").map(&:text)).to eq(%w[3 2 5])
+      expect(series.css("dPt srgbClr").map { |colour| colour["val"] }.first(3)).to eq(%w[1FC3AA 8624F5 A8A8A8])
+    end
+
+    it "sits beside the dates of the Report sheet, over columns D to F and the first twelve rows" do
+      expect(parts.fetch("xl/worksheets/_rels/sheet3.xml.rels").to_s).to include("drawing1.xml")
+      drawing = parts.fetch("xl/drawings/drawing1.xml")
+      corners = %w[from to].map { |corner| drawing.css("#{corner} col, #{corner} row").map(&:text) }
+      expect(corners).to eq([%w[3 0], %w[6 12]])
+    end
+  end
+
+  describe ".generate_training_attendees_report", mutant_expression: ReportMutantExpressions::ATTENDEES do
     let!(:alpha) { create(:space, name: "Alpha") }
 
     before do
