@@ -624,7 +624,7 @@ fr:
       approve: "Approuver"
       deny: "Refuser"
       archived_orders: "Commandes archivées"
-      no_job_orders: "Vous n'avez pas de commande en ce moment. Vous pouvez en créer une ici"
+      no_job_orders: "Vous n'avez pas de commande en ce moment. Vous pouvez en créer une"
       here: "ici"
       action_required: "Action requise - %{blank} :"
       total_quote: "Devis total"

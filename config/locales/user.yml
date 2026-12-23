@@ -60,7 +60,7 @@ en:
         rename_label: "Rename user to:"
         rename_submit: "Update username"
         deleted: "User is deleted."
-        delete_warning: "Deleting a user will erase all associated data including certifications, repositories, etc."
+        delete_warning: "Deleting an account hides it. Nothing the person did is deleted. Their repositories pass to another member, or are hidden if there is none. An admin can restore the account."
         delete_button: "Delete User"
 
     # User#identity_readable. The student phrases take the identity name and the year of study,
@@ -140,7 +140,7 @@ fr:
         rename_label: "Nouveau nom d'utilisateur :"
         rename_submit: "Renommer"
         deleted: "L'utilisateur est supprimé."
-        delete_warning: "Supprimer un utilisateur effacera toutes les données associées, y compris les certifications, les dépôts, etc."
+        delete_warning: "Supprimer un compte le masque. Rien de ce que la personne a fait n'est supprimé. Ses dépôts passent à un autre membre, ou sont masqués s'il n'y en a aucun. Un administrateur peut restaurer le compte."
         delete_button: "Supprimer l'utilisateur"
 
     identity_readable:

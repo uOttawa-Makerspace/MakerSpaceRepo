@@ -192,6 +192,20 @@ RSpec.describe "Admin spaces", type: :request, mutant_expression: "Admin::Spaces
         expect(options).to eq([["Select an Admin", -1], ["Alpha Admin", upper.id], ["bravo admin", lower.id],
                                ["Zed Admin", admin.id]])
       end
+
+      it "says what deleting a space needs and takes along, and that the second confirmation deletes it" do
+        said = %w[en fr].map do |locale|
+          get edit_admin_space_path(space, locale: locale)
+          page = Nokogiri::HTML(response.body)
+          button = page.at_css("input.btn-danger[name=commit]")
+          [page.at_css("span.text-danger").text, button["data-confirmation-message-value"]]
+        end
+
+        expect(said.first).to all(include("the second confirmation deletes the space"))
+        expect(said.first.first).to include("only when nothing is recorded for it any more", "deleted with it")
+        expect(said.last).to all(include("la deuxième confirmation supprime l'espace"))
+        expect(said.last.first).to include("que lorsque plus rien n'y est enregistré", "supprimés avec lui")
+      end
     end
 
     describe "create", mutant_expression: "Admin::SpacesController#create" do
