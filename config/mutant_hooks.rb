@@ -32,3 +32,12 @@ clear_leftover_rows = lambda do |mutation:|
 end
 
 hooks.register(:mutation_insert_pre, &clear_leftover_rows)
+
+# A mutated call method of a view component is rendered only once the component is compiled again. The method that
+# does it is taken before the mutant goes in, so that mutating that method itself does not change what the hook runs.
+recompile = nil
+hooks.register(:mutation_insert_pre) do
+  require Rails.root.join("lib/mutation_check/component_calls").to_s
+  recompile = MutationCheck::ComponentCalls.method(:recompile)
+end
+hooks.register(:mutation_insert_post) { |mutation:| recompile.call(mutation.subject.expression.syntax) }
