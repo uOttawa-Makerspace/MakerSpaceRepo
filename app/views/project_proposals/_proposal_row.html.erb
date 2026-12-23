@@ -69,7 +69,9 @@
                         <%= project_proposal.username %>
                     <% end %>
                 </span>
-                <span><strong><%= t('project_proposal.row.client') %></strong> <%= project_proposal.client %> (<%= proposal_value_label(project_proposal.client_type) %>)</span>
+                <% if ProjectProposal.client_visible_to?(current_user) %>
+                    <span><strong><%= t('project_proposal.row.client') %></strong> <%= project_proposal.client %> (<%= proposal_value_label(project_proposal.client_type) %>)</span>
+                <% end %>
                 <% if project_proposal.admin.present? %>
                     <span><strong><%= t('project_proposal.row.reviewed_by') %></strong> <%= link_to(project_proposal.admin.username, user_path(project_proposal.admin.username)) %></span>
                 <% end %>

@@ -26,7 +26,7 @@ class ProjectProposalsController < SessionsController
       ProjectProposal
         .includes(:user, :admin, :categories, :linked_project_proposal)
         .order(created_at: :desc)
-        .search(params[:query])
+        .search(params[:query], viewer: current_user)
 
     scope = filter_by_semester(filter_by_status(visible_to_viewer(scope)))
 

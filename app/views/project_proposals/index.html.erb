@@ -22,7 +22,8 @@
         <span class="input-group-text bg-body-tertiary border-end-0">
             <i class="fa fa-search text-body-secondary" aria-hidden="true"></i>
         </span>
-        <%= f.text_field :query, value: params[:query], placeholder: t('project_proposal.index.search_placeholder'), class: "form-control border-start-0", aria: { label: t('common.names.search') } %>
+        <% placeholder = ProjectProposal.client_visible_to?(current_user) ? t('project_proposal.index.search_placeholder') : t('project_proposal.index.search_placeholder_without_client') %>
+        <%= f.text_field :query, value: params[:query], placeholder: placeholder, class: "form-control border-start-0", aria: { label: t('common.names.search') } %>
         <%= f.submit t('common.names.search'), name: nil, class: "btn btn-primary" %>
 
         <%# If search or filter parameters exist, display clear button %>
