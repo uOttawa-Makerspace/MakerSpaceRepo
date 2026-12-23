@@ -5,7 +5,8 @@ require "rails_helper"
 # The paid order listing against Shopify stubbed at the HTTP boundary (WebMock): the real ShopifyAPI client runs, so
 # the query and variables on the wire are asserted, and each listed order is read into the payload shape the app
 # reads from an orders/paid webhook body.
-RSpec.describe Payments::ShopifyAdapter::PaidOrders, mutant_expression: "Payments::ShopifyAdapter*" do
+RSpec.describe Payments::ShopifyAdapter::PaidOrders,
+               mutant_expression: ["Payments::ShopifyAdapter*", "Payments::ShopifyAdapter::PaidOrders*"] do
   before { prime_shopify_context! }
 
   def node(id, **fields)
