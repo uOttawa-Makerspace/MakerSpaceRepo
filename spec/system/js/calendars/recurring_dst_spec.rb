@@ -193,7 +193,8 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
           wait_until("expected: series.reload.recurrence_rule.include?(\"UNTIL=\")") { series.reload.recurrence_rule.include?("UNTIL=") }
           wait_for_saved(page_kind)
 
-          expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270307T023000\nRRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20270313T073000Z")
+          expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270307T023000\nRRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20270314T045959Z")
+          expect(page).to have_no_css(occurrence_css(page_kind, week), text: title, visible: :all)
         end
       end
 
@@ -238,7 +239,7 @@ RSpec.describe "Recurring events across the clock changes", type: :system do
           wait_until("expected: series.reload.recurrence_rule.include?(\"UNTIL=\")") { series.reload.recurrence_rule.include?("UNTIL=") }
           wait_for_saved(page_kind)
 
-          expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20271031T013000\nRRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20271106T053000Z")
+          expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20271031T013000\nRRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20271107T035959Z")
           expect(page).to have_no_css(occurrence_css(page_kind, week), text: title, visible: :all)
         end
       end

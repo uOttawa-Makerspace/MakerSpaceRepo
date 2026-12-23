@@ -289,6 +289,28 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       expect(Event.count).to eq(2)
     end
 
+    # The series had its Wednesday occurrence deleted and was then cut at the next Monday. The form writes the same
+    # end as the cut did, so the rule counts as unchanged and the deleted day stays deleted.
+    it "keeps a deleted day deleted when 'Update all events' renames a cut series", js: true, skip_bullet: true do
+      series = create_series
+      rule = ->(text) { RecurrenceRule.new(text, series.start_time) }
+      deleted = rule.call(series.recurrence_rule).without_occurrence(eastern.local(2027, 3, 17, 10))
+      series.update!(recurrence_rule: rule.call(deleted).ending_before(eastern.local(2027, 3, 22, 10)))
+      cut = series.recurrence_rule
+      open_admin_calendar
+      open_event("Open lab")
+      open_custom_values
+      fill_in "title", with: "Open lab (all)"
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      expect_flash("Event updated successfully.")
+      expect(series.reload.recurrence_rule).to eq(cut)
+      expect(cut).to include("UNTIL=20270322T035959Z", "EXDATE:20270317T140000Z")
+      expect(page).to have_css(".fc-timegrid-event", text: "Open lab (all)", count: 1, visible: :all)
+    end
+
     it "unpublishes the whole series from one occurrence", js: true, skip_bullet: true do
       series = create_series
       open_admin_calendar
@@ -314,7 +336,8 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       expect(page).to have_css(".fc-timegrid-event", text: "Open lab", count: 1, visible: :all)
     end
 
-    it "ends the series the day before when 'This and following events' is chosen", js: true, browser_zone: "America/Toronto", skip_bullet: true do
+    it "ends the series with the day before for 'This and following events'", js: true, browser_zone: "America/Toronto",
+                                                                              skip_bullet: true do
       series = create_series
       open_admin_calendar
       open_event("Open lab", index: 1)
@@ -322,7 +345,7 @@ RSpec.describe "Admin calendar: editing and deleting events", type: :system do
       click_button "This and following events"
 
       expect_flash("This and following deleted.")
-      expect(series.reload.recurrence_rule).to include("UNTIL=20270316T140000Z")
+      expect(series.reload.recurrence_rule).to include("UNTIL=20270317T035959Z")
     end
 
     it "deletes the whole series when 'All events' is chosen", js: true, skip_bullet: true do

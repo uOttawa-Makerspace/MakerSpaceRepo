@@ -373,13 +373,13 @@ RSpec.describe "Admin events gaps",
       )
     end
 
-    it "following: ends the series the day before the chosen occurrence" do
+    it "following: ends the series with the day before the chosen occurrence" do
       delete delete_with_scope_admin_event_path(series),
              params: { scope: "following", start_date: "2025-05-19T15:00:00Z" }
       expect(flash[:notice]).to eq("This and following deleted.")
       expect(series.reload.updated_by_id).to eq(admin.id)
       expect(series.reload.recurrence_rule).to eq(
-        "DTSTART;TZID=America/Toronto:20250505T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=5;UNTIL=20250518T150000Z"
+        "DTSTART;TZID=America/Toronto:20250505T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=5;UNTIL=20250519T035959Z"
       )
     end
 

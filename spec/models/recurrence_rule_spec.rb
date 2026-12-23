@@ -188,7 +188,7 @@ RSpec.describe RecurrenceRule do
 
     it "writes its UTC stamp" do
       expect(rule.without_occurrence(toronto)).to include("EXDATE:20270315T150000Z")
-      expect(rule.ending_before(toronto)).to include("UNTIL=20270314T150000Z")
+      expect(rule.ending_before(toronto)).to include("UNTIL=20270315T035959Z")
       expect(rule.appending_exdate(toronto)).to end_with("EXDATE:20270315T150000Z")
       expect(rule.appending_exdate(Time.new(2027, 3, 15, 16, 0, 0, "+01:00"))).to end_with("EXDATE:20270315T150000Z")
     end
@@ -254,13 +254,13 @@ RSpec.describe RecurrenceRule do
      "FREQ=DAILY; UNTIL =20270401", "FREQ=DAILY;"].each do |body|
       it "leaves the new end as the only one of #{body.inspect}" do
         text = ended(body)
-        expect(text).to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=DAILY;UNTIL=20270304T150000Z")
+        expect(text).to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=DAILY;UNTIL=20270305T045959Z")
         expect(days_left(text)).to eq([1, 2, 3, 4])
       end
     end
 
     it "keeps a count beside the new end, and the series stops at whichever comes first" do
-      expect(ended("FREQ=DAILY;COUNT=10")).to end_with("\nRRULE:FREQ=DAILY;COUNT=10;UNTIL=20270304T150000Z")
+      expect(ended("FREQ=DAILY;COUNT=10")).to end_with("\nRRULE:FREQ=DAILY;COUNT=10;UNTIL=20270305T045959Z")
       expect(days_left(ended("FREQ=DAILY;COUNT=10"))).to eq([1, 2, 3, 4])
       expect(days_left(ended("FREQ=DAILY;COUNT=2"))).to eq([1, 2])
     end
@@ -268,15 +268,48 @@ RSpec.describe RecurrenceRule do
     it "replaces each earlier UTC end that follows another part" do
       text = "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;UNTIL=20271201T000000Z;BYDAY=MO;UNTIL=20271202T000000Z"
       expect(rule(text).ending_before(Time.utc(2027, 3, 15, 14).in_time_zone("Europe/Paris"))).to eq(
-        "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270314T140000Z"
+        "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270315T035959Z"
       )
     end
 
-    it "ends the series a day before the instant, replacing an earlier end" do
+    it "ends the series with the Toronto day before the instant, replacing a later end" do
       expect(rule("DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20271201T000000Z")
                .ending_before(Time.utc(2027, 3, 15, 15))).to eq(
-                 "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270314T150000Z"
+                 "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270315T035959Z"
                )
+    end
+
+    it "counts days, and reads a wall-clock end, in Toronto whatever zone the app is in" do
+      Time.use_zone("Asia/Tokyo") do
+        expect(ended("FREQ=DAILY;UNTIL=20270305T120000"))
+          .to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=DAILY;UNTIL=20270305T045959Z")
+      end
+    end
+
+    # Daily and weekly are the finest repeats a rule may have, so there is at most one occurrence a day.
+    describe "around the clock changes" do
+      let(:zone) { ActiveSupport::TimeZone["America/Toronto"] }
+
+      def times(text, first)
+        series = RecurringSeries.new(rule: text, starts_at: first, ends_at: first + 1.hour)
+        series.occurrences_starting_in(first..(first + 1.month), limit: 40).occurrences.map(&:starts_at)
+      end
+
+      { "forward" => [2027, 3, 14], "back" => [2027, 11, 7] }.each do |change, (year, month, day)|
+        [["FREQ=DAILY", 1], ["FREQ=WEEKLY;BYDAY=SU", 7]].each do |body, step|
+          (-1..1).each do |offset|
+            it "keeps every occurrence before the cut #{offset} steps from the clocks going #{change}, #{body}" do
+              first = zone.local(year, month, day, 10) - (2 * step).days
+              start = zone.local(year, month, day, 10) + (offset * step).days
+              text = "DTSTART;TZID=America/Toronto:#{first.strftime('%Y%m%dT%H%M%S')}\nRRULE:#{body}"
+              kept = times(text, first).select { |time| time < start }
+
+              expect(times(described_class.new(text, first).ending_before(start), first)).to eq(kept)
+              expect(kept.size).to eq(2 + offset)
+            end
+          end
+        end
+      end
     end
   end
 

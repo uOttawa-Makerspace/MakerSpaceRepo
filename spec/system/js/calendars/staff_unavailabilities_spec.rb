@@ -401,6 +401,26 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(series.reload.title).to eq("Class (renamed)")
     end
 
+    it "keeps a deleted day deleted when 'Update all events' renames a cut series", js: true, skip_bullet: true do
+      series = create_series
+      rule = ->(text) { RecurrenceRule.new(text, series.start_time) }
+      deleted = rule.call(series.recurrence_rule).without_occurrence(eastern.local(2027, 3, 17, 10))
+      series.update!(recurrence_rule: rule.call(deleted).ending_before(eastern.local(2027, 3, 22, 10)))
+      cut = series.recurrence_rule
+      open_page
+      open_entry("Class")
+      open_custom_values
+      fill_in "title", with: "Class (renamed)"
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      wait_until("expected: series.reload.title == \"Class (renamed)\"") { series.reload.title == "Class (renamed)" }
+      expect(series.reload.recurrence_rule).to eq(cut)
+      expect(cut).to include("UNTIL=20270322T035959Z", "EXDATE:20270317T140000Z")
+      expect(page).to have_css(".fc-timegrid-event", text: "Class (renamed)", count: 1, visible: :all)
+    end
+
     it "excludes the occurrence instant for 'This event'", js: true, browser_zone: "America/Toronto", skip_bullet: true do
       series = create_series
       open_page
@@ -423,8 +443,8 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       click_button "Delete"
       click_button "This and following events"
 
-      wait_until("expected: series.reload.recurrence_rule.include?(\"UNTIL=20270316T140000Z\")") { series.reload.recurrence_rule.include?("UNTIL=20270316T140000Z") }
-      expect(series.reload.recurrence_rule).to include("UNTIL=20270316T140000Z")
+      wait_until("expected the series to end on the 16th") { series.reload.recurrence_rule.include?("UNTIL=20270317T035959Z") }
+      expect(series.reload.recurrence_rule).to include("UNTIL=20270317T035959Z")
     end
 
     describe "with the browser clock in Tokyo", browser_zone: "Asia/Tokyo" do

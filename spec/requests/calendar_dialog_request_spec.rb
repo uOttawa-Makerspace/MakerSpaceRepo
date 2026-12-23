@@ -208,13 +208,13 @@ RSpec.describe "Calendar dialog answers",
              params: { scope: "following", start_date: "2027-04-19T14:00:00Z" }, headers: turbo
       expect_stream("This and following deleted.")
       expect(bare.reload.recurrence_rule).to include("DTSTART;TZID=America/Toronto:20270405T100000")
-                                               .and include("UNTIL=20270418T140000Z")
+                                               .and include("UNTIL=20270419T035959Z")
     end
 
     it "reads the occurrence's start in any zone offset" do
       delete delete_with_scope_admin_event_path(series),
              params: { scope: "following", start_date: "2027-04-19T10:00:00-04:00" }, headers: turbo
-      expect(series.reload.recurrence_rule).to include("UNTIL=20270418T140000Z")
+      expect(series.reload.recurrence_rule).to include("UNTIL=20270419T035959Z")
     end
   end
 

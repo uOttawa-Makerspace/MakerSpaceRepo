@@ -102,12 +102,16 @@ class RecurrenceRule
     rewritten(@rrule, "EXDATE:#{start.utc.strftime(STAMP)}")
   end
 
-  # The series ending a day before the occurrence that starts at `start`
-  # ("delete this and following events"). Any end it already has is taken out,
-  # wherever it stands and however it is written; a COUNT stays.
+  # The series ending at the last second of the Toronto day before the
+  # occurrence that starts at `start` ("delete this and following events"): the
+  # end the dialog's form writes for that date (recurrence.js endOfDateInstant).
+  # A rule repeats daily at its finest, so no earlier occurrence is lost. Any
+  # end it already has is taken out, wherever it stands and however it is
+  # written; a COUNT stays.
   def ending_before(start)
     parts = @rrule.split(";").reject { |part| part.match?(/\A\s*UNTIL\s*=/) }
-    rewritten((parts + ["UNTIL=#{(start - 24.hours).utc.strftime(STAMP)}"]).join(";"))
+    day = start.in_time_zone(ZONE).beginning_of_day
+    rewritten((parts + ["UNTIL=#{day.prev_day.end_of_day.utc.strftime(STAMP)}"]).join(";"))
   end
 
   # The rule as written with one EXDATE line appended, not rewritten through
