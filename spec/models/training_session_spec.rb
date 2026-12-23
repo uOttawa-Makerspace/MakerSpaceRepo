@@ -336,6 +336,16 @@ RSpec.describe TrainingSession, type: :model do
       end
     end
 
+    it "names the refused trainees by username, however they were enrolled" do
+      refused = %w[cy bob ada].map { |name| create(:user, :regular_user, username: name) }
+      session.users = refused
+      allow(Certification).to receive(:new).and_wrap_original do |original, **attributes|
+        original.call(**attributes.merge(level: "Expert"))
+      end
+
+      expect(session.certify_trainees!.failed.map(&:username)).to eq(%w[ada bob cy])
+    end
+
     it "still saves nothing when called inside a caller's transaction" do
       refuse_certification_for(second)
       expect { TrainingSession.transaction { session.certify_trainees! } }.not_to change(Certification, :count)

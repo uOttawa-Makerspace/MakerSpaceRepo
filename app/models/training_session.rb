@@ -188,7 +188,8 @@ class TrainingSession < ApplicationRecord
     self_skipped = false
     # requires_new: the rollback below must hold even when a caller has its own transaction open.
     with_lock(requires_new: true) do
-      users.each do |graduate|
+      # By username, so the refusals are named in the same order every time.
+      users.order(:username).each do |graduate|
         if graduate.id == user_id
           self_skipped = true
         elsif Certification.held_by(graduate.id, training_id, level).exists?
