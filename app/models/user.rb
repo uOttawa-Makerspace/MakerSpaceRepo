@@ -152,10 +152,12 @@ class User < ApplicationRecord
   has_many :printer_sessions # history: see the note above :certifications
 
   # The printer sessions this user has in use, oldest first, with their printer loaded (the staff dashboard's
-  # Assigned Printers column).
-  def printer_sessions_in_use
-    printer_sessions.where(in_use: true).includes(printer: :printer_type).order(:id)
-  end
+  # Assigned Printers column). An association, so that column preloads them for all its rows.
+  has_many :printer_sessions_in_use,
+           -> { where(in_use: true).includes(printer: :printer_type).order(:id) },
+           class_name: "PrinterSession",
+           inverse_of: :user,
+           dependent: nil
 
   has_many :volunteer_hours
   has_many :volunteer_tasks

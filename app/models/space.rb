@@ -117,11 +117,13 @@ class Space < ApplicationRecord
   # space, the spaces that training is given in (which decide whether a certification is listed),
   # the trainer of each listed certification, and, in a space that asks for a walk-in safety
   # sheet, their sheets. A certification earned through a proficient project reaches its training
-  # through that project. Also their memberships (see preload_row_memberships). Returns the list.
+  # through that project. Also their memberships (see preload_row_memberships) and, in the
+  # Makerspace, their printers in use. Returns the list.
   def with_signed_in_row_data(users)
     users = users.to_a
     associations = [:lab_sessions, { certifications: { training_session: row_training_associations } }]
     associations << :walk_in_safety_sheets if needs_walk_in_safety_sheet?
+    associations << :printer_sessions_in_use if makerspace?
     preload_row_data(users, associations)
     preload_row_memberships(users)
     project_certifications = users.flat_map(&:certifications).select { |certification| certification.training_session.nil? }

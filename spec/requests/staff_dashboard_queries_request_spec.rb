@@ -97,4 +97,20 @@ RSpec.describe "Staff dashboard tables: queries", type: :request do
 
     expect(selects_on("membership_tiers") { broadcast }).to be_empty
   end
+
+  def printer_reads(&)
+    selects_on("printer_sessions", "printers", "printer_types", &)
+  end
+
+  it "reads everyone's printers in as many queries for many people as for few, on the page" do
+    few, many = with_two_and_five_people { printer_reads { page }.size }
+
+    expect(many).to eq(few)
+  end
+
+  it "reads everyone's printers in as many queries for many people as for few, in the broadcast" do
+    few, many = with_two_and_five_people { printer_reads { broadcast }.size }
+
+    expect(many).to eq(few)
+  end
 end
