@@ -103,9 +103,11 @@ class RecurrenceRule
   end
 
   # The series ending a day before the occurrence that starts at `start`
-  # ("delete this and following events").
+  # ("delete this and following events"). Any end it already has is taken out,
+  # wherever it stands and however it is written; a COUNT stays.
   def ending_before(start)
-    rewritten("#{@rrule.gsub(/;UNTIL=[^;Z]*Z/, '')};UNTIL=#{(start - 24.hours).utc.strftime(STAMP)}")
+    parts = @rrule.split(";").reject { |part| part.match?(/\A\s*UNTIL\s*=/) }
+    rewritten((parts + ["UNTIL=#{(start - 24.hours).utc.strftime(STAMP)}"]).join(";"))
   end
 
   # The rule as written with one EXDATE line appended, not rewritten through
