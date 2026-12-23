@@ -62,7 +62,7 @@ en:
       rename: "Change the name of the space?"
       rename_sub_space: "Rename this sub space?"
       delete_sub_space: "Delete this sub space?"
-      delete: "Delete this space and all of its related information? Select OK to confirm."
+      delete: "Delete this space? Two admins have to confirm; the second confirmation deletes the space."
     lockers:
       delete_size: 'Delete the locker size "%{size}"? This cannot be undone.'
       delete: "Delete this locker?"
@@ -189,7 +189,7 @@ fr:
       rename: "Modifier le nom de l'espace?"
       rename_sub_space: "Renommer ce sous-espace?"
       delete_sub_space: "Supprimer ce sous-espace?"
-      delete: "Supprimer cet espace et toutes les informations qui s'y rattachent? Sélectionnez OK pour confirmer."
+      delete: "Supprimer cet espace? Deux administrateurs doivent confirmer; la deuxième confirmation supprime l'espace."
     lockers:
       delete_size: "Supprimer le taille de casier « %{size} »? Cette action est irréversible."
       delete: "Supprimer ce casier?"

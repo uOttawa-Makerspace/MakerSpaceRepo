@@ -211,7 +211,7 @@ en:
         make_public: "Make Public by default"
         destroy_sub_space: "Destroy"
         destroy_heading: "Destroy Space"
-        destroy_warning: "Destroying a space will erase all associated data including trainings, training sessions, and certifications."
+        destroy_warning: "A space can be deleted only when nothing is recorded for it any more. Its settings (sub spaces, calendars, managers, staff assignments) are deleted with it. Two admins have to confirm; the second confirmation deletes the space."
         destroy_instructions_html: 'Type <span style="font-weight:bold;">%{name}</span> in the box then click DESTROY:'
         destroy: "DESTROY"
       flash:
@@ -567,7 +567,7 @@ fr:
         make_public: "Rendre public par défaut"
         destroy_sub_space: "Supprimer"
         destroy_heading: "Supprimer l'espace"
-        destroy_warning: "La suppression d'un espace efface toutes les données associées, y compris les formations, les séances de formation et les certifications."
+        destroy_warning: "Un espace ne peut être supprimé que lorsque plus rien n'y est enregistré. Ses réglages (sous-espaces, calendriers, gestionnaires, affectations du personnel) sont supprimés avec lui. Deux administrateurs doivent confirmer; la deuxième confirmation supprime l'espace."
         destroy_instructions_html: 'Tapez <span style="font-weight:bold;">%{name}</span> dans la case, puis cliquez sur SUPPRIMER :'
         destroy: "SUPPRIMER"
       flash:
