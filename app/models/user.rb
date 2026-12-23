@@ -1601,8 +1601,12 @@ class User < ApplicationRecord
   # Instance Methods - Membership
   # ============================================
 
+  # The paid, unexpired membership that ends last. Reads the loaded memberships, so a listing of
+  # many users preloads them once; otherwise asks the database for just that one.
   def active_membership
-    memberships.active.first
+    return memberships.active.first unless memberships.loaded?
+
+    memberships.select(&:active?).max_by(&:end_date)
   end
 
   def has_active_membership?

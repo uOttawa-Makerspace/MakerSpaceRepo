@@ -75,4 +75,26 @@ RSpec.describe "Staff dashboard tables: queries", type: :request do
 
     expect(many).to eq(few)
   end
+
+  def membership_reads(&)
+    selects_on("memberships", "membership_tiers", &)
+  end
+
+  it "reads the memberships of both tables in as many queries for many people as for few, on the page" do
+    few, many = with_two_and_five_people { membership_reads { page }.size }
+
+    expect(many).to eq(few)
+  end
+
+  it "reads the memberships of both tables in as many queries for many people as for few, in the broadcast" do
+    few, many = with_two_and_five_people { membership_reads { broadcast }.size }
+
+    expect(many).to eq(few)
+  end
+
+  it "reads no membership tier when no one has a membership" do
+    sign_in_session(create(:user, :regular_user), space)
+
+    expect(selects_on("membership_tiers") { broadcast }).to be_empty
+  end
 end
