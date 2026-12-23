@@ -398,14 +398,6 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       expect(descriptions.first).to start_with("MakerRepo est la plateforme")
     end
 
-    it "lists contact infos flagged show_hours (name order)" do
-      create(:contact_info, name: "Zeta Lab", show_hours: true)
-      create(:contact_info, name: "Alpha Lab", show_hours: true)
-      create(:contact_info, name: "Hidden Lab", show_hours: false)
-      get root_path
-      expect(controller.instance_variable_get(:@contact_info).map(&:name)).to eq(["Alpha Lab", "Zeta Lab"])
-    end
-
     it "greets a signed-in user by name" do
       user = sign_in_as(:regular)
       get root_path

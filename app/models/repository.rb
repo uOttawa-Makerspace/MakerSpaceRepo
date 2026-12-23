@@ -84,7 +84,13 @@ class Repository < ApplicationRecord
   end
 
   # What a repository card shows: the owner's username and the first photo.
-  scope :with_card_data, -> { includes(:owner, photos: { image_attachment: :blob }) }
+  CARD_DATA = [:owner, { photos: { image_attachment: :blob } }].freeze
+  scope :with_card_data, -> { includes(*CARD_DATA) }
+
+  # with_card_data for repositories already loaded, for cards that are not always drawn (a cached fragment).
+  def self.load_card_data(repositories)
+    ActiveRecord::Associations::Preloader.new(records: repositories, associations: CARD_DATA).call
+  end
 
   # The repositories matching a search text in English or French, most relevant first after any order already
   # chosen (Repository::Search).

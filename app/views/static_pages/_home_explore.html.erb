@@ -1,3 +1,4 @@
+<% Repository.load_card_data(@recent_projects.to_a) %>
 <div class="card home-card">
     <div class="card-body">
         <h2 class="d-inline"><%= t('home.explore.header') %></h2>
@@ -7,7 +8,7 @@
             <button class="col-auto btn btn-link text-secondary fs-1" aria-label="<%= t('common.previous') %>" onclick="document.getElementById('exploreCarousel').scrollBy({left: -250, behavior: 'smooth'})"><i class="fa fa-angle-left"></i></button>
             <div class="col carouselCardPack" id="exploreCarousel">
                 <div class="card-group d-flex flex-nowrap">
-                    <% @recent_projects.take(8).each do |project| %>
+                    <% @recent_projects.each do |project| %>
                         <%= link_to repository_path(project.user_username, project.slug), class: 'card link-dark', target: '_blank', rel: 'noopener' do %>
                             <% if project.photos.empty? %>
                                 <%= vite_image_tag 'images/C_square.png', alt: '', width: 273, height: 273, class: 'card-img-top object-fit-contain', loading: 'lazy' %>

@@ -171,23 +171,15 @@ module ApplicationHelper
       request.headers["Turbo-Frame"].blank?
   end
 
-  ROLE_FLAGS = %i[admin? staff? volunteer? dev_program?].freeze
-
   # One of the current user's role flags, read at most once per request and only if
-  # asked for (volunteer? and dev_program? are queries). The per-user caches (the
-  # home page fragments, the announcements bar) key on them, so a promotion,
-  # demotion or program join changes what is rendered at once, not after the
-  # fragment's expiry.
+  # asked for (volunteer? and dev_program? are queries). The announcements bar's cache
+  # keys on them, so a promotion or demotion changes what is rendered at once, not
+  # after the entry's expiry.
   def role_flag(name)
     @role_flags ||= {}
     return @role_flags[name] if @role_flags.key?(name)
 
     @role_flags[name] = current_user.public_send(name)
-  end
-
-  # [admin?, staff?, volunteer?, dev_program?] of the current user.
-  def current_role_flags
-    ROLE_FLAGS.map { |name| role_flag(name) }
   end
 
   def current_user_volunteer?

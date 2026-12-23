@@ -233,22 +233,24 @@ RSpec.describe "CSRF protection", type: :request, mutant_expression: "Applicatio
     end
 
     # Ruby seeds #hash per process, so a key built from Array#hash differs in every
-    # server worker. The key is a digest of the recent projects' cache versions
-    # and of the workshops' JSON instead.
+    # server worker. The keys are digests of what each fragment shows instead: the
+    # recent projects with their owners and the store collections, and the workshops.
     it "uses a key that is the same in every process (digests, not Ruby #hash values)" do
       repo = create(:repository)
       log_in!
       get root_path
-      projects = Repository.public_repos.order(created_at: :desc).limit(15).to_a
+      projects = Repository.public_repos.order(created_at: :desc).limit(8).to_a
       expect(projects).to include(repo)
-      projects_digest = ActiveSupport::Digest.hexdigest(projects.map(&:cache_key_with_version).join(","))
+      shown = projects.map { |project| [project.cache_key_with_version, project.user_username] }
+      explore_digest = ActiveSupport::Digest.hexdigest([shown, []].to_json)
       workshops_digest = ActiveSupport::Digest.hexdigest([].to_json)
       keys = ActionController::Base.cache_store.instance_variable_get(:@data).keys.grep(%r{\Aviews/static_pages/home})
       expect(keys.size).to eq(2)
-      expect(keys).to all(include("/#{projects_digest}/#{workshops_digest}/"))
+      expect(keys).to contain_exactly(end_with("/explore_and_store/#{explore_digest}"),
+                                      end_with("/workshops/#{workshops_digest}"))
     end
 
-    it "is cached per user, not per session: a second session of the same user reuses the entries" do
+    it "is not cached per session: a second session of the same user reuses the entries" do
       log_in!
       get root_path
       entries = ActionController::Base.cache_store.instance_variable_get(:@data).keys
