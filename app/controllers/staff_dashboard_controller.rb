@@ -283,6 +283,8 @@ class StaffDashboardController < StaffAreaController
       format.html do
         @users = @users.includes(:rfid, :lab_sessions)
         @unlinked_cards = @space.unlinked_cards_for(@users)
+        # The dashboard's two lower tables, loaded as its live updates load them. This page does not subscribe to those.
+        @tables = StaffDashboardChannel.table_locals(@space)
       end
       format.json { render json: @users.as_json(only: SEARCH_JSON_FIELDS) }
     end

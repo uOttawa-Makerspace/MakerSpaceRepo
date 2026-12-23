@@ -112,7 +112,7 @@ class Space < ApplicationRecord
   # the trainer of each listed certification, and, in a space that asks for a walk-in safety
   # sheet, their sheets. A certification earned through a proficient project reaches its training
   # through that project. Also their memberships (see preload_row_memberships) and, in the
-  # Makerspace, their printers in use. Returns the list.
+  # Makerspace, their printers in use. Returns the list, the latest to sign in here first.
   def with_signed_in_row_data(users)
     users = users.to_a
     associations = [:lab_sessions, { certifications: { training_session: row_training_associations } }]
@@ -125,8 +125,17 @@ class Space < ApplicationRecord
     listed = users.flat_map { |user| user.certifications_in(self) }.partition { |certification| certification.training_session }
     preload_row_data(listed.first, training_session: :user)
     preload_row_data(listed.last, proficient_project_session: :user)
-    users
+    newest_sign_in_first(users)
   end
+
+  # By the sign-in time of each one's newest visit here, of those loaded.
+  def newest_sign_in_first(users)
+    users.sort_by do |user|
+      visit = user.latest_lab_session_in(self)
+      [visit.sign_in_time.to_i, visit.id]
+    end.reverse
+  end
+  private :newest_sign_in_first
 
   # What a row's membership label reads: each user's memberships and the tier of the active one.
   def preload_row_memberships(users)

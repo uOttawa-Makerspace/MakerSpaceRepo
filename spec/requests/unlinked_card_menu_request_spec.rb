@@ -92,6 +92,10 @@ RSpec.describe "Unlinked card menu", type: :request do
     let(:staff) { create(:user, :staff, space: space) }
     let(:carded) { create(:user, :regular_user, name: "Carded Person") }
 
+    def result_link_actions
+      html.css("#table-js-search form[action^='/staff_dashboard/link_rfid']").map { |form| form["action"] }
+    end
+
     def row_for(user)
       html.at_css("tr[data-user-id='#{user.id}']")
     end
@@ -196,12 +200,16 @@ RSpec.describe "Unlinked card menu", type: :request do
       expect(response).to have_http_status(:ok)
       results = html.css("#table-js-search tbody tr, #table-js-search > tr")
       expect(results.size).to eq(2)
-      expect(link_forms.map { |form| form["action"] }).to eq([link_path(cardless, here)])
-      expect(html.at_css("#unlinked_card_menu_#{carded.id}")).to be_nil
+      expect(result_link_actions).to eq([link_path(cardless, here)])
+      expect(html.at_css("#search_unlinked_card_menu_#{carded.id}")).to be_nil
+      # the same person is in the table of the people inside, under the results
+      expect(html.at_css("#signed-in-table #unlinked_card_menu_#{cardless.id}")).to be_present
     end
 
+    # Everyone signed in has a card too: the table of the people inside, under the results, offers the menu as well.
     it "looks no unlinked cards up when every search result has a card, or there are none" do
       unlinked_card(reader, 1)
+      create(:rfid, user: cardless)
       log_in!(staff)
 
       [{ query: "Carded" }, { query: "Nobody Matches This" }, { username: carded.username }].each do |params|
@@ -217,7 +225,7 @@ RSpec.describe "Unlinked card menu", type: :request do
 
       get staff_dashboard_search_path(username: cardless.username)
 
-      expect(link_forms.map { |form| form["action"] }).to eq([link_path(cardless, here)])
+      expect(result_link_actions).to eq([link_path(cardless, here)])
     end
 
     it "sends a regular user away from the dashboard and its search without a menu" do

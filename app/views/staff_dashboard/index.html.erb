@@ -29,7 +29,9 @@
 <hr />
 <div class="table-responsive" data-controller="datatable">
   <table class="table table-striped staff-newly-signed-up-users-table table-sort table-arrows" data-datatable-target="table" data-order="[]">
-    <caption class="text-center fs-3" align="top"><%= t('staff_dashboard.newly_signed_up_html') %></caption>
+    <caption class="text-center fs-3" align="top">
+      <div class="table-caption-in-view"><%= t('staff_dashboard.newly_signed_up_html') %></div>
+    </caption>
     <thead class="table-primary">
       <tr>
         <th class="name-header"><%= t('staff_dashboard.columns.name') %></th>

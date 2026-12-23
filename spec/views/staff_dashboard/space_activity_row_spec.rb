@@ -13,7 +13,7 @@ RSpec.describe "staff_dashboard/_space_activity_row", type: :view do
     ApplicationController.render(
       partial: "staff_dashboard/space_activity_row",
       collection: [User.find(user.id)],
-      locals: { space: here, signed_out: true }
+      locals: { space: here, unlinked_cards: [] }
     )
   end
 

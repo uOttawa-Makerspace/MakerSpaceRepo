@@ -142,7 +142,7 @@ RSpec.describe "Style ratchets" do
       "raise the selector's specificity, or set the Bootstrap variable the rule overrides, instead of !important."
     ],
     "Inline styles in view and component templates" => [
-      300, StyleRatchet.templates, :inline_styles,
+      295, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
     ],
     "Hand-written badges in views, components and helpers (literal classes; BadgeComponent and mail aside)" => [
@@ -150,7 +150,7 @@ RSpec.describe "Style ratchets" do
       "render BadgeComponent instead of writing the badge classes."
     ],
     "Hand-written tables in views and components, TableComponent and mail templates aside" => [
-      93, StyleRatchet.markup_without("table_component"), :hand_tables,
+      91, StyleRatchet.markup_without("table_component"), :hand_tables,
       "render TableComponent instead of writing <table>."
     ],
     "Hand-written alert boxes in views and components (literal classes; AlertComponent and mail aside)" => [
