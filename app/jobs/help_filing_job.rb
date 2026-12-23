@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Mails the copies of a saved help request and opens its public GitHub issue (Help#file!). Queued by the request
+# Mails the copies of a saved help request and opens its GitHub issue (Help#file!). Queued by the request
 # that saved the row (Help#submit) and again by HelpFilingSweepJob. Each step is claimed on the row before it is
 # done and recorded after, so a second run, or two runs at once, mail and file once.
 #

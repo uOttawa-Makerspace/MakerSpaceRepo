@@ -58,7 +58,7 @@ RSpec.describe "POST /api/v1/support_requests",
     expect(mail.reply_to).to eq(["victim@example.org"])
   end
 
-  it "defangs mentions, cross-references and HTML in the public GitHub issue (anonymous)" do
+  it "defangs mentions, cross-references and HTML in the GitHub issue (anonymous)" do
     posted = nil
     allow_any_instance_of(GithubIssuesService).to receive(:create_issue) do |_svc, **kw|
       posted = kw

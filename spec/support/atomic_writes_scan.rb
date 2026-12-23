@@ -9,12 +9,14 @@ require "prism"
 module AtomicWritesScan
   WRITES = %i[
     save save! update update! create create! destroy destroy! delete increment! decrement!
+    insert insert! upsert
     update_column update_columns update_all delete_all insert_all insert_all! upsert_all toggle! touch
     destroy_all update_attribute update_attribute! find_or_create_by find_or_create_by! create_or_find_by
     create_or_find_by! first_or_create first_or_create! update_counters increment_counter decrement_counter
     attach purge destroy_by delete_by touch_all
   ].to_set.freeze
   # `<<` on an association writes, but the scan cannot tell it from `<<` on an array or a string: not counted.
+  # `insert` on an array, a string or an outside service is counted, for the same reason.
   # send(:save) and friends count by the literal symbol.
   SENDS = %i[send public_send __send__].to_set.freeze
   # A block passed to one of these runs under a transaction or a row lock.

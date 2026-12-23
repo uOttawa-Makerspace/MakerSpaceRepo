@@ -703,7 +703,7 @@ RSpec.describe "Content pages (part 2)",
       expect(deliveries.last.body.encoded).to include("submitted through the MakerRepo help page")
     end
 
-    it "defangs a guest's text in the public GitHub issue" do
+    it "defangs a guest's text in the GitHub issue" do
       posted = nil
       allow_any_instance_of(GithubIssuesService).to receive(:create_issue) do |_svc, **kw|
         posted = kw
@@ -716,7 +716,7 @@ RSpec.describe "Content pages (part 2)",
       expect(posted[:body]).to eq("ping @#{zwj}someone a&amp;b")
     end
 
-    it "defangs the public GitHub issue for a signed-in user too" do
+    it "defangs the GitHub issue for a signed-in user too" do
       posted = nil
       allow_any_instance_of(GithubIssuesService).to receive(:create_issue) do |_svc, **kw|
         posted = kw
@@ -727,7 +727,7 @@ RSpec.describe "Content pages (part 2)",
       expect(posted[:title]).to eq("See @\u200Dsomeone and #\u200D123 now")
     end
 
-    it "defangs the public GitHub issue on the JSON endpoint" do
+    it "defangs the GitHub issue on the JSON endpoint" do
       posted = nil
       allow_any_instance_of(GithubIssuesService).to receive(:create_issue) do |_svc, **kw|
         posted = kw
