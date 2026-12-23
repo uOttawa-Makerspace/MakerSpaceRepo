@@ -270,6 +270,19 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
           expect(series.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270301T143000\nRRULE:FREQ=WEEKLY;BYDAY=MO")
         end
 
+        it "scope 'all' at another time keeps a deleted day deleted" do
+          delete delete_with_scope_staff_unavailability_path(series),
+                 params: { scope: "single", start_date: "2027-03-15T14:00:00Z" }
+          later = { title: "Later", utc_start_time: "2027-03-01T16:00:00Z", utc_end_time: "2027-03-01T17:00:00Z",
+                    recurrence_rule: "DTSTART;TZID=America/Toronto:20270301T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+          patch staff_unavailability_path(series), params: payload(later).merge(update_scope: "all")
+
+          window = Time.utc(2027, 3, 1)..Time.utc(2027, 3, 30)
+          occurrences = RecurringSeries.for_record(series.reload).occurrences_starting_in(window, limit: 10).occurrences
+          starts = occurrences.map(&:starts_at)
+          expect(starts.map { |time| time.strftime("%-d %H:%M") }).to eq(["1 11:00", "8 11:00", "22 11:00", "29 11:00"])
+        end
+
         # The dialog sends keep_series_times when its time fields are as it filled them from the clicked occurrence:
         # the series then keeps its own start and length, even where that occurrence's times differ from the series'.
         {
