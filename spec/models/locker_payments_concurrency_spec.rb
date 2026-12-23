@@ -36,7 +36,8 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model,
     end
   end
 
-  it "activation first: deactivate! waits for the activating transaction, which therefore stays valid" do
+  it "activation first: deactivate! waits for the activating transaction, which therefore stays valid",
+     mutant_expression: ["LockerRental#renter_eligible?", "LockerRental*"] do
     paused = Queue.new
     resume = Queue.new
     activation = in_thread do
@@ -58,7 +59,8 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model,
     expect(User.unscoped.find(renter.id).deactivated_at).to be_present
   end
 
-  it "deactivation first: the activation waits for the deactivating transaction, then is refused" do
+  it "deactivation first: the activation waits for the deactivating transaction, then is refused",
+     mutant_expression: ["LockerRental#renter_eligible?", "LockerRental*"] do
     paused = Queue.new
     resume = Queue.new
     deactivation = in_thread do
@@ -84,7 +86,8 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model,
     expect(LockerRental.find(rental.id)).to be_await_payment
   end
 
-  it "a payment delivery waits for a deactivation in flight and then holds the payment" do
+  it "a payment delivery waits for a deactivation in flight and then holds the payment",
+    mutant_expression: ["LockerRental#renter_eligible?", "LockerRental*", "LockerPayment.insert_with_ledger_entry"] do
     paused = Queue.new
     resume = Queue.new
     deactivation = in_thread do
@@ -135,7 +138,20 @@ RSpec.describe LockerRental, "payments under concurrency", type: :model,
   # The draft is created on Shopify with no lock held and stored only if, under the row lock, the rental is still
   # awaiting payment with no draft. The Shopify create is the pause point: the other connection must be able to
   # commit its change right then (it would block, and the join time out, if the checkout held the row lock).
-  describe "checkout draft creation racing a cancel" do
+  describe "checkout draft creation racing a cancel",
+    mutant_expression: ["LockerRental#renter_eligible?", "LockerRental#open_checkout_link",
+                        "LockerRental#create_checkout_draft", "LockerRental#serve_open_checkout",
+                        "LockerRental#link_unless_gone", "LockerRental#report_unknown_draft_status",
+                        "LockerRental#forget_draft_order_id",
+                        "LockerRental::CheckoutRecords#open_checkout_record",
+                        "LockerRental::CheckoutRecords#adopt_unrecorded_draft",
+                        "LockerRental::CheckoutRecords#unrecorded_draft?",
+                        "LockerRental::CheckoutRecords#claim_checkout",
+                        "LockerRental::CheckoutRecords#take_draft",
+                        "LockerRental::CheckoutRecords#checkout_draft_id",
+                        "LockerRental::CheckoutRecords#draft_claimed_checkout",
+                        "LockerRental::CheckoutRecords#open_checkout",
+                        "LockerRental::CheckoutRecords#open_unrecorded_draft", "LockerRental*"] do
     let!(:fake) { stub_shopify_admin! }
 
     def during_shopify_create(&block)
