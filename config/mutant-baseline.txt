@@ -2055,10 +2055,10 @@
 2	VolunteerTaskRequestsController#already_approved?
 13	VolunteerTaskRequestsController#apply_approval
 4	VolunteerTaskRequestsController#create_request
-54	VolunteerTaskRequestsController#index
+27	VolunteerTaskRequestsController#index
 1	VolunteerTaskRequestsController#own_approval?
-32	VolunteerTaskRequestsController#search_pending
-34	VolunteerTaskRequestsController#search_processed
+23	VolunteerTaskRequestsController#search_pending
+28	VolunteerTaskRequestsController#search_processed
 5	VolunteerTaskRequestsController#update_approval
 2	VolunteerTasksController#complete_task
 1	VolunteerTasksController#create
