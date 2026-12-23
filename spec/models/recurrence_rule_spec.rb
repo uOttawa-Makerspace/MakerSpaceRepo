@@ -61,10 +61,18 @@ RSpec.describe RecurrenceRule do
       expect(start("DTSTART;TZID=America/Toronto")).to be_nil
     end
 
+    it "is nil for anything but a whole stamp: a date, eight digits, T and six, with or without Z" do
+      ["20270315T100000:extra", "20270315T100000 extra", "20270315T100000Zx", "x20270315T100000", " 20270315T100000",
+       "20270315T1000", "20270315", "20270315Z", "2027-03-15T10:00:00", "20270315T100000\nx"].each do |stamp|
+        expect(start("DTSTART:#{stamp}")).to be_nil, stamp.inspect
+      end
+    end
+
     it "is nil for a stamp or zone it cannot read" do
       expect(start("DTSTART;TZID=Nowhere/Land:20270315T100000")).to be_nil
       expect(start("DTSTART:garbage")).to be_nil
       expect(start("DTSTART:20271345T250000Z")).to be_nil
+      expect(start("DTSTART:20271345T100000")).to be_nil
     end
   end
 
@@ -77,6 +85,7 @@ RSpec.describe RecurrenceRule do
 
     it "is false for a stamp or zone it cannot read" do
       expect(described_class.readable_start?("DTSTART:garbage")).to be(false)
+      expect(described_class.readable_start?("DTSTART:20270310T100000:extra")).to be(false)
       expect(described_class.readable_start?("DTSTART;TZID=Nowhere/Land:20270310T100000")).to be(false)
     end
   end

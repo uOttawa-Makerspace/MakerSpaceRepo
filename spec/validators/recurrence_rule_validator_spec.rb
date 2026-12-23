@@ -124,7 +124,9 @@ RSpec.describe RecurrenceRuleValidator do
       "DTSTART;TZID=Nowhere/Land:20270301T100000\nRRULE:FREQ=DAILY",
       "DTSTART:garbage\nRRULE:FREQ=DAILY",
       "DTSTART:20271345T250000Z\nRRULE:FREQ=DAILY",
-      "DTSTART:20270301T150000Z\nDTSTART:garbage\nRRULE:FREQ=DAILY"
+      "DTSTART:20270301T150000Z\nDTSTART:garbage\nRRULE:FREQ=DAILY",
+      "DTSTART:20270301T100000:extra\nRRULE:FREQ=DAILY",
+      "DTSTART;TZID=America/Toronto:20270301\nRRULE:FREQ=DAILY"
     ].each do |rule|
       expect(errors_for(rule)).to eq([RecurrenceRuleValidator::UNPARSEABLE]), rule.inspect
     end
