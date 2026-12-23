@@ -275,6 +275,11 @@ fr:
             rented_by:
               deactivated: "est désactivé"
               deleted: "est supprimé"
+        key:
+          attributes:
+            base:
+              restrict_dependent_destroy:
+                has_many: "Cette clé a des transactions et ne peut pas être supprimée. Retirez-la si quelqu'un la détient, puis marquez-la plutôt comme perdue, brisée ou irrécupérable."
         locker:
           attributes:
             base:

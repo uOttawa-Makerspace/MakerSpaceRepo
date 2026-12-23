@@ -17,6 +17,7 @@
 - { model: Certification, kind: before, event: validation, method: assign_share_token, category: normalise }
 - { model: CouponCode, kind: before, event: destroy, method: refuse_deletion_once_claimed, category: refuse_delete,
     covered_by: "destroy (a direct destroy, not through an association)" }
+- { model: Key, kind: before, event: destroy, method: refuse_deletion_while_transactions_exist, category: refuse_delete }
 - { model: LearningModule, kind: before, event: save, method: block, category: normalise }
 - { model: LearningModule, kind: before, event: save, method: capitalize_title, category: normalise }
 - { model: LearningModule, kind: before, event: create, method: set_order, category: normalise }
