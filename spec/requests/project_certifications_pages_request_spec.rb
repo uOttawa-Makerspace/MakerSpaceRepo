@@ -112,7 +112,7 @@ RSpec.describe "Pages that show a certification earned through a project", :aggr
       get staff_training_session_path(session)
 
       expect(response).to have_http_status(:ok)
-      expect(page.css(".training-session-users-table .cert-holder").map { |cert| cert.text.squish })
+      expect(page.css("#training-session-users-table .cert-holder").map { |cert| cert.text.squish })
         .to include(a_string_starting_with("Sewing Sewing Gil Former"))
     end
   end

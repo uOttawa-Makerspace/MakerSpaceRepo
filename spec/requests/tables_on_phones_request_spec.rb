@@ -87,14 +87,14 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     expect_boxed(["Printer models", "table"])
   end
 
-  it "boxes each printer model's usage, keeping the class it is sorted by" do
+  it "boxes each printer model's usage, keeping the id of each" do
     %i[UM2P RPL2].each { |model| create(:printer, printer_type: create(:printer_type, model)) }
     get staff_printers_updates_printers_path
 
-    expect_boxed(["Replicator 2 printers", "table.table-0"], ["Ultimaker 2+ printers", "table.table-1"])
+    expect_boxed(["Replicator 2 printers", "table#printers-0"], ["Ultimaker 2+ printers", "table#printers-1"])
   end
 
-  it "boxes the staff list of training sessions, keeping the class it is sorted by" do
+  it "boxes the staff list of training sessions, keeping the class it is searched by" do
     get staff_training_sessions_path
 
     expect_boxed(["Training sessions", "table.sessions-table.text-center"])
@@ -104,7 +104,7 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     admin.update!(space: space)
     get new_staff_training_session_path
 
-    expect_boxed(["Users inside Makerspace", "table#staff-users-table.staff-table"])
+    expect_boxed(["Users inside Makerspace", "table#staff-users-table"])
     expect(response.parsed_body.css("table h3")).to be_empty
   end
 
@@ -112,8 +112,8 @@ RSpec.describe "Tables that scroll in their own box", type: :request do
     session = create(:training_session, user: admin, space: space, training: training, level: "Beginner")
     get staff_training_session_path(session)
 
-    expect_boxed(["Users in this training session", "table.training-session-users-table"],
-                 ["Users inside Makerspace", "table.space-users-table"])
+    expect_boxed(["Users in this training session", "table#training-session-users-table"],
+                 ["Users inside Makerspace", "table#space-users-table"])
   end
 
   it "names the boxes in French for a French reader" do

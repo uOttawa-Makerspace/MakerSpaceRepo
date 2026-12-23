@@ -1,15 +1,15 @@
 <div class="table-responsive">
-  <table class="<%= "table text-center m-0 #{table_name}" %>">
+  <table class="<%= "table text-center m-0 #{table_name}" %>" data-controller="table-sort">
     <thead class="table-primary">
     <tr>
-      <th><%= t('admin_pages.common.user') %><span onclick="sortTable('<%= table_name %>', 0)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.common.space') %><span onclick="sortTable('<%= table_name %>', 1)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.common.supervisor') %><span onclick="sortTable('<%= table_name %>', 2)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.common.email') %><span onclick="sortTable('<%= table_name %>', 3)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.keys.student_number') %><span onclick="sortTable('<%= table_name %>', 4)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.common.phone_number') %><span onclick="sortTable('<%= table_name %>', 5)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.keys.emergency_contact') %><span onclick="sortTable('<%= table_name %>', 6)"><i class="fa-solid fa-arrow-down"></i></span></th>
-      <th><%= t('admin_pages.keys.certifications') %><span onclick="sortTable('<%= table_name %>', 7)"><i class="fa-solid fa-arrow-down"></i></span></th>
+      <%= render SortableHeaderComponent.new(t('admin_pages.common.user')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.common.space')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.common.supervisor')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.common.email')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.keys.student_number')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.common.phone_number')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.keys.emergency_contact')) %>
+      <%= render SortableHeaderComponent.new(t('admin_pages.keys.certifications')) %>
       <th><%= t('admin_pages.common.actions') %></th>
     </tr>
     </thead>

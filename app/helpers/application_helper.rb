@@ -59,6 +59,10 @@ module ApplicationHelper
       year: date.year)
   end
 
+  # The sort key of a date cell (data-sort-as): UTC ISO 8601, because the keys are compared as text.
+  # Nil without a date.
+  def date_sort_key(time) = time&.utc&.iso8601
+
   # The year-of-study choices 1 to 10 for a profile form, plus the user's current
   # year when it is another value (such as Alumni), so saving another field does
   # not blank it.

@@ -143,7 +143,7 @@ RSpec.describe "Staff training session people tables",
   describe "the session page" do
     before { get staff_training_session_path(record) }
 
-    def trainee(name) = rows(".training-session-users-table").find { |row| name_of(row) == name }
+    def trainee(name) = rows("#training-session-users-table").find { |row| name_of(row) == name }
 
     def exam_cell(name) = trainee(name).css("td")[4]
 
@@ -154,7 +154,7 @@ RSpec.describe "Staff training session people tables",
     def resend_path(user) = create_for_single_user_exams_path(training_session_id: record.id, user_id: user.id)
 
     it "lists the people in the session, each with their certificates" do
-      listed = rows(".training-session-users-table")
+      listed = rows("#training-session-users-table")
 
       expect(listed.map { |row| name_of(row) }).to contain_exactly("Ada Holder", "Ben Failer", "Cam Blank", "Dee Late")
       expect(email_of(trainee("Ada Holder"))).to eq(holder.email)
@@ -184,7 +184,7 @@ RSpec.describe "Staff training session people tables",
     end
 
     it "lists the people inside who are not in the session, latest to leave first, with their certificates" do
-      listed = rows(".space-users-table")
+      listed = rows("#space-users-table")
 
       expect(listed.map { |row| name_of(row) }).to eq(["Eli Visitor", "Fay Newcomer"])
       expect(listed.map { |row| email_of(row) }).to eq([visitor.email, newcomer.email])

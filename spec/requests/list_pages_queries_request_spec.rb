@@ -107,7 +107,7 @@ RSpec.describe "List pages queries", :aggregate_failures, type: :request do
             end
           end
         end
-        let(:rows_shown) { rows_in(".training-session-users-table td.user-name, .space-users-table td.user-name") }
+        let(:rows_shown) { rows_in("#training-session-users-table td.user-name, #space-users-table td.user-name") }
       end
     end
   end
