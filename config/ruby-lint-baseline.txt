@@ -456,7 +456,6 @@
 1	app/models/like.rb	Rails/SkipsModelValidations
 1	app/models/locker.rb	Rails/UniqueValidationWithoutIndex
 1	app/models/locker_option.rb	Metrics/AbcSize
-1	app/models/locker_option.rb	Rails/UniqueValidationWithoutIndex
 2	app/models/locker_payment.rb	Layout/LineLength
 4	app/models/locker_payment.rb	Rails/SkipsModelValidations
 9	app/models/locker_rental.rb	Layout/LineLength

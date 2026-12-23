@@ -3,6 +3,12 @@
 require "rails_helper"
 
 RSpec.describe LockerOption, type: :model do
+  describe "the stored settings" do
+    it "are refused a second row for a name by the database" do
+      expect { described_class.insert_all!([{ name: "twice" }, { name: "twice" }]) }.to raise_error(ActiveRecord::RecordNotUnique)
+    end
+  end
+
   describe "the photos in .locker_product_info" do
     let(:gid) { "gid://shopify/Product/1" }
     let(:info) { described_class.locker_product_info }
