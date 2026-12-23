@@ -1046,7 +1046,7 @@
 38	MakesController#create
 9	MakesController#make_params
 1	MakesController#photo_attributes
-3	MakesController#set_repository
+2	MakesController#set_repository
 3	Membership#mark_paid_if_pending
 1	Membership#membership_title
 1	Membership.grant!

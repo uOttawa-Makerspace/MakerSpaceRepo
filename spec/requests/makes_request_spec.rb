@@ -57,6 +57,51 @@ RSpec.describe "Makes (HTTP contract)", type: :request, mutant_expression: "Make
     end
   end
 
+  describe "of a project whose owner is gone", mutant_expression: "MakesController#set_repository" do
+    let(:ownerless) { Repository::OWNERLESS_ADDRESS_NAME }
+
+    before do
+      content_login!(maker)
+      owner.update_columns(deleted: true)
+    end
+
+    it "shows the form at the project's own address and stores the make" do
+      get makes_new_path(ownerless, original.id)
+      expect(response).to have_http_status(:ok)
+
+      expect { post makes_create_path(ownerless, original.id), params: make_params }
+        .to change(Repository, :count).by(1)
+      expect(Repository.unscoped.order(:id).last).to have_attributes(make_id: original.id, user_id: maker.id)
+    end
+
+    it "answers 404 under any other name, the gone owner's included" do
+      get makes_new_path(owner.username, original.id)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "still asks for the password of a private one, and hides a deleted one" do
+      original.update_columns(share_type: "private")
+      get makes_new_path(ownerless, original.id)
+      expect(response).to redirect_to(password_entry_repository_path(ownerless, original.id))
+
+      original.update_columns(share_type: "public", deleted: true)
+      get makes_new_path(ownerless, original.id)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
+  describe "the owner's name in the address", mutant_expression: "MakesController#set_repository" do
+    it "is matched whatever the case, and the project needs no other" do
+      content_login!(maker)
+
+      get makes_new_path(owner.username.upcase, original.id)
+      expect(response).to have_http_status(:ok)
+
+      get makes_new_path(Repository::OWNERLESS_ADDRESS_NAME, original.id)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "POST create", mutant_expression: "MakesController#create" do
     it "sends a guest to login and creates nothing" do
       expect { post makes_create_path(owner.username, original.id), params: make_params }
