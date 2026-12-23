@@ -72,6 +72,35 @@ RSpec.describe "Signup captcha (Turnstile siteverify)",
     expect(response.body).not_to include(captcha_error)
   end
 
+  # What the visitor gets of the refused form: the status, its text, and how each field is marked.
+  def refused_form(email)
+    sign_up(user: attrs.merge(email: email))
+    page = Nokogiri::HTML(response.body).at_css("body")
+    page.css("script, style").remove
+    [response.status, page.text.squish.gsub(email, "the address"), field_marks(page)]
+  end
+
+  def field_marks(page)
+    page.css("input, select").map { |field| field.to_h.slice("name", "class", "aria-invalid") }
+  end
+
+  it "shows the same refused form whether or not the email has an account" do
+    stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
+    create(:user, :regular_user, email: "first.known@example.com")
+
+    known = refused_form("first.known@example.com")
+    expect(known).to eq(refused_form("first.other@example.com"))
+    expect(known.first).to eq(422)
+    expect(known.second).to include(captcha_error)
+  end
+
+  it "still shows what is wrong with the other fields" do
+    stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
+
+    sign_up(user: attrs.merge(username: ""))
+    expect(Nokogiri::HTML(response.body).at_css("[name='user[username]']")["aria-invalid"]).to eq("true")
+  end
+
   it "answers a JSON signup with a captcha failure and creates nothing" do
     stub_request(:post, siteverify).to_return(status: 200, body: { success: false }.to_json)
 
