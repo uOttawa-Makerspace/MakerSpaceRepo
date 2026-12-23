@@ -95,7 +95,8 @@ end
 update = !ARGV.delete("--update").nil?
 ref = ARGV.shift
 unless ref && ARGV.empty?
-  warn "usage: bin/mutant-changed <base ref> [--update]"
+  # not warn: it prints nothing when Ruby warnings are off (RUBYOPT=-W0, as in CI)
+  $stderr.write("usage: bin/mutant-changed <base ref> [--update]\n")
   exit 64
 end
 

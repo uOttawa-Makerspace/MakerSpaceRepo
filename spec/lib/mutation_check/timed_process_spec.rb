@@ -35,7 +35,7 @@ RSpec.describe MutationCheck::TimedProcess do
   end
 
   it "returns the status and the output of a command that ends by itself" do
-    process = run("puts 'done'; warn 'and said'; exit 3")
+    process = run("puts 'done'; $stderr.write('and said'); exit 3")
 
     expect(process.status.exitstatus).to eq(3)
     expect(process).not_to be_stopped
