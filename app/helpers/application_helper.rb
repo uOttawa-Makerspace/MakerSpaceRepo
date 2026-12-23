@@ -75,7 +75,7 @@ module ApplicationHelper
 
   # Keys that are not about who is signed in and must survive the session
   # reset done on sign-in (sign-out keeps only the locale).
-  SESSION_KEYS_KEPT_ON_SIGN_IN = %w[locale authorized_repo_ids order_id].freeze
+  SESSION_KEYS_KEPT_ON_SIGN_IN = ["locale", RepositoryUnlocks::SESSION_KEY.to_s, "order_id"].freeze
 
   # Every login path (HTML, JSON, SAML) goes through here, so the refusals live
   # here: a lock still in effect (refused only for the correct password, which is

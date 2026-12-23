@@ -6,7 +6,8 @@ require "rails_helper"
 # which username they put in a refusal redirect. The locked repository's redirects are in
 # locked_repository_redirects_request_spec.rb.
 RSpec.describe "Shared repository gate helpers", type: :request,
-  mutant_expression: ["SessionsController#denial_username", "SessionsController#ensure_repository_unlocked",
+  mutant_expression: ["SessionsController#denial_username", "SessionsController#denial_address",
+                      "SessionsController#open_to_caller?", "SessionsController#ensure_repository_unlocked",
                       "SessionsController#repository_unlocked?"] do
   include ContentSpecHelpers
 

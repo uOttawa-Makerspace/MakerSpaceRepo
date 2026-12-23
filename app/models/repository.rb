@@ -47,14 +47,21 @@ class Repository < ApplicationRecord
   scope :public_repos, -> { where(share_type: 'public') }
 
   # The repositories a viewer may open: public ones, and private ones the viewer owns or is a member
-  # of, or has unlocked with the password (unlocked_ids); staff and admins see all. The same rule as
-  # SessionsController#repository_unlocked?, as a scope.
+  # of, or has unlocked with the password (unlocked_ids, from RepositoryUnlocks#ids); staff and admins
+  # see all. The same rule as SessionsController#repository_unlocked?, as a scope.
   def self.viewable_by(viewer, unlocked_ids = [])
     return all if viewer.staff?
 
-    member_ids = unscoped.joins(:users).where(users: { id: viewer.id }).select(:id)
-    public_repos.or(where(user_id: viewer.id)).or(where(id: member_ids)).or(where(id: unlocked_ids))
+    open_to_anyone = public_repos.or(where(id: unlocked_ids))
+    # A guest owns nothing and is a member of nothing (as owned_by?), including projects without an owner.
+    viewer.id.blank? ? open_to_anyone : open_to_anyone.or(owned_or_joined_by(viewer))
   end
+
+  def self.owned_or_joined_by(user)
+    member_ids = unscoped.joins(:users).where(users: { id: user.id }).select(:id)
+    where(user_id: user.id).or(where(id: member_ids))
+  end
+  private_class_method :owned_or_joined_by
 
   # The category column that repositories had before categories were records, by the slug of the page that lists them.
   OLD_CATEGORIES = {
@@ -214,12 +221,19 @@ class Repository < ApplicationRecord
   end
   private_class_method :clear_zip_cache_after_commit
 
-  def self.authenticate(id, password)
-    Repository.find(id).pword == password
-  end
-
   def pword
     @pword ||= Password.new(password)
+  end
+
+  # What counts as a typed password: text that is not empty (spaces count). A list or a hash is not text, and BCrypt
+  # takes no text that holds a NUL character.
+  def self.typed_password?(value)
+    value.is_a?(String) && !value.empty? && !value.include?("\0")
+  end
+
+  # Whether +typed+ is the password of this project.
+  def opened_by?(typed)
+    self.class.typed_password?(typed) && password.present? && pword == typed
   end
 
   def pword=(new_password)

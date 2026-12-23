@@ -6,7 +6,7 @@ class SessionsController < ApplicationController
   before_action :current_user, only: [:login]
   # Signing out ends a role preview with the session, so it is allowed while previewing.
   skip_before_action :refuse_changes_while_previewing, only: :logout
-  before_action :authorized_repo_ids
+  before_action :repository_unlocks
   # Password-guess budget shared with SamlIdpController (same limit, window and
   # cache key), so the two sign-in surfaces cannot be alternated to double it.
   SIGN_IN_RATE_LIMIT = { to: 10, within: 3.minutes, scope: "password-sign-in" }.freeze
@@ -114,10 +114,6 @@ class SessionsController < ApplicationController
     end
   end
 
-  def authorized_repo_ids
-    session[:authorized_repo_ids] ||= []
-  end
-
   def resend_email_confirmation
     @email = params[:email]
   end
@@ -133,17 +129,21 @@ class SessionsController < ApplicationController
     RateLimitCounter.increment(key, 1, expires_in: 1.hour) <= MAIL_PER_ADDRESS_LIMIT
   end
 
+  def repository_unlocks
+    RepositoryUnlocks.new(session)
+  end
+
   # The one private-repository rule: admin, staff, the owner or a member
-  # (user_id / repository.users), or a password already entered this session
-  # (the session stores the repository id, never the raw URL segment).
+  # (user_id / repository.users), or the repository's password of now typed
+  # this session (RepositoryUnlocks).
   def repository_unlocked?(repository)
-    authorized_repo_ids.include?(repository.id) || @user.staff? ||
+    repository_unlocks.unlocked?(repository) || @user.staff? ||
       repository.editable_by?(@user)
   end
 
   # Redirects to the password page when a private repository is still locked.
   def ensure_repository_unlocked(repository)
-    return if repository.nil? || !repository.private? || repository_unlocked?(repository)
+    return if repository.nil? || open_to_caller?(repository)
 
     redirect_to password_entry_repository_path(denial_username(repository), repository.id)
   end
@@ -151,8 +151,17 @@ class SessionsController < ApplicationController
   # The username a redirect about this repository may carry. A repository the caller cannot open is addressed
   # with the username the request used (or the caller's own), never the owner's.
   def denial_username(repository)
-    return repository.user_username if !repository.private? || repository_unlocked?(repository)
+    return repository.user_username if open_to_caller?(repository)
 
     params[:user_username].presence || @user&.username.presence || "repositories"
+  end
+
+  # Where a refused action sends the caller back to.
+  def denial_address(repository)
+    repository_path(denial_username(repository), open_to_caller?(repository) ? repository.slug : repository.id)
+  end
+
+  def open_to_caller?(repository)
+    !repository.private? || repository_unlocked?(repository)
   end
 end

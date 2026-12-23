@@ -1588,7 +1588,6 @@
 6	Repository#store_id_slug!
 29	Repository#thumbnail_variant
 2	Repository#zip_path
-1	Repository.authenticate
 7	Repository.clear_zip_cache_after_commit
 19	Repository.license_options
 120	Repository.release_owned_by!

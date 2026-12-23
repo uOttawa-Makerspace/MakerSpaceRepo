@@ -108,22 +108,17 @@ RSpec.describe "Content models (part 1 characterization)" do
       expect(build(:repository, owner: create(:user), title: "Scope Check")).to be_valid
     end
 
-    it "authenticate/pword compare against the bcrypt hash" do
+    it "opened_by? takes typed text that matches the stored hash" do
       repo.update_columns(password: BCrypt::Password.create("pw"))
-      expect(Repository.authenticate(repo.id, "pw")).to be(true)
-      expect(Repository.authenticate(repo.id, "no")).to be(false)
+      answers = ["pw", "no", "", nil, ["pw"]].map { |typed| repo.opened_by?(typed) }
+      expect(answers).to eq([true, false, false, false, false])
     end
 
-    it "authenticate keeps no class-level state shared between threads (review)" do
-      repo.update_columns(password: BCrypt::Password.create("pw"))
-      Repository.authenticate(repo.id, "pw")
-      expect(Repository.instance_variable_get(:@repository)).to be_nil
-    end
-
-    it "authenticate raises on a soft-deleted repository (default_scope) and on a blank stored password" do
-      expect { Repository.authenticate(repo.id, "x") }.to raise_error(BCrypt::Errors::InvalidHash)
-      repo.update_columns(deleted: true)
-      expect { Repository.authenticate(repo.id, "x") }.to raise_error(ActiveRecord::RecordNotFound)
+    it "opened_by? is false without a stored password" do
+      repo.password = nil
+      expect(repo.opened_by?("x")).to be(false)
+      repo.password = ""
+      expect(repo.opened_by?("x")).to be(false)
     end
 
     it "search matches words of the title or description, and a title close to a mistyped text" do

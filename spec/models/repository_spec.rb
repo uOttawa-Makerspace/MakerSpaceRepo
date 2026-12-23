@@ -160,17 +160,15 @@ RSpec.describe Repository, type: :model do
       end
     end
 
-    context "#authenticate" do
+    context "#opened_by?" do
       let!(:private_repo) { create(:repository, :private) }
 
-      it "should return nothing" do
-        expect(
-          Repository.authenticate(private_repo.id, "somethingelse")
-        ).to be_falsey
+      it "is false for other words" do
+        expect(private_repo.opened_by?("somethingelse")).to be(false)
       end
 
-      it "should return the user" do
-        expect(Repository.authenticate(private_repo.id, "abc")).to be_truthy
+      it "is true for the password" do
+        expect(private_repo.opened_by?("abc")).to be(true)
       end
     end
 
@@ -292,6 +290,12 @@ RSpec.describe Repository, type: :model do
 
     it "shows a guest the public repositories only" do
       expect(Repository.viewable_by(User.new)).to contain_exactly(open_repo)
+    end
+
+    it "shows a guest no project for having no owner" do
+      without_owner = create(:repository, :private).tap { |r| r.update_columns(user_id: nil) }
+      expect(Repository.viewable_by(User.new)).to contain_exactly(open_repo)
+      expect(Repository.viewable_by(User.new, [without_owner.id])).to contain_exactly(open_repo, without_owner)
     end
 
     it "shows everything to staff" do

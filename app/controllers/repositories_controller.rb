@@ -129,7 +129,7 @@ class RepositoriesController < SessionsController
       ].blank?
     else
       flash[:alert] = 'You are not allowed to perform this action!'
-      redirect_to repository_path(denial_username(@repository), @repository.slug)
+      redirect_to denial_address(@repository)
     end
   end
 
@@ -210,12 +210,11 @@ class RepositoriesController < SessionsController
       redirect_to repository_path(@repository.user_username, @repository.slug) and return
     end
 
-    @auth =
-      @repository.password.present? && @repository.pword == params[:password]
+    @auth = @repository.opened_by?(params[:password])
     respond_to do |format|
       if @auth
         @authorized = true
-        authorized_repo_ids << @repository.id
+        repository_unlocks.remember(@repository)
         flash[:notice] = "Success"
         format.html do
           redirect_to repository_path(
@@ -311,7 +310,7 @@ class RepositoriesController < SessionsController
       write_flash(repository, "errors.repositories.ownership_not_transferred",
                   "Repository ownership was successfully transferred.") { repository.update(user_id: member_id) }
     end
-    redirect_to repository_path(denial_username(repository), repository.slug)
+    redirect_to denial_address(repository)
   end
 
   def populate_users
@@ -332,7 +331,7 @@ class RepositoriesController < SessionsController
 
   def refuse_action
     flash[:alert] = "You are not allowed to perform this action!"
-    redirect_to repository_path(denial_username(@repository), @repository.slug)
+    redirect_to denial_address(@repository)
   end
 
   def set_member_repository
@@ -343,7 +342,7 @@ class RepositoriesController < SessionsController
   def check_link_permission
     unless @user.staff? || @repository.editable_by?(@user)
       flash[:alert] = "You are not allowed to perform this action!"
-      redirect_to repository_path(denial_username(@repository), @repository.slug)
+      redirect_to denial_address(@repository)
     end
   end
 
@@ -436,7 +435,6 @@ class RepositoriesController < SessionsController
       :description,
       :license,
       :share_type,
-      :password,
       :youtube_link,
       :project_proposal_id,
       categories: [],
@@ -488,15 +486,21 @@ class RepositoriesController < SessionsController
     end
   end
 
-  # A public share type clears the password; a private one changes it only when a new one is sent.
+  # A public share type clears the password; a private one changes it only when one is typed in the box.
   def password_attributes
     if repository_params[:share_type].eql?("public")
       { password: nil }
-    elsif params[:password].present?
-      { password: BCrypt::Password.create(params[:password].join("")) }
+    elsif Repository.typed_password?(typed_password)
+      { password: BCrypt::Password.create(typed_password) }
     else
       {}
     end
+  end
+
+  # The words in the password box, which the form sends as a list; nil when the list holds anything but text.
+  def typed_password
+    words = Array(params[:password])
+    words.join if words.all?(String)
   end
 
   # The names a refused form sent for a multiple select, so the form shown again keeps them; nil when the

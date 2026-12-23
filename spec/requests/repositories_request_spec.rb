@@ -591,10 +591,24 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
 
     it "a private repository without a password re-renders new with 422" do
       content_login!(stranger)
+      form = valid_params(title: "Hidden", share_type: "private")
       expect do
-        post repositories_path(owner.username), params: valid_params(title: "Hidden", share_type: "private")
+        post repositories_path(owner.username), params: form
+        expect(response).to have_http_status(:unprocessable_content)
+        post repositories_path(owner.username), params: form.merge(password: [""])
+        expect(response).to have_http_status(:unprocessable_content)
+      end.not_to change(Repository, :count)
+      expect(flash[:alert]).to include("Password is required for private projects")
+    end
+
+    it "a password sent beside the other fields does not make a private repository" do
+      content_login!(stranger)
+      expect do
+        post repositories_path(owner.username),
+             params: valid_params(title: "Hidden", share_type: "private", password: "plain words")
       end.not_to change(Repository, :count)
       expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Password is required for private projects")
     end
 
     it "stores a private repository password as the bcrypt of the joined password array" do
@@ -1042,6 +1056,61 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       patch repository_path(owner.username, secret.slug), params: { password: ["changed"], repository: { title: "", share_type: "private" } }
       expect(response).to have_http_status(:unprocessable_content)
       expect(secret.reload.password).to eq(stored)
+    end
+
+    it "keeps the stored password on an edit without a new one" do
+      secret = create(:repository, :private, owner: owner, title: "Sec", users: [owner])
+      stored = secret.password
+      content_login!(owner)
+      patch repository_path(owner.username, secret.slug),
+            params: { password: [""], repository: { title: "Sec", share_type: "private" } }
+      expect(flash[:notice]).to eq("Project updated successfully!")
+      expect(secret.reload.password).to eq(stored)
+    end
+
+    it "needs a password to make a project private" do
+      content_login!(owner)
+      patch repository_path(owner.username, repo.slug),
+            params: { password: [""], repository: { title: repo.title, share_type: "private" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Password is required for private projects")
+      expect(repo.reload.share_type).to eq("public")
+    end
+
+    it "takes the password from the password box only" do
+      secret = create(:repository, :private, owner: owner, title: "Sec", users: [owner])
+      stored = secret.password
+      content_login!(owner)
+      patch repository_path(owner.username, secret.slug),
+            params: { repository: { title: "Sec", share_type: "private", password: "plain words" } }
+      expect(secret.reload.password).to eq(stored)
+      post pass_authenticate_repository_path(owner.username, secret.id), params: { password: "abc" }
+      expect(flash[:notice]).to eq("Success")
+    end
+
+    it "does not count a password sent beside the other fields when a project is made private" do
+      content_login!(owner)
+      patch repository_path(owner.username, repo.slug),
+            params: { repository: { title: repo.title, share_type: "private", password: "plain words" } }
+      expect(flash[:alert]).to include("Password is required for private projects")
+      expect(repo.reload.attributes.values_at("share_type", "password")).to eq(["public", nil])
+    end
+
+    # Sent as the form body itself: the request helper would flatten a list inside a list.
+    {
+      "a hash" => "password[words]=plain",
+      "a list inside the list" => "password[][]=plain",
+      "text with a NUL character" => "password[]=pl%00ain"
+    }.each do |shape, box|
+      it "keeps the stored password when the password box holds #{shape}" do
+        secret = create(:repository, :private, owner: owner, title: "Sec", users: [owner])
+        stored = secret.password
+        content_login!(owner)
+        patch repository_path(owner.username, secret.slug),
+              params: "#{box}&repository[title]=Sec&repository[share_type]=private"
+        expect(flash[:notice]).to eq("Project updated successfully!")
+        expect(secret.reload.password).to eq(stored)
+      end
     end
 
     it "keeps categories and equipment for a stranger's refused update" do
