@@ -210,8 +210,7 @@ class RepositoriesController < SessionsController
       redirect_to repository_path(@repository.user_username, @repository.slug) and return
     end
 
-    @auth =
-      @repository.password.present? && @repository.pword == params[:password]
+    @auth = @repository.opened_by?(params[:password])
     respond_to do |format|
       if @auth
         @authorized = true

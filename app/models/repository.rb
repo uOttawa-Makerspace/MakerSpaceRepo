@@ -214,12 +214,14 @@ class Repository < ApplicationRecord
   end
   private_class_method :clear_zip_cache_after_commit
 
-  def self.authenticate(id, password)
-    Repository.find(id).pword == password
-  end
-
   def pword
     @pword ||= Password.new(password)
+  end
+
+  # Whether +typed+ is the password of this project: text that was typed (spaces count), against a stored hash.
+  # BCrypt compares no text that holds a NUL character.
+  def opened_by?(typed)
+    typed.is_a?(String) && !typed.empty? && !typed.include?("\0") && password.present? && pword == typed
   end
 
   def pword=(new_password)
