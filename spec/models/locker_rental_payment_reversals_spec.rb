@@ -107,7 +107,9 @@ RSpec.describe LockerRental::PaymentReversals, type: :model do
     expect(rental.reload).to be_active
   end
 
-  describe "a held payment that was voided" do
+  describe "a held payment that was voided",
+    mutant_expression: ["LockerRental::HeldPayments#entering_await_payment?",
+                        "LockerRental::HeldPayments#payment_held?", "LockerRental::PaymentReversals"] do
     let(:rental) { create(:locker_rental, :active) }
 
     it "no longer blocks the move into awaiting payment, and is never applied by an assignment" do

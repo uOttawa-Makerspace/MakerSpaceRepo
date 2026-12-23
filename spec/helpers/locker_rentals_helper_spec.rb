@@ -41,5 +41,37 @@ RSpec.describe LockerRentalsHelper, type: :helper do
         expect(badge.text).to eq(I18n.t("lockers.state_badge.#{state}"))
       end
     end
+    it "is empty without a rental" do
+      expect(helper.locker_rental_state_display(nil)).to eq("")
+    end
   end
+
+  describe "#held_payment_instruction" do
+    def instruction(reason, state)
+      helper.held_payment_instruction(LockerPayment.new(hold_reason: reason), LockerRental.new(state: state))
+    end
+
+    def text(key) = I18n.t("lockers.held_payments.reasons.#{key}", raise: true)
+
+    it "tells staff what settles the payment on a rental that is not active" do
+      LockerRental::SETTLEABLE_HOLD_REASONS.each do |reason|
+        expect(instruction(reason, :await_payment)).to eq(text(reason))
+      end
+    end
+
+    it "gives the refund wording for a curable payment on an active rental" do
+      LockerRental::SETTLEABLE_HOLD_REASONS.each do |reason|
+        expect(instruction(reason, :active)).to eq(text("#{reason}_active"))
+        expect(instruction(reason, :active)).not_to eq(text(reason))
+      end
+    end
+
+    it "keeps the reason's own wording for a payment no assignment cures, active or not" do
+      %w[rental_cancelled already_paid checkout_void].each do |reason|
+        expect(instruction(reason, :active)).to eq(text(reason))
+        expect(instruction(reason, :cancelled)).to eq(text(reason))
+      end
+    end
+  end
+
 end

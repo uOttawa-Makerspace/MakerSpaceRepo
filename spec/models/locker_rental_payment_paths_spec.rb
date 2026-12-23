@@ -23,13 +23,13 @@ RSpec.describe LockerRental, type: :model,
   end
 
   describe "#record_payment status and hold reason",
-    mutant_expression: [
-      "LockerRental#record_payment",
-      "LockerPayment.insert_with_ledger_entry",
-      "LockerPayment.money",
-      "LockerPayment#record_in_ledger",
-      "LockerPayment#link_ledger_entry",
-    ] do
+    mutant_expression: ["LockerRental#record_payment", "LockerPayment.insert_with_ledger_entry",
+                        "LockerPayment.money", "LockerPayment#record_in_ledger",
+                        "LockerPayment#link_ledger_entry", "LockerRental::HeldPayments#unpayable_reason",
+                        "LockerRental::HeldPayments#new_payment_status",
+                        "LockerRental::HeldPayments#record_held_payment",
+                        "LockerRental::HeldPayments#report_held_payment",
+                        "LockerRental#report_malformed_amounts"] do
     let(:frozen) { Time.utc(2026, 10, 20, 12, 0, 0) }
 
     def pay(rental, id, **opts)
@@ -114,13 +114,9 @@ RSpec.describe LockerRental, type: :model,
   end
 
   describe "#locker_line_amount edges",
-    mutant_expression: [
-      "LockerRental#locker_line_amount",
-      "LockerPayment.insert_with_ledger_entry",
-      "LockerPayment.money",
-      "LockerPayment#record_in_ledger",
-      "LockerPayment#link_ledger_entry",
-    ] do
+    mutant_expression: ["LockerRental#locker_line_amount", "LockerPayment.insert_with_ledger_entry",
+                        "LockerPayment.money", "LockerPayment#record_in_ledger",
+                        "LockerPayment#link_ledger_entry", "LockerRental#locker_line_matcher"] do
     let(:rental) { create(:locker_rental, :await_payment) }
     let(:title) { "TEST locker on #{Rails.env} environment." }
 
@@ -232,13 +228,15 @@ RSpec.describe LockerRental, type: :model,
   end
 
   describe "#sync_shopify_draft_order_after_commit transitions (exact Shopify calls)",
-    mutant_expression: [
-      "LockerRental#sync_shopify_draft_order_after_commit",
-      "LockerPayment.insert_with_ledger_entry",
-      "LockerPayment.money",
-      "LockerPayment#record_in_ledger",
-      "LockerPayment#link_ledger_entry",
-    ] do
+    mutant_expression: ["LockerRental#sync_shopify_draft_order_after_commit",
+                        "LockerPayment.insert_with_ledger_entry", "LockerPayment.money",
+                        "LockerPayment#record_in_ledger", "LockerPayment#link_ledger_entry",
+                        "LockerRental#forget_draft_order_id",
+                        "LockerRental::CheckoutRecords#checkout_records_of",
+                        "LockerRental::CheckoutRecords#void_checkout_record",
+                        "LockerRental::CheckoutRecords#pay_checkout_record",
+                        "LockerRental#started_new_term?",
+                        "LockerRental::CheckoutRecords#void_unpayable_checkouts"] do
     let(:gid) { "gid://shopify/DraftOrder/77" }
     let!(:fake) { stub_shopify_admin!.tap { |f| f.draft_id = gid } }
     let(:reports) { [] }

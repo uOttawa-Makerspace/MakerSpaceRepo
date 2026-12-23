@@ -12,7 +12,9 @@ RSpec.describe LockerRental, type: :model do
 
   before { ActionMailer::Base.deliveries.clear }
 
-  describe "expiry notice reset on renewal" do
+  describe "expiry notice reset on renewal",
+    mutant_expression: ["LockerRental#owned_until_moved_later?", "LockerRental#assign_owned_until",
+                        "LockerRental"] do
     let(:told_at) { 2.days.ago.change(usec: 0) }
     let(:rental) do
       create(:locker_rental, :active, owned_until: 3.days.ago).tap do |r|
@@ -145,13 +147,15 @@ RSpec.describe LockerRental, type: :model do
       expect(build(:locker_rental, :await_payment, owned_until: nil)).to be_valid
     end
 
-    it "sets cancelled_at on validation when cancelled (before_validation)" do
+    it "sets cancelled_at on validation when cancelled (before_validation)",
+      mutant_expression: ["LockerRental#set_cancellation_date", "LockerRental"] do
       rental = create(:locker_rental, :active)
       rental.update!(state: :cancelled)
       expect(rental.cancelled_at).to be_present
     end
 
-    it "records cancelled_at once and keeps it through later saves of the cancelled rental" do
+    it "records cancelled_at once and keeps it through later saves of the cancelled rental",
+      mutant_expression: ["LockerRental#set_cancellation_date", "LockerRental"] do
       rental = create(:locker_rental, :active, owned_until: 1.month.from_now)
       rental.update!(state: :cancelled)
       recorded = rental.cancelled_at
@@ -159,7 +163,8 @@ RSpec.describe LockerRental, type: :model do
       expect(rental.reload.cancelled_at).to be_within(1.second).of(recorded)
     end
 
-    it "records a new cancelled_at when a returned rental is cancelled again" do
+    it "records a new cancelled_at when a returned rental is cancelled again",
+      mutant_expression: ["LockerRental#set_cancellation_date", "LockerRental"] do
       rental = create(:locker_rental, :await_payment)
       rental.update!(state: :cancelled)
       first = rental.cancelled_at
@@ -197,7 +202,8 @@ RSpec.describe LockerRental, type: :model do
       expect(build(:locker_rental, :active, locker: cancelled_locker)).to be_valid
     end
 
-    it "allows only one reviewing/await_payment request per user on create" do
+    it "allows only one reviewing/await_payment request per user on create",
+      mutant_expression: ["LockerRental#only_one_request_per_user", "LockerRental"] do
       user = create(:user)
       create(:locker_rental, :reviewing, rented_by: user)
       second = build(:locker_rental, :reviewing, rented_by: user)
@@ -205,7 +211,8 @@ RSpec.describe LockerRental, type: :model do
       expect(second.errors[:rented_by]).to include("already has a request under review")
     end
 
-    it "lets a user with only an active rental request another" do
+    it "lets a user with only an active rental request another",
+      mutant_expression: ["LockerRental#only_one_request_per_user", "LockerRental"] do
       user = create(:user)
       create(:locker_rental, :active, rented_by: user)
       expect(build(:locker_rental, :reviewing, rented_by: user)).to be_valid
@@ -289,7 +296,11 @@ RSpec.describe LockerRental, type: :model do
   end
 
   describe "#record_payment (Shopify paid activation)",
-           mutant_expression: ["LockerRental#record_payment", "LockerRental#activate_for_payment"] do
+    mutant_expression: ["LockerRental#record_payment", "LockerRental#activate_for_payment",
+                        "LockerRental#renter_eligible?", "LockerRental::HeldPayments#unpayable_reason",
+                        "LockerRental::HeldPayments#new_payment_status",
+                        "LockerRental::HeldPayments#record_held_payment",
+                        "LockerRental::HeldPayments#report_held_payment"] do
     def pay(rental, id: "5001", **opts)
       rental.record_payment(shopify_order_id: id, **opts)
     end
@@ -593,7 +604,8 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "malformed amounts reported by record_payment, after commit" do
+  describe "malformed amounts reported by record_payment, after commit",
+    mutant_expression: ["LockerRental#report_malformed_amounts", "LockerRental"] do
     let(:reports) { [] }
 
     before { allow(Rails.error).to receive(:report) { |error, **opts| reports << [error, opts] } }
@@ -631,7 +643,8 @@ RSpec.describe LockerRental, type: :model do
   end
 
   describe "#locker_line_amount",
-           mutant_expression: ["LockerRental#locker_line_amount", "LockerRental#line_discount"] do
+    mutant_expression: ["LockerRental#locker_line_amount", "LockerRental#line_discount",
+                        "LockerRental#locker_line_matcher"] do
     let(:rental) { create(:locker_rental, :await_payment) }
     let(:title) { "TEST locker on #{Rails.env} environment." }
 
@@ -695,7 +708,9 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "#settle_held_payments! when a concurrent refund wins" do
+  describe "#settle_held_payments! when a concurrent refund wins",
+           mutant_expression: ["LockerRental#settle_held_payments!",
+                               "LockerRental::HeldPayments#settle_held_payments!"] do
     it "tries the next curable payment and still applies at most one" do
       rental = create(:locker_rental, :active)
       staff = create(:user, :staff)
@@ -716,7 +731,9 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "#settle_held_payments!" do
+  describe "#settle_held_payments!",
+           mutant_expression: ["LockerRental#settle_held_payments!",
+                               "LockerRental::HeldPayments#settle_held_payments!"] do
     let(:rental) { create(:locker_rental, :active) }
     let(:staff) { create(:user, :staff) }
 
@@ -919,7 +936,11 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "Shopify draft order sync on cancel (explicit, after commit; no callback)" do
+  describe "Shopify draft order sync on cancel (explicit, after commit; no callback)",
+    mutant_expression: ["LockerRental#forget_draft_order_id",
+                        "LockerRental::CheckoutRecords#checkout_records_of",
+                        "LockerRental::CheckoutRecords#void_checkout_record",
+                        "LockerRental::CheckoutRecords#pay_checkout_record", "LockerRental"] do
     it "saving alone never calls Shopify; the explicit sync destroys the draft only after a save that cancelled" do
       rental = create(:locker_rental, :await_payment)
       rental.update_column(:shopify_draft_order_id, "gid://shopify/DraftOrder/5")
@@ -1122,7 +1143,8 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "a deactivated renter (users.deactivated_at)" do
+  describe "a deactivated renter (users.deactivated_at)",
+    mutant_expression: ["LockerRental#renter_eligible?", "LockerRental"] do
     let(:renter) { create(:user) }
     let(:staff) { create(:user, :staff) }
     let(:locker) { create(:locker) }
@@ -1174,7 +1196,8 @@ RSpec.describe LockerRental, type: :model do
     end
   end
 
-  describe "renter eligibility (deactivated, soft-deleted, missing)" do
+  describe "renter eligibility (deactivated, soft-deleted, missing)",
+    mutant_expression: ["LockerRental#renter_eligible?", "LockerRental"] do
     let(:staff) { create(:user, :staff) }
     let(:locker) { create(:locker) }
     let(:renter) { create(:user) }

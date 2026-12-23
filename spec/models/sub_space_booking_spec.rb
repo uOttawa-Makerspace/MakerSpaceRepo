@@ -133,6 +133,14 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
 
         expect(booking.reload).to be_approved
       end
+      it "moves updated_at" do
+        booking
+        travel_to(BookingClock::NOW + 1.hour)
+
+        booking.change_status!(@approved_status)
+
+        expect(booking.reload.updated_at).to eq(BookingClock::NOW + 1.hour)
+      end
     end
 
     describe "status and status id written together" do
@@ -268,6 +276,14 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
         expect(other.reload.booking_status).to eq(@pending_status)
         expect(SubSpaceBookingStatus.count).to eq(0)
       end
+      it "changes none of them when one cannot be changed" do
+        saved = create(:sub_space_booking)
+
+        expect { described_class.change_status_of!([saved, build(:sub_space_booking)], @approved_status) }
+          .to raise_error(ActiveRecord::ActiveRecordError)
+
+        expect(described_class.find(saved.id).booking_status).to eq(@pending_status)
+      end
     end
 
     describe "#approve_if_pending! and #decline_if_pending!" do
@@ -372,7 +388,8 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
         .to eq([existing.name, "Over"])
     end
 
-    describe "past-date rule" do
+    describe "past-date rule",
+      mutant_expression: ["SubSpaceBooking.start_in_past?", "SubSpaceBooking"] do
       let(:room) { create(:sub_space) }
 
       def fresh(start_time, end_time = start_time + 1.hour)
@@ -604,6 +621,11 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
         expect(booking_at("2027-04-03", "13:00", "15:00", end_time: nil).overlaps_block?).to be(false)
         expect(booking_at("2027-04-03", "13:00", "15:00", start_time: nil).overlaps_block?).to be(false)
       end
+      it "is true for a block that starts while the booking is running" do
+        saved_at("2027-04-03", "12:00", "14:00", blocking: true)
+
+        expect(booking_at("2027-04-03", "11:00", "13:00").overlaps_block?).to be(true)
+      end
     end
 
     describe "#moving?" do
@@ -629,6 +651,11 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
 
         expect(own.owner_hours_that_week).to eq(3)
         expect(booking_at("2027-04-07", "10:00", "11:00").owner_hours_that_week).to eq(7)
+      end
+      it "does not count the owner's hours in another room" do
+        saved_at("2027-04-07", "10:00", "12:00")
+
+        expect(booking_at("2027-04-07", "10:00", "11:00", sub_space: create(:sub_space)).owner_hours_that_week).to eq(0)
       end
     end
 
@@ -739,6 +766,12 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
         room.update!(approval_required: true, max_automatic_approval_hour: 2)
         expect(booking_at("2027-04-07", "10:00", "11:00", end_time: nil).initial_status(booked_by_admin: false)).to eq(@pending_status)
         expect(booking_at("2027-04-07", "10:00", "11:00", start_time: nil).initial_status(booked_by_admin: false)).to eq(@pending_status)
+      end
+      it "is approved below the automatic-approval hours" do
+        room.update!(approval_required: true, max_automatic_approval_hour: 2)
+        booking = booking_at("2027-04-07", "10:00", "11:00")
+
+        expect(booking.initial_status(booked_by_admin: false)).to eq(@approved_status)
       end
     end
   end
@@ -912,6 +945,193 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
 
     it "is refused for a guest" do
       expect(record.approvable_by?(User.new)).to be(false)
+    end
+  end
+
+  describe "#save_booked_by" do
+    let(:owner) { create(:user, :regular_user) }
+    let(:room) { create(:sub_space, approval_required: true) }
+
+    def made(**attrs)
+      described_class.new({ sub_space: room, user: owner, name: "B", description: "D",
+                            start_time: Time.zone.parse("2027-04-07 10:00"),
+                            end_time: Time.zone.parse("2027-04-07 11:00") }.merge(attrs))
+    end
+
+    it "saves the booking with its first status and returns nil" do
+      booking = made
+
+      expect(booking.save_booked_by(owner)).to be_nil
+
+      expect(booking).to be_persisted
+      expect(booking.reload.booking_status).to eq(@pending_status)
+      expect(booking.recurring_booking).to be_nil
+    end
+
+    it "puts the booking in the series it is given" do
+      series = RecurringBooking.create!
+      booking = made
+
+      booking.save_booked_by(owner, recurring_booking: series)
+
+      expect(booking.reload.recurring_booking).to eq(series)
+    end
+
+    it "returns the refusal of the record's own checks and saves nothing" do
+      booking = made(name: nil)
+
+      refusal = booking.save_booked_by(owner)
+
+      expect(refusal.errors).to include(a_string_starting_with("Name"))
+      expect(described_class.count).to eq(0)
+    end
+  end
+
+  describe "when the status changes" do
+    let!(:booking) { create(:sub_space_booking) }
+    let(:later) { BookingClock::NOW + 1.hour }
+
+    before { travel_to(later) }
+
+    it "moves updated_at on an approval" do
+      booking.approve_if_pending!(by: create(:user, :admin))
+
+      expect(booking.reload.updated_at).to eq(later)
+    end
+
+    it "keeps this record's other unsaved changes when a claim is lost" do
+      stale = described_class.find(booking.id)
+      described_class.find(booking.id).decline_if_pending!
+      stale.name = "Unsaved"
+
+      expect(stale.approve_if_pending!(by: create(:user, :admin))).to be(false)
+
+      expect(stale.name).to eq("Unsaved")
+      expect([stale.status, stale.booking_status_id]).to eq(["pending", @pending_status.id])
+    end
+  end
+
+  describe "a booking claimed by an approval" do
+    it "reads the approval stamp it just stored" do
+      booking = create(:sub_space_booking)
+      admin = create(:user, :admin)
+
+      booking.approve_if_pending!(by: admin)
+
+      expect([booking.approved_by_id, booking.approved_at]).to eq([admin.id, BookingClock::NOW])
+    end
+  end
+
+  describe "the end of a booking" do
+    def stored(start_time:, end_time:)
+      made = create(:sub_space_booking, start_time: start_time, end_time: start_time + 1.hour)
+      made.update_columns(end_time: end_time)
+      described_class.find(made.id)
+    end
+
+    it "has passed once the current minute reaches it" do
+      booking = stored(start_time: 1.hour.ago, end_time: Time.current)
+
+      expect(booking.update(end_time: 1.hour.from_now)).to be(false)
+      expect(booking.errors.of_kind?(:end_time, :booking_ended)).to be(true)
+    end
+
+    it "has not passed for an older booking that stored none" do
+      booking = stored(start_time: 1.hour.ago, end_time: nil)
+
+      expect(booking.update(end_time: 1.hour.from_now)).to be(true)
+    end
+  end
+
+  describe "state predicates" do
+    it "answers true only for the booking's own state" do
+      booking = create(:sub_space_booking)
+      expect([booking.pending?, booking.approved?, booking.declined?]).to eq([true, false, false])
+
+      booking.change_status!(@declined_status)
+      expect([booking.pending?, booking.approved?, booking.declined?]).to eq([false, false, true])
+    end
+
+    it "reads the row's pending when the status is missing" do
+      expect(described_class.current_status(nil, "pending")).to eq("pending")
+    end
+  end
+
+  describe ".start_in_past?" do
+    it "judges against the current minute when no time is given" do
+      expect(described_class.start_in_past?(1.minute.ago)).to be(true)
+      expect(described_class.start_in_past?(Time.current)).to be(false)
+      expect(described_class.start_in_past?(nil)).to be(false)
+
+      travel_to(BookingClock::NOW + 30.seconds)
+      expect(described_class.start_in_past?(BookingClock::NOW)).to be(false)
+    end
+  end
+
+  describe "#details_changing?" do
+    let(:booking) { create(:sub_space_booking, start_time: 1.day.from_now, end_time: 1.day.from_now + 1.hour) }
+
+    def changed(**attrs)
+      record = described_class.find(booking.id)
+      record.assign_attributes(attrs)
+      record.details_changing?
+    end
+
+    it "is true for a new time, room, title or description" do
+      expect(changed(end_time: 1.day.from_now + 2.hours)).to be(true)
+      expect(changed(sub_space: create(:sub_space))).to be(true)
+      expect(changed(name: "Renamed")).to be(true)
+      expect(changed(description: "Other")).to be(true)
+    end
+
+    it "is false when nothing the booker was told about changes" do
+      expect(changed).to be(false)
+      expect(changed(blocking: true, public: true)).to be(false)
+    end
+  end
+
+  describe "a time left out" do
+    let(:room) { create(:sub_space) }
+
+    def errors_of(booking)
+      booking.valid?
+      booking.errors.map { |error| [error.attribute, error.type] }
+    end
+
+    it "is reported as missing and nothing else, on a new booking" do
+      booking = described_class.new(sub_space: room, booking_status: @pending_status, name: "N", description: "D",
+                                    start_time: 1.day.from_now)
+      expect(errors_of(booking)).to eq([%i[end_time blank]])
+      booking.assign_attributes(start_time: nil, end_time: 1.day.from_now)
+      expect(errors_of(booking)).to eq([%i[start_time blank]])
+    end
+
+    it "is reported as missing when the end of a running booking is cleared" do
+      running = create(:sub_space_booking, sub_space: room, start_time: 1.hour.ago, end_time: 1.hour.from_now)
+      booking = described_class.find(running.id)
+      booking.end_time = nil
+
+      expect(errors_of(booking)).to eq([%i[end_time blank]])
+    end
+  end
+
+  describe "an end moved before a later start" do
+    it "is only refused for its order, not as ending in the past" do
+      future = create(:sub_space_booking, start_time: 2.hours.from_now, end_time: 3.hours.from_now)
+      booking = described_class.find(future.id)
+      booking.end_time = 1.hour.ago
+
+      expect(booking).not_to be_valid
+      expect(booking.errors.map(&:type)).to eq([:before_start])
+    end
+  end
+
+  describe ".authorizer" do
+    it "is the service account's credentials" do
+      credentials = Object.new
+      allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(credentials)
+
+      expect(described_class.authorizer).to equal(credentials)
     end
   end
 end

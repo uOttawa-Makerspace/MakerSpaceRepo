@@ -190,7 +190,10 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     end
   end
 
-  describe "a stored draft the rental's data does not settle" do
+  describe "a stored draft the rental's data does not settle",
+    mutant_expression: ["LockerRental::CheckoutRecords#void_unrecorded_payable_draft",
+                        "LockerRental::CheckoutRecords#open_checkout_record",
+                        "LockerRental::PaymentRecordsCheck"] do
     let(:gid) { "gid://shopify/DraftOrder/30" }
     let(:rental) { create(:locker_rental, :active).tap { |r| r.update_column(:shopify_draft_order_id, gid) } }
 
@@ -332,7 +335,10 @@ RSpec.describe LockerRental::PaymentRecordsCheck, type: :model do
     end
   end
 
-  describe "recording a stored draft through Shopify" do
+  describe "recording a stored draft through Shopify",
+    mutant_expression: ["LockerRental::CheckoutRecords#void_unrecorded_payable_draft",
+                        "LockerRental::CheckoutRecords#open_checkout_record",
+                        "LockerRental::PaymentRecordsCheck"] do
     let(:gid) { "gid://shopify/DraftOrder/80" }
 
     it "asks the Shopify adapter by default" do
