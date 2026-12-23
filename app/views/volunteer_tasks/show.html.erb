@@ -185,12 +185,13 @@
             <span class="small text-body-secondary fw-semibold text-uppercase d-block mb-2"><%= t('volunteer_area.tasks.show.responsible_staff') %></span>
             <div class="d-flex flex-wrap gap-2">
               <% if staff_joins.present? %>
-                <% staff_joins.each do |staff_join| %>
+                <% staff_joins.includes(:display_user).to_a.each do |staff_join| %>
+                  <% person = staff_join.display_user %>
                   <div class="d-inline-flex align-items-center gap-2 p-1 pe-3 border rounded-pill bg-body-secondary border-secondary-subtle">
                     <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center small" style="width: 32px; height: 32px;">
-                      <%= staff_join.user.name.first&.upcase || "S" %>
+                      <%= viewer_user_label(person) { person&.name }&.first&.upcase || "S" %>
                     </div>
-                    <%= link_to staff_join.user.name.titleize, user_path(staff_join.user.username), class: "fw-semibold text-body-emphasis text-decoration-none small" %>
+                    <%= viewer_user_label(person) { staff_user_link(person, titleize: true, class: "fw-semibold text-body-emphasis text-decoration-none small") } %>
                     <span class="badge bg-primary text-white rounded-pill small" style="font-size: 0.65rem;"><%= t('volunteer_area.shared.staff') %></span>
                   </div>
                 <% end %>
@@ -207,12 +208,13 @@
             <span class="small text-body-secondary fw-semibold text-uppercase d-block mb-2"><%= t('volunteer_area.tasks.show.assigned_volunteers') %></span>
             <div class="d-flex flex-wrap gap-2">
               <% if volunteer_joins.present? %>
-                <% volunteer_joins.each do |volunteer_join| %>
+                <% volunteer_joins.includes(:display_user).to_a.each do |volunteer_join| %>
+                  <% person = volunteer_join.display_user %>
                   <div class="d-inline-flex align-items-center gap-2 p-1 pe-3 border rounded-pill bg-body-secondary border-secondary-subtle">
                     <div class="rounded-circle bg-success-subtle text-success fw-bold d-flex align-items-center justify-content-center small" style="width: 32px; height: 32px;">
-                      <%= volunteer_join.user.name.first&.upcase || "V" %>
+                      <%= viewer_user_label(person) { person&.name }&.first&.upcase || "V" %>
                     </div>
-                    <%= link_to volunteer_join.user.name.titleize, user_path(volunteer_join.user.username), class: "fw-semibold text-body-emphasis text-decoration-none small" %>
+                    <%= viewer_user_label(person) { staff_user_link(person, titleize: true, class: "fw-semibold text-body-emphasis text-decoration-none small") } %>
                     <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill small" style="font-size: 0.65rem;"><%= t('volunteer_area.shared.volunteer') %></span>
                   </div>
                 <% end %>

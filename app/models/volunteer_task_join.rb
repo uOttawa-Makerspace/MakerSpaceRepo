@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 class VolunteerTaskJoin < ApplicationRecord
+  include DisplayUser
+
   belongs_to :volunteer_task, optional: true
   belongs_to :user, optional: true
+  display_user_for :user
   belongs_to :state_changed_by, class_name: "User", optional: true
 
   class NotJoined < StandardError; end

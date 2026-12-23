@@ -1,10 +1,12 @@
 class JobOrder < ApplicationRecord
+  include DisplayUser
   include Ownable
   include PrefixedFileNames
   include SniffedUploadValidation
   include ShopifyConcern
 
   belongs_to :user, optional: true
+  display_user_for :user
   belongs_to :job_type, optional: true
   belongs_to :job_service_group, optional: true
   # Oldest first, by id: THE order of a job order's statuses (see #latest_status; the history views read it too).

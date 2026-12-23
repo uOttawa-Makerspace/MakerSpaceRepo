@@ -28,24 +28,29 @@ class Printer < ApplicationRecord
   end
 
   # The latest session of each of the printers, keyed by printer id (a printer that never had one
-  # is absent), with the users loaded; one query however many printers.
+  # is absent), with the users loaded, deleted accounts included (DisplayUser); one query however many printers.
   def self.last_sessions(printers)
-    PrinterSession.where(printer_id: printers.map(&:id)).includes(:user)
-                  .select("DISTINCT ON (printer_sessions.printer_id) printer_sessions.*")
-                  .order("printer_sessions.printer_id", created_at: :desc).index_by(&:printer_id)
+    latest_sessions(printers).includes(:display_user).index_by(&:printer_id)
   end
+
+  def self.latest_sessions(printers)
+    PrinterSession.where(printer_id: printers.map(&:id))
+                  .select("DISTINCT ON (printer_sessions.printer_id) printer_sessions.*")
+                  .order("printer_sessions.printer_id", created_at: :desc)
+  end
+  private_class_method :latest_sessions
 
   # The user of the latest session of each of the printers, keyed by printer id (a printer that
   # never had a session, or whose latest session has no user, is absent).
   def self.last_users(printers)
-    last_sessions(printers).transform_values(&:user).compact
+    latest_sessions(printers).includes(:user).index_by(&:printer_id).transform_values(&:user).compact
   end
 
   # The latest session of each of the printer types, keyed by type id (a type whose printers never
-  # had one is absent), with its printer and user loaded; one query however many types.
+  # had one is absent), with its printer and display_user loaded; one query however many types.
   def self.last_sessions_by_type(printer_types)
     PrinterSession.joins(:printer).where(printers: { printer_type_id: printer_types.map(&:id) })
-                  .preload(:printer, :user)
+                  .preload(:printer, :display_user)
                   .select("DISTINCT ON (printers.printer_type_id) printer_sessions.*")
                   .order("printers.printer_type_id", created_at: :desc)
                   .index_by { |session| session.printer.printer_type_id }

@@ -1,5 +1,8 @@
 class SpaceManagerJoin < ApplicationRecord
+  include DisplayUser
+
   belongs_to :user
+  display_user_for :user
   belongs_to :space
 
   validate :is_admin

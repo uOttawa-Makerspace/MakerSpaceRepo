@@ -8,7 +8,7 @@
     </div>
     <div class="row row-cols-3">
         <p><b>Printer: </b><%= @issue.printer.name %></p>
-        <p><b>Reporter: </b><%= @issue.reporter.username %> - <%= @issue.reporter.name %></p>
+        <p><b>Reporter: </b><%= staff_user_name(@issue.display_reporter, attribute: :username) %> - <%= staff_user_name(@issue.display_reporter) %></p>
         <p>Created on <%= @issue.created_at.to_formatted_s :db %></p>
     </div>
     <div class="mt-3">

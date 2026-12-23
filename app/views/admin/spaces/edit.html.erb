@@ -45,9 +45,9 @@
         <th><%= t('admin_area.spaces.edit.actions') %></th>
       </tr>
       </thead>
-      <% @space.space_manager_joins.each do |smj| %>
+      <% @space_manager_joins.each do |smj| %>
         <tr>
-          <td><%= link_to smj.user.name, user_path(smj.user.username), target: '_blank', rel: 'noopener' %></td>
+          <td><%= staff_user_link(smj.display_user, target: '_blank', rel: 'noopener') %></td>
           <td>
             <%= button_to t('common.remove'), remove_space_manager_admin_spaces_path(space_manager_join_id: smj.id), class: 'btn btn-danger', **confirmation_options(t('confirmations.spaces.remove_manager')), method: :patch %>
           </td>

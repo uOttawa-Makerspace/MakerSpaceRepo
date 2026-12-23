@@ -12,6 +12,14 @@ module DisplayUserHelper
     user.deleted? ? t("users.deleted_account", name: label) : label
   end
 
+  # For a page that staff and other people open: the block, which shows the person, or for anyone but staff the
+  # neutral label once the account is deleted.
+  def viewer_user_label(user)
+    return t("users.deleted_user") if user&.deleted? && !current_user.staff?
+
+    yield
+  end
+
   # A link to the profile; a deleted account's profile is for admins only, so it is plain text
   # (in a span carrying the same class, when one is given, so it looks like the live links).
   def staff_user_link(user, attribute: :name, titleize: false, **options)

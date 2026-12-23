@@ -68,7 +68,8 @@
               <div class="text-truncate me-2">
                 <span class="text-body-secondary"><%= t('volunteer_area.tasks.card.staff') %></span>
                 <% if responsible_staff.present? %>
-                  <strong class="text-body"><%= responsible_staff.first.user.name.titleize %></strong>
+                  <% person = responsible_staff.first.display_user %>
+                  <strong class="text-body"><%= viewer_user_label(person) { staff_user_name(person, titleize: true) } %></strong>
                 <% else %>
                   <span class="text-body-secondary">-</span>
                 <% end %>

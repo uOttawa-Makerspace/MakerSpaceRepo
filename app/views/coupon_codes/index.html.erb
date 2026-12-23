@@ -70,7 +70,7 @@
         <td><%= coupon.code %></td>
         <td><%= coupon.cc_cost %></td>
         <td><%= coupon.dollar_cost %></td>
-        <td><%= link_to coupon.user.name, user_path(coupon.user.username) %></td>
+        <td><%= staff_user_link(coupon.display_user) %></td>
       </tr>
     <% end %>
     </tbody>

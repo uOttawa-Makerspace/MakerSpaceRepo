@@ -5,7 +5,7 @@ class CouponCodesController < DevelopmentProgramsController
 
   def index
     @coupon_codes = CouponCode.unclaimed
-    @user_codes = CouponCode.claimed if current_user.admin?
+    @user_codes = CouponCode.claimed.includes(:display_user) if current_user.admin?
     @coupon_code = CouponCode.new
   end
 
@@ -16,7 +16,7 @@ class CouponCodesController < DevelopmentProgramsController
                   notice: "Coupon code was successfully created."
     else
       @coupon_codes = CouponCode.unclaimed
-      @user_codes = CouponCode.claimed
+      @user_codes = CouponCode.claimed.includes(:display_user)
       flash.now[:alert] = ErrorSentences.of(@coupon_code)
       render :index, status: :unprocessable_content
     end
