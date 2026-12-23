@@ -38,17 +38,16 @@ RSpec.describe MutationCheck::TimedProcess do
   # run calls Process.detach between the spawn and the limit. A command that dies first closes the pipe, so nothing
   # waits for a line that will not come. Returns the process, that line and what was printed after it.
   def run_once_ready(script, **options)
-    reader, writer = IO.pipe
-    ready = nil
-    allow(Process).to receive(:detach).and_wrap_original do |detach, pid|
-      writer.close
-      ready = reader.gets
-      detach.call(pid)
+    IO.pipe do |reader, writer|
+      ready = nil
+      allow(Process).to receive(:detach).and_wrap_original do |detach, pid|
+        writer.close
+        ready = reader.gets
+        detach.call(pid)
+      end
+      process = described_class.new(command(script), log: writer, limit: 0, **options).run
+      [ process, ready, reader.read ]
     end
-    process = described_class.new(command(script), log: writer, limit: 0, **options).run
-    [ process, ready, reader.read ]
-  ensure
-    reader.close
   end
 
   it "returns the status and the output of a command that ends by itself" do
