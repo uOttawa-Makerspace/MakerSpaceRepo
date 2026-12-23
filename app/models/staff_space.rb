@@ -45,6 +45,12 @@ class StaffSpace < ApplicationRecord
   # The staff whose unavailabilities a space's calendar shows: its staff and admins.
   def self.calendar_staff(space_id) = User.staff.where(id: where(space_id: space_id).select(:user_id))
 
+  # Every member of a space as the admin calendar's Staff Colors list shows them (id, name, username, colour), by name.
+  def self.calendar_colors(space_id)
+    rows = includes(:user).where(space_id: space_id).sort_by { |row| name_order(row.user.name) }
+    rows.map { |row| { id: row.user.id, name: row.user.name, username: row.user.username, color: row.color } }
+  end
+
   # The calendar staff of a space as the admin calendar sidebar lists them (id, name, colour, busy): those with
   # unavailabilities (stored, or an external calendar link) first, each part by name.
   def self.calendar_sidebar(space_id)
@@ -52,7 +58,7 @@ class StaffSpace < ApplicationRecord
     staff = calendar_staff(space_id)
     busy = staff.where(id: StaffUnavailability.select(:user_id)).or(staff.where(id: StaffExternalUnavailability.select(:user_id))).ids
     staff.pluck(:id, :name).map { |id, name| { id: id, name: name, color: colors[id], busy: busy.include?(id) } }
-         .sort_by { |member| [member[:busy] ? 0 : 1, member[:name].to_s.downcase] }
+         .sort_by { |member| [member[:busy] ? 0 : 1, name_order(member[:name])] }
   end
 
   # The staff ranked (conflicts) for an event planned at the times of `window`, repeating by `rule` (nil: once).
@@ -62,7 +68,7 @@ class StaffSpace < ApplicationRecord
   end
 
   # The calendar staff of a space for an event proposed at `occurrences`, each with the starts of those they are
-  # unavailable for (StaffUnavailability.clashes): available first, each part by name (accents read as their letter).
+  # unavailable for (StaffUnavailability.clashes): available first, each part by name.
   def self.conflicts(space_id, occurrences)
     colors = colors_in(space_id)
     staff = calendar_staff(space_id).to_a
@@ -71,8 +77,13 @@ class StaffSpace < ApplicationRecord
       starts = clashes.fetch(member.id, []).map { |clash| clash.starts_at.utc.iso8601 }
       { id: member.id, name: member.name, color: colors[member.id], unavailableStarts: starts }
     end
-    rows.sort_by { |row| I18n.transliterate(row[:name].to_s).downcase }.partition { |row| row[:unavailableStarts].empty? }.flatten(1)
+    rows.sort_by { |row| name_order(row[:name]) }.partition { |row| row[:unavailableStarts].empty? }.flatten(1)
   end
+
+  # How the staff lists order names: whatever the case, an accented letter as its letter. A letter the table does not
+  # have stays itself.
+  def self.name_order(name) = I18n.transliterate(name, replacement: :none).downcase
+  private_class_method :name_order
 
   # A colour passed in is kept; a blank one gets the first palette entry still free in the space.
   def ensure_color

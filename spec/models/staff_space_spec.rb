@@ -84,7 +84,7 @@ end
 
 RSpec.describe StaffSpace, "calendar staff of a space",
                type: :model, mutant_expression: ["StaffSpace.calendar_sidebar", "StaffSpace.calendar_staff",
-                                                 "StaffSpace.colors_in"] do
+                                                 "StaffSpace.colors_in", "StaffSpace.name_order"] do
   let(:space) { create(:space) }
   let!(:zed) { create(:staff_space, space: space, color: "#111111", user: create(:user, :staff, name: "zed")).user }
   let!(:amy) { create(:staff_space, space: space, color: "#222222", user: create(:user, :admin, name: "Amy")).user }
@@ -134,18 +134,67 @@ RSpec.describe StaffSpace, "the colour when the palette is used up",
   end
 end
 
-RSpec.describe StaffSpace, "names in the sidebar", type: :model, mutant_expression: "StaffSpace.calendar_sidebar" do
+RSpec.describe StaffSpace, "names in the sidebar",
+               type: :model, mutant_expression: ["StaffSpace.calendar_sidebar", "StaffSpace.name_order"] do
   it "are ordered whatever their case" do
     space = create(:space)
     %w[Bob adam Cleo].each { |name| create(:staff_space, space: space, user: create(:user, :staff, name: name)) }
 
     expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[adam Bob Cleo])
   end
+
+  it "are compared in lower case, so a sign that stands between the two cases comes before the letters" do
+    space = create(:space)
+    %w[Ab a_b].each { |name| create(:staff_space, space: space, user: create(:user, :staff, name: name)) }
+
+    expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[a_b Ab])
+  end
+
+  it "read an accented name as its letter, as the event dialog's staff do" do
+    space = create(:space)
+    %w[zed Émile Fay].each { |name| create(:staff_space, space: space, user: create(:user, :staff, name: name)) }
+
+    expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[Émile Fay zed])
+  end
+end
+
+RSpec.describe StaffSpace, "names beyond the Latin table",
+               type: :model,
+               mutant_expression: ["StaffSpace.calendar_sidebar", "StaffSpace.conflicts", "StaffSpace.name_order"] do
+  it "keep their own letters, so they follow the Latin names in a fixed order" do
+    space = create(:space)
+    %w[Борис Ấn zed Анна].each do |name|
+      create(:staff_space, space: space, user: create(:user, :staff, name: name))
+    end
+
+    expect(described_class.calendar_sidebar(space.id).map { |member| member[:name] }).to eq(%w[zed Анна Борис Ấn])
+    expect(described_class.conflicts(space.id, []).map { |member| member[:name] }).to eq(%w[zed Анна Борис Ấn])
+  end
+end
+
+RSpec.describe StaffSpace, ".calendar_colors",
+               type: :model, mutant_expression: ["StaffSpace.calendar_colors", "StaffSpace.name_order"] do
+  it "is every member of the space with profile and colour, in the order of the staff lists" do
+    space = create(:space)
+    zed, emile, fay = %w[zed Émile Fay].map { |name| create(:user, :staff, name: name) }
+    [zed, emile].each { |user| create(:staff_space, space: space, user: user, color: "#111111") }
+    create(:staff_space, space: space, user: fay, color: "#222222")
+    create(:staff_space, space: create(:space))
+
+    rows = nil
+    expect(count_queries { rows = described_class.calendar_colors(space.id) }).to eq(2) # the rows, then their users
+    expect(rows).to eq([
+      { id: emile.id, name: "Émile", username: emile.username, color: "#111111" },
+      { id: fay.id, name: "Fay", username: fay.username, color: "#222222" },
+      { id: zed.id, name: "zed", username: zed.username, color: "#111111" }
+    ])
+  end
 end
 
 # The staff ranking of the event dialog: who is free for the planned times, and when the others are not.
 RSpec.describe StaffSpace, ".conflicts_for",
-               type: :model, mutant_expression: ["StaffSpace.conflicts_for", "StaffSpace.conflicts"] do
+               type: :model,
+               mutant_expression: ["StaffSpace.conflicts_for", "StaffSpace.conflicts", "StaffSpace.name_order"] do
   let(:zone) { RecurrenceRule::ZONE }
   let(:space) { create(:space) }
   let!(:zed) { member("zed", "#111111") }
