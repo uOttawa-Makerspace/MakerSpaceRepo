@@ -19,6 +19,7 @@ en:
       copy_failed: "The text could not be copied. Select it and copy it by hand."
       network: "The server could not be reached. Check your connection and try again."
       no_access: "You don't have access to that page."
+      stale_form: "Your session changed; please try again."
     staff:
       space_not_assigned: "You are not assigned to that space."
       dashboard:

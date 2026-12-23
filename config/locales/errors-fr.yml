@@ -19,6 +19,7 @@ fr:
       copy_failed: "Le texte n'a pas pu être copié. Sélectionnez-le et copiez-le manuellement."
       network: "Le serveur est inaccessible. Vérifiez votre connexion et réessayez."
       no_access: "Vous n'avez pas accès à cette page."
+      stale_form: "Votre session a changé; veuillez réessayer."
     staff:
       space_not_assigned: "Vous n'êtes pas affecté à cet espace."
       dashboard:

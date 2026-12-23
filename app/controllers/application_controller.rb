@@ -78,7 +78,8 @@ class ApplicationController < ActionController::Base
           render plain: STALE_FORM_MESSAGE, status: :unprocessable_content
         else
           # 303: fetch() keeps PATCH/PUT/DELETE across a 302, and would replay the refused write.
-          redirect_to stale_form_target, alert: STALE_FORM_MESSAGE, status: :see_other
+          alert = with_request_locale { t("errors.generic.stale_form") }
+          redirect_to stale_form_target, alert: alert, status: :see_other
         end
       end
       format.json { render json: { error: STALE_FORM_MESSAGE }, status: :unprocessable_content }
