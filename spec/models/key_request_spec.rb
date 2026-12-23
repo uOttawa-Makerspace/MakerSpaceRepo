@@ -189,7 +189,10 @@ RSpec.describe KeyRequest, type: :model do
   end
 
   describe "#deny" do
-    let(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: create(:user, :staff), supervisor: create(:user, :admin), space: create(:space)) }
+    let(:kr) do
+      create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: create(:user, :staff),
+                           supervisor: create(:user, :admin), space: create(:space))
+    end
 
     it "denies the request and stores the trimmed reason" do
       expect(kr.deny("  Not enough detail ")).to be_truthy
@@ -217,6 +220,26 @@ RSpec.describe KeyRequest, type: :model do
     it "refuses a reason longer than the limit and changes nothing" do
       expect(kr.deny("x" * (KeyRequest::MAX_DENIAL_REASON_LENGTH + 1))).to be_falsey
       expect(kr.reload).to have_attributes(status: "waiting_for_approval", denial_reason: nil)
+    end
+  end
+
+  describe "#approve" do
+    let(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: create(:user, :staff), supervisor: create(:user, :admin), space: create(:space)) }
+
+    it "approves a waiting request, once when the copy it was asked on is stale" do
+      stale = described_class.find(kr.id)
+      expect(kr.approve).to be(true)
+      expect(kr.reload.status).to eq("approved")
+      expect(stale.approve).to be(false)
+      expect(stale.errors).to be_empty
+    end
+
+    it "does not overwrite a denial made since the request was loaded" do
+      stale = described_class.find(kr.id)
+      expect(kr.deny("Missing supervisor")).to be_truthy
+
+      expect(stale.approve).to be(false)
+      expect(kr.reload).to have_attributes(status: "denied", denial_reason: "Missing supervisor")
     end
   end
 
