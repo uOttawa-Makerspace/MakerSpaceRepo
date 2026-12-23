@@ -2,6 +2,7 @@
 
 class TrainingSession < ApplicationRecord
   include DateRangeFilterable
+  include DisplayUser
 
   belongs_to :training, optional: true
   # The instructor, including one whose account was soft-deleted: past sessions keep their instructor.
@@ -15,6 +16,8 @@ class TrainingSession < ApplicationRecord
   # This used to be a has_many
   #has_many :users, through: :training_sessions_users, uniq: true
   has_and_belongs_to_many :users
+  # Every trainee, deleted accounts included: what reports list and count.
+  display_users_for :users
   belongs_to :course_name, optional: true
 
   validates :training, presence: true

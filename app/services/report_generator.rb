@@ -13,6 +13,9 @@ class ReportGenerator
   # for the readers that load them by position: the cell under "Student ID"
   # holds the join date (new users) or the attendee name (attendees).
   STUDENT_NUMBER = "Student number"
+  # Every report names and counts people whose account was deleted afterwards,
+  # the name marked as on the staff pages.
+  #
   # The language of the workbooks' headers. A translated text in a cell is
   # written in it, whatever the language of the person downloading.
   WORKBOOK_LOCALE = :en
@@ -260,7 +263,11 @@ class ReportGenerator
                           row["training_name"],
                           row["training_level"],
                           row["course_name"],
-                          row["instructor_name"],
+                          DisplayUser.marked(
+                            row["instructor_name"],
+                            deleted: row["instructor_deleted"],
+                            locale: WORKBOOK_LOCALE
+                          ),
                           row["date"].in_time_zone.strftime("%Y-%m-%d %H:%M"),
                           row["space_name"],
                           row["attendee_count"]
@@ -556,7 +563,7 @@ class ReportGenerator
 
     users.with_shown_faculty.order(:id).each do |user|
       sheet.add_row [
-                      user.name,
+                      person_name(user),
                       user.username,
                       user.email,
                       user.gender,
@@ -572,13 +579,20 @@ class ReportGenerator
   end
   private_class_method :new_users_table
 
+  # A person's name in a report cell, a deleted account marked; nil for no
+  # user.
+  def self.person_name(user)
+    DisplayUser.marked(user.name, deleted: user.deleted?, locale: WORKBOOK_LOCALE) if user
+  end
+  private_class_method :person_name
+
   # One attendee line, starting under the first header (see STUDENT_NUMBER),
   # with the student number in the last column. A missing attendee name,
   # training or instructor shows Unknown in that cell.
   def self.attendee_row(certification)
     user = certification.user
     [
-      user&.name || UNKNOWN,
+      person_name(user) || UNKNOWN,
       user&.email,
       *attendee_session_cells(certification.training_session),
       nil,
@@ -592,7 +606,7 @@ class ReportGenerator
     [
       session.training&.name_en || UNKNOWN,
       session.created_at.strftime("%Y-%m-%d %H:%M"),
-      session.user&.name || UNKNOWN,
+      person_name(session.user) || UNKNOWN,
       session.course,
       session.space&.name
     ]
@@ -670,7 +684,7 @@ class ReportGenerator
     repositories =
       Repository
         .where("created_at" => start_date..end_date)
-        .includes(:users, :categories, :equipments)
+        .includes(:display_user, :display_users, :categories, :equipments)
         .preload(:categories, :equipments)
 
     spreadsheet = Axlsx::Package.new
@@ -714,10 +728,10 @@ class ReportGenerator
     repositories.each do |repository|
       sheet.add_row [
                       repository.title,
-                      repository.users.map(&:name).join(", "),
+                      repository.display_users.map { |user| person_name(user) }.join(", "),
                       Rails.application.routes.url_helpers.repository_path(
                         id: repository.id,
-                        user_username: repository.user_username
+                        user_username: repository.display_user.username
                       ),
                       repository.categories.map(&:name).join(", ")
                     ],
@@ -749,14 +763,14 @@ class ReportGenerator
       ["Training Type", session.training&.name_en || UNKNOWN],
       ["Location", session.space&.name || UNKNOWN_SPACE],
       ["Date", session.created_at.strftime("%Y-%m-%d %H:%M")],
-      ["Instructor", session.user&.name || UNKNOWN]
+      ["Instructor", person_name(session.user) || UNKNOWN]
     ]
   end
   private_class_method :session_summary_rows
 
   def self.generate_training_session_report(id)
     session =
-      TrainingSession.includes(:user, :users, :space, :training).find(id)
+      TrainingSession.includes(:user, :display_users, :space, :training).find(id)
 
     spreadsheet = Axlsx::Package.new
 
@@ -769,14 +783,16 @@ class ReportGenerator
           sheet.add_row row, types: TEXT
         end
         sheet.add_row ["Course", session.course], types: TEXT
-        sheet.add_row ["Number of Trainees", session.users.length]
+        sheet.add_row ["Number of Trainees", session.display_users.length]
 
         sheet.add_row # spacing
 
         table_header(sheet, %w[Name Email])
 
-        session.users.each do |student|
-          sheet.add_row [student.name, student.email], types: TEXT
+        # The session's own trainer can download this workbook, and a deleted
+        # account's profile is for admins only: no email for one.
+        session.display_users.each do |student|
+          sheet.add_row [person_name(student), (student.email unless student.deleted?)], types: TEXT
         end
       end
 
@@ -807,7 +823,7 @@ class ReportGenerator
         table_header(sheet, %w[Name Email])
 
         lab_sessions.each do |lab_session|
-          sheet.add_row [lab_session.user.name, lab_session.user.email],
+          sheet.add_row [person_name(lab_session.user), lab_session.user.email],
                         types: TEXT
         end
       end
@@ -903,7 +919,7 @@ class ReportGenerator
           status = kit.delivered? ? "Delivered" : "Not yet delivered"
           sheet.add_row [
                           kit.proficient_project.title,
-                          kit_buyer(kit),
+                          person_name(kit.display_user),
                           kit.created_at,
                           status
                         ],
@@ -913,13 +929,6 @@ class ReportGenerator
 
     spreadsheet
   end
-
-  # The buyer as the staff pages name them, a deleted account marked; blank
-  # for a kit without a user.
-  def self.kit_buyer(kit)
-    I18n.with_locale(WORKBOOK_LOCALE) { ApplicationController.helpers.staff_user_name(kit.display_user) }
-  end
-  private_class_method :kit_buyer
 
   # @param [DateTime] start_date
   # @param [DateTime] end_date
@@ -941,6 +950,7 @@ class ReportGenerator
             ts[:level].minimum.as("training_level"),
             ts[:course].minimum.as("course_name"),
             uu[:name].minimum.as("instructor_name"),
+            Arel.sql("bool_or(trainers.deleted)").as("instructor_deleted"),
             ts[:created_at].minimum.as("date"),
             s[:name].minimum.as("space_name"),
             u[:id].count.as("attendee_count")

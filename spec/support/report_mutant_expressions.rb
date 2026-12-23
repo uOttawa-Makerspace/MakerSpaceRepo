@@ -57,7 +57,7 @@ module ReportMutantExpressions
       :grouped_visits_table,
       :program_label
     )
-  KITS = of(:generate_kit_purchased_report, :kit_buyer)
+  KITS = of(:generate_kit_purchased_report)
   PRESENT_USERS = of(:generate_space_present_users_report)
   NEW_PROJECTS =
     of(

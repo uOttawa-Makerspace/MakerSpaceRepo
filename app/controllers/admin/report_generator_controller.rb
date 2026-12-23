@@ -173,7 +173,9 @@ class Admin::ReportGeneratorController < AdminAreaController
     @space_count = with_unknown_first(@training_sessions.map { |session| session_space_name(session) })
     by_training = @training_sessions.group_by { |session| session.training.name_en }
     @trainings_count = by_training.transform_values(&:count)
-    @attendance_count = by_training.transform_values { |sessions| sessions.sum { |session| session.users.count } }
+    attendees = @training_sessions.joins(:display_users).group(:id).count
+    @attendance_count =
+      by_training.transform_values { |sessions| sessions.sum { |session| attendees.fetch(session.id, 0) } }
   end
 
   def new_projects
@@ -347,35 +349,24 @@ class Admin::ReportGeneratorController < AdminAreaController
     @weekends = weekend_days
     @lab_sessions =
       Space.order(:name).map do |space|
-        [
-          space.name,
-          # Full weeks
-          LabSession
-            .strict_loading
-            .joins(:user)
-            .where(
-              created_at: @report_window,
-              space: space
-            )
-            .group(:user)
-            .order('count(users.id) desc')
-            .limit(20)
-            .count,
-          # Weekend only, by the weekday in the application time zone
-          LabSession
-            .strict_loading
-            .joins(:user)
-            .where(created_at: @report_window, space: space)
-            .where(
-              "EXTRACT(DOW FROM (lab_sessions.created_at AT TIME ZONE 'UTC') AT TIME ZONE ?) IN (0, 6)",
-              Time.zone.tzinfo.name
-            )
-            .group(:user)
-            .order('count(users.id) desc')
-            .limit(20)
-            .count
-        ]
+        visits = LabSession.strict_loading.joins(:user).where(created_at: @report_window, space: space)
+        [space.name, top_visitors(visits), top_visitors(on_weekends(visits))]
       end
+  end
+
+  # The visits made on a Saturday or a Sunday in the application time zone.
+  def on_weekends(visits)
+    visits.where(
+      "EXTRACT(DOW FROM (lab_sessions.created_at AT TIME ZONE 'UTC') AT TIME ZONE ?) IN (0, 6)",
+      Time.zone.tzinfo.name
+    )
+  end
+
+  # { visitor => number of visits } of the 20 with the most, deleted accounts included: grouping by the
+  # association would look the users up without them.
+  def top_visitors(visits)
+    counts = visits.group(:user_id).order('count(users.id) desc').limit(20).pluck(:user_id, Arel.star.count).to_h
+    User.including_deleted.in_order_of(:id, counts.keys).index_with { |user| counts.fetch(user.id) }
   end
 
   def weekend_days

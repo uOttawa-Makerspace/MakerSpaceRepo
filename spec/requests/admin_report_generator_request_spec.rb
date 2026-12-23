@@ -347,7 +347,9 @@ RSpec.describe "Admin report generator", type: :request, mutant_expression: "Adm
     end
   end
 
-  describe "frequent visitors list", mutant_expression: "Admin::ReportGeneratorController#frequent_visitors" do
+  describe "frequent visitors list", mutant_expression: %w[Admin::ReportGeneratorController#frequent_visitors
+                                                           Admin::ReportGeneratorController#top_visitors
+                                                           Admin::ReportGeneratorController#on_weekends] do
     before { c18_sign_in(:admin) }
 
     let(:zone) { Time.find_zone("America/Toronto") }

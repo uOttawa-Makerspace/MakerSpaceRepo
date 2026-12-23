@@ -9,7 +9,7 @@ module DisplayUserHelper
 
     label = user.public_send(attribute)
     label = label.titleize if titleize
-    user.deleted? ? t("users.deleted_account", name: label) : label
+    DisplayUser.marked(label, deleted: user.deleted?)
   end
 
   # For a page that staff and other people open: the block, which shows the person, or for anyone but staff the

@@ -6,6 +6,7 @@ class Repository < ApplicationRecord
   include Reputable
   include Hideable
   include Makeable
+  include DisplayUser
   require 'bcrypt'
 
   # The words search matches (a column PostgreSQL computes from title and description), read in SQL only by
@@ -21,6 +22,9 @@ class Repository < ApplicationRecord
 
   # And the rest of the members added to the repo
   has_and_belongs_to_many :users
+  # The owner and the members with deleted accounts included: what reports name.
+  display_user_for :user
+  display_users_for :users
   belongs_to :project_proposal, optional: true
 
   has_many :photos, -> { order(position: :asc, id: :asc) }, dependent: :destroy, inverse_of: :repository
