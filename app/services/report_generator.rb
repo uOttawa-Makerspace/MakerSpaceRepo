@@ -962,7 +962,8 @@ class ReportGenerator
           "LEFT JOIN spaces ON spaces.id=training_sessions.space_id"
         ) # some don't have space id?
         .group(ts[:id])
-        .order(ts[:created_at].minimum)
+        # Oldest first. reorder: the model's default order is by last change.
+        .reorder(ts[:created_at].minimum, ts[:id])
         .to_sql
 
     ActiveRecord::Base.connection.exec_query(query)

@@ -326,6 +326,39 @@ RSpec.describe ReportGenerator do
       expect(rows.last[5]).to be_nil
     end
 
+    def session_courses
+      rows = grid(described_class.generate_trainings_report(from, to))["Report"]
+      header = rows.index { |row| row.first(2) == %w[Training Level] }
+      rows.drop(header + 1).map { |row| row[2] }
+    end
+
+    # Each course's session, created in this order, last changed so many days after March 10.
+    def sessions_changed(rows)
+      rows.each do |course, created_at, changed|
+        create(:training_session, space: alpha, training: laser, course: course, created_at: created_at)
+          .update_columns(updated_at: march_10 + changed.days)
+      end
+    end
+
+    it "lists the sessions oldest first, whenever each was last changed" do
+      sessions_changed([["Second", march_10 + 1.day, 9], ["Third", march_10 + 2.days, 3], ["First", march_10, 1]])
+      expect(session_courses).to eq(%w[First Second Third])
+    end
+
+    it "lists sessions created at the same time in the order they were made" do
+      sessions_changed([["One", march_10, 1], ["Two", march_10, 2], ["Three", march_10, 3]])
+      expect(session_courses).to eq(%w[One Two Three])
+    end
+
+    it "lists the trainings of the summary in the order of their first session" do
+      [[laser, 1, 9], [saw, 0, 1]].each do |training, created, changed|
+        create(:training_session, space: alpha, training: training, created_at: march_10 + created.days)
+          .update_columns(updated_at: march_10 + changed.days)
+      end
+      rows = grid(described_class.generate_trainings_report(from, to))["Report"]
+      expect(rows[5..6].map(&:first)).to eq(%w[Saw Laser])
+    end
+
     it "takes the sessions from the first to the last instant of the range" do
       { "After" => to + 1.second, "Last" => to, "Third" => march_10 + 1.day, "Before" => from - 1.second,
         "Second" => march_10, "First" => from }.each do |course, at|
