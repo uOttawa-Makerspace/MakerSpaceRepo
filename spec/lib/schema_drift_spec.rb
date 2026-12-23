@@ -366,6 +366,23 @@ RSpec.describe SchemaDrift do
     end
   end
 
+  # Each database has migrations of its own, and their versions say nothing about one another.
+  it "runs only a database's own folder of migrations, also when another folder has the same version" do
+    commit_base("db/schema.rb" => base_schema, "db/queue_schema.rb" => schema("1", ""))
+    add_size
+    head_schema(name_column, state_column, state_check, 't.integer "size"')
+    write("db/queue_schema.rb", schema("2020_02_01_000000", "  create_table \"jobs\", force: :cascade do |t|\n  end\n"))
+    write("db/queue_migrate/20200201000000_create_jobs.rb", <<~RUBY)
+      class CreateJobs < ActiveRecord::Migration[8.1]
+        def change
+          create_table :jobs
+        end
+      end
+    RUBY
+
+    expect(run.problems).to eq([])
+  end
+
   describe "what changed" do
     let(:old) { "db/migrate/20200101000000_old.rb" }
 
@@ -478,6 +495,13 @@ RSpec.describe SchemaDrift do
       schema = "#{table('t.string "b"', 't.string "z"', 't.index ["z"]')}#{foreign_key}"
 
       expect(described_class.like(model, schema)).to eq(model)
+    end
+
+    it "puts more than two columns in that order, wherever each one stands" do
+      names = %w[z b m a k]
+      columns = names.map { |name| "t.string \"#{name}\"" }
+
+      expect(described_class.like(table(*columns), table(*columns.rotate(2)))).to eq(table(*columns))
     end
 
     it "does so in every table, with the columns the other lacks as they stand to each other" do
