@@ -6,7 +6,8 @@ require "rails_helper"
 # visits already loaded: reading them afterwards runs no further query.
 RSpec.describe "Space visit history",
   type: :model,
-  mutant_expression: ["Space#signed_in_users_with_history", "Space#with_visit_history"] do
+  mutant_expression: %w[Space#signed_in_users_with_history Space#with_visit_history
+                        Space#recently_signed_out_users] do
   let(:space) { create(:space) }
   let(:inside) { create(:user, :regular_user) }
   let(:also_inside) { create(:user, :regular_user) }

@@ -1926,7 +1926,7 @@
 11	StaffDashboardHelper#previous_visit_text
 18	StaffDashboardHelper#return_no_waiver_id
 19	StaffDashboardHelper#space_names
-34	StaffDashboardHelper#visit_text
+1	StaffDashboardHelper#visit_text
 16	StaffExternalUnavailability#fetch_calendar
 5	StaffExternalUnavailability#ics_url_is_fetchable
 9	StaffExternalUnavailability#occurrences_in
@@ -1961,7 +1961,7 @@
 1	StaticPagesController#shadowing_shift_entries
 22	StaticPagesController#simpli_events_response
 2	StaticPagesController#skill_entries
-8	StaticPagesController#track_progress_entries
+6	StaticPagesController#track_progress_entries
 30	StockFileGuard#http_cache_forever
 27	StockFileGuard#refuse_unserved_file
 9	StockFileGuard#requested_blob

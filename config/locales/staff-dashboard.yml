@@ -5,6 +5,7 @@ en:
   staff_dashboard:
     welcome_to: "Welcome to"
     visit: "%{time} ago at %{space}"
+    visit_now: "now at %{space}"
     users_inside:
       one: "%{count} user inside %{space}"
       other: "%{count} users inside %{space}"
@@ -100,6 +101,7 @@ fr:
   staff_dashboard:
     welcome_to: "Bienvenue à"
     visit: "il y a %{time} à %{space}"
+    visit_now: "maintenant à %{space}"
     users_inside:
       one: "%{count} utilisateur dans %{space}"
       other: "%{count} utilisateurs dans %{space}"

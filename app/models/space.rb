@@ -91,14 +91,14 @@ class Space < ApplicationRecord
       visible_lab_sessions
         .merge(LabSession.ended)
         .where.not(user_id: lab_sessions.active.where.not(user_id: nil).select(:user_id))
-        .order(sign_out_time: :asc)
+        .order(sign_out_time: :asc, id: :asc)
         .last(20)
         .map(&:user)
         .uniq
     with_visit_history(users)
     preload_row_memberships(users)
 
-    users.sort_by { |user| user.latest_lab_session_in(self).sign_out_time }.reverse
+    users.sort_by { |user| user.latest_lab_session_in(self).values_at(:sign_out_time, :id) }.reverse
   end
 
   def visible_lab_sessions

@@ -179,11 +179,11 @@ RSpec.describe "Home page fragment cache key", type: :request, mutant_expression
     end
 
     it "shows the store's collections once they are read again" do
-      expect(card_text("Makerstore")).not_to include("Filament")
+      expect(card_text("MakerStore")).not_to include("Filament")
       data_cache.write("HomeStoreCollections",
                        [StoreCollection.new(title: "Filament", url: "https://makerstore.ca/collections/filament",
                                             image_url: "https://cdn.example.com/filament.png")])
-      expect(card_text("Makerstore")).to include("Filament")
+      expect(card_text("MakerStore")).to include("Filament")
     end
 
     it "shows the member's own projects as they are now" do

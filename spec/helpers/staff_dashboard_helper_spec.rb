@@ -30,8 +30,31 @@ RSpec.describe StaffDashboardHelper, type: :helper do
       expect(helper.last_seen_text(user)).to eq("about 2 hours ago at Here Lab")
     end
 
+    it "says where somebody is now while the visit goes on, not when its planned end is" do
+      visit_of(makerspace, ended: 6.hours.from_now)
+
+      expect(helper.last_seen_text(user)).to eq("now at Here Lab")
+      expect(I18n.with_locale(:fr) { helper.last_seen_text(user) }).to eq("maintenant à Here Lab")
+    end
+
+    it "counts from a visit that ends at this very moment, which is over" do
+      visit_of(makerspace, ended: Time.zone.now)
+
+      expect(helper.last_seen_text(user)).to eq("less than a minute ago at Here Lab")
+    end
+
     it "is blank for a user who never signed in" do
       expect(helper.last_seen_text(user)).to be_nil
+    end
+  end
+
+  describe "#departure_text" do
+    it "counts from the end of the newest visit to the space, and says \"now\" while it goes on" do
+      visit_of(makerspace, ended: 2.hours.ago)
+      visit_of(elsewhere, ended: 1.hour.from_now)
+
+      expect(helper.departure_text(user, makerspace)).to eq("about 2 hours ago at Here Lab")
+      expect(helper.departure_text(user, elsewhere)).to eq("now at Elsewhere Lab")
     end
   end
 
@@ -42,6 +65,13 @@ RSpec.describe StaffDashboardHelper, type: :helper do
       visit_of(makerspace, ended: 2.hours.ago)
 
       expect(helper.previous_visit_text(user)).to eq("3 days ago at Elsewhere Lab")
+    end
+
+    it "says \"now\" when the visit before the newest one still goes on" do
+      visit_of(elsewhere, ended: 2.hours.from_now)
+      visit_of(makerspace, ended: 3.hours.from_now)
+
+      expect(helper.previous_visit_text(user)).to eq("now at Elsewhere Lab")
     end
 
     it "is blank on a first visit" do
