@@ -326,6 +326,7 @@ fr:
     project_kits:
       not_created: "La trousse n'a pas été créée."
       not_deleted: "La trousse n'a pas été supprimée."
+      not_delivered: "La trousse n'a pas été marquée comme livrée."
     key_requests:
       not_created: "La demande de clé n'a pas été commencée."
       step_not_saved: "Cette étape de la demande de clé n'a pas été enregistrée."

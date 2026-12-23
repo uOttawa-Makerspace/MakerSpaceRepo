@@ -326,6 +326,7 @@ en:
     project_kits:
       not_created: "The kit was not created."
       not_deleted: "The kit was not deleted."
+      not_delivered: "The kit was not marked as delivered."
     key_requests:
       not_created: "The key request was not started."
       step_not_saved: "This step of the key request was not saved."

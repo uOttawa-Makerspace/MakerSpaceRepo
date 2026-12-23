@@ -49,8 +49,9 @@ class ProjectKitsController < DevelopmentProgramsController
     kit = ProjectKit.find_by(id: params[:project_kit_id])
 
     if kit
-      kit.update(delivered: true)
-      flash[:notice] = "The kit has been marked as delivered."
+      write_flash(kit, "errors.project_kits.not_delivered", "The kit has been marked as delivered.") do
+        kit.update(delivered: true)
+      end
     else
       flash[:alert] = "Project kit ID was not found."
     end
