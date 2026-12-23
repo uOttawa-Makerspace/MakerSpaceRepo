@@ -137,22 +137,14 @@ class ProficientProjectsController < DevelopmentProgramsController
   def complete_project
     order_items =
       current_user.order_items.completed_order.where(
-        proficient_project_id: @proficient_project.id
+        proficient_project_id: @proficient_project
       )
     if !order_items.present?
-      flash[:alert] = I18n.t("errors.shop.projects.not_found")
-    elsif !order_items.in_progress.exists?
-      flash[:alert] = I18n.t("errors.shop.projects.not_in_progress")
-    elsif (submission = order_items.in_progress.first).update(
-          submission_params.merge(status: "Waiting for approval")
-        )
-      MsrMailer.send_admin_pp_evaluation(@proficient_project).deliver_later
-      MsrMailer.send_user_pp_evaluation(@proficient_project, current_user).deliver_later
-      flash[
-        :notice
-      ] = "Congratulations on submitting this proficient project! The proficient project will now be reviewed by an admin in around 5 business days."
+      flash[:alert] = t("errors.shop.projects.not_found")
+    elsif (submission = order_items.in_progress.first)
+      submit(submission)
     else
-      flash[:alert] = validation_message(submission, "errors.shop.projects.submit_invalid")
+      flash[:alert] = t("errors.shop.projects.not_in_progress")
     end
     redirect_to @proficient_project
   end
@@ -212,7 +204,9 @@ class ProficientProjectsController < DevelopmentProgramsController
          )
          .blank? && !current_user.staff?
         redirect_to development_programs_path
-        flash[:alert] = t("errors.shop.projects.no_access")
+        # an alert on its way to the project page says why, so it is carried on instead
+        flash[:alert] ||= t("errors.shop.projects.no_access")
+        flash.keep(:alert)
       end
   end
 
@@ -239,6 +233,27 @@ class ProficientProjectsController < DevelopmentProgramsController
   # What the approve and revoke forms post: the staff comment only. The submitted files stay as the member sent them.
   def review_params
     params.require(:order_item).permit(:admin_comments)
+  end
+
+  # Sends the member's item for approval, then mails the admins and the member.
+  def submit(submission)
+    if submission.submit_for_approval(submission_params)
+      MsrMailer.send_admin_pp_evaluation(@proficient_project).deliver_later
+      MsrMailer.send_user_pp_evaluation(@proficient_project, current_user).deliver_later
+      flash[
+        :notice
+      ] = "Congratulations on submitting this proficient project! The proficient project will now be reviewed by an admin in around 5 business days."
+    else
+      flash[:alert] = submission_refusal(submission)
+    end
+  end
+
+  # Why a submission was not taken: its order was cancelled, it did not save, or it is no longer in progress.
+  def submission_refusal(submission)
+    return t("errors.shop.projects.order_cancelled") if submission.errors.added?(:order, :cancelled)
+    return validation_message(submission, "errors.shop.projects.submit_invalid") if submission.errors.any?
+
+    t("errors.shop.projects.not_in_progress")
   end
 
   # Awards the badge for a submission waiting for approval, then mails the result. A submission in

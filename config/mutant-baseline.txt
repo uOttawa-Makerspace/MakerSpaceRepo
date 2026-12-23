@@ -1371,7 +1371,6 @@
 3	ProficientProject#training_requirement_pairs
 1	ProficientProjectsController#approve_project
 4	ProficientProjectsController#award
-4	ProficientProjectsController#complete_project
 3	ProficientProjectsController#create
 5	ProficientProjectsController#create_files
 5	ProficientProjectsController#destroy
