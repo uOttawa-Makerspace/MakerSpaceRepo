@@ -119,7 +119,7 @@ class Admin::UsersController < AdminAreaController
       MsrMailer.email_confirmation_email(
         new_email,
         @edit_admin_user,
-        @edit_admin_user.generate_email_change_token(new_email)
+        MailedLink.request(@edit_admin_user, :email_change, new_email: new_email)
       ).deliver_now
 
       redirect_to edit_admin_user_path(@edit_admin_user),

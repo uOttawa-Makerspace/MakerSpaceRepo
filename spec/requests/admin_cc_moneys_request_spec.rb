@@ -104,10 +104,12 @@ RSpec.describe "Admin CC money claim email",
       expect(unlinked.claim_token_generation).to eq(1)
     end
 
-    it "logs who resent it" do
+    it "logs who resent it, by id and without the address" do
       allow(Rails.logger).to receive(:info)
       resend
-      expect(Rails.logger).to have_received(:info).with(/CC claim email for cc_money #{unlinked.id} resent to #{buyer} by user #{admin.id}/)
+      expect(Rails.logger).to have_received(:info)
+        .with(/CC claim email for cc_money #{unlinked.id} resent by user #{admin.id} at /)
+      expect(Rails.logger).not_to have_received(:info).with(a_string_including(buyer))
     end
 
     it "records the resend: admin, address and row, once per sent resend" do

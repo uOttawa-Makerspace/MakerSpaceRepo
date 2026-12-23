@@ -17,6 +17,7 @@ class User < ApplicationRecord
   include SniffedUploadValidation
   include DateRangeFilterable
   include SearchableByText
+  include MailedLinks
 
   # ============================================
   # Constants
@@ -504,9 +505,10 @@ class User < ApplicationRecord
   EMAIL_CHANGE_VERIFIER = -> { Rails.application.message_verifier(:email_change) }
 
   # purpose-scoped, expiring reset token that dies with the
-  # password it was issued for (the digest changes on every reset).
+  # password it was issued for (the digest changes on every reset)
+  # and with the email address it was mailed to (letter case aside). The token holds a keyed digest of the two.
   generates_token_for :password_reset, expires_in: 2.hours do
-    password&.last(10)
+    MailedLink.keyed_digest([password&.last(10), self.class.normalize_value_for(:email, email)])
   end
 
   # confirmation (3 days, dies once confirmed) and unlock (1 hour, dies
@@ -519,8 +521,8 @@ class User < ApplicationRecord
     [locked, locked_until&.to_i]
   end
 
-  # Whether a password reset or unlock link is still accepted: the same lookup the links' pages use, so the
-  # mailer (at delivery) and the controller (at click) cannot disagree.
+  # Whether a password reset or unlock link is still accepted: the lookup the links' pages use, and the one the
+  # mailer uses for a mail queued with a ready token.
   def self.password_reset_link_valid?(token)
     find_by_token_for(:password_reset, token).present?
   end
@@ -1096,8 +1098,7 @@ class User < ApplicationRecord
   end
 
   def send_unlock_email
-    user_hash = generate_token_for(:account_unlock)
-    MsrMailer.unlock_account(self, user_hash).deliver_later
+    MsrMailer.unlock_account(self, MailedLink.request(self, :account_unlock)).deliver_later
   end
 
   def token(exp = 14.days.from_now.to_i)
@@ -1111,11 +1112,9 @@ class User < ApplicationRecord
   # bound to this user, the target address, the current address
   # (so it is single-use: it dies once the address changes) and the
   # token_version (so a password change/reset or an admin lock ends a pending
-  # change too); purpose-scoped, valid for 24 hours.
+  # change too); purpose-scoped, valid for EMAIL_CHANGE_LIFETIME.
   def generate_email_change_token(new_email)
-    EMAIL_CHANGE_VERIFIER.call.generate(
-      [id, new_email, email, token_version], purpose: :email_change, expires_in: 24.hours
-    )
+    sign_link(:email_change, link_payload(:email_change, new_email:), expires_at: MailedLinks::EMAIL_CHANGE_LIFETIME.from_now)
   end
 
   # Returns [user, new_email] for a live token, nil otherwise.
@@ -1147,7 +1146,7 @@ class User < ApplicationRecord
   end
 
   def send_password_reset
-    MsrMailer.forgot_password(email, generate_token_for(:password_reset)).deliver_later
+    MsrMailer.forgot_password(email, MailedLink.request(self, :password_reset)).deliver_later
   end
 
   # ============================================

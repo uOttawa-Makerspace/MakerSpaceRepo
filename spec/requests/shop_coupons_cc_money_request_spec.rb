@@ -491,6 +491,46 @@ RSpec.describe "Shop coupons and cc money (HTTP contract)",
         expect(response.headers["Location"]).to end_with("/rewards/a%20b")
       end
 
+      {
+        "/cc_moneys/" => "http://www.example.com/rewards",
+        "/cc_moneys?" => "http://www.example.com/rewards",
+        "/cc_moneys/one/two/" => "http://www.example.com/rewards/one/two",
+        "/cc_moneys//one" => "http://www.example.com/rewards/one",
+        "/cc_moneys/%C3%A9%3F%23?a=%20b+c&a=d%26e&f" => "http://www.example.com/rewards/%C3%A9%3F%23?a=%20b+c&a=d%26e&f",
+        "/cc_moneys?x=%ff&y[]=1&y[z]=2" => "http://www.example.com/rewards?x=%ff&y[]=1&y[z]=2"
+      }.each do |old, target|
+        it "answers #{old} with a permanent redirect to #{target}" do
+          get old
+
+          expect(response).to have_http_status(:moved_permanently)
+          expect(response.headers["Location"]).to eq(target)
+          expect(response.body).to eq("")
+          expect(response.media_type).to eq("text/html")
+        end
+      end
+
+      it "keeps the scheme, host and port of the request in the target" do
+        https!
+        host! "rewards.example.test:8443"
+        get "/cc_moneys/link_cc_to_user?token=abc"
+
+        expect(response.headers["Location"]).to eq("https://rewards.example.test:8443/rewards/link_cc_to_user?token=abc")
+      end
+
+      it "answers a HEAD request the same way" do
+        head "/cc_moneys?from=mail"
+
+        expect(response).to have_http_status(:moved_permanently)
+        expect(response.headers["Location"]).to eq("http://www.example.com/rewards?from=mail")
+      end
+
+      it "passes on a query with letters nobody encoded" do
+        get "/cc_moneys", env: { "QUERY_STRING" => "x=\xC3\xA9".b }
+
+        expect(response).to have_http_status(:moved_permanently)
+        expect(response.headers["Location"].b).to eq("http://www.example.com/rewards?x=\xC3\xA9".b)
+      end
+
       it "answers a line break in a segment with a redirect or a 404, never an error, and sets no extra header" do
         get "/cc_moneys/x%0d%0aSet-Cookie:%20a=b"
         expect(response.status).to be_in([301, 404])

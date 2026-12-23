@@ -8,9 +8,12 @@ class MsrMailer < ApplicationMailer
     "TrainingAttendees.xlsx" => :generate_training_attendees_report
   }.freeze
 
-  def confirmation_email(user, hash)
+  # The +link+ of the mails below is a MailedLink request: the token is made here, when the mail is built.
+  def confirmation_email(user, link)
     @user = user
-    @hash = hash
+    @hash = link_token(link)
+    return skip_dead_link("confirmation_email", "user #{user.id}") unless @hash
+
     mail(to: @user.email)
   end
 
@@ -24,10 +27,12 @@ class MsrMailer < ApplicationMailer
     mail(to: @user.email, subject: @subject)
   end
 
-  def email_confirmation_email(new_email, user, token)
+  def email_confirmation_email(new_email, user, link)
     @new_email = new_email
     @user = user
-    @token = token
+    @token = link_token(link)
+    return skip_dead_link("email_confirmation_email", "user #{user.id}") unless @token
+
     mail(to: new_email, locale: user.locale)
   end
 
@@ -62,9 +67,11 @@ class MsrMailer < ApplicationMailer
     )
   end
 
-  def send_cc_money_email(email, cc, hash)
+  def send_cc_money_email(email, cc, link)
     @cc = cc
-    @hash = hash
+    @hash = link_token(link)
+    return skip_dead_link("send_cc_money_email", "cc_money #{link[:record].id}") unless @hash
+
     mail(to: email) # subject from msr_mailer.send_cc_money_email.subject, in the recipient's language
   end
 
@@ -116,11 +123,11 @@ class MsrMailer < ApplicationMailer
   end
 
   # Mail can wait in the queue or be retried for hours, so the link is checked when the mail is built: one
-  # whose link has expired is not sent (the person asks again).
-  def forgot_password(email, token)
-    return skip_expired_link("forgot_password", User.find_by(email: email)&.id) unless User.password_reset_link_valid?(token)
+  # whose link no longer applies is not sent (the person asks again).
+  def forgot_password(email, link)
+    @token = link_token(link) { User.password_reset_link_valid?(link) }
+    return skip_dead_link("forgot_password", "user #{reset_user_id(email, link).inspect}") unless @token
 
-    @token = token
     mail(to: email)
   end
 
@@ -323,11 +330,11 @@ class MsrMailer < ApplicationMailer
     )
   end
 
-  def unlock_account(user, user_hash)
-    return skip_expired_link("unlock_account", user.id) unless User.unlock_link_valid?(user_hash)
+  def unlock_account(user, link)
+    @user_hash = link_token(link) { User.unlock_link_valid?(link) }
+    return skip_dead_link("unlock_account", "user #{user.id}") unless @user_hash
 
     @user = user
-    @user_hash = user_hash
     mail(to: @user.email)
   end
 
@@ -359,8 +366,22 @@ class MsrMailer < ApplicationMailer
     @app_version = app_version
   end
 
+  # The token for a MailedLink request, nil when the link no longer applies.
+  # A mail queued before mails were given requests holds a ready token, a String. The block says whether it still
+  # works; without one it is sent. Once no such mail is left in the queue, remove this branch, the blocks and
+  # reset_user_id's lookup by address.
+  def link_token(link)
+    return MailedLink.token(link) unless link.is_a?(String)
+
+    link if !block_given? || yield
+  end
+
+  def reset_user_id(email, link)
+    link.is_a?(String) ? User.find_by(email: email)&.id : link[:record].id
+  end
+
   # Building no mail makes Action Mailer deliver nothing. The token itself is never logged.
-  def skip_expired_link(mail_name, user_id)
-    Rails.logger.info("MsrMailer##{mail_name} not sent: its link expired before delivery (user #{user_id.inspect})")
+  def skip_dead_link(mail_name, record)
+    Rails.logger.info("MsrMailer##{mail_name} not sent: its link no longer applies (#{record})")
   end
 end
