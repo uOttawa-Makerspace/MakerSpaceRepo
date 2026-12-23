@@ -45,4 +45,11 @@ RSpec.describe MutationCheck::Baseline do
 
     expect(File.read(file.path)).to eq("4\tCart#total\n1\tCart.find\n7\tOther#untouched\n")
   end
+
+  it "rewrites the file sorted by method, also after a line written by hand out of order" do
+    File.write(file.path, "7\tOther#untouched\n4\tCart#total\n")
+    baseline({ "Cart#total" => 4 }).rewrite
+
+    expect(File.read(file.path)).to eq("4\tCart#total\n7\tOther#untouched\n")
+  end
 end

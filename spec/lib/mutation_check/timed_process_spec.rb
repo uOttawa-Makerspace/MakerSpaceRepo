@@ -34,11 +34,28 @@ RSpec.describe MutationCheck::TimedProcess do
     described_class.new(command(script), log: log.path, limit: limit, grace: grace).run
   end
 
+  # Runs a command whose output goes to a pipe, and starts the time limit only once the command has printed a line:
+  # run calls Process.detach between the spawn and the limit. A command that dies first closes the pipe, so nothing
+  # waits for a line that will not come. Returns the process, that line and what was printed after it.
+  def run_once_ready(script, **options)
+    reader, writer = IO.pipe
+    ready = nil
+    allow(Process).to receive(:detach).and_wrap_original do |detach, pid|
+      writer.close
+      ready = reader.gets
+      detach.call(pid)
+    end
+    process = described_class.new(command(script), log: writer, limit: 0, **options).run
+    [ process, ready, reader.read ]
+  ensure
+    reader.close
+  end
+
   it "returns the status and the output of a command that ends by itself" do
     process = run("puts 'done'; $stderr.write('and said'); exit 3")
 
     expect(process.status.exitstatus).to eq(3)
-    expect(process).not_to be_stopped
+    expect(process.stopped?).to be(false)
     expect(File.read(log.path)).to include("done", "and said")
   end
 
@@ -50,16 +67,40 @@ RSpec.describe MutationCheck::TimedProcess do
   end
 
   it "kills a command that does not stop when interrupted, with what it started" do
-    reader, writer = IO.pipe
     started = "trap(:INT, 'IGNORE'); child = Process.spawn('sleep 60 && echo survived'); "
     noted = "File.write(#{pids.path.dump}, child.to_s + ' ', mode: 'a'); puts 'ready'; STDOUT.flush; sleep 60"
-    # the limit is long enough for the trap to be set: the command says so before it is interrupted
-    process = described_class.new(command(started + noted), log: writer, limit: 5, grace: 0).run
-    writer.close
+
+    process, ready, rest = run_once_ready(started + noted, grace: 0)
 
     expect(process).to be_stopped
     expect(process.status.termsig).to eq(Signal.list.fetch("KILL"))
-    # the read ends only once every process holding the pipe is gone, and a survivor would say so
-    expect(reader.read).to eq("ready\n")
+    # the rest is read only once every process holding the pipe is gone, and a survivor would have said so
+    expect([ ready, rest ]).to eq([ "ready\n", "" ])
+  end
+
+  it "gives an interrupted command the time to end by itself, so that mutant can write what it has" do
+    process, ready, = run_once_ready("trap(:INT) { sleep 2; exit 5 }; puts 'ready'; STDOUT.flush; sleep 60")
+
+    expect(ready).to eq("ready\n")
+    expect(process).to be_stopped
+    expect(process.status.exitstatus).to eq(5)
+  end
+
+  it "kills what a command that ended by itself left running in its group" do
+    reader, writer = IO.pipe
+    started = "child = Process.spawn('sleep 60 && echo survived'); "
+    noted = "File.write(#{pids.path.dump}, child.to_s + ' ', mode: 'a'); puts 'started'"
+    described_class.new(command(started + noted), log: writer, limit: 60).run
+    writer.close
+
+    # as above: the read ends only once nothing that holds the pipe is left
+    expect(reader.read).to eq("started\n")
+    reader.close
+  end
+
+  it "says that a command cannot be started" do
+    missing = [ "/no/such/command" ]
+
+    expect { described_class.new(missing, log: log.path, limit: 60).run }.to raise_error(Errno::ENOENT)
   end
 end

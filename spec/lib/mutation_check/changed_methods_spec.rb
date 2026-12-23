@@ -63,6 +63,21 @@ RSpec.describe MutationCheck::ChangedMethods,
     expect(subjects("+9", "+12")).to eq([ "Shop::Cart.find", "Shop::Cart.empty" ])
   end
 
+  it "names a method with a dot after a class << self that is written inside another" do
+    File.write(File.join(root, "app/models/cart.rb"), <<~RUBY)
+      class Cart
+        class << self
+          class << self
+          end
+
+          def find = 1
+        end
+      end
+    RUBY
+
+    expect(subjects("+6")).to eq([ "Cart.find" ])
+  end
+
   it "names nothing for a change outside every method" do
     expect(subjects("+3")).to be_empty
   end
@@ -142,5 +157,85 @@ RSpec.describe MutationCheck::ChangedMethods,
     text = "#{diff('+6')}#{deleted}"
 
     expect(described_class.new(diff: text, root: root).files).to eq([ "app/models/cart.rb" ])
+  end
+
+  it "reads each file of a diff and lists them by path, also when git was told another order" do
+    File.write(File.join(root, "app/models/bag.rb"), "class Bag\n  def size = 1\nend\n")
+    text = diff("+6") + diff("+2", path: "app/models/bag.rb")
+    result = described_class.new(diff: text, root: root)
+
+    expect(result.files).to eq(%w[app/models/bag.rb app/models/cart.rb])
+    expect(result.methods.map { |method| [ method.subject, method.path ] })
+      .to eq([ [ "Bag#size", "app/models/bag.rb" ], [ "Shop::Cart#total", "app/models/cart.rb" ] ])
+  end
+
+  it "takes lines deleted after a later line of a method as a change to it" do
+    expect(subjects("+6,0")).to eq([ "Shop::Cart#total" ])
+  end
+
+  it "names a method defined twice once" do
+    File.write(File.join(root, "app/models/cart.rb"), "class Cart\n  def total = 1\n  def total = 2\nend\n")
+
+    expect(subjects("+2,2")).to eq([ "Cart#total" ])
+  end
+
+  it "names a class written from the top level, and a method after a nested class, by where they are" do
+    File.write(File.join(root, "app/models/cart.rb"), <<~RUBY)
+      class ::Cart
+        def total = 1
+      end
+
+      module Shop
+        class Item
+        end
+
+        def self.find = 2
+      end
+    RUBY
+
+    expect(subjects("+1,10")).to eq([ "Cart#total", "Shop.find" ])
+  end
+
+  it "still takes a method as inside a block after a block nested in it" do
+    File.write(File.join(root, "app/models/cart.rb"), <<~RUBY)
+      module Totals
+        class_methods do
+          [ 1 ].each { |number| number }
+          def total = 1
+        end
+      end
+    RUBY
+
+    expect(changed("+4").map(&:mutable)).to eq([ false ])
+  end
+
+  # git quotes a name with a quote or a backslash in it, even with core.quotepath off; the header of such a file is
+  # not read, and neither may a line of its text that looks like one.
+  it "does not take an added line for the path when git quoted the name in the header" do
+    quoted = <<~'DIFF'
+      diff --git "a/lib/od\"d.rb" "b/lib/od\"d.rb"
+      --- "a/lib/od\"d.rb"
+      +++ "b/lib/od\"d.rb"
+      @@ -1 +1 @@
+      -old
+      +++ b/app/models/cart.rb
+    DIFF
+
+    expect(described_class.new(diff: quoted, root: root).files).to be_empty
+  end
+
+  it "names a method defined inside another one, as one mutant cannot select" do
+    File.write(File.join(root, "app/models/cart.rb"), <<~RUBY)
+      module Totals
+        def self.included(base)
+          base.class_eval do
+            def total = 1
+          end
+        end
+      end
+    RUBY
+
+    expect(changed("+4").map { |method| [ method.subject, method.mutable ] })
+      .to eq([ [ "Totals.included", true ], [ "Totals#total", false ] ])
   end
 end

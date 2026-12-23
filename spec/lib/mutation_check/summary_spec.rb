@@ -108,4 +108,100 @@ RSpec.describe MutationCheck::Summary do
       "`--update` never adds or raises a line")
     expect(text).not_to include("run bin/mutant-changed")
   end
+
+  it "writes the whole report: verdict, table, survivors and what was left out" do
+    unreached = method_result("Cart#new", survivors: 12)
+    unreached.tests = 0
+    methods = [ method_result("Cart#first", survivors: 0), unreached, method_result("Cart#total", survivors: 2),
+      slow_result("Cart#slow") ]
+    in_block = MutationCheck::ChangedMethods::Definition.new(subject: "Cart.in_block", path: "app/models/cart.rb")
+    expected_subjects = methods.map(&:subject) + %w[Cart#late Cart#later]
+    diffs = (1..10).map { |number| "```diff\n-old\n+new #{number}\n```" }.join("\n\n")
+
+    text = summary(methods, expected: expected_subjects, stopped: true, unmutable: [ in_block ])
+
+    expect(text).to eq(<<~MARKDOWN)
+      ## Mutation testing of changed methods
+
+      1 of 3 checked methods have more survivors than config/mutant-baseline.txt allows.
+
+      | Method | Survivors | Baseline | Mutants | Specs run |
+      |---|---:|---:|---:|---:|
+      | `Cart#first` | 0 | 0 | 20 | 3 |
+      | `Cart#new` | 12 | 0 | 20 | 0 |
+      | `Cart#total` | 2 | 2 | 20 | 3 |
+
+      A method with 0 specs run is reached by no example group: describe its class, or tag a request spec with `mutant_expression:` ("Mutation testing" in doc/maintenance.md).
+
+      #{described_class::ADVICE}
+
+      ### `Cart#new`: 12 survivors, baseline 0
+
+      #{diffs}
+
+      2 more: `bundle exec mutant session subject 'Cart#new'` after a local run.
+
+      ### Not checked: its specs take longer than the 20 seconds a mutant gets
+
+      - `Cart#slow`
+
+      #{described_class::SLOW_REMEDY}
+
+      ### Not checked: the 30 minute limit was reached
+
+      - `Cart#late`
+      - `Cart#later`
+
+      ### Cannot be mutated (defined in a block or outside a class)
+
+      - `Cart.in_block` in app/models/cart.rb
+    MARKDOWN
+  end
+
+  it "writes nothing but the table when there is nothing to report" do
+    expect(summary([ method_result("Cart#total", survivors: 2) ])).to eq(<<~MARKDOWN)
+      ## Mutation testing of changed methods
+
+      No new survivors.
+
+      | Method | Survivors | Baseline | Mutants | Specs run |
+      |---|---:|---:|---:|---:|
+      | `Cart#total` | 2 | 2 | 20 | 3 |
+    MARKDOWN
+  end
+
+  it "has no table when no method was checked" do
+    expect(summary([ slow_result("Cart#total") ])).to eq(<<~MARKDOWN)
+      ## Mutation testing of changed methods
+
+      No method was checked.
+
+      ### Not checked: its specs take longer than the 20 seconds a mutant gets
+
+      - `Cart#total`
+
+      #{described_class::SLOW_REMEDY}
+    MARKDOWN
+  end
+
+  it "shows ten surviving changes or fewer without pointing at more" do
+    [ 1, 10 ].each do |survivors|
+      text = summary([ method_result("Cart#new", survivors: survivors) ])
+
+      expect(text).to include("+new #{survivors}\n").and(satisfy { |shown| shown.exclude?("more:") })
+    end
+  end
+
+  it "ends the report with the last surviving change when nothing was left out" do
+    expect(summary([ method_result("Cart#new", survivors: 1) ])).to end_with("```diff\n-old\n+new 1\n```\n")
+  end
+
+  it "says every reason a run is not valid" do
+    method = method_result("Cart#total", survivors: 2)
+    method.crashes = 1
+    method.failed_unchanged = true
+
+    expect(summary([ method ])).to include("**This run is not valid.** Mutants crashed their process, which mutant " \
+      "counts as surviving: Cart#total (1). The specs do not pass on the unchanged code of Cart#total.\n\n")
+  end
 end
