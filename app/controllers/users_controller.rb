@@ -119,8 +119,7 @@ class UsersController < SessionsController
   def apply_confirmation
     user = User.find_by_token_for(:email_confirmation, params[:token])
     if user
-      user.confirm_email!
-      MsrMailer.welcome_email(user).deliver_later
+      MsrMailer.welcome_email(user).deliver_later if user.confirm_email!
       flash[
         :notice
       ] = 'The email has been confirmed, you can now fully use your Makerepo Account !'

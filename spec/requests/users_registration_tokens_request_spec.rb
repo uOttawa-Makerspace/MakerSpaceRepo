@@ -468,6 +468,18 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       end
     end
 
+    # A second click: both requests found the account before either confirmed it.
+    it "says the address is confirmed and mails nobody when another request confirmed it first", :perform_jobs do
+      token = confirm_token
+      allow(User).to receive(:find_by_token_for).and_wrap_original do |original, *args|
+        original.call(*args).tap { |found| User.where(id: found.id).update_all(confirmed: true) }
+      end
+      post confirm_users_path, params: { token: token }
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq("The email has been confirmed, you can now fully use your Makerepo Account !")
+      expect(deliveries).to be_empty
+    end
+
     it "still works just inside 3 days" do
       token = confirm_token
       travel 71.hours do

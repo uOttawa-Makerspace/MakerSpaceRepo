@@ -1292,11 +1292,16 @@ class User < ApplicationRecord
   end
 
   # Marks the email confirmed. Skips validations, like change_role!, so a row that no longer passes
-  # them (older data) is still confirmed.
+  # them (older data) is still confirmed. Locks and re-reads the row, so of two confirmations at the same
+  # moment only one returns the user (the caller mails it); the other returns nil.
   def confirm_email!
-    self.confirmed = true
-    save!(validate: false)
-    self
+    with_lock do
+      unless confirmed?
+        self.confirmed = true
+        save!(validate: false)
+        self
+      end
+    end
   end
 
   # Role writes skip validations only (a row that is invalid for an unrelated legacy reason must still be
