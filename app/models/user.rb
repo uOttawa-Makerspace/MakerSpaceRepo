@@ -152,10 +152,12 @@ class User < ApplicationRecord
   has_many :printer_sessions # history: see the note above :certifications
 
   # The printer sessions this user has in use, oldest first, with their printer loaded (the staff dashboard's
-  # Assigned Printers column).
-  def printer_sessions_in_use
-    printer_sessions.where(in_use: true).includes(printer: :printer_type).order(:id)
-  end
+  # Assigned Printers column). An association, so that column preloads them for all its rows.
+  has_many :printer_sessions_in_use,
+           -> { where(in_use: true).includes(printer: :printer_type).order(:id) },
+           class_name: "PrinterSession",
+           inverse_of: :user,
+           dependent: nil
 
   has_many :volunteer_hours
   has_many :volunteer_tasks
@@ -1521,15 +1523,24 @@ class User < ApplicationRecord
     lab_sessions.loaded? ? lab_sessions.max_by(&:id) : lab_sessions.newest_first.first
   end
 
-  # The user's newest session in one space.
+  # The user's newest session in one space. Reads the loaded sessions, as latest_lab_session does.
   def latest_lab_session_in(space)
-    lab_sessions.where(space: space).newest_first.first
+    return lab_sessions.where(space: space).newest_first.first unless lab_sessions.loaded?
+
+    lab_sessions.select { |session| session.space_id == space.id }.max_by(&:id)
   end
 
   # The visit before the newest one; nil for a first visit. Reads the loaded sessions so
   # a listing of many users preloads them once.
   def previous_lab_session
     lab_sessions.sort_by(&:id).second_to_last
+  end
+
+  # How many visits to the space were recorded in the two calendar months up to now, both ends
+  # included. Counts the loaded sessions, so a listing of many users preloads them once.
+  def visits_in_past_two_months(space)
+    window = 2.months.ago..Time.current
+    lab_sessions.to_a.count { |session| session.space_id == space.id && window.cover?(session.created_at) }
   end
 
   # ============================================
@@ -1594,8 +1605,12 @@ class User < ApplicationRecord
   # Instance Methods - Membership
   # ============================================
 
+  # The paid, unexpired membership that ends last. Reads the loaded memberships, so a listing of
+  # many users preloads them once; otherwise asks the database for just that one.
   def active_membership
-    memberships.active.first
+    return memberships.active.first unless memberships.loaded?
+
+    memberships.select(&:active?).max_by(&:end_date)
   end
 
   def has_active_membership?

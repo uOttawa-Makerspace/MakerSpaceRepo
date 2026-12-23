@@ -59,7 +59,7 @@ class Membership < ApplicationRecord
   end
 
   def active?
-    paid? && end_date > Time.current
+    paid? && end_date.present? && end_date > Time.current
   end
 
   # Paid but not started yet: it was bought while another membership was active, and starts when that one ends.

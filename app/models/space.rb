@@ -83,6 +83,9 @@ class Space < ApplicationRecord
     with_visit_history(signed_in_users)
   end
 
+  # Those who left the space and are not in it now, the most recent first, loaded with what their
+  # rows read: each user's visits (all of them: the dashboard rows name the previous visit, in any
+  # space) and membership.
   def recently_signed_out_users
     users =
       visible_lab_sessions
@@ -92,17 +95,10 @@ class Space < ApplicationRecord
         .last(20)
         .map(&:user)
         .uniq
+    with_visit_history(users)
+    preload_row_memberships(users)
 
-    users
-        .sort_by do |user|
-          user.latest_lab_session_in(self).sign_out_time
-        end
-        .reverse
-  end
-
-  # For tables that show each user's previous visit.
-  def recently_signed_out_users_with_history
-    with_visit_history(recently_signed_out_users)
+    users.sort_by { |user| user.latest_lab_session_in(self).sign_out_time }.reverse
   end
 
   def visible_lab_sessions
@@ -115,12 +111,15 @@ class Space < ApplicationRecord
   # space, the spaces that training is given in (which decide whether a certification is listed),
   # the trainer of each listed certification, and, in a space that asks for a walk-in safety
   # sheet, their sheets. A certification earned through a proficient project reaches its training
-  # through that project. Returns the list.
+  # through that project. Also their memberships (see preload_row_memberships) and, in the
+  # Makerspace, their printers in use. Returns the list.
   def with_signed_in_row_data(users)
     users = users.to_a
     associations = [:lab_sessions, { certifications: { training_session: row_training_associations } }]
     associations << :walk_in_safety_sheets if needs_walk_in_safety_sheet?
+    associations << :printer_sessions_in_use if makerspace?
     preload_row_data(users, associations)
+    preload_row_memberships(users)
     project_certifications = users.flat_map(&:certifications).select { |certification| certification.training_session.nil? }
     preload_row_data(project_certifications, proficient_project_session: { proficient_project: row_training_associations })
     listed = users.flat_map { |user| user.certifications_in(self) }.partition { |certification| certification.training_session }
@@ -128,6 +127,13 @@ class Space < ApplicationRecord
     preload_row_data(listed.last, proficient_project_session: :user)
     users
   end
+
+  # What a row's membership label reads: each user's memberships and the tier of the active one.
+  def preload_row_memberships(users)
+    preload_row_data(users, [:memberships])
+    preload_row_data(users.filter_map(&:active_membership), :membership_tier)
+  end
+  private :preload_row_memberships
 
   def row_training_associations
     ceed? ? :training : { training: :spaces }
@@ -148,7 +154,7 @@ class Space < ApplicationRecord
     Rfid.recent_unset_with_space(first_space: self)
   end
 
-  # Loads what the signed-out dashboard rows read: each user's visits.
+  # Loads each listed user's visits.
   def with_visit_history(users)
     preload_row_data(users, [:lab_sessions])
     users

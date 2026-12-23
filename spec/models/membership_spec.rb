@@ -242,6 +242,7 @@ RSpec.describe Membership, type: :model do
       expect(later.active?).to be(true)
       expect(Membership.new(end_date: 1.day.ago, status: "paid").active?).to be(false)
       expect(Membership.new(end_date: 1.day.from_now, status: "revoked").active?).to be(false)
+      expect(Membership.new(end_date: nil, status: "paid").active?).to be(false)
     end
 
     it "is exposed per user by User#active_membership" do

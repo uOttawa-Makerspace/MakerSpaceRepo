@@ -36,12 +36,15 @@ RSpec.describe "Space visit history",
     end
   end
 
-  describe "#recently_signed_out_users_with_history" do
-    it "lists the users who left the space with their visits loaded" do
-      users = space.recently_signed_out_users_with_history
+  describe "#recently_signed_out_users" do
+    it "lists the users who left the space with their visits and memberships loaded" do
+      create(:membership, user: left)
+
+      users = space.recently_signed_out_users
 
       expect(users).to eq([left])
       expect(reading_visits_queries(users)).to eq(0)
+      expect(count_queries { users.each { |user| user.active_membership.membership_tier.title_en } }).to eq(0)
     end
   end
 end
