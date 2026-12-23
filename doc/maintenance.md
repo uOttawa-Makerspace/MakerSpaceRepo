@@ -326,7 +326,7 @@ The release that adds the unique index on `announcement_dismisses (user_id, anno
 
 ### Deploy step: one pending volunteer hour per submission
 
-The release that adds the partial unique index on `volunteer_hours (user_id, volunteer_task_id, date_of_task, total_time)` for rows with `approval IS NULL` needs no manual step; `web` runs the migration on boot. If a person already has two identical pending hours the migration stops, lists the ids and changes nothing; settle those rows by hand (staff can approve or reject one), then deploy again.
+The release that adds the partial unique index on `volunteer_hours (user_id, volunteer_task_id, date_of_task, total_time)` for rows with `approval IS NULL` needs no manual step; `web` runs the migration on boot. If a person already has two identical pending hours the migration stops, lists the ids and changes nothing; ask the maintainers how to settle those rows, then deploy again. The pages for logging, approving and rejecting hours by hand have since been removed, so no new pending hours are written: hours come only from approved task requests, which are stored approved.
 
 `bundle exec rake volunteer_awards:duplicates` lists, read only, the users who hold more than one task award (`cc_moneys` row) for the same task. It prints ids and changes nothing.
 
@@ -625,6 +625,8 @@ Retention: kept indefinitely until the maintainers decide otherwise. A member's 
 Verify afterwards (read only): `SELECT action, count(*) FROM admin_changes GROUP BY action;` grows as admins work.
 
 Rolling back refuses while the table holds any row, so no history is lost; export it first if a rollback is ever needed.
+
+Corrections of approved volunteer hours are recorded here too. Migration `20261223100000` only swaps the check constraint on the action so that it allows them; it needs no manual step. Rolling it back refuses while any correction is recorded.
 
 ### Audit of paid Shopify orders the app did not record
 

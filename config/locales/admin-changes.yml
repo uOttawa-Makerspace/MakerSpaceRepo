@@ -36,6 +36,7 @@ en:
       membership_revoked: "Membership revoked"
       certification_demoted: "Certification demoted"
       certification_restored: "Certification restored"
+      volunteer_hours_corrected: "Volunteer hours corrected"
     actions:
       role_changed: "Role changed from %{from} to %{to}"
       spaces_changed: "Spaces added: %{added}; removed: %{removed}"
@@ -52,6 +53,7 @@ en:
       membership_revoked: "Membership #%{membership_id} revoked"
       certification_demoted: "Certification #%{certification_id} demoted"
       certification_restored: "Certification #%{certification_id} restored"
+      volunteer_hours_corrected: "Volunteer hours for %{task_title} corrected from %{from} to %{to}"
 fr:
   admin_changes:
     title: "Historique des modifications"
@@ -88,6 +90,7 @@ fr:
       membership_revoked: "Abonnement révoqué"
       certification_demoted: "Certification retirée"
       certification_restored: "Certification rétablie"
+      volunteer_hours_corrected: "Heures de bénévolat corrigées"
     actions:
       role_changed: "Rôle changé de %{from} à %{to}"
       spaces_changed: "Espaces ajoutés : %{added}; retirés : %{removed}"
@@ -104,3 +107,4 @@ fr:
       membership_revoked: "Abonnement nº %{membership_id} révoqué"
       certification_demoted: "Certification nº %{certification_id} retirée"
       certification_restored: "Certification nº %{certification_id} rétablie"
+      volunteer_hours_corrected: "Heures de bénévolat pour %{task_title} corrigées de %{from} à %{to}"

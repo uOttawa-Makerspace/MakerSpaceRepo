@@ -108,7 +108,6 @@ module RoleMatrixSweep
     "staff/training_sessions#update" => "staff/training_sessions_controller.rb:74 only admin changes the instructor",
     "sub_space_booking#update" => "sub_space_booking_controller.rb:169 approved edits are admin only",
     "badges#show" => "badges_controller.rb:36 deleted earner visible to admin only",
-    "volunteer_hours#destroy" => "volunteer_hours_controller.rb:45 processed hours are staff only",
     "orders/cancellations#create" => "orders/cancellations_controller.rb:11 cancellable_by? (admin)"
   }.freeze
 

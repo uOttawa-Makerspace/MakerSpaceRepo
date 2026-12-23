@@ -39,7 +39,7 @@ class VolunteerTaskRequestsController < SessionsController
 
     processed_scope = @volunteer_task_requests
                         .processed
-                        .includes(:user, volunteer_task: :space)
+                        .includes(:user, :award, volunteer_task: :space)
                         .filter_by_attribute(params[:search_processed])
                         .order(updated_at: :desc)
 
@@ -74,7 +74,7 @@ class VolunteerTaskRequestsController < SessionsController
 
     scope = @volunteer_task_requests
               .processed
-              .includes(:user, volunteer_task: :space)
+              .includes(:user, :award, volunteer_task: :space)
               .filter_by_attribute(params[:search_processed])
               .order(updated_at: :desc)
 

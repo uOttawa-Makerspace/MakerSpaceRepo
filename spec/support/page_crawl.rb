@@ -236,7 +236,7 @@ module PageCrawl
          create(:program, :volunteer_program, user: create(:user, :regular_user), active: false)]
       end
       make(:volunteer_task_join) { create(:volunteer_task_join, :active, user: records[:target], volunteer_task: records[:volunteer_task]) }
-      make(:volunteer_hour) { create(:volunteer_hour, user: records[:target]) }
+      make(:volunteer_hour) { create(:volunteer_hour, user: records[:target], total_time: 3, approval: true) }
       make(:key) { create(:key, space: records[:space]) }
       make(:key_request) do
         create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: records[:target],

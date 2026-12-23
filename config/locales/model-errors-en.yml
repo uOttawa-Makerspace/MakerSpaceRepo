@@ -261,11 +261,16 @@ en:
           attributes:
             expires_at:
               after_family_cap: "must not be after the family cap"
+        volunteer_hour:
+          attributes:
+            base:
+              correction_invalid: "Enter a number of hours from 0 to 999.99, with at most 2 decimals."
+              correction_outdated: "Somebody else changed these hours while this form was open. They are now %{current}. Check them and save again."
         volunteer_task:
           attributes:
             photos:
               too_many: " can't exceed 5 photos"
-          awarded_cannot_delete: "This task has approved hours or CC awarded and cannot be deleted."
+          hours_or_cc_cannot_delete: "This task has volunteer hours or CC recorded and cannot be deleted."
           edit_refused:
             training_missing: "A required training does not exist."
             no_successor: "There must be at least one staff member assigned to this task."
@@ -276,10 +281,6 @@ en:
               staff: "The staff to remove is not on this task."
               volunteer: "The volunteer to remove is not on this task."
               user: "The user to remove is not on this task."
-        volunteer_hour:
-          attributes:
-            date_of_task:
-              in_the_future: "cannot be in the future"
         user_booking_approval:
           already_pending: "This request was already pending."
           already_approved: "This request was already approved."

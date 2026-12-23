@@ -21,10 +21,10 @@ RSpec.describe "Localized refusal messages" do
     let(:task) { create(:volunteer_task) }
     let(:by) { create(:user, :admin) }
 
-    it "explains a refused deletion of an awarded task" do
+    it "explains a refused deletion of a task with hours" do
       create(:volunteer_hour, :approved1, volunteer_task: task)
       fr = in_locale(:fr) { task.destroy; task.errors[:base] }
-      expect(fr).to eq(["Cette tâche a des heures approuvées ou des CC attribués et ne peut pas être supprimée."])
+      expect(fr).to eq(["Des heures de bénévolat ou des CC sont enregistrés pour cette tâche; elle ne peut pas être supprimée."])
     end
 
     it "explains a refused edit of the people and trainings on the task" do
@@ -67,21 +67,6 @@ RSpec.describe "Localized refusal messages" do
         fresh.remove_user(user_id, by: by)
         fresh.errors[:base]
       end
-    end
-  end
-
-  describe VolunteerHour do
-    it "explains a date in the future" do
-      task = create(:volunteer_task)
-      refusal = lambda do |locale|
-        in_locale(locale) do
-          hour = VolunteerHour.new(user: create(:user))
-          hour.save_hand_logged({ volunteer_task_id: task.id, date_of_task: Date.current + 1, total_time: 2 }, by: hour.user)
-          hour.errors[:date_of_task]
-        end
-      end
-      expect(refusal.call(:en)).to eq(["cannot be in the future"])
-      expect(refusal.call(:fr)).to eq(["ne peut pas être dans le futur"])
     end
   end
 

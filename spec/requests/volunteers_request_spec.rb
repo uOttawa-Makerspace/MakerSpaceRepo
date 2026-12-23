@@ -491,13 +491,47 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
       user = create(:user, :volunteer_with_volunteer_program)
       vol_login!(user)
       get my_stats_volunteers_path
-      expect(Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }).to include("0.0")
+      expect(Nokogiri::HTML(response.body).css(".h2").map { |h| h.text.squish }).to include("0.0")
 
       task = create(:volunteer_task)
       create(:volunteer_hour, user: user, volunteer_task: task, approval: true, total_time: 2.5)
       create(:volunteer_hour, user: user, volunteer_task: task, approval: nil, total_time: 8)
       get my_stats_volunteers_path
-      expect(Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }).to include("2.5")
+      expect(Nokogiri::HTML(response.body).css(".h2").map { |h| h.text.squish }).to include("2.5")
+    end
+
+    it "shows a skill without tracks as its name and count alone, with no empty box under them" do
+      create(:skill, name: "Textiles")
+      create(:training, skill: create(:skill, name: "Machine Shop"))
+      vol_login!(create(:user, :volunteer_with_volunteer_program))
+
+      get my_stats_volunteers_path
+
+      cards = Nokogiri::HTML(response.body).css("#skills-pane .card:has(> .card-header h2)")
+                      .index_by { |card| card.at_css("> .card-header h2").text.squish }
+      expect(cards["Textiles"].at_css("> .card-header").text.squish).to eq("Textiles 0 tracks")
+      expect(cards["Textiles"].css("> .card-body")).to be_empty
+      expect(cards["Textiles"].at_css("> .card-header")["class"].split).to include("border-bottom-0")
+      expect(cards["Machine Shop"].css("> .card-body .card").size).to eq(1)
+      expect(cards["Machine Shop"].at_css("> .card-header")["class"].split).to include("border-bottom")
+    end
+
+    it "counts every approved request, not only the 15 of the page shown" do
+      user = create(:user, :volunteer_with_volunteer_program)
+      create_list(:volunteer_task_request, 16, :approved, user: user, volunteer_task: create(:volunteer_task))
+      vol_login!(user)
+
+      { 1 => 15, 2 => 1 }.each do |number, rows|
+        get my_stats_volunteers_path(page: number)
+
+        page = Nokogiri::HTML(response.body)
+        cards = page.css(".row.g-3.mb-4 .card-body").to_h do |body|
+          [body.at_css(".h6").xpath("text()").text.squish, body.at_css(".h2").text.squish]
+        end
+        expect(cards["Approved Tasks"]).to eq("16")
+        expect(page.at_css("#history-tab .badge").text.squish).to eq("16")
+        expect(page.css("#history-pane tbody tr").size).to eq(rows)
+      end
     end
 
     it "paginates the user's approved processed requests" do

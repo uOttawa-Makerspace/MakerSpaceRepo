@@ -89,7 +89,7 @@ RSpec.describe "Proficient project page", type: :system, skip_bullet: true do
 
       accept_confirm_click("Submit Project", question)
 
-      expect(page).to have_css(".direct-upload", text: "Direct upload failed")
+      expect(page).to have_css(".direct-upload", text: I18n.t("uploads.failed", file: "RepoFile1.pdf"))
       expect(page).to have_button("Submit Project", disabled: false)
       dismiss_confirm_click("Submit Project", question)
       expect(item.reload.status).to eq("In progress")

@@ -31,7 +31,6 @@ RSpec.describe "Volunteer task title and description by language",
       "my tasks" => my_tasks_volunteer_tasks_path,
       "my stats" => my_stats_volunteers_path,
       "task requests" => volunteer_task_requests_path,
-      "hours" => volunteer_hours_path,
       "home page" => root_path
     }
   end

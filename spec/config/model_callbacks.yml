@@ -41,6 +41,6 @@
 - { model: TrainingSession, kind: before, event: save, method: check_course, category: normalise }
 - { model: User, kind: before, event: validation, method: translate_faculty, category: normalise }
 - { model: UserBookingApproval, kind: before, event: save, method: mirror_status_in_approved_column, category: normalise }
-- { model: VolunteerTask, kind: before, event: destroy, method: refuse_deletion_while_awarded, category: refuse_delete }
+- { model: VolunteerTask, kind: before, event: destroy, method: refuse_deletion_while_hours_or_cc_exist, category: refuse_delete }
 - { model: WalkInSafetySheet, kind: after, event: initialize, method: set_supervisor_information, category: normalise }
 - { model: WalkInSafetySheet, kind: before, event: create, method: set_supervisor_information, category: normalise }

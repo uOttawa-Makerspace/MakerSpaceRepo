@@ -99,7 +99,6 @@ fr:
       volunteer_hour:
         volunteer_task: Tâche de bénévolat
         date_of_task: Date de la tâche
-        total_time: Nombre d'heures
       volunteer_task:
         photos: Photos
       job_service:

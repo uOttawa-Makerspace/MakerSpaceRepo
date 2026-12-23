@@ -565,15 +565,9 @@
 "videos#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "videos#index": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "videos#new": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
-"volunteer_hours#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: allowed, staff: allowed, admin: allowed }
-"volunteer_hours#destroy": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: body_gated, admin: body_gated }
-"volunteer_hours#edit": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
-"volunteer_hours#index": { guest: redirect_sign_in, regular_user: redirect, volunteer: allowed, staff: allowed, admin: allowed }
-"volunteer_hours#new": { guest: redirect_sign_in, regular_user: redirect, volunteer: allowed, staff: allowed, admin: allowed }
-"volunteer_hours#update": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
-"volunteer_hours#update_approval": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
 "volunteer_hours#volunteer_hour_per_user": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
-"volunteer_hours#volunteer_hour_requests": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: allowed, admin: allowed }
+"volunteer_hours/corrections#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
+"volunteer_hours/corrections#new": { guest: redirect_sign_in, regular_user: redirect, volunteer: redirect, staff: redirect, admin: allowed }
 "volunteer_task_joins#create": { guest: redirect_sign_in, regular_user: redirect, volunteer: allowed, staff: allowed, admin: allowed }
 "volunteer_task_joins#remove": { guest: redirect_sign_in, regular_user: body_gated, volunteer: body_gated, staff: body_gated, admin: body_gated }
 "volunteer_task_requests#create_request": { guest: redirect_sign_in, regular_user: redirect, volunteer: allowed, staff: allowed, admin: allowed }

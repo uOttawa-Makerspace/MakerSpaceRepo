@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# The volunteer area (tasks, task requests, hours, shadowing shifts, lists and stats) in French,
+# The volunteer area (tasks, task requests, hours per user, shadowing shifts, lists and stats) in French,
 # with English dates and wording unchanged.
 RSpec.describe "Volunteer area in French",
   type: :request,
@@ -83,11 +83,11 @@ RSpec.describe "Volunteer area in French",
       expect(text).to include("Thursday, November 05, 2026", "9:00 AM – 12:00 PM", "Cancel Shift")
     end
 
-    it "shows the hour requests, email lists, directory and calendar pages in French" do
-      create(:volunteer_hour, user: volunteer, volunteer_task: task, total_time: 1.5, approval: nil)
+    it "shows the hours per user, email lists, directory and calendar pages in French" do
+      create(:volunteer_hour, user: volunteer, volunteer_task: task, total_time: 1.5, approval: true)
 
-      get volunteer_hour_requests_volunteer_hours_path(locale: "fr")
-      expect(text).to include("Demandes d'heures de bénévolat", "03/11/2026 (nov.)", "1.5 heures")
+      get volunteer_hour_per_user_volunteer_hours_path(locale: "fr")
+      expect(text).to include("Heures de bénévolat par utilisateur", "Temps travaillé : 1.5", "Approuvée")
 
       get emails_volunteers_path(locale: "fr")
       expect(text).to include("Listes de courriels des bénévoles", "Copier tous les courriels")
@@ -102,18 +102,6 @@ RSpec.describe "Volunteer area in French",
       expect(text).to include("Nouvelle période d'observation", "Heure de début")
     end
 
-    it "gives the hour date cells an ISO sort key so French dates sort by date" do
-      create(:volunteer_hour, user: volunteer, volunteer_task: task, total_time: 1.5, approval: nil, date_of_task: Date.new(2026, 10, 30))
-      create(:volunteer_hour, user: volunteer, volunteer_task: task, total_time: 2, approval: true, date_of_task: Date.new(2026, 10, 29))
-
-      get volunteer_hour_requests_volunteer_hours_path(locale: "fr")
-      keys = Nokogiri::HTML(response.body).css("td[data-sort-as]").map { |td| td["data-sort-as"] }
-
-      expect(keys).to include(Time.zone.local(2026, 11, 3, 14, 30).iso8601, Time.zone.local(2026, 10, 30).iso8601,
-                              Time.zone.local(2026, 10, 29).iso8601)
-      expect(text).to include("30/10/2026 (oct.)")
-    end
-
     it "gives the task request flash in French" do
       request = create(:volunteer_task_request, volunteer_task: task, user: volunteer, approval: nil)
 
@@ -125,24 +113,12 @@ RSpec.describe "Volunteer area in French",
   describe "as a volunteer" do
     before { vol_login!(volunteer) }
 
-    it "shows my tasks, my stats and my hours in French" do
+    it "shows my tasks and my stats in French" do
       get my_tasks_volunteer_tasks_path(locale: "fr")
       expect(text).to include("Mes tâches assignées", "Soumettre comme terminée", "3 nov. 2026")
 
       get my_stats_volunteers_path(locale: "fr")
       expect(text).to include("Mes statistiques de bénévolat", "Prochain niveau : Débutant", "1 parcours")
-
-      create(:volunteer_hour, user: volunteer, volunteer_task: task, total_time: 2, approval: true)
-      get volunteer_hours_path(locale: "fr")
-      expect(text).to include("Heures de bénévolat de Val Volunteer", "Approuvée", "Traitée")
-    end
-
-    it "gives the dates of my hours an ISO sort key and the hours worked a number sort key" do
-      create(:volunteer_hour, user: volunteer, volunteer_task: task, total_time: 2, approval: nil, date_of_task: Date.new(2026, 10, 30))
-
-      get volunteer_hours_path(locale: "fr")
-      keys = Nokogiri::HTML(response.body).css("td[data-sort-as]").map { |td| td["data-sort-as"] }
-      expect(keys).to eq([Time.zone.local(2026, 11, 3, 14, 30).iso8601, Time.zone.local(2026, 10, 30).iso8601, "2.0"])
     end
 
     it "sends a task for review with the confirmation in French" do

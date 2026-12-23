@@ -71,7 +71,7 @@ class VolunteersController < SessionsController
 
   def my_stats
     volunteer_task_requests = current_user.volunteer_task_requests
-    scope = volunteer_task_requests.processed.approved.includes(:volunteer_task).order(created_at: :desc)
+    scope = volunteer_task_requests.processed.approved.includes(:volunteer_task, :award).order(created_at: :desc)
     @pagy, @processed_volunteer_task_requests = pagy(scope, limit: 15)
     @certifications = current_user.certifications.highest_level
     @remaining_trainings = current_user.remaining_trainings
@@ -140,7 +140,7 @@ class VolunteersController < SessionsController
     @approved_task_requests = @volunteer.volunteer_task_requests
                                          .processed
                                          .approved
-                                         .includes(volunteer_task: :space)
+                                         .includes(:award, volunteer_task: :space)
                                          .order(updated_at: :desc)
     @total_hours = @volunteer.get_total_hours
     @total_cc = @volunteer.get_total_cc
