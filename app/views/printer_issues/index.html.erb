@@ -76,7 +76,7 @@
                     <td><%= issue.printer.name %></td>
                     <td><%= issue.summary %></td>
                     <td><%= sanitize(issue.description) %></td>
-                    <td><%= issue.reporter.name %></td>
+                    <td><%= staff_user_name(issue.display_reporter) %></td>
                     <td><%= issue.created_at.to_formatted_s :db %></td>
                     <td><%= issue.updated_at.to_formatted_s :db %></td>
                     <td>
@@ -114,7 +114,7 @@
                     <td><%= issue.printer.name %></td>
                     <td><%= issue.summary %></td>
                     <td><%= sanitize(issue.description) %></td>
-                    <td><%= issue.reporter.name %></td>
+                    <td><%= staff_user_name(issue.display_reporter) %></td>
                     <td><%= issue.created_at.to_formatted_s :db %></td>
                     <td><%= issue.updated_at.to_formatted_s :db %></td>
                     <td>

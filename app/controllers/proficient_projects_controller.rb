@@ -42,7 +42,7 @@ class ProficientProjectsController < DevelopmentProgramsController
       OrderItem
         .standing
         .waiting_for_approval
-        .includes(:proficient_project, order: :user, files_attachments: :blob)
+        .includes(:proficient_project, order: :display_user, files_attachments: :blob)
         .order(updated_at: :asc)
   end
 

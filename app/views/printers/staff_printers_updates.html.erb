@@ -37,6 +37,9 @@
             printer_id = printer.id
             last_session = @last_sessions[printer_id]
             active_session = last_session&.in_use? ? last_session : nil
+            # The failed-print mail goes to a live account only.
+            notified = last_session&.display_user
+            notified = nil if notified&.deleted?
           %>
             <tr>
               <td><%= printer.name %></td>
@@ -45,7 +48,7 @@
                 <td>-------</td>
                 <td>No</td>
               <% else %>
-                <td><%= link_to active_session.user.username.to_s, user_path(active_session.user.username) %></td>
+                <td><%= staff_user_link(active_session.display_user, attribute: :username) %></td>
                 <td data-sort-as="<%= date_sort_key(active_session.created_at) %>"><%= active_session.created_at&.strftime('%a, %d %b %Y at %I:%M%p') %></td>
                 <td>Yes</td>
               <% end %>
@@ -59,7 +62,7 @@
                   <div class="btn-group text-nowrap" role="group" aria-label="<%= t('common.names.printer_actions') %>">
                     <% unless last_session.nil? %>
                     <button type="button" class="btn btn-danger btn-block print-failed-button" data-bs-toggle="modal" data-bs-target="#printFailedModal"
-                            data-action="print-failed#fill" data-username="<%= last_session.user&.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
+                            data-action="print-failed#fill" data-username="<%= notified&.username %>" data-printer-number="<%= printer_id %>">Notify failed</button>
                     <% end %>
                     <div class="btn-group" role="group">
                       <button type="button" class="btn btn-secondary dropdown-toggle" data-bs-toggle="dropdown"

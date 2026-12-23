@@ -10,7 +10,7 @@
       <% if latest_session.present? %>
         <div class="mb-2">
           <p>
-          <%= "Last Update: Printer Number: #{latest_session.printer.number} | User: #{latest_session.user.username.capitalize}" %>
+          <%= "Last Update: Printer Number: #{latest_session.printer.number} | User: #{staff_user_name(latest_session.display_user, attribute: :username)&.capitalize}" %>
           <br />
           <%= 'All printers are under maintenance!' if printers.blank? %>
           </p>

@@ -30,7 +30,7 @@ RSpec.describe Printer, type: :model do
         other = create(:printer_session, printer: @pt_2_1)
 
         found = nil
-        queries = count_queries { found = Printer.last_sessions([@pt_1_1, @pt_1_2, @pt_2_1]).transform_values { |s| [s.id, s.user.id] } }
+        queries = count_queries { found = Printer.last_sessions([@pt_1_1, @pt_1_2, @pt_2_1]).transform_values { |s| [s.id, s.display_user.id] } }
 
         expect(found).to eq(@pt_1_1.id => [latest.id, user.id], @pt_2_1.id => [other.id, other.user.id])
         expect(queries).to eq(2)
@@ -57,7 +57,7 @@ RSpec.describe Printer, type: :model do
 
         found = nil
         queries = count_queries do
-          found = Printer.last_sessions_by_type([@pt_1, @pt_2, @pt_3]).transform_values { |s| [s.id, s.printer.number, s.user.id] }
+          found = Printer.last_sessions_by_type([@pt_1, @pt_2, @pt_3]).transform_values { |s| [s.id, s.printer.number, s.display_user.id] }
         end
 
         expect(found).to eq(@pt_1.id => [latest.id, "1", latest.user_id], @pt_3.id => [other.id, "2", other.user_id])

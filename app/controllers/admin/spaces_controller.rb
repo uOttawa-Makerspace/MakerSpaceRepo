@@ -88,6 +88,7 @@ class Admin::SpacesController < AdminAreaController
     @unknown_readers_more = unknown.size - @unknown_readers.size
     @admin_options = User.admin_options.unshift([t("admin_area.spaces.edit.select_admin"), -1])
     @space = Space.find(params[:id])
+    @space_manager_joins = @space.space_manager_joins.includes(:display_user)
     count_training_records
   end
 
