@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
-# Mutation testing for Ruby code with mutant (config/mutant.yml). Dev only, not a CI check.
+# Mutation testing for Ruby code with mutant (config/mutant.yml). CI runs it through bin/mutant-changed.
 #
 #   bin/quality-mutant 'Repository#hide!'     one method
 #   bin/quality-mutant Repository             every method of a class or module
-#   bin/quality-mutant --since staging        the methods changed since a git ref
-#   bin/quality-mutant --since staging Repository   those of them that belong to Repository
+#   bin/quality-mutant --since staging Repository   those of Repository's methods changed since a git ref
+#                                             (--since alone selects nothing; see bin/mutant-changed)
 #
 # Always runs in the test environment, on this checkout's own test database (the
 # suffix in config/test_db_suffix, set up by .wtenv in a worktree). It starts two

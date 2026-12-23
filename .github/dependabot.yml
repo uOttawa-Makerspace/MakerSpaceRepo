@@ -3,7 +3,8 @@ updates:
   # Actions are pinned to commit SHAs; this keeps the pins current. A release
   # is only proposed after a week, and major versions get their own PRs.
   - package-ecosystem: github-actions
-    directory: /
+    # the workflows, and the composite actions beside them
+    directories: ["/", "/.github/actions/*"]
     # Pull requests go to staging, like every other change.
     target-branch: staging
     schedule:

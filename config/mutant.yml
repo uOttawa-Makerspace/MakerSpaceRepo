@@ -1,5 +1,5 @@
-# Mutation testing for Ruby (dev only, not run in CI). Run it through
-# bin/quality-mutant; see "Mutation testing" in doc/maintenance.md.
+# Mutation testing for Ruby. Run it through bin/quality-mutant, or bin/mutant-changed
+# for the methods a branch changes (as CI does); see "Mutation testing" in doc/maintenance.md.
 #
 # MakerRepo is a public open-source repository, which is what mutant's free
 # opensource usage covers.
