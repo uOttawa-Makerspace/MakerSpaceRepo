@@ -189,6 +189,16 @@ RSpec.describe StaffSpace, ".calendar_colors",
       { id: zed.id, name: "zed", username: zed.username, color: "#111111" }
     ])
   end
+
+  it "leaves out a deleted account, which keeps its row" do
+    space = create(:space)
+    fay, gone = %w[Fay Gone].map { |name| create(:user, :staff, name: name) }
+    [fay, gone].each { |user| create(:staff_space, space: space, user: user) }
+    User.delete_account!(gone, by: create(:user, :admin))
+
+    expect(described_class.where(user_id: gone.id)).to exist
+    expect(described_class.calendar_colors(space.id).map { |row| row[:name] }).to eq(%w[Fay])
+  end
 end
 
 # The staff ranking of the event dialog: who is free for the planned times, and when the others are not.

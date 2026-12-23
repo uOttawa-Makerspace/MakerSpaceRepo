@@ -46,8 +46,9 @@ class StaffSpace < ApplicationRecord
   def self.calendar_staff(space_id) = User.staff.where(id: where(space_id: space_id).select(:user_id))
 
   # Every member of a space as the admin calendar's Staff Colors list shows them (id, name, username, colour), by name.
+  # Deleted accounts keep their row here and are left out, as in the other staff lists.
   def self.calendar_colors(space_id)
-    rows = includes(:user).where(space_id: space_id).sort_by { |row| name_order(row.user.name) }
+    rows = includes(:user).where(space_id: space_id, user_id: User.select(:id)).sort_by { |row| name_order(row.user.name) }
     rows.map { |row| { id: row.user.id, name: row.user.name, username: row.user.username, color: row.color } }
   end
 
