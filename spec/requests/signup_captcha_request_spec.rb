@@ -160,6 +160,29 @@ RSpec.describe "Signup captcha (Turnstile siteverify)",
     expect_no_account
   end
 
+  it "asks Cloudflare about a signup sent without a widget answer, and refuses it on its word" do
+    stub = stub_request(:post, siteverify)
+      .with { |req| JSON.parse(req.body).fetch("response").nil? }
+      .to_return(status: 200, body: { success: false }.to_json)
+
+    expect { post users_path, params: { user: attrs } }.not_to change(User, :count)
+    expect(stub).to have_been_requested.once
+    expect(response).to have_http_status(:unprocessable_content)
+    expect_no_account
+  end
+
+  it "says in the log and in the error report where an unreadable or missing answer came from" do
+    reports = []
+    allow(Rails.error).to receive(:report) { |_error, **opts| reports << opts[:context] }
+    allow(Rails.logger).to receive(:warn)
+    stub_request(:post, siteverify).to_return(status: 502, body: "<html>Bad gateway</html>").then.to_timeout
+
+    2.times { sign_up }
+
+    expect(Rails.logger).to have_received(:warn).with("Turnstile siteverify answer is not a JSON object").once
+    expect(reports).to eq([{ source: "turnstile_siteverify" }] * 2)
+  end
+
   it "refuses the signup when the JSON has no success key" do
     stub_request(:post, siteverify).to_return(status: 200, body: "{}")
 
