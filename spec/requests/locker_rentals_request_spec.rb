@@ -2024,26 +2024,72 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
   # ------------------------------------------------ PATCH toggle_contacted
 
   describe "PATCH /locker_rentals/:id/toggle_contacted",
-    mutant_expression: "LockerRentalsController#toggle_contacted" do
-    it "toggles contacted_for_clearance for staff via update_column (204, no body)" do
+    mutant_expression: %w[LockerRentalsController#toggle_contacted LockerRental#record_contacted] do
+    def send_box(rental, value)
+      patch toggle_contacted_locker_rental_path(rental), params: { contacted: value }
+    end
+
+    it "stores the state of the box for staff (204, no body)" do
       rental = create(:locker_rental, :active, contacted_for_clearance: false)
       log_in!(staff)
 
-      patch toggle_contacted_locker_rental_path(rental)
+      send_box(rental, "1")
 
       expect(response).to have_http_status(:no_content)
       expect(response.body).to be_blank
       expect(rental.reload.contacted_for_clearance).to eq(true)
 
-      patch toggle_contacted_locker_rental_path(rental)
+      send_box(rental, "0")
+      expect(response).to have_http_status(:no_content)
       expect(rental.reload.contacted_for_clearance).to eq(false)
+    end
+
+    it "keeps a mark stored by somebody else when the box of an older page is ticked" do
+      rental = create(:locker_rental, :active, contacted_for_clearance: false)
+      log_in!(staff)
+      rental.update_columns(contacted_for_clearance: true)
+
+      send_box(rental, "1")
+
+      expect(rental.reload.contacted_for_clearance).to eq(true)
+    end
+
+    it "keeps the mark when the box is ticked twice" do
+      rental = create(:locker_rental, :active, contacted_for_clearance: false)
+      log_in!(staff)
+
+      2.times { send_box(rental, "1") }
+
+      expect(rental.reload.contacted_for_clearance).to eq(true)
+    end
+
+    it "leaves the mark off when the box of an older page is unticked after somebody else removed it" do
+      rental = create(:locker_rental, :active, contacted_for_clearance: true)
+      log_in!(staff)
+      rental.update_columns(contacted_for_clearance: false)
+
+      send_box(rental, "0")
+
+      expect(rental.reload.contacted_for_clearance).to eq(false)
+    end
+
+    it "refuses a request without the state of the box, or with another value, and changes nothing" do
+      rental = create(:locker_rental, :active, contacted_for_clearance: true)
+      log_in!(staff)
+
+      [{}, { contacted: "" }, { contacted: "yes" }, { contacted: ["1"] }].each do |fields|
+        patch toggle_contacted_locker_rental_path(rental), params: fields
+
+        expect(response).to have_http_status(:bad_request), fields.inspect
+        expect(rental.reload.contacted_for_clearance).to eq(true), fields.inspect
+      end
     end
 
     it "is forbidden for owners that are not staff (403, unchanged)" do
       rental = create(:locker_rental, :active, rented_by: owner)
       log_in!(owner)
 
-      patch toggle_contacted_locker_rental_path(rental)
+      patch toggle_contacted_locker_rental_path(rental), params: { contacted: "1" }
 
       expect(response).to have_http_status(:forbidden)
       expect(rental.reload.contacted_for_clearance).to eq(false)
@@ -2053,7 +2099,7 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
       rental = create(:locker_rental, :active, rented_by: owner)
       log_in!(other)
 
-      patch toggle_contacted_locker_rental_path(rental)
+      patch toggle_contacted_locker_rental_path(rental), params: { contacted: "1" }
 
       expect(response).to redirect_to(locker_rentals_path)
       expect(flash[:alert]).to eq(I18n.t("lockers.access_denied"))
@@ -2062,11 +2108,16 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
 
     it "runs as a raw update_column: validations and state callbacks do not participate" do
       rental = create(:locker_rental, :active)
+      rental.update_columns(updated_at: 3.days.ago)
+      updated_at = rental.reload.updated_at
       log_in!(staff)
+      ActionMailer::Base.deliveries.clear
 
-      patch toggle_contacted_locker_rental_path(rental)
-      expect(rental.reload.contacted_for_clearance).to eq(true)
-      expect(rental.reload.state).to eq("active")
+      perform_enqueued_jobs { send_box(rental, "1") }
+
+      expect(rental.reload).to have_attributes(contacted_for_clearance: true, state: "active", updated_at: updated_at,
+                                               notified_of_cancellation_at: nil)
+      expect(deliveries).to be_empty
     end
   end
   # ------------------------------------------------ delivered-mail outcomes

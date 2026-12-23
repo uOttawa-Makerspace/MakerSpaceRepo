@@ -101,7 +101,7 @@ module RoleMatrixSweep
     "key_certifications#destroy_pdf" => "key_certifications_controller.rb:32 owner",
     "kiosk#show" => "kiosk_controller.rb:14 can_work_in?",
     "kiosk#sign_email" => "kiosk_controller.rb:32 can_work_in?",
-    "locker_rentals#toggle_contacted" => "locker_rentals_controller.rb:140 staff",
+    "locker_rentals#toggle_contacted" => "locker_rentals_controller.rb:135 staff",
     "printer_issues#destroy" => "printer_issues_controller.rb:93 admin",
     "project_proposals#create_revision" => "project_proposals_controller.rb:155 owner or admin",
     "repositories#add_like" => "repositories_controller.rb:185 editable_by?",

@@ -137,7 +137,10 @@ class LockerRentalsController < SessionsController
       return
     end
 
-    @locker_rental.update_column(:contacted_for_clearance, !@locker_rental.contacted_for_clearance)
+    # The state of the box, not the opposite of the stored mark: a page may be out of date.
+    return head :bad_request unless %w[0 1].include?(params[:contacted])
+
+    @locker_rental.record_contacted(params[:contacted] == '1')
     head :no_content
   end
 

@@ -4,7 +4,6 @@ module FormCrawl
   # What spec/requests/page_forms_spec.rb expects of the forms, and how it words a failure.
   module Expectations
     SCRIPT_FILTERS = "the page's script filters the list; nothing is asked of the server"
-    FLIPS = "the box only sends the form, which flips the mark"
 
     # Fields a page sends that the server leaves unused on purpose: [action, field] => why.
     # A field name alone stands for every action; a record id at its end is written N.
@@ -15,8 +14,6 @@ module FormCrawl
       ["GET job_orders#admin", "job_type_filter"] => SCRIPT_FILTERS,
       ["GET job_orders#admin", "job_status_filter"] => SCRIPT_FILTERS,
       ["GET job_orders#admin", "assigned_to_filter"] => SCRIPT_FILTERS,
-      ["PATCH locker_rentals#toggle_contacted", "contacted"] => FLIPS,
-      ["PATCH locker_rentals#toggle_contacted", "contacted_N"] => FLIPS,
       ["PUT lockers#price", "shopifyProductLink"] => "the page's script takes the product id from the link into value",
       ["POST admin/events#create", "event.start_time"] => "the page's script copies it into utc_start_time",
       ["POST admin/events#create", "event.end_time"] => "the page's script copies it into utc_end_time",

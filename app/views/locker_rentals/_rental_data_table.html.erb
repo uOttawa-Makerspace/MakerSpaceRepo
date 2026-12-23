@@ -69,14 +69,7 @@
                         <td><%= rental.owned_until ? l(rental.owned_until.to_date, format: :rental_date) : t('lockers.indefinite') %></td>
                         <% if current_user.staff? %>
                             <td>
-                                <%= form_with url: toggle_contacted_locker_rental_path(rental), method: :patch do %>
-                                    <div class="form-check form-switch m-0">
-                                        <%= check_box_tag :contacted, '1', rental.contacted_for_clearance,
-                                              class: 'form-check-input',
-                                              aria: { label: t('common.names.contacted') },
-                                              onchange: 'this.form.requestSubmit()' %>
-                                    </div>
-                                <% end %>
+                                <%= render LockerContactedSwitchComponent.new(rental: rental, label: t('common.names.contacted')) %>
                             </td>
                         <% end %>
                         <td>
