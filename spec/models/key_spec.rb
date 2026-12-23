@@ -228,6 +228,21 @@ RSpec.describe Key, type: :model do
     end
   end
 
+  describe "#keycode_visible_to?" do
+    let(:holder) { create(:user, :staff) }
+    let(:key) { build(:key, :regular_key_type, user: holder, supervisor: holder) }
+
+    it "is true for an admin" do
+      expect(key.keycode_visible_to?(build(:user, :admin))).to be(true)
+    end
+
+    it "is false for other staff, even the key's holder and supervisor, and for everyone else" do
+      [holder, build(:user, :staff), build(:user, :regular_user)].each do |viewer|
+        expect(key.keycode_visible_to?(viewer)).to be(false)
+      end
+    end
+  end
+
   describe ".with_keycodes" do
     it "returns the keys with the spaces of the regular ones already read, giving each its keycode" do
       regular = create(:key, :regular_key_type, space: create(:space))
