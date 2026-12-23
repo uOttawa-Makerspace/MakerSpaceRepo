@@ -1122,10 +1122,35 @@ class User < ApplicationRecord
 
   # Returns [user, new_email] for a live token, nil otherwise.
   def self.email_change_from_token(token)
-    id, new_email, old_email, version = EMAIL_CHANGE_VERIFIER.call.verified(token.to_s, purpose: :email_change)
+    id, new_email, old_email, version = email_change_claim(token)
     user = find_by(id: id) if id
     [user, new_email] if user && user.email == old_email && user.token_version == version
   end
+
+  # What a signed, unexpired email-change token says: [user id, new address, old address, token_version].
+  def self.email_change_claim(token)
+    EMAIL_CHANGE_VERIFIER.call.verified(token.to_s, purpose: :email_change)
+  end
+
+  # Applies the change of address a token stands for to this account. The row is locked and read again, and the
+  # token is checked against it, so two confirmations at the same moment change the address once. Says what
+  # happened: :changed (the caller mails the old address), :already_changed, :refused (the errors say why, when a
+  # validation did) or :stale when the token is not for this account as it is now.
+  def apply_email_change(token)
+    claimed_id, new_email, old_email, version = self.class.email_change_claim(token)
+    with_lock { apply_claimed_email_change([claimed_id, version], old_email, new_email) }
+  rescue ActiveRecord::RecordNotUnique
+    :refused
+  end
+
+  # The part of apply_email_change that runs on the locked row; `account` is the id and token_version claimed.
+  def apply_claimed_email_change(account, old_email, new_email)
+    return :stale unless account == [id, token_version] && [old_email, new_email].include?(email)
+    return :already_changed if email == new_email
+
+    update(email: new_email) ? :changed : :refused
+  end
+  private :apply_claimed_email_change
 
   # True when the only thing stopping a new sign-up is that its email already belongs to an
   # account: a live one (the uniqueness error) or a deleted one, which the default scope hides

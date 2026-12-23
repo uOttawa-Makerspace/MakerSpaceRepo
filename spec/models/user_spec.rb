@@ -1433,9 +1433,76 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe "#generate_email_change_token" do
+  describe "#apply_email_change",
+    mutant_expression: ["User#apply_email_change", "User#apply_claimed_email_change"] do
+    let(:u) { create(:user, :regular_user, email: "old.address@example.com") }
+    let(:new_email) { "fresh.address@example.com" }
+    let!(:token) { u.generate_email_change_token(new_email) }
+
+    def stored(account) = User.where(id: account.id).pick(:email)
+
+    it "changes the address, and keeps the one it replaced for the caller" do
+      expect(u.apply_email_change(token)).to eq(:changed)
+      expect(stored(u)).to eq(new_email)
+      expect(u.email_previously_was).to eq("old.address@example.com")
+    end
+
+    it "changes it once when the copy it was asked on is stale" do
+      stale = User.find(u.id)
+      u.apply_email_change(token)
+
+      expect(stale.apply_email_change(token)).to eq(:already_changed)
+      expect(stored(u)).to eq(new_email)
+    end
+
+    it "is stale once the account's sessions were ended since the copy was loaded" do
+      loaded = User.find(u.id)
+      User.where(id: u.id).update_all(token_version: u.token_version + 1)
+
+      expect(loaded.apply_email_change(token)).to eq(:stale)
+      expect(stored(u)).to eq("old.address@example.com")
+    end
+
+    it "is stale once the address became another one since the copy was loaded" do
+      loaded = User.find(u.id)
+      User.where(id: u.id).update_all(email: "moved.elsewhere@example.com")
+
+      expect(loaded.apply_email_change(token)).to eq(:stale)
+      expect(stored(u)).to eq("moved.elsewhere@example.com")
+    end
+
+    it "is stale for another account, a changed token and an expired one" do
+      other = create(:user, :regular_user)
+      expect(other.apply_email_change(token)).to eq(:stale)
+      expect(u.apply_email_change("#{token}x")).to eq(:stale)
+      travel 25.hours
+      expect(u.apply_email_change(token)).to eq(:stale)
+      expect(stored(u)).to eq("old.address@example.com")
+    end
+
+    it "is refused when another account took the address" do
+      create(:user, :regular_user, email: new_email)
+
+      expect(u.apply_email_change(token)).to eq(:refused)
+      expect(stored(u)).to eq("old.address@example.com")
+    end
+
+    it "is refused, with the reason, when the address is not valid" do
+      expect(u.apply_email_change(u.generate_email_change_token("not-an-address"))).to eq(:refused)
+      expect(u.errors[:email]).not_to be_empty
+      expect(stored(u)).to eq("old.address@example.com")
+    end
+  end
+
+  describe "#generate_email_change_token",
+    mutant_expression: ["User.email_change_from_token", "User.email_change_claim",
+                        "User#generate_email_change_token"] do
     let(:u) { create(:user, :regular_user) }
     let(:new_email) { "fresh.address@example.com" }
+
+    it "reads nothing from a value that is not a signed token" do
+      expect([nil, "", ["x"], { "a" => "b" }].map { |value| User.email_change_claim(value) }).to all(be_nil)
+    end
 
     it "resolves to the user and the new address" do
       expect(User.email_change_from_token(u.generate_email_change_token(new_email))).to eq([u, new_email])

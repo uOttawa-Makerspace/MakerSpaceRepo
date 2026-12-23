@@ -2145,7 +2145,7 @@
 1	User.count_by_identity_chart_label
 9	User.delete_account!
 1	User.eligible_renters
-4	User.email_change_from_token
+2	User.email_change_from_token
 4	User.email_shape_error
 1	User.find_by_username
 4	User.guarding_last_admin!

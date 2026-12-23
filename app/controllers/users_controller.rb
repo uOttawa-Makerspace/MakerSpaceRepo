@@ -141,16 +141,16 @@ class UsersController < SessionsController
 
   # POST /confirm_edited_email: applies the change for the signed-in owner of the
   # token. The token is bound to the address it was issued for (and the account's
-  # token_version), so it is refused once the address has changed.
+  # token_version), so it is refused once the address has become another one. Sent
+  # again after it was applied, it says the same and mails nobody.
   def apply_edited_email
-    user, new_email = User.email_change_from_token(params[:token])
-    if !email_change_token_for_current_user?(user)
-      nil # the alert is set
-    elsif change_email_to(user, new_email)
-      MsrMailer.email_changed_email(user, @old_email).deliver_later
-      flash[:notice] = "The email has been updated to #{user.email} !"
-    else
-      flash[:alert] = email_update_failure_alert(user)
+    case @user.apply_email_change(params[:token])
+    when :changed
+      MsrMailer.email_changed_email(@user, @user.email_previously_was).deliver_later
+      email_updated_notice
+    when :already_changed then email_updated_notice
+    when :refused then flash[:alert] = email_update_failure_alert(@user)
+    else email_change_token_for_current_user?(User.email_change_from_token(params[:token])&.first)
     end
     redirect_to root_path
   end
@@ -609,6 +609,10 @@ class UsersController < SessionsController
     end
   end
 
+  def email_updated_notice
+    flash[:notice] = "The email has been updated to #{@user.email} !"
+  end
+
   # A live email-change token whose user is the signed-in user; sets the alert
   # otherwise.
   def email_change_token_for_current_user?(user)
@@ -627,15 +631,6 @@ class UsersController < SessionsController
     reason = ErrorSentences.join(user.errors.full_messages_for(:email)).presence ||
              'the address may already be used by another account'
     "The email could not be updated: #{ErrorSentences.sentence(reason)} Please request a new change."
-  end
-
-  # Applies the address; false (nothing changed) when it is rejected, e.g. taken
-  # by another account in the meantime. Remembers the previous address.
-  def change_email_to(user, new_email)
-    @old_email = user.email
-    user.update(email: new_email)
-  rescue ActiveRecord::RecordNotUnique
-    false
   end
 
   def json_request?

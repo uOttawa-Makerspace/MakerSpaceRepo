@@ -1227,6 +1227,17 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       expect(deliveries).to be_empty
     end
 
+    it "tells another account that opens an applied link no more than that it has expired" do
+      login!(user)
+      token = user.generate_email_change_token(new_email)
+      post confirm_edited_email_users_path, params: { token: token }
+      reset!
+      login!(create(:user, :regular_user))
+      post confirm_edited_email_users_path, params: { token: token }
+      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:notice]).to be_nil
+    end
+
     it "tampered token: generic alert and no change" do
       login!(user)
       post confirm_edited_email_users_path, params: { token: user.generate_email_change_token(new_email) + "x" }
