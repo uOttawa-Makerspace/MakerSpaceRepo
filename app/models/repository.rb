@@ -16,9 +16,9 @@ class Repository < ApplicationRecord
   # There's two ways to reach a user, one is the user that created the repo
   # NOTE: I have a suspicion this might be unused.
   belongs_to :owner, class_name: 'User', foreign_key: 'user_id'
-  # creates a method user_username, sends 'username' to 'owner'
-  # This is to override the column 'user_username'
-  delegate :username, to: :owner, prefix: :user
+  # The name in the address of a project whose owner is gone. Usernames are letters and digits only, so no account
+  # can take it; the page itself is found by id or slug.
+  OWNERLESS_ADDRESS_NAME = "deleted-user"
 
   # And the rest of the members added to the repo
   has_and_belongs_to_many :users
@@ -169,6 +169,11 @@ class Repository < ApplicationRecord
 
   def private?
     share_type.eql?('private')
+  end
+
+  # The username in the project's address: the owner's, see OWNERLESS_ADDRESS_NAME without one.
+  def user_username
+    owner&.username || OWNERLESS_ADDRESS_NAME
   end
 
   # The owner (user_id). A guest (User.new) is never an owner.

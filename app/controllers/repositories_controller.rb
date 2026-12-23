@@ -297,8 +297,7 @@ class RepositoriesController < SessionsController
 
     if member.nil?
       flash[:alert] = "Couldn't find user, please try again."
-    elsif current_user.username != repository.user_username &&
-          !current_user.admin?
+    elsif !repository.owned_by?(current_user) && !current_user.admin?
       flash[
         :alert
       ] = "You don't have the right permissions to perform this action"
