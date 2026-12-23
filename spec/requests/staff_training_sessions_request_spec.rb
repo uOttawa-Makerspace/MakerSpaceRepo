@@ -241,13 +241,29 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         end
       end
 
-      # N+1 pinned: the JSON reads each session's training, space, certificates and users one at a time.
-      it "keeps the JSON in the order of the last change, newest first", :skip_bullet do
+      it "keeps the JSON in the order of the last change, newest first" do
         second, newest, oldest = sessions_dated([2, 2], [1, 3], [3, 1])
 
         get staff_training_sessions_path(format: :json)
 
         expect(response.parsed_body.map { |session| session["id"] }).to eq([oldest.id, second.id, newest.id])
+      end
+
+      it "asks the database as often for the JSON of five sessions as for that of two" do
+        attended = lambda do |session|
+          create(:certification, user: create(:user, :regular_user), training_session: session, training: training)
+          session.users << create(:user, :regular_user)
+        end
+        another = -> { attended.call(create(:training_session, user: trainer, training: training, space: space)) }
+        attended.call(record)
+        another.call
+        get staff_training_sessions_path(format: :json) # warm up (caches, constants)
+        two = count_queries { get staff_training_sessions_path(format: :json) }
+        3.times { another.call }
+
+        expect(count_queries { get staff_training_sessions_path(format: :json) }).to eq(two)
+        expect(response.parsed_body.map { |session| [session["users"].size, session["certifications"].size] })
+          .to eq([[1, 1]] * 5)
       end
 
       it "shows 50 sessions per page and the rest on the next page" do

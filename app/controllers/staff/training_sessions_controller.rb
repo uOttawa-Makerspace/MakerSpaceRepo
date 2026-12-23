@@ -22,15 +22,14 @@ class Staff::TrainingSessionsController < StaffDashboardController
   }.freeze
 
   def index
+    own = TrainingSession.where(user_id: @user.id).preload(:training, :space, :certifications, :users)
     # reorder: the model's default order is by last change.
-    scope = TrainingSession.where(user_id: @user.id).reorder(created_at: :desc, id: :desc)
-                           .preload(:training, :user, :space, :certifications, :users)
-    @pagy, @sessions = pagy(scope, limit: 50)
+    @pagy, @sessions = pagy(own.reorder(created_at: :desc, id: :desc).preload(:user), limit: 50)
 
     respond_to do |format|
       format.html
       format.json do
-        render json: TrainingSession.where(user_id: @user.id).as_json(INDEX_JSON)
+        render json: own.as_json(INDEX_JSON)
       end
     end
   end
