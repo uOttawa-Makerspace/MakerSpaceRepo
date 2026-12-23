@@ -615,3 +615,187 @@ describe("direct upload details", () => {
     expect(outside.nextElementSibling.id).toBe("direct-upload-3");
   });
 });
+
+describe("images going up in an editor", () => {
+  const form = () => document.querySelector("form");
+  // An editor as Trix exposes it: its document lists the attachments. An upload
+  // gives its attachment an sgid when it answers.
+  const editor = (into = form(), address = "/uploads") => {
+    const element = document.createElement("trix-editor");
+    if (address) element.dataset.directUploadUrl = address;
+    const attachments = [];
+    element.editor = {
+      getDocument: () => ({ getAttachments: () => [...attachments] }),
+    };
+    into.append(element);
+    const tell = (type, attachment) => {
+      const event = new Event(`trix-attachment-${type}`, { bubbles: true });
+      event.attachment = attachment;
+      element.dispatchEvent(event);
+    };
+    return {
+      element,
+      paste() {
+        const attributes = {};
+        const attachment = { attributes, file: { name: "a.png" } };
+        attachment.hasAttribute = (name) => name in attributes;
+        attachment.remove = () => {
+          attachments.splice(attachments.indexOf(attachment), 1);
+          tell("remove", attachment);
+        };
+        attachments.push(attachment);
+        tell("add", attachment);
+        return attachment;
+      },
+      arrive(attachment) {
+        attachment.attributes.sgid = "signed";
+        tell("edit", attachment);
+      },
+    };
+  };
+  const expectLocked = () => {
+    expect($("send").disabled).toBe(true);
+    expect($("send").value).toBe("Uploading...");
+    expect($("btn").disabled).toBe(true);
+    expect($("btn").textContent).toBe(" Uploading...");
+  };
+  const expectFree = () => {
+    expect($("send").disabled).toBe(false);
+    expect($("send").value).toBe("Save");
+    expect($("btn").disabled).toBe(false);
+    expect($("btn").innerHTML).toBe("Create <b>it</b>");
+  };
+
+  beforeEach(() => vi.stubGlobal("alert", vi.fn()));
+
+  it("turns the send buttons off until the image's upload has answered", () => {
+    const field = editor();
+    const image = field.paste();
+    expectLocked();
+
+    fire(field.element, "direct-upload:end", { attachment: image });
+    expectLocked();
+
+    field.arrive(image);
+    expectFree();
+  });
+
+  it("waits for the last of several images in several editors", () => {
+    const [english, french] = [editor(), editor()];
+    const first = english.paste();
+    const second = english.paste();
+    const third = french.paste();
+
+    english.arrive(first);
+    french.arrive(third);
+    expectLocked();
+
+    english.arrive(second);
+    expectFree();
+  });
+
+  it("gives the buttons back when the image is taken out", () => {
+    const image = editor().paste();
+    expectLocked();
+
+    image.remove();
+
+    expectFree();
+  });
+
+  it("gives the buttons back when the image fails, not while another goes up", () => {
+    const field = editor();
+    const first = field.paste();
+    const second = field.paste();
+    const fail = (attachment) =>
+      fire(field.element, "direct-upload:error", {
+        attachment,
+        error: "Status: 500",
+      });
+
+    fail(first);
+    expectLocked();
+
+    fail(second);
+    expectFree();
+  });
+
+  it("turns them off only for an attachment that is going up", () => {
+    const field = editor();
+    const event = new Event("trix-attachment-add", { bubbles: true });
+    event.attachment = {};
+    field.element.dispatchEvent(event);
+    expectFree();
+
+    field.paste();
+    expectLocked();
+  });
+
+  it("leaves another form alone, and buttons that send another form", () => {
+    form().insertAdjacentHTML(
+      "beforeend",
+      '<button type="submit" id="other" form="elsewhere">Remove</button>',
+    );
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<form id="elsewhere"><input type="submit" id="far"></form>',
+    );
+
+    editor().paste();
+
+    expect($("send").disabled).toBe(true);
+    expect($("other").disabled).toBe(false);
+    expect($("other").textContent).toBe("Remove");
+    expect($("far").disabled).toBe(false);
+  });
+
+  it("does not touch the buttons of a file being saved for an editor that takes no images", () => {
+    fire($("pkg"), "direct-upload:initialize", {
+      id: 1,
+      file: { name: "a.zip" },
+    });
+    fire($("pkg"), "direct-upload:end", { id: 1 });
+    const field = editor(form(), null);
+    // text pasted with a picture of another site adds an attachment with no file
+    for (const type of ["add", "edit", "remove"]) {
+      const event = new Event(`trix-attachment-${type}`, { bubbles: true });
+      event.attachment = {};
+      field.element.dispatchEvent(event);
+    }
+
+    expect($("send").disabled).toBe(true);
+    expect($("send").value).toBe("Saving...");
+    expect($("btn").disabled).toBe(true);
+  });
+
+  it("takes no notice of an editor outside the form", () => {
+    editor(document.body).paste();
+    expectFree();
+
+    editor().paste();
+    expectLocked();
+  });
+
+  it("puts back a form Turbo copied while an image went up", () => {
+    const field = editor();
+    field.paste();
+    expectLocked();
+    // the copy is markup only: its editor holds no pending image
+    const copy = field.element.cloneNode();
+    field.element.replaceWith(copy);
+
+    dispatchEvent(new Event("turbo:load"));
+
+    expectFree();
+  });
+
+  it("leaves a page from the browser's memory alone while its image goes up", () => {
+    editor().paste();
+    const event = new Event("pageshow");
+    event.persisted = true;
+
+    dispatchEvent(event);
+
+    expectLocked();
+  });
+});

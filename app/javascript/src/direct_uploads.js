@@ -42,11 +42,31 @@ document.addEventListener("trix-attachment-add", (e) => {
 // Video fields some upload forms show; hidden while an upload runs
 const VIDEO_FIELDS = ["video", "video-label", "video-2", "video-label-2"];
 
-// The submit buttons of the form holding the upload's input, if any
+// The send buttons of the form holding the upload's input or editor, if any. A
+// button with a form attribute sends another form, so it is left alone.
 function submitButtons(target) {
   const form = target.closest("form");
   if (!form) return [];
-  return form.querySelectorAll("input[type=submit], button[type=submit]");
+  return [
+    ...form.querySelectorAll(
+      "input[type=submit]:not([form]), button[type=submit]:not([form])",
+    ),
+  ];
+}
+
+// Whether an editor of that form holds an image whose upload has not answered:
+// what is sent now would not have it. Action Text sets the sgid then. (Trix's
+// isPending will not do: an image in a link has an address from the start.)
+function editorsUploading(target) {
+  const editors = target.closest("form")?.querySelectorAll("trix-editor") ?? [];
+  return [...editors].some((element) =>
+    element.editor
+      ?.getDocument()
+      .getAttachments()
+      .some(
+        (attachment) => attachment.file && !attachment.hasAttribute("sgid"),
+      ),
+  );
 }
 
 // Says on a button that the form is busy. An <input> shows only its value; a
@@ -75,6 +95,43 @@ function restoreLabel(btn) {
   else btn.innerHTML = label;
   delete btn.dataset.originalText;
 }
+
+// Turns a button off, saying the form is uploading
+function lockButton(btn) {
+  btn.disabled = true;
+  keepLabel(btn);
+  showBusy(btn, pageText("uploadUploading"));
+}
+
+function unlockButton(btn) {
+  btn.disabled = false;
+  restoreLabel(btn);
+}
+
+const unlockLocked = (form) =>
+  submitButtons(form)
+    .filter((btn) => btn.dataset.originalText !== undefined)
+    .forEach(unlockButton);
+
+// The buttons follow what the editors of the form say
+function followEditorUploads(target) {
+  if (editorsUploading(target)) submitButtons(target).forEach(lockButton);
+  else unlockLocked(target);
+}
+
+// An image is in an editor before its upload answers; the answer is an edit, and
+// a failed or unwanted image is removed. An editor that takes no images leaves
+// the buttons to whatever else holds them.
+[
+  "trix-attachment-add",
+  "trix-attachment-edit",
+  "trix-attachment-remove",
+].forEach((type) =>
+  addEventListener(type, (event) => {
+    const editor = /** @type {HTMLElement} */ (event.target);
+    if (editor.dataset.directUploadUrl) followEditorUploads(editor);
+  }),
+);
 
 // Active Storage puts a hidden field with a file's id before the file input, and
 // takes away only the failed file's one: a second try would send the files that
@@ -116,11 +173,7 @@ addEventListener("direct-upload:initialize", (event) => {
   setVideoFieldsHidden(true);
 
   // Disable form submit buttons while uploading
-  submitButtons(target).forEach((btn) => {
-    btn.disabled = true;
-    keepLabel(btn);
-    showBusy(btn, pageText("uploadUploading"));
-  });
+  submitButtons(target).forEach(lockButton);
 
   // Insert Bootstrap progress bar directly below the input
   target.insertAdjacentHTML(
@@ -203,10 +256,7 @@ addEventListener("direct-upload:error", (event) => {
     const form = element.closest("form");
     if (form) undoUploads(form);
   }
-  submitButtons(event.target).forEach((btn) => {
-    btn.disabled = false;
-    restoreLabel(btn);
-  });
+  submitButtons(event.target).forEach(unlockButton);
 });
 
 addEventListener("direct-upload:end", (event) => {
@@ -238,11 +288,7 @@ addEventListener("turbo:submit-end", (event) =>
 function resetUploadForm(form) {
   undoUploads(form);
   form.removeAttribute("data-direct-uploads-processing");
-  submitButtons(form).forEach((btn) => {
-    if (btn.dataset.originalText === undefined) return;
-    btn.disabled = false;
-    restoreLabel(btn);
-  });
+  unlockLocked(form);
   form
     .querySelectorAll("input[type=file][data-direct-upload-url]")
     .forEach((input) => (input.disabled = false));
@@ -250,16 +296,17 @@ function resetUploadForm(form) {
 
 const uploadForms = () =>
   [...document.forms].filter((form) =>
-    form.querySelector("[data-upload-field]"),
+    form.querySelector("[data-upload-field], [data-original-text]"),
   );
 
 // The browser's memory keeps the page it left as it was: a form whose upload is
-// over needs putting back, one still going up (Active Storage marks it so) carries
-// on by itself.
+// over needs putting back, one still going up (a file field's form is marked so by
+// Active Storage) carries on by itself.
 addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   uploadForms()
     .filter((form) => !form.hasAttribute("data-direct-uploads-processing"))
+    .filter((form) => !editorsUploading(form))
     .forEach(resetUploadForm);
 });
 
