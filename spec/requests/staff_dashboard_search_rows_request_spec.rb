@@ -141,7 +141,7 @@ RSpec.describe "Staff dashboard search rows", type: :request do
     def result(user) = row_of("#table-js-search", user)
 
     it "shows each person's email, last visit and whether they are signed in" do
-      expect(texts(result(visitor))[1..3]).to eq([visitor.email, "about 2 hours ago at Here Lab", "Signed In"])
+      expect(texts(result(visitor))[1..3]).to eq([visitor.email, "now at Here Lab", "Signed In"])
       expect(texts(result(gone))[1..3]).to eq([gone.email, "about 4 hours ago at Elsewhere Lab", "Signed Out"])
       expect(texts(result(never))[1..3]).to eq([never.email, "", "Signed Out"])
     end

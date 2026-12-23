@@ -28,8 +28,14 @@ module StaffDashboardHelper
 
   private
 
+  # An ongoing visit ends at its planned sign out, hours ahead, so it has no "ago": the person is there now.
   def visit_text(visit)
-    t("staff_dashboard.visit", time: time_ago_in_words(visit.sign_out_time), space: space_names[visit.space_id]) if visit
+    return unless visit
+
+    space = space_names[visit.space_id]
+    return t("staff_dashboard.visit_now", space: space) if visit.active?
+
+    t("staff_dashboard.visit", time: time_ago_in_words(visit.sign_out_time), space: space)
   end
 
   # Space names by id: the rows name spaces other than the one on screen.

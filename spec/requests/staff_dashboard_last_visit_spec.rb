@@ -69,7 +69,7 @@ RSpec.describe "Staff dashboard last visit cells",
     it "shows the end and the space of the second newest visit, not the newest one's" do
       get "/staff_dashboard/search", params: { username: visitor.username }
 
-      expect(cell_texts(response.body, "td.signed_in-cell")).to eq(["about 2 hours ago at Elsewhere Lab"])
+      expect(cell_texts(response.body, "td.signed_in-cell")).to eq(["now at Elsewhere Lab"])
       expect(row_cells("#signed-out-users")).to include("about 5 hours ago at Here Lab")
     end
   end
