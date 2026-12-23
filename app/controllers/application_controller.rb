@@ -9,6 +9,7 @@ class ApplicationController < ActionController::Base
   include ReadOnlyWhilePreviewing
   rescue_from ActionController::ParameterMissing, with: :parameter_missing
   rescue_from ActiveRecord::RecordNotFound, with: :record_not_found
+  rescue_from PostedBlobLookup::Refused, with: :unusable_upload
 
   # CSRF: every non-GET request must carry the session's token (Rails
   # helpers and Turbo add it; fetch() calls use src/csrf.js). A GET answered
@@ -195,6 +196,18 @@ class ApplicationController < ActionController::Base
       respond_to do |format|
         format.html { redirect_to root_path, alert: message }
         format.json { render json: { error: message, reference: error_reference }, status: :bad_request }
+      end
+    end
+  end
+
+  # A posted file id that cannot be attached (PostedBlobLookup). The id is read before anything is saved, or inside
+  # the save's transaction, so nothing the form sent is stored and it is sent back to be filled in again.
+  def unusable_upload(_exception)
+    with_request_locale do
+      message = I18n.t("errors.generic.unprocessable")
+      respond_to do |format|
+        format.html { redirect_back_or_to root_path, alert: message, status: :see_other }
+        format.any { render json: { error: message, reference: error_reference }, status: :unprocessable_content }
       end
     end
   end

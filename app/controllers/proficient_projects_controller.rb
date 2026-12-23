@@ -77,7 +77,6 @@ class ProficientProjectsController < DevelopmentProgramsController
     @proficient_project = ProficientProject.new(proficient_project_params)
     case save_new_project
     when :created
-      create_files
       redirect_to proficient_project_path(@proficient_project.id),
                   notice: t("proficient_projects.flash.created")
     when :refused
@@ -292,14 +291,16 @@ class ProficientProjectsController < DevelopmentProgramsController
     e
   end
 
-  # Saves the new project with its requirements and photos in one transaction: :created,
+  # Saves the new project with its requirements, photos and files in one transaction: :created,
   # :invalid (the project failed validation) or :refused (a photo was refused, so nothing is
-  # stored; the reason is in @photo_refusal).
+  # stored; the reason is in @photo_refusal). A file of a type that is not accepted is left out
+  # with an alert; a posted file id that cannot be attached (PostedBlobLookup) rolls all of it back.
   def save_new_project
     ProficientProject.transaction do
       if @proficient_project.save
         create_training_requirements
         create_photos
+        create_files
         :created
       else
         :invalid
