@@ -226,6 +226,13 @@ RSpec.describe "Locker inventory dialogs", type: :system, skip_bullet: true do
       find("form[action='/lockers/price'] input[type=submit]").click
       expect(page).to have_text("That is not a Shopify product link. The locker product was not changed.")
     end
+
+    it "empties the id again when a link without a product id replaces a good one" do
+      fill_in "shopifyProductLink", with: "https://admin.shopify.com/store/x/products/10478024917048"
+      expect(page).to have_field("value", with: "10478024917048", readonly: true)
+      fill_in "shopifyProductLink", with: "https://admin.shopify.com/store/x/collections/9"
+      expect(page).to have_field("value", with: "", readonly: true)
+    end
   end
 
   describe "locker sizes" do
