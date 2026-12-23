@@ -1,8 +1,9 @@
 class LockerRentalsController < SessionsController
   before_action :current_user
   before_action :signed_in
+  before_action :check_staff_page, only: %i[expired admin assign_locker]
   # Also sets @locker_rental
-  before_action :check_permission, except: %i[index new create]
+  before_action :check_permission, except: %i[index new create expired admin assign_locker]
   before_action :refuse_renter_edits_beyond_state, only: :update
   before_action :refuse_unoffered_request_type, only: :create
   layout 'staff_area', only: [:admin]
@@ -159,19 +160,19 @@ class LockerRentalsController < SessionsController
     @locker_rental.state_changed?(to: :active) || (current_user.staff? && @locker_rental.active?)
   end
 
-  def check_permission
-    # If user accesses a locker rental by ID
-    return if rental_visible_to_current_user?
-
-    redirect_to locker_rentals_path, alert: t('lockers.access_denied')
+  # The pages that list or assign everyone's rentals.
+  def check_staff_page
+    refuse_access unless current_user.staff?
   end
 
-  # A rental reached by id is for its renter and staff; without an id, staff only.
-  def rental_visible_to_current_user?
-    return current_user.staff? if params[:id].blank?
-
+  # A rental's own pages are for its renter and staff.
+  def check_permission
     @locker_rental = LockerRental.find(params[:id])
-    @locker_rental.accessible_by?(current_user)
+    refuse_access unless @locker_rental.accessible_by?(current_user)
+  end
+
+  def refuse_access
+    redirect_to locker_rentals_path, alert: t('lockers.access_denied')
   end
 
   # A renter may only change the state of their own rental (to cancel it). Any other field in the request is
@@ -455,8 +456,8 @@ class LockerRentalsController < SessionsController
       end
 
       admin_params
-    elsif params[:id]
-      # If updating, only allow cancellations
+    elsif action_name == 'update'
+      # Only cancellations
       locker_rental_fields.permit(:state)
     else
       locker_rental_fields.permit(*common_permitted)
