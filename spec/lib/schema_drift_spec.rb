@@ -10,9 +10,27 @@ RSpec.describe SchemaDrift do
   self.use_transactional_tests = false
 
   let(:root) { Dir.mktmpdir("schema_drift_spec") }
-  let(:config) { ActiveRecord::Base.configurations.configs_for(env_name: "test", name: "primary").configuration_hash }
+  # of the database this process is connected to: each worker of a mutation run has its own
+  let(:config) { ActiveRecord::Base.connection_db_config.configuration_hash }
 
-  after { FileUtils.remove_entry(root) }
+  # Every example drops what it made. A mutant may leave databases behind, and one that is killed for taking too long
+  # does; thousands of mutants would fill the server's disk. So this worker's go before and after each example.
+  before { drop_left_databases }
+
+  after do
+    FileUtils.remove_entry(root)
+    expect(drop_left_databases).to eq([])
+  end
+
+  def drop_left_databases
+    connection = ActiveRecord::Base.connection
+    left = made_here(connection.select_values("SELECT datname FROM pg_database"))
+    left.each { |name| connection.execute("DROP DATABASE #{connection.quote_table_name(name)} WITH (FORCE)") }
+  end
+
+  # The scratch databases made for this worker's test database, by the whole name: another checkout's test databases
+  # may be named after this one's. A mutant may change the 16 random characters by some.
+  def made_here(names) = names.grep(/\A#{Regexp.escape(SchemaDrift::Scratch.prefix(config[:database]))}\h{14,}\z/)
 
   def schema(version, body)
     "ActiveRecord::Schema[8.1].define(version: #{version}) do\n" \
@@ -408,9 +426,24 @@ RSpec.describe SchemaDrift do
         end
       end.to raise_error("stopped")
 
-      expect(name).to start_with("schema_drift_")
+      expect(name).to start_with("#{config[:database].last(40)}_drift_")
       expect(existing([ name ])).to eq([])
       expect(ActiveRecord::Base.connection.current_database).to eq(config[:database])
+    end
+
+    it "are told from another worker's and from another checkout's test databases" do
+      name = nil
+      SchemaDrift::Scratch.open(config, root) { |scratch| name = scratch.create }
+      others = [ config[:database], "#{config[:database]}_drift_12", "#{name}_2", name.sub("_drift_", "2_drift_") ]
+
+      expect(made_here([ name, *others ])).to eq([ name ])
+    end
+
+    it "are named after the end of a long test database's name, where the worker's number is" do
+      prefix = SchemaDrift::Scratch.prefix("#{'a' * 60}_12")
+
+      expect(prefix).to eq("#{'a' * 37}_12_drift_")
+      expect(prefix.size + 16).to eq(63)
     end
 
     it "drops the others when one cannot be dropped, and says which is left" do
@@ -433,7 +466,7 @@ RSpec.describe SchemaDrift do
     end
   end
 
-  describe SchemaDrift::ColumnOrder do
+  describe SchemaDrift::ColumnOrder, mutant_expression: "SchemaDrift::ColumnOrder*" do
     def table(*lines)
       "  create_table \"a\", force: :cascade do |t|\n#{lines.map { |line| "    #{line}\n" }.join}  end\n"
     end
@@ -447,6 +480,16 @@ RSpec.describe SchemaDrift do
       expect(described_class.like(model, schema)).to eq(model)
     end
 
+    it "does so in every table, with the columns the other lacks as they stand to each other" do
+      other = table('t.string "y"', 't.string "x"').sub('"a"', '"b"')
+      swapped = table('t.string "x"', 't.string "y"').sub('"a"', '"b"')
+      added = %w[k j i h g f e d].map { |name| "t.integer \"#{name}\"" }
+      schema = "#{table('t.string "b"', *added, 't.string "z"')}#{swapped}"
+
+      expect(described_class.like("#{model}#{other}", schema))
+        .to eq("#{table('t.string "z"', 't.string "b"', *added)}#{other}")
+    end
+
     it "puts a column the other lacks last, and keeps a table it lacks as it is" do
       unknown = "  create_table \"x\" do |t|\n    t.string \"d\"\n    t.string \"c\"\n  end\n"
       schema = "#{table('t.integer "new"', 't.string "b"', 't.string "z"')}#{unknown}"
@@ -456,7 +499,9 @@ RSpec.describe SchemaDrift do
     end
   end
 
-  describe "bin/schema-drift" do
+  # Not for mutation runs: the script reads the code from the file, so it never sees a mutant, and it goes on making
+  # databases when the run that started it is killed.
+  describe "bin/schema-drift", mutant: false do
     before do
       FileUtils.mkdir_p([ File.join(root, "bin"), File.join(root, "lib") ])
       FileUtils.cp(Rails.root.join("bin/schema-drift"), File.join(root, "bin"))

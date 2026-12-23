@@ -13,7 +13,15 @@ module SchemaDrift
       end
     end
 
+    # What the names of all databases made for the test database `database` start with, so that those a killed run
+    # left can be told from another run's. With the 16 characters that follow, a name is at most the 63 PostgreSQL
+    # keeps.
+    def self.prefix(database)
+      "#{database.last(40)}_drift_"
+    end
+
     def initialize(config, migrations_path)
+      @prefix = self.class.prefix(config.symbolize_keys.fetch(:database))
       @config = config.symbolize_keys.except(:database, :migrations_paths)
       @migrations_path = migrations_path
       @created = []
@@ -21,7 +29,7 @@ module SchemaDrift
 
     # A new database holding the schema file `schema` (an empty one for nil), and its name.
     def create(schema = nil)
-      name = "schema_drift_#{SecureRandom.hex(8)}"
+      name = "#{@prefix}#{SecureRandom.hex(8)}"
       connected("postgres") { |connection| connection.create_database(name) }
       @created << name
       load_schema(name, schema) if schema

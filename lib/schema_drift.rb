@@ -28,7 +28,8 @@ module SchemaDrift
 
   module_function
 
-  # `config` is the test database's configuration hash: its server and user are used, never its database.
+  # `config` is the test database's configuration hash. Its server and user are used; the database itself is not
+  # touched, only the scratch databases are named after it.
   def run(repository, config)
     result = Result.new([], repository.notes)
     downs = listed_downs(repository.root)
