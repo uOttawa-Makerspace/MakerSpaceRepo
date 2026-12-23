@@ -37,6 +37,11 @@ class UsersController < SessionsController
   # The list brings its own container, like the other project lists.
   before_action :no_container, only: :likes
 
+  # A request can mail any address that is typed, so a member can make only so many. Before the re-authentication
+  # limit: the password of a refused request is neither checked nor counted.
+  rate_limit to: 10, within: 1.hour, only: :change_email, name: 'email-change-member', by: -> { @user.id },
+             with: -> { redirect_to settings_admin_path, alert: t('users.change_email.rate_limited') }
+
   # Re-authentication (the current password on change_password / change_email) is throttled
   # per signed-in user, one budget shared with every other re-check (see ReauthThrottle).
   include ReauthThrottle
@@ -67,6 +72,7 @@ class UsersController < SessionsController
 
     if !verify_turnstile
       @new_user.validate
+      hide_taken_email
       flash.now[:alert] = 'Captcha error, try again.'
       respond_to do |format|
         format.html { render :new, status: :unprocessable_content }
@@ -99,8 +105,7 @@ class UsersController < SessionsController
     email = resend_confirmation_email
     user = User.find_by(email: email) if email.present?
     if user && !user.confirmed? && mail_budget_left?('resend', email)
-      hash = user.generate_token_for(:email_confirmation)
-      MsrMailer.confirmation_email(user, hash).deliver_later
+      MsrMailer.confirmation_email(user, MailedLink.request(user, :email_confirmation)).deliver_later
     end
     resend_confirmation_response
   end
@@ -258,26 +263,7 @@ class UsersController < SessionsController
       return
     end
 
-    if params[:new_email].present? and params[:confirm_new_email].present?
-      if params[:new_email] != params[:confirm_new_email]
-        flash[:alert] = "This confirmation email isn't matching the new email"
-      elsif (shape_error = User.email_shape_error(params[:new_email]))
-        flash[:alert] = shape_error
-      elsif User.find_by_email(params[:new_email]).present?
-        flash[:alert] = 'This email is already used by a MakerRepo Account.'
-      else
-        MsrMailer.email_confirmation_email(
-          params[:new_email],
-          @user,
-          @user.generate_email_change_token(params[:new_email])
-        ).deliver_later
-        flash[:notice] = 'A confirmation email has been sent to the new email'
-      end
-    else
-      flash[
-        :alert
-      ] = 'There was a problem with the email, please try sending the email again.'
-    end
+    answer_email_change
     redirect_to settings_admin_path
   end
 
@@ -444,9 +430,8 @@ class UsersController < SessionsController
     return answer_taken_email_sign_up if saved.nil?
     return accept_new_account if saved
 
-    # Whether an address already has an account is never told to the visitor. An address
-    # taken since the first check leaves nothing else to report.
-    @new_user.errors.delete(:email, :taken)
+    # An address taken since the first check leaves nothing else to report.
+    hide_taken_email
     return answer_taken_email_sign_up if @new_user.errors.empty?
 
     respond_to do |format|
@@ -455,9 +440,13 @@ class UsersController < SessionsController
     end
   end
 
+  # Whether an address already has an account is never told to the visitor.
+  def hide_taken_email
+    @new_user.errors.delete(:email, :taken)
+  end
+
   def accept_new_account
-    hash = @new_user.generate_token_for(:email_confirmation)
-    MsrMailer.confirmation_email(@new_user, hash).deliver_later
+    MsrMailer.confirmation_email(@new_user, MailedLink.request(@new_user, :email_confirmation)).deliver_later
     sign_up_accepted_response
   end
 
@@ -586,6 +575,42 @@ class UsersController < SessionsController
       nil
     else
       'Incorrect current password.'
+    end
+  end
+
+  def answer_email_change
+    new_email, confirmation = params.values_at(:new_email, :confirm_new_email)
+                                    .map { |typed| User.normalize_value_for(:email, typed.to_s) }
+    if new_email.blank? || confirmation.blank?
+      flash[:alert] = 'There was a problem with the email, please try sending the email again.'
+    elsif new_email != confirmation
+      flash[:alert] = "This confirmation email isn't matching the new email"
+    else
+      request_email_change(new_email)
+    end
+  end
+
+  def request_email_change(address)
+    if (shape_error = User.email_shape_error(address))
+      flash[:alert] = shape_error
+    elsif @user.own_email?(address)
+      flash[:alert] = t('users.change_email.own_address')
+    else
+      mail_email_change(address)
+      flash[:notice] = t('users.change_email.confirmation_sent')
+    end
+  end
+
+  # One mail either way: the confirmation link, or word to the owner of an address another account has. Both are
+  # limited alike, to MAIL_PER_ADDRESS_LIMIT an hour for one address; the answer is the same over the limit.
+  def mail_email_change(address)
+    return unless mail_budget_left?('email-change', address)
+
+    if User.holding_email(address).exists?
+      MsrMailer.email_change_attempt_email(address).deliver_later
+    else
+      link = MailedLink.request(@user, :email_change, new_email: address)
+      MsrMailer.email_confirmation_email(address, @user, link).deliver_later
     end
   end
 

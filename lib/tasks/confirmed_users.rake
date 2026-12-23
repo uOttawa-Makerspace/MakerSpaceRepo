@@ -10,8 +10,7 @@ namespace :confirmed_users do
       puts "Reminders were already sent today; run with FORCE=1 to send them again."
     else
       mailed = run.each_user(User.where(confirmed: false).not_deactivated) do |user|
-        hash = user.generate_token_for(:email_confirmation)
-        MsrMailer.confirmation_email(user, hash).deliver_now
+        MsrMailer.confirmation_email(user, MailedLink.request(user, :email_confirmation)).deliver_now
       end
       puts "Reminded #{mailed} users"
     end

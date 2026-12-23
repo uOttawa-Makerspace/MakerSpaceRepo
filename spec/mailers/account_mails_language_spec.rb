@@ -25,10 +25,11 @@ RSpec.describe MsrMailer, type: :mailer do
       confirmation_email: -> { described_class.confirmation_email(user, "TOKEN") },
       welcome_email: -> { described_class.welcome_email(user) },
       email_confirmation_email: -> { described_class.email_confirmation_email("new-address@example.com", user, "TOKEN") },
+      email_change_attempt_email: -> { described_class.email_change_attempt_email(user.email) },
       email_changed_email: -> { described_class.email_changed_email(user, "old-address@example.com") },
       confirm_password_change: -> { described_class.confirm_password_change(user) },
-      forgot_password: -> { described_class.forgot_password(user.email, user.generate_token_for(:password_reset)) },
-      unlock_account: -> { described_class.unlock_account(user, user.generate_token_for(:account_unlock)) }
+      forgot_password: -> { described_class.forgot_password(user.email, MailedLink.request(user, :password_reset)) },
+      unlock_account: -> { described_class.unlock_account(user, MailedLink.request(user, :account_unlock)) }
     }
   end
 
@@ -37,6 +38,8 @@ RSpec.describe MsrMailer, type: :mailer do
     welcome_email: ["Welcome to MakerRepo", "You have successfully signed up to MakerRepo.com.", "Login to your Account"],
     email_confirmation_email: ["Makerepo | Please confirm your new email", "We received a request to change your email address",
                                "Confirm Email Change"],
+    email_change_attempt_email: ["MakerRepo | Someone asked to use your email address",
+                                 "so nothing was changed.", "you do not have to do anything."],
     email_changed_email: ["Makerepo | Email has changed", "Your email has been changed to the following email address",
                           "uottawa.makerepo@gmail.com"],
     confirm_password_change: ["MakerRepo | Your password has been changed", "Your MakerRepo password has been changed.",
@@ -51,6 +54,8 @@ RSpec.describe MsrMailer, type: :mailer do
     welcome_email: ["Bienvenue sur MakerRepo", "Votre inscription sur MakerRepo.com est terminée.", "Me connecter à mon compte"],
     email_confirmation_email: ["MakerRepo | Veuillez confirmer votre nouveau courriel", "Nous avons reçu une demande pour remplacer",
                                "Confirmer le changement de courriel"],
+    email_change_attempt_email: ["MakerRepo | Quelqu'un a demandé à utiliser votre courriel",
+                                 "rien n'a été changé.", "vous n'avez rien à faire."],
     email_changed_email: ["MakerRepo | Votre courriel a été changé", "Votre courriel a été remplacé par l'adresse suivante",
                           "uottawa.makerepo@gmail.com"],
     confirm_password_change: ["MakerRepo | Votre mot de passe a été changé", "Votre mot de passe MakerRepo a été changé.",
@@ -92,7 +97,7 @@ RSpec.describe MsrMailer, type: :mailer do
     expect(text(deliver { described_class.welcome_email(french) })).to include("L'équipe du CGEC", french.username)
   end
 
-  it "keeps the links of each mail in French" do
+  it "keeps the links of each mail in French", :queues_ready_token do
     reset = french.generate_token_for(:password_reset)
     expect(text(deliver { described_class.confirmation_email(french, "TOKEN") })).to include("/confirm?token=TOKEN")
     expect(text(deliver { described_class.email_confirmation_email("n@example.com", french, "ECT") }))
@@ -102,7 +107,7 @@ RSpec.describe MsrMailer, type: :mailer do
     expect(text(deliver { described_class.welcome_email(french) })).to include('href="http://makerepo.com/login"')
   end
 
-  it "puts the unlock link on the button and as copyable text, in each language" do
+  it "puts the unlock link on the button and as copyable text, in each language", :queues_ready_token do
     { english => "copy this link: ", french => "copiez ce lien : " }.each do |user, lead|
       token = user.generate_token_for(:account_unlock)
       url = Rails.application.routes.url_helpers.unlock_account_users_url(token: token, **ActionMailer::Base.default_url_options)

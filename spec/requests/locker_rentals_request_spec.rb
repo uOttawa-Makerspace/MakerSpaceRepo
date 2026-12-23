@@ -67,6 +67,50 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
   # ----------------------------------------------------------- auth gates
 
   describe "auth gates" do
+    it "keeps the staff pages for staff" do
+      mine = create(:locker_rental, :active, rented_by: owner)
+      create(:locker_rental, :active, rented_by: other, owned_until: 1.week.ago)
+      log_in!(owner)
+
+      paths = [{}, { id: mine.id }].flat_map do |query|
+        [expired_locker_rentals_path(query), admin_locker_rentals_path(query), assign_locker_locker_rentals_path(query),
+         admin_locker_rentals_path(query.merge(format: :json))]
+      end
+      paths.each do |path|
+        get path
+        expect(response).to redirect_to(locker_rentals_path), path
+        expect(flash[:alert]).to eq(I18n.t("lockers.access_denied")), path
+        expect(response.body).not_to include(other.username), path
+      end
+    end
+
+    it "opens the staff pages to staff" do
+      rental = create(:locker_rental, :active, rented_by: other, owned_until: 1.week.ago)
+      log_in!(staff)
+
+      [{}, { id: rental.id }, { id: 0 }].each do |query|
+        paths = [expired_locker_rentals_path(query), admin_locker_rentals_path(query),
+                 assign_locker_locker_rentals_path(query)]
+        paths.each do |path|
+          get path
+          expect(response).to have_http_status(:ok), path
+        end
+      end
+    end
+
+    it "takes a renter's own fields for a new request, never its state" do
+      log_in!(owner)
+
+      [{}, { id: 0 }].each do |query|
+        fields = { requested_as: "general", notes: "near the door", state: "active" }
+        post locker_rentals_path(query), params: { locker_rental: fields }
+
+        rental = owner.locker_rentals.sole
+        expect(rental).to have_attributes(state: "reviewing", requested_as: "general", notes: "near the door")
+        rental.destroy!
+      end
+    end
+
     it "sends guests to login?back_to=... with NO flash on every locker_rentals action" do
       get locker_rentals_path
       expect(response).to redirect_to(login_path(back_to: "/locker_rentals"))

@@ -1,11 +1,21 @@
 en:
   users:
+    keys_tab:
+      owned: "List of Keys owned by %{name}:"
+      supervised: "List of Keys being supervised by %{name}:"
+      none: None
+      number_of_kind: "%{kind} #%{number}"
+      number_in_space: "Key #%{number}, %{space}"
     unlinked_card_menu:
       not_set: RFID card not set
       recent_cards: Recent non-registered cards
       tapped_at: "Tapped at %{space} %{time} ago"
       unknown_space: unknown
       none: No recent unlinked cards
+    change_email:
+      confirmation_sent: "A confirmation email has been sent to the new email"
+      own_address: "That is already your email address."
+      rate_limited: "Too many requests, please try again later."
     show:
       more_info: More information
       joined_on: Joined on
@@ -81,12 +91,22 @@ en:
 
 fr:
   users:
+    keys_tab:
+      owned: "Clés détenues par %{name} :"
+      supervised: "Clés supervisées par %{name} :"
+      none: Aucune
+      number_of_kind: "%{kind} n° %{number}"
+      number_in_space: "Clé n° %{number}, %{space}"
     unlinked_card_menu:
       not_set: Carte RFID non configurée
       recent_cards: Cartes récentes non enregistrées
       tapped_at: "Passée à %{space} il y a %{time}"
       unknown_space: lieu inconnu
       none: Aucune carte récente non associée
+    change_email:
+      confirmation_sent: "Un courriel de confirmation a été envoyé à la nouvelle adresse."
+      own_address: "C'est déjà votre adresse courriel."
+      rate_limited: "Trop de demandes. Veuillez réessayer plus tard."
     show:
       more_info: Plus d'information
       joined_on: Inscrit le

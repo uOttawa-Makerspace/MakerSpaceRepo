@@ -34,19 +34,11 @@ class StaticPagesController < SessionsController
   def terms_of_service; end
 
   def hours
-    @contact_info = ContactInfo.where(show_hours: true).order(name: :asc)
+    @contact_info = ContactInfo.where(show_hours: true).order(name: :asc).includes(:opening_hours)
     @hours_calendars = StaffNeededCalendar.open_hours
     respond_to do |format|
-      format.html do
-        @contact_info = @contact_info.includes(:opening_hours)
-        render :hours
-      end
-      format.json do
-        render json: @contact_info.as_json(
-          include: :opening_hours,
-          only: %i[name email address phone_number show_hours]
-        )
-      end
+      format.html { render :hours }
+      format.json { render json: @contact_info.map { |contact| hours_json(contact) } }
     end
   end
 
@@ -112,6 +104,12 @@ class StaticPagesController < SessionsController
   end
 
   private
+
+  # A contact as GET /hours.json gives it, with the periods a visitor sees (ContactInfo#public_opening_hours).
+  def hours_json(contact)
+    contact.as_json(only: %i[name email address phone_number show_hours])
+      .merge("opening_hours" => contact.public_opening_hours.as_json)
+  end
 
   # Why the forgot password form is shown again (the captcha failed, or no email was given), or nil.
   def reset_password_refusal

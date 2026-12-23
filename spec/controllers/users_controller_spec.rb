@@ -418,7 +418,7 @@ RSpec.describe UsersController, type: :controller do
         expect(ActionMailer::Base.deliveries.count).to eq(1)
       end
 
-      it 'shouldn\'t change password (email already used)' do
+      it 'shouldn\'t change password (the member\'s own address)' do
         post :change_email,
              params: {
                new_email: User.last.email,
@@ -427,7 +427,7 @@ RSpec.describe UsersController, type: :controller do
              }
         expect(response).to redirect_to settings_admin_path
         expect(flash[:alert]).to eq(
-          "This email is already used by a MakerRepo Account."
+          "That is already your email address."
         )
       end
 

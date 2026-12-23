@@ -32,11 +32,13 @@ module FeedItems
   end
 
   # The value, stripped, when it is an absolute http(s) URL with a host, else nil: the only links and pictures a page
-  # takes from a feed (ApplicationHelper#http_url uses the same rule).
+  # takes from a feed (ApplicationHelper#http_url uses the same rule). URI reads ASCII only, so accents are encoded for
+  # the check, as a browser does; the URL is returned as it was written.
   def web_url(value)
     url = value.to_s.strip
-    uri = URI.parse(url)
-    url if uri.is_a?(URI::HTTP) && uri.host.present?
+    return unless url.match?(%r{\Ahttps?://}i)
+
+    url if URI.parse(url.gsub(/[^[:ascii:]]/) { |character| URI.encode_uri_component(character) }).host.present?
   rescue URI::InvalidURIError
     nil
   end

@@ -25,14 +25,17 @@ resources :cc_moneys, path: "rewards", only: [:index] do
 end
 
 # The page used to live under /cc_moneys: bookmarks and the claim links in mails already sent
-# keep working and land on the same page under /rewards, query string included.
+# keep working and land on the same page under /rewards, query string included. Answered here rather than with
+# `redirect`, whose log line shows the target unfiltered, claim token and all.
 get "/cc_moneys(/*rest)",
     format: false,
     to:
-      redirect { |params, request|
-        rest = params[:rest].to_s.split("/").map { |segment| ERB::Util.url_encode(segment) }
-        path = ["/rewards", *rest].join("/")
-        request.query_string.empty? ? path : "#{path}?#{request.query_string}"
+      lambda { |env|
+        request = ActionDispatch::Request.new(env)
+        rest = request.path_parameters[:rest].to_s.split("/").map { |segment| ERB::Util.url_encode(segment) }
+        target = ["#{request.base_url}#{request.script_name}/rewards", *rest].join("/")
+        target = "#{target}?#{request.query_string}" unless request.query_string.empty?
+        [301, { "location" => target, "content-type" => "text/html; charset=utf-8", "content-length" => "0" }, []]
       }
 
 resources :carts, only: [:index]

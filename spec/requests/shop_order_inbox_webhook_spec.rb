@@ -314,9 +314,12 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request,
         expect(CcMoney.count).to eq(0)
       end
 
-      it "reports (Rails.error + Airbrake) at most once per 10 minutes per process, yet refuses every request" do
+      it "reports once to Airbrake per 10 minutes and process, yet refuses every request" do
         reported = []
-        allow(Rails.error).to receive(:report) { |e, **opts| reported << [e, opts] }
+        allow(Rails.error).to receive(:report).and_wrap_original do |report, e, **opts|
+          reported << [e, opts]
+          report.call(e, **opts)
+        end
         allow(Airbrake).to receive(:configured?).and_return(true)
         allow(Airbrake).to receive(:notify)
 
@@ -339,11 +342,12 @@ RSpec.describe "Shopify order webhooks (inbox)", type: :request,
           expect(response).to have_http_status(:service_unavailable)
           expect(reported.size).to eq(2)
         end
-        expect(Airbrake).to have_received(:notify).with(an_instance_of(ShopifyWebhookSecret::MissingSecret)).twice
+        expect(Airbrake).to have_received(:notify)
+          .with(an_instance_of(ShopifyWebhookSecret::MissingSecret), any_args).twice
       end
 
       it "still reports to Rails.error and refuses (503) when Airbrake is not configured" do
-        allow(Rails.error).to receive(:report)
+        allow(Rails.error).to receive(:report).and_call_original
         allow(Airbrake).to receive(:configured?).and_return(false)
         allow(Airbrake).to receive(:notify)
 

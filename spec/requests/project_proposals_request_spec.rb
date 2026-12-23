@@ -139,6 +139,19 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       expect(response.body).to include("1\u00A0500\u00A0$").and include("20\u00A0$")
     end
 
+    it "links the web addresses under past attempts and shows any other text as it is" do
+      addresses = ["https://example.com/a", "http://example.com/b", "https://fr.example.com/wiki/Énergie"]
+      others = ["example.com/c", "ftp://example.com/d", "mailto:someone", "notes:our wiki"]
+      approved.update!(past_experiences: "Two tries|#{(addresses + others).join(',')},")
+
+      get project_proposal_path(approved)
+
+      expect(response).to have_http_status(:ok)
+      attempts = Nokogiri::HTML(response.body).at_xpath("//div[contains(@class, 'card')][div[text()='Past attempts']]")
+      expect(attempts.css("a").map { |a| [a.text, a["href"]] }).to eq(addresses.map { |address| [address, address] })
+      expect(attempts.text).to include("Two tries", *others)
+    end
+
     it "finds a proposal by slug or by id" do
       get project_proposal_path(approved)
       expect(response).to have_http_status(:ok)
@@ -1811,8 +1824,9 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
   describe "JSON contact details",
     mutant_expression: ["ProjectProposalsController#index", "ProjectProposalsController#show"] do
     let(:public_keys) do
-      %w[id user_id admin_id approved title description youtube_link created_at updated_at area client_type url]
+      %w[id user_id admin_id approved title description youtube_link created_at updated_at area url]
     end
+    let(:signed_in_keys) { public_keys + %w[client_type] }
     let(:contact_keys) { %w[username email client] }
 
     it "omits username, email and client for guests and unrelated users" do
@@ -1826,7 +1840,7 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
 
       content_login!(other)
       get project_proposal_path(approved, format: :json)
-      expect(JSON.parse(response.body).keys).to match_array(public_keys)
+      expect(JSON.parse(response.body).keys).to match_array(signed_in_keys)
       expect(response.body).not_to include(approved.email, approved.client)
     end
 
@@ -1834,12 +1848,12 @@ RSpec.describe "Project proposals (HTTP contract)", type: :request, mutant_expre
       content_login!(owner)
       get project_proposal_path(approved, format: :json)
       body = JSON.parse(response.body)
-      expect(body.keys).to match_array(public_keys + contact_keys)
+      expect(body.keys).to match_array(signed_in_keys + contact_keys)
       expect(body.values_at(*contact_keys)).to eq([approved.username, approved.email, approved.client])
 
       content_sign_in_as(:admin)
       get project_proposal_path(approved, format: :json)
-      expect(JSON.parse(response.body).keys).to match_array(public_keys + contact_keys)
+      expect(JSON.parse(response.body).keys).to match_array(signed_in_keys + contact_keys)
     end
 
     it "leaves the HTML pages unaffected" do

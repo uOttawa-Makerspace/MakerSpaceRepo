@@ -542,7 +542,7 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
 
     it "refuses a malformed address before creating a token or sending anything, in either language" do
       %i[en fr].each do |locale|
-        expect_any_instance_of(User).not_to receive(:generate_email_change_token)
+        expect(MailedLink).not_to receive(:request)
         patch change_email_admin_user_path(target, locale: locale), params: { new_email: "not-an-address", confirm_new_email: "not-an-address" }
         expect(response).to redirect_to(edit_admin_user_path(target))
         expect(flash[:alert]).to eq(I18n.with_locale(locale) { User.email_shape_error("not-an-address") })

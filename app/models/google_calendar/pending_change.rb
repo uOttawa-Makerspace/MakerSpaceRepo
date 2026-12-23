@@ -84,8 +84,8 @@ module GoogleCalendar
       perform_later
       true
     rescue *QUEUE_ERRORS => e
-      Rails.error.report(e, handled: true, context: { job: "GoogleCalendar::PendingChange", action: action, event_id: event_id,
-                                                      shadowing_hour_id: shadowing_hour_id })
+      Rails.error.report(e, handled: true, context: { job: "GoogleCalendar::PendingChange", calendar_action: action,
+                                                      event_id: event_id, shadowing_hour_id: shadowing_hour_id })
       false
     end
 
@@ -115,7 +115,8 @@ module GoogleCalendar
 
     def report_given_up
       Rails.error.report(RuntimeError.new("Google Calendar change was not confirmed after #{MAX_RESENDS} resends"),
-                         handled: true, context: { action: action, event_id: event_id, shadowing_hour_id: shadowing_hour_id, change_id: id })
+                         handled: true, context: { calendar_action: action, event_id: event_id, shadowing_hour_id: shadowing_hour_id,
+                                                  change_id: id })
     end
   end
 end

@@ -39,6 +39,20 @@ RSpec.describe MsrMailer, type: :mailer do
     end
   end
 
+  describe "email_change_attempt_email" do
+    it "goes to the address as given, whatever the case it is stored in" do
+      store_email(user, user.email.upcase)
+
+      mail = MsrMailer.email_change_attempt_email(user.email.downcase)
+
+      expect(mail.to).to eq([user.email.downcase])
+    end
+
+    it "sends nothing when no account has the address" do
+      expect(MsrMailer.email_change_attempt_email("nobody@example.com").message).to be_a(ActionMailer::Base::NullMail)
+    end
+  end
+
   describe "send_cc_money_email" do
     it "tells a buyer without an account, in English, how many CCs they bought and links to the claim page" do
       mail = MsrMailer.send_cc_money_email("buyer@example.com", 20, "TOKEN123")
@@ -102,7 +116,7 @@ RSpec.describe MsrMailer, type: :mailer do
     expect(body_text(mail)).to include("/unlock_account?token=#{CGI.escape(token)}")
   end
 
-  describe "a link that expires while the mail waits in the queue" do
+  describe "a link that expires while the mail waits in the queue", :queues_ready_token do
     include ActiveJob::TestHelper
     include ActiveSupport::Testing::TimeHelpers
 
@@ -190,7 +204,7 @@ RSpec.describe MsrMailer, type: :mailer do
     end
   end
 
-  it "leaves confirmation and email-change mails alone: they carry no expiring-link check" do
+  it "sends a confirmation or email-change mail queued with a ready token as it is, unchecked" do
     expect(MsrMailer.confirmation_email(user, "T").to).to eq([user.email])
     expect(MsrMailer.email_confirmation_email("n@example.com", user, "T").to).to eq(["n@example.com"])
   end

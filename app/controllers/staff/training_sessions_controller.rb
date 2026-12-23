@@ -10,6 +10,17 @@ class Staff::TrainingSessionsController < StaffDashboardController
   before_action :refuse_locked_changes, only: [:update]
   before_action :set_courses_and_levels, only: %i[new show]
 
+  # The JSON holds the fields GET /api/v1/training_sessions gives, and each user's role.
+  INDEX_JSON = {
+    only: %i[id course level updated_at],
+    include: {
+      training: { only: %i[id name_en] },
+      space: { only: %i[id name] },
+      certifications: { only: %i[active user_id] },
+      users: { only: %i[id username name email role] }
+    }
+  }.freeze
+
   def index
     scope = TrainingSession.where(user_id: @user.id).order(created_at: :desc)
                            .preload(:training, :user, :space, :certifications, :users)
@@ -18,15 +29,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
     respond_to do |format|
       format.html
       format.json do
-        render json:
-                TrainingSession.where(user_id: @user.id).as_json(
-                  include: {
-                    training: {},
-                    space: {},
-                    certifications: {},
-                    users: { only: %i[id username name email role] }
-                  }
-                )
+        render json: TrainingSession.where(user_id: @user.id).as_json(INDEX_JSON)
       end
     end
   end

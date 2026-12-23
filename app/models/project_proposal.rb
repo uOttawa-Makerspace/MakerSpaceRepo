@@ -72,31 +72,31 @@ class ProjectProposal < ApplicationRecord
           order(t[:year].desc.nulls_last, t[:season].asc.nulls_last, t[:title].asc, t[:id].asc)
         end
 
+  # A text search as this viewer may run it: what it looks in, and the order it ranks by, follow searched_columns.
   scope :search,
-        ->(query) do
+        ->(query, viewer:) do
           normalized = query&.strip&.downcase
           return all if normalized.blank?
 
-          n = ActiveRecord::Base.connection.quote(normalized)
+          columns = searched_columns(viewer)
 
-          similar = where(<<~SQL, normalized: normalized)
-            similarity(LOWER(title), :normalized) > 0.15
-            OR similarity(LOWER(client), :normalized) > 0.15
-            OR similarity(LOWER(description), :normalized) > 0.15
-            OR similarity(LOWER(username), :normalized) > 0.15
-          SQL
+          similar = where(columns.map { "similarity(LOWER(#{it}), :normalized) > 0.15" }.join(" OR "), normalized:)
+          found = matching_text(normalized, *columns).or(similar)
 
-          matching_text(normalized, :title, :client, :description, :username)
-            .or(similar)
-            .order(Arel.sql("#{text_contains_sql(:title, normalized)} DESC"))
-            .order(Arel.sql("#{text_contains_sql(:client, normalized)} DESC"))
-            .order(Arel.sql("#{text_contains_sql(:username, normalized)} DESC"))
-            .order(Arel.sql("#{text_contains_sql(:description, normalized)} DESC"))
-            .order(Arel.sql("similarity(LOWER(title),       #{n}) DESC"))
-            .order(Arel.sql("similarity(LOWER(client),      #{n}) DESC"))
-            .order(Arel.sql("similarity(LOWER(username),    #{n}) DESC"))
-            .order(Arel.sql("similarity(LOWER(description), #{n}) DESC"))
+          containing = columns.map { Arel.sql(text_contains_sql(it, normalized)).desc }
+          term = Arel::Nodes.build_quoted(normalized)
+          alike = columns.map { Arel::Nodes::NamedFunction.new("similarity", [arel_table[it].lower, term]).desc }
+          found.order(*containing, *alike)
         end
+
+  # A proposal's client information (the client's name and type among it) is for signed-in people.
+  def self.client_visible_to?(user) = user.persisted?
+
+  # The columns a viewer's text search reads, in the order it ranks by.
+  def self.searched_columns(viewer)
+    columns = %i[title client username description]
+    client_visible_to?(viewer) ? columns : columns - %i[client]
+  end
 
   validates :username, :title, :email, :client, presence: true
   validates :project_cost, numericality: { greater_than_or_equal_to: 0, message: :invalid_project_cost }

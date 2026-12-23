@@ -245,7 +245,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
         sign_up_with("asa.taken@example.com")
         expect([response.status, response.body.include?("is too similar to your email")]).to eq(html_real)
         expect(html_real).to eq([422, true])
-        expect(response.body).not_to include("already been taken")
+        expect(response.body).not_to include(I18n.t("activerecord.errors.models.user.attributes.email.taken"))
 
         post users_path, params: { user: registration_params(email: "asa.free@example.com") }, as: :json
         json_real = [response.status, response.body]
@@ -259,7 +259,7 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       it "shows other errors but never that the email is taken" do
         expect { sign_up_with(existing.email, username: "bad name!") }.not_to change(User, :count)
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).not_to include("already been taken")
+        expect(response.body).not_to include(I18n.t("activerecord.errors.models.user.attributes.email.taken"))
         perform_enqueued_jobs
         expect(deliveries).to be_empty
       end
@@ -1046,22 +1046,13 @@ RSpec.describe "User registration and tokens (HTTP contract)",
     it "refuses a malformed address before creating a token or sending anything, in either language" do
       login!(user)
       %i[en fr].each do |locale|
-        expect_any_instance_of(User).not_to receive(:generate_email_change_token)
+        expect(MailedLink).not_to receive(:request)
         post change_email_users_path(locale: locale), params: change_params.merge(new_email: "not-an-address", confirm_new_email: "not-an-address")
         expect(response).to redirect_to(settings_admin_path)
         expect(flash[:alert]).to eq(I18n.with_locale(locale) { User.email_shape_error("not-an-address") })
         expect(flash[:alert]).to be_present
         expect(flash[:alert]).not_to include("translation missing")
       end
-      perform_enqueued_jobs
-      expect(deliveries).to be_empty
-    end
-
-    it "already used" do
-      login!(user)
-      other = create(:user, :regular_user)
-      post change_email_users_path, params: change_params.merge(new_email: other.email, confirm_new_email: other.email)
-      expect(flash[:alert]).to eq("This email is already used by a MakerRepo Account.")
       perform_enqueued_jobs
       expect(deliveries).to be_empty
     end
