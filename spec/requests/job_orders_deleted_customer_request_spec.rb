@@ -13,7 +13,8 @@ RSpec.describe "JobOrders of a deleted customer", type: :request,
                                                     "JobOrdersController#completion_mail",
                                                     "JobOrdersController#send_completion_mail",
                                                     "JobOrdersController#send_reminder_email",
-                                                    "JobOrdersController#warn_customer_not_mailed"
+                                                    "JobOrdersController#warn_customer_not_mailed",
+                                                    "JobOrdersController#user_approval"
                                                   ] do
   include ActiveJob::TestHelper
 
@@ -120,7 +121,7 @@ RSpec.describe "JobOrders of a deleted customer", type: :request,
   end
 
   # Staff can answer a waiting quote for the customer. The team is told, the customer's confirmation is dropped, and
-  # staff get the usual notice only.
+  # staff get the usual notice and a line that the customer was not emailed.
   {
     "approve" => ["true", "Waiting to be Processed", "A user has approved a Job Order"],
     "reject" => ["false", "Declined", "A user has declined a Job Order"]
@@ -133,8 +134,42 @@ RSpec.describe "JobOrders of a deleted customer", type: :request,
       expect(status_of(order)).to eq(status)
       expect(delivered.map { |mail| [mail.to, mail.subject] }).to eq([[["makerspace@uottawa.ca"], subject]])
       expect(flash[:notice]).to eq(updated_notice(order))
-      expect([flash[:alert], flash[:alert_yellow]]).to eq([nil, nil])
+      expect([flash[:alert], flash[:alert_yellow]])
+        .to eq([nil, "The customer was not emailed: their account was deleted."])
     end
+
+    it "lets staff #{button} a live customer's quote without a word about mail" do
+      order = order_at(:user_approval, price: 10)
+      perform_enqueued_jobs { patch job_order_user_approval_path(order), params: { approved: } }
+      expect(status_of(order)).to eq(status)
+      expect(delivered.map(&:to)).to contain_exactly(["makerspace@uottawa.ca"], [owner.email])
+      expect(flash[:alert_yellow]).to be_nil
+    end
+
+    it "lets staff #{button} the quote of an order that never named an account without a word about mail" do
+      order = order_at(:user_approval, price: 10)
+      order.update_columns(user_id: nil)
+      patch job_order_user_approval_path(order), params: { approved: }
+      expect(status_of(order)).to eq(status)
+      expect(flash[:alert_yellow]).to be_nil
+    end
+  end
+
+  it "says in French that the customer was not emailed" do
+    order = order_at(:user_approval, price: 10)
+    owner.soft_delete!
+    patch job_order_user_approval_path(order, locale: "fr"), params: { approved: "true" }
+    expect(flash[:alert_yellow]).to eq("Le client n'a pas reçu de courriel : son compte a été supprimé.")
+  end
+
+  it "adds no line to the page behind the mailed link" do
+    order = order_at(:user_approval, price: 10)
+    token = order.approval_token
+    owner.soft_delete!
+    patch user_magic_approval_confirmation_job_orders_path, params: { token:, approved: "true" }
+    # The link acts as the customer, who is gone, so nothing is decided.
+    expect(status_of(order)).to eq("Waiting for User Approval")
+    expect(flash[:alert_yellow]).to be_nil
   end
 
   def body_of(mail)
