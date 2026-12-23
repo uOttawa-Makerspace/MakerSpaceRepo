@@ -9,6 +9,7 @@ en:
     banner:
       title: "You are viewing the site %{as_role}."
       read_only: "Nothing can be changed while previewing."
+      programs: "Programs (volunteer, development, teams) still follow your own account."
       exit: "Exit preview"
     started: "You are now viewing the site %{as_role}. Nothing can be changed until you exit the preview."
     stopped: "You are viewing the site as yourself again."
