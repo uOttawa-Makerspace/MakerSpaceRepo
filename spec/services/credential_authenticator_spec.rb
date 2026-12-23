@@ -115,6 +115,14 @@ RSpec.describe CredentialAuthenticator do
     user.update_columns(locked: true, locked_until: 5.minutes.from_now)
     expect(described_class.lock_wait_suffix(user)).to eq(" or wait 5 minutes")
   end
+
+  it "words the refusal of a locked account, with the wait of a timed lockout" do
+    user.update_columns(locked: true, locked_until: 5.minutes.from_now)
+
+    expect(described_class.locked_message(user, support_email: "help@example.test"))
+      .to eq("Your account has been locked due to too many failed login attempts. Use the unlock link in your " \
+             "email or contact an administrator at help@example.test to unlock your account or wait 5 minutes.")
+  end
 end
 
 RSpec.describe CredentialAuthenticator, "#candidate" do

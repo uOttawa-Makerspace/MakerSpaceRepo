@@ -157,7 +157,7 @@ module PageCrawl
         [%r{\A/search\z}, "public search"],
         [%r{\A/(category|equipment)/:slug\z}, "public category and equipment pages"],
         [%r{\A/template/(file|category|equipment|certification)\z}, "static page templates (no layout, no data)"],
-        [%r{\A/(login|new|forgot_password)\z}, "sign-in, sign-up and password pages"],
+        [%r{\A/(login|new|forgot_password|resend_email_confirmation)\z}, "sign-in, sign-up and password pages"],
         [%r{\A/check_signed_in\z}, "answers whether a session exists, for the React app"],
         [%r{\A/licenses/\w+\z}, "licence texts"],
         [%r{\A/getting-started/[\w-]+\z}, "getting-started guides"],

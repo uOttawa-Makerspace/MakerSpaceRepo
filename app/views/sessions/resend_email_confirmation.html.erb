@@ -1,14 +1,22 @@
-<div class="container text-center">
-  <h4>You didn't receive an email confirmation after registering?</h4>
-  <p>Check your email below and resend the confirmation email.</p>
-  <%= form_for(:user, url: resend_confirmation_users_path, method: 'post') do |f| %>
-    <div class="mb-3">
-      <%= f.label :email, class: 'form-label' %>
-      <%= f.email_field :email, value: @email, placeholder: 'example@gmail.com', class: 'form-control' %>
+<% provide(:title, t('email_links.resend.title')) %>
+<%# Laid out like the button page an old link opens (users/resend_confirmation). %>
+<section id="resend-email-confirmation" class="container py-5">
+  <div class="row">
+    <div class="col-md-8 offset-md-2 col-xl-6 offset-xl-3">
+      <h1 class="h2 mb-3"><%= t('email_links.resend.heading') %></h1>
+      <p><%= t('email_links.resend_form.intro') %></p>
+
+      <%= form_for(:user, url: resend_confirmation_users_path, method: 'post') do |f| %>
+        <div class="mb-3">
+          <%= f.label :email, t('email_links.resend_form.email'), class: 'form-label' %>
+          <%= f.email_field :email, value: @email, placeholder: t('email_links.resend_form.email_placeholder'),
+                                    autocomplete: 'email', class: 'form-control' %>
+        </div>
+        <div class="d-flex gap-2">
+          <%= f.submit t('email_links.resend_form.submit'), class: 'btn btn-primary' %>
+          <%= link_to t('email_links.cancel'), root_path, class: 'btn btn-outline-secondary' %>
+        </div>
+      <% end %>
     </div>
-    <%= f.submit 'Resend Confirmation', class: 'btn btn-primary' %>
-    <br />
-    <br>
-    <%= link_to 'Cancel', root_url %>
-  <% end %>
-</div>
+  </div>
+</section>

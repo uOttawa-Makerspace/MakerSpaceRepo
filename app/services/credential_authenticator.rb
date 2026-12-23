@@ -96,4 +96,11 @@ class CredentialAuthenticator
     wait = lock_wait(user)
     wait ? " or wait #{wait}" : ""
   end
+
+  # The refusal of a locked account that programs read, from the site's JSON sign-in and from /api/v1: English
+  # whatever the request asks for, apart from the length of the wait.
+  def self.locked_message(user, support_email:)
+    "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or " \
+      "contact an administrator at #{support_email} to unlock your account#{lock_wait_suffix(user)}."
+  end
 end

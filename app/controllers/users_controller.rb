@@ -85,11 +85,6 @@ class UsersController < SessionsController
     end
   end
 
-  # The answer is the same whether or not the email belongs to an account (and when the
-  # request is rate limited); only an account that is still unconfirmed is mailed.
-  RESEND_CONFIRMATION_NOTICE =
-    'If that email belongs to an account that still needs confirming, a confirmation email has been sent.'
-
   rate_limit to: 30, within: 1.hour, only: :send_confirmation, name: 'resend-ip',
              by: -> { request.remote_ip }, with: -> { resend_confirmation_response }
 
@@ -100,7 +95,8 @@ class UsersController < SessionsController
     redirect_to resend_email_confirmation_path if @email.blank?
   end
 
-  # POST: sends the mail.
+  # POST: sends the mail. The answer is the same whether or not the email belongs to an account (and when the
+  # request is rate limited); only an account that is still unconfirmed is mailed.
   def send_confirmation
     email = resend_confirmation_email
     user = User.find_by(email: email) if email.present?
@@ -474,7 +470,7 @@ class UsersController < SessionsController
   end
 
   def resend_confirmation_response
-    flash[:notice] = RESEND_CONFIRMATION_NOTICE
+    flash[:notice] = t('email_links.resend_form.sent')
     redirect_back(fallback_location: root_path)
   end
 

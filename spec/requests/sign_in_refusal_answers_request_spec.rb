@@ -72,7 +72,7 @@ RSpec.describe "Refused sign-in answers", type: :request do
 
     it "asks an unconfirmed account to confirm" do
       site_sign_in(unconfirmed.username)
-      expect_refusal(:ok, "Please confirm your account before logging in, you can resend the email here")
+      expect_refusal(:ok, "Please confirm your account before logging in, you can resend the email here.")
     end
 
     it "keeps the typed address escaped in the link to resend the confirmation" do
@@ -333,6 +333,14 @@ RSpec.describe "Refused sign-in answers", type: :request do
       expect_error(:locked, "account_locked",
                    "Your account has been locked due to too many failed login attempts. Use the unlock link in your " \
                    "email or contact an administrator at #{support} to unlock your account or wait about 1 hour.",
+                   { support_email: support })
+    end
+
+    it "names no wait for an admin lock" do
+      api_sign_in(lock(nil).username)
+      expect_error(:locked, "account_locked",
+                   "Your account has been locked due to too many failed login attempts. Use the unlock link in your " \
+                   "email or contact an administrator at #{support} to unlock your account.",
                    { support_email: support })
     end
 

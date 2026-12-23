@@ -11,9 +11,7 @@ class SessionsController < ApplicationController
   # cache key), so the two sign-in surfaces cannot be alternated to double it.
   SIGN_IN_RATE_LIMIT = { to: 10, within: 3.minutes, scope: "password-sign-in" }.freeze
 
-  rate_limit(**SIGN_IN_RATE_LIMIT, only: :login_authentication, with: -> {
-    render status: :too_many_requests, json: { error: "Too many requests" }
-  })
+  rate_limit(**SIGN_IN_RATE_LIMIT, only: :login_authentication, with: -> { too_many_sign_ins })
 
   SUPPORT_EMAIL = "uottawa.makerepo@gmail.com"
   INVALID_CREDENTIALS_MESSAGE = "Incorrect username, email or password."
@@ -47,8 +45,7 @@ class SessionsController < ApplicationController
         end
         format.json do
           render json: {
-                   error:
-                     "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at #{SUPPORT_EMAIL} to unlock your account#{CredentialAuthenticator.lock_wait_suffix(locked_user)}.",
+                   error: CredentialAuthenticator.locked_message(locked_user, support_email: SUPPORT_EMAIL),
                    support_email: SUPPORT_EMAIL
                  },
                  status: :unprocessable_content
@@ -119,6 +116,26 @@ class SessionsController < ApplicationController
   end
 
   private
+
+  # A request Rails reads as one for a page (a browser's, Turbo's, one without an Accept) gets the sign-in page
+  # again, with the username kept. A JSON request, as the staff app sends it, gets the JSON error; json is declared
+  # first so that a bare "Accept: */*" gets it too.
+  def too_many_sign_ins
+    respond_to do |format|
+      format.json { render_too_many_sign_ins_json }
+      format.html do
+        # The page header is drawn for whoever is signed in, as in login_authentication.
+        @user = current_user
+        flash.now[:alert] = t("saml.login.too_many_requests")
+        render :login, status: :too_many_requests
+      end
+      format.any { render_too_many_sign_ins_json }
+    end
+  end
+
+  def render_too_many_sign_ins_json
+    render json: { error: "Too many requests" }, status: :too_many_requests, content_type: "application/json"
+  end
 
   MAIL_PER_ADDRESS_LIMIT = 3 # mails per address per hour, per kind of mail
 
