@@ -54,7 +54,6 @@
 23	Admin::EventsController#copy_event_as_draft
 3	Admin::EventsController#copy_published_events
 6	Admin::EventsController#create
-31	Admin::EventsController#delete_drafts
 18	Admin::EventsController#delete_with_scope
 15	Admin::EventsController#dialog_fields
 10	Admin::EventsController#event_params
@@ -64,7 +63,6 @@
 2	Admin::EventsController#parse_view_time
 1	Admin::EventsController#publish
 1	Admin::EventsController#publish_one
-1	Admin::EventsController#publish_range
 1	Admin::EventsController#publish_range_alert
 1	Admin::EventsController#refusing_invalid
 9	Admin::EventsController#remove_event

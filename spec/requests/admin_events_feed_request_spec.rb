@@ -258,16 +258,17 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
         publish_range
 
         expect(response).to redirect_to(referer)
-        expect(flash[:notice]).to eq("3 event(s) published.")
+        expect(flash[:notice]).to eq("2 event(s) published.")
         expect(flash[:alert]).to be_nil
-        [single, series, at_end].each do |event|
+        [single, series].each do |event|
           expect(event.reload).to have_attributes(draft: false, updated_by_id: admin.id)
         end
-        [after_end, before_start, elsewhere].each do |event|
+        # the range ends before view_end_date, as the calendar page does: a draft that starts there is not shown
+        [at_end, after_end, before_start, elsewhere].each do |event|
           expect(event.reload).to have_attributes(draft: true, updated_by_id: nil)
         end
         expect(published.reload.updated_by_id).to be_nil
-        expect(pushed_ids).to contain_exactly(single.id, series.id, at_end.id)
+        expect(pushed_ids).to contain_exactly(single.id, series.id)
       end
     end
 

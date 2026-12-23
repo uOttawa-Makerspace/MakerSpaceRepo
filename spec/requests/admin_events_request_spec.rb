@@ -204,6 +204,37 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
     expect(Event.where(id: [before_start, at_start, at_end, after_end]).order(:start_time)).to eq([before_start, after_end])
   end
 
+  describe "at the edges of the shown week" do
+    let(:zone) { ActiveSupport::TimeZone["America/Toronto"] }
+    let(:week) { { space_id: space.id, view_start_date: "2027-03-14T00:00:00", view_end_date: "2027-03-21T00:00:00" } }
+
+    def draft(starts_at, ends_at, *traits)
+      create(:event, :draft, *traits, space: space, start_time: starts_at, end_time: ends_at)
+    end
+
+    # What the page shows as its own: a draft that starts in [start, end). A draft of the next day (an all-day one
+    # starts exactly at the end) is not on the screen, and one that began before the week and reaches into it is
+    # shown but left alone.
+    let!(:reaching_in) { draft(zone.local(2027, 3, 13, 23), zone.local(2027, 3, 14, 2)) }
+    let!(:first_moment) { draft(zone.local(2027, 3, 14), zone.local(2027, 3, 15)) }
+    let!(:last_moment) { draft(zone.local(2027, 3, 20, 23, 59, 59), zone.local(2027, 3, 21, 1)) }
+    let!(:next_all_day) { draft(zone.local(2027, 3, 21), zone.local(2027, 3, 22)) }
+
+    before { log_in!(admin) }
+
+    it "deletes only the drafts that start in the week" do
+      delete delete_drafts_admin_events_path, params: week
+
+      expect(Event.where(space: space).order(:start_time)).to eq([reaching_in, next_all_day])
+    end
+
+    it "publishes only the drafts that start in the week" do
+      patch publish_admin_events_path, params: week
+
+      expect(Event.where(space: space, draft: true).order(:start_time)).to eq([reaching_in, next_all_day])
+    end
+  end
+
   it "reads a view range with an offset as that instant" do
     eastern = ActiveSupport::TimeZone["America/Toronto"]
     inside = create(:event, :draft, space: space, start_time: eastern.local(2027, 3, 14, 1), end_time: eastern.local(2027, 3, 14, 2))
