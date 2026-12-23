@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Airbrake blocklist" do
   let(:keys) { Rails.application.config.x.airbrake_blocklist_keys }
 
-  %w[password refresh_token access_token Authorization X-Refresh-Token HTTP_AUTHORIZATION token X-Shopify-Hmac-Sha256 HTTP_X_SHOPIFY_HMAC_SHA256 back_to return_to referer HTTP_REFERER HTTP_COOKIE].each do |name|
+  %w[password refresh_token access_token Authorization X-Refresh-Token HTTP_AUTHORIZATION token X-Shopify-Hmac-Sha256 HTTP_X_SHOPIFY_HMAC_SHA256 back_to return_to referer HTTP_REFERER HTTP_COOKIE keycode custom_keycode].each do |name|
     it "filters #{name}" do
       expect(keys.any? { |re| re.match?(name) }).to be(true)
     end

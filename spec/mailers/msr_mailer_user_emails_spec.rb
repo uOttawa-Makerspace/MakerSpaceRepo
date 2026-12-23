@@ -39,6 +39,20 @@ RSpec.describe MsrMailer, type: :mailer do
     end
   end
 
+  describe "email_change_attempt_email" do
+    it "goes to the address as given, whatever the case it is stored in" do
+      store_email(user, user.email.upcase)
+
+      mail = MsrMailer.email_change_attempt_email(user.email.downcase)
+
+      expect(mail.to).to eq([user.email.downcase])
+    end
+
+    it "sends nothing when no account has the address" do
+      expect(MsrMailer.email_change_attempt_email("nobody@example.com").message).to be_a(ActionMailer::Base::NullMail)
+    end
+  end
+
   describe "send_cc_money_email" do
     it "tells a buyer without an account, in English, how many CCs they bought and links to the claim page" do
       mail = MsrMailer.send_cc_money_email("buyer@example.com", 20, "TOKEN123")
