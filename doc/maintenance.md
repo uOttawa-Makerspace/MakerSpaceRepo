@@ -138,7 +138,7 @@ The workflow `.github/workflows/main.yml` runs the RSpec suite as four shards on
 
 - `test-plan` picks the per-file runtime log saved by an earlier run (or an empty one) and hands the same copy to every shard.
 - `test (shard N/4)` runs `CI=1 COVERAGE=1 SPEC_SHARD=N/4 bin/parallel_rspec`. `.github/scripts/spec-shard.rb` splits the spec files by recorded runtime, or by file size when the log is missing or too small, and stops with an error unless every spec file is in exactly one shard. Inside a shard, the files run one process per core as before. A failing shard does not stop the others.
-- `coverage` merges the four shards' SimpleCov results with `bin/coverage_collate` into the `coverage` artifact and writes the totals to the run summary. It also merges the four runtime logs (`.github/scripts/runtime-log-merge.rb`) and saves them for the next run. It fails when a shard's results are missing.
+- `coverage` merges the four shards' SimpleCov results with `bin/coverage_collate` into the `coverage` artifact and writes the totals to the run summary. It also merges the four runtime logs (`.github/scripts/runtime-log-merge.rb`) and saves them for the next run. It fails when a shard's results are missing, and, when every shard passed, when fewer lines or branches are covered than `FLOOR` in `bin/coverage_collate` says; the `coverage` artifact shows which. A change that raises coverage may raise the floor with it, together with the numbers in `spec/config/coverage_floor_spec.rb`.
 - The image builds, and so the deploys, run only when all four shards and the coverage job passed.
 
 No CI job needs the credentials key: the test environment uses the made-up credentials in `config/test_credentials.rb`.

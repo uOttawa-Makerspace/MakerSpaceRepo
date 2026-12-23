@@ -188,8 +188,8 @@ jobs:
   # Merges the four shards' coverage into one report (the `coverage` artifact) and their runtime
   # logs into the log the next run splits by. It runs when a shard failed too, so the log is still
   # saved, but the image builds wait for it only after every shard passed. It fails when a shard's
-  # coverage is missing or cannot be merged, which holds back the builds, as a failed merge inside
-  # the single test job did before the split.
+  # coverage is missing or cannot be merged, and, when every shard passed, when less is covered than
+  # the floor in bin/coverage_collate. Either holds back the builds, and so the deploys.
   coverage:
     needs: [test-plan, test]
     if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'failure') }}
@@ -240,6 +240,9 @@ jobs:
       - name: Merge coverage
         # Named, bash runs with pipefail: a merge that fails must fail the step, not only its pipe to tee
         shell: bash
+        env:
+          # a failed shard covers less, and its failure is already shown
+          FLOOR: ${{ needs.test.result == 'success' && '--floor' || '' }}
         run: |
           shopt -s nullglob
           parts=(coverage/coverage-shard-*/.resultset.json)
@@ -247,9 +250,11 @@ jobs:
             echo "::error::Found coverage results for ${#parts[@]} of 4 shards."
             exit 1
           fi
-          bin/coverage_collate | tee -a "$GITHUB_STEP_SUMMARY"
+          bin/coverage_collate $FLOOR 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # also below the floor: the report shows which lines are not covered
       - name: Upload coverage report
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
