@@ -81,7 +81,8 @@ RSpec.describe "Learning area", type: :request,
     end
   end
 
-  describe "GET /learning_area/:id (show)", mutant_expression: "LearningAreaController#show" do
+  describe "GET /learning_area/:id (show)",
+    mutant_expression: ["LearningAreaController#show", "LearningAreaController#set_learning_module"] do
     it "redirects a guest to login" do
       get learning_area_path(learning_module)
       expect_to_login("/learning_area/#{learning_module.id}")
@@ -201,6 +202,12 @@ RSpec.describe "Learning area", type: :request,
       expect(Nokogiri::HTML(response.body).css("img[alt='Welding one']").size).to eq(1)
     end
 
+    it "heads the page with the subskill" do
+      sign_in_as(:regular)
+      get subskill_learning_area_index_path("Welding")
+      expect(Nokogiri::HTML5(response.body).css("h1").map { |heading| heading.text.strip }).to include("Welding")
+    end
+
     it "renders an empty page for an unknown subskill" do
       sign_in_as(:regular)
       get subskill_learning_area_index_path("nothing")
@@ -261,8 +268,26 @@ RSpec.describe "Learning area", type: :request,
   end
 
   describe "GET /learning_area/new and /edit (admin)",
-    mutant_expression: ["LearningAreaController#new", "LearningAreaController#edit"] do
+    mutant_expression: ["LearningAreaController#new", "LearningAreaController#edit",
+                        "LearningAreaController#form_training_data"] do
     before { sign_in_as(:admin) }
+
+    def options(field) = Nokogiri::HTML5(response.body).css("select#learning_module_#{field} option")
+
+    it "offers the categories by name with their ids, the levels and each subskill once" do
+      create(:training, name_en: "Zulu welding")
+      create(:training, name_en: "Alpha sewing")
+      create_list(:learning_module, 2, training: training, subskill: "Lathe")
+
+      get new_learning_area_path
+
+      listed = options(:training_id).map { |option| [option.text, option["value"].to_i] }
+      expect(listed).to eq(Training.order(:name_en).pluck(:name_en, :id))
+      levels = options(:level).map { |option| [option.text, option["value"]] }
+      expected = %w[general beginner intermediate advanced].map { |key| [I18n.t("learning_area.levels.#{key}"), key] }
+      expect(levels).to eq(expected)
+      expect(options(:subskill).map(&:text).count("Lathe")).to eq(1)
+    end
 
     it "renders the new form" do
       get new_learning_area_path
@@ -428,7 +453,8 @@ RSpec.describe "Learning area", type: :request,
       expect(response.body).not_to include("The learning module was not updated.")
     end
 
-    it "lists the categories in name order, with their ids, on the edit form shown for a failed update" do
+    it "lists the categories in name order, with their ids, on the edit form shown for a failed update",
+       mutant_expression: ["LearningAreaController#update", "LearningAreaController#form_training_data"] do
       create(:training, name_en: "Zulu welding")
       create(:training, name_en: "Alpha sewing")
 
@@ -604,6 +630,41 @@ RSpec.describe "Learning area", type: :request,
       end
     end
 
+    it "takes each listed id once, at its first place" do
+      sign_in_as(:admin)
+      sorted = orders.slice(third.id, second.id).values.sort
+      put reorder_learning_area_index_path, params: { data: [third.id, second.id, third.id] }
+      expect(orders.values_at(third.id, second.id)).to eq(sorted)
+    end
+
+    it "reorders from ids sent as numbers in a JSON body" do
+      sign_in_as(:admin)
+      sorted = orders.values.sort
+      put reorder_learning_area_index_path, params: { data: [third.id, second.id, learning_module.id] }, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(orders.values_at(third.id, second.id, learning_module.id)).to eq(sorted)
+    end
+
+    # The trigger is dropped with the example's transaction.
+    def refuse_writes_to(learning_module)
+      LearningModule.connection.execute(<<~SQL)
+        CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
+        CREATE TRIGGER refuse_write BEFORE UPDATE ON learning_modules
+        FOR EACH ROW WHEN (OLD.id = #{learning_module.id.to_i}) EXECUTE FUNCTION refuse_write();
+      SQL
+    end
+
+    it "reorders nothing when the database refuses one of the rows, and answers a server error" do
+      sign_in_as(:admin)
+      before = orders
+      refuse_writes_to(learning_module) # the last row written, after another has moved
+
+      put reorder_learning_area_index_path, params: { data: [third.id, second.id, learning_module.id] }
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(orders).to eq(before)
+    end
+
     it "answers 400 without data and changes nothing" do
       sign_in_as(:admin)
       before = orders
@@ -737,7 +798,15 @@ RSpec.describe "Learning area", type: :request,
     end
   end
 
-  describe "GET /learning_area/:id/scorm_assets/*path", mutant_expression: "LearningAreaController#serve_scorm_asset" do
+  describe "GET /learning_area/:id/scorm_assets/*path",
+    mutant_expression: %w[serve_scorm_asset stream_scorm_blob open_scorm_body set_learning_module]
+      .map { |name| "LearningAreaController##{name}" } do
+    # The examples below name the other private methods they check, so each of those runs only these.
+    covering = lambda do |*names|
+      (%w[serve_scorm_asset stream_scorm_blob open_scorm_body set_learning_module] + names)
+        .map { |name| "LearningAreaController##{name}" }
+    end
+
     let!(:scorm) do
       create(:learning_module, :with_scorm_object, training: training, title: "Scorm module").tap do |lm|
         ScormExtractor.extract(lm)
@@ -773,7 +842,9 @@ RSpec.describe "Learning area", type: :request,
         "app.js" => ["text/javascript", "var a = 1;"],
         "style.css" => ["text/css", "a { color: red }"]
       }.each do |path, (type, body)|
-        it "serves #{path} inline as #{type} with the file's bytes and a private one-year cache" do
+        it "serves #{path} inline as #{type} with the file's bytes and a private one-year cache",
+           mutant_expression: covering.call("set_scorm_headers", "set_scorm_validators",
+                                            "scorm_etag", "scorm_whole_file_range", "scorm_byte_range") do
           get scorm_asset_learning_area_path(site, path: path)
           expect(response).to have_http_status(:ok)
           expect(response.media_type).to eq(type)
@@ -790,95 +861,154 @@ RSpec.describe "Learning area", type: :request,
         get scorm_asset_learning_area_path(site, path: path), headers: { "Range" => range }
       end
 
-      it "serves a byte range with 206 and the matching slice" do
-        range_get("data.bin", "bytes=2-5")
-        expect(response).to have_http_status(:partial_content)
-        expect(response.body).to eq("2345")
-        expect(response.headers["Content-Range"]).to eq("bytes 2-5/10")
-        expect(response.headers["Content-Length"]).to eq("4")
-      end
+      context "byte ranges",
+        mutant_expression: covering.call("scorm_byte_range", "scorm_suffix_range", "scorm_explicit_range",
+                                         "scorm_whole_file_range", "set_scorm_headers", "scorm_refusal") do
+        it "serves a byte range with 206 and the matching slice" do
+          range_get("data.bin", "bytes=2-5")
+          expect(response).to have_http_status(:partial_content)
+          expect(response.body).to eq("2345")
+          expect(response.headers["Content-Range"]).to eq("bytes 2-5/10")
+          expect(response.headers["Content-Length"]).to eq("4")
+        end
 
-      it "serves an open-ended range to the end of a small file" do
-        range_get("data.bin", "bytes=7-")
-        expect(response).to have_http_status(:partial_content)
-        expect(response.body).to eq("789")
-        expect(response.headers["Content-Range"]).to eq("bytes 7-9/10")
-      end
+        it "serves an open-ended range to the end of a small file" do
+          range_get("data.bin", "bytes=7-")
+          expect(response).to have_http_status(:partial_content)
+          expect(response.body).to eq("789")
+          expect(response.headers["Content-Range"]).to eq("bytes 7-9/10")
+        end
 
-      it "serves a suffix range" do
-        range_get("data.bin", "bytes=-3")
-        expect(response).to have_http_status(:partial_content)
-        expect(response.body).to eq("789")
-      end
+        it "serves a suffix range" do
+          range_get("data.bin", "bytes=-3")
+          expect(response).to have_http_status(:partial_content)
+          expect(response.body).to eq("789")
+        end
 
-      it "clamps a range on a 300 MB file to a 5 MB window, read in slices of at most 1 MB" do
-        allow_any_instance_of(ActiveStorage::Blob).to receive(:byte_size).and_return(314_572_800)
-        sizes = []
-        allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk) { |_, r| sizes << r.size; "x" * r.size }
-        range_get("data.bin", "bytes=0-")
-        expect(response).to have_http_status(:partial_content)
-        expect(response.headers["Content-Range"]).to eq("bytes 0-5242879/314572800")
-        expect(response.body.bytesize).to eq(5_242_880)
-        expect(response.headers["Content-Length"]).to eq("5242880")
-        expect(sizes.max).to be <= 1_048_576
-        expect(sizes.size).to eq(5)
-      end
+        it "clamps a range on a 300 MB file to a 5 MB window, read in slices of at most 1 MB" do
+          allow_any_instance_of(ActiveStorage::Blob).to receive(:byte_size).and_return(314_572_800)
+          sizes = []
+          allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk) do |_, r|
+            sizes << r.size
+            "x" * r.size
+          end
+          range_get("data.bin", "bytes=0-")
+          expect(response).to have_http_status(:partial_content)
+          expect(response.headers["Content-Range"]).to eq("bytes 0-5242879/314572800")
+          expect(response.body.bytesize).to eq(5_242_880)
+          expect(response.headers["Content-Length"]).to eq("5242880")
+          expect(sizes.max).to be <= 1_048_576
+          expect(sizes.size).to eq(5)
+        end
 
-      it "answers 200 with the whole file for a range on an empty file" do
-        range_get("empty.txt", "bytes=0-")
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to eq("")
-      end
-
-      ["bytes=5-2", "items=0-1", "bytes=0-1,4-5", "bytes=abc", "bytes=-"].each do |range|
-        it "ignores the range #{range.inspect} and answers 200 with the whole file" do
-          range_get("data.bin", range)
+        it "answers 200 with the whole file for a range on an empty file" do
+          range_get("empty.txt", "bytes=0-")
           expect(response).to have_http_status(:ok)
-          expect(response.body).to eq("0123456789")
-          expect(response.headers).not_to have_key("Content-Range")
+          expect(response.body).to eq("")
+        end
+
+        ["bytes=5-2", "items=0-1", "bytes=0-1,4-5", "bytes=abc", "bytes=-"].each do |range|
+          it "ignores the range #{range.inspect} and answers 200 with the whole file" do
+            range_get("data.bin", range)
+            expect(response).to have_http_status(:ok)
+            expect(response.body).to eq("0123456789")
+            expect(response.headers).not_to have_key("Content-Range")
+          end
+        end
+
+        it "keeps the window from the requested start on a large file" do
+          allow_any_instance_of(ActiveStorage::Blob).to receive(:byte_size).and_return(20_000_000)
+          allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk) { |_, r| "x" * r.size }
+          range_get("data.bin", "bytes=6000000-")
+          expect(response.headers["Content-Range"]).to eq("bytes 6000000-11242879/20000000")
+        end
+
+        it "takes the unit in any case, ignores surrounding spaces and reads leading zeros as decimal" do
+          {
+            "Bytes=2-5" => "2345", "  bytes=2-5  " => "2345", "bytes=08-09" => "89", "bytes=-08" => "23456789"
+          }.each do |range, body|
+            range_get("data.bin", range)
+            expect([range, response.status, response.body]).to eq([range, 206, body])
+          end
+        end
+
+        it "sends an empty file whole, with no length, however the range is written" do
+          ["bytes=0-5", "bytes=-5"].each do |range|
+            range_get("empty.txt", range)
+            expect(response).to have_http_status(:ok)
+            expect(response.headers["Content-Length"]).to eq("0")
+            expect(response.headers).not_to have_key("Content-Range")
+          end
         end
       end
 
-      it "answers 416 for a zero-length suffix range" do
-        range_get("data.bin", "bytes=-0")
-        expect(response).to have_http_status(:range_not_satisfiable)
-        expect(response.headers["Content-Range"]).to eq("bytes */10")
+      it "names the file in the inline disposition",
+         mutant_expression: covering.call("set_scorm_headers") do
+        get scorm_asset_learning_area_path(site, path: "data.bin")
+        expect(response.headers["Content-Disposition"]).to eq(%(inline; filename="data.bin"; filename*=UTF-8''data.bin))
       end
 
-      it "serves a suffix range longer than the file as the whole file with 206" do
-        range_get("data.bin", "bytes=-50")
-        expect(response).to have_http_status(:partial_content)
-        expect(response.body).to eq("0123456789")
-        expect(response.headers["Content-Range"]).to eq("bytes 0-9/10")
+      it "types a file whose extension says nothing by what was stored with it" do
+        blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("plain words"), filename: "notes.zzz",
+                                                      content_type: "text/x-notes", identify: false,
+                                                      key: "#{site.scorm_prefix}/notes.zzz")
+        site.scorm_package_files.attach(blob)
+        get scorm_asset_learning_area_path(site, path: "notes.zzz")
+        expect(response.media_type).to eq("text/x-notes")
       end
 
-      it "clamps an end past the file size to the last byte" do
-        range_get("data.bin", "bytes=7-99")
-        expect(response).to have_http_status(:partial_content)
-        expect(response.body).to eq("789")
-        expect(response.headers["Content-Range"]).to eq("bytes 7-9/10")
+      it "answers 404 once the package is no longer ready, though its files are still stored" do
+        site.update_columns(scorm_status: LearningModule.scorm_statuses[:failed], scorm_prefix: site.scorm_prefix)
+        get scorm_asset_learning_area_path(site, path: "index.html")
+        expect(response).to have_http_status(:not_found)
       end
 
-      it "answers 416 for a range starting exactly at the size" do
-        range_get("data.bin", "bytes=10-12")
-        expect(response).to have_http_status(:range_not_satisfiable)
-        expect(response.headers["Content-Range"]).to eq("bytes */10")
+      context "ranges at the edges of the file",
+        mutant_expression: covering.call("scorm_byte_range", "scorm_suffix_range", "scorm_explicit_range",
+                                         "scorm_whole_file_range", "set_scorm_headers", "scorm_refusal") do
+        it "answers 416 for a zero-length suffix range" do
+          range_get("data.bin", "bytes=-0")
+          expect(response).to have_http_status(:range_not_satisfiable)
+          expect(response.headers["Content-Range"]).to eq("bytes */10")
+        end
+
+        it "serves a suffix range longer than the file as the whole file with 206" do
+          range_get("data.bin", "bytes=-50")
+          expect(response).to have_http_status(:partial_content)
+          expect(response.body).to eq("0123456789")
+          expect(response.headers["Content-Range"]).to eq("bytes 0-9/10")
+        end
+
+        it "clamps an end past the file size to the last byte" do
+          range_get("data.bin", "bytes=7-99")
+          expect(response).to have_http_status(:partial_content)
+          expect(response.body).to eq("789")
+          expect(response.headers["Content-Range"]).to eq("bytes 7-9/10")
+        end
+
+        it "answers 416 for a range starting exactly at the size" do
+          range_get("data.bin", "bytes=10-12")
+          expect(response).to have_http_status(:range_not_satisfiable)
+          expect(response.headers["Content-Range"]).to eq("bytes */10")
+        end
+
+        it "ignores an open-ended range starting exactly at the size and sends the whole file" do
+          range_get("data.bin", "bytes=10-")
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to eq("0123456789")
+        end
+
+        it "answers 416 with the size, and no-store, for a range starting past the end" do
+          range_get("data.bin", "bytes=50-60")
+          expect(response).to have_http_status(:range_not_satisfiable)
+          expect(response.headers["Content-Range"]).to eq("bytes */10")
+          expect(response.headers["Cache-Control"]).to eq("no-store")
+        end
       end
 
-      it "ignores an open-ended range starting exactly at the size and sends the whole file" do
-        range_get("data.bin", "bytes=10-")
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to eq("0123456789")
-      end
-
-      it "answers 416 with the size, and no-store, for a range starting past the end" do
-        range_get("data.bin", "bytes=50-60")
-        expect(response).to have_http_status(:range_not_satisfiable)
-        expect(response.headers["Content-Range"]).to eq("bytes */10")
-        expect(response.headers["Cache-Control"]).to eq("no-store")
-      end
-
-      it "answers HEAD with the same headers as GET and reads nothing from storage" do
+      it "answers HEAD with the same headers as GET and reads nothing from storage",
+         mutant_expression: covering.call("set_scorm_headers", "set_scorm_validators", "scorm_etag",
+                                            "scorm_whole_file_range") do
         expect_any_instance_of(ActiveStorage::Blob).not_to receive(:download)
         expect_any_instance_of(ActiveStorage::Blob).not_to receive(:download_chunk)
         head scorm_asset_learning_area_path(site, path: "data.bin"), headers: { "Range" => "bytes=2-5" }
@@ -894,7 +1024,8 @@ RSpec.describe "Learning area", type: :request,
         expect(response.headers["Content-Length"]).to eq("28")
       end
 
-      it "answers 404 with no-store and none of the success headers when the stored file is gone" do
+      it "answers 404 with no-store and none of the success headers when the stored file is gone",
+         mutant_expression: covering.call("scorm_refusal", "set_scorm_headers") do
         blob = site.scorm_package_files.blobs.find_by(key: "#{site.scorm_prefix}/data.bin")
         blob.service.delete(blob.key)
         get scorm_asset_learning_area_path(site, path: "data.bin"), headers: { "Range" => "bytes=2-5" }
@@ -915,7 +1046,8 @@ RSpec.describe "Learning area", type: :request,
           expect(response).to have_http_status(:internal_server_error)
           expect(response.headers["Cache-Control"]).to eq("no-store")
           expect(response.headers).not_to have_key("Content-Disposition")
-          expect(Rails.error).to have_received(:report).with(error, hash_including(handled: true)).once
+          blob = site.scorm_package_files.blobs.find_by(key: "#{site.scorm_prefix}/index.html")
+          expect(Rails.error).to have_received(:report).with(error, handled: true, context: { blob_id: blob.id }).once
         end
       end
 
@@ -928,7 +1060,8 @@ RSpec.describe "Learning area", type: :request,
         expect(Rails.error).not_to have_received(:report).with(anything, hash_including(handled: true, context: { blob_id: anything }))
       end
 
-      it "answers 304 without reading storage when the client already has the file" do
+      it "answers 304 without reading storage when the client already has the file",
+         mutant_expression: covering.call("set_scorm_validators", "scorm_etag") do
         checksum = site.scorm_package_files.blobs.find_by(key: "#{site.scorm_prefix}/index.html").checksum
         expect_any_instance_of(ActiveStorage::Blob).not_to receive(:download_chunk)
         get scorm_asset_learning_area_path(site, path: "index.html"), headers: { "If-None-Match" => %("#{checksum}") }
@@ -938,13 +1071,15 @@ RSpec.describe "Learning area", type: :request,
         expect(response.headers["Cache-Control"]).to include("private")
       end
 
-      it "sends the file when the validator does not match" do
+      it "sends the file when the validator does not match",
+         mutant_expression: covering.call("set_scorm_validators", "scorm_etag") do
         get scorm_asset_learning_area_path(site, path: "index.html"), headers: { "If-None-Match" => %("other") }
         expect(response).to have_http_status(:ok)
         expect(response.headers["ETag"]).to be_present
       end
 
-      it "sends no-store with a 404 for an unknown path" do
+      it "sends no-store with a 404 for an unknown path",
+         mutant_expression: covering.call("scorm_refusal") do
         get scorm_asset_learning_area_path(site, path: "nope.html")
         expect(response).to have_http_status(:not_found)
         expect(response.headers["Cache-Control"]).to eq("no-store")
@@ -970,7 +1105,8 @@ RSpec.describe "Learning area", type: :request,
     end
   end
 
-  describe "POST /learning_area/:id/scorm_commit", mutant_expression: "LearningAreaController#scorm_commit" do
+  describe "POST /learning_area/:id/scorm_commit",
+    mutant_expression: ["LearningAreaController#scorm_commit", "LearningAreaController#scorm_state_params"] do
     let(:user) { create(:user, :regular_user) }
     let(:learning_module) do
       create(:learning_module, :with_scorm_object, training: training, title: "Ready package").tap do |lm|
@@ -1052,6 +1188,36 @@ RSpec.describe "Learning area", type: :request,
       expect { commit(learning_module.id) }.not_to change(LearningModuleTrack, :count)
       expect(response).to have_http_status(:ok)
       expect(track.reload.scorm_state).to eq(state)
+    end
+
+    it "stores every state field the player reports, and its learner preferences" do
+      log_in!(user)
+      fields = %w[cmi.completion_status cmi.core.lesson_status cmi.exit cmi.location cmi.progress_measure
+                  cmi.score.scaled cmi.score.raw cmi.score.min cmi.score.max cmi.session_time cmi.success_status
+                  cmi.suspend_data cmi.comments_from_learner]
+      preference = { "audio_level" => "1", "language" => "fr", "delivery_speed" => "2", "audio_captioning" => "1" }
+      sent = fields.index_with { |field| "value of #{field}" }
+                   .merge("learner_preference" => preference.merge("evil" => "x"))
+
+      commit(learning_module.id, sent)
+
+      expect(response).to have_http_status(:ok)
+      expect(user.learning_module_tracks.last.scorm_state).to eq(sent.merge("learner_preference" => preference))
+    end
+
+    it "accepts suspend data sent as a number" do
+      log_in!(user)
+      commit(learning_module.id, state.merge("cmi.suspend_data" => 5))
+      expect(response).to have_http_status(:ok)
+      expect(user.learning_module_tracks.last.scorm_state["cmi.suspend_data"]).to eq(5)
+    end
+
+    it "says why a module without a ready package takes no commit" do
+      learning_module.update_columns(scorm_prefix: nil, scorm_status: LearningModule.scorm_statuses[:failed])
+      log_in!(user)
+      commit(learning_module.id)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body).to eq("error" => "SCORM package not ready")
     end
 
     it "marks the track Completed when the package reports completion_status=completed" do
@@ -1165,7 +1331,9 @@ RSpec.describe "Learning area", type: :request,
     end
   end
 
-  describe "SCORM extraction state" do
+  describe "SCORM extraction state",
+           mutant_expression: ["LearningAreaController*", "LearningAreaController#retry_scorm",
+                               "LearningModuleTrackController*"] do
     # uploading a package always starts the clock, so set the state after creating
     def packaged(title, status, changed_at: Time.current, **rest)
       create(:learning_module, :with_scorm_object, training: training, title: title).tap do |lm|
@@ -1278,6 +1446,18 @@ RSpec.describe "Learning area", type: :request,
       sign_in_as(:admin)
       expect { post retry_scorm_learning_area_path(scorm) }.not_to have_enqueued_job(ExtractScormJob)
       expect(scorm.reload.scorm_status).to eq("pending")
+    end
+
+    it "says when a retry is queued" do
+      sign_in_as(:admin)
+      post retry_scorm_learning_area_path(stalled)
+      expect([flash[:notice], flash[:alert]]).to eq([I18n.t("learning_area.flash.retry_queued"), nil])
+    end
+
+    it "says when a retry is refused" do
+      sign_in_as(:admin)
+      post retry_scorm_learning_area_path(scorm)
+      expect([flash[:notice], flash[:alert]]).to eq([nil, I18n.t("learning_area.flash.retry_refused")])
     end
 
     it "keeps the retry to admins" do

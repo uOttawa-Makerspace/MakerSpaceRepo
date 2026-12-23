@@ -132,7 +132,9 @@ RSpec.describe "Learning area in French", type: :request,
     end
   end
 
-  describe "the module form", mutant_expression: ["LearningAreaController#new", "LearningAreaController#edit"] do
+  describe "the module form",
+           mutant_expression: ["LearningAreaController#new", "LearningAreaController#edit",
+                               "LearningAreaController#form_training_data"] do
     before { sign_in_as(:admin) }
 
     it "labels the new module form in French with the level keys as option values" do
@@ -170,7 +172,8 @@ RSpec.describe "Learning area in French", type: :request,
   end
 
   describe "messages after an action" do
-    it "reports create, update, reorder, retry and delete in French" do
+    it "reports create, update, reorder, retry and delete in French",
+       mutant_expression: ["LearningAreaController*", "LearningAreaController#retry_scorm"] do
       sign_in_as(:admin)
       post learning_area_index_path(fr), params: { learning_module: { title: "New lm", training_id: training.id, level: "Beginner" } }
       expect(flash[:notice]).to eq("Le module d'apprentissage a été créé.")
