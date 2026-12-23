@@ -426,7 +426,6 @@ class LockerRentalsController < SessionsController
       course_name_id
       section_name
       team_name
-      contacted_for_clearance
       indefinite # Permit the indefinite virtual attribute
     ]
 

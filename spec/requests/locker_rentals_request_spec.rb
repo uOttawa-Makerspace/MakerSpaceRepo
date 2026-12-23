@@ -371,6 +371,16 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
         expect(rental.rented_by).to eq(sneaky_user)
       end
 
+      it "stores a new request without the contacted mark, which only staff set" do
+        log_in!(owner)
+
+        expect do
+          post locker_rentals_path,
+               params: { locker_rental: { requested_as: "general", contacted_for_clearance: "1" } }
+        end.to change(LockerRental, :count).by(1)
+        expect(LockerRental.order(:id).last.contacted_for_clearance).to eq(false)
+      end
+
       it "forces rented_by_id to the signed-in user (cannot request for someone else)" do
         expect do
           post locker_rentals_path,
@@ -455,6 +465,16 @@ RSpec.describe "LockerRentals (HTTP contract)", type: :request,
     context "as staff (manual assignment flows)",
       mutant_expression: ["LockerRentalsController#create", "LockerRentalsController#update"] do
       before { log_in!(staff) }
+
+      it "keeps the contacted mark staff send with a new rental and with an edit" do
+        fields = { requested_as: "general", rented_by_id: other.id, contacted_for_clearance: "1" }
+        post locker_rentals_path, params: { locker_rental: fields }
+        rental = other.locker_rentals.sole
+        expect(rental.contacted_for_clearance).to eq(true)
+
+        patch locker_rental_path(rental), params: { locker_rental: { contacted_for_clearance: "0" } }
+        expect(rental.reload.contacted_for_clearance).to eq(false)
+      end
 
       it "assigns an ACTIVE rental directly: defaults owned_until to end of semester, sets decided_by, emails locker_assigned" do
         tenant = create(:user)
