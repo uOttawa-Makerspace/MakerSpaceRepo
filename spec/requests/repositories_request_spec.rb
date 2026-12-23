@@ -601,6 +601,16 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       expect(flash[:alert]).to include("Password is required for private projects")
     end
 
+    it "a password sent beside the other fields does not make a private repository" do
+      content_login!(stranger)
+      expect do
+        post repositories_path(owner.username),
+             params: valid_params(title: "Hidden", share_type: "private", password: "plain words")
+      end.not_to change(Repository, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to include("Password is required for private projects")
+    end
+
     it "stores a private repository password as the bcrypt of the joined password array" do
       content_login!(stranger)
       post repositories_path(owner.username),
@@ -1065,6 +1075,25 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:alert]).to include("Password is required for private projects")
       expect(repo.reload.share_type).to eq("public")
+    end
+
+    it "takes the password from the password box only" do
+      secret = create(:repository, :private, owner: owner, title: "Sec", users: [owner])
+      stored = secret.password
+      content_login!(owner)
+      patch repository_path(owner.username, secret.slug),
+            params: { repository: { title: "Sec", share_type: "private", password: "plain words" } }
+      expect(secret.reload.password).to eq(stored)
+      post pass_authenticate_repository_path(owner.username, secret.id), params: { password: "abc" }
+      expect(flash[:notice]).to eq("Success")
+    end
+
+    it "does not count a password sent beside the other fields when a project is made private" do
+      content_login!(owner)
+      patch repository_path(owner.username, repo.slug),
+            params: { repository: { title: repo.title, share_type: "private", password: "plain words" } }
+      expect(flash[:alert]).to include("Password is required for private projects")
+      expect(repo.reload.attributes.values_at("share_type", "password")).to eq(["public", nil])
     end
 
     it "keeps categories and equipment for a stranger's refused update" do

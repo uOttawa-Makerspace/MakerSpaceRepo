@@ -435,7 +435,6 @@ class RepositoriesController < SessionsController
       :description,
       :license,
       :share_type,
-      :password,
       :youtube_link,
       :project_proposal_id,
       categories: [],

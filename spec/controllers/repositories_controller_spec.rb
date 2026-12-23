@@ -230,7 +230,7 @@ RSpec.describe RepositoriesController, type: :controller do
       end
 
       it "should create a private repository" do
-        repo_params = attributes_for(:repository, :private).merge(
+        repo_params = attributes_for(:repository, :private).except(:password).merge(
           photos_attributes: [image: fixture_file_upload(
                                 Rails.root.join("spec/support/assets/avatar.png"),
                                 "image/png"
@@ -240,12 +240,13 @@ RSpec.describe RepositoriesController, type: :controller do
           post :create,
                params: {
                  user_username: User.last.username,
+                 password: ["abc"], # the form's password box
                  repository: repo_params
                }
         }.to change(Repository, :count).by(1)
         expect(Repository.last.users.first.id).to eq(User.last.id)
         expect(User.last.reputation).to eq(25)
-        expect(Repository.last.password).not_to be_nil
+        expect(Repository.last.opened_by?("abc")).to be(true)
         expect(response.body).to redirect_to(
           repository_path(Repository.last.user_username, Repository.last.slug)
         )
