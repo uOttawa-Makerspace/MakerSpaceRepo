@@ -833,6 +833,16 @@ RSpec.describe "Learning area", type: :request,
       expect(scorm_module.reload.scorm_status).to eq("ready")
     end
 
+    it "marks the new package pending though the row moved on after the module was loaded" do
+      stale = LearningModule.find(learning_module.id)
+      LearningModule.where(id: stale.id).update_all(scorm_status: LearningModule.scorm_statuses[:failed],
+                                                    scorm_error: "written meanwhile")
+
+      stale.update!(scorm_package: upload)
+
+      expect(stale.reload).to have_attributes(scorm_status: "pending", scorm_error: nil)
+    end
+
     it "unpacks the package of a create that was refused and sent again with the re-rendered form's id" do
       post learning_area_index_path, params: valid_params(title: "", scorm_package: upload("kept.html"))
       expect(response).to have_http_status(:unprocessable_content)

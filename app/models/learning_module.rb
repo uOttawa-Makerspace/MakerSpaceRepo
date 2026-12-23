@@ -212,6 +212,9 @@ class LearningModule < ApplicationRecord
     # Pending from this save on, so the old package's status is not shown for the new one
     return unless @scorm_package_changed
 
+    # A job may have written the row since it was loaded: written even when they look unchanged here
+    scorm_status_will_change!
+    scorm_error_will_change!
     self.scorm_status = :pending
     self.scorm_status_changed_at = Time.current
     self.scorm_error = nil
