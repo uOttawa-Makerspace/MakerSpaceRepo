@@ -180,16 +180,6 @@ multiple_writes:
       reason: "only called inside the transaction(requires_new) of attach_pdf_uploads",
     }
   - {
-      file: app/models/locker_option.rb,
-      method: "LockerOption.locker_product_link=",
-      reason: "setting row created then valued; idempotent, rerun safe",
-    }
-  - {
-      file: app/models/locker_option.rb,
-      method: "LockerOption.lockers_enabled=",
-      reason: "setting row created then valued; idempotent, rerun safe",
-    }
-  - {
       file: app/models/order.rb,
       method: "Order#refund_debits!",
       reason: "only called inside the cancel transaction under the wallet lock",

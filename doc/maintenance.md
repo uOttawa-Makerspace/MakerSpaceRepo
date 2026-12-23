@@ -325,7 +325,7 @@ Rehearsed on a copy of a recent backup: 344 rules (18 events, 326 unavailabiliti
 
 ### Deploy step: one row per locker setting
 
-The release that adds `index_locker_options_on_name` (migration `20261223110000`) needs no manual step; `web` builds the unique index on `locker_options.name` on boot. If a setting is stored twice the migration stops, naming the setting and the row ids, and changes nothing. Keep the row holding the value in use, settle the others by hand with the maintainers' approval, and deploy again. Rolling it back only removes the index.
+The release that adds `index_locker_options_on_name` (migration `20261223110000`) needs no manual step; `web` builds the unique index on `locker_options.name` on boot. If a setting is stored twice the migration stops, naming the setting and the row ids, and changes nothing. Keep the row holding the value in use, settle the others by hand with the maintainers' approval, and deploy again. Rolling it back only removes the index, but this release cannot save a locker setting without it: put the previous image back first.
 
 ### Deploy step: one dismissal per user and announcement
 

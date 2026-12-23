@@ -458,6 +458,14 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       expect(LockerOption.lockers_enabled).to be false
     end
 
+    it "pages that only read the settings store nothing" do
+      expect do
+        get root_path
+        get lockers_path
+      end.not_to change(LockerOption, :count).from(0)
+      expect(response).to have_http_status(:ok)
+    end
+
     describe "PUT price with something that is not a product link" do
       before do
         put price_lockers_path, params: { value: "12345" }

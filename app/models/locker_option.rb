@@ -20,11 +20,11 @@ class LockerOption < ApplicationRecord
   # facing link, but we delisted the locker product and now can't access without
   # admin auth. A value that is not a product gid raises ActiveRecord::RecordInvalid.
   def self.locker_product_link=(link)
-    find_or_create_by(name: LOCKER_PRODUCT_LINK).update!(value: link)
+    store_setting(LOCKER_PRODUCT_LINK, link)
   end
 
   def self.locker_product_link
-    find_or_create_by(name: LOCKER_PRODUCT_LINK).value
+    setting_value(LOCKER_PRODUCT_LINK)
   end
 
   # The linked locker product for the pages: its variants and prices, or unavailable when Shopify did not answer.
@@ -71,15 +71,25 @@ class LockerOption < ApplicationRecord
 
   # Sitewide locker disable switch
   def self.lockers_enabled=(enabled)
-    # HACK: force bool
-    if enabled
-      find_or_create_by(name: LOCKERS_ENABLED).update(value: 't')
-    else
-      find_or_create_by(name: LOCKERS_ENABLED).update(value: 'f')
-    end
+    store_setting(LOCKERS_ENABLED, enabled ? 't' : 'f')
   end
 
   def self.lockers_enabled
-    find_or_create_by(name: LOCKERS_ENABLED).value == 't'
+    setting_value(LOCKERS_ENABLED) == 't'
   end
+
+  # Reading stores nothing: a setting without a row has no value.
+  def self.setting_value(name)
+    find_by(name: name)&.value
+  end
+
+  # Saves a setting, creating its row the first time. The insert leaves a row that is already there
+  # (ON CONFLICT DO NOTHING on the unique name), so two first writes at once make one row and each then saves its value
+  # in it. find_or_create_by is not enough: when the other row is stored between its read and its uniqueness
+  # validation, it answers an unsaved record. A value the model refuses raises.
+  def self.store_setting(name, value)
+    insert({ name: name }, unique_by: :name) # rubocop:disable Rails/SkipsModelValidations -- the name is one of the constants
+    find_by!(name: name).update!(value: value)
+  end
+  private_class_method :setting_value, :store_setting
 end

@@ -4,6 +4,25 @@ require "rails_helper"
 
 RSpec.describe LockerOption, type: :model do
   describe "the stored settings" do
+    before { described_class.delete_all }
+
+    def stored = described_class.order(:name).pluck(:name, :value)
+
+    it "read as off and unlinked without a row, and reading stores none" do
+      expect([described_class.lockers_enabled, described_class.locker_product_link]).to eq([false, nil])
+      expect(described_class.locker_product).not_to be_unavailable
+      expect(stored).to eq([])
+    end
+
+    it "are stored in one row each, the first time and after" do
+      described_class.lockers_enabled = true
+      described_class.lockers_enabled = false
+      described_class.locker_product_link = "gid://shopify/Product/1"
+      described_class.locker_product_link = "gid://shopify/Product/2"
+
+      expect(stored).to eq([["locker_product_link", "gid://shopify/Product/2"], ["lockers_enabled", "f"]])
+    end
+
     it "refuse a link that is not a product's gid out loud and keep the stored one" do
       described_class.locker_product_link = "gid://shopify/Product/1"
 
