@@ -219,6 +219,12 @@ class LockerRental < ApplicationRecord
     end
   end
 
+  # Staff's note of whether they have written to the renter. The column alone is written: no validations or
+  # callbacks, and updated_at, which the rental tables show, stays.
+  def record_contacted(contacted)
+    update_column(:contacted_for_clearance, contacted) # rubocop:disable Rails/SkipsModelValidations -- only the mark changes; updated_at stays
+  end
+
   # Claims this rental's expiry notice and mails the renter, in one transaction: the claim (notified_of_cancellation_at,
   # with contacted_for_clearance) is stored only if the mail was handed to the mail server, so a failed delivery
   # releases it and the job's retry (or the next run) tries again. The claim goes through the due scope and takes the

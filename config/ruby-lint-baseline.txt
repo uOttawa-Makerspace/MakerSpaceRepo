@@ -179,7 +179,6 @@
 1	app/controllers/locker_payments_controller.rb	Metrics/AbcSize
 6	app/controllers/locker_rentals_controller.rb	Layout/LineLength
 2	app/controllers/locker_rentals_controller.rb	Metrics/AbcSize
-1	app/controllers/locker_rentals_controller.rb	Rails/SkipsModelValidations
 1	app/controllers/locker_rentals_controller.rb	Style/CommentAnnotation
 1	app/controllers/locker_rentals_controller.rb	Style/GuardClause
 1	app/controllers/locker_rentals_controller.rb	Style/IfUnlessModifier
