@@ -685,7 +685,8 @@ RSpec.describe "Learning area", type: :request,
   # --------------------------------------------------------------------- SCORM
 
   describe "SCORM upload through create/update",
-    mutant_expression: ["LearningAreaController#create", "LearningAreaController#update"] do
+    mutant_expression: ["LearningAreaController#create", "LearningAreaController#update",
+                        "LearningModule#note_scorm_package_change", "LearningModule#process_scorm_package"] do
     before { sign_in_as(:admin) }
 
     it "queues ExtractScormJob after a create with a zip and marks the package pending" do
@@ -753,6 +754,119 @@ RSpec.describe "Learning area", type: :request,
     end
   end
 
+  describe "SCORM package uploaded directly to storage",
+    mutant_expression: ["LearningAreaController#create", "LearningAreaController#update",
+                        "LearningModule#note_scorm_package_change", "LearningModule#process_scorm_package"] do
+    before { sign_in_as(:admin) }
+
+    let(:scorm_module) do
+      create(:learning_module, :with_scorm_object, training: training, title: "Scorm module").tap do |lm|
+        ScormExtractor.extract(lm)
+        lm.reload.update_columns(scorm_status_changed_at: 1.day.ago)
+      end
+    end
+
+    def upload(entry_point = "index.html") = ScormZipHelper.create_uploaded_scorm_zip(entry_point)
+
+    def patch_module(record, attributes) = patch(learning_area_path(record), params: { learning_module: attributes })
+
+    # The package id the re-rendered form sends back.
+    def posted_back_package_id
+      Capybara.string(response.body)
+              .find("input[type=hidden][name='learning_module[scorm_package]'][value]", visible: :all)[:value]
+    end
+
+    def expect_queued_extraction(record)
+      expect(ExtractScormJob).to have_been_enqueued.with(record.id).once
+      expect(record.reload).to have_attributes(scorm_status: "pending", scorm_error: nil,
+                                               scorm_status_changed_at: be_within(1.minute).of(Time.current))
+    end
+
+    def expect_extracted(record, entry_point)
+      perform_enqueued_jobs
+      expect(record.reload).to have_attributes(scorm_status: "ready", scorm_entry_point: entry_point)
+    end
+
+    it "queues the extraction of a new module's package" do
+      post learning_area_index_path, params: valid_params(scorm_package: upload("start.html"))
+
+      lm = LearningModule.find_by!(shortcut_name: "laser_101")
+      expect_queued_extraction(lm)
+      expect_extracted(lm, "start.html")
+    end
+
+    it "queues the extraction of a package that replaces another and unpacks the new one" do
+      scorm_module.update_columns(scorm_error: "old reason")
+
+      patch_module(scorm_module, scorm_package: upload("second.html"))
+
+      expect_queued_extraction(scorm_module)
+      expect_extracted(scorm_module, "second.html")
+    end
+
+    it "queues the extraction of the first package of an existing module" do
+      patch_module(learning_module, scorm_package: upload)
+
+      expect_queued_extraction(learning_module)
+    end
+
+    it "leaves the extraction alone when the edit form posts the current package back" do
+      get edit_learning_area_path(scorm_module)
+      current = posted_back_package_id
+      before = scorm_module.reload.attributes.slice("scorm_status", "scorm_status_changed_at", "scorm_prefix")
+
+      patch_module(scorm_module, title: "Renamed", scorm_package: current)
+
+      expect(response).to redirect_to(learning_area_path(scorm_module.id))
+      expect(ExtractScormJob).not_to have_been_enqueued
+      expect(scorm_module.reload.attributes.slice(*before.keys)).to eq(before)
+      expect(scorm_module.scorm_package).to be_attached
+    end
+
+    it "queues nothing more when a module is saved again after its new package" do
+      package = upload
+      patch_module(scorm_module, scorm_package: package)
+      perform_enqueued_jobs
+
+      expect { patch_module(scorm_module, title: "Saved again", scorm_package: package) }
+        .not_to have_enqueued_job(ExtractScormJob)
+      expect(scorm_module.reload.scorm_status).to eq("ready")
+    end
+
+    it "marks the new package pending though the row moved on after the module was loaded" do
+      stale = LearningModule.find(learning_module.id)
+      LearningModule.where(id: stale.id).update_all(scorm_status: LearningModule.scorm_statuses[:failed],
+                                                    scorm_error: "written meanwhile")
+
+      stale.update!(scorm_package: upload)
+
+      expect(stale.reload).to have_attributes(scorm_status: "pending", scorm_error: nil)
+    end
+
+    it "unpacks the package of a create that was refused and sent again with the re-rendered form's id" do
+      post learning_area_index_path, params: valid_params(title: "", scorm_package: upload("kept.html"))
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(ExtractScormJob).not_to have_been_enqueued
+
+      post learning_area_index_path, params: valid_params(scorm_package: posted_back_package_id)
+
+      lm = LearningModule.find_by!(shortcut_name: "laser_101")
+      expect_queued_extraction(lm)
+      expect_extracted(lm, "kept.html")
+    end
+
+    it "unpacks the package of an update that was refused and sent again with the re-rendered form's id" do
+      patch_module(scorm_module, title: "", scorm_package: upload("kept.html"))
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(ExtractScormJob).not_to have_been_enqueued
+
+      patch_module(scorm_module, title: "Scorm module", scorm_package: posted_back_package_id)
+
+      expect_queued_extraction(scorm_module)
+      expect_extracted(scorm_module, "kept.html")
+    end
+  end
+
   describe "GET /learning_area/:id/scorm_launch", mutant_expression: "LearningAreaController#scorm_launch" do
     it "redirects a guest to login" do
       get scorm_launch_learning_area_path(learning_module)
@@ -777,8 +891,121 @@ RSpec.describe "Learning area", type: :request,
         sign_in_as(:regular)
         get scorm_launch_learning_area_path(scorm)
         expect(response).to have_http_status(:found)
-        expect(response.location).to eq("http://www.example.com/learning_area/#{scorm.id}/scorm_assets/index.html")
+        version = scorm.reload.scorm_prefix.last(36)
+        expect(response.location).to eq("http://www.example.com/learning_area/#{scorm.id}/scorm_assets/#{version}/index.html")
       end
+    end
+  end
+
+  describe "addresses of a package's files",
+    mutant_expression: ["LearningAreaController#scorm_launch", "LearningAreaController#serve_scorm_asset",
+                        "LearningModule#scorm_version", "LearningModule#scorm_launch_path",
+                        "LearningModule#scorm_asset_key"] do
+    before { sign_in_as(:regular) }
+
+    let(:package_folder) { "6f9619ff-8b86-4d01-b42d-00cf4fc964ff" }
+    let(:site) { create(:learning_module, training: training, title: "Versioned") }
+
+    def unpack(entry_point, files)
+      io = StringIO.new
+      manifest = %(<manifest><resources><resource identifier="r" href="#{entry_point}"/></resources></manifest>)
+      Zip::OutputStream.write_buffer(io) do |zip|
+        files.merge("imsmanifest.xml" => manifest).each { |name, body| zip.put_next_entry(name); zip.write(body) }
+      end
+      io.rewind
+      site.scorm_package.attach(io: io, filename: "site.zip", content_type: "application/zip")
+      site.update!(scorm_status: :pending)
+      ScormExtractor.extract(site)
+      site.reload
+    end
+
+    def launch_address
+      get scorm_launch_learning_area_path(site)
+      expect(response).to have_http_status(:found)
+      URI(response.location).path
+    end
+
+    def sent_headers
+      response.headers.to_h.slice("content-type", "content-disposition", "content-length", "accept-ranges", "etag",
+                                  "cache-control")
+    end
+
+    def assets(path) = "/learning_area/#{site.id}/scorm_assets/#{path}"
+
+    it "gives the launch address the version of the unpacked files" do
+      unpack("index.html", "index.html" => "one")
+
+      expect(launch_address).to eq(assets("#{site.scorm_prefix.last(36)}/index.html"))
+    end
+
+    it "sends a file under the versioned address as it does under the address without a version" do
+      unpack("index.html", "index.html" => "one")
+      get assets("index.html")
+      expect(response.body).to eq("one")
+      unversioned = sent_headers
+
+      get launch_address
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to eq("one")
+      expect(sent_headers).to eq(unversioned)
+      expect(sent_headers["cache-control"]).to include("private", "max-age=#{1.year.to_i}")
+    end
+
+    it "launches a new address after the package is replaced and finds no file under the old one" do
+      unpack("index.html", "index.html" => "one")
+      old_address = launch_address
+
+      unpack("index.html", "index.html" => "two")
+
+      expect(launch_address).not_to eq(old_address)
+      get launch_address
+      expect(response.body).to eq("two")
+      get old_address
+      expect(response).to have_http_status(:not_found)
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
+    it "sends a file of a package folder that is named like a version, with and without the version" do
+      unpack("#{package_folder}/page.html", "#{package_folder}/page.html" => "inside")
+
+      get assets("#{package_folder}/page.html")
+      expect(response.body).to eq("inside")
+
+      get launch_address
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to eq("inside")
+    end
+
+    it "keeps refusing a path that leaves the package below the version" do
+      unpack("index.html", "index.html" => "one")
+
+      get assets("#{site.scorm_prefix.last(36)}/..%2F..%2Fetc%2Fpasswd")
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "launches the address without a version when the files' folder has none" do
+      unpack("index.html", "index.html" => "one")
+      site.update_columns(scorm_prefix: "scorm/learning_modules/#{site.id}")
+
+      expect(launch_address).to eq(assets("index.html"))
+    end
+
+    it "finds no file at the launch address of a manifest that names no page" do
+      io = StringIO.new
+      Zip::OutputStream.write_buffer(io) do |zip|
+        zip.put_next_entry("imsmanifest.xml")
+        zip.write("<manifest><resources/></manifest>")
+      end
+      io.rewind
+      site.scorm_package.attach(io: io, filename: "site.zip", content_type: "application/zip")
+      ScormExtractor.extract(site)
+      site.reload
+
+      get launch_address
+
+      expect(response).to have_http_status(:not_found)
     end
   end
 

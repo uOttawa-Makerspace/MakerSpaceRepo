@@ -25,8 +25,6 @@ class ScormExtractor
   end
 
   def extract
-    @learning_module.reload if @learning_module.persisted?
-
     unless claim
       Rails.logger.info "SCORM extract for learning module #{@learning_module.id} skipped, not waiting for extraction"
       return nil
@@ -117,6 +115,14 @@ class ScormExtractor
     end
   end
 
+  # The module and its package are read only now, under the claim: until then a save may replace or remove it.
+  def claimed_package
+    @learning_module.reload
+    raise Superseded unless @learning_module.scorm_package.attached?
+
+    @learning_module.scorm_package
+  end
+
   def run
     prefix = "scorm/learning_modules/#{Rails.env}_#{@learning_module.id}_#{SecureRandom.uuid}"
 
@@ -124,7 +130,7 @@ class ScormExtractor
 
     old_blobs = []
 
-    @learning_module.scorm_package.blob.open do |tmp|
+    claimed_package.blob.open do |tmp|
       Zip::File.open(tmp.path) do |zip|
         files, scorm_entry_point = checked_files(zip)
         upload(files, prefix)

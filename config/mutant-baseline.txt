@@ -953,13 +953,15 @@
 31	LearningAreaHelper#levels_ordered
 25	LearningAreaHelper#return_text_color
 13	LearningModule#level_name
+3	LearningModule#note_scorm_package_change
 24	LearningModule#photos_in_upload_order
-52	LearningModule#process_scorm_package
+1	LearningModule#process_scorm_package
 45	LearningModule#retry_scorm_extraction
 49	LearningModule#scorm_problem
 22	LearningModule#scorm_retryable?
 45	LearningModule#scorm_stalled?
 17	LearningModule#scorm_trackable?
+1	LearningModule#scorm_version
 2	LearningModule#set_order
 7	LearningModule#uniqueness
 43	LearningModule.preload_content_attachments

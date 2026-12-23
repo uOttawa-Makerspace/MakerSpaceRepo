@@ -47,23 +47,7 @@ class LearningModule < ApplicationRecord
   # SCORM packages are a zip file
   has_one_attached :scorm_package
 
-  # Check if we need to reprocess package. We need the is_a? check because
-  # sometimes no file is uploaded.
-  before_save -> do
-    new_blob = attachment_changes['scorm_package']
-    @scorm_package_changed =
-      new_blob.is_a?(ActiveStorage::Attached::Changes::CreateOne) &&
-        !new_blob.blob.persisted?
-    @scorm_package_cleared =
-      new_blob.is_a?(ActiveStorage::Attached::Changes::DeleteOne)
-
-    # Reset status to pending immediately when a new zip is uploaded
-    if @scorm_package_changed
-      self.scorm_status = :pending
-      self.scorm_status_changed_at = Time.current
-      self.scorm_error = nil
-    end
-  end
+  before_save :note_scorm_package_change
 
   # The unzipped files are attached to this model here. Need to clear if the
   # scorm package changes
@@ -124,6 +108,24 @@ class LearningModule < ApplicationRecord
     elsif scorm_stalled?
       I18n.t('learning_area.scorm_problem.not_finished')
     end
+  end
+
+  # The uuid of the folder the extractor put the unpacked files in: new with every extraction, so an address that
+  # holds it never answers with a file of another package from a browser's cache.
+  def scorm_version
+    scorm_prefix.to_s[/\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/]
+  end
+
+  # Where the package starts, below scorm_assets. Relative links of its pages stay below the version.
+  def scorm_launch_path
+    [scorm_version, scorm_entry_point].compact.join('/')
+  end
+
+  # The storage key of a requested path, with the current version in front or without one (a page opened before
+  # addresses had it). The path of an older version names no file.
+  def scorm_asset_key(path)
+    path = path.delete_prefix("#{scorm_version}/") if scorm_version
+    "#{scorm_prefix}/#{path}"
   end
 
   # Learner progress is accepted for a package that has been extracted, also
@@ -197,6 +199,28 @@ class LearningModule < ApplicationRecord
   end
 
   private
+
+  # Notes what this save does to the package, for process_scorm_package. It is a new one when it is not the file
+  # attached until now, stored already (a direct upload) or not. The edit form sends the current file back when
+  # no other is chosen, which is no change.
+  # A new package, or the removal of the attached one, puts the status back to pending with a new time. That time is
+  # the claim of a running extraction, which therefore publishes nothing.
+  def note_scorm_package_change
+    change = attachment_changes['scorm_package']
+    @scorm_package_changed =
+      change.is_a?(ActiveStorage::Attached::Changes::CreateOne) && change.blob != scorm_package_blob
+    @scorm_package_cleared = change.is_a?(ActiveStorage::Attached::Changes::DeleteOne)
+
+    # Pending from this save on, so the old package's status is not shown for the new one
+    return unless @scorm_package_changed || (@scorm_package_cleared && scorm_package_blob)
+
+    # A job may have written the row since it was loaded: written even when they look unchanged here
+    scorm_status_will_change!
+    scorm_error_will_change!
+    self.scorm_status = :pending
+    self.scorm_status_changed_at = Time.current
+    self.scorm_error = nil
+  end
 
   def uniqueness
     if LearningModule

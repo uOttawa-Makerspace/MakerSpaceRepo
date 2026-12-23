@@ -266,7 +266,7 @@ RSpec.describe LearningAreaController, type: :controller do
         expect(learning_module.reload.scorm_ready?).to be true
 
         get(:scorm_launch, params: { id: learning_module })
-        expect(response).to redirect_to(%r{scorm_assets/index\.html})
+        expect(response).to redirect_to(%r{scorm_assets/#{learning_module.scorm_prefix.last(36)}/index\.html})
       end
     end
   end
