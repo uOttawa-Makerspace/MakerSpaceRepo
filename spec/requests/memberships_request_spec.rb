@@ -58,6 +58,26 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       expect(price_cells).to eq([["$5.00", "$25.00"], ["$10.00", "$40.00"]])
     end
 
+    it "renders without the price table when the tiers carry other names, whatever their ids" do
+      # ids 1 and 2 are what an early install gave these two tiers
+      MembershipTier.delete_all
+      create(:membership_tier, id: 1, title_en: "Weekend Membership")
+      create(:membership_tier, id: 2, title_en: "Evening Membership")
+      get memberships_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("<table")
+    end
+
+    { "1 Day Membership" => ["1 Day Membership", "Weekend Membership"],
+      "1 Semester Membership" => ["Weekend Membership", "1 Semester Membership"] }.each do |named, (first, second)|
+      it "renders without the price table when only the #{named} tier has its name" do
+        tier.update!(title_en: first)
+        create(:membership_tier, title_en: second, duration: 2, internal_price: 5, external_price: 10)
+        get memberships_path
+        expect(response.body).not_to include("<table")
+      end
+    end
+
     it "renders without the price table when the only tier is the day pass" do
       tier.update!(title_en: "1 Day Membership")
       get memberships_path

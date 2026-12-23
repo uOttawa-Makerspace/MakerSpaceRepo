@@ -188,7 +188,6 @@
 1	app/controllers/makes_controller.rb	Metrics/AbcSize
 1	app/controllers/membership_checks_controller.rb	Layout/LineLength
 1	app/controllers/membership_checks_controller.rb	Rails/DynamicFindBy
-2	app/controllers/memberships_controller.rb	Layout/LineLength
 1	app/controllers/memberships_controller.rb	Naming/PredicatePrefix
 2	app/controllers/order_items_controller.rb	Metrics/AbcSize
 2	app/controllers/orders_controller.rb	Layout/LineLength
