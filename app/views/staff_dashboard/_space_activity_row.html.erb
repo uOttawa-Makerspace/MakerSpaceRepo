@@ -30,7 +30,7 @@
         <td class="align-middle">
             <%= render 'staff_dashboard/flag', staff_dashboard_user: user %>
             <% if user.flagged? %>
-                <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#flag_message_<%= user.id %>"><%= t('staff_dashboard.flags.see_flag') %></button>
+                <button type="button" class="btn btn-sm btn-danger" id="see_flag_<%= user.id %>" data-bs-toggle="modal" data-bs-target="#flag_message_<%= user.id %>"><%= t('staff_dashboard.flags.see_flag') %></button>
             <% else %>
                 <%= t('staff_dashboard.flags.none') %>
             <% end %>
