@@ -789,10 +789,8 @@ class ReportGenerator
 
         table_header(sheet, %w[Name Email])
 
-        # The session's own trainer can download this workbook, and a deleted
-        # account's profile is for admins only: no email for one.
         session.display_users.each do |student|
-          sheet.add_row [person_name(student), (student.email unless student.deleted?)], types: TEXT
+          sheet.add_row [person_name(student), DisplayUser.staff_email(student)], types: TEXT
         end
       end
 
@@ -823,7 +821,7 @@ class ReportGenerator
         table_header(sheet, %w[Name Email])
 
         lab_sessions.each do |lab_session|
-          sheet.add_row [person_name(lab_session.user), lab_session.user.email],
+          sheet.add_row [person_name(lab_session.user), DisplayUser.staff_email(lab_session.user)],
                         types: TEXT
         end
       end

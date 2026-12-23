@@ -16,6 +16,11 @@ module DisplayUser
     deleted ? I18n.t("users.deleted_account", name: label, locale: locale) : label
   end
 
+  # The email that staff lists and their spreadsheets show for a person: none for a deleted account, or for nobody.
+  def self.staff_email(user)
+    user.email if user && !user.deleted?
+  end
+
   class_methods do
     def display_user_for(*names)
       names.each do |name|

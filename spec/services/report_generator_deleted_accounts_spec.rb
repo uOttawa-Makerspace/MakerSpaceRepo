@@ -3,8 +3,8 @@
 require "rails_helper"
 
 # Every report names and counts a person whose account was deleted afterwards. The name carries the mark of the
-# staff pages, in English like the workbook headers; every other cell stays as stored, except a deleted trainee's
-# email in a training session's workbook, which is left empty. The kit report's buyers
+# staff pages, in English like the workbook headers; every other cell stays as stored, except a deleted account's
+# email in the training session and present users workbooks, which is left empty. The kit report's buyers
 # are covered in report_generator_workbooks_spec.rb.
 RSpec.describe ReportGenerator do
   include Chunk18Helpers
@@ -154,7 +154,7 @@ RSpec.describe ReportGenerator do
   end
 
   describe "the present users workbook", mutant_expression: ReportMutantExpressions::PRESENT_USERS do
-    it "marks a person whose account is deleted" do
+    it "marks a person whose account is deleted, without the email, and lists a live one with it" do
       [stays, left].each do |user|
         create(:lab_session, space: space, user: user, sign_in_time: 1.hour.ago, sign_out_time: 1.hour.from_now)
       end
@@ -162,8 +162,8 @@ RSpec.describe ReportGenerator do
 
       report = rows(described_class.generate_space_present_users_report(space.id), "Report")
 
-      expect(report.drop(4)).to contain_exactly(["Stan Stays", stays.email],
-                                                ["Lee Left (deleted account)", "lee.left@uottawa.ca"])
+      expect(report.drop(4).map { |name, email| [name, email.presence] })
+        .to contain_exactly(["Stan Stays", stays.email], ["Lee Left (deleted account)", nil])
     end
   end
 
