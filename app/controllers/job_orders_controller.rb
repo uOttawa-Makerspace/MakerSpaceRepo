@@ -200,6 +200,7 @@ class JobOrdersController < SessionsController
   def paid
     if change_status(params[:paid], :completed, { "true" => :paid })
       JobOrderMailer.payment_succeeded(@job_order.id).deliver_later
+      warn_customer_not_mailed
     end
 
     redirect_to job_order_path(@job_order.id)
@@ -564,10 +565,15 @@ class JobOrdersController < SessionsController
     # the quote mail is queued, so a mail failure can neither undo nor hide a quote whose old Shopify draft is
     # already deleted. The mail job retries transient errors.
     post_user_comment
-    JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_later
+    queue_quote_mail
     notice_status_updated
     alert_refused_staff_files
     redirect_to_order
+  end
+
+  def queue_quote_mail
+    JobOrderMailer.send_job_quote(@job_order.id, false, params[:user_comments]).deliver_later
+    warn_customer_not_mailed
   end
 
   # DECLINE JOB. Never once paid (transition! reads the status under the row lock).
@@ -579,6 +585,7 @@ class JobOrdersController < SessionsController
     post_user_comment
     if deliver_decline_email
       notice_status_updated
+      warn_customer_not_mailed
     else
       flash[:alert] = t("job_orders.alerts.decline_recorded_email_failed", reference: error_reference)
     end
@@ -611,9 +618,17 @@ class JobOrdersController < SessionsController
   end
 
   def send_reminder_email
-    return if deliver_quote_mail(true)
+    return warn_customer_not_mailed if deliver_quote_mail(true)
 
     flash[:alert] = t("job_orders.alerts.reminder_recorded_email_failed", reference: error_reference)
+  end
+
+  # For staff, beside the usual answer of an action whose customer mail ApplicationMailer drops: it was not sent, and
+  # nothing failed.
+  def warn_customer_not_mailed
+    return unless @job_order.display_user&.deleted?
+
+    flash[:alert_yellow] = t("job_orders.alerts.no_email_customer_deleted")
   end
 
   def notice_status_updated(rendered: false)
@@ -686,11 +701,18 @@ class JobOrdersController < SessionsController
   # A $0 order that was paid tells the customer it is ready for pickup (with the staff message when staff chose to
   # send it); any other completed order gets the completion mail only when staff asked for it.
   def send_completion_mail(result)
-    if result.value == :paid
-      JobOrderMailer.payment_succeeded(@job_order.id, staff_completion_message).deliver_now
-    elsif params[:send_email] == "true"
-      JobOrderMailer.send_job_completed(@job_order.id, params[:message]).deliver_now
-    end
+    delivery = completion_mail(result)
+    return unless delivery
+
+    delivery.deliver_now
+    warn_customer_not_mailed
+  end
+
+  # The mail of a completion, nil when none goes out.
+  def completion_mail(result)
+    return JobOrderMailer.payment_succeeded(@job_order.id, staff_completion_message) if result.value == :paid
+
+    JobOrderMailer.send_job_completed(@job_order.id, params[:message]) if params[:send_email] == "true"
   end
 
   # A staff row action: the status change, then back to the order page.

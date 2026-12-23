@@ -377,7 +377,7 @@
 61	ApplicationHelper#year_of_study_options
 19	ApplicationHelper#youtube_video
 38	ApplicationMailer#bilingual_subject
-10	ApplicationMailer#mail
+6	ApplicationMailer#mail
 13	ApplicationMailer#member_address
 6	ApplicationMailer#recipient_locale
 25	ApplicationMailer#subject_for
@@ -820,13 +820,14 @@
 20	JobOrders::FilesController#show
 2	JobOrdersController#assign_staff
 1	JobOrdersController#comments
+2	JobOrdersController#completion_mail
 1	JobOrdersController#create
 2	JobOrdersController#destroy
 3	JobOrdersController#index
 5	JobOrdersController#invoice
 4	JobOrdersController#landing
 3	JobOrdersController#new
-2	JobOrdersController#paid
+3	JobOrdersController#paid
 8	JobOrdersController#pay
 1	JobOrdersController#picked_up
 1	JobOrdersController#processed
@@ -1164,7 +1165,7 @@
 2	MsrMailer#email_confirmation_email
 2	MsrMailer#exam_results_staff
 3	MsrMailer#finishing_exam
-15	MsrMailer#issue_email_copy_to_team
+11	MsrMailer#issue_email_copy_to_team
 34	MsrMailer#issue_email_to_team
 5	MsrMailer#new_printer_issue
 4	MsrMailer#send_admin_pp_evaluation
@@ -1172,7 +1173,7 @@
 4	MsrMailer#send_notification_for_task_request
 4	MsrMailer#send_notification_for_task_request_update
 4	MsrMailer#send_notification_to_staff_for_joining_task
-18	MsrMailer#send_notification_to_volunteer_for_joining_task
+6	MsrMailer#send_notification_to_volunteer_for_joining_task
 16	MsrMailer#send_profile_update
 22	MsrMailer#send_user_pp_evaluation
 12	MsrMailer#sign_up_attempt_email

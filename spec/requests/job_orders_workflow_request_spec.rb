@@ -47,7 +47,10 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
 
   # ------------------------------------------------------------- quote
 
-  describe "PATCH quote", mutant_expression: "JobOrdersController#quote" do
+  describe "PATCH quote",
+           mutant_expression: ["JobOrdersController#quote",
+                               "JobOrdersController#queue_quote_mail",
+                               "JobOrdersController#decline_quote"] do
     let!(:order) { order_with_task! }
     let(:task) { order.job_tasks.first }
 
@@ -325,7 +328,10 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
 
   # ------------------------------------------------------------- processed
 
-  describe "PATCH processed", mutant_expression: "JobOrdersController#processed" do
+  describe "PATCH processed",
+           mutant_expression: ["JobOrdersController#processed",
+                               "JobOrdersController#send_completion_mail",
+                               "JobOrdersController#completion_mail"] do
     let!(:order) { order_with_task!(status_key: :being_processed) }
     let(:task) { order.job_tasks.first }
 
@@ -412,7 +418,9 @@ RSpec.describe "JobOrders workflow", type: :request, mutant_expression: "JobOrde
 
   # ------------------------------------------------------------- resend_quote_email
 
-  describe "PATCH resend_quote_email", mutant_expression: "JobOrdersController#resend_quote_email" do
+  describe "PATCH resend_quote_email",
+           mutant_expression: ["JobOrdersController#resend_quote_email",
+                               "JobOrdersController#send_reminder_email"] do
     # a reminder is only sent while the customer has a live quote
     # (USER_APPROVAL / SENT_REMINDER); a Draft order gets no reminder row, no mail
     # and its link does not open the approval page.
