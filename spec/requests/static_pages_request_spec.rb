@@ -548,7 +548,7 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
     it "shows a guest the public cards only" do
       get root_path
       headings = Nokogiri::HTML(response.body).css("h2").map { |h| h.text.squish }
-      expect(headings).to eq(["Shortcuts", "General Resources", "Welcome to MakerRepo", "Explore", "Makerstore",
+      expect(headings).to eq(["Shortcuts", "General Resources", "Welcome to MakerRepo", "Explore", "MakerStore",
                               "Create a MakerRepo account", "Want to know when our next big event is happening?",
                               "Workshops this week"])
       expect(response.body).not_to include('id="home-userinfo"', 'id="home-skills"', I18n.t("home.badges.header"))
@@ -1182,7 +1182,7 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       sign_in_as(:regular)
       get root_path
       expect(home_card_headings).to match(["Shortcuts", "General Resources", "My Repositories", "Recently Opened",
-                                           a_string_starting_with("Welcome to MakerRepo"), "Explore", "Makerstore",
+                                           a_string_starting_with("Welcome to MakerRepo"), "Explore", "MakerStore",
                                            "Badges", "Skills",
                                            "Want to know when our next big event is happening?",
                                            "Workshops this week"])

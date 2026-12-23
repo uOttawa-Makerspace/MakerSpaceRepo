@@ -108,12 +108,9 @@ app/views/staff/training_sessions/show.html.erb
 app/views/staff/unavailabilities/_form.html.erb
 app/views/staff/unavailabilities/index.html.erb
 app/views/static_pages/_home_hours.html.erb
-app/views/static_pages/_home_makerstore.html.erb
-app/views/static_pages/_hours_calendar.html.erb
 app/views/static_pages/calendar.html.erb
 app/views/static_pages/forgot_password.html.erb
 app/views/static_pages/get_involved.html.erb
-app/views/static_pages/home.html.erb
 app/views/static_pages/labs.html.erb
 app/views/static_pages/resources.html.erb
 app/views/template/file.html.erb

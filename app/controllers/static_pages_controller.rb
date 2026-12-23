@@ -136,13 +136,18 @@ class StaticPagesController < SessionsController
       .map { |join| [join.volunteer_task.localized_title, join.volunteer_task_id] }
   end
 
+  # [training name, level] in the page's language. The join leaves out a certification without a session or
+  # training; eager_load reads both in the same query.
   def skill_entries(user)
     Certification
       .where(user_id: user.id)
       .joins(training_session: :training)
+      .eager_load(training_session: :training)
       .limit(5)
-      .pluck('trainings.name_en', 'training_sessions.level')
+      .map { |certification| skill_entry(certification.training_session) }
   end
+
+  def skill_entry(session) = [session.training.localized_name, TrainingLevel.label(session.level)]
 
   # [training name, "completed/total"] per training the user has a track in.
   def track_progress_entries(user)
@@ -151,7 +156,11 @@ class StaticPagesController < SessionsController
       .learning_module_tracks
       .includes(learning_module: :training)
       .group_by { |x| x.learning_module.training.name_en }
-      .map { |key, tracks| [key, "#{tracks.count(&:completed?)}/#{total_tracks[key] || 0}"] }
+      .map { |key, tracks| track_entry(tracks, total_tracks[key] || 0) }
+  end
+
+  def track_entry(tracks, total)
+    [tracks.first.learning_module.training.localized_name, "#{tracks.count(&:completed?)}/#{total}"]
   end
 
   # Cached total tracks count

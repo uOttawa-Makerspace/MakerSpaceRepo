@@ -1961,7 +1961,7 @@
 1	StaticPagesController#shadowing_shift_entries
 22	StaticPagesController#simpli_events_response
 2	StaticPagesController#skill_entries
-8	StaticPagesController#track_progress_entries
+6	StaticPagesController#track_progress_entries
 30	StockFileGuard#http_cache_forever
 27	StockFileGuard#refuse_unserved_file
 9	StockFileGuard#requested_blob
