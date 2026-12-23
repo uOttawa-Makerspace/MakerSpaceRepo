@@ -59,6 +59,15 @@ RSpec.describe "SAML sign-in page", type: :request do
     end
   end
 
+  it "tells a signed-in person which account they are using" do
+    post login_authentication_path, params: { username_email: user.username, password: password }
+    get "/saml/auth", params: { SAMLRequest: authn_request }
+
+    who = page_html.at_css(".help strong")
+    expect(who.text.squish).to eq("#{user.name} (#{user.username})")
+    expect(page_html.at_css(".help").children.first.text.squish).to eq("You are currently signed in as")
+  end
+
   it "keeps the wiki's request in the language switch after a refused sign-in" do
     query = { "SAMLRequest" => authn_request, "RelayState" => "rs1" }
     post "/saml/auth?#{query.to_query}", params: { submit: "sign_in", username: user.username, password: "wrong" }

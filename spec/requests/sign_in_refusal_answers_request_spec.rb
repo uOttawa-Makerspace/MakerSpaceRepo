@@ -72,7 +72,7 @@ RSpec.describe "Refused sign-in answers", type: :request do
 
     it "asks an unconfirmed account to confirm" do
       site_sign_in(unconfirmed.username)
-      expect_refusal(:ok, "Please confirm your account before logging in, you can resend the email here")
+      expect_refusal(:ok, "Please confirm your account before logging in, you can resend the email here.")
     end
 
     it "keeps the typed address escaped in the link to resend the confirmation" do
