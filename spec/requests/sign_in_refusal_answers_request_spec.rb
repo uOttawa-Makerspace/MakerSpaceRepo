@@ -135,6 +135,107 @@ RSpec.describe "Refused sign-in answers", type: :request do
     end
   end
 
+  describe "the French words on the site's sign-in page" do
+    def refused_in_french(name, typed = password)
+      site_sign_in(name, typed, params: { username_email: name, password: typed, locale: "fr" })
+    end
+
+    locked_text = "Votre compte a été verrouillé après un trop grand nombre de tentatives de connexion " \
+                  "infructueuses. Utilisez le lien de déverrouillage reçu par courriel ou communiquez avec un " \
+                  "administrateur pour déverrouiller votre compte"
+
+    it "says the same for a wrong password and for an unknown account" do
+      text = "Nom d'utilisateur, adresse courriel ou mot de passe incorrect."
+      refused_in_french(user.username, "wrong")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(alert_text).to eq(text)
+      expect(user.reload.auth_attempts).to eq(1)
+
+      refused_in_french("nobody-here")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(alert_text).to eq(text)
+    end
+
+    it "says how long a timed lock lasts, with the link to write to an administrator" do
+      refused_in_french(lock(1.hour.from_now).username)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(alert_text).to eq("#{locked_text} ou patientez environ une heure.")
+      expect(alert.at_css("a.text-primary").to_h).to include("href" => "mailto:#{support}?subject=Account%20Locked")
+    end
+
+    it "names no wait for an admin lock" do
+      refused_in_french(lock(nil).username)
+      expect(alert_text).to eq("#{locked_text}.")
+    end
+
+    it "asks an unconfirmed account to confirm, with the link to resend to the typed address" do
+      account = unconfirmed
+      account.update_columns(email: "a\"<b>@example.test")
+      refused_in_french(account.email)
+
+      expect(response).to have_http_status(:ok)
+      expect(alert_text).to eq("Veuillez confirmer votre compte avant de vous connecter. Vous pouvez renvoyer le " \
+                               "courriel de confirmation ici.")
+      expect(alert.css("b")).to be_empty
+      expect(alert.at_css("a.text-primary").text).to eq("ici")
+      expect(alert.at_css("a")["href"]).to eq(resend_email_confirmation_path(email: account.email))
+    end
+
+    it "says a deactivated account is deactivated" do
+      refused_in_french(deactivated.username)
+      expect(alert_text).to eq("Ce compte a été désactivé. Veuillez communiquer avec #{support}.")
+    end
+  end
+
+  describe "the French words on the wiki's sign-in page" do
+    def refused_in_french(name, typed = password) = wiki_sign_in(name, typed, locale: "fr")
+
+    def expect_refusal(text)
+      expect(response).to have_http_status(:ok)
+      expect(alert_text).to eq(text)
+    end
+
+    locked_text = "Votre compte a été verrouillé après un trop grand nombre de tentatives de connexion " \
+                  "infructueuses. Utilisez le lien de déverrouillage reçu par courriel ou communiquez avec un " \
+                  "administrateur à l'adresse uottawa.makerepo@gmail.com pour déverrouiller votre compte"
+
+    it "says the same for a wrong password and for an unknown account" do
+      refused_in_french(user.username, "wrong")
+      expect_refusal("Nom d'utilisateur, adresse courriel ou mot de passe incorrect.")
+      expect(user.reload.auth_attempts).to eq(1)
+
+      refused_in_french("nobody-here")
+      expect_refusal("Nom d'utilisateur, adresse courriel ou mot de passe incorrect.")
+    end
+
+    it "says how long a timed lock lasts" do
+      refused_in_french(lock(1.hour.from_now).username)
+      expect_refusal("#{locked_text} ou patientez environ une heure.")
+    end
+
+    it "names no wait for an admin lock" do
+      refused_in_french(lock(nil).username)
+      expect_refusal("#{locked_text}.")
+    end
+
+    it "asks an unconfirmed account to confirm" do
+      refused_in_french(unconfirmed.username)
+      expect_refusal("Veuillez confirmer votre compte avant de vous connecter. Vous pouvez renvoyer le courriel " \
+                     "de confirmation à partir de la page de connexion de MakerRepo.")
+    end
+
+    it "says a deactivated account is deactivated" do
+      refused_in_french(deactivated.username)
+      expect_refusal("Ce compte a été désactivé. Veuillez communiquer avec #{support}.")
+    end
+
+    it "answers an unknown button with a refusal" do
+      wiki_post(submit: "something", locale: "fr")
+      expect_refusal("Demande non valide")
+    end
+  end
+
   # The staff app signs in here; the answers are compared as bytes.
   describe "the JSON of the site's sign-in" do
     locked_start = "{\"error\":\"Your account has been locked due to too many failed login attempts. Use the unlock " \
@@ -218,7 +319,8 @@ RSpec.describe "Refused sign-in answers", type: :request do
 
     def expect_error(status, code, message, extra = {})
       expect(response).to have_http_status(status)
-      expect(response.body).to eq({ error: { code: code, message: message }.merge(extra, reference: "abcdefgh") }.to_json)
+      error = { code: code, message: message }.merge(extra, reference: "abcdefgh")
+      expect(response.body).to eq({ error: error }.to_json)
     end
 
     it "refuses a wrong password in English" do
