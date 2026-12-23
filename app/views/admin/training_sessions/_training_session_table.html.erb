@@ -94,13 +94,13 @@
             <%= t('admin_area.training_sessions.status_not_completed') %>
           <% end %>
         </td>
-        <td data-sort-as="<%= sesh.users.length %>">
+        <td data-sort-as="<%= sesh.display_users.length %>">
           <div class="inline-block">
-            <%= sesh.users.length %>
+            <%= sesh.display_users.length %>
             <div class="inline-block">
-              <% sesh.users.each do |user| %>
+              <% sesh.display_users.each do |user| %>
                 <div class="clickable-username">
-                  <%= link_to user.name, user_url(user.username), class: 'text-blue-500 hover:underline' %><br>
+                  <%= staff_user_link(user, class: 'text-blue-500 hover:underline') %><br>
                 </div>
               <% end %>
             </div>

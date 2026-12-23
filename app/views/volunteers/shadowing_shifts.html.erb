@@ -196,7 +196,9 @@
                           <div>
                             <% if s.display_user %>
                               <%= staff_user_link(s.display_user, titleize: true, class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm small") %>
-                              <span class="text-body-secondary small"><%= s.display_user.email %></span>
+                              <% if (email = DisplayUser.staff_email(s.display_user)) %>
+                                <span class="text-body-secondary small"><%= email %></span>
+                              <% end %>
                             <% else %>
                               <span class="text-body-secondary small fst-italic"><%= t('volunteer_area.shifts.unassigned') %></span>
                             <% end %>

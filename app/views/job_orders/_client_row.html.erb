@@ -10,12 +10,9 @@
   <% end %>
 </td>
 <td>
-  <% if !jo.user.nil? %>
-    <%= link_to jo.user.name, user_path(jo.user.username) %>
-    <%= jo.user.email %>
-  <% else %>
-    <%= t('job_orders.order.deleted_user') %>
-  <% end %>
+  <%# The list holds the signed-in user's own orders, so the customer is that user. %>
+  <%= link_to jo.user.name, user_path(jo.user.username) %>
+  <%= jo.user.email %>
 </td>
 <td><%= jo.id %></td>
 <td data-sort="<%= jo.created_at %>"><%= l(jo.created_at, format: :long) %></td>

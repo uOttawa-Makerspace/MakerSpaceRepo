@@ -22,14 +22,14 @@ class Staff::TrainingSessionsController < StaffDashboardController
   }.freeze
 
   def index
-    own = TrainingSession.where(user_id: @user.id).preload(:training, :space, :certifications, :users)
-    # reorder: the model's default order is by last change.
-    @pagy, @sessions = pagy(own.reorder(created_at: :desc, id: :desc).preload(:user), limit: 50)
+    own = TrainingSession.where(user_id: @user.id).preload(:training, :space, :certifications)
+    # reorder: the model's default order is by last change. The page names deleted trainees too; the JSON does not.
+    @pagy, @sessions = pagy(own.reorder(created_at: :desc, id: :desc).preload(:user, :display_users), limit: 50)
 
     respond_to do |format|
       format.html
       format.json do
-        render json: own.as_json(INDEX_JSON)
+        render json: own.preload(:users).as_json(INDEX_JSON)
       end
     end
   end
@@ -72,10 +72,12 @@ class Staff::TrainingSessionsController < StaffDashboardController
   end
 
   def show
-    trainees = Certification.preload_for_people(@current_training_session.users.to_a)
+    @trainees = @current_training_session.display_users
+    # Only a live trainee's certifications are listed.
+    Certification.preload_for_people(@trainees.reject(&:deleted?))
     @people_inside = @current_training_session.space&.signed_in_users || []
     # The page lists the trainees once, in the session's table: their certifications are not read twice.
-    Certification.preload_for_people(@people_inside - trainees)
+    Certification.preload_for_people(@people_inside - @trainees)
     @exams_by_user = @current_training_session.exams_by_user
     @holder_ids = @current_training_session.holder_ids
   end

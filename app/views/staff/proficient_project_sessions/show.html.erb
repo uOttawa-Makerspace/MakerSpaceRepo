@@ -48,14 +48,14 @@
           </td>
 
           <td class="email-cell" style="horizontal-alginment:center;">
-            <%= user.email %>
+            <%= DisplayUser.staff_email(user) %>
           </td>
 
           <td class="user-name">
             <%= staff_user_link(admin) %>
           </td>
           <td class="email-cell" style="horizontal-alginment:center;">
-            <%= admin.email %>
+            <%= DisplayUser.staff_email(admin) %>
           </td>
           <td>
             <%= @current_proficient_project_session.proficient_project&.training&.localized_name %>

@@ -55,14 +55,14 @@
               <% end %>
             </td>
 
-            <td class="users-cell" data-sort-as="<%= sesh.users.length %>">
+            <td class="users-cell" data-sort-as="<%= sesh.display_users.length %>">
                 <div class="users-count" style="display:inline" tabindex="0" data-controller="floating-popup">
                  <div class="count-holder" style="display:inline">
-                  <%= sesh.users.length %>
+                  <%= sesh.display_users.length %>
                   <div id="sesh-users" style="display:inline" data-floating-popup-target="popup">
-                    <% sesh.users.each do |user| %>
+                    <% sesh.display_users.each do |user| %>
                       <div class="clickable-username">
-                        <%= link_to user.name, user_path(user.username), class: 'user-link' %> <br>
+                        <%= staff_user_link(user, class: 'user-link') %> <br>
                       </div>
                     <% end %>
                   </div>

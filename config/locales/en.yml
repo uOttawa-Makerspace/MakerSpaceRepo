@@ -636,7 +636,6 @@ en:
       save_draft: "Save Draft"
       delete: "Delete"
       unnamed_task: "Unnamed Task"
-      deleted_user: "[DELETED USER]"
     new:
       title: "What kind of project are you starting?"
       ready_to_make:

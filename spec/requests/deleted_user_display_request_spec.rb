@@ -21,6 +21,7 @@ RSpec.describe "Pages that show a deleted user", type: :request,
     "PrintersController#staff_printers",
     "PrintersController#staff_printers_updates",
     "ProficientProjectsController*",
+    "Staff::ProficientProjectSessionsController*",
     "ProjectProposalsController*",
     "RepositoriesController*",
     "Staff::TapBoxConsoleController*",
@@ -89,16 +90,25 @@ RSpec.describe "Pages that show a deleted user", type: :request,
       delete_account!(gone)
     end
 
-    it "names the deleted volunteer and shows the email to staff" do
+    it "names the deleted volunteer to staff, without the email" do
       sign_in!(staff)
       get shadowing_shifts_volunteers_path
 
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include("Gone Person (deleted account)", "gone.person@uottawa.ca")
+      expect(page_text).to include("Gone Person (deleted account)")
+      expect(response.body).not_to include("gone.person@uottawa.ca")
       expect(response.body).to include(ERB::Util.html_escape(I18n.t("confirmations.shadowing_shifts.cancel_for", name: "Gone Person (deleted account)")))
       name = Nokogiri::HTML(response.body).at_css("span.fw-bold.text-body-emphasis.d-block.lh-sm.small")
       expect(name.text).to eq("Gone Person (deleted account)")
       expect(response.body).not_to include(user_path(username: "goneperson"))
+    end
+
+    it "shows staff the email of a live volunteer" do
+      gone.update_columns(deleted: false)
+      sign_in!(staff)
+      get shadowing_shifts_volunteers_path
+
+      expect(page_text).to include("gone.person@uottawa.ca")
     end
 
     it "does not show a volunteer the list of other volunteers' shifts" do
@@ -107,6 +117,37 @@ RSpec.describe "Pages that show a deleted user", type: :request,
 
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include("Gone Person", "gone.person@uottawa.ca", "goneperson")
+    end
+  end
+
+  describe "proficient project session (staff)", mutant_expression: "Staff::ProficientProjectSessionsController#show" do
+    let(:approver) { create(:user, :admin, name: "Ada Approver", email: "ada.approver@uottawa.ca") }
+    let(:record) do
+      create(:proficient_project_session, user: approver, certification: create(:certification, user: gone))
+    end
+
+    def open_record
+      sign_in!(staff)
+      get staff_proficient_project_session_path(record)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "leaves the email of a deleted earner empty and keeps the approver's" do
+      record
+      delete_account!(gone)
+      open_record
+
+      expect(page_text).to include("Gone Person (deleted account)", "ada.approver@uottawa.ca")
+      expect(response.body).not_to include("gone.person@uottawa.ca")
+    end
+
+    it "leaves the email of a deleted approver empty and keeps the earner's" do
+      record
+      delete_account!(approver)
+      open_record
+
+      expect(page_text).to include("Ada Approver (deleted account)", "gone.person@uottawa.ca")
+      expect(response.body).not_to include("ada.approver@uottawa.ca")
     end
   end
 
@@ -550,7 +591,7 @@ RSpec.describe "Pages that show a deleted user", type: :request,
 
       expect(shown_service_price).to eq(4)
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include(I18n.t("job_orders.order.deleted_user"))
+      expect(page_text).to include("Name: Gone Person (deleted account)")
     end
 
     it "suggests the internal price for an internal customer" do

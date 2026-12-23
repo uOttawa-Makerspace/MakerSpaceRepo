@@ -73,24 +73,26 @@
          </tr>
          </thead>
 
-      <% @current_training_session.users.each do |user| %>
+      <% @trainees.each do |user| %>
         <tr id="<%= return_no_waiver_id(user) %>">
           <td class="action-cell">
-            <%= link_to('<i class="fa-solid fa-circle-xmark"></i>'.html_safe, { controller: :training_sessions, action: :update, id: @current_training_session.id,
-                                                   dropped_users: [user.username], changed_params: { course: '' } },
-                        method: :patch, class: 'x-button', aria: { label: t('common.remove') }) %>
+            <% unless user.deleted? %>
+              <%= link_to('<i class="fa-solid fa-circle-xmark"></i>'.html_safe, { controller: :training_sessions, action: :update, id: @current_training_session.id,
+                                                     dropped_users: [user.username], changed_params: { course: '' } },
+                          method: :patch, class: 'x-button', aria: { label: t('common.remove') }) %>
+            <% end %>
           </td>
 
           <td class="user-name">
-            <%= link_to(user.name, user_url(user.username)) %>
+            <%= staff_user_link(user) %>
           </td>
 
           <td class="email-cell" style="horizontal-alginment:center;">
-            <%= user.email %>
+            <%= DisplayUser.staff_email(user) %>
           </td>
 
           <td class="certifications-cell">
-            <% if user.certifications.first.present? %>
+            <% if !user.deleted? && user.certifications.first.present? %>
               <% user.certifications.each do |certification| %>
                 <div class="cert-name" style="display:inline" tabindex="0" data-controller="floating-popup">
                   <div class="cert-holder" style="display:inline">
@@ -113,7 +115,7 @@
                 E<%= i + 1 %>:
                 <%= exam.status.capitalize %>
                 <br />
-                <%= if (exam.failed? || (exam.ungraded? && exam.expired?)) && exams.size < 2
+                <%= if !user.deleted? && (exam.failed? || (exam.ungraded? && exam.expired?)) && exams.size < 2
                       button_to 'Resend Exam',
                               create_for_single_user_exams_path(training_session_id: @current_training_session.id, user_id: user.id),
                               method: :post, class: 'btn btn-secondary'
@@ -131,7 +133,7 @@
     <br />
     <br />
     <div class="text-center">
-      <% if @current_training_session.users.present? %>
+      <% unless @trainees.all?(&:deleted?) %>
         <% if @current_training_session.training.questions.where(level: @current_training_session.level).count >= $n_exams_question && @current_training_session.created_at > DateTime.new(2019, 8, 9) %>
           <%= button_to 'Certify', certify_trainees_staff_training_session_path(@current_training_session, skip_badge: true), method: 'POST', class: 'mb-5 certify-button display-6', form: { class: 'button_to mt-3 useTurbo' }, **confirmation_options(t('confirmations.training_sessions.certify')) %>
           <%#%= button_to 'Certify & Issue Badges', certify_trainees_staff_training_session_path(@current_training_session), method: 'POST', class: 'certify-button bg-secondary', data: { confirm: 'Are you sure? This will grant the user bypassing the exams.' } %>
@@ -154,7 +156,7 @@
          </tr>
       </thead>
       <% @people_inside.each do |user| %>
-        <% unless @current_training_session.users.include? user %>
+        <% unless @trainees.include?(user) %>
           <tr>
             <td class="action-cell">
               <%= link_to('<i class="fa-solid fa-circle-check"></i>'.html_safe,
