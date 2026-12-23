@@ -901,8 +901,6 @@
 2	KeyRequestsController#set_key_request
 3	KeyRequestsController#show
 3	KeyRequestsController#steps
-1	KeyRequestsController#submit_key_request
-1	KeyRequestsController#submit_refusal
 32	KeyRequestsController#update_steps
 5	KeyRequestsController#wizard_step
 23	KeyTransaction#close!
@@ -1371,7 +1369,6 @@
 3	ProficientProject#training_requirement_pairs
 1	ProficientProjectsController#approve_project
 4	ProficientProjectsController#award
-4	ProficientProjectsController#complete_project
 3	ProficientProjectsController#create
 5	ProficientProjectsController#create_files
 5	ProficientProjectsController#destroy

@@ -117,21 +117,18 @@ class KeyRequestsController < SessionsController
     end
   end
 
+  # A request that failed validation goes back to the form naming what is missing; one that is no
+  # longer in progress goes to its own page, which the form's pages would send it on to anyway.
   def submit_key_request
     if @key_request.submit
-      redirect_to key_request_path(@key_request.id),
+      redirect_to @key_request,
                   notice:
                     "You have successfully submitted the key request form, please wait a few days for an admin to review your form."
+    elsif @key_request.errors.any?
+      redirect_to_first_step validation_message(@key_request, "errors.key_requests.not_submitted")
     else
-      redirect_to_first_step submit_refusal
+      redirect_to @key_request, alert: t("errors.key_requests.already_submitted")
     end
-  end
-
-  # A request that failed validation names what is missing; one that is no longer in progress says so.
-  def submit_refusal
-    return validation_message(@key_request, "errors.key_requests.not_submitted") if @key_request.errors.any?
-
-    I18n.t("errors.key_requests.already_submitted")
   end
 
   # Once submitted, a request is changed only after an admin denies it (a denied request is

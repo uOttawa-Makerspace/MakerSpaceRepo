@@ -26,9 +26,11 @@ class KeyRequest < ApplicationRecord
 
   # Submits a request that is being filled in, or resubmits a denied one for approval. The denial
   # reason is cleared only when the resubmission is saved. A request already waiting or approved
-  # is left as it is.
+  # is left as it is. Locks like deny, so of two simultaneous submissions only one returns true.
   def submit
-    editable_by_owner? && update(status: :waiting_for_approval, denial_reason: nil)
+    with_lock do
+      editable_by_owner? && update(status: :waiting_for_approval, denial_reason: nil)
+    end
   end
 
   # An admin's refusal of a waiting request, with the reason they typed (kept until resubmission).
