@@ -1694,6 +1694,7 @@
 5	SamlIdpController#sign_in_error_message
 5	SamlIdpController#user_for_submit
 5	SamlIdpController#valid_saml_request?
+1	SchemaDrift::ColumnOrder.columns
 35	ScormAssetBody#each
 1	ScormAssetBody#read
 6	ScormAssetBody.fetch

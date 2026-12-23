@@ -1,0 +1,11 @@
+# Migrations whose down does not undo their up on purpose, for bin/schema-drift ("Schema checks" in
+# doc/maintenance.md). One line per migration, under its kind: its version and why.
+#
+#   down_refuses:          down raises ActiveRecord::IrreversibleMigration with a message
+#     20270101000000: "the rows it merged cannot be told apart again"
+#   down_keeps_structure:  down ends well and leaves what up made (a validated key, a record table of old values)
+#     20270102000000: "keeps the table of the values it replaced"
+#
+# A migration that refuses only while some rows exist needs no line: the check runs on empty databases.
+down_refuses: {}
+down_keeps_structure: {}

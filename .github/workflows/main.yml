@@ -304,6 +304,48 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: bin/mutant-changed "origin/$BASE_REF"
 
+  # Whether the schema files are what the migrations give and the new migrations roll back (bin/schema-drift;
+  # "Schema checks" in doc/maintenance.md). It runs on every pull request and ends at once when db/ is unchanged. On a
+  # release pull request from staging to master it rehearses the structure of the release. Nothing waits for this job.
+  schema:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+
+    services:
+      postgres: *postgres
+
+    steps:
+      # the whole history, for the merge base with the branch the pull request goes into
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Look for changes under db/
+        id: db
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if git diff --quiet "origin/$BASE_REF...HEAD" -- db; then
+            echo "Nothing under db/ changed since $BASE_REF: nothing to check." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up what the specs need
+        if: steps.db.outputs.changed == 'true'
+        uses: ./.github/actions/spec-setup
+
+      - name: Compare the schema files with the migrations
+        if: steps.db.outputs.changed == 'true'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bin/schema-drift "origin/$BASE_REF"
+
   # ==========================================
   # JAVASCRIPT CHECKS (parallel to the RSpec job; Node only: no Ruby, Postgres or certificates)
   # ==========================================
