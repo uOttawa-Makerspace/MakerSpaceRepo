@@ -354,7 +354,6 @@
 5	ApplicationController#stale_form
 2	ApplicationController#unsafe_redirect_path?
 18	ApplicationHelper#css_url
-8	ApplicationHelper#current_role_flags
 3	ApplicationHelper#current_user
 3	ApplicationHelper#current_user_dev_program?
 3	ApplicationHelper#current_user_volunteer?
@@ -1599,6 +1598,7 @@
 2	Repository#zip_path
 7	Repository.clear_zip_cache_after_commit
 19	Repository.license_options
+1	Repository.load_card_data
 120	Repository.release_owned_by!
 6	Repository.restore_hidden_for!
 69	Repository.viewable_by
@@ -1949,10 +1949,8 @@
 1	StaffUnavailability#weekly_frequency_must_contain_days
 67	StaffUnavailability.clashes
 5	StaffUnavailability.occurrences_for
-13	StaticPagesController#cached_contact_info
 14	StaticPagesController#cached_feed
 3	StaticPagesController#cached_makerstore_links
-19	StaticPagesController#cached_recent_projects
 10	StaticPagesController#cached_total_tracks
 3	StaticPagesController#cached_workshops
 2	StaticPagesController#contact

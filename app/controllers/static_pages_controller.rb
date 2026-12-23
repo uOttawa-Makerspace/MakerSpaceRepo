@@ -19,8 +19,7 @@ class StaticPagesController < SessionsController
     # their queries run only then.
     load_member_sections(current_user) if signed_in?
 
-    @recent_projects = cached_recent_projects
-    @contact_info = cached_contact_info
+    @recent_projects = recent_projects
     @workshops = cached_workshops
     @makerstore_links = cached_makerstore_links
   end
@@ -162,23 +161,12 @@ class StaticPagesController < SessionsController
     end
   end
 
-  # Cached Recent Repositories
-  def cached_recent_projects
-    Rails.cache.fetch('StaticPagesRecentRepos', expires_in: 10.minutes) do
-      Repository
-        .public_repos
-        .with_card_data
-        .order(created_at: :desc)
-        .limit(15)
-        .to_a
-    end
-  end
-
-  # Cached Contact Info
-  def cached_contact_info
-    Rails.cache.fetch('StaticPagesContactInfo', expires_in: 30.minutes) do
-      ContactInfo.where(show_hours: true).order(name: :asc).to_a
-    end
+  def recent_projects
+    Repository
+      .public_repos
+      .includes(:owner)
+      .order(created_at: :desc)
+      .limit(8)
   end
 
   # Cached Workshops (SimpliEvents; Workshop values)
