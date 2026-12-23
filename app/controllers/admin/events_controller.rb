@@ -75,7 +75,7 @@ class Admin::EventsController < AdminAreaController
     space_id = params[:space_id]
     return redirect_back(fallback_location: admin_calendar_index_path, alert: "Space ID is required.") if space_id.blank?
 
-    removals = Event.destroy_drafts!(space_id, @view_start..@view_end)
+    removals = Event.destroy_drafts!(space_id, @shown_starts)
     removals.each { |copy| Event.remove_from_google_later(copy) }
     redirect_back(fallback_location: admin_calendar_index_path,
       notice: "#{removals.size} draft event(s) deleted. Any recurring events were untouched and must be deleted separately.")
@@ -112,7 +112,7 @@ class Admin::EventsController < AdminAreaController
     space_id = params[:space_id]
     return redirect_back(fallback_location: admin_calendar_index_path, alert: "Space ID is required.") if space_id.blank?
 
-    published, failed = Event.publish_drafts(space_id, @view_start..@view_end, by: current_user)
+    published, failed = Event.publish_drafts(space_id, @shown_starts, by: current_user)
     published.each(&:push_to_google_later)
     if failed.any?
       redirect_back(fallback_location: admin_calendar_index_path, alert: publish_range_alert(failed))
@@ -181,9 +181,9 @@ class Admin::EventsController < AdminAreaController
   end
 
   def parse_view_range
-    @view_start = parse_view_time(params[:view_start_date])
-    @view_end = parse_view_time(params[:view_end_date])
-    return if @view_start && @view_end
+    from = parse_view_time(params[:view_start_date])
+    to = parse_view_time(params[:view_end_date])
+    return @shown_starts = CalendarWindow.starts(from, to) if from && to
 
     redirect_back(fallback_location: admin_calendar_index_path, alert: t("admin_events.dates_required"))
   end
@@ -245,8 +245,9 @@ class Admin::EventsController < AdminAreaController
   end
 
   def shorten_event_series(notice, change)
-    @event.updated_by = current_user
-    return dialog_done(alert: t("admin_events.start_date_required")) unless shorten_series(@event, change)
+    unless shorten_series(@event, change, updated_by: current_user)
+      return dialog_done(alert: t("admin_events.start_date_required"))
+    end
 
     @event.push_to_google_later
     dialog_done(notice: notice)

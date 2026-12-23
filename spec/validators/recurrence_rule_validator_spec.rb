@@ -273,7 +273,8 @@ RSpec.describe RecurrenceRuleValidator do
     end
 
     it "refuses a count or interval the repeat library cannot use" do
-      %w[FREQ=DAILY;COUNT=abc FREQ=DAILY;COUNT=-1 FREQ=DAILY;INTERVAL=0 FREQ=DAILY;INTERVAL=x].each do |body|
+      %w[FREQ=DAILY;COUNT=abc FREQ=DAILY;COUNT=-1 FREQ=DAILY;COUNT= FREQ=DAILY;COUNT
+         FREQ=DAILY;INTERVAL=0 FREQ=DAILY;INTERVAL=x].each do |body|
         expect(error(body)).to eq(RecurrenceRuleValidator::UNPARSEABLE), body
       end
     end

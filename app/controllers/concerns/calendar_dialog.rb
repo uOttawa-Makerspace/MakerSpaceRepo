@@ -29,12 +29,16 @@ module CalendarDialog
   end
 
   # Cuts the series of `record` (change: :without_occurrence or :ending_before) at the occurrence the dialog was
-  # opened on (`start_date`). False, and nothing saved, when the dialog sent no usable start.
-  def shorten_series(record, change)
+  # opened on (`start_date`), saving `attributes` with it. False, and nothing saved, when the dialog sent no usable
+  # start. The rule is read again under the row's lock, so a cut made since `record` was loaded is not written over.
+  def shorten_series(record, change, **attributes)
     start = parse_time(params[:start_date])
     return false unless start
 
-    record.update!(recurrence_rule: RecurrenceRule.new(record.recurrence_rule, record.start_time).public_send(change, start))
+    record.with_lock do
+      rule = RecurrenceRule.new(record.recurrence_rule, record.start_time).public_send(change, start)
+      record.update!(recurrence_rule: rule, **attributes)
+    end
   end
 
   # The time as UTC, or nil when the text is missing or not a time.

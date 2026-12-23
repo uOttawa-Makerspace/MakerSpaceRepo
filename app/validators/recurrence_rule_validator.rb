@@ -33,11 +33,13 @@ class RecurrenceRuleValidator < ActiveModel::EachValidator
   # FREQ => the message for it, or nil when allowed; any other FREQ is unparseable.
   FREQUENCIES = { "DAILY" => nil, "WEEKLY" => nil, "MONTHLY" => nil, "YEARLY" => nil,
                   "SECONDLY" => MESSAGE, "MINUTELY" => MESSAGE, "HOURLY" => MESSAGE }.freeze
-  # Part => what its value looks like, for the parts the repeat library would take without checking.
+  # Part => what its value looks like, for the parts the repeat library would take without checking (or, for a COUNT
+  # with no value, raise a TypeError on).
   WEEKDAY = "(?:MO|TU|WE|TH|FR|SA|SU)"
   LIST = ->(item) { /\A#{item}(?:,#{item})*\z/ }
   VALUE_FORMATS = {
     "UNTIL" => RecurringSeries::UNTIL_SHAPE,
+    "COUNT" => /./,
     "WKST" => /\A#{WEEKDAY}\z/,
     "BYMONTH" => LIST.call("(?:[1-9]|1[0-2])"),
     "BYMONTHDAY" => LIST.call("[+-]?(?:[1-9]|[12]\\d|3[01])"),

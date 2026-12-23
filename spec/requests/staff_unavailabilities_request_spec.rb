@@ -351,17 +351,44 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         expect(series.reload.recurrence_rule).to eq("#{RULE_AS_WRITTEN}\nEXDATE:20270308T150000Z")
       end
 
-      it "following ends the series the day before the chosen start" do
+      it "following ends the series with the day before the chosen start" do
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T15:00:00Z" }
         expect(flash[:notice]).to eq("This and following deleted.")
-        expect(series.reload.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270314T150000Z")
+        expect(series.reload.recurrence_rule)
+          .to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270315T035959Z")
       end
 
       it "following replaces an existing UNTIL" do
         series.update!(recurrence_rule: "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20271201T000000Z")
         delete delete_with_scope_staff_unavailability_path(series), params: { scope: "following", start_date: "2027-03-15T15:00:00Z" }
-        expect(series.reload.recurrence_rule).to include("UNTIL=20270314T150000Z")
+        expect(series.reload.recurrence_rule).to include("UNTIL=20270315T035959Z")
         expect(series.recurrence_rule).not_to include("20271201")
+      end
+
+      it "following keeps the day before when it cuts on the day the clocks go forward" do
+        series.update!(recurrence_rule: "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=DAILY")
+        delete delete_with_scope_staff_unavailability_path(series),
+               params: { scope: "following", start_date: "2027-03-14T14:00:00Z" }
+
+        get json_staff_unavailabilities_path, params: { start: "2027-03-12", end: "2027-03-17" }
+        starts = response.parsed_body.map { |row| row["start"] }
+        expect(starts).to eq(%w[2027-03-12T10:00:00-05:00 2027-03-13T10:00:00-05:00])
+        expect(response.parsed_body.first.dig("extendedProps", "series", "until")).to eq("2027-03-13")
+      end
+
+      it "single and following work from the stored rule, not from one loaded before an earlier change" do
+        series.update!(recurrence_rule: "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO")
+        stale = StaffUnavailability.find(series.id)
+        delete delete_with_scope_staff_unavailability_path(series),
+               params: { scope: "single", start_date: "2027-03-08T15:00:00Z" }
+        allow(StaffUnavailability).to receive(:find).and_return(stale)
+        delete delete_with_scope_staff_unavailability_path(series),
+               params: { scope: "following", start_date: "2027-03-22T14:00:00Z" }
+
+        expect(StaffUnavailability.where(id: series.id).pick(:recurrence_rule).split("\n")).to eq(
+          ["DTSTART;TZID=America/Toronto:20270301T100000", "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270322T035959Z",
+           "EXDATE:20270308T150000Z"]
+        )
       end
 
       it "refuses a start_date that is not a time like a missing one and leaves the series as it was" do

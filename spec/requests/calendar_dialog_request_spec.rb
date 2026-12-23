@@ -208,13 +208,29 @@ RSpec.describe "Calendar dialog answers",
              params: { scope: "following", start_date: "2027-04-19T14:00:00Z" }, headers: turbo
       expect_stream("This and following deleted.")
       expect(bare.reload.recurrence_rule).to include("DTSTART;TZID=America/Toronto:20270405T100000")
-                                               .and include("UNTIL=20270418T140000Z")
+                                               .and include("UNTIL=20270419T035959Z")
     end
 
     it "reads the occurrence's start in any zone offset" do
       delete delete_with_scope_admin_event_path(series),
              params: { scope: "following", start_date: "2027-04-19T10:00:00-04:00" }, headers: turbo
-      expect(series.reload.recurrence_rule).to include("UNTIL=20270418T140000Z")
+      expect(series.reload.recurrence_rule).to include("UNTIL=20270419T035959Z")
+    end
+  end
+
+  describe "cutting a series that changed after the request read it" do
+    it "works from the stored rule, so the later cut is not written over it, and records the editor" do
+      stale = Event.find(series.id)
+      cut_elsewhere = "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270419T035959Z"
+      series.update!(recurrence_rule: cut_elsewhere)
+      stored = series.recurrence_rule
+      allow(Event).to receive(:find).and_return(stale)
+
+      delete delete_with_scope_admin_event_path(series),
+             params: { scope: "following", start_date: "2027-04-26T14:00:00Z" }, headers: turbo
+
+      expect_stream("This and following deleted.")
+      expect(Event.where(id: series.id).pick(:recurrence_rule, :updated_by_id)).to eq([stored, admin.id])
     end
   end
 
