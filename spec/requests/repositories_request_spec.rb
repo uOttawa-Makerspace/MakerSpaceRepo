@@ -1096,6 +1096,23 @@ RSpec.describe "Repositories (HTTP contract)", type: :request, mutant_expression
       expect(repo.reload.attributes.values_at("share_type", "password")).to eq(["public", nil])
     end
 
+    # Sent as the form body itself: the request helper would flatten a list inside a list.
+    {
+      "a hash" => "password[words]=plain",
+      "a list inside the list" => "password[][]=plain",
+      "text with a NUL character" => "password[]=pl%00ain"
+    }.each do |shape, box|
+      it "keeps the stored password when the password box holds #{shape}" do
+        secret = create(:repository, :private, owner: owner, title: "Sec", users: [owner])
+        stored = secret.password
+        content_login!(owner)
+        patch repository_path(owner.username, secret.slug),
+              params: "#{box}&repository[title]=Sec&repository[share_type]=private"
+        expect(flash[:notice]).to eq("Project updated successfully!")
+        expect(secret.reload.password).to eq(stored)
+      end
+    end
+
     it "keeps categories and equipment for a stranger's refused update" do
       Category.create!(name: "Old", repository_id: repo.id)
       content_login!(stranger)

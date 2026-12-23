@@ -490,16 +490,17 @@ class RepositoriesController < SessionsController
   def password_attributes
     if repository_params[:share_type].eql?("public")
       { password: nil }
-    elsif !typed_password.empty?
+    elsif Repository.typed_password?(typed_password)
       { password: BCrypt::Password.create(typed_password) }
     else
       {}
     end
   end
 
-  # The words in the password box, which the form sends as a list.
+  # The words in the password box, which the form sends as a list; nil when the list holds anything but text.
   def typed_password
-    Array(params[:password]).join
+    words = Array(params[:password])
+    words.join if words.all?(String)
   end
 
   # The names a refused form sent for a multiple select, so the form shown again keeps them; nil when the

@@ -218,10 +218,15 @@ class Repository < ApplicationRecord
     @pword ||= Password.new(password)
   end
 
-  # Whether +typed+ is the password of this project: text that was typed (spaces count), against a stored hash.
-  # BCrypt compares no text that holds a NUL character.
+  # What counts as a typed password: text that is not empty (spaces count). A list or a hash is not text, and BCrypt
+  # takes no text that holds a NUL character.
+  def self.typed_password?(value)
+    value.is_a?(String) && !value.empty? && !value.include?("\0")
+  end
+
+  # Whether +typed+ is the password of this project.
   def opened_by?(typed)
-    typed.is_a?(String) && !typed.empty? && !typed.include?("\0") && password.present? && pword == typed
+    self.class.typed_password?(typed) && password.present? && pword == typed
   end
 
   def pword=(new_password)
