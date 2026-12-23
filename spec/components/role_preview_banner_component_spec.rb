@@ -15,6 +15,7 @@ RSpec.describe RolePreviewBannerComponent, type: :component do
     expect(page).to have_css("section.alert[aria-labelledby='role-preview-banner-title']")
     expect(page).to have_css("#role-preview-banner-title", text: "You are viewing the site as staff.")
     expect(page).to have_text("Nothing can be changed while previewing.")
+    expect(page).to have_text("Programs (volunteer, development, teams) still follow your own account.")
     expect(page).to have_css("form[action='/role_preview'] input[name='_method'][value='delete']", visible: :all)
     expect(page).to have_button("Exit preview")
   end
@@ -25,6 +26,7 @@ RSpec.describe RolePreviewBannerComponent, type: :component do
     end
 
     expect(page).to have_text("Vous consultez le site en tant qu'utilisateur régulier.")
+    expect(page).to have_text("Les programmes (bénévolat, développement, équipes) restent ceux de votre compte.")
     expect(page).to have_button("Quitter l'aperçu")
   end
 end

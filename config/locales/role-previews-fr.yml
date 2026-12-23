@@ -9,6 +9,7 @@ fr:
     banner:
       title: "Vous consultez le site %{as_role}."
       read_only: "Rien ne peut être modifié pendant l'aperçu."
+      programs: "Les programmes (bénévolat, développement, équipes) restent ceux de votre compte."
       exit: "Quitter l'aperçu"
     started: "Vous consultez maintenant le site %{as_role}. Rien ne peut être modifié avant de quitter l'aperçu."
     stopped: "Vous consultez de nouveau le site avec votre propre rôle."

@@ -315,12 +315,15 @@ RSpec.describe "Volunteers (HTTP contract)", type: :request, mutant_expression: 
         expect(user.programs.sole.active).to be(false)
       end
 
-      it "#{verb}: staff are not enrolled; notice says they already have access" do
-        staff = create(:user, :staff)
-        vol_login!(staff)
-        expect { send(verb, join_volunteer_program_volunteers_path) }.not_to change(Program, :count)
-        expect(response).to redirect_to(HUBSPOT_URL)
-        expect(flash[:notice]).to eq("You already have access to the Volunteer Program.")
+      %i[staff admin].each do |role|
+        it "#{verb}: #{role} is enrolled like anyone else and keeps the role" do
+          user = create(:user, role)
+          vol_login!(user)
+          expect { send(verb, join_volunteer_program_volunteers_path) }.to change(Program, :count).by(1)
+          expect(response).to redirect_to(HUBSPOT_URL)
+          expect(flash[:notice]).to eq("You've joined the Volunteer Program")
+          expect(user.reload).to have_attributes(volunteer?: true, role: role.to_s)
+        end
       end
     end
 

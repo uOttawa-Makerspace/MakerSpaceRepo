@@ -58,12 +58,8 @@ class VolunteersController < SessionsController
   end
 
   def join_volunteer_program
-    if current_user.staff?
-      flash[:notice] = I18n.t("volunteer_area.flash.program_already")
-    else
-      Program.join(current_user, Program::VOLUNTEER)
-      flash[:notice] = I18n.t("volunteer_area.flash.program_joined")
-    end
+    Program.join(current_user, Program::VOLUNTEER)
+    flash[:notice] = I18n.t("volunteer_area.flash.program_joined")
 
     # Redirect to external HubSpot intake form
     redirect_to 'https://5oe8xl.share-na3.hsforms.com/20slW0brbQJCsdeEck-8vuQ', allow_other_host: true
