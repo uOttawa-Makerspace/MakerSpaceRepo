@@ -96,7 +96,13 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
     end
   end
 
-  describe "editing one occurrence of a series" do
+  describe "editing one occurrence of a series",
+    mutant_expression: %w[
+      Admin::EventsController#update
+      Admin::EventsController#update_this_occurrence
+      Admin::EventsController#series_rule
+      Admin::EventsController#refusing_invalid
+    ] do
     let(:occurrence_attrs) { event_attrs(utc_start_time: "2025-05-12 17:00", utc_end_time: "2025-05-12 18:00") }
 
     before { create_events_as_published }
@@ -157,7 +163,12 @@ RSpec.describe "Admin events are written all or nothing", type: :request do
       expect(jobs_of(GoogleCalendar::EventDeleteJob).size).to eq(2)
     end
 
-    context "when a row elsewhere still refers to the last draft" do
+    context "when a row elsewhere still refers to the last draft",
+      mutant_expression: %w[
+      Admin::EventsController#delete_drafts
+      Admin::EventsController#delete_with_scope
+      Admin::EventsController#remove_event
+    ] do
       before do
         connection = ActiveRecord::Base.connection
         connection.execute("CREATE TABLE draft_blockers (event_id bigint NOT NULL REFERENCES events (id))")

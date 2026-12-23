@@ -228,7 +228,14 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     expect(row.dig("extendedProps", "background")).to eq("linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);")
   end
 
-  describe "PATCH publish for the shown range", mutant_expression: "Admin::EventsController#publish" do
+  describe "PATCH publish for the shown range",
+    mutant_expression: %w[
+      Admin::EventsController#publish
+      Admin::EventsController#publish_range
+      Admin::EventsController#publish_range_alert
+      Admin::EventsController#publish_failure
+      Admin::EventsController#view_range_action?
+    ] do
     let(:referer) { "http://www.example.com/admin/calendar?space=#{space.id}" }
     let(:range) { { space_id: space.id, view_start_date: "2027-03-31", view_end_date: "2027-04-02" } }
 
@@ -312,7 +319,11 @@ RSpec.describe "Admin events feed and publish", type: :request, mutant_expressio
     end
   end
 
-  describe "PATCH publish for one event", mutant_expression: "Admin::EventsController#publish" do
+  describe "PATCH publish for one event",
+    mutant_expression: %w[
+      Admin::EventsController#publish
+      Admin::EventsController#publish_one
+    ] do
     it "publishes it, records the editor, pushes it and answers the dialog with a stream" do
       event = create(:event, :draft, space: space)
       log_in!(admin)
