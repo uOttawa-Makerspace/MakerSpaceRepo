@@ -31,9 +31,8 @@ class CdelReportGenerator
         .created_on_days(start_date, end_date)
         .joins(:user, :space)
         .order(:created_at)
-        .pluck(*headers)
     {
-      data: make_into_csv(headers, query),
+      data: make_into_csv(headers, rows_of(query, headers)),
       filename: "CEED_visitors_dump-#{start_date}-#{end_date}.csv"
     }
   end
@@ -54,9 +53,8 @@ class CdelReportGenerator
         .created_on_days(start_date, end_date)
         .joins(:user, :training_session, { training: :skill }, :space)
         .order(:created_at)
-        .pluck(*headers)
     {
-      data: make_into_csv(headers, query),
+      data: make_into_csv(headers, rows_of(query, headers)),
       filename: "CEED_certifications_dump-#{start_date}-#{end_date}.csv"
     }
   end
@@ -78,9 +76,8 @@ class CdelReportGenerator
         .including_deleted
         .created_on_days(start_date, end_date)
         .order(:created_at)
-        .pluck(*headers)
     {
-      data: make_into_csv(headers, query),
+      data: make_into_csv(headers, rows_of(query, headers)),
       filename:
         "CEED_new_users_dump-#{start_date.to_date}-#{end_date.to_date}.csv"
     }
@@ -93,6 +90,15 @@ class CdelReportGenerator
   TEXT_AS_ENTERED = lambda do |field|
     field.is_a?(String) && FORMULA_START.match?(field) ? "'#{field}" : field
   end
+
+  # The rows of the query under those headers, which start with user_headers;
+  # the name of a deleted account is marked as in the workbooks.
+  def self.rows_of(query, headers)
+    query.pluck(headers + [:"users.deleted"]).map do |id, name, *others, deleted|
+      [id, DisplayUser.marked(name, deleted: deleted, locale: ReportGenerator::WORKBOOK_LOCALE), *others]
+    end
+  end
+  private_class_method :rows_of
 
   private
 

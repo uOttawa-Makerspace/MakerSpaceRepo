@@ -9,7 +9,7 @@ module DisplayUserHelper
 
     label = user.public_send(attribute)
     label = label.titleize if titleize
-    user.deleted? ? t("users.deleted_account", name: label) : label
+    DisplayUser.marked(label, deleted: user.deleted?)
   end
 
   # A link to the profile; a deleted account's profile is for admins only, so it is plain text
