@@ -47,6 +47,8 @@ class Exam < ApplicationRecord
   # certifies the user at the session's level, on a fail issues a retake while the user has fewer than
   # MAX_ATTEMPTS exams for the session. Returns :passed, or :failed with a retake issued, when it graded
   # the exam now; :failed_no_attempts_left when it failed it on the user's last attempt (no retake is due);
+  # :failed_account_deleted when it failed it and attempts are left but the account is deleted, which gets no
+  # new exam;
   # :failed_no_questions when it failed it but could not issue the retake due because the training has
   # no questions at the session's level (that is reported, for staff to add questions); :not_open
   # when it is graded already (or expired, unless after_expiry is true) and :empty when it has no questions,
@@ -111,20 +113,22 @@ class Exam < ApplicationRecord
   end
 
   def certify_user
-    Certification.certify_user(training_session.id, user.id, training_session.level)
+    Certification.certify_user(training_session.id, user_id, training_session.level)
     :passed
   end
 
-  # :failed with a retake issued; :failed_no_attempts_left when the user has used every attempt, or
-  # :failed_no_questions when a retake is due but there are no questions to draw it from.
+  # :failed with a retake issued; :failed_no_attempts_left when the user has used every attempt,
+  # :failed_account_deleted when the account is deleted (user is nil), or :failed_no_questions when a retake is
+  # due but there are no questions to draw it from.
   def issue_retake
     return :failed_no_attempts_left if attempts_used_up?
+    return :failed_account_deleted unless user
 
     Exam.issue!(user, training_session).zero? ? :failed_no_questions : :failed
   end
 
   def attempts_used_up?
-    user.exams.where(training_session_id: training_session.id).count >= MAX_ATTEMPTS
+    Exam.where(user_id: user_id, training_session_id: training_session.id).count >= MAX_ATTEMPTS
   end
 
   def report_retake_not_issued
