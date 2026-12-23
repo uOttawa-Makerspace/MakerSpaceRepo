@@ -218,6 +218,22 @@ RSpec.describe "Calendar dialog answers",
     end
   end
 
+  describe "cutting a series that changed after the request read it" do
+    it "works from the stored rule, so the later cut is not written over it, and records the editor" do
+      stale = Event.find(series.id)
+      cut_elsewhere = "DTSTART;TZID=America/Toronto:20270405T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270419T035959Z"
+      series.update!(recurrence_rule: cut_elsewhere)
+      stored = series.recurrence_rule
+      allow(Event).to receive(:find).and_return(stale)
+
+      delete delete_with_scope_admin_event_path(series),
+             params: { scope: "following", start_date: "2027-04-26T14:00:00Z" }, headers: turbo
+
+      expect_stream("This and following deleted.")
+      expect(Event.where(id: series.id).pick(:recurrence_rule, :updated_by_id)).to eq([stored, admin.id])
+    end
+  end
+
   describe "unavailability dialog" do
     let(:attrs) do
       { staff_unavailability: { title: "Class", utc_start_time: "2027-03-01T15:00:00Z", utc_end_time: "2027-03-01T16:00:00Z" } }

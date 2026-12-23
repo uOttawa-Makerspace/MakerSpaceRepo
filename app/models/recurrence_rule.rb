@@ -105,12 +105,19 @@ class RecurrenceRule
   # The series ending at the last second of the Toronto day before the
   # occurrence that starts at `start` ("delete this and following events"): the
   # end the dialog's form writes for that date (recurrence.js endOfDateInstant).
-  # A rule repeats daily at its finest, so no earlier occurrence is lost. Any
-  # end it already has is taken out, wherever it stands and however it is
-  # written; a COUNT stays.
+  # A rule repeats daily at its finest, so no earlier occurrence is lost. The
+  # new UNTIL takes the place of any UNTIL or COUNT, wherever it stands and
+  # however it is written (a rule may not hold both). One exception to the
+  # second sentence: a yearly rule with BYMONTHDAY and a COUNT, which only a
+  # hand-made request can store. Without the COUNT the gem keeps it to the
+  # month the series starts in, so its occurrences in other months go too.
+  # A series with nothing left from that day on stays as it is written, so a
+  # cut never lengthens one.
   def ending_before(start)
-    parts = @rrule.split(";").reject { |part| part.match?(/\A\s*UNTIL\s*=/) }
     day = start.in_time_zone(ZONE).beginning_of_day
+    return @text if ended_before?(day)
+
+    parts = @rrule.split(";").reject { |part| part.match?(/\A\s*(?:UNTIL|COUNT)\s*=/) }
     rewritten((parts + ["UNTIL=#{day.prev_day.end_of_day.utc.strftime(STAMP)}"]).join(";"))
   end
 
@@ -134,6 +141,19 @@ class RecurrenceRule
   end
 
   private
+
+  # The series as the calendars expand it.
+  def series
+    starts_at = @series_start.in_time_zone(ZONE)
+    RecurringSeries.new(rule: @text, starts_at: starts_at, ends_at: starts_at)
+  end
+
+  # False for a rule that cannot be expanded: its end says nothing, and the cut replaces it.
+  def ended_before?(time)
+    series.ended_before?(time)
+  rescue *RecurringSeries::UNREADABLE_RULE
+    false
+  end
 
   # The bare RRULE body, the DTSTART as a UTC time (nil when there is none) and
   # the other lines of a stored rule.

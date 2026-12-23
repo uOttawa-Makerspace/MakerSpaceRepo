@@ -111,6 +111,10 @@ class RecurringSeries
     start && occurrence_at(start, nil)
   end
 
+  # Whether no occurrence, an excluded one included, starts at or after `time`: the rule's own end (UNTIL or COUNT)
+  # comes before it.
+  def ended_before?(time) = starts_between(time, time.advance(years: MAX_YEARS), Set.new).first.nil?
+
   private
 
   # What a start needs to become an occurrence: all-day or not, and how far it reaches.

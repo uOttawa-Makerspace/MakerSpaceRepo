@@ -245,8 +245,9 @@ class Admin::EventsController < AdminAreaController
   end
 
   def shorten_event_series(notice, change)
-    @event.updated_by = current_user
-    return dialog_done(alert: t("admin_events.start_date_required")) unless shorten_series(@event, change)
+    unless shorten_series(@event, change, updated_by: current_user)
+      return dialog_done(alert: t("admin_events.start_date_required"))
+    end
 
     @event.push_to_google_later
     dialog_done(notice: notice)

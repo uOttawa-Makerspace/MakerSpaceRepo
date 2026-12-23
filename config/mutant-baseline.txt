@@ -1475,7 +1475,6 @@
 2	RecentlyViewed.parse
 1	RecurrenceRule#appending_exdate
 2	RecurrenceRule#dialog_fields
-3	RecurrenceRule#ending_before
 1	RecurrenceRule#in_wall_time
 6	RecurrenceRule#parts
 1	RecurrenceRule#start_line

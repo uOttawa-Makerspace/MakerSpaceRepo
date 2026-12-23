@@ -493,6 +493,26 @@ RSpec.describe RecurringSeries do
     end
   end
 
+  describe "#ended_before?" do
+    def daily(body) = series("RRULE:#{body}", at(2027, 3, 1, 10), at(2027, 3, 1, 11))
+
+    it "is true from the moment after the last occurrence an UNTIL or a COUNT leaves" do
+      ["FREQ=DAILY;COUNT=3", "FREQ=DAILY;UNTIL=20270303", "FREQ=DAILY;UNTIL=20270303T100000"].each do |body|
+        expect(daily(body).ended_before?(at(2027, 3, 3, 10))).to be(false), body
+        expect(daily(body).ended_before?(at(2027, 3, 3, 10) + 1.second)).to be(true), body
+      end
+    end
+
+    it "is false for a series with no end, however far on" do
+      expect(daily("FREQ=DAILY").ended_before?(at(2090, 3, 3, 10))).to be(false)
+      expect(daily("FREQ=YEARLY;INTERVAL=60").ended_before?(at(2027, 3, 2))).to be(false)
+    end
+
+    it "counts an excluded occurrence, since the rule still reaches it" do
+      expect(daily("FREQ=DAILY;COUNT=3\nEXDATE:20270303T150000Z").ended_before?(at(2027, 3, 3, 10))).to be(false)
+    end
+  end
+
   describe "#first_occurrence" do
     it "is the first start the rule makes from the series start, at the series' Toronto time of day and length" do
       first = series("RRULE:FREQ=WEEKLY;BYDAY=MO", at(2027, 3, 12, 10), at(2027, 3, 12, 11)).first_occurrence
