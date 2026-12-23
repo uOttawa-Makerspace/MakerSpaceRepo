@@ -52,9 +52,16 @@ class Repository < ApplicationRecord
   def self.viewable_by(viewer, unlocked_ids = [])
     return all if viewer.staff?
 
-    member_ids = unscoped.joins(:users).where(users: { id: viewer.id }).select(:id)
-    public_repos.or(where(user_id: viewer.id)).or(where(id: member_ids)).or(where(id: unlocked_ids))
+    open_to_anyone = public_repos.or(where(id: unlocked_ids))
+    # A guest owns nothing and is a member of nothing (as owned_by?), including projects without an owner.
+    viewer.id.blank? ? open_to_anyone : open_to_anyone.or(owned_or_joined_by(viewer))
   end
+
+  def self.owned_or_joined_by(user)
+    member_ids = unscoped.joins(:users).where(users: { id: user.id }).select(:id)
+    where(user_id: user.id).or(where(id: member_ids))
+  end
+  private_class_method :owned_or_joined_by
 
   # The category column that repositories had before categories were records, by the slug of the page that lists them.
   OLD_CATEGORIES = {

@@ -292,6 +292,12 @@ RSpec.describe Repository, type: :model do
       expect(Repository.viewable_by(User.new)).to contain_exactly(open_repo)
     end
 
+    it "shows a guest no project for having no owner" do
+      without_owner = create(:repository, :private).tap { |r| r.update_columns(user_id: nil) }
+      expect(Repository.viewable_by(User.new)).to contain_exactly(open_repo)
+      expect(Repository.viewable_by(User.new, [without_owner.id])).to contain_exactly(open_repo, without_owner)
+    end
+
     it "shows everything to staff" do
       expect(Repository.viewable_by(create(:user, :staff))).to contain_exactly(open_repo, own, shared, unlocked, closed)
     end
