@@ -24,7 +24,7 @@ Read this before you write or change a migration, a rake task, a backfill, a job
 
 - Hard invariants go in the database: foreign keys, `NOT NULL`, unique indexes, check constraints.
 - A new unique index or check first looks for rows that break it. If any exist, the migration stops with a message listing them; it never removes or rewrites them to make the index fit.
-- `bin/schema-drift` checks that the schema files are what the migrations give and that the new migrations roll back; see "Schema checks" in `doc/maintenance.md`.
+- Two checks read the structure: `bin/schema-drift` (the schema files are what the migrations give, and the new migrations roll back) and `spec/config/schema_rules_spec.rb` (keys, indexes, `NOT NULL`); see "Schema checks" in `doc/maintenance.md`.
 - Build large indexes concurrently and cap lock waits; read the recent migrations in `db/migrate/` for the pattern this repository uses.
 
 ## Rehearse and record

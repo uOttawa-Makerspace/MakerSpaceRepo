@@ -179,7 +179,7 @@ When a recorded case is fixed, stylelint itself still passes and leaves the file
 
 ### Schema checks
 
-The check looks at the database's structure, not at stored rows: what a migration does to data is still rehearsed on a copy of a backup.
+Two checks look at the database's structure. Neither looks at stored rows: what a migration does to data is still rehearsed on a copy of a backup.
 
 **Schema drift** (`bin/schema-drift`, the `schema` job). Are the schema files what the migrations give? It loads the schema file of the merge base with the branch the pull request goes into, runs the migrations the branch adds one by one (up, down and up again) and compares the result with the branch's schema file. It covers `db/schema.rb` and the queue, cable and cache schemas. The job runs on every pull request and ends at once when nothing under `db/` changed; on the release pull request from `staging` to `master` it rehearses the structure of the release. No other job waits for it, and it is not a required check unless the maintainers set it on GitHub.
 
@@ -191,6 +191,11 @@ The check looks at the database's structure, not at stored rows: what a migratio
 - Schemas outside `public` are not compared. The `archive` schema, where migrations keep records of old values, is made on the scratch database so they can write to it.
 - A run that is killed outright, or interrupted again while it cleans up, leaves its databases on the server; one that fails does not. Find them with `SELECT datname FROM pg_database WHERE datname ~ '^schema_drift_[0-9a-f]{16}$';` and remove each with `DROP DATABASE <name>;`, when no check is running.
 - Not compared: the order of the columns in a table (`add_column` appends; the diff shows a real difference in the order of the file), and the two spellings PostgreSQL gives some check constraints before and after a schema file is loaded.
+
+**Schema rules** (`spec/config/schema_rules_spec.rb`, part of the RSpec suite). Rules every table follows, read from PostgreSQL's catalog: a primary key; an index on every foreign key; a foreign key for every integer `_id` column that is not polymorphic; no foreign key column narrower than its key; no index that another one makes needless; nothing left `NOT VALID` or invalid; booleans, `created_at` and `updated_at` `NOT NULL` (no other time column is checked); no float columns; a two-column link table holds each pair once.
+
+- A failure names the table and column or index and says what to do. Fix the new case. Where the rule is wrong for it, add a line with the reason to `spec/config/schema_rules.yml`; that is an edited check, so say so in the pull request.
+- A fix removes its line in the same change: the spec also fails for a line that no longer matches anything, so the list only gets shorter.
 
 ### Mutation testing
 
