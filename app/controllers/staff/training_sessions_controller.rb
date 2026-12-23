@@ -72,7 +72,7 @@ class Staff::TrainingSessionsController < StaffDashboardController
   end
 
   def show
-    @trainees = @current_training_session.display_users
+    @trainees = @current_training_session.trainees_by_name
     # Only a live trainee's certifications are listed.
     Certification.preload_for_people(@trainees.reject(&:deleted?))
     @people_inside = @current_training_session.space&.signed_in_users || []

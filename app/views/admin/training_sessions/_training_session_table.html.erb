@@ -98,7 +98,7 @@
           <div class="inline-block">
             <%= sesh.display_users.length %>
             <div class="inline-block">
-              <% sesh.display_users.each do |user| %>
+              <% sesh.trainees_by_name.each do |user| %>
                 <div class="clickable-username">
                   <%= staff_user_link(user, class: 'text-blue-500 hover:underline') %><br>
                 </div>

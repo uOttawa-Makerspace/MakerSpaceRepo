@@ -204,6 +204,12 @@ class TrainingSession < ApplicationRecord
     CertifyResult.new(duplicates: duplicates, failed: failed.keys, reasons: failed, self_skipped: self_skipped)
   end
 
+  # The enrolled users, deleted accounts included, by name as staff lists of people sort them (the letters' case and
+  # accents aside), then by account age. Sorts what is loaded, so a preloaded list costs no query.
+  def trainees_by_name
+    display_users.sort_by { |user| [StaffSpace.name_order(user.name), user.id] }
+  end
+
   # The session's exams by the id of the user who took them, each user's oldest first.
   def exams_by_user
     exams.order(:created_at).group_by(&:user_id)
