@@ -76,6 +76,41 @@ RSpec.describe "Staff dashboard tables: queries", type: :request do
     expect(many).to eq(few)
   end
 
+  # The search page and the refresh_tables JSON list the signed-out people too. Only they are
+  # added for these two: the signed-in rows of the search page are another matter.
+  def search_page
+    get staff_dashboard_search_path, params: { query: "nobody-by-this-name" }
+    expect(response).to have_http_status(:ok)
+  end
+
+  def refresh_json
+    get "/staff_dashboard/refresh_tables"
+    expect(json["signed_out"]).to include("table-js-signed-out")
+  end
+
+  # What the block's reads come to with two people in the signed-out table, and then with five.
+  def with_two_and_five_signed_out
+    2.times { add_signed_out_person }
+    yield # the first request of a session reads more than the ones after it
+    few = yield
+    3.times { add_signed_out_person }
+    [few, yield]
+  end
+
+  { search_page: "on the search page", refresh_json: "in the refresh_tables JSON" }.each do |listing, where|
+    it "reads the memberships of the signed-out table in as many queries for many people as for few, #{where}" do
+      few, many = with_two_and_five_signed_out { membership_reads { send(listing) }.size }
+
+      expect(many).to eq(few)
+    end
+
+    it "asks no more of the database for many signed-out people than for few, #{where}" do
+      few, many = with_two_and_five_signed_out { count_queries(cached: true) { send(listing) } }
+
+      expect(many).to eq(few)
+    end
+  end
+
   def membership_reads(&)
     selects_on("memberships", "membership_tiers", &)
   end
@@ -110,6 +145,18 @@ RSpec.describe "Staff dashboard tables: queries", type: :request do
 
   it "reads everyone's printers in as many queries for many people as for few, in the broadcast" do
     few, many = with_two_and_five_people { printer_reads { broadcast }.size }
+
+    expect(many).to eq(few)
+  end
+
+  it "asks no more of the database for many people than for few, on the page" do
+    few, many = with_two_and_five_people { count_queries(cached: true) { page } }
+
+    expect(many).to eq(few)
+  end
+
+  it "asks no more of the database for many people than for few, in the broadcast to both languages" do
+    few, many = with_two_and_five_people { count_queries(cached: true) { broadcast } }
 
     expect(many).to eq(few)
   end

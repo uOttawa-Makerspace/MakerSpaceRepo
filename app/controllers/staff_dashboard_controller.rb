@@ -21,7 +21,7 @@ class StaffDashboardController < StaffAreaController
           User.includes(:rfid).where(id: LabSession.active.where(space: @space).select(:user_id))
         )
         @unlinked_cards = @space.unlinked_cards_for(@signed_in_users)
-        @signed_out_users = @space.recently_signed_out_users_with_history
+        @signed_out_users = @space.recently_signed_out_users
         load_table_context
       end
       format.json do

@@ -1523,9 +1523,11 @@ class User < ApplicationRecord
     lab_sessions.loaded? ? lab_sessions.max_by(&:id) : lab_sessions.newest_first.first
   end
 
-  # The user's newest session in one space.
+  # The user's newest session in one space. Reads the loaded sessions, as latest_lab_session does.
   def latest_lab_session_in(space)
-    lab_sessions.where(space: space).newest_first.first
+    return lab_sessions.where(space: space).newest_first.first unless lab_sessions.loaded?
+
+    lab_sessions.select { |session| session.space_id == space.id }.max_by(&:id)
   end
 
   # The visit before the newest one; nil for a first visit. Reads the loaded sessions so

@@ -83,6 +83,9 @@ class Space < ApplicationRecord
     with_visit_history(signed_in_users)
   end
 
+  # Those who left the space and are not in it now, the most recent first, loaded with what their
+  # rows read: each user's visits (all of them: the dashboard rows name the previous visit, in any
+  # space) and membership.
   def recently_signed_out_users
     users =
       visible_lab_sessions
@@ -92,19 +95,10 @@ class Space < ApplicationRecord
         .last(20)
         .map(&:user)
         .uniq
-
-    users
-        .sort_by do |user|
-          user.latest_lab_session_in(self).sign_out_time
-        end
-        .reverse
-  end
-
-  # For the dashboard's signed-out rows: each user's previous visit and membership.
-  def recently_signed_out_users_with_history
-    users = with_visit_history(recently_signed_out_users)
+    with_visit_history(users)
     preload_row_memberships(users)
-    users
+
+    users.sort_by { |user| user.latest_lab_session_in(self).sign_out_time }.reverse
   end
 
   def visible_lab_sessions
@@ -160,7 +154,7 @@ class Space < ApplicationRecord
     Rfid.recent_unset_with_space(first_space: self)
   end
 
-  # Loads what the signed-out dashboard rows read: each user's visits.
+  # Loads each listed user's visits.
   def with_visit_history(users)
     preload_row_data(users, [:lab_sessions])
     users
