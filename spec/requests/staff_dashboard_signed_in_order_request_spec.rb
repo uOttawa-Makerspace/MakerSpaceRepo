@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# The signed-in rows come latest sign-in first: on the dashboard page, in the live broadcast and in the
-# refresh_tables JSON.
+# The signed-in rows come latest sign-in first: on the dashboard page, on the search page, in the live broadcast and
+# in the refresh_tables JSON.
 RSpec.describe "Staff dashboard signed-in order", type: :request, mutant_expression: "Space#with_signed_in_row_data" do
   include StaffDashboardSpecHelpers
   include_context "with test cable adapter"
@@ -20,6 +20,8 @@ RSpec.describe "Staff dashboard signed-in order", type: :request, mutant_express
     { "Latest Person" => 10.minutes, "Earliest Person" => 3.hours, "Middle Person" => 1.hour }.each do |name, ago|
       create(:lab_session, user: people[name], space: space, sign_in_time: ago.ago, sign_out_time: 2.hours.from_now)
     end
+    # a later visit to another space does not count
+    create(:lab_session, user: people["Earliest Person"], sign_in_time: 5.minutes.ago, sign_out_time: 1.minute.ago)
   end
 
   let(:newest_first) { ["Latest Person", "Middle Person", "Earliest Person"] }
@@ -30,6 +32,12 @@ RSpec.describe "Staff dashboard signed-in order", type: :request, mutant_express
 
   it "lists them so on the dashboard page" do
     get "/staff_dashboard"
+
+    expect(names(Nokogiri::HTML(response.body).at_css("#signed-in-table").to_html)).to eq(newest_first)
+  end
+
+  it "lists them so on the search page" do
+    get "/staff_dashboard/search", params: { query: "nobody" }
 
     expect(names(Nokogiri::HTML(response.body).at_css("#signed-in-table").to_html)).to eq(newest_first)
   end

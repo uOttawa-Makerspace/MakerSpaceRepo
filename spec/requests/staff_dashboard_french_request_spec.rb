@@ -48,7 +48,7 @@ RSpec.describe "Staff dashboard in French", type: :request, mutant_expression: "
   it "shows search results in French" do
     get staff_dashboard_search_path, params: { query: "Alpha", locale: "fr" }
 
-    expect(page_text).to include("Résultats de recherche", "Présent", "Utilisateurs dans Makerspace : 1")
+    expect(page_text).to include("Résultats de recherche", "Présent", "1 utilisateur dans Makerspace")
   end
 
   it "says the space is full in French" do

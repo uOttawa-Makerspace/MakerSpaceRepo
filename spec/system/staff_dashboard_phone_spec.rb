@@ -53,4 +53,13 @@ RSpec.describe "The staff dashboard's tables on a phone", type: :system do
       end
     end
   end
+
+  it "keeps them on the screen on the search page too" do
+    on_phone do
+      open_page(staff_dashboard_search_path(query: "Gone Person"), tables: 3)
+
+      # the count, the two buttons and the signed-out title
+      [390, 320].each { |width| expect_titles_on_screen_at(width, titles: 4) }
+    end
+  end
 end

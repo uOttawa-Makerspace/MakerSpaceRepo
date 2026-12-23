@@ -8,7 +8,6 @@ en:
     users_inside:
       one: "%{count} user inside %{space}"
       other: "%{count} users inside %{space}"
-    users_inside_label: "Users inside %{space}:"
     manage_printers: "Manage 3D-printers"
     sign_out_all: "Sign Out All Users"
     add_to_teams: "Add Signed In Users to Teams Program"
@@ -104,7 +103,6 @@ fr:
     users_inside:
       one: "%{count} utilisateur dans %{space}"
       other: "%{count} utilisateurs dans %{space}"
-    users_inside_label: "Utilisateurs dans %{space} :"
     manage_printers: "Gérer les imprimantes 3D"
     sign_out_all: "Enregistrer le départ de tous les utilisateurs"
     add_to_teams: "Ajouter les utilisateurs présents au « Teams Program »"
