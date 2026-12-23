@@ -13,7 +13,7 @@ RSpec.describe RenewGoogleCalendarWebhooksJob, type: :job do
   around { |example| freeze_time { example.run } }
 
   before do
-    allow(SubSpaceBooking).to receive(:authorizer).and_return(authorizer)
+    allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(authorizer)
     stub_request(:post, watch_url).to_return(
       status: 200, headers: { "Content-Type" => "application/json" },
       body: { kind: "api#channel", id: "google-chan", resourceId: "google-res",

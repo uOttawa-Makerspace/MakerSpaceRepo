@@ -37,7 +37,7 @@ module GoogleCalendar
 
     def self.replace_channel
       service = Google::Apis::CalendarV3::CalendarService.new
-      service.authorization = SubSpaceBooking.authorizer
+      service.authorization = GoogleCalendar::ServiceAccount.authorizer
       created = create_channel(service)
       retire_older_channels(service, before: created)
       created

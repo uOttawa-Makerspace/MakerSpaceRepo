@@ -1082,13 +1082,4 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
       expect(booking.errors.map(&:type)).to eq([:before_start])
     end
   end
-
-  describe ".authorizer" do
-    it "is the service account's credentials" do
-      credentials = Object.new
-      allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(credentials)
-
-      expect(described_class.authorizer).to equal(credentials)
-    end
-  end
 end

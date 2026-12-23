@@ -192,8 +192,6 @@ class SubSpaceBooking < ApplicationRecord
     end
   end
 
-  def self.authorizer = GoogleCalendar::ServiceAccount.authorizer
-
   # The calendar colours, by id; the page names each from sub_space_booking.legend.<id>.
   COLOR_LEGEND = [
     { id: "your_pending_bookings", color: "#B5A500" },

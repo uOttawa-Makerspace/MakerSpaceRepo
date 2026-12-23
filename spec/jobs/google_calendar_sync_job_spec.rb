@@ -21,7 +21,7 @@ RSpec.describe GoogleCalendarSyncJob, type: :job do
   let!(:creator) { create(:user, :regular_user, email: "creator@example.test") }
 
   before do
-    allow(SubSpaceBooking).to receive(:authorizer).and_return(authorizer)
+    allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(authorizer)
   end
 
   def stub_events(events_or_status, **json_opts)
