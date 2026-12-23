@@ -108,7 +108,7 @@
               <% end %>
             </td>
             <td class="email-cell">
-              <%= user.lab_sessions.where('space_id' => @space.id).where('created_at BETWEEN ? AND ? ', 2.months.ago, DateTime.now).count %>
+              <%= user.visits_in_past_two_months(@space) %>
             </td>
             <td class="sign_out_time-cell" style="horizontal-alginment:center;">
               <%= previous_visit_text(user) %>

@@ -1532,6 +1532,13 @@ class User < ApplicationRecord
     lab_sessions.sort_by(&:id).second_to_last
   end
 
+  # How many visits to the space were recorded in the two calendar months up to now, both ends
+  # included. Counts the loaded sessions, so a listing of many users preloads them once.
+  def visits_in_past_two_months(space)
+    window = 2.months.ago..Time.current
+    lab_sessions.to_a.count { |session| session.space_id == space.id && window.cover?(session.created_at) }
+  end
+
   # ============================================
   # Instance Methods - Certifications & Training
   # ============================================

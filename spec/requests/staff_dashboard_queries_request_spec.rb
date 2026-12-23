@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# The staff dashboard tables are drawn again on every card tap, once per language, so what they
+# read from the database must not grow with the number of people listed.
+RSpec.describe "Staff dashboard tables: queries", type: :request do
+  include StaffDashboardSpecHelpers
+  include_context "with test cable adapter"
+
+  let!(:space) { create(:space, name: "Makerspace") }
+  let!(:staff) { sign_in_as(:staff, space: space) }
+  let(:training) { create(:training).tap { |training| training.spaces << space } }
+  let(:printer) { create(:printer, :Random) }
+
+  # A person in the signed-in table, with everything a row shows.
+  def add_signed_in_person
+    user = create(:user, :regular_user, flagged: true, flag_message: "; late")
+    create(:membership, user: user)
+    add_certification(user)
+    create(:printer_session, user: user, printer: printer, in_use: true)
+    create(:lab_session, user: user, space: space, sign_in_time: 3.days.ago, sign_out_time: 2.days.ago)
+    sign_in_session(user, space)
+  end
+
+  def add_certification(user)
+    session = create(:training_session, training: training, space: space)
+    create(:certification, user: user, training_session: session, training: training)
+  end
+
+  def add_signed_out_person
+    user = create(:user, :regular_user)
+    create(:membership, user: user)
+    create(:lab_session, user: user, space: space, sign_in_time: 3.hours.ago, sign_out_time: 1.hour.ago)
+  end
+
+  # So many more people in each of the two tables.
+  def add_people(count)
+    count.times do
+      add_signed_in_person
+      add_signed_out_person
+    end
+  end
+
+  def page
+    get staff_dashboard_index_path
+    expect(response).to have_http_status(:ok)
+  end
+
+  def broadcast
+    StaffDashboardChannel.broadcast_table_updates(space.id)
+  end
+
+  # What the block's reads come to with two people in each table, and then with five.
+  def with_two_and_five_people
+    add_people(2)
+    page # the first request of a session reads more than the ones after it
+    few = yield
+    add_people(3)
+    [few, yield]
+  end
+
+  def visit_counts(&)
+    selects_on("lab_sessions", &).grep(/COUNT/)
+  end
+
+  it "counts no one's visits with a query of their own, on the page" do
+    few, many = with_two_and_five_people { visit_counts { page }.size }
+
+    expect(many).to eq(few)
+  end
+
+  it "counts no one's visits with a query of their own, in the broadcast to both languages" do
+    few, many = with_two_and_five_people { visit_counts { broadcast }.size }
+
+    expect(many).to eq(few)
+  end
+end
