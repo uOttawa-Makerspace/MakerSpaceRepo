@@ -12,9 +12,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+# A job that needs more says so itself: changelog, the image builds (push images), the deploys (push tags) and
+# publish-release.
 permissions:
   contents: read
-  packages: write
 
 # No job gets the credentials key: the test environment has its own made-up credentials
 # (config/test_credentials.rb), so runs for Dependabot and forks are the same as any other.
@@ -99,6 +100,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       # PostgreSQL settings, libvips, Ruby, Node, certificates and Chrome, shared with the mutation job
       - name: Set up what the specs need
@@ -198,6 +201,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -310,6 +315,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -342,6 +349,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -365,6 +374,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
@@ -462,6 +473,9 @@ jobs:
     if: ${{ !cancelled() && needs.test.result == 'success' && needs.coverage.result == 'success' && needs.js.result == 'success' && needs.erb-lint.result == 'success' && needs.security.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/staging' }}
     name: Build (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -531,6 +545,9 @@ jobs:
     if: ${{ !cancelled() && needs.test.result == 'success' && needs.coverage.result == 'success' && needs.js.result == 'success' && needs.erb-lint.result == 'success' && needs.security.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     name: Build Production (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -598,6 +615,9 @@ jobs:
     needs: [test, js, erb-lint, security, build-staging-images]
     if: ${{ !cancelled() && needs.build-staging-images.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout code
@@ -664,6 +684,9 @@ jobs:
     needs: [test, js, erb-lint, security, build-production-images]
     if: ${{ !cancelled() && needs.build-production-images.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout code
