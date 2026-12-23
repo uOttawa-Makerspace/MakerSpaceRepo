@@ -43,7 +43,13 @@ RSpec.describe ImportedCalendar do
 
   def reported
     reports = []
-    subscriber = Class.new { define_method(:report) { |error, handled:, severity:, context:, source:| reports << [error, context] } }.new
+    levels = @levels = []
+    subscriber = Class.new do
+      define_method(:report) do |error, handled:, severity:, context:, source:| # rubocop:disable Lint/UnusedBlockArgument
+        reports << [error, context]
+        levels << [handled, severity]
+      end
+    end.new
     Rails.error.subscribe(subscriber)
     yield
     reports
@@ -367,7 +373,9 @@ RSpec.describe ImportedCalendar do
       entries = nil
       reports = reported { entries = entries_of(body) }
       expect(entries.map(&:uid)).to eq(%w[e0 e1])
-      expect(reports.map { |_, context| context[:kinds] }).to eq([{ "too many events" => 1 }])
+      expect(reports.map { |_, context| context.values_at(:kinds, :event_uids) })
+        .to eq([[{ "too many events" => 1 }, []]])
+      expect(@levels).to eq([[true, :warning]])
     end
 
     it "reads a zone name that is neither IANA nor Windows as Toronto and reports it once per feed, not per event" do
@@ -381,6 +389,47 @@ RSpec.describe ImportedCalendar do
       expect(entries.size).to eq(3)
       expect(reports.size).to eq(1)
       expect(reports.first.last[:kinds]).to eq({ "unknown time zone" => 2 })
+    end
+  end
+
+  describe "what is reported" do
+    it "is nothing for a feed that reads cleanly" do
+      body = ics(vevent("a", "DTSTART:20270215T150000Z", "SUMMARY:Fine", "RRULE:FREQ=WEEKLY"))
+      expect(reported { entries_of(body) }).to eq([])
+    end
+
+    it "names at most five events, and counts them all" do
+      body = ics((1..7).map { |i| vevent("n#{i}", "SUMMARY:No start") })
+      reports = reported { entries_of(body) }
+      expect(reports.first.last[:event_uids]).to eq((1..5).map { |i| uid_digest("n#{i}") })
+      expect(reports.first.last[:kinds]).to eq("ICS event has no usable start" => 7)
+      expect(reports.first.first.message).to eq("7 events of an imported calendar could not be read as written")
+    end
+
+    it "is a handled warning for a feed that cannot be parsed" do
+      reports = reported { entries_of(ics(vevent("bad", "DTSTART:notadate"))) }
+      expect(reports.first.last).to eq(calendar: Digest::MD5.hexdigest(url), kinds: {}, event_uids: [])
+      expect(@levels).to eq([[true, :warning]])
+    end
+  end
+
+  describe "a calendar before it is read, and one whose fetch raises" do
+    it "has no entries, and is neither failed nor fetched before it is read; a link may be a URI" do
+      calendar = described_class.new(URI(url), "Hours", "#123456")
+      expect(calendar).to have_attributes(id: Digest::MD5.hexdigest(url), name: "Hours", color: "#123456", entries: [])
+      expect(calendar).not_to be_failed
+      expect(calendar).not_to be_fetched
+    end
+
+    it "is failed with no entries, and logs the host and the kind of error" do
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_raise(SocketError, "no such host")
+      logged = []
+      allow(Rails.logger).to receive(:error) { |message| logged << message }
+
+      calendar = described_class.load(url, name: "x", color: "#000")
+
+      expect(calendar).to have_attributes(failed?: true, fetched?: true, entries: [])
+      expect(logged).to eq(["ICS parse error for calendar.example.test: SocketError"])
     end
   end
 
@@ -400,6 +449,29 @@ RSpec.describe ImportedCalendar do
         ["moved@ics.test_#{epoch.call(2027, 3, 14, 10)}", "2027-03-15T14:00:00-04:00"]
       )
       expect(rows).to all(include(groupId: Digest::MD5.hexdigest(url), display: "auto", extendedProps: hash_including(name: "Hours")))
+    end
+
+    it "puts the prefix before the title and the page's own properties on the row" do
+      body = ics(vevent("one", "DTSTART:20270317T150000Z", "DTEND:20270317T160000Z", "SUMMARY:Once",
+                        "DESCRIPTION:Walk in"))
+      window = CalendarWindow.new(toronto.local(2027, 3, 14), toronto.local(2027, 3, 21))
+      calendar = calendar_of(body)
+
+      row = calendar.feed_rows(window, prefix: "Open: ", props: { kind: "hours" }, color: "#fff").sole
+      expect(row).to include(title: "Open: Once", color: "#fff", display: "auto", groupId: calendar.id)
+      expect(row[:extendedProps]).to include(name: "Hours", description: "Walk in", kind: "hours")
+
+      plain = calendar.feed_rows(window).sole
+      expect(plain[:title]).to eq("Once")
+      expect(plain.keys).to contain_exactly(:id, :groupId, :title, :display, :start, :end, :allDay, :extendedProps)
+      expect(plain[:extendedProps].keys).to contain_exactly(:name, :description, :occurrenceStart)
+    end
+
+    it "has no description and an empty title for an event without them" do
+      calendar = calendar_of(ics(vevent("bare", "DTSTART:20270317T150000Z")))
+      expect(calendar.entries.sole).to have_attributes(summary: nil, description: nil, uid: "bare")
+      row = calendar.feed_rows(CalendarWindow.new(toronto.local(2027, 3, 14), toronto.local(2027, 3, 21))).sole
+      expect(row[:title]).to eq("")
     end
 
     it "gives each occurrence its entry" do
@@ -459,6 +531,21 @@ RSpec.describe ImportedCalendar do
       expect(time.time_zone).to eq(toronto)
     end
 
+    it "keeps the minutes and seconds of a floating time" do
+      expect(described_class.time_of(value("DTSTART:20270315T093015"))).to eq(toronto.local(2027, 3, 15, 9, 30, 15))
+    end
+
+    it "reads a plain Date as midnight" do
+      expect(described_class.time_of(Date.new(2027, 3, 15))).to eq(toronto.local(2027, 3, 15))
+    end
+
+    it "gives the block the name of a zone it cannot resolve, and only then" do
+      names = []
+      described_class.time_of(value("DTSTART;TZID=Nowhere/Land:20270315T090000")) { |name| names << name }
+      described_class.time_of(value("DTSTART;TZID=Europe/Paris:20270315T090000")) { |name| names << name }
+      expect(names).to eq(["Nowhere/Land"])
+    end
+
     it "is nil for no value" do
       expect(described_class.time_of(nil)).to be_nil
     end
@@ -483,6 +570,32 @@ RSpec.describe ImportedCalendar do
       expect(IcsFetcher).to have_received(:get).twice
     end
 
+    it "builds the block once and keeps it, unless asked for a fresh one" do
+      calls = 0
+      build = -> { "value #{calls += 1}" }
+      expect(2.times.map { described_class.cached(["ics-body", "k"], &build) }).to eq(["value 1", "value 1"])
+      expect(described_class.cached(["ics-body", "k"], fresh: true, &build)).to eq("value 2")
+    end
+
+    it "parses the same body again when a fresh load is asked for, and after the code that makes entries changed" do
+      allow(Icalendar::Calendar).to receive(:parse).and_call_original
+      load_calendar
+      load_calendar(fresh: true)
+      expect(Icalendar::Calendar).to have_received(:parse).twice
+      stub_const("ImportedCalendar::VERSION", "other code")
+      load_calendar
+      expect(Icalendar::Calendar).to have_received(:parse).exactly(3).times
+    end
+
+    it "gives the entries of the body it has now, not ones made from an earlier body" do
+      load_calendar
+      store.delete(["ics-body", Digest::SHA256.hexdigest(url)])
+      allow(IcsFetcher).to receive(:get).with(url, timeout: 10).and_return(body.sub("Private class", "Changed class"))
+
+      expect(load_calendar.entries.map(&:summary)).to eq(["Changed class"])
+      expect(store.instance_variable_get(:@data).keys.join).not_to include("Changed class", "Private class")
+    end
+
     it "reads the link again, and keeps the new copy, when asked for a fresh load" do
       load_calendar
       newer = body.sub("Private class", "Changed class")
@@ -505,7 +618,8 @@ RSpec.describe ImportedCalendar do
       expect(store.instance_variable_get(:@data)).to be_empty
     end
 
-    it "keeps the body and the entries encrypted, under keys that do not hold the link" do
+    it "keeps the body and the entries encrypted, under keys that do not hold the link",
+       mutant_expression: ["ImportedCalendar", "ImportedCalendar.cipher"] do
       load_calendar
       data = store.instance_variable_get(:@data)
       expect(data.keys.size).to eq(2)
@@ -537,7 +651,8 @@ RSpec.describe ImportedCalendar do
       expect(load_calendar(fresh: true).entries.first.summary).to eq("Changed class")
     end
 
-    it "uses a different key for each kind of cached value" do
+    it "uses a different key for each kind of cached value",
+       mutant_expression: ["ImportedCalendar", "ImportedCalendar.cipher"] do
       expect(described_class.cipher("ics-body").encrypt_and_sign("x")).not_to eq(described_class.cipher("ics-entries").encrypt_and_sign("x"))
       expect { described_class.cipher("ics-entries").decrypt_and_verify(described_class.cipher("ics-body").encrypt_and_sign("x")) }
         .to raise_error(ActiveSupport::MessageEncryptor::InvalidMessage)
@@ -585,6 +700,8 @@ RSpec.describe ImportedCalendar do
       expect(calendar).not_to be_failed
       expect(calendar.entries.map(&:uid)).to eq(["a"])
       expect(reports.map { |error, _| error.class }).to eq([ImportedCalendar::Problem])
+      expect(reports.map { |_, context| context }).to eq([{ cache: "ics-body" }])
+      expect(@levels).to eq([[true, :warning]])
       expect(reports.first.first.message).to include("InvalidMessage")
       expect(logged.join).to match(/ICS cache copy unreadable: ActiveSupport::MessageEncryptor::InvalidMessage/)
       expect(logged.join).not_to include("secret-token")
