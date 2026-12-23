@@ -30,6 +30,13 @@ RSpec.describe "Incomplete direct uploads", type: :request, mutant_expression: "
     end
   end
 
+  it "refuses an announcement that is not a set of fields" do
+    ["filename byte_size checksum", %w[filename byte_size checksum]].each do |blob|
+      expect { announce(blob) }.not_to change(ActiveStorage::Blob, :count)
+      expect(response).to have_http_status(:unprocessable_content), blob.inspect
+    end
+  end
+
   it "answers a request that announces nothing as a bad request" do
     [{}, { blob: {} }].each do |params|
       post rails_direct_uploads_path, params: params, as: :json

@@ -67,7 +67,7 @@ RSpec.describe PiReader, type: :model do
     end
   end
 
-  describe "MAC address normalization (A10 review)" do
+  describe "MAC address normalization" do
     it "strips, downcases and turns - into : on create" do
       expect(create(:pi_reader, pi_mac_address: "  AA-BB-CC-DD-EE-FF ").pi_mac_address).to eq("aa:bb:cc:dd:ee:ff")
     end

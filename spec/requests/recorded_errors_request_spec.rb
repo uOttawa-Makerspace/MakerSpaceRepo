@@ -120,7 +120,9 @@ RSpec.describe "Recorded errors",
     end
   end
 
-  describe "the /api/v1 JSON 500" do
+  describe "the /api/v1 JSON 500",
+           mutant_expression: ["Api::V1::BaseController#loaded_user", "RecordedError*",
+                               "ErrorReporting::RecordedErrorSubscriber*", "ErrorsController*"] do
     around do |example|
       previous = Api::V1::BaseController.json_internal_errors
       Api::V1::BaseController.json_internal_errors = true

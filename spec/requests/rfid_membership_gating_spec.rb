@@ -61,7 +61,7 @@ RSpec.describe "RFID tap and membership state (not enforced)",
     end
   end
 
-  context "no membership at all", mutant_expression: "RfidController#card_number" do
+  context "no membership at all", mutant_expression: ["RfidController#card_number", "RfidController#signed_response"] do
     include_examples "signs in anyway, flagging the state only to staff", false
 
     it "has no expiration date in the modal" do
@@ -69,7 +69,8 @@ RSpec.describe "RFID tap and membership state (not enforced)",
     end
   end
 
-  context "an expired paid membership (lapsed)", mutant_expression: "RfidController#card_number" do
+  context "an expired paid membership (lapsed)",
+          mutant_expression: ["RfidController#card_number", "RfidController#signed_response"] do
     before { create(:membership, user: owner, membership_tier: tier, status: "paid", start_date: 60.days.ago, end_date: 1.day.ago) }
 
     include_examples "signs in anyway, flagging the state only to staff", false
@@ -79,19 +80,22 @@ RSpec.describe "RFID tap and membership state (not enforced)",
     end
   end
 
-  context "a pending (unpaid) membership", mutant_expression: "RfidController#card_number" do
+  context "a pending (unpaid) membership",
+          mutant_expression: ["RfidController#card_number", "RfidController#signed_response"] do
     before { create(:membership, user: owner, membership_tier: tier, status: "pending") }
 
     include_examples "signs in anyway, flagging the state only to staff", false
   end
 
-  context "a revoked membership with time left", mutant_expression: "RfidController#card_number" do
+  context "a revoked membership with time left",
+          mutant_expression: ["RfidController#card_number", "RfidController#signed_response"] do
     before { create(:membership, user: owner, membership_tier: tier, status: "revoked") }
 
     include_examples "signs in anyway, flagging the state only to staff", false
   end
 
-  context "an active paid membership", mutant_expression: "RfidController#card_number" do
+  context "an active paid membership",
+          mutant_expression: ["RfidController#card_number", "RfidController#signed_response"] do
     let(:ends) { 10.days.from_now.change(usec: 0) }
 
     before { create(:membership, user: owner, membership_tier: tier, status: "paid", end_date: ends) }

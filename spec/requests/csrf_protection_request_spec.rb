@@ -344,7 +344,8 @@ RSpec.describe "CSRF protection", type: :request, mutant_expression: "Applicatio
       expect(response).to have_http_status(:ok)
     end
 
-    describe "tap box (RfidController#card_number)", mutant_expression: "RfidController#card_number" do
+    describe "tap box (RfidController#card_number)",
+      mutant_expression: ["RfidController#card_number", "RfidController#tap_without_session?"] do
       include_context "with test cable adapter"
 
       let(:pi_reader) { create(:pi_reader, space: create(:space)) }

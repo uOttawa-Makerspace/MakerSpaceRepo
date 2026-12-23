@@ -7,7 +7,59 @@ RSpec.describe ApiRefreshToken, type: :model do
 
   let(:user) { create(:user) }
 
+  describe ".digest" do
+    it "is the SHA-256 of the value as text" do
+      expect(described_class.digest("abc")).to eq(Digest::SHA256.hexdigest("abc"))
+      expect(described_class.digest(123)).to eq(Digest::SHA256.hexdigest("123"))
+      expect(described_class.digest(nil)).to eq(Digest::SHA256.hexdigest(""))
+    end
+  end
+
   describe ".issue!" do
+    it "stores the moment of issue, both expiries and the user's token_version" do
+      user.update_columns(token_version: 3)
+      freeze_time do
+        token = described_class.issue!(user).reload
+        expect(token).to have_attributes(created_at: Time.current, last_used_at: Time.current,
+                                         expires_at: 30.days.from_now, family_expires_at: 90.days.from_now,
+                                         token_version: 3, revoked_at: nil, replaced_by_id: nil)
+      end
+    end
+
+    it "continues a family under the cap it is given, and expires no later than that cap" do
+      freeze_time do
+        family = SecureRandom.uuid
+        token = described_class.issue!(user, family: family, family_expires_at: 1.day.from_now).reload
+        expect(token).to have_attributes(
+          family_id: family,
+          family_expires_at: 1.day.from_now,
+          expires_at: 1.day.from_now
+        )
+      end
+    end
+
+    it "is dated at the moment it is told it is issued" do
+      at = Time.utc(2026, 11, 2, 12)
+      expect(described_class.issue!(user, now: at).reload).to have_attributes(created_at: at, last_used_at: at)
+    end
+
+    it "gives every new login its own family" do
+      expect(described_class.issue!(user).family_id).not_to eq(described_class.issue!(user).family_id)
+    end
+
+    it "refuses a family without its cap, saying so, and stores nothing" do
+      expect { described_class.issue!(user, family: SecureRandom.uuid) }
+        .to raise_error(ArgumentError, "family_expires_at is required with family")
+      expect(described_class.count).to eq(0)
+    end
+
+    it "keeps 255 characters of the user agent, and none for a blank one" do
+      expect(described_class.issue!(user, user_agent: "a" * 300).reload.user_agent).to eq("#{'a' * 252}...")
+      expect(described_class.issue!(user, user_agent: "b" * 255).reload.user_agent).to eq("b" * 255)
+      expect(described_class.issue!(user, user_agent: "  ").reload.user_agent).to be_nil
+      expect(described_class.issue!(user).reload.user_agent).to be_nil
+    end
+
     it "stores only the SHA-256 digest of a 32-byte token and exposes the raw value once" do
       token = described_class.issue!(user, user_agent: "Mozilla")
       raw = token.raw_token
@@ -37,12 +89,15 @@ RSpec.describe ApiRefreshToken, type: :model do
     end
 
     it "returns nil for blank, unknown and non-string input" do
-      [nil, "", "nope", ["x"], { a: 1 }].each { |raw| expect(described_class.find_by_raw(raw)).to be_nil }
+      # The symbol reads as a live token, so only text may be looked up.
+      symbol = described_class.issue!(user).raw_token.to_sym
+      [nil, "", "nope", ["x"], { a: 1 }, symbol].each { |raw| expect(described_class.find_by_raw(raw)).to be_nil }
     end
   end
 
   # What the refresh endpoint does with a presented token: find, then rotate!.
-  describe "presenting a token (find_by_raw + rotate!)" do
+  describe "presenting a token (find_by_raw + rotate!)",
+           mutant_expression: ["ApiRefreshToken", "ApiRefreshToken#rotate!", "ApiRefreshToken.find_by_raw"] do
     def present(raw) = described_class.find_by_raw(raw)&.rotate!
 
     it "rotates a live token" do
@@ -230,6 +285,35 @@ RSpec.describe ApiRefreshToken, type: :model do
       expect(successor).to be_present
     end
 
+    it "stamps the old token as revoked and last used at the moment its successor is issued" do
+      first = described_class.issue!(user, now: 10.days.ago)
+      successor = first.rotate!
+      expect(first.reload.revoked_at).to eq(successor.reload.created_at)
+      expect(first.last_used_at).to eq(first.revoked_at)
+    end
+
+    it "refuses a logged-out token without touching the rest of its family" do
+      first = described_class.issue!(user)
+      sibling = described_class.issue!(user, family: first.family_id, family_expires_at: first.family_expires_at)
+      first.update!(revoked_at: Time.current)
+      expect(first.rotate!).to be_nil
+      expect(sibling.reload.revoked_at).to be_nil
+    end
+
+    it "raises RefreshInProgress for a second rotation inside the grace window" do
+      first = described_class.issue!(user)
+      stale = described_class.find(first.id)
+      successor = first.rotate!
+      expect { stale.rotate! }.to raise_error(described_class::RefreshInProgress)
+      expect(successor.reload.revoked_at).to be_nil
+    end
+
+    it "returns nil for a token pruned since it was looked up" do
+      first = described_class.issue!(user)
+      described_class.where(id: first.id).delete_all
+      expect(first.rotate!).to be_nil
+    end
+
     it "returns nil when the token_version moved on" do
       first = described_class.issue!(user)
       user.update_columns(token_version: 5)
@@ -237,11 +321,143 @@ RSpec.describe ApiRefreshToken, type: :model do
     end
   end
 
-  describe "revocation helpers" do
+  describe "#revoked? and #expired?" do
+    it "says true or false for revoked" do
+      token = described_class.issue!(user)
+      expect(token.revoked?).to be(false)
+      token.revoked_at = Time.current
+      expect(token.revoked?).to be(true)
+    end
+
+    it "counts the moment of expiry as expired, now and at a given time" do
+      freeze_time
+      token = described_class.issue!(user)
+      expect(token.expired?).to be(false)
+      expect(token.expired?(30.days.from_now - 1.second)).to be(false)
+      expect(token.expired?(30.days.from_now)).to be(true)
+      travel_to token.expires_at
+      expect(token.expired?).to be(true)
+    end
+  end
+
+  describe "#usable?" do
+    let(:token) { described_class.issue!(user) }
+
+    it "is true for a live token, and judged at the time it is given" do
+      expect(token.usable?).to be(true)
+      expect(token.usable?(31.days.from_now)).to be(false)
+    end
+
+    it "is false once revoked" do
+      token.update!(revoked_at: Time.current)
+      expect(token.usable?).to be(false)
+    end
+
+    it "is false past its family cap, even if its own expiry says otherwise" do
+      token.family_expires_at = 1.second.ago
+      expect(token.usable?).to be(false)
+    end
+
+    it "is false for a stale token_version and for a deactivated user" do
+      token
+      user.update_columns(token_version: user.token_version + 1)
+      expect(token.usable?).to be(false)
+      user.update_columns(token_version: token.token_version)
+      User.where(id: user.id).update_all(deactivated_at: Time.current)
+      expect(token.reload.usable?).to be(false)
+    end
+  end
+
+  describe "#expires_within_family_cap" do
+    it "allows an expiry at the cap and names the fault one second past it" do
+      token = described_class.issue!(user)
+      token.expires_at = token.family_expires_at
+      expect(token).to be_valid
+      token.expires_at = token.family_expires_at + 1.second
+      expect(token).not_to be_valid
+      expect(token.errors.details[:expires_at]).to eq([{ error: :after_family_cap }])
+    end
+
+    it "says nothing about the cap when either time is missing" do
+      [{ expires_at: nil }, { family_expires_at: nil }].each do |missing|
+        token = described_class.issue!(user)
+        token.assign_attributes(missing)
+        token.valid?
+        expect(token.errors[:expires_at]).to be_empty, missing.inspect
+      end
+    end
+  end
+
+  describe ".prune!" do
+    let(:now) { Time.utc(2026, 11, 2, 12) }
+
+    def row(**columns)
+      described_class.issue!(user, now: now).tap { |token| token.update_columns(columns) if columns.any? }
+    end
+
+    def ended(at) = { expires_at: at, family_expires_at: now + 1.day }
+
+    it "deletes what can no longer matter and returns how many rows went" do
+      cutoff = now - 7.days
+      gone = [
+        row(expires_at: cutoff - 1.second, family_expires_at: cutoff - 1.second),
+        row(**ended(cutoff - 1.second)),
+        row(revoked_at: cutoff - 1.second)
+      ]
+      successor = row
+      kept = [
+        successor,
+        row(**ended(cutoff)),
+        row(revoked_at: cutoff),
+        row(revoked_at: cutoff - 1.day, replaced_by_id: successor.id),
+        row(expires_at: cutoff, family_expires_at: cutoff)
+      ]
+
+      expect(described_class.prune!(now: now)).to eq(gone.size)
+      expect(described_class.pluck(:id)).to match_array(kept.map(&:id))
+    end
+
+    it "prunes as of the current time when none is given" do
+      travel_to(now)
+      row(revoked_at: now - 8.days)
+      live = row
+      expect(described_class.prune!).to eq(1)
+      expect(described_class.pluck(:id)).to eq([live.id])
+    end
+  end
+
+  describe "revocation helpers",
+           mutant_expression: ["ApiRefreshToken", "ApiRefreshToken.lock_family!", "ApiRefreshToken.revoke_family!",
+                               "ApiRefreshToken.revoke_all_for!"] do
     it ".lock_family! locks only live rows, not the rotated ones kept for theft detection" do
       first = described_class.issue!(user)
       second = first.rotate!
       expect(described_class.lock_family!(first.family_id)).to eq([second.id])
+    end
+
+    it ".lock_family! locks no other family's rows" do
+      mine = described_class.issue!(user)
+      described_class.issue!(user)
+      expect(described_class.lock_family!(mine.family_id)).to eq([mine.id])
+    end
+
+    it "leaves the time of an earlier revocation alone, for a family and for a user" do
+      earlier = Time.utc(2026, 11, 1, 12)
+      old = described_class.issue!(user)
+      old.update_columns(revoked_at: earlier)
+      described_class.revoke_family!(old.family_id)
+      expect(old.reload.revoked_at).to eq(earlier)
+      described_class.revoke_all_for!(user.id)
+      expect(old.reload.revoked_at).to eq(earlier)
+    end
+
+    it "stamps the time it is given" do
+      at = Time.utc(2026, 11, 3, 9)
+      one = described_class.issue!(user)
+      other = described_class.issue!(user)
+      described_class.revoke_family!(one.family_id, now: at)
+      described_class.revoke_all_for!(user.id, now: at + 1.hour)
+      expect([one, other].map { |t| t.reload.revoked_at }).to eq([at, at + 1.hour])
     end
 
     it ".revoke_family! revokes only that family's live tokens" do
@@ -261,7 +477,8 @@ RSpec.describe ApiRefreshToken, type: :model do
     end
   end
 
-  describe "state changing between authenticate and rotate!" do
+  describe "state changing between authenticate and rotate!",
+           mutant_expression: ["ApiRefreshToken", "ApiRefreshToken#rotate!", "ApiRefreshToken#usable?"] do
     let(:token) { described_class.issue!(user) }
 
     it "does not mint tokens when a password change lands in between (revoked by the change)" do
