@@ -1,0 +1,55 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Checks that the schema files are what the migrations give (lib/schema_drift.rb; "Schema checks" in
+# doc/maintenance.md). CI runs it on pull requests that change db/.
+#
+#   bin/schema-drift [base ref]   origin/staging when not given; exit 0 nothing wrong, 1 otherwise
+#
+# It works on databases of its own on the test environment's server, and drops them when it ends.
+
+# First, so that the versions in Gemfile.lock are loaded and not Ruby's own (of yaml, for one).
+require "bundler/setup"
+require_relative "../lib/schema_drift"
+
+ROOT = File.expand_path("..", __dir__)
+
+def report(text)
+  puts text
+  File.write(ENV["GITHUB_STEP_SUMMARY"], "#{text}\n", mode: "a") if ENV["GITHUB_STEP_SUMMARY"]
+end
+
+def stop(status, text)
+  report("## Schema drift\n\n#{text}")
+  exit status
+end
+
+stop(1, "usage: bin/schema-drift [base ref]") if ARGV.size > 1
+# It runs in the test environment only, also from a shell set up for development (as the devcontainer's is), and not
+# at all where RAILS_ENV names a deployed one.
+if %w[production staging].include?(ENV["RAILS_ENV"])
+  stop(1, "Only in the test environment (RAILS_ENV is #{ENV['RAILS_ENV']}).")
+end
+ENV["RAILS_ENV"] = "test"
+
+ref = ARGV.first || "origin/staging"
+begin
+  repository = SchemaDrift::Repository.new(ROOT, ref)
+  stop(0, "Nothing under db/ changed since #{ref}: nothing to check.") unless repository.db_changed?
+  stop(0, "No schema file or migration changed since #{ref}: nothing to check.") if repository.changed.empty?
+rescue SchemaDrift::Repository::Error => e
+  stop(1, e.message)
+end
+
+require File.join(ROOT, "config", "environment")
+
+config = ActiveRecord::Base.configurations.configs_for(env_name: "test", name: "primary").configuration_hash
+result = SchemaDrift.run(repository, config)
+notes = result.notes.map { |note| "Note: #{note}" }
+checked = repository.changed.map { |db| "#{db.schema} (new migrations: #{repository.added_versions(db).size})" }
+verdict = if result.problems.empty?
+  "#{checked.join(', ')}: what the migrations since #{ref} give, and they roll back."
+else
+  result.problems.map { |problem| "```\n#{problem.rstrip}\n```" }.join("\n\n")
+end
+stop(result.problems.empty? ? 0 : 1, [ *notes, verdict ].join("\n\n"))
