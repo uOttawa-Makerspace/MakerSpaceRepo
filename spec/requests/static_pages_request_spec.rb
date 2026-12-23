@@ -764,6 +764,45 @@ RSpec.describe "Static pages", type: :request, mutant_expression: "StaticPagesCo
       expect(body.first["opening_hours"]).to be_an(Array)
       expect(body.first["opening_hours"].size).to eq(info.opening_hours.count)
     end
+
+    it "gives each contact's fields and each period's whole record, in the order they were added" do
+      info = create(:contact_info, name: "Hours Lab", show_hours: true)
+      periods = %w[Term Summer].map do |target|
+        info.opening_hours.create!(target_en: target, target_fr: target, closed_all_week: :open)
+      end
+
+      get hours_path(format: :json)
+
+      contact = response.parsed_body.sole
+      expect(contact.keys).to eq(%w[name email address phone_number show_hours opening_hours])
+      expect(contact["opening_hours"]).to eq(periods.map { |period| period.reload.as_json })
+    end
+
+    def period(contact, target, closed_all_week)
+      contact.opening_hours.create!(target_en: target, target_fr: target, closed_all_week: closed_all_week)
+    end
+
+    def listed_period_ids
+      get hours_path(format: :json)
+      expect(response).to have_http_status(:ok)
+      response.parsed_body.map { |contact| contact["opening_hours"].map { |listed| listed["id"] } }
+    end
+
+    it "leaves out a period hidden for the week, and keeps a closed one" do
+      info = create(:contact_info, name: "Hours Lab", show_hours: true)
+      period(info, "Secret", :hidden)
+      closed = period(info, "Term", :closed)
+
+      expect(listed_period_ids).to eq([[closed.id]])
+    end
+
+    it "lists several contacts, each with its own periods" do
+      shown = ["Alpha Lab", "Beta Lab"].map do |name|
+        period(create(:contact_info, name: name, show_hours: true), "Term", :open)
+      end
+
+      expect(listed_period_ids).to eq(shown.map { |listed| [listed.id] })
+    end
   end
 
   describe "GET /open_hours (JSON from ICS feeds)", mutant_expression: "StaticPagesController#open_hours" do

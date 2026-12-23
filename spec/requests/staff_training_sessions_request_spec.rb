@@ -150,6 +150,48 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
         expect(user.keys).to match_array(%w[id username name email role])
       end
 
+      context "with a certified trainee" do
+        before do
+          record.users << student
+          create(:certification, training_session: record, training: training, user: student)
+        end
+
+        def json_session
+          get staff_training_sessions_path(format: :json)
+          response.parsed_body.sole
+        end
+
+        it "keeps the values the staff app reads from a session" do
+          session = json_session
+          expect(response).to have_http_status(:ok)
+          expect(session.slice("id", "course", "level", "updated_at"))
+            .to eq(record.reload.as_json.slice("id", "course", "level", "updated_at"))
+          expect(session["training"].slice("id", "name_en")).to eq("id" => training.id, "name_en" => training.name_en)
+          expect(session["space"].slice("id", "name")).to eq("id" => space.id, "name" => space.name)
+          expect(session["certifications"].map { |c| c.slice("active", "user_id") })
+            .to eq([{ "active" => true, "user_id" => student.id }])
+          expect(session["users"]).to eq([{ "id" => student.id, "username" => student.username, "name" => student.name,
+                                            "email" => student.email, "role" => "regular_user" }])
+        end
+
+        it "holds only those fields of the session, its training, its space and its certifications" do
+          session = json_session
+          expect(session.keys).to match_array(%w[id course level updated_at training space certifications users])
+          expect(session["training"].keys).to match_array(%w[id name_en])
+          expect(session["space"].keys).to match_array(%w[id name])
+          expect(session["certifications"].sole.keys).to match_array(%w[active user_id])
+        end
+
+        it "names the fields the API's session does, and each user's role besides" do
+          api = Api::V1::TrainingSessionSerializer.call(record.reload).as_json
+          session = json_session
+          expect(session.keys).to match_array(api.keys)
+          %w[training space].each { |part| expect(session[part].keys).to match_array(api[part].keys) }
+          expect(session["certifications"].sole.keys).to match_array(api["certifications"].sole.keys)
+          expect(session["users"].sole.keys).to match_array(api["users"].sole.keys + ["role"])
+        end
+      end
+
       def listed_session_ids
         Nokogiri::HTML(response.body).css("td.action-cell a.btn-success").map { |a| a["href"][%r{/(\d+)\z}, 1].to_i }
       end
