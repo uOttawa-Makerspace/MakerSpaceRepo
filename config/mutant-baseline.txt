@@ -1155,7 +1155,7 @@
 3	MembershipsController#create
 1	MembershipsController#grant_custom_membership
 29	MembershipsController#index
-80	MembershipsController#is_user_cutoff
+3	MembershipsController#is_user_cutoff
 2	MembershipsController#load_membership_data
 1	MembershipsController#membership_params
 1	MembershipsController#purchase_refusal

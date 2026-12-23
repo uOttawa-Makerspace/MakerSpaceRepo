@@ -98,31 +98,8 @@ class MembershipsController < SessionsController
   end
 
   def is_user_cutoff
-    load_membership_data unless @active_memberships 
+    load_membership_data unless @active_memberships
 
-    latest_end_date = @covered_until
-
-    if latest_end_date
-      one_year_from_today = Time.zone.today + 1.year
-
-      candidates = [
-        Date.new(one_year_from_today.year, 4, 30),
-        Date.new(one_year_from_today.year, 8, 31),
-        Date.new(one_year_from_today.year, 12, 31)
-      ]
-
-      candidates += [
-        Date.new(one_year_from_today.year + 1, 4, 30),
-        Date.new(one_year_from_today.year + 1, 8, 31),
-        Date.new(one_year_from_today.year + 1, 12, 31)
-      ]
-
-      # find the earliest cutoff date that is >= one_year_from_today
-      cutoff_date = candidates.select { |d| d >= one_year_from_today }.min
-
-      latest_end_date >= cutoff_date
-    else
-      false
-    end
+    Membership.renewal_closed?(@covered_until)
   end
 end

@@ -134,6 +134,13 @@ class Membership < ApplicationRecord
     user.memberships.active.maximum(:end_date)
   end
 
+  # Whether a member covered until that time (nil for none) may buy no more: they already reach the end of the term
+  # (Semester) that holds the day one year from today. Days are those of the site's time zone.
+  def self.renewal_closed?(covered_until)
+    covered_until.present? &&
+      covered_until.in_time_zone.to_date >= Semester.containing(Time.zone.today + 1.year).last_day
+  end
+
   # When a membership paid now starts: as the latest active one ends, or now.
   def self.calculate_end_date(user)
     covered_until(user) || Time.current
