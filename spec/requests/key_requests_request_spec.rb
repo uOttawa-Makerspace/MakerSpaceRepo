@@ -453,6 +453,15 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       expect(response).to have_http_status(:ok)
     end
 
+    it "says in words, for screen readers, which agreements were accepted" do
+      kr.update_columns(read_agreement: false)
+      log_in!(owner)
+      get key_request_path(kr)
+
+      said = Nokogiri::HTML(response.body).css("span:has(> span.visually-hidden)").map { |label| label.text.squish }
+      expect(said).to include("Lab Rules: accepted", "Policies: accepted", "Agreement: not accepted")
+    end
+
     it "links the requester's key certification" do
       certification = create(:key_certification, user: owner)
       log_in!(owner)
