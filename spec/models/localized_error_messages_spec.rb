@@ -245,7 +245,7 @@ RSpec.describe "Localized model error messages" do
       other.project_files.attach(content_named_upload("tiny.txt", content: "just text"))
       blob = other.project_files.first.blob
       account = create(:user)
-      account.avatar = blob.signed_id
+      account.avatar = blob
       expect(messages(account, :avatar, :en).join).to include("has a file type that is not allowed (")
       expect(messages(account, :avatar, :fr).join).to include("a un type de fichier non autorisé (")
     end

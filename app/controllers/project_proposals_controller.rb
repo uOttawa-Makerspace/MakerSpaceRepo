@@ -360,16 +360,15 @@ class ProjectProposalsController < SessionsController
     false
   end
 
-  # A photo named by signed id: one the proposal already has is not read again; any other stored file is read
-  # and must be an image.
+  # A photo named by signed id: one the proposal already has is not read again; a new upload is read and must be an
+  # image. An id that cannot be attached to the proposal (PostedBlobLookup) is unreadable too.
   def readable_blob?(signed_id)
-    blob = ActiveStorage::Blob.find_signed(signed_id)
-    return false unless blob
+    blob = ActiveStorage::Blob.find_signed!(signed_id, record: @project_proposal)
     return true if stored_photo_blob_ids.include?(blob.id)
 
     blob.open { |file| FastImage.size(file, raise_on_failure: true) }
     true
-  rescue FastImage::FastImageException, ActiveStorage::FileNotFoundError
+  rescue PostedBlobLookup::Refused, FastImage::FastImageException, ActiveStorage::FileNotFoundError
     false
   end
 
