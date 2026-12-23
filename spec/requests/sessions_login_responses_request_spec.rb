@@ -138,6 +138,17 @@ RSpec.describe "Sign-in answers", type: :request,
     end
   end
 
+  # The wiki's sign-in page is held to the same in saml_login_page_request_spec.rb.
+  { "the sign-in page" => [:login_path, "#login"], "the sign-in popup" => [:root_path, "#loginModal"] }
+    .each do |name, (path, form)|
+    it "tells password managers and phones which field is which on #{name}" do
+      get public_send(path)
+
+      fields = %w[username_email password].map { |field| page.at_css("#{form} input[name=#{field}]")["autocomplete"] }
+      expect(fields).to eq(%w[username current-password])
+    end
+  end
+
   describe "GET /resend_email_confirmation" do
     it "puts the address from the link in the form's email field" do
       get resend_email_confirmation_path(email: "someone.new@example.test")
