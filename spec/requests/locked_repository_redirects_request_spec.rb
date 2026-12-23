@@ -8,6 +8,7 @@ require "rails_helper"
 RSpec.describe "Redirects for a locked private repository",
   type: :request,
   mutant_expression: ["RepositoriesController*", "SessionsController#denial_username",
+                      "SessionsController#denial_address", "SessionsController#open_to_caller?",
                       "SessionsController#ensure_repository_unlocked",
                       "SessionsController#repository_unlocked?"] do
   include ContentSpecHelpers
@@ -75,12 +76,21 @@ RSpec.describe "Redirects for a locked private repository",
     end
   end
 
+  it "sends a refused caller back to the project's address by id" do
+    content_login!(stranger)
+    refused = requests.slice(:edit, :update, :destroy, :add_member, :remove_member, :transfer_owner, :link_to_pp)
+    refused.each do |name, call|
+      call.call
+      expect(response).to redirect_to(repository_path("someone-else", secret.id)), name.to_s
+    end
+  end
+
   it "keeps the username the request used when the caller is turned away" do
     content_login!(stranger)
     post add_like_repository_path("someone-else", secret.id)
     expect(response).to redirect_to(password_entry_repository_path("someone-else", secret.id))
     patch repository_path("someone-else", secret.slug), params: { repository: { title: "Renamed" } }
-    expect(response).to redirect_to(repository_path("someone-else", secret.slug))
+    expect(response).to redirect_to(repository_path("someone-else", secret.id))
   end
 
   it "uses the caller's own username when the request carries none" do

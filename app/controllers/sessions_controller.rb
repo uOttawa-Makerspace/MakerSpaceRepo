@@ -143,7 +143,7 @@ class SessionsController < ApplicationController
 
   # Redirects to the password page when a private repository is still locked.
   def ensure_repository_unlocked(repository)
-    return if repository.nil? || !repository.private? || repository_unlocked?(repository)
+    return if repository.nil? || open_to_caller?(repository)
 
     redirect_to password_entry_repository_path(denial_username(repository), repository.id)
   end
@@ -151,8 +151,17 @@ class SessionsController < ApplicationController
   # The username a redirect about this repository may carry. A repository the caller cannot open is addressed
   # with the username the request used (or the caller's own), never the owner's.
   def denial_username(repository)
-    return repository.user_username if !repository.private? || repository_unlocked?(repository)
+    return repository.user_username if open_to_caller?(repository)
 
     params[:user_username].presence || @user&.username.presence || "repositories"
+  end
+
+  # Where a refused action sends the caller back to.
+  def denial_address(repository)
+    repository_path(denial_username(repository), open_to_caller?(repository) ? repository.slug : repository.id)
+  end
+
+  def open_to_caller?(repository)
+    !repository.private? || repository_unlocked?(repository)
   end
 end

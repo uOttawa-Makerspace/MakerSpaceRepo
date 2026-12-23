@@ -129,7 +129,7 @@ class RepositoriesController < SessionsController
       ].blank?
     else
       flash[:alert] = 'You are not allowed to perform this action!'
-      redirect_to repository_path(denial_username(@repository), @repository.slug)
+      redirect_to denial_address(@repository)
     end
   end
 
@@ -310,7 +310,7 @@ class RepositoriesController < SessionsController
       write_flash(repository, "errors.repositories.ownership_not_transferred",
                   "Repository ownership was successfully transferred.") { repository.update(user_id: member_id) }
     end
-    redirect_to repository_path(denial_username(repository), repository.slug)
+    redirect_to denial_address(repository)
   end
 
   def populate_users
@@ -331,7 +331,7 @@ class RepositoriesController < SessionsController
 
   def refuse_action
     flash[:alert] = "You are not allowed to perform this action!"
-    redirect_to repository_path(denial_username(@repository), @repository.slug)
+    redirect_to denial_address(@repository)
   end
 
   def set_member_repository
@@ -342,7 +342,7 @@ class RepositoriesController < SessionsController
   def check_link_permission
     unless @user.staff? || @repository.editable_by?(@user)
       flash[:alert] = "You are not allowed to perform this action!"
-      redirect_to repository_path(denial_username(@repository), @repository.slug)
+      redirect_to denial_address(@repository)
     end
   end
 
