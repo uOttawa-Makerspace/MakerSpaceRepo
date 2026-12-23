@@ -102,7 +102,7 @@ RSpec.describe Help, type: :model do
     end
   end
 
-  it "always defangs the text of the public GitHub issue",
+  it "always defangs the text of the GitHub issue",
      mutant_expression: ["Help", "Help#file_issue"] do
     seen = nil
     allow_any_instance_of(GithubIssuesService).to receive(:create_issue) { |_s, **kw| seen = kw; { number: 1 } }

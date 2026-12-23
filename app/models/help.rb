@@ -2,7 +2,7 @@
 
 # A help request sent from the web help form (source help_page) or from the apps (PUT /send_email and
 # POST /api/v1/support_requests, source app). The request that sends it only saves the row and queues
-# HelpFilingJob (submit); the job then mails the copies and opens the public GitHub issue (file!).
+# HelpFilingJob (submit); the job then mails the copies and opens the GitHub issue (file!).
 #
 # Each step is done once: a run first claims the step in one UPDATE, does it with no transaction or lock open, and
 # only then records it (mailed_at, filed_at). A step that fails gives its claim back; a claim older than
@@ -64,7 +64,8 @@ class Help < ApplicationRecord
   scope :retrying, -> { unfinished.where(resends: ..MAX_RESENDS).where(updated_at: ...RESEND_AFTER.ago) }
 
   # Keeps the text readable: a zero-width joiner after @ and # (and GH-) stops GitHub from
-  # linking, and < > & are escaped so no raw HTML gets through.
+  # linking, and < > & are escaped so no raw HTML gets through. The issues repository is private, but a mention left
+  # as it is would notify the people who can read it.
   def self.defang(text)
     text.to_s.gsub("&", "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
         .gsub(/@(?=\w)/, "@#{ZWJ}").gsub(/#(?=\w)/, "##{ZWJ}").gsub(/\bGH-(?=\d)/i) { |m| "#{m}#{ZWJ}" }
@@ -140,7 +141,7 @@ class Help < ApplicationRecord
     end
   end
 
-  # Opens the public GitHub issue (text defanged, title and body bounded) and stores its number; once. Returns whether the issue exists.
+  # Opens the GitHub issue (text defanged, title and body bounded) and stores its number; once. Returns whether the issue exists.
   def file_issue
     run_once(:filed_at, :filing_claimed_at) do
       issue = GithubIssuesService.new.create_issue(**issue_fields)
