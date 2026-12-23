@@ -7,49 +7,51 @@
   <%= render 'search' %>
   <br />
   <% if @users.any? %>
-    <table class="table table-striped" id="table-js-search" data-datatable>
-      <caption><%= t('staff_dashboard.search.results') %></caption>
-      <thead class="table-primary">
-        <tr>
-          <th><%= t('staff_dashboard.columns.name') %></th>
-          <th><%= t('staff_dashboard.columns.email') %></th>
-          <th><%= t('staff_dashboard.columns.last_seen') %></th>
-          <th><%= t('staff_dashboard.columns.status') %></th>
-          <th class="action-header"><i class="fa-solid fa-check"></i>&nbsp; <%= t('staff_dashboard.columns.to_sign_in') %> <br> <i class="fa-solid fa-xmark"></i>&nbsp; <%= t('staff_dashboard.columns.to_sign_out') %></th>
-        </tr>
-      </thead>
-      <% @users.each do |user| %>
-        <tr class="sign-in-or-out" id="<%= return_no_waiver_id(user) %>">
-          <td class="sign-in-cell">
-            <%= link_to(tag.drop_username(user.name), user_url(user.username)) %>
-            <% unless user.rfid %>
-              <div class="mt-1">
-                <%= render UnlinkedCardMenuComponent.new(user: user, cards: @unlinked_cards, menu_id: "unlinked_card_menu_#{user.id}", small: true) %>
-              </div>
-            <% end %>
-          </td>
-          <td class="email-cell"><%= user.email %></td>
-          <% latest = user.latest_lab_session %>
-          <% signed_in = latest.present? && latest.active? %>
+    <div class="table-responsive">
+      <table class="table table-striped" id="table-js-search" data-datatable>
+        <caption><%= t('staff_dashboard.search.results') %></caption>
+        <thead class="table-primary">
+          <tr>
+            <th><%= t('staff_dashboard.columns.name') %></th>
+            <th><%= t('staff_dashboard.columns.email') %></th>
+            <th><%= t('staff_dashboard.columns.last_seen') %></th>
+            <th><%= t('staff_dashboard.columns.status') %></th>
+            <th class="action-header"><i class="fa-solid fa-check"></i>&nbsp; <%= t('staff_dashboard.columns.to_sign_in') %> <br> <i class="fa-solid fa-xmark"></i>&nbsp; <%= t('staff_dashboard.columns.to_sign_out') %></th>
+          </tr>
+        </thead>
+        <% @users.each do |user| %>
+          <tr class="sign-in-or-out" id="<%= return_no_waiver_id(user) %>">
+            <td class="sign-in-cell">
+              <%= link_to(tag.drop_username(user.name), user_url(user.username)) %>
+              <% unless user.rfid %>
+                <div class="mt-1">
+                  <%= render UnlinkedCardMenuComponent.new(user: user, cards: @unlinked_cards, menu_id: "unlinked_card_menu_#{user.id}", small: true) %>
+                </div>
+              <% end %>
+            </td>
+            <td class="email-cell"><%= user.email %></td>
+            <% latest = user.latest_lab_session %>
+            <% signed_in = latest.present? && latest.active? %>
 
-          <td class="signed_in-cell" style="horizontal-alginment:center;">
-            <%= last_seen_text(user) %>
-          </td>
-          <td class="status-cell">
-            <%= signed_in ? t('staff_dashboard.search.signed_in') : t('staff_dashboard.search.signed_out') %>
-          </td>
+            <td class="signed_in-cell" style="horizontal-alginment:center;">
+              <%= last_seen_text(user) %>
+            </td>
+            <td class="status-cell">
+              <%= signed_in ? t('staff_dashboard.search.signed_in') : t('staff_dashboard.search.signed_out') %>
+            </td>
 
-          <td class="action-cell">
-            <% if signed_in %>
-              <%= button_to '<i class="fa-solid fa-xmark"></i>'.html_safe, { controller: :staff_dashboard, action: :sign_out_users, dropped_users: [user.username] }, method: :put, class: 'btn btn-default x-button', aria: { label: t('common.sign_out') } %>
-            <% else %>
-              <%= button_to '<i class="fa-solid fa-check"></i>'.html_safe, { controller: :staff_dashboard, action: :sign_in_users, added_users: [user.username] }, method: :put, class: 'btn btn-default check-button', aria: { label: t('common.sign_in') } %>
-            <% end %>
-          </td>
-        </tr>
-      <% end %>
-      <br />
-    </table>
+            <td class="action-cell">
+              <% if signed_in %>
+                <%= button_to '<i class="fa-solid fa-xmark"></i>'.html_safe, { controller: :staff_dashboard, action: :sign_out_users, dropped_users: [user.username] }, method: :put, class: 'btn btn-default x-button', aria: { label: t('common.sign_out') } %>
+              <% else %>
+                <%= button_to '<i class="fa-solid fa-check"></i>'.html_safe, { controller: :staff_dashboard, action: :sign_in_users, added_users: [user.username] }, method: :put, class: 'btn btn-default check-button', aria: { label: t('common.sign_in') } %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+        <br />
+      </table>
+    </div>
     <br />
   <% else %>
     <%= t('staff_dashboard.search.no_results') %>
