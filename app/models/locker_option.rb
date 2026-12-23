@@ -18,9 +18,9 @@ class LockerOption < ApplicationRecord
 
   # Store the main product GID for a shopify product. This used to be a public
   # facing link, but we delisted the locker product and now can't access without
-  # admin auth.
+  # admin auth. A value that is not a product gid raises ActiveRecord::RecordInvalid.
   def self.locker_product_link=(link)
-    find_or_create_by(name: LOCKER_PRODUCT_LINK).update(value: link)
+    find_or_create_by(name: LOCKER_PRODUCT_LINK).update!(value: link)
   end
 
   def self.locker_product_link

@@ -4,6 +4,13 @@ require "rails_helper"
 
 RSpec.describe LockerOption, type: :model do
   describe "the stored settings" do
+    it "refuse a link that is not a product's gid out loud and keep the stored one" do
+      described_class.locker_product_link = "gid://shopify/Product/1"
+
+      expect { described_class.locker_product_link = "gid://shopify/Product/abc" }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(described_class.locker_product_link).to eq("gid://shopify/Product/1")
+    end
+
     it "are refused a second row for a name by the database" do
       expect { described_class.insert_all!([{ name: "twice" }, { name: "twice" }]) }.to raise_error(ActiveRecord::RecordNotUnique)
     end

@@ -243,6 +243,7 @@ fr:
         staff_only: "Seuls les membres du personnel peuvent accéder à cette zone."
     lockers:
       range_invalid: "Indiquez un premier et un dernier numéro de casier, le dernier n'étant pas inférieur au premier"
+      product_link_invalid: "Ce n'est pas un lien de produit Shopify. Le produit des casiers n'a pas changé."
       not_accepted: "Les nouvelles locations de casiers ne sont pas acceptées pour le moment."
       renter_not_found: "Utilisateur introuvable"
       request_type_not_offered: "Ce type de demande n'est pas disponible pour vous"
