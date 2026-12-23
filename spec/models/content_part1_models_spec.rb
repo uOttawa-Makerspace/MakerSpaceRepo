@@ -143,35 +143,41 @@ RSpec.describe "Content models (part 1 characterization)" do
     end
 
     describe "zip cache" do
-      it "zip_path is tmp/repository_zips/makerepo_<id>.zip and clear_zip_cache removes it" do
-        FileUtils.mkdir_p(File.dirname(repo.zip_path))
-        FileUtils.touch(repo.zip_path)
-        repo.clear_zip_cache
-        expect(File.exist?(repo.zip_path)).to be(false)
+      it "zip_path is tmp/repository_zips/makerepo_<id>.zip" do
+        expect(repo.zip_path).to eq(Rails.root.join("tmp/repository_zips/makerepo_#{repo.id}.zip"))
       end
 
-      it "is not cleared by saving or destroying the record itself" do
-        FileUtils.mkdir_p(File.dirname(repo.zip_path))
-        FileUtils.touch(repo.zip_path)
-        repo.update!(description: "changed")
-        repo.destroy
-        expect(File.exist?(repo.zip_path)).to be(true)
-      ensure
-        FileUtils.rm_f(repo.zip_path)
+      context "with a cached zip" do
+        include_context "own zip cache folder"
+
+        before { FileUtils.touch(repo.zip_path) }
+
+        it "is removed by clear_zip_cache" do
+          repo.clear_zip_cache
+          expect(File.exist?(repo.zip_path)).to be(false)
+        end
+
+        it "is not cleared by saving or destroying the record itself" do
+          repo.update!(description: "changed")
+          repo.destroy
+          expect(File.exist?(repo.zip_path)).to be(true)
+        end
+
+        it "is reported when it cannot be deleted" do
+          allow(File).to receive(:delete).with(repo.zip_path).and_raise(Errno::EACCES)
+          expect(Rails.error).to receive(:report)
+            .with(instance_of(Errno::EACCES), hash_including(handled: true, severity: :warning, context: hash_including(repository_id: repo.id)))
+          expect { repo.clear_zip_cache }.not_to raise_error
+        end
       end
 
-      it "a missing cache file is not an error and is not reported" do
-        expect(Rails.error).not_to receive(:report)
-        expect { repo.clear_zip_cache }.not_to raise_error
-      end
+      context "without a cached zip" do
+        include_context "own zip cache folder"
 
-      it "reports a cache file that cannot be deleted" do
-        FileUtils.mkdir_p(File.dirname(repo.zip_path))
-        FileUtils.touch(repo.zip_path)
-        allow(File).to receive(:delete).with(repo.zip_path).and_raise(Errno::EACCES)
-        expect(Rails.error).to receive(:report)
-          .with(instance_of(Errno::EACCES), hash_including(handled: true, severity: :warning, context: hash_including(repository_id: repo.id)))
-        expect { repo.clear_zip_cache }.not_to raise_error
+        it "is not an error and is not reported" do
+          expect(Rails.error).not_to receive(:report)
+          expect { repo.clear_zip_cache }.not_to raise_error
+        end
       end
     end
 

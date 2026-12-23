@@ -250,7 +250,8 @@ RSpec.describe Repository::Hideable do
     end
   end
 
-  describe ".restore_hidden_for!" do
+  describe ".restore_hidden_for!",
+           mutant_expression: ["Repository::Hideable.restore_hidden_for!", "Repository.restore_hidden_for!"] do
     let(:other) { create(:user, :regular_user) }
 
     def hidden_repo(owner, title, reason)
