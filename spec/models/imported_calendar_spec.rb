@@ -618,7 +618,8 @@ RSpec.describe ImportedCalendar do
       expect(store.instance_variable_get(:@data)).to be_empty
     end
 
-    it "keeps the body and the entries encrypted, under keys that do not hold the link" do
+    it "keeps the body and the entries encrypted, under keys that do not hold the link",
+       mutant_expression: ["ImportedCalendar", "ImportedCalendar.cipher"] do
       load_calendar
       data = store.instance_variable_get(:@data)
       expect(data.keys.size).to eq(2)
@@ -650,7 +651,8 @@ RSpec.describe ImportedCalendar do
       expect(load_calendar(fresh: true).entries.first.summary).to eq("Changed class")
     end
 
-    it "uses a different key for each kind of cached value" do
+    it "uses a different key for each kind of cached value",
+       mutant_expression: ["ImportedCalendar", "ImportedCalendar.cipher"] do
       expect(described_class.cipher("ics-body").encrypt_and_sign("x")).not_to eq(described_class.cipher("ics-entries").encrypt_and_sign("x"))
       expect { described_class.cipher("ics-entries").decrypt_and_verify(described_class.cipher("ics-body").encrypt_and_sign("x")) }
         .to raise_error(ActiveSupport::MessageEncryptor::InvalidMessage)
