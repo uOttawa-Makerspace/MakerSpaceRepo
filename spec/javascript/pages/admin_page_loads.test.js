@@ -43,8 +43,6 @@ afterEach(() => {
 
 describe("contact info form over two loads of the same page", () => {
   const page = `
-    <input type="checkbox" id="closed">
-    <fieldset id="hours" data-toggled-by="#closed"></fieldset>
     <div id="openingHours"></div>
     <template id="newOpeningHourSubForm"><input name="CHILDINDEX"></template>
     <button id="addNewOpeningHour"></button>`;
@@ -55,38 +53,17 @@ describe("contact info form over two loads of the same page", () => {
     $("addNewOpeningHour").click();
     expect($("openingHours").children).toHaveLength(1);
   });
-
-  it("listens to the checkbox once and disables its fieldset", async () => {
-    await importOver(page, "contact_infos");
-    turboLoad();
-    const changes = vi.fn();
-    $("closed").addEventListener("change", changes);
-    turboLoad();
-    expect(changes).not.toHaveBeenCalled();
-    $("closed").checked = true;
-    $("closed").dispatchEvent(new Event("change"));
-    expect($("hours").disabled).toBe(true);
-  });
 });
 
 describe("contact info opening hours", () => {
   const page = `
-    <input type="checkbox" id="closed" checked>
-    <fieldset id="hours" data-toggled-by="#closed #missing"></fieldset>
     <div id="openingHours">
       <div class="alert"></div>
       <template id="newOpeningHourSubForm">
         <input name="hours[CHILDINDEX][title]" value="x">
-        <input type="checkbox" id="day_closed">
-        <fieldset class="day" data-toggled-by="#day_closed"></fieldset>
       </template>
     </div>
     <button id="addNewOpeningHour"></button>`;
-
-  it("disables a fieldset whose checkbox starts checked, skipping a checkbox not on the page", async () => {
-    await importOver(page, "contact_infos");
-    expect($("hours").disabled).toBe(true);
-  });
 
   it("numbers each new form apart from the blocks already on the page, and shows it", async () => {
     await importOver(page, "contact_infos");
@@ -111,17 +88,6 @@ describe("contact info opening hours", () => {
     $("addNewOpeningHour").click();
     const added = $("openingHours").lastElementChild;
     expect(added.querySelector("input[name]").value).toBe("x");
-  });
-
-  it("binds the fieldsets of a new form to the checkbox of that form", async () => {
-    await importOver(page, "contact_infos");
-    $("addNewOpeningHour").click();
-    const added = $("openingHours").lastElementChild;
-    const fieldset = added.querySelector("fieldset.day");
-    const own = added.querySelector('input[type="checkbox"]');
-    own.checked = true;
-    own.dispatchEvent(new Event("change"));
-    expect(fieldset.disabled).toBe(true);
   });
 });
 

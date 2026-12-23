@@ -11,11 +11,8 @@ class Admin::ContactInfosController < AdminAreaController
   end
 
   def create
-    fields = contact_infos_params
-    space = Space.find_by(id: fields[:space_id])
-    fields[:name] = space ? space.name : fields[:space_id]
-    fields[:space_id] = nil unless space
-    @contact_info = ContactInfo.new(fields)
+    @contact_info = ContactInfo.new
+    assign_contact_info
     if @contact_info.save
       redirect_to admin_contact_infos_path,
                   notice: I18n.t("admin_pages.contact_infos.flash.created")
@@ -34,7 +31,8 @@ class Admin::ContactInfosController < AdminAreaController
     @contact_info = ContactInfo.find(params[:id])
     updated = I18n.t("admin_pages.contact_infos.flash.updated")
     save_form(:edit, "errors.admin.contact_infos.not_updated", updated, to: admin_contact_infos_path) do
-      @contact_info.update(contact_infos_params)
+      assign_contact_info
+      @contact_info.save
     end
   end
 
@@ -48,6 +46,13 @@ class Admin::ContactInfosController < AdminAreaController
 
   def load_space_options
     @space_options = Space.options
+  end
+
+  # The space box sends a space or a typed label, which the model tells apart.
+  def assign_contact_info
+    fields = contact_infos_params
+    @contact_info.assign_attributes(fields.except(:space_id))
+    @contact_info.choose_space(fields[:space_id]) if fields.key?(:space_id)
   end
 
   def contact_infos_params
