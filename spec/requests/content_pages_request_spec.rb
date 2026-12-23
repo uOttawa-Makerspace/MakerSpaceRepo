@@ -897,7 +897,8 @@ RSpec.describe "Content pages (part 2)",
       end
     end
 
-    describe "with captcha verification off", mutant_expression: "TurnstileHelper*" do
+    describe "with captcha verification off",
+             mutant_expression: ["TurnstileHelper*", "TurnstileHelper.verification_enabled?"] do
       it "accepts a submission without a captcha answer and does not ask Cloudflare" do
         expect(TurnstileHelper.verification_enabled?).to be(false)
         expect { post help_path, params: params }.to change(Help, :count).by(1)
