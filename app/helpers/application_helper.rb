@@ -109,6 +109,7 @@ module ApplicationHelper
     locale = session[:locale]
     reset_session
     session[:locale] = locale if locale
+    cookies.delete(:recently_viewed) # the next person at this computer starts their own list
     reset_auth_memo
   end
 

@@ -58,6 +58,26 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       expect(price_cells).to eq([["$5.00", "$25.00"], ["$10.00", "$40.00"]])
     end
 
+    it "renders without the price table when the tiers carry other names, whatever their ids" do
+      # ids 1 and 2 are what an early install gave these two tiers
+      MembershipTier.delete_all
+      create(:membership_tier, id: 1, title_en: "Weekend Membership")
+      create(:membership_tier, id: 2, title_en: "Evening Membership")
+      get memberships_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("<table")
+    end
+
+    { "1 Day Membership" => ["1 Day Membership", "Weekend Membership"],
+      "1 Semester Membership" => ["Weekend Membership", "1 Semester Membership"] }.each do |named, (first, second)|
+      it "renders without the price table when only the #{named} tier has its name" do
+        tier.update!(title_en: first)
+        create(:membership_tier, title_en: second, duration: 2, internal_price: 5, external_price: 10)
+        get memberships_path
+        expect(response.body).not_to include("<table")
+      end
+    end
+
     it "renders without the price table when the only tier is the day pass" do
       tier.update!(title_en: "1 Day Membership")
       get memberships_path
@@ -232,7 +252,13 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
         "2027-01-10" => ["2028-04-30", "2028-04-29"],
         "2027-04-30" => ["2028-04-30", "2028-04-29"],
         "2027-05-10" => ["2028-08-31", "2028-08-30"],
-        "2027-09-10" => ["2028-12-31", "2028-12-30"]
+        "2027-09-10" => ["2028-12-31", "2028-12-30"],
+        "2027-05-01" => ["2028-08-31", "2028-08-30"],
+        "2027-08-31" => ["2028-08-31", "2028-08-30"],
+        "2027-09-01" => ["2028-12-31", "2028-12-30"],
+        "2027-12-31" => ["2028-12-31", "2028-12-30"],
+        "2027-01-01" => ["2028-04-30", "2028-04-29"],
+        "2028-02-29" => ["2029-04-30", "2029-04-29"]
       }.each do |today, (reaching, short_of)|
         it "cuts off a member bought through #{reaching} on #{today}, but not through #{short_of}" do
           travel_to(Time.zone.parse("#{today} 12:00")) do
@@ -247,6 +273,22 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
             expect(button.call).to be_nil
             membership.update!(end_date: Time.zone.parse("#{reaching} 12:00"))
             expect(button.call).to be_present
+          end
+        end
+      end
+
+      # Days are Ottawa's: late on the evening before is still the day before, though the date has changed in UTC.
+      {
+        "2027-01-10" => "2028-04-29 23:30",
+        "2027-05-10" => "2028-08-30 23:30",
+        "2027-09-10" => "2028-12-30 23:30"
+      }.each do |today, evening_before|
+        it "lets a member whose membership ends on #{evening_before} buy on #{today}" do
+          travel_to(Time.zone.parse("#{today} 12:00")) do
+            create(:membership, user: user, membership_tier: tier, end_date: Time.zone.parse(evening_before))
+            shop_log_in!(user)
+            get your_memberships_memberships_path
+            expect(controller.instance_variable_get(:@is_user_cutoff)).to be(false)
           end
         end
       end

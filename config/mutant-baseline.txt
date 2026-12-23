@@ -370,7 +370,7 @@
 10	ApplicationHelper#role_flag
 14	ApplicationHelper#session_user
 27	ApplicationHelper#sign_in
-22	ApplicationHelper#sign_out
+2	ApplicationHelper#sign_out
 2	ApplicationHelper#signed_in?
 4	ApplicationHelper#turbo_visit?
 13	ApplicationHelper#user_activity?
@@ -1154,8 +1154,7 @@
 3	MembershipsController#admin_create_membership
 3	MembershipsController#create
 1	MembershipsController#grant_custom_membership
-29	MembershipsController#index
-80	MembershipsController#is_user_cutoff
+3	MembershipsController#is_user_cutoff
 2	MembershipsController#load_membership_data
 1	MembershipsController#membership_params
 1	MembershipsController#purchase_refusal
@@ -1887,7 +1886,7 @@
 2	Staff::UnavailabilitiesController#series_rule
 4	Staff::UnavailabilitiesController#staff_params
 4	Staff::UnavailabilitiesController#target_user
-8	Staff::UnavailabilitiesController#update
+6	Staff::UnavailabilitiesController#update
 15	Staff::UnavailabilitiesController#update_external_unavailabilities
 1	Staff::UnavailabilitiesController#update_single_unavailability
 65	StaffAreaController#require_space

@@ -17,7 +17,7 @@
                             <% end %>
                             <div class="card-body">
                                 <p class="fs-5 card-title"><%= project.title.squish %></p>
-                                <p class="card-text">by <%= project.user_username %></p>
+                                <p class="card-text"><%= project.owner ? "#{t('common.by')} #{project.owner.username}" : t('users.repositories.by_deleted_user') %></p>
                             </div>
                         <% end %>
                     <% end %>

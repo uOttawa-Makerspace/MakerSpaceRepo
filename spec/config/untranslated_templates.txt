@@ -107,7 +107,6 @@ app/views/staff/training_sessions/new.html.erb
 app/views/staff/training_sessions/show.html.erb
 app/views/staff/unavailabilities/_form.html.erb
 app/views/staff/unavailabilities/index.html.erb
-app/views/static_pages/_home_explore.html.erb
 app/views/static_pages/_home_hours.html.erb
 app/views/static_pages/_home_makerstore.html.erb
 app/views/static_pages/_hours_calendar.html.erb

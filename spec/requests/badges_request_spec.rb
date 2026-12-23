@@ -273,17 +273,42 @@ RSpec.describe "Badges, licenses and the development-program pages",
       end
     end
 
-    describe "rate limit" do
+    describe "rate limit",
+      mutant_expression: %w[AnswersThrottledPage* BadgesController#badge_throttled BadgesController#show] do
       def view(times, **opts)
         times.times { get badge_path(cert.share_token), **opts }
       end
 
-      it "serves a visitor up to 30 views a minute, then answers 429 with a short page" do
+      it "serves a visitor up to 30 views a minute, then answers 429 with the site's short page" do
         view(30)
         expect(response).to have_http_status(:ok)
 
         get badge_path(cert.share_token)
         expect(response).to have_http_status(:too_many_requests)
+        expect(response.media_type).to eq("text/html")
+        expect(Nokogiri::HTML(response.body).at_css("main h1").text).to eq("Too many requests")
+        expect(response.body).to include("Please wait a few minutes and try again.")
+      end
+
+      it "gives that page in French" do
+        view(31, params: { locale: "fr" })
+        expect(response).to have_http_status(:too_many_requests)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("main h1").text).to eq("Trop de demandes")
+        # the error pages' own layout: no site header around the message
+        expect([page.at_css("title").text, page.css("nav").size]).to eq(["Trop de demandes", 0])
+      end
+
+      it "gives that page to a request that asks for a Turbo stream only" do
+        view(31, params: { format: "turbo_stream" })
+        expect(response).to have_http_status(:too_many_requests)
+        expect(Nokogiri::HTML(response.body).at_css("main h1").text).to eq("Too many requests")
+      end
+
+      it "keeps the one plain line for a request that does not ask for a page" do
+        view(31, headers: { "Accept" => "*/*" })
+        expect(response).to have_http_status(:too_many_requests)
+        expect(response.media_type).to eq("text/plain")
         expect(response.body).to eq("Too many requests, please try again later.")
       end
 

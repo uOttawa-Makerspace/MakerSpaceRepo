@@ -161,6 +161,16 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         expect(record.start_time.utc.iso8601).to eq("2027-03-02T10:00:00Z")
       end
 
+      it "answers a post without its fields as create does" do
+        post staff_unavailabilities_path
+        of_create = [response.status, response.location, flash[:alert]]
+
+        patch staff_unavailability_path(record)
+        expect([response.status, response.location, flash[:alert]]).to eq(of_create)
+        expect(flash[:alert]).to include("staff_unavailability")
+        expect(record.reload.title).to eq("Old")
+      end
+
       it "opens the failure message in French for a French request" do
         patch staff_unavailability_path(record, locale: "fr"), params: payload(utc_start_time: "2027-03-02T12:00:00Z", utc_end_time: "2027-03-02T11:00:00Z")
         expect(flash[:alert]).to start_with("Impossible de modifier l'indisponibilité :")

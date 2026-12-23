@@ -27,8 +27,7 @@ class Staff::UnavailabilitiesController < StaffAreaController
     authorize_unavailability!(@staff_unavailability)
 
     # Check if trying to change event type (not allowed for unavailabilities)
-    if params[:staff_unavailability][:event_type].present? && 
-       params[:staff_unavailability][:event_type] != "unavailability"
+    if staff_params[:event_type].present? && staff_params[:event_type] != "unavailability"
       return dialog_done(alert: "Cannot change an unavailability to another event type.")
     end
 
