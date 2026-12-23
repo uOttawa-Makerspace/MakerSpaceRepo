@@ -888,6 +888,45 @@ RSpec.describe ReportGenerator do
         ["Blinky", "Kit Kat", "Not yet delivered"], ["Blinky", "Del Ivered", "Delivered"]
       )
     end
+
+    def buyers
+      grid(described_class.generate_kit_purchased_report(from, to))["Report"].drop(5).map { |row| row[1] }
+    end
+
+    def kit_of(name, deleted: false)
+      user = create(:user, name: name)
+      create(:project_kit, user: user, created_at: march_10).tap { user.soft_delete! if deleted }
+    end
+
+    it "names a buyer whose account is deleted, marked as on the staff pages" do
+      kit_of("Kit Kat")
+      kit_of("Gone O'Brien", deleted: true)
+      expect(buyers).to contain_exactly("Kit Kat", "Gone O'Brien (deleted account)")
+    end
+
+    it "writes the mark in the language of the headers, whatever the language of the person" do
+      kit_of("Gone Buyer", deleted: true)
+      I18n.with_locale(:fr) do
+        expect(buyers).to eq(["Gone Buyer (deleted account)"])
+        expect(I18n.locale).to eq(:fr)
+      end
+    end
+
+    it "leaves the buyer blank for a kit without a user" do
+      kit_of("Nobody").update_columns(user_id: nil)
+      expect(buyers).to eq([nil])
+    end
+
+    it "takes no more queries for more kits" do
+      queries = -> { count_queries { described_class.generate_kit_purchased_report(from, to) } }
+      kit_of("One")
+      kit_of("Two", deleted: true)
+      few = queries.call
+      kit_of("Three")
+      kit_of("Four", deleted: true)
+      kit_of("Five")
+      expect(queries.call).to eq(few)
+    end
   end
 
   describe ".generate_peak_hours_report" do

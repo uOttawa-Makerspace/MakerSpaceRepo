@@ -13,6 +13,9 @@ class ReportGenerator
   # for the readers that load them by position: the cell under "Student ID"
   # holds the join date (new users) or the attendee name (attendees).
   STUDENT_NUMBER = "Student number"
+  # The language of the workbooks' headers. A translated text in a cell is
+  # written in it, whatever the language of the person downloading.
+  WORKBOOK_LOCALE = :en
   # Cell types: text that people entered is written as text (TEXT), so a
   # value that looks like a number, a date or a formula opens as it was
   # entered; a nil type leaves the cell's type to its value. A label row
@@ -883,7 +886,7 @@ class ReportGenerator
   def self.generate_kit_purchased_report(start_date, end_date)
     kits =
       ProjectKit
-        .includes(:proficient_project, :user)
+        .includes(:proficient_project, :display_user)
         .where("created_at" => start_date..end_date)
 
     spreadsheet = Axlsx::Package.new
@@ -900,7 +903,7 @@ class ReportGenerator
           status = kit.delivered? ? "Delivered" : "Not yet delivered"
           sheet.add_row [
                           kit.proficient_project.title,
-                          kit.user.name,
+                          kit_buyer(kit),
                           kit.created_at,
                           status
                         ],
@@ -910,6 +913,13 @@ class ReportGenerator
 
     spreadsheet
   end
+
+  # The buyer as the staff pages name them, a deleted account marked; blank
+  # for a kit without a user.
+  def self.kit_buyer(kit)
+    I18n.with_locale(WORKBOOK_LOCALE) { ApplicationController.helpers.staff_user_name(kit.display_user) }
+  end
+  private_class_method :kit_buyer
 
   # @param [DateTime] start_date
   # @param [DateTime] end_date

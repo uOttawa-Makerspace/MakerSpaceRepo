@@ -215,7 +215,7 @@ class Admin::ReportGeneratorController < AdminAreaController
   end
 
   def kit_purchased
-    @project_kits = in_report_window(ProjectKit.all).includes(:proficient_project, :user)
+    @project_kits = in_report_window(ProjectKit.all).includes(:proficient_project, :display_user)
     @pp_hash = @project_kits.map { |kit| kit.proficient_project.title }.tally
   end
 

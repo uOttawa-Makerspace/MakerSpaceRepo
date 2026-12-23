@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # The popular hours and training attendees reports list every space. What they read per space and weekday must not
-# cost queries that grow with the number of spaces.
+# cost queries that grow with the number of spaces; nor must the kit report's buyers with the number of kits.
 RSpec.describe "Admin report generator per-space queries",
   type: :request,
   mutant_expression: "Admin::ReportGeneratorController*" do
@@ -92,6 +92,63 @@ RSpec.describe "Admin report generator per-space queries",
       2.times { add_space_with_attendee }
       many = attendees_queries
 
+      expect(many).to eq(few)
+    end
+  end
+
+  describe "kit purchased", mutant_expression: "Admin::ReportGeneratorController#index" do
+    def kit_of(name, deleted: false)
+      user = create(:user, name: name)
+      create(:project_kit, user: user, created_at: march_10)
+      user.soft_delete! if deleted
+      user
+    end
+
+    def show_kits = get(admin_report_generator_index_path, params: range.merge(report_type: "kit_purchased"))
+
+    def buyer_cells = response.parsed_body.css("table tr td:nth-child(2)")
+
+    def profile_links(user) = buyer_cells.css("a[href='#{user_path(user.username)}']")
+
+    it "names a buyer whose account is deleted, marked and without a link to the profile" do
+      gone = kit_of("Gone Buyer", deleted: true)
+
+      show_kits
+
+      expect(response).to have_http_status(:ok)
+      expect(buyer_cells.map { |cell| cell.text.strip }).to eq(["Gone Buyer (deleted account)"])
+      expect(profile_links(gone)).to be_empty
+    end
+
+    it "links a live buyer to the profile" do
+      buyer = kit_of("Kit Buyer")
+
+      show_kits
+
+      expect(profile_links(buyer).map(&:text)).to eq(["Kit Buyer"])
+    end
+
+    it "leaves the buyer blank for a kit without a user" do
+      kit_of("Nobody")
+      ProjectKit.update_all(user_id: nil)
+
+      show_kits
+
+      expect(response).to have_http_status(:ok)
+      expect(buyer_cells.map { |cell| cell.text.strip }).to eq([""])
+    end
+
+    it "runs the same number of queries for more kits" do
+      kit_of("One")
+      kit_of("Two", deleted: true)
+      show_kits # the first request also warms caches
+      few = count_queries { show_kits }
+      kit_of("Three")
+      kit_of("Four", deleted: true)
+      kit_of("Five")
+      many = count_queries { show_kits }
+
+      expect(response).to have_http_status(:ok)
       expect(many).to eq(few)
     end
   end
