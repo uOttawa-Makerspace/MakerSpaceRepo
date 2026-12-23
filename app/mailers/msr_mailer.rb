@@ -265,7 +265,7 @@ class MsrMailer < ApplicationMailer
   # result: as for #finishing_exam. A fail with no retake says why (attempts used up, or no questions to
   # draw a retake from: add some) instead of saying nothing more is needed.
   def exam_results_staff(user, exam, result: exam.status.to_sym)
-    @user = user
+    @user = user || exam.display_user
     @exam = exam
     @result = result
     @training_session = exam.training_session
@@ -273,7 +273,8 @@ class MsrMailer < ApplicationMailer
     email = @staff.email
     mail(
       to: email,
-      subject: subject_for(email, name: @user.name.split.first.capitalize)
+      subject: subject_for(email, name: DisplayUser.marked(@user.name.split.first.capitalize,
+                                                           deleted: @user.deleted?, locale: recipient_locale(email)))
     )
   end
 
@@ -287,10 +288,9 @@ class MsrMailer < ApplicationMailer
     volunteer_id,
     staff_id
   )
-    staff = (User.find(staff_id) if staff_id)
     @volunteer_task = VolunteerTask.find(volunteer_task_id)
-    @volunteer = User.find(volunteer_id)
-    email_staff = (staff ? staff.email : "volunteer@makerepo.com")
+    @volunteer = User.unscoped.find(volunteer_id)
+    email_staff = staff_id ? User.unscoped.find(staff_id).email : "volunteer@makerepo.com"
     mail(
       to: email_staff,
       subject: subject_for(email_staff, task: @volunteer_task.localized_title(recipient_locale(email_staff)).capitalize)

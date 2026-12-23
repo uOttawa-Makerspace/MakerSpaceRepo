@@ -6,6 +6,8 @@ class JobOrderMailer < ApplicationMailer
     { job_task_options: :job_option }
   ].freeze
 
+  helper_method :customer_name
+
   # The mails to the customer and to an assigned staff member are written in the recipient's saved language, and the
   # mails to the makerspace team mailbox in English (see ApplicationMailer#mail);
   # the quote, the decision confirmation and the staff assignment carry a French and an English half for everyone.
@@ -92,8 +94,7 @@ class JobOrderMailer < ApplicationMailer
   def staff_assigned(job_order_id, staff_member_id)
     return unless find_order(job_order_id)
 
-    @staff_member = User.find(staff_member_id)
-
+    @staff_member = User.unscoped.find(staff_member_id)
     staff_mail(@staff_member.email, id: @job_order.id)
   end
 
@@ -105,6 +106,14 @@ class JobOrderMailer < ApplicationMailer
 
   # Read through display_user so that ApplicationMailer#mail, not each mail, drops a deleted account's.
   def customer_address = @job_order.display_user&.email
+
+  # The customer as staff read them; an order may never have named an account.
+  def customer_name(locale)
+    customer = @job_order.display_user
+    return t("users.deleted_user", locale:) unless customer
+
+    DisplayUser.marked(customer.name, deleted: customer.deleted?, locale:)
+  end
 
   def customer_mail(subject)
     mail(to: customer_address, reply_to: "makerspace@uottawa.ca", bcc: "uottawa.makerepo@gmail.com", subject:)

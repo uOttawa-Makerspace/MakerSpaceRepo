@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# A deleted account is mailed nothing. Every mail is queued while the account is live, then the account is deleted
-# and the job runs.
+# A deleted account is mailed nothing. A mail to somebody else that names it is still sent, with the name marked
+# for staff. Every mail is queued while the account is live, then the account is deleted and the job runs.
 RSpec.describe "Mails and deleted accounts", type: :mailer,
                                              mutant_expression: ["ApplicationMailer*", "JobOrderMailer*",
                                                                  "MsrMailer*", "DisplayUser*"] do
@@ -115,6 +115,7 @@ RSpec.describe "Mails and deleted accounts", type: :mailer,
       deliver_after_deleting(member, MsrMailer.issue_email_copy_to_team("Pat", member.email, "Broken", "Text", true,
                                                                        account: member))
       expect(recipients).to eq(["uottawa.makerepo@gmail.com"])
+      expect(html_of(delivered.first)).to include("Pat Deleted (deleted account) (")
     end
   end
 
@@ -139,6 +140,39 @@ RSpec.describe "Mails and deleted accounts", type: :mailer,
       member.soft_delete!
       MsrMailer.finishing_exam(Exam.find(exam.id).user, exam, result: :passed).deliver_later
       perform_enqueued_jobs
+      expect(delivered).to be_empty
+    end
+
+    it "tells staff the result of a trainee deleted before the job ran, marking the name" do
+      deliver_after_deleting(member, MsrMailer.exam_results_staff(member, exam, result: :passed))
+      expect(recipients).to eq([fixture[:trainer].email])
+      expect(delivered.first.subject).to include("Pat (deleted account)")
+      expect(html_of(delivered.first)).to include("Pat Deleted (deleted account)")
+    end
+
+    it "tells staff the result of a trainee deleted before the mail was queued" do
+      exam
+      member.soft_delete!
+      MsrMailer.exam_results_staff(Exam.find(exam.id).user, Exam.find(exam.id), result: :passed).deliver_later
+      perform_enqueued_jobs
+      expect(recipients).to eq([fixture[:trainer].email])
+      expect(delivered.first.subject).to include("(deleted account)")
+    end
+
+    it "names the trainee it is given" do
+      other = create(:user, :regular_user, name: "Robin Given")
+      MsrMailer.exam_results_staff(other, exam, result: :passed).deliver_now
+      expect(delivered.first.subject).to include("Robin")
+    end
+
+    it "marks the trainee in the staff member's language" do
+      fixture[:trainer].update!(locale: "fr")
+      deliver_after_deleting(member, MsrMailer.exam_results_staff(member, exam, result: :passed))
+      expect(delivered.first.subject).to include("Pat (compte supprimé)")
+    end
+
+    it "drops the exam results for a deleted staff member" do
+      deliver_after_deleting(fixture[:trainer], MsrMailer.exam_results_staff(member, exam, result: :passed))
       expect(delivered).to be_empty
     end
 
@@ -168,9 +202,25 @@ RSpec.describe "Mails and deleted accounts", type: :mailer,
 
     def volunteer_notice = MsrMailer.send_notification_to_volunteer_for_joining_task(task.id, member.id, staff.id)
 
+    it "tells staff that a volunteer deleted since joined, marking the name" do
+      deliver_after_deleting(member, staff_notice)
+      expect(recipients).to eq([staff.email])
+      expect(html_of(delivered.first)).to include("Pat deleted (deleted account)")
+    end
+
+    it "drops the join notice for a deleted staff member" do
+      deliver_after_deleting(staff, staff_notice)
+      expect(delivered).to be_empty
+    end
+
     it "drops the join confirmation for a deleted volunteer" do
       deliver_after_deleting(member, volunteer_notice)
       expect(delivered).to be_empty
+    end
+
+    it "gives a volunteer the address of their live staff contact" do
+      volunteer_notice.deliver_now
+      expect(html_of(delivered.first)).to include(staff.email)
     end
 
     it "gives the team address to a volunteer whose staff contact was deleted" do
@@ -190,6 +240,13 @@ RSpec.describe "Mails and deleted accounts", type: :mailer,
       request = create(:volunteer_task_request, user: member, volunteer_task: task)
       deliver_after_deleting(member, MsrMailer.send_notification_for_task_request_update(request.id))
       expect(delivered).to be_empty
+    end
+
+    it "reports a printer issue of a reporter deleted since, marking the name" do
+      issue = create(:printer_issue, reporter: member)
+      deliver_after_deleting(member, MsrMailer.new_printer_issue(issue, staff.email))
+      expect(recipients).to eq([staff.email])
+      expect(html_of(delivered.first)).to include("Pat Deleted (deleted account)")
     end
   end
 
@@ -260,6 +317,31 @@ RSpec.describe "Mails and deleted accounts", type: :mailer,
         deliver_after_deleting(customer, build.call(order.id))
         expect(delivered).to be_empty
       end
+    end
+
+    it "tells a staff member about their assignment, marking a deleted customer's name" do
+      deliver_after_deleting(customer, JobOrderMailer.staff_assigned(order.id, staff.id))
+      expect(recipients).to eq([staff.email])
+      expect(html_of(delivered.first)).to include("Pat Deleted (compte supprimé)", "Pat Deleted (deleted account)")
+    end
+
+    it "names a live customer unmarked in both languages of the assignment mail" do
+      JobOrderMailer.staff_assigned(order.id, staff.id).deliver_now
+      html = html_of(delivered.first)
+      expect(html.scan("Pat Deleted").size).to eq(2)
+      expect(html).not_to include("(deleted account)", "(compte supprimé)")
+    end
+
+    it "tells a staff member about an order that never named an account" do
+      order.update_columns(user_id: nil)
+      JobOrderMailer.staff_assigned(order.id, staff.id).deliver_now
+      expect(recipients).to eq([staff.email])
+      expect(html_of(delivered.first)).to include("Utilisateur supprimé", "Deleted user")
+    end
+
+    it "drops the assignment mail for a staff member deleted since" do
+      deliver_after_deleting(staff, JobOrderMailer.staff_assigned(order.id, staff.id))
+      expect(delivered).to be_empty
     end
   end
 end

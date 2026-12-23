@@ -11,12 +11,13 @@
 <% end %>
 
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;"><%= t("msr_mailer.account.hello", name: @staff.name) %></p>
+<% trainee = DisplayUser.marked(@user.name.titleize, deleted: @user.deleted?) %>
 <p style="font-family: sans-serif; font-size: 14px; font-weight: normal; margin: 0; margin-bottom: 15px;">
   <%= t(".responsible") %>
   <b><%= t(".session", training: @training_session.training.localized_name, date: l(@training_session.created_at, format: :exam_session_mail)) %></b> </br>
-  <%= t(".result.#{@exam.status}", default: :"msr_mailer.exam_results_staff.result.other", name: @user.name.titleize, score: @exam.score, status: @exam.status) %> <br />
+  <%= t(".result.#{@exam.status}", default: :"msr_mailer.exam_results_staff.result.other", name: trainee, score: @exam.score, status: @exam.status) %> <br />
   <% if @result == :failed_no_attempts_left %>
-    <%= t(".no_attempts_left", name: @user.name.titleize) %>
+    <%= t(".no_attempts_left", name: trainee) %>
   <% elsif @result == :failed_no_questions %>
     <%= t(".no_retake") %>
   <% else %>
