@@ -84,12 +84,7 @@ class JobTasksController < SessionsController
   # What the options step lists, with the lookups it needs per option made once for all of them: the task's own rows
   # (with their uploaded file) and, for job-wide options, the other task of the order that already selected them.
   def load_options_step
-    @options = JobOption
-      .joins(:job_types)
-      .where(job_types: { id: @job_task.job_type_id })
-      .where("job_options.is_deleted = FALSE OR job_options.id IN (?)",
-            @job_task.job_task_options.pluck(:job_option_id))
-      .order(:id)
+    @options = @job_task.available_job_options.order(:id)
     @task_options_by_option = @job_task.job_task_options.includes(option_file_attachment: :blob).index_by(&:job_option_id)
     @other_task_by_option = @job_task.other_task_ids_using(@options.select(&:is_job_wide).map(&:id))
   end
@@ -149,12 +144,14 @@ class JobTasksController < SessionsController
   def apply_task_update!
     use_custom_service! if params[:job_task] && params[:job_task][:job_service_id] == "custom"
 
+    # The task's own fields first: its options are checked against the job type this request leaves it with.
+    @job_task.update!(job_task_params.except(:job_task_options_attributes)) if job_task_params.present?
+
     submitted_options = submitted_task_options
     save_task_options!(submitted_options)
     # Remove options that weren't submitted (if on that step of form)
     remove_unsubmitted_options!(submitted_options.keys) if params[:step].to_i == 3
 
-    @job_task.update!(job_task_params.except(:job_task_options_attributes)) if job_task_params.present?
     @job_task.prefix_file_names
     @job_task = create_next_task! if params[:add_another] == "true"
   end
@@ -173,9 +170,9 @@ class JobTasksController < SessionsController
   # Update or create options
   def save_task_options!(submitted_options)
     submitted_options.each do |job_option_id, attrs|
-      @job_task.job_task_options
-              .find_or_initialize_by(job_option_id: job_option_id)
-              .update!(attrs.except(:_destroy, :id))
+      task_option = @job_task.job_task_options.find_or_initialize_by(job_option_id: job_option_id)
+      task_option.assign_attributes(attrs.except(:_destroy, :id))
+      task_option.save!(context: :wizard)
     end
   end
 
@@ -228,11 +225,9 @@ class JobTasksController < SessionsController
   def job_task_params
     params.require(:job_task).permit(
       :job_type_id,
-      :comments,
       :job_service_id,
       job_task_options_attributes: [:id, :job_option_id, :option_file, :_destroy],
-      user_files: [],
-      staff_files: []
+      user_files: []
     )
   rescue ActionController::ParameterMissing
     {}
