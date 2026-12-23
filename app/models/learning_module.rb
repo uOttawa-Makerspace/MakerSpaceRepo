@@ -203,6 +203,8 @@ class LearningModule < ApplicationRecord
   # Notes what this save does to the package, for process_scorm_package. It is a new one when it is not the file
   # attached until now, stored already (a direct upload) or not. The edit form sends the current file back when
   # no other is chosen, which is no change.
+  # A new package, or the removal of the attached one, puts the status back to pending with a new time. That time is
+  # the claim of a running extraction, which therefore publishes nothing.
   def note_scorm_package_change
     change = attachment_changes['scorm_package']
     @scorm_package_changed =
@@ -210,7 +212,7 @@ class LearningModule < ApplicationRecord
     @scorm_package_cleared = change.is_a?(ActiveStorage::Attached::Changes::DeleteOne)
 
     # Pending from this save on, so the old package's status is not shown for the new one
-    return unless @scorm_package_changed
+    return unless @scorm_package_changed || (@scorm_package_cleared && scorm_package_blob)
 
     # A job may have written the row since it was loaded: written even when they look unchanged here
     scorm_status_will_change!

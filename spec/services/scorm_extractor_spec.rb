@@ -149,6 +149,24 @@ RSpec.describe ScormExtractor do
       expect(lm.reload.scorm_status).to eq("ready")
     end
 
+    it "unpacks the package that is attached when it claims the module, and marks it ready" do
+      lm = module_with(files)
+      ScormExtractor.extract(lm)
+      newer = zip_io("imsmanifest.xml" => format(MANIFEST, href: "b.html"), "b.html" => "2")
+      replaced = false
+      allow(LearningModule).to receive(:unscope).and_wrap_original do |original, *args|
+        unless replaced
+          replaced = true
+          LearningModule.find(lm.id).scorm_package.attach(io: newer, filename: "b.zip", content_type: "application/zip")
+        end
+        original.call(*args)
+      end
+
+      ScormExtractor.extract(lm)
+
+      expect(lm.reload).to have_attributes(scorm_status: "ready", scorm_entry_point: "b.html")
+    end
+
     it "does not publish its result when a retry took over meanwhile" do
       lm = module_with(files)
       allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_wrap_original do |m, **args|
@@ -159,6 +177,54 @@ RSpec.describe ScormExtractor do
       lm.reload
       expect(lm.scorm_status).to eq("processing")
       expect(lm.scorm_package_files).not_to be_attached
+    end
+  end
+
+  describe "a package removed while it is extracted",
+    mutant_expression: ["ScormExtractor*", "LearningModule#note_scorm_package_change"] do
+    let(:files) { { "imsmanifest.xml" => format(MANIFEST, href: "a.html"), "a.html" => "1" } }
+
+    def remove_package_during_upload(record)
+      removed = false
+      allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_wrap_original do |original, **args|
+        unless removed
+          removed = true
+          other = LearningModule.find(record.id)
+          other.update!(scorm_package: "")
+          other.process_scorm_package
+        end
+        original.call(**args)
+      end
+    end
+
+    it "publishes nothing and keeps none of the uploaded files" do
+      lm = module_with(files)
+      remove_package_during_upload(lm)
+
+      ScormExtractor.extract(lm)
+
+      expect(lm.reload.scorm_package).not_to be_attached
+      expect(lm.scorm_package_files).not_to be_attached
+      expect(lm).to have_attributes(scorm_status: "pending", scorm_prefix: nil, scorm_error: nil)
+      expect(ActiveStorage::Blob.where("key LIKE ?", "scorm/learning_modules/test_#{lm.id}_%")).to be_empty
+    end
+
+    it "does nothing for a package that was removed before its extraction began" do
+      lm = module_with(files)
+      LearningModule.find(lm.id).update!(scorm_package: "")
+
+      expect { ScormExtractor.extract(lm) }.not_to raise_error
+
+      expect(lm.reload).to have_attributes(scorm_prefix: nil, scorm_error: nil)
+      expect(lm).not_to be_scorm_failed
+    end
+
+    it "leaves the status alone when a module without a package is saved" do
+      lm = create(:learning_module)
+
+      lm.update!(scorm_package: "")
+
+      expect(lm.reload.scorm_status_changed_at).to be_nil
     end
   end
 
