@@ -146,6 +146,33 @@ RSpec.describe KeyRequest, type: :model do
       expect(kr.reload).to have_attributes(status: "denied", denial_reason: "Missing supervisor")
     end
 
+    it "submits once when the copy it was asked on is stale" do
+      kr = request_in(:in_progress)
+      stale = described_class.find(kr.id)
+      expect(kr.submit).to be_truthy
+      expect(stale.submit).to be_falsey
+      expect(stale.errors).to be_empty
+    end
+
+    it "does not take back an approval given since the request was loaded" do
+      kr = request_in(:in_progress)
+      stale = described_class.find(kr.id)
+      kr.update!(status: :approved)
+
+      expect(stale.submit).to be_falsey
+      expect(kr.reload.status).to eq("approved")
+    end
+
+    it "clears the reason of a denial made since the request was loaded" do
+      kr = request_in(:in_progress)
+      stale = described_class.find(kr.id)
+      expect(kr.submit).to be_truthy
+      expect(kr.deny("Missing supervisor")).to be_truthy
+
+      expect(stale.submit).to be_truthy
+      expect(kr.reload).to have_attributes(status: "waiting_for_approval", denial_reason: nil)
+    end
+
     it "leaves the reason of an in-progress request empty" do
       kr = request_in(:in_progress)
       expect(kr.submit).to be_truthy

@@ -154,7 +154,6 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       KeyRequestsController#normalize_boolean_fields
       KeyRequestsController#redirect_to_first_step
       KeyRequestsController#submit_key_request
-      KeyRequestsController#submit_refusal
       KeyRequestsController#wizard_step
     ] do
     let!(:staff) { sign_in_as(:staff) }
@@ -247,11 +246,11 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       end
     end
 
-    it "goes back to the first step with a message when the model refuses the submission" do
+    it "goes to the request page with a message when the model refuses the submission without an error" do
       kr.update!(answers)
       allow_any_instance_of(KeyRequest).to receive(:submit).and_return(false)
       patch key_request_steps_path(key_request_id: kr.id, step: 6)
-      expect(response).to redirect_to(key_request_steps_path(key_request_id: kr.id, step: 1))
+      expect(response).to redirect_to(key_request_path(kr.id))
       expect(flash[:alert]).to eq("This key request was already submitted, so it cannot be submitted again.")
     end
 
@@ -296,6 +295,22 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       expect(response).to redirect_to(key_request_path(kr.id))
       expect(flash[:notice]).to start_with("You have successfully submitted the key request form")
       expect(kr.reload.status).to eq("waiting_for_approval")
+    end
+
+    it "says it was already submitted when another request submitted it first, and mails nobody" do
+      kr.update!(answers.merge(read_lab_rules: true, read_policies: true, read_agreement: true))
+      allow_any_instance_of(KeyRequest).to receive(:submit).and_wrap_original do |original|
+        KeyRequest.where(id: kr.id).update_all(status: KeyRequest.statuses.fetch("approved"))
+        original.call
+      end
+      ActionMailer::Base.deliveries.clear
+      perform_enqueued_jobs { patch key_request_steps_path(key_request_id: kr.id, step: 6) }
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(response).to redirect_to(key_request_path(kr.id))
+      follow_redirect!
+      expect(Nokogiri::HTML(response.body).css("[role=alert]").text.squish)
+        .to include("This key request was already submitted, so it cannot be submitted again.")
+      expect(kr.reload.status).to eq("approved")
     end
 
     %i[approved waiting_for_approval].each do |status|

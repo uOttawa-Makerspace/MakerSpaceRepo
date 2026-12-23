@@ -901,8 +901,6 @@
 2	KeyRequestsController#set_key_request
 3	KeyRequestsController#show
 3	KeyRequestsController#steps
-1	KeyRequestsController#submit_key_request
-1	KeyRequestsController#submit_refusal
 32	KeyRequestsController#update_steps
 5	KeyRequestsController#wizard_step
 23	KeyTransaction#close!
