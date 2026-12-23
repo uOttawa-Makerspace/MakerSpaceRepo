@@ -19,9 +19,11 @@ services:
       DB_PASSWORD: password
       RAILS_ENV: development
       SOLID_QUEUE_IN_PUMA: "true"
+    # On this computer only. To open the app from a phone on the same network, put DEV_BIND=0.0.0.0 in
+    # .devcontainer/.env (git-ignored) and rebuild the container; take it out again afterwards.
     ports:
-      - "3000:3000"
-      - "3036:3036" # Vite Dev Server HMR
+      - "${DEV_BIND:-127.0.0.1}:3000:3000"
+      - "127.0.0.1:3036:3036" # Vite Dev Server HMR
     depends_on:
       - db
 
@@ -37,8 +39,9 @@ services:
       POSTGRES_PASSWORD: password
     volumes:
       - pg_data:/var/lib/postgresql/data
+    # On this computer only: a development database is not for the network.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
 volumes:
   bundle_cache:
