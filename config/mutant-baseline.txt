@@ -1887,7 +1887,7 @@
 2	Staff::UnavailabilitiesController#series_rule
 4	Staff::UnavailabilitiesController#staff_params
 4	Staff::UnavailabilitiesController#target_user
-8	Staff::UnavailabilitiesController#update
+6	Staff::UnavailabilitiesController#update
 15	Staff::UnavailabilitiesController#update_external_unavailabilities
 1	Staff::UnavailabilitiesController#update_single_unavailability
 65	StaffAreaController#require_space
