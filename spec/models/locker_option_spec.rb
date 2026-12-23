@@ -3,6 +3,40 @@
 require "rails_helper"
 
 RSpec.describe LockerOption, type: :model do
+  describe "the photos in .locker_product_info" do
+    let(:gid) { "gid://shopify/Product/1" }
+    let(:info) { described_class.locker_product_info }
+
+    before { described_class.locker_product_link = gid }
+
+    def shopify_answers(product) = allow(Payments::ShopifyCatalog).to receive(:product).with(gid).and_return(product)
+
+    it "reads the photo of the product and of each variant where the query asks for it" do
+      shopify_answers(shopify_locker_product(gid, photo: "https://cdn.example/lockers.jpg", variants: [
+                                               shopify_locker_variant("v1", photo: "https://cdn.example/small.jpg"),
+                                               shopify_locker_variant("v2")
+                                             ]))
+
+      expect(info[:image]).to eq("https://cdn.example/lockers.jpg")
+      images = info[:variants].transform_values { |v| v[:image] }
+      expect(images).to eq("v1" => "https://cdn.example/small.jpg", "v2" => nil)
+    end
+
+    it "has no photo for media without a picture" do
+      product = shopify_locker_product(gid, variants: [])
+      product["media"] = { "nodes" => [{ "preview" => { "image" => nil } }] }
+      shopify_answers(product)
+
+      expect(info[:image]).to be_nil
+    end
+
+    it "keeps only the details the pages read" do
+      shopify_answers(shopify_locker_product(gid, variants: []))
+
+      expect(info.keys).to contain_exactly(:title, :status, :id, :image, :variants)
+    end
+  end
+
   describe ".locker_product_info" do
     let(:gid) { "gid://shopify/Product/1" }
     let(:product) do

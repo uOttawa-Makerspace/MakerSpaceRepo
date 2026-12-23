@@ -42,9 +42,8 @@ class LockerOption < ApplicationRecord
     {
       title: product['title'],
       status: product['status'],
-      updated_at: product['updated_at'],
       id: product['id'],
-      image: product['media']['nodes'].first&.dig('preview', 'image', 'url'),
+      image: first_photo(product['media']),
       variants:
         product['variants']['nodes'].each_with_object({}) do |node, memo|
           memo[node['id']] = {
@@ -53,7 +52,7 @@ class LockerOption < ApplicationRecord
             title: node['title'],
             price: node['price'],
             sku: node['sku'],
-            image: node['media']['nodes'].first&.dig('preview', 'url')
+            image: first_photo(node['media'])
           }
         end
     }
@@ -62,6 +61,13 @@ class LockerOption < ApplicationRecord
     HandledError.report(e, source: "locker_option.locker_product_info")
     nil
   end
+
+  # The address of the first photo in the `media` of a product or of a variant, as
+  # Payments::ShopifyCatalog.product_query asks for it; nil without one.
+  def self.first_photo(media)
+    media['nodes'].first&.dig('preview', 'image', 'url')
+  end
+  private_class_method :first_photo
 
   # Sitewide locker disable switch
   def self.lockers_enabled=(enabled)
