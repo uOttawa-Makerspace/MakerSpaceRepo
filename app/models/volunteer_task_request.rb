@@ -58,6 +58,16 @@ class VolunteerTaskRequest < ApplicationRecord
     user.with_lock { pay_hours if !award_paid? && pay_cc_money }
   end
 
+  # Stores the member's request for the task's hours unless one is open or approved (a rejected one may be sent
+  # again). Decided under the member's row lock, as pay_award does, so two asks at the same moment store one.
+  # Returns the new request, unsaved with its errors when it could not be saved, or nil when there already is one.
+  def self.file_for(user, volunteer_task)
+    user.with_lock do
+      asked = where(user: user, volunteer_task: volunteer_task, approval: [nil, true])
+      new(user: user, volunteer_task: volunteer_task).tap(&:save) unless asked.exists?
+    end
+  end
+
   # The requests whose user name, username, task title or space name contain the text typed
   # (see SearchableByText); a blank text keeps every request.
   def self.filter_by_attribute(value)

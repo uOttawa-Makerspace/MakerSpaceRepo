@@ -85,30 +85,10 @@ class VolunteerTaskRequestsController < SessionsController
 
   def create_request
     volunteer_task = VolunteerTask.find(params[:id])
-    unless volunteer_task.volunteer_task_joins.joined.exists?(user_id: current_user.id)
-      flash[:alert] = I18n.t("volunteer_area.flash.request_not_assigned")
-      return redirect_back(fallback_location: root_path)
-    end
-    if VolunteerTaskRequest
-         .where(volunteer_task_id: volunteer_task.id, user_id: current_user.id)
-         .where("approval IS NULL OR approval = ?", true)
-         .exists?
-      flash[:alert] = I18n.t("volunteer_area.flash.request_already_sent")
-      return redirect_back(fallback_location: root_path)
-    end
-    volunteer_task_request = VolunteerTaskRequest.new(
-      volunteer_task_id: volunteer_task.id,
-      user_id: current_user.id
-    )
-
-    if volunteer_task_request.save
-      MsrMailer.send_notification_for_task_request(
-        volunteer_task.id,
-        volunteer_task_request.user_id
-      ).deliver_later
-      flash[:notice] = I18n.t("volunteer_area.flash.request_sent")
+    if volunteer_task.volunteer_task_joins.joined.exists?(user_id: current_user.id)
+      send_task_request(volunteer_task)
     else
-      flash[:alert] = validation_message(volunteer_task_request, "errors.volunteer.task_requests.not_created")
+      flash[:alert] = I18n.t("volunteer_area.flash.request_not_assigned")
     end
     redirect_back(fallback_location: root_path)
   end
@@ -145,6 +125,19 @@ class VolunteerTaskRequestsController < SessionsController
   def paginate_list(scope, tab)
     pagy(scope, page_key: "page_#{tab}", limit: 15, path: volunteer_task_requests_path,
                 querify: ->(query) { query["tab"] = tab })
+  end
+
+  # Files the signed-in member's request and mails them; only the call that stored it mails.
+  def send_task_request(volunteer_task)
+    volunteer_task_request = VolunteerTaskRequest.file_for(current_user, volunteer_task)
+    if volunteer_task_request.nil?
+      flash[:alert] = t("volunteer_area.flash.request_already_sent")
+    elsif volunteer_task_request.persisted?
+      MsrMailer.send_notification_for_task_request(volunteer_task.id, volunteer_task_request.user_id).deliver_later
+      flash[:notice] = t("volunteer_area.flash.request_sent")
+    else
+      flash[:alert] = validation_message(volunteer_task_request, "errors.volunteer.task_requests.not_created")
+    end
   end
 
   # Applies the staff decision under the request's row lock and says what happened. The award is paid inside

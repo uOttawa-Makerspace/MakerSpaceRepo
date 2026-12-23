@@ -2240,7 +2240,7 @@
 1	VolunteerTaskRequest#volunteer_task_join
 2	VolunteerTaskRequestsController#already_approved?
 13	VolunteerTaskRequestsController#apply_approval
-17	VolunteerTaskRequestsController#create_request
+4	VolunteerTaskRequestsController#create_request
 54	VolunteerTaskRequestsController#index
 1	VolunteerTaskRequestsController#own_approval?
 32	VolunteerTaskRequestsController#search_pending
