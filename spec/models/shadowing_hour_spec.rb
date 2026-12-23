@@ -294,6 +294,15 @@ RSpec.describe ShadowingHour, "the Google client", type: :model do
     expect(described_class.delete_event("e1", "Makerspace")).to eq("error")
   end
 
+  it "reports a delete that could not reach Google the same way", mutant_expression: "ShadowingHour.delete_event" do
+    allow(service).to receive(:delete_event).and_raise(Faraday::ConnectionFailed, "down")
+    expect(Rails.error).to receive(:report)
+      .with(instance_of(Faraday::ConnectionFailed), handled: true, severity: :error,
+            context: { source: "shadowing_hour.delete_event", event_id: "e1" })
+
+    expect(described_class.delete_event("e1", "Makerspace")).to eq("error")
+  end
+
   it "says which shift's event Google reports cancelled",
     mutant_expression: [
       "ShadowingHour#report_cancelled", "ShadowingHour#create_calendar_event",
