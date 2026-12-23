@@ -280,6 +280,7 @@ RSpec.describe "Admin error messages", type: :request,
       "Admin::SpacesController#add_space_manager",
       "Admin::SpacesController#destroy",
       "Admin::SpacesController#update_staff_needed_calendars",
+      "Admin::SpacesController#update_sub_space",
       "Admin::SpacesController*",
     ] do
     let!(:space) { create(:space, name: "Alpha") }
