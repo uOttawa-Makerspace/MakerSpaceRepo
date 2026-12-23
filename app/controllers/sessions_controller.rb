@@ -45,8 +45,7 @@ class SessionsController < ApplicationController
         end
         format.json do
           render json: {
-                   error:
-                     "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at #{SUPPORT_EMAIL} to unlock your account#{CredentialAuthenticator.lock_wait_suffix(locked_user)}.",
+                   error: CredentialAuthenticator.locked_message(locked_user, support_email: SUPPORT_EMAIL),
                    support_email: SUPPORT_EMAIL
                  },
                  status: :unprocessable_content
