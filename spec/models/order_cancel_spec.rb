@@ -35,6 +35,14 @@ RSpec.describe Order, "#cancel!", mutant_expression: ["Order#cancel!", "Order#re
     expect(order.reload.cancelled_by).to eq(admin)
   end
 
+  it "refunds nothing to a second admin still holding the order as it was before the first one cancelled it" do
+    stale = Order.find(order.id)
+    Order.find(order.id).cancel!(by: admin)
+
+    expect { expect(stale.cancel!(by: create(:user, :admin))).to eq(:already_cancelled) }.not_to change(CcMoney, :count)
+    expect(order.reload.cancelled_by).to eq(admin)
+  end
+
   it "refuses an open cart and writes nothing" do
     cart = create(:order, user: buyer)
     expect { expect(cart.cancel!(by: admin)).to eq(:not_completed) }.not_to change(CcMoney, :count)
