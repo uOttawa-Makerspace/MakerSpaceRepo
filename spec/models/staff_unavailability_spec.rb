@@ -74,6 +74,15 @@ RSpec.describe StaffUnavailability, "#feed_rows", type: :model do
     }])
   end
 
+  it "marks an entry an admin created by its title, and reads one without a title" do
+    hours = { start_time: zone.local(2027, 3, 15, 9), end_time: zone.local(2027, 3, 15, 11) }
+    titled = create(:staff_unavailability, title: "Meeting (Admin)", **hours)
+    untitled = create(:staff_unavailability, title: nil, **hours)
+
+    expect(titled.feed_rows(week, row).sole[:extendedProps]).to include(isAdminCreated: true)
+    expect(untitled.feed_rows(week, row).sole[:extendedProps]).to include(isAdminCreated: nil)
+  end
+
   it "reads an empty repeat rule as a single entry" do
     hours = { start_time: zone.local(2027, 3, 15, 9), end_time: zone.local(2027, 3, 15, 11) }
     unavailability = create(:staff_unavailability, recurrence_rule: "", **hours)
