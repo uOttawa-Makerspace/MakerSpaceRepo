@@ -140,6 +140,7 @@ fr:
     pin: "Épingler la page"
     unpin: "Désépingler la page"
   users:
+    email_link_expired: "Ce lien a expiré ou a déjà été utilisé. Si votre courriel est déjà confirmé, connectez-vous. Sinon, demandez un nouveau lien."
     uottawa_proof_notice:
       title: "Confirmez votre adresse courriel uOttawa"
       category: "Votre profil indique que vous êtes %{identity}. Cette catégorie de prix est réservée aux étudiants, aux professeurs et aux employés de uOttawa, et elle demande une adresse courriel @uottawa.ca confirmée dans votre compte."

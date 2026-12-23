@@ -110,6 +110,7 @@ en:
     pin: "Pin Page"
     unpin: "Unpin Page"
   users:
+    email_link_expired: "This link has expired or has already been used. If your email is already confirmed, just sign in. Otherwise, request a new link."
     uottawa_proof_notice:
       title: "Confirm your uOttawa email address"
       category: "Your profile says you are %{identity}. This price category is for uOttawa students, faculty and staff, and it needs a confirmed @uottawa.ca email address on your account."
