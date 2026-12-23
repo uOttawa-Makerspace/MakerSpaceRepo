@@ -108,6 +108,13 @@ RSpec.describe CredentialAuthenticator do
     user.admin_lock!
     expect(described_class.lock_wait_suffix(user)).to eq("")
   end
+
+  it "words the wait of a timed lockout exactly, and nothing without an account or a lock" do
+    expect([described_class.lock_wait_suffix(nil), described_class.lock_wait_suffix(user)]).to eq(["", ""])
+
+    user.update_columns(locked: true, locked_until: 5.minutes.from_now)
+    expect(described_class.lock_wait_suffix(user)).to eq(" or wait 5 minutes")
+  end
 end
 
 RSpec.describe CredentialAuthenticator, "#candidate" do

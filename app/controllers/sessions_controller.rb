@@ -38,26 +38,27 @@ class SessionsController < ApplicationController
       elsif @sign_in_refusal == :locked
         locked_user = User.username_or_email(params[:username_email])
         format.html do
-          flash.now[:alert] = ActionController::Base.helpers.sanitize("""
-          Your account has been locked due to too many failed login attempts. 
-          Use the unlock link in your email, or #{view_context.link_to('contact an administrator', "mailto:#{SUPPORT_EMAIL}?subject=Account%20Locked", class: 'text-primary')} 
-          to unlock your account#{lock_wait_suffix(locked_user)}.
-          """)
+          flash.now[:alert] = t("sessions.refusals.locked_html",
+                                contact_link: view_context.link_to(t("sessions.refusals.contact_administrator"),
+                                                                   "mailto:#{SUPPORT_EMAIL}?subject=Account%20Locked",
+                                                                   class: "text-primary"),
+                                wait: page_lock_wait(locked_user))
           render :login, status: :unprocessable_content
         end
         format.json do
           render json: {
                    error:
-                     "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at #{SUPPORT_EMAIL} to unlock your account#{lock_wait_suffix(locked_user)}.",
+                     "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at #{SUPPORT_EMAIL} to unlock your account#{CredentialAuthenticator.lock_wait_suffix(locked_user)}.",
                    support_email: SUPPORT_EMAIL
                  },
                  status: :unprocessable_content
         end
       elsif @sign_in_refusal == :unconfirmed
         format.html do
-          flash.now[
-            :alert
-          ] = ActionController::Base.helpers.sanitize("Please confirm your account before logging in, you can resend the email #{view_context.link_to "here", resend_email_confirmation_path(email: params[:username_email]), class: "text-primary"}")
+          flash.now[:alert] = t("sessions.refusals.unconfirmed_html",
+                                resend_link: view_context.link_to(t("sessions.refusals.resend_here"),
+                                                                  resend_email_confirmation_path(email: params[:username_email]),
+                                                                  class: "text-primary"))
           render :login
         end
         format.json do
@@ -78,7 +79,7 @@ class SessionsController < ApplicationController
       else
         # An unknown account and a wrong password get the same answer.
         format.html do
-          flash.now[:alert] = INVALID_CREDENTIALS_MESSAGE
+          flash.now[:alert] = t("sessions.refusals.invalid_credentials")
           render :login, status: :unprocessable_content
         end
         format.json { render json: { error: INVALID_CREDENTIALS_MESSAGE }, status: :unprocessable_content }

@@ -372,4 +372,65 @@ RSpec.describe "CSRF protection", type: :request, mutant_expression: "Applicatio
       end
     end
   end
+
+  # Programs and page scripts read these answers: compared as bytes, with French asked for.
+  describe "the refusal of a stale request that is not a page form" do
+    def stale_post(path, headers = {})
+      log_in!
+      post path, params: { locale: "fr" }, headers: headers, without_csrf_token: true
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "stays in English for JSON" do
+      stale_post("/logout.json")
+      expect(response.body).to eq("{\"error\":\"Your session changed; please try again.\"}")
+    end
+
+    it "stays in English for a background (XHR) request" do
+      stale_post(perform_logout_path, { "X-Requested-With" => "XMLHttpRequest" })
+      expect(response.body).to eq(stale_form_message)
+    end
+
+    it "stays in English plain text for a script and for another format" do
+      stale_post(perform_logout_path, { "ACCEPT" => "text/javascript" })
+      expect([response.media_type, response.body]).to eq(["text/plain", stale_form_message])
+
+      post perform_logout_path, params: { locale: "fr" }, headers: { "ACCEPT" => "application/xml" },
+                                without_csrf_token: true
+      expect([response.media_type, response.body]).to eq(["text/plain", stale_form_message])
+    end
+  end
+
+  # The message a person reads after the redirect follows the page's language.
+  describe "the message of a stale page form" do
+    include SamlAuthnRequestHelper
+
+    let(:wiki_page) { "/saml/auth?#{{ SAMLRequest: authn_request }.to_query}" }
+
+    def alert_text = Nokogiri::HTML(response.body).at_css(".alert").text.squish
+
+    texts = { en: "Your session changed; please try again.", fr: "Votre session a changé; veuillez réessayer." }
+
+    texts.each do |locale, text|
+      it "is shown in #{locale} to a guest on the sign-in page" do
+        get login_path(locale: locale)
+        post login_authentication_path, params: { username_email: user.username, password: password },
+                                        headers: { "Referer" => "http://www.example.com#{login_path}" },
+                                        without_csrf_token: true
+        follow_redirect!
+
+        expect(alert_text).to eq(text)
+      end
+
+      it "is flashed in #{locale} to a signed-in person sent back to the wiki's sign-in page" do
+        log_in!
+        get root_path(locale: locale)
+        post wiki_page, params: { submit: "current_user" },
+                        headers: { "Referer" => "http://www.example.com#{wiki_page}" }, without_csrf_token: true
+
+        expect(response).to redirect_to(wiki_page)
+        expect(flash[:alert]).to eq(text)
+      end
+    end
+  end
 end

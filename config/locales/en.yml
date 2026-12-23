@@ -183,6 +183,13 @@ en:
     account_created: "Account has been created, please look in your emails to confirm your email address."
     already_signed_in: "You are already signed in."
     account_deactivated: "This account has been deactivated. Please contact %{support_email}."
+    refusals:
+      invalid_credentials: "Incorrect username, email or password."
+      locked_html: "Your account has been locked due to too many failed login attempts. Use the unlock link in your email, or %{contact_link} to unlock your account%{wait}."
+      contact_administrator: "contact an administrator"
+      unconfirmed_html: "Please confirm your account before logging in, you can resend the email %{resend_link}"
+      resend_here: "here"
+      or_wait: " or wait %{time}"
     login:
       sign_in: "Sign In"
       username_or_email: "Username or Email Address"
@@ -434,6 +441,10 @@ en:
       currently_signed_in_as: "You are current signed in as"
       please_sign_in: "Please sign in using your MakerRepo account."
       too_many_requests: "Too many requests. Please wait a few minutes and try again."
+      invalid_credentials: "Invalid username/password"
+      locked: "Your account has been locked due to too many failed login attempts. Use the unlock link in your email or contact an administrator at %{support_email} to unlock your account%{wait}."
+      unconfirmed: "Please confirm your account before logging in. You can resend the confirmation email from the MakerRepo login page."
+      invalid_request: "Invalid request"
     post:
       redirecting: "Redirecting\u2026"
       redirect: "Click here if you are not redirected within 5 seconds"

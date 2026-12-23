@@ -213,6 +213,13 @@ fr:
     account_created: "Votre compte a été créé. Veuillez consulter vos courriels pour confirmer votre adresse courriel."
     already_signed_in: "Vous êtes déjà connecté."
     account_deactivated: "Ce compte a été désactivé. Veuillez communiquer avec %{support_email}."
+    refusals:
+      invalid_credentials: "Nom d'utilisateur, adresse courriel ou mot de passe incorrect."
+      locked_html: "Votre compte a été verrouillé après un trop grand nombre de tentatives de connexion infructueuses. Utilisez le lien de déverrouillage reçu par courriel ou %{contact_link} pour déverrouiller votre compte%{wait}."
+      contact_administrator: "communiquez avec un administrateur"
+      unconfirmed_html: "Veuillez confirmer votre compte avant de vous connecter. Vous pouvez renvoyer le courriel de confirmation %{resend_link}."
+      resend_here: "ici"
+      or_wait: " ou patientez %{time}"
     login:
       sign_in: "Connexion"
       username_or_email: "Nom d'utilisateur ou adresse courriel"
@@ -464,6 +471,10 @@ fr:
       currently_signed_in_as: "Vous êtes connecté en tant que"
       please_sign_in: "Veuillez vous connecter avec votre compte MakerRepo."
       too_many_requests: "Trop de demandes. Veuillez patienter quelques minutes et réessayer."
+      invalid_credentials: "Nom d'utilisateur, adresse courriel ou mot de passe incorrect."
+      locked: "Votre compte a été verrouillé après un trop grand nombre de tentatives de connexion infructueuses. Utilisez le lien de déverrouillage reçu par courriel ou communiquez avec un administrateur à l'adresse %{support_email} pour déverrouiller votre compte%{wait}."
+      unconfirmed: "Veuillez confirmer votre compte avant de vous connecter. Vous pouvez renvoyer le courriel de confirmation à partir de la page de connexion de MakerRepo."
+      invalid_request: "Demande non valide"
     post:
       redirecting: "Redirection en cours\u2026"
       redirect: "Cliquez ici si vous n'êtes pas redirigé d'ici 5 secondes"

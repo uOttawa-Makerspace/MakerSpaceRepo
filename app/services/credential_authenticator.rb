@@ -83,11 +83,17 @@ class CredentialAuthenticator
   end
   private_class_method :compare_dummy
 
-  # " or wait 5 minutes" for a timed (brute-force) lockout; nothing for an admin
-  # lock, which has no meaningful wait (99 years, or no end).
-  def self.lock_wait_suffix(user, verb = "wait")
-    return "" unless user&.timed_lockout?
+  # How long a timed (brute-force) lockout still lasts, in the current language; nil for an
+  # admin lock, which has no meaningful wait (99 years, or no end).
+  def self.lock_wait(user)
+    return unless user&.timed_lockout?
 
-    " or #{verb} #{ActionController::Base.helpers.distance_of_time_in_words(user.locked_until, Time.current)}"
+    ActionController::Base.helpers.distance_of_time_in_words(user.locked_until, Time.current)
+  end
+
+  # " or wait 5 minutes", the end of the English refusal that programs read; "" without a wait.
+  def self.lock_wait_suffix(user)
+    wait = lock_wait(user)
+    wait ? " or wait #{wait}" : ""
   end
 end

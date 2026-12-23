@@ -99,9 +99,10 @@ module ApplicationHelper
     user
   end
 
-  # " or wait 5 minutes" for a timed (brute-force) lockout (see CredentialAuthenticator).
-  def lock_wait_suffix(user, verb = "wait")
-    CredentialAuthenticator.lock_wait_suffix(user, verb)
+  # " or wait 5 minutes" in the page's language, for the refusals the sign-in pages show.
+  def page_lock_wait(user)
+    wait = CredentialAuthenticator.lock_wait(user)
+    wait ? I18n.t("sessions.refusals.or_wait", time: wait) : ""
   end
 
   def sign_out

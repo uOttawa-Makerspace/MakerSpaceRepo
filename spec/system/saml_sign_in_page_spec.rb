@@ -49,4 +49,16 @@ RSpec.describe "The wiki sign-in page", type: :system do
       expect_usable_on_a_phone
     end
   end
+
+  it "leaves space between the line above the message of a refused sign-in and its box" do
+    visit sign_in_page
+    fill_in "username", with: user.username
+    fill_in "password", with: "not-the-password"
+    click_button I18n.t("saml.login.sign_in", locale: :en)
+    expect(page).to have_css(".alert")
+
+    gap = page.evaluate_script("document.querySelector('.alert').getBoundingClientRect().top - " \
+                               "document.querySelector('.help').getBoundingClientRect().bottom")
+    expect(gap).to be >= 16
+  end
 end
