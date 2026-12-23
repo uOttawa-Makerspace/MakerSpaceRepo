@@ -166,11 +166,6 @@ class SubSpaceBooking < ApplicationRecord
   def status_attributes = { status: status, booking_status_id: booking_status_id }
   private :claim_pending, :status_attributes
 
-  # Gives every booking of the list the status, each through change_status!.
-  def self.change_status_of!(bookings, booking_status)
-    transaction { bookings.each { |booking| booking.change_status!(booking_status) } }
-  end
-
   # Checks everything except the status, for a new booking whose status is chosen after the checks.
   def valid_without_status?
     valid?(:without_status)

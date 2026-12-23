@@ -1984,7 +1984,6 @@
 5	SubSpaceBooking#stored_end_passed?
 3	SubSpaceBooking#times_not_in_past
 1	SubSpaceBooking#valid_without_status?
-1	SubSpaceBooking.change_status_of!
 4	SubSpaceBooking.current_status
 7	SubSpaceBooking.past_start_message
 6	SubSpaceBooking.start_in_past?
