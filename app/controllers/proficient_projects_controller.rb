@@ -246,7 +246,8 @@ class ProficientProjectsController < DevelopmentProgramsController
   def award(order_item)
     case (result = award_result(order_item))
     when :awarded
-      MsrMailer.send_results_pp(order_item, order_item.order.user, "Passed").deliver_now
+      member = order_item.order.user # nil for a deleted account, which is mailed nothing
+      MsrMailer.send_results_pp(order_item, member, "Passed").deliver_now if member
       flash[:notice] = t("proficient_projects.flash.approved")
     when :not_waiting
       flash[:alert] = I18n.t("errors.shop.projects.not_waiting")
@@ -271,7 +272,8 @@ class ProficientProjectsController < DevelopmentProgramsController
   def revoke(order_item)
     case (result = revoke_result(order_item))
     when :revoked
-      MsrMailer.send_results_pp(order_item, order_item.order.user, "Failed").deliver_now
+      member = order_item.order.user # nil for a deleted account, which is mailed nothing
+      MsrMailer.send_results_pp(order_item, member, "Failed").deliver_now if member
       flash[:alert_yellow] = t("proficient_projects.flash.revoked")
     when :not_waiting
       flash[:alert] = I18n.t("errors.shop.projects.not_waiting")

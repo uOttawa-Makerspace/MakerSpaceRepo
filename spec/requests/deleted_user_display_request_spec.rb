@@ -428,6 +428,46 @@ RSpec.describe "Pages that show a deleted user", type: :request,
       expect(response).to have_http_status(:ok)
       expect(page_text).to include("User: goneperson (deleted account)")
     end
+
+    def decide(action)
+      ActionMailer::Base.deliveries.clear
+      perform_enqueued_jobs do
+        post "/proficient_projects/#{action}_project",
+             params: { oi_id: item.id, order_item: { admin_comments: "Seen" } }
+      end
+    end
+
+    def expect_stored(status, flash_key, message)
+      expect(response).to redirect_to(requests_proficient_projects_path)
+      expect(flash[flash_key]).to eq(I18n.t("proficient_projects.flash.#{message}"))
+      expect(item.reload).to have_attributes(status: status, admin_comments: "Seen")
+    end
+
+    it "stores an approval with its badge, and mails nobody" do
+      decide("approve")
+
+      expect_stored("Awarded", :notice, "approved")
+      expect(Certification.where(user_id: gone.id, active: true).count).to eq(1)
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "stores a revocation, and mails nobody" do
+      decide("revoke")
+
+      expect_stored("Revoked", :alert_yellow, "revoked")
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    { "approve" => "passed", "revoke" => "failed" }.each do |action, outcome|
+      it "still mails a member whose account exists once on #{action}" do
+        gone.update_columns(deleted: false)
+        decide(action)
+
+        mail = ActionMailer::Base.deliveries.sole
+        expect(mail.to).to eq(["gone.person@uottawa.ca"])
+        expect(mail.html_part&.body&.decoded || mail.body.decoded).to include(outcome)
+      end
+    end
   end
 
   describe "key certification page (admin)", mutant_expression: "KeyCertificationsController#show" do
