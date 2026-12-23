@@ -2,6 +2,7 @@
 
 class Announcement < ApplicationRecord
   include Translatable
+  include DisplayUser
 
   # localized_description: the French text (description_fr) on French pages, the English one
   # (description) otherwise or when the French one is blank.
@@ -9,6 +10,7 @@ class Announcement < ApplicationRecord
 
   has_many :announcement_dismisses, dependent: :destroy
   belongs_to :user
+  display_user_for :user
 
   # The audiences an announcement can address: "all" is every visitor, signed in or not;
   # "regular_user" is every signed-in user.

@@ -46,7 +46,7 @@
             </td>
 
             <td class = "username">
-              <%= link_to a.user.name.titleize, user_path(a.user.username) %>
+              <%= staff_user_link(a.display_user, titleize: true) %>
               <br />
             </td>
 
