@@ -214,7 +214,7 @@ class RepositoriesController < SessionsController
     respond_to do |format|
       if @auth
         @authorized = true
-        authorized_repo_ids << @repository.id
+        repository_unlocks.remember(@repository)
         flash[:notice] = "Success"
         format.html do
           redirect_to repository_path(
