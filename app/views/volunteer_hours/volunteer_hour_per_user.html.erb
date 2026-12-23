@@ -5,14 +5,17 @@
     <h5><%= t('volunteer_area.hours.per_user.volunteers_html', count: @total_volunteers) %></h5>
     <h5><%= t('volunteer_area.hours.per_user.approved_html', hours: @total_volunteer_hour_approved) %></h5>
 
-    <% if !@users_with_volunteer_hours.blank? %>
+    <% if @query.present? || @users_with_volunteer_hours.any? %>
+      <%= form_with url: volunteer_hour_per_user_volunteer_hours_path, method: :get, class: 'd-flex gap-2 mb-3' do %>
+        <%= search_field_tag :query, @query, placeholder: t('volunteer_area.hours.per_user.find_placeholder'),
+                             aria: { label: t('volunteer_area.hours.per_user.find_placeholder') }, class: 'form-control' %>
+        <%= submit_tag t('common.names.search'), name: nil, class: 'btn btn-primary' %>
+      <% end %>
+    <% end %>
 
-      <input type="text" id="query" onkeyup="findSession('sessions-table')" placeholder="<%= t('volunteer_area.hours.per_user.find_placeholder') %>" class="form-control mx-auto">
-
-      <br />
-
-      <div>
-        <table class="table sessions-table">
+    <% if @users_with_volunteer_hours.any? %>
+      <div class="table-responsive">
+        <table class="table">
 
           <thead>
             <tr>
@@ -38,18 +41,26 @@
             </tr>
             <tr class="collapse row<%= i %>">
               <td colspan="3">
-                <table class="table sessions-table">
-                  <thead>
+                <table class="table">
+                  <tbody>
                   <% @reviewed_hours[user.id].each do |vh| %>
                     <tr>
-                      <th class = "volunteer_task">
-                        <%= link_to vh.volunteer_task.title, volunteer_task_path(vh.volunteer_task.id) %>
-                      </th>
-                      <th><%= t('volunteer_area.hours.per_user.time_worked', hours: vh.total_time) %></th>
-                      <th><%= return_approval(vh.approval) %></th>
+                      <td class="volunteer_task">
+                        <%= link_to vh.volunteer_task.localized_title, volunteer_task_path(vh.volunteer_task.id) %>
+                      </td>
+                      <td><%= l(vh.date_of_task, format: :volunteer_day) %></td>
+                      <td><%= t('volunteer_area.hours.per_user.time_worked', hours: vh.total_time) %></td>
+                      <td><%= return_approval(vh.approval) %></td>
+                      <% if current_user.admin? %>
+                        <td>
+                          <% if vh.correctable_by?(current_user) %>
+                            <%= link_to t('volunteer_area.hours.per_user.correct'), new_volunteer_hour_correction_path(vh) %>
+                          <% end %>
+                        </td>
+                      <% end %>
                     </tr>
                   <% end %>
-                  </thead>
+                  </tbody>
                 </table>
               </td>
             </tr>
@@ -59,6 +70,8 @@
         </table>
         <%= render PaginationComponent.new(pagy: @pagy) %>
       </div>
+    <% elsif @query.present? %>
+      <p><%= t('volunteer_area.hours.per_user.no_match', query: @query) %></p>
     <% end %>
   </div>
 </section>

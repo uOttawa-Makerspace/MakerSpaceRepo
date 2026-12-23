@@ -257,6 +257,11 @@ en:
           attributes:
             expires_at:
               after_family_cap: "must not be after the family cap"
+        volunteer_hour:
+          attributes:
+            base:
+              correction_invalid: "Enter a number of hours from 0 to 999.99, with at most 2 decimals."
+              correction_outdated: "Somebody else changed these hours while this form was open. They are now %{current}. Check them and save again."
         volunteer_task:
           attributes:
             photos:

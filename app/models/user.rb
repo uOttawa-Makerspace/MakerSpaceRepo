@@ -590,8 +590,13 @@ class User < ApplicationRecord
   def self.picker_search(term, viewer)
     return none if term.to_s.strip.length < PICKER_MIN_LENGTH
 
-    columns = picker_fields(viewer).map { |field| "users.#{field}" }
-    matching_text(term, *columns).by_name.limit(PICKER_LIMIT)
+    matching_picker_text(term, viewer).by_name.limit(PICKER_LIMIT)
+  end
+
+  # The users in the current scope that a "choose a user" picker would find for this viewer by the text typed.
+  # A blank text keeps every user.
+  def self.matching_picker_text(term, viewer)
+    matching_text(term, *picker_fields(viewer).map { |field| "users.#{field}" })
   end
 
   # Staff-facing substring search over name, email and username (accent- and

@@ -1167,6 +1167,19 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe ".matching_picker_text" do
+    it "keeps the users a picker would find for the viewer by the text, and every user for a blank one" do
+      zola = create(:user, name: "Zola Emile", username: "milesone")
+      other = create(:user, name: "Other Person", username: "othertwo")
+      both = User.where(id: [zola, other])
+
+      expect(both.matching_picker_text("zola", create(:user, :staff))).to contain_exactly(zola)
+      expect(both.matching_picker_text("zola", create(:user, :regular_user))).to be_empty
+      expect(both.matching_picker_text("miles", create(:user, :regular_user))).to contain_exactly(zola)
+      expect(both.matching_picker_text(" ", create(:user, :staff))).to contain_exactly(zola, other)
+    end
+  end
+
   describe ".picker_search" do
     let!(:target) { create(:user, name: "Émile Zola", username: "emilez") }
     let!(:other) { create(:user, name: "Someone Else", username: "someoneelse") }

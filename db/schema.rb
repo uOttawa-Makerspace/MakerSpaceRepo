@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -90,7 +90,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
     t.index ["actor_id", "occurred_at"], name: "index_admin_changes_on_actor_id_and_occurred_at"
     t.index ["occurred_at"], name: "index_admin_changes_on_occurred_at"
     t.index ["subject_id", "occurred_at"], name: "index_admin_changes_on_subject_id_and_occurred_at"
-    t.check_constraint "action::text = ANY (ARRAY['role_changed'::character varying, 'spaces_changed'::character varying, 'account_deactivated'::character varying, 'account_reactivated'::character varying, 'account_locked'::character varying, 'account_unlocked'::character varying, 'account_deleted'::character varying, 'account_restored'::character varying, 'booking_access_approved'::character varying, 'booking_access_declined'::character varying, 'booking_access_revoked'::character varying, 'membership_granted'::character varying, 'membership_revoked'::character varying, 'certification_demoted'::character varying, 'certification_restored'::character varying]::text[])", name: "admin_changes_action_check"
+    t.check_constraint "action::text = ANY (ARRAY['role_changed'::character varying, 'spaces_changed'::character varying, 'account_deactivated'::character varying, 'account_reactivated'::character varying, 'account_locked'::character varying, 'account_unlocked'::character varying, 'account_deleted'::character varying, 'account_restored'::character varying, 'booking_access_approved'::character varying, 'booking_access_declined'::character varying, 'booking_access_revoked'::character varying, 'membership_granted'::character varying, 'membership_revoked'::character varying, 'certification_demoted'::character varying, 'certification_restored'::character varying, 'volunteer_hours_corrected'::character varying]::text[])", name: "admin_changes_action_check"
     t.check_constraint "jsonb_typeof(details) = 'object'::text", name: "admin_changes_details_object_check"
   end
 

@@ -63,7 +63,7 @@
                   <% end %>
                   <%= render BadgeComponent.new(kind: :accent, look: :soft, pill: true, small: true, aligned: true, padding: :medium) do %>
                     <i class="fa-regular fa-clock text-primary"></i>
-                    <span><%= t('volunteer_area.shared.hours_short', hours: task.hours) %></span>
+                    <span><%= t('volunteer_area.shared.hours_short', hours: req.hours) %></span>
                   <% end %>
                 </div>
               <% else %>

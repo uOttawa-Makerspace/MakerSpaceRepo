@@ -9,8 +9,8 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
   let(:owner) { create(:user, :volunteer_with_volunteer_program) }
   let(:other_volunteer) { create(:user, :volunteer_with_volunteer_program) }
 
-  def make_hour(user: owner, approval: nil, total_time: 3)
-    create(:volunteer_hour, user: user, volunteer_task: task, approval: approval, total_time: total_time)
+  def make_hour(user: owner, approval: nil, total_time: 3, **attributes)
+    create(:volunteer_hour, user: user, volunteer_task: task, approval: approval, total_time: total_time, **attributes)
   end
 
   describe "who may open it", mutant_expression: "VolunteerHoursController#volunteer_hour_per_user" do
@@ -148,7 +148,7 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
     it "lists reviewed rows with task, hours and outcome, approved first, and no pending rows", :skip_bullet do
       get volunteer_hour_per_user_volunteer_hours_path
       page = Nokogiri::HTML(response.body)
-      rows = page.css("th.volunteer_task").map { |th| th.parent.css("th").map { |c| c.text.squish } }
+      rows = page.css("td.volunteer_task").map { |th| th.parent.css("td").map { |c| c.text.squish } }
       expect(response).to have_http_status(:ok)
       expect(rows.map(&:first)).to match_array(["booth", "front desk", "front desk"])
       expect(rows.map(&:last)).to eq(["Approved", "Approved", "Not Approved"])
@@ -156,9 +156,24 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
       expect(page.css("td.username + td b").map { |b| b.text.strip }).to eq(["3.0"])
     end
 
+    it "shows the date of each row, the newest first among the approved ones, also after a row was changed" do
+      VolunteerHour.where(user: owner).delete_all
+      dates = %w[2026-03-05 2026-03-02 2026-03-09].map { |day| Time.zone.parse("#{day} 12:00") }
+      hours = dates.map { |date| make_hour(approval: true, total_time: 2, date_of_task: date) }
+      make_hour(approval: false, total_time: 2, date_of_task: dates.max + 1.day)
+      hours.first.update!(total_time: 3)
+
+      { en: ["Mar 09, 2026", "Mar 05, 2026", "Mar 02, 2026", "Mar 10, 2026"],
+        fr: ["9 mars 2026", "5 mars 2026", "2 mars 2026", "10 mars 2026"] }.each do |locale, shown|
+        get volunteer_hour_per_user_volunteer_hours_path(locale: locale)
+        expect(Nokogiri::HTML(response.body).css("td.volunteer_task + td").map { |cell| cell.text.squish }).to eq(shown)
+      end
+    end
+
     it "shows each member's approved total and reviewed rows, also for a member with no approved hours" do
       third = create(:user, :volunteer_with_volunteer_program)
-      create(:volunteer_hour, user: other_volunteer, volunteer_task: other_task, approval: true, total_time: 5.5)
+      create(:volunteer_hour, user: other_volunteer, volunteer_task: other_task, approval: true, total_time: 5.5,
+                              date_of_task: Time.zone.parse("2026-03-02 12:00"))
       create(:volunteer_hour, user: third, volunteer_task: task, approval: false, total_time: 6)
       create(:volunteer_hour, user: third, volunteer_task: task, approval: nil, total_time: 8)
       get volunteer_hour_per_user_volunteer_hours_path
@@ -168,12 +183,12 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
         detail = main.next_element
         [cell.text.squish,
           {total: main.css("b").text.strip,
-           rows: detail.css("th.volunteer_task").map { |th| th.parent.css("th").map { |c| c.text.squish } }}]
+           rows: detail.css("td.volunteer_task").map { |th| th.parent.css("td").map { |c| c.text.squish } }}]
       end
       expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.titleize })
       expect(members[owner.name.titleize][:total]).to eq("3.0")
       expect(members[other_volunteer.name.titleize])
-        .to eq(total: "5.5", rows: [["front desk", "Time Worked: 5.5", "Approved"]])
+        .to eq(total: "5.5", rows: [["front desk", "Mar 02, 2026", "Time Worked: 5.5", "Approved"]])
       expect(members[third.name.titleize][:total]).to eq("0.0")
       expect(members[third.name.titleize][:rows].map(&:last)).to eq(["Not Approved"])
     end
@@ -192,6 +207,66 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
 
     it "loads each row's task without one query per row" do
       get volunteer_hour_per_user_volunteer_hours_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "searching the members by name", mutant_expression: "VolunteerHoursController*" do
+    def member_named(name)
+      create(:user, :volunteer_with_volunteer_program, name: name).tap { |user| make_hour(user: user, approval: true) }
+    end
+
+    def listed(params)
+      get volunteer_hour_per_user_volunteer_hours_path(params)
+      Nokogiri::HTML(response.body).css("td.username").map { |cell| cell.text.squish }
+    end
+
+    before { vol_sign_in_as(:staff) }
+
+    it "finds a member who is on a later page, ignoring case and accents" do
+      (1..15).each { |i| member_named(format("Ana %02d", i)) }
+      member_named("Zoé Tremblay")
+
+      expect(listed({})).not_to include("Zoé Tremblay")
+      expect(listed({query: " zoe "})).to eq(["Zoé Tremblay"])
+    end
+
+    it "also finds by username, and takes % and _ as they are typed" do
+      found = member_named("Sam Sample")
+      member_named("Pat Other")
+
+      expect(listed({query: found.username})).to eq(["Sam Sample"])
+      expect(listed({query: "%"})).to be_empty
+      expect(listed({query: "_"})).to be_empty
+    end
+
+    it "keeps the search text in the box and in the page links, and the totals cover everyone" do
+      (1..16).each { |i| member_named(format("Ana %02d", i)) }
+      member_named("Bob")
+
+      expect(listed({query: "ana"}).size).to eq(15)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("#query")["value"]).to eq("ana")
+      expect(page.css("a.page-link").filter_map { |a| a["href"] }).to all(include("query=ana"))
+      expect(page.css("h5").last.text.squish).to include("#{VolunteerHour.approved_hours_total} hours")
+      expect(listed({query: "ana", page: 2})).to eq(["Ana 16"])
+    end
+
+    it "says that nobody matches instead of showing an empty table, and keeps the box" do
+      member_named("Sam Sample")
+
+      expect(listed({query: "nobody <here>"})).to be_empty
+      page = Nokogiri::HTML(response.body)
+      expect(page.text.squish).to include('No member matches "nobody <here>".')
+      expect(page.css("table")).to be_empty
+      expect(page.at_css("#query")["value"]).to eq("nobody <here>")
+    end
+
+    it "lists everyone again when the box is sent empty, and takes a text that is not a string" do
+      member_named("Sam Sample")
+
+      expect(listed({query: ""})).to eq(["Sam Sample"])
+      expect(listed({query: ["a", "b"]})).to be_empty
       expect(response).to have_http_status(:ok)
     end
   end

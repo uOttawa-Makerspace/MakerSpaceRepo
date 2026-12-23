@@ -77,7 +77,7 @@ class VolunteerTasksController < SessionsController
     @completed_task_requests = current_user.volunteer_task_requests
                                            .processed
                                            .approved
-                                           .includes(volunteer_task: :space)
+                                           .includes(:award, volunteer_task: :space)
                                            .order(updated_at: :desc)
   end
 

@@ -3,9 +3,10 @@
 # One change an admin (or, for booking access, a staff member) made to a member's account: who was changed
 # (subject), who changed it (actor; nil for a change made by the system or from the console), what kind of change
 # (action), the changed ids and values (details: a role before and after, the spaces added and removed with the name
-# each had then, the membership or request concerned) and when. Written through User#record_change! by the model
-# method that makes the change, in its transaction, so a refused or rolled-back change leaves no row, and only when
-# something changed. Never edited. Kept indefinitely (doc/maintenance.md).
+# each had then, the membership or request concerned; a task and the hours before and after) and when. Written
+# through User#record_change! by the model method that makes the change, in its transaction, so a refused or
+# rolled-back change leaves no row, and only when something changed. Never edited. Kept indefinitely
+# (doc/maintenance.md).
 class AdminChange < ApplicationRecord
   # The database checks the same list (admin_changes_action_check); a new action needs a migration too.
   ACTIONS = %w[
@@ -14,6 +15,7 @@ class AdminChange < ApplicationRecord
     booking_access_approved booking_access_declined booking_access_revoked
     membership_granted membership_revoked
     certification_demoted certification_restored
+    volunteer_hours_corrected
   ].freeze
 
   # Deleted accounts included: their history stays readable.

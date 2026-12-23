@@ -26,6 +26,7 @@ end
 
 resources :volunteer_hours, only: [] do
   collection { get :volunteer_hour_per_user }
+  resource :correction, only: %i[new create], module: :volunteer_hours
 end
 
 resources :require_trainings, only: [:create] do
