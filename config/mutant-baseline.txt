@@ -370,7 +370,7 @@
 10	ApplicationHelper#role_flag
 14	ApplicationHelper#session_user
 27	ApplicationHelper#sign_in
-22	ApplicationHelper#sign_out
+2	ApplicationHelper#sign_out
 2	ApplicationHelper#signed_in?
 4	ApplicationHelper#turbo_visit?
 13	ApplicationHelper#user_activity?

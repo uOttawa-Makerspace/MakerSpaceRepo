@@ -21,6 +21,8 @@ RSpec.describe ApplicationHelper do
         @session.clear
       end
 
+      def cookies = @cookies ||= {}
+
       attr_writer :headers
 
       def request
