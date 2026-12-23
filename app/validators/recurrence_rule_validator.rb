@@ -95,9 +95,11 @@ class RecurrenceRuleValidator < ActiveModel::EachValidator
       (I18n.t("errors.calendar.rule_never_repeats") if never_repeats?(values, body, start))
   end
 
-  # No occurrence soon after the start (COUNT and UNTIL end a series; they do not make its pattern empty).
+  # No occurrence soon after the start. UNTIL is left out (a series that has ended is not an empty pattern). COUNT
+  # stays: a count of zero leaves no occurrence, and with a count the gem does not tie a yearly day of the month to the
+  # start's month, so the rule is judged as the calendar repeats it.
   def self.never_repeats?(values, body, start)
-    pattern = body.gsub(/;?(?:COUNT|UNTIL)=[^;]*/i, "")
+    pattern = body.gsub(/;?UNTIL=[^;]*/, "")
     start = start.in_time_zone(RecurrenceRule::ZONE)
     series = RecurringSeries.new(rule: pattern, starts_at: start, ends_at: start + 1.hour)
     horizon = start + [HORIZON_YEARS * values["INTERVAL"].to_i.clamp(1, 100), RecurringSeries::MAX_YEARS].min.years

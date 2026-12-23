@@ -61,10 +61,18 @@ RSpec.describe RecurrenceRule do
       expect(start("DTSTART;TZID=America/Toronto")).to be_nil
     end
 
+    it "is nil for anything but a whole stamp: a date, eight digits, T and six, with or without Z" do
+      ["20270315T100000:extra", "20270315T100000 extra", "20270315T100000Zx", "x20270315T100000", " 20270315T100000",
+       "20270315T1000", "20270315", "20270315Z", "2027-03-15T10:00:00", "20270315T100000\nx"].each do |stamp|
+        expect(start("DTSTART:#{stamp}")).to be_nil, stamp.inspect
+      end
+    end
+
     it "is nil for a stamp or zone it cannot read" do
       expect(start("DTSTART;TZID=Nowhere/Land:20270315T100000")).to be_nil
       expect(start("DTSTART:garbage")).to be_nil
       expect(start("DTSTART:20271345T250000Z")).to be_nil
+      expect(start("DTSTART:20271345T100000")).to be_nil
     end
   end
 
@@ -77,6 +85,7 @@ RSpec.describe RecurrenceRule do
 
     it "is false for a stamp or zone it cannot read" do
       expect(described_class.readable_start?("DTSTART:garbage")).to be(false)
+      expect(described_class.readable_start?("DTSTART:20270310T100000:extra")).to be(false)
       expect(described_class.readable_start?("DTSTART;TZID=Nowhere/Land:20270310T100000")).to be(false)
     end
   end
@@ -224,6 +233,38 @@ RSpec.describe RecurrenceRule do
   end
 
   describe "#ending_before" do
+    let(:cut) { Time.utc(2027, 3, 5, 15) }
+
+    def ended(body) = rule("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:#{body}").ending_before(cut)
+
+    # The days of March the cut series still has, after the validator has accepted it.
+    def days_left(text)
+      expect(RecurrenceRuleValidator.error_for(text, series_start)).to be_nil, text
+      window = series_start..(series_start + 1.year)
+      march(text).occurrences_starting_in(window, limit: 20).occurrences.map { |occurrence| occurrence.starts_at.day }
+    end
+
+    def march(text)
+      starts_at = series_start.in_time_zone("America/Toronto")
+      RecurringSeries.new(rule: text, starts_at: starts_at, ends_at: starts_at + 1.hour)
+    end
+
+    ["FREQ=DAILY;UNTIL=20270401", "FREQ=DAILY;UNTIL=20270401T235959", "FREQ=DAILY;UNTIL=20270401T235959Z",
+     "FREQ=DAILY;UNTIL=20270401t235959z", "UNTIL=20270401T235959Z;FREQ=DAILY", "UNTIL=20270401;FREQ=DAILY",
+     "FREQ=DAILY; UNTIL =20270401", "FREQ=DAILY;"].each do |body|
+      it "leaves the new end as the only one of #{body.inspect}" do
+        text = ended(body)
+        expect(text).to eq("DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=DAILY;UNTIL=20270304T150000Z")
+        expect(days_left(text)).to eq([1, 2, 3, 4])
+      end
+    end
+
+    it "keeps a count beside the new end, and the series stops at whichever comes first" do
+      expect(ended("FREQ=DAILY;COUNT=10")).to end_with("\nRRULE:FREQ=DAILY;COUNT=10;UNTIL=20270304T150000Z")
+      expect(days_left(ended("FREQ=DAILY;COUNT=10"))).to eq([1, 2, 3, 4])
+      expect(days_left(ended("FREQ=DAILY;COUNT=2"))).to eq([1, 2])
+    end
+
     it "replaces each earlier UTC end that follows another part" do
       text = "DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;UNTIL=20271201T000000Z;BYDAY=MO;UNTIL=20271202T000000Z"
       expect(rule(text).ending_before(Time.utc(2027, 3, 15, 14).in_time_zone("Europe/Paris"))).to eq(

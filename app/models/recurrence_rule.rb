@@ -12,6 +12,7 @@ class RecurrenceRule
   WALL_STAMP = "%Y%m%dT%H%M%S"
   ZONE = ActiveSupport::TimeZone["America/Toronto"]
   EXDATE_VALUE = /\A\d{8}(T\d{6}Z?)?\z/
+  START_VALUE = /\A\d{8}T\d{6}Z?\z/
 
   # The instant of a DTSTART line, or nil when it has none or cannot be read
   # (readers then fall back to the series start).
@@ -31,15 +32,17 @@ class RecurrenceRule
 
   # A stamp ending in Z is UTC; one without is wall-clock time in its TZID, or
   # in Toronto when it names none. Nil when the line has no stamp; raises
-  # ArgumentError for a stamp or zone that cannot be read.
+  # ArgumentError for a zone that cannot be read, or anything but a whole stamp
+  # (START_VALUE) after the colon.
   def self.parse_start(line)
     params, stamp = line.delete_prefix("DTSTART").split(":", 2)
     return if stamp.blank?
+    raise ArgumentError, "unreadable start #{stamp}" unless stamp.match?(START_VALUE)
     return Time.parse(stamp) if stamp.end_with?("Z")
 
     zone_name = params.delete_prefix(";TZID=").presence || ZONE.name
     zone = ActiveSupport::TimeZone[zone_name] or raise ArgumentError, "unknown time zone #{zone_name}"
-    zone.parse(stamp) or raise ArgumentError, "unreadable start #{stamp}"
+    zone.parse(stamp)
   end
   private_class_method :parse_start
 
@@ -100,9 +103,11 @@ class RecurrenceRule
   end
 
   # The series ending a day before the occurrence that starts at `start`
-  # ("delete this and following events").
+  # ("delete this and following events"). Any end it already has is taken out,
+  # wherever it stands and however it is written; a COUNT stays.
   def ending_before(start)
-    rewritten("#{@rrule.gsub(/;UNTIL=[^;Z]*Z/, '')};UNTIL=#{(start - 24.hours).utc.strftime(STAMP)}")
+    parts = @rrule.split(";").reject { |part| part.match?(/\A\s*UNTIL\s*=/) }
+    rewritten((parts + ["UNTIL=#{(start - 24.hours).utc.strftime(STAMP)}"]).join(";"))
   end
 
   # The rule as written with one EXDATE line appended, not rewritten through

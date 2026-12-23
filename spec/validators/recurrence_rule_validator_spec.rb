@@ -124,7 +124,9 @@ RSpec.describe RecurrenceRuleValidator do
       "DTSTART;TZID=Nowhere/Land:20270301T100000\nRRULE:FREQ=DAILY",
       "DTSTART:garbage\nRRULE:FREQ=DAILY",
       "DTSTART:20271345T250000Z\nRRULE:FREQ=DAILY",
-      "DTSTART:20270301T150000Z\nDTSTART:garbage\nRRULE:FREQ=DAILY"
+      "DTSTART:20270301T150000Z\nDTSTART:garbage\nRRULE:FREQ=DAILY",
+      "DTSTART:20270301T100000:extra\nRRULE:FREQ=DAILY",
+      "DTSTART;TZID=America/Toronto:20270301\nRRULE:FREQ=DAILY"
     ].each do |rule|
       expect(errors_for(rule)).to eq([RecurrenceRuleValidator::UNPARSEABLE]), rule.inspect
     end
@@ -218,6 +220,20 @@ RSpec.describe RecurrenceRuleValidator do
       expect(never).to include("never")
       I18n.with_locale(:fr) { expect(errors_for("RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30")).to eq([I18n.t("errors.calendar.rule_never_repeats")]) }
       expect(I18n.t("errors.calendar.rule_never_repeats", locale: :fr)).not_to eq(never)
+    end
+
+    it "is refused when its count is zero, however zero is written, for stored and imported rules" do
+      %w[0 00 +0 -0].each do |count|
+        expect(errors_for("RRULE:FREQ=DAILY;COUNT=#{count}")).to eq([never]), count
+        imported = "RRULE:FREQ=WEEKLY;COUNT=#{count};BYDAY=MO"
+        expect(described_class.error_for(imported, start, described_class::IMPORTED)).to eq(never), count
+      end
+    end
+
+    it "judges a rule with a count as the calendar repeats it: a yearly day of the month is in any month" do
+      april = RecurrenceRule::ZONE.local(2027, 4, 10, 9)
+      expect(described_class.error_for("RRULE:FREQ=YEARLY;BYMONTHDAY=31", april)).to eq(never)
+      expect(described_class.error_for("RRULE:FREQ=YEARLY;BYMONTHDAY=31;COUNT=3", april)).to be_nil
     end
 
     it "is judged from the series start, which the rule can depend on" do
