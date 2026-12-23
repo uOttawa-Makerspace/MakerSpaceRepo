@@ -64,7 +64,7 @@
               <tbody>
               <% @all_kits.each do |kit| %>
                 <tr>
-                  <td><p> <%= link_to kit.user.name, user_path(kit.user.username) if kit.user %></p></td>
+                  <td><p> <%= staff_user_link(kit.display_user) %></p></td>
                   <td><p><%= kit.proficient_project.title %></p></td>
                   <td><p><%= kit.created_at.strftime('%Y/%m/%d') %></p></td>
                   <td><p><%= kit.delivered? ? 'Delivered' : 'Not yet delivered' %></p></td>

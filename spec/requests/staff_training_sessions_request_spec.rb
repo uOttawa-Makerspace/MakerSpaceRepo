@@ -208,13 +208,62 @@ RSpec.describe "Staff training sessions", type: :request, mutant_expression: "St
           create(:certification, training_session: session, training: training, user: create(:user, :regular_user))
         end
         create(:training_session, user: create(:user, :staff))
-        # The model's default order is updated_at; with equal values the index falls back to created_at.
-        TrainingSession.unscoped.where(id: [record, older, newer]).update_all(updated_at: Time.zone.parse("2026-01-01 12:00"))
 
         get staff_training_sessions_path
 
         expect(response).to have_http_status(:ok)
         expect(listed_session_ids).to eq([newer.id, record.id, older.id])
+      end
+
+      # The sessions of the trainer, `record` the first of them, each dated by a [created, changed] pair of days ago.
+      def sessions_dated(*days_ago)
+        days_ago.zip([record]).map do |(created, changed), session|
+          session ||= create(:training_session, user: trainer, training: training, space: space)
+          session.tap { |dated| dated.update_columns(created_at: created.days.ago, updated_at: changed.days.ago) }
+        end
+      end
+
+      it "lists the page newest first, whenever each session was last changed" do
+        second, newest, oldest = sessions_dated([2, 2], [1, 3], [3, 1])
+
+        get staff_training_sessions_path
+
+        expect(listed_session_ids).to eq([newest.id, second.id, oldest.id])
+      end
+
+      it "lists sessions of the page created at the same time with the one made last first" do
+        travel_to(Time.zone.local(2026, 3, 10, 12)) do
+          first, second, third = sessions_dated([1, 1], [1, 2], [1, 3])
+
+          get staff_training_sessions_path
+
+          expect(listed_session_ids).to eq([third.id, second.id, first.id])
+        end
+      end
+
+      it "keeps the JSON in the order of the last change, newest first" do
+        second, newest, oldest = sessions_dated([2, 2], [1, 3], [3, 1])
+
+        get staff_training_sessions_path(format: :json)
+
+        expect(response.parsed_body.map { |session| session["id"] }).to eq([oldest.id, second.id, newest.id])
+      end
+
+      it "asks the database as often for the JSON of five sessions as for that of two" do
+        attended = lambda do |session|
+          create(:certification, user: create(:user, :regular_user), training_session: session, training: training)
+          session.users << create(:user, :regular_user)
+        end
+        another = -> { attended.call(create(:training_session, user: trainer, training: training, space: space)) }
+        attended.call(record)
+        another.call
+        get staff_training_sessions_path(format: :json) # warm up (caches, constants)
+        two = count_queries { get staff_training_sessions_path(format: :json) }
+        3.times { another.call }
+
+        expect(count_queries { get staff_training_sessions_path(format: :json) }).to eq(two)
+        expect(response.parsed_body.map { |session| [session["users"].size, session["certifications"].size] })
+          .to eq([[1, 1]] * 5)
       end
 
       it "shows 50 sessions per page and the rest on the next page" do

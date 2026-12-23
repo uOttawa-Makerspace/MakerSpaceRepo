@@ -82,6 +82,18 @@ RSpec.describe "Videos and direct uploads (HTTP contract)",
       expect(response.body).to include("direct_upload") # file field wired for ActiveStorage direct upload (data-direct-upload-url)
     end
 
+    it "offers the learning modules in their set order", mutant_expression: "VideosController#new" do
+      %w[Third First Second].each { |title| create(:learning_module, title: title) }
+      { "First" => 1, "Second" => 2, "Third" => 3 }.each do |title, order|
+        LearningModule.find_by!(title: title).update_columns(order: order)
+      end
+
+      get new_video_path
+
+      offered = response.parsed_body.css("#select_module_id option").map(&:text)
+      expect(offered).to eq(["Choose a Module...", "First", "Second", "Third"])
+    end
+
     it "creates a video from direct-upload signed ids and marks it processed",
       mutant_expression: "VideosController#create" do
       blob = direct_blob(filename: "clip.mp4", content_type: "video/mp4")
