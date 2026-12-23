@@ -4,8 +4,10 @@ require "rails_helper"
 require "open3"
 require Rails.root.join("lib/mutation_check/changed_methods")
 
-# Which methods a diff touches, named like mutant's subjects.
-RSpec.describe MutationCheck::ChangedMethods do
+# Which methods a diff touches, named like mutant's subjects. The group is DefinitionFinder's too, so that mutant
+# does not run every example of the namespace against each of its mutants.
+RSpec.describe MutationCheck::ChangedMethods,
+  mutant_expression: %w[MutationCheck::ChangedMethods* MutationCheck::DefinitionFinder*] do
   let(:root) { Dir.mktmpdir }
   let(:source) do
     <<~RUBY
