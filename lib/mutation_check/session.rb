@@ -10,7 +10,7 @@ module MutationCheck
   class Session
     # The seconds mutant gives a mutant (config/mutant.yml, mutation: timeout). mutant counts one that runs longer
     # as caught, whatever it changed.
-    TIMEOUT = 20.0
+    TIMEOUT = 20
 
     # `slow`: a run of the unchanged code took longer than that, so no survivor count of the method means anything.
     Method = Struct.new(:subject, :mutants, :run, :tests, :diffs, :crashes, :failed_unchanged, :slow,
@@ -60,7 +60,7 @@ module MutationCheck
     def slow?(results)
       results.any? do |result|
         mutation = result.fetch("mutation_result")
-        mutation["mutation_type"] != "evil" && !!mutation.fetch("isolation_result")["timeout"]
+        mutation["mutation_type"] != "evil" && mutation.fetch("isolation_result")["timeout"]
       end
     end
 
@@ -73,7 +73,7 @@ module MutationCheck
       return false if isolation["timeout"]
 
       status = isolation["process_status"]
-      !!isolation["exception"] || (!status.nil? && status["exitstatus"] != 0)
+      isolation["exception"] || (!status.nil? && status["exitstatus"] != 0)
     end
   end
 end
