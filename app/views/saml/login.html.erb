@@ -8,6 +8,11 @@
   <% end %>
 </div>
 
+<%# A refused POST redirects back here with its reason (a stale form, a role preview). %>
+<% if flash[:alert] %>
+  <%= render(AlertComponent.new(kind: :danger)) { flash[:alert] } %>
+<% end %>
+
 <% if @error_message %>
   <%= render(AlertComponent.new(kind: :danger)) { @error_message } %>
 <% end %>
