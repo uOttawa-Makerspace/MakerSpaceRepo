@@ -14,6 +14,12 @@ module StaffDashboardHelper
     visit_text(visit)
   end
 
+  # "3 days ago at Space Name": when the user left this space, the end of their newest session in it. For the
+  # rows of those who left. Preload :lab_sessions where many users are listed.
+  def departure_text(user, space)
+    visit_text(user.latest_lab_session_in(space))
+  end
+
   # "3 days ago at Space Name" for the user's newest session.
   def last_seen_text(user)
     visit = user.latest_lab_session

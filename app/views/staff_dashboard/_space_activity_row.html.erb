@@ -64,7 +64,8 @@
         <td><%= user.visits_in_past_two_months(space) %></td>
     <% end %>
     <td class="align-middle">
-        <%= previous_visit_text(user) %>
+        <%# Who left: when they left this space. Who is inside: their visit before this one. %>
+        <%= local_assigns[:signed_out] ? departure_text(user, space) : previous_visit_text(user) %>
     </td>
     <td class="align-middle dt-center">
         <% if local_assigns[:signed_out] %>
