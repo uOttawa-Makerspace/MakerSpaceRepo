@@ -48,6 +48,23 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       expect(response.body).to include("<table")
     end
 
+    def price_cells
+      Nokogiri::HTML(response.body).css("table tbody tr").drop(1).map { |row| row.css("td").map(&:text) }
+    end
+
+    it "takes the day and semester columns from the tiers so named, whichever was made first" do
+      create(:membership_tier, title_en: "1 Day Membership", duration: 1, internal_price: 5, external_price: 10)
+      get memberships_path
+      expect(price_cells).to eq([["$5.00", "$25.00"], ["$10.00", "$40.00"]])
+    end
+
+    it "renders without the price table when the only tier is the day pass" do
+      tier.update!(title_en: "1 Day Membership")
+      get memberships_path
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("<table")
+    end
+
     it "shows whole-dollar prices with two decimals" do
       create(:membership_tier, title_en: "1 Day Membership", duration: 1, internal_price: 5, external_price: 10)
       get memberships_path
@@ -75,7 +92,12 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
 
   # ------------------------------------------------------ your_memberships
 
-  describe "GET /memberships/your_memberships", mutant_expression: "MembershipsController#your_memberships" do
+  describe "GET /memberships/your_memberships",
+    mutant_expression: %w[
+      MembershipsController#your_memberships
+      MembershipsController#load_membership_data
+      MembershipsController#is_user_cutoff
+    ] do
     it "redirects guests to login" do
       get your_memberships_memberships_path
       expect(response).to redirect_to(login_path(back_to: "/memberships/your_memberships"))
@@ -178,6 +200,58 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       end
     end
 
+    it "offers each tier in a purchase form that posts the tier chosen" do
+      shop_log_in!(user)
+      get your_memberships_memberships_path
+      expect(Nokogiri::HTML(response.body).css("input[name='membership[membership_tier_id]']").map { |i| i["value"] })
+        .to include(tier.id.to_s)
+    end
+
+    it "lists the newest purchase first, and only a running membership as active" do
+      older = create(:membership_tier, title_en: "Older Purchase Tier")
+      create(:membership, user: user, membership_tier: older, created_at: 2.years.ago,
+                          start_date: 2.years.ago, end_date: 1.year.ago)
+      create(:membership, user: user, membership_tier: tier, created_at: 1.day.ago)
+      shop_log_in!(user)
+      get your_memberships_memberships_path
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("table tbody tr td:first-child").map { |cell| cell.text.strip })
+        .to eq(["1 Semester", "Older Purchase Tier"])
+      expect(page.css(".alert-success p").map { |p| p.text.squish }.grep(/Older/)).to be_empty
+    end
+
+    describe "the purchase limit",
+      mutant_expression: %w[
+        MembershipsController#is_user_cutoff
+        MembershipsController#load_membership_data
+        MembershipsController#your_memberships
+      ] do
+      # The limit is the first end of term (30 April, 31 August or 31 December) on or after the day one year from
+      # today. A member whose membership already reaches it cannot buy another.
+      {
+        "2027-01-10" => ["2028-04-30", "2028-04-29"],
+        "2027-04-30" => ["2028-04-30", "2028-04-29"],
+        "2027-05-10" => ["2028-08-31", "2028-08-30"],
+        "2027-09-10" => ["2028-12-31", "2028-12-30"]
+      }.each do |today, (reaching, short_of)|
+        it "cuts off a member bought through #{reaching} on #{today}, but not through #{short_of}" do
+          travel_to(Time.zone.parse("#{today} 12:00")) do
+            membership = create(:membership, user: user, membership_tier: tier,
+                                             end_date: Time.zone.parse("#{short_of} 12:00"))
+            shop_log_in!(user)
+            button = lambda do
+              get your_memberships_memberships_path
+              Nokogiri::HTML(response.body).at_css("input[type=submit][disabled], button[disabled]")
+            end
+
+            expect(button.call).to be_nil
+            membership.update!(end_date: Time.zone.parse("#{reaching} 12:00"))
+            expect(button.call).to be_present
+          end
+        end
+      end
+    end
+
     it "gives no start dates to a member who is not covered" do
       shop_log_in!(user)
       get your_memberships_memberships_path
@@ -189,7 +263,14 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
 
   # ------------------------------------------------------------------ purchase
 
-  describe "POST /memberships", mutant_expression: "MembershipsController#create" do
+  describe "POST /memberships",
+    mutant_expression: %w[
+      MembershipsController#create
+      MembershipsController#purchase_refusal
+      MembershipsController#start_purchase
+      MembershipsController#membership_params
+      MembershipsController#is_user_cutoff
+    ] do
     it "redirects guests to login without creating anything" do
       expect { post memberships_path, params: { membership: { membership_tier_id: tier.id } } }
         .not_to change(Membership, :count)
@@ -332,6 +413,24 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
         expect(flash[:alert]).to eq("The membership was not created. Membership tier must exist")
       end
 
+      it "refuses a purchase that names no tier" do
+        expect { post memberships_path, params: { membership: { quantity: 1 } } }.not_to change(Membership, :count)
+        expect(response).to redirect_to(your_memberships_memberships_path)
+        expect(flash[:alert]).to eq("The membership was not created. Membership tier must exist")
+      end
+
+      it "reports a failure of the payment page with the reference the member is given" do
+        reports = []
+        subscriber = Class.new { define_method(:report) { |_error, **kwargs| reports << kwargs } }.new
+        Rails.error.subscribe(subscriber)
+        admin_client.user_errors = [{ "message" => "boom" }]
+        post memberships_path, params: { membership: { membership_tier_id: tier.id } }
+        report = reports.find { |r| r[:context][:source] == "memberships#create" }
+        expect(flash[:alert]).to include(report[:context][:reference])
+      ensure
+        Rails.error.unsubscribe(subscriber)
+      end
+
       it "missing membership param redirects to root with the ParameterMissing message" do
         post memberships_path, params: {}
         expect(response).to redirect_to(root_path)
@@ -352,7 +451,10 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
   # ------------------------------------------------------ admin extend / revoke
 
   describe "POST /memberships/admin_create_membership",
-    mutant_expression: "MembershipsController#admin_create_membership" do
+    mutant_expression: %w[
+      MembershipsController#admin_create_membership
+      MembershipsController#grant_custom_membership
+    ] do
     let!(:custom) { create(:membership_tier, title_en: "Custom Membership", duration: 1) }
     let(:params) { { user_id: other.id, extend_days: 5 } }
 
@@ -382,6 +484,8 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
         end
         expect(response).to redirect_to(memberships_path)
         expect(flash[:notice]).to eq("Custom membership added for 5 days.")
+        expect(flash[:alert]).to be_nil
+        expect(other.admin_changes.sole.actor).to eq(admin)
         m = other.memberships.last
         expect(m.status).to eq("paid")
         expect(m.membership_tier).to eq(custom)
@@ -430,6 +534,12 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
             .not_to change(Membership, :count)
           expect(flash[:alert]).to eq("Please enter a valid number of days.")
         end
+      end
+
+      it "asks for a number of days when none is sent" do
+        expect { post admin_create_membership_memberships_path, params: { user_id: other.id } }
+          .not_to change(Membership, :count)
+        expect(flash[:alert]).to eq("Please enter a valid number of days.")
       end
 
       it "redirects back to the referer when given one" do
@@ -498,6 +608,7 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       expect(response).to redirect_to("http://www.example.com/admin/users/1")
       expect(flash[:notice]).to eq("Membership revoked successfully.")
       expect(membership.reload.status).to eq("revoked")
+      expect(other.admin_changes.sole.actor).to eq(admin)
       expect(other.memberships.active).to be_empty
     end
 
@@ -505,6 +616,15 @@ RSpec.describe "Memberships (HTTP contract)", type: :request,
       shop_log_in!(admin)
       patch revoke_membership_path(membership)
       expect(response).to redirect_to(memberships_path)
+    end
+
+    it "goes back to the referer, or the memberships page, after a refusal" do
+      pending = create(:membership, user: other, membership_tier: tier, status: "pending")
+      shop_log_in!(admin)
+      patch revoke_membership_path(pending)
+      expect(response).to redirect_to(memberships_path)
+      patch revoke_membership_path(pending), headers: { "HTTP_REFERER" => "http://www.example.com/admin/users/1" }
+      expect(response).to redirect_to("http://www.example.com/admin/users/1")
     end
 
     it "404s for an unknown id" do

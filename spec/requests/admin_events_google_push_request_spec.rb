@@ -157,7 +157,12 @@ RSpec.describe "Admin::EventsController Google Calendar jobs",
     end
   end
 
-  describe "DELETE delete_with_scope", mutant_expression: "Admin::EventsController#delete_with_scope" do
+  describe "DELETE delete_with_scope",
+    mutant_expression: %w[
+      Admin::EventsController#delete_with_scope
+      Admin::EventsController#remove_event
+      Admin::EventsController#shorten_event_series
+    ] do
     let(:series) do
       create(:event, space: space, recurrence_rule: series_rule, google_event_id: "g1",
                      start_time: Time.utc(2025, 5, 5, 15), end_time: Time.utc(2025, 5, 5, 16))
@@ -310,7 +315,11 @@ RSpec.describe "Admin::EventsController Google Calendar jobs",
     end
   end
 
-  describe "POST copy", mutant_expression: "Admin::EventsController#copy" do
+  describe "POST copy",
+    mutant_expression: %w[
+      Admin::EventsController#copy
+      Admin::EventsController#copy_event_as_draft
+    ] do
     it "queues nothing: copies are drafts" do
       create(:event, space: space, start_time: Time.utc(2027, 4, 5, 14), end_time: Time.utc(2027, 4, 5, 15))
       post copy_admin_events_path, params: { space_id: space.id, source_range: "2027-04-05 to 2027-04-11", target_date: "2027-05-03" }

@@ -131,6 +131,8 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       expect { post key_requests_path, params: { key_request: valid_attrs.merge(phone_number: "abc") } }.not_to change(KeyRequest, :count)
       expect(response).to have_http_status(:ok)
       expect(flash[:alert]).to start_with("The key request was not started. Phone number")
+      get new_key_request_path
+      expect(flash[:alert]).to be_nil
     end
 
     it "refuses a second request with a notice" do
@@ -143,7 +145,18 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
     end
   end
 
-  describe "wizard steps", mutant_expression: ["KeyRequestsController#steps", "KeyRequestsController#update_steps"] do
+  describe "wizard steps",
+    mutant_expression: %w[
+      KeyRequestsController#steps
+      KeyRequestsController#update_steps
+      KeyRequestsController#ensure_editable
+      KeyRequestsController#key_request_params
+      KeyRequestsController#normalize_boolean_fields
+      KeyRequestsController#redirect_to_first_step
+      KeyRequestsController#submit_key_request
+      KeyRequestsController#submit_refusal
+      KeyRequestsController#wizard_step
+    ] do
     let!(:staff) { sign_in_as(:staff) }
     let!(:kr) { create(:key_request, :status_in_progress, user: staff, supervisor: supervisor, space: space) }
 
@@ -169,6 +182,77 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
     it "saves safety-questionnaire answers while in progress" do
       patch key_request_steps_path(key_request_id: kr.id, step: 4), params: { key_request: { question_1: "911" } }
       expect(kr.reload.question_1).to eq("911")
+    end
+
+    it "saves every field the wizard's forms send" do
+      department = create(:space)
+      fields = answers.merge("student_number" => "300999999", "phone_number" => "613-555-0001",
+                             "emergency_contact" => "Sam Contact", "emergency_contact_relation" => "Sibling",
+                             "emergency_contact_phone_number" => "613-555-0002", "space_id" => department.id,
+                             "user_status" => "professor", "supervisor_id" => create(:user, :admin).id)
+      kr.update_columns(read_lab_rules: false, read_policies: false, read_agreement: false)
+      patch key_request_steps_path(key_request_id: kr.id, step: 4),
+            params: { key_request: fields.merge(read_lab_rules: "true", read_policies: "true", read_agreement: "true") }
+      expect(kr.reload).to have_attributes(fields.merge("read_lab_rules" => true, "read_policies" => true,
+                                                        "read_agreement" => true))
+    end
+
+    it "records an acknowledgement only for the value its button sends" do
+      kr.update_columns(read_lab_rules: false, read_policies: false, read_agreement: false)
+      %i[read_lab_rules read_policies read_agreement].each do |field|
+        patch key_request_steps_path(key_request_id: kr.id, step: 3), params: { key_request: { field => "1" } }
+        expect(kr.reload[field]).to be(false)
+      end
+    end
+
+    it "keeps the acknowledgements already given when a step does not send them" do
+      patch key_request_steps_path(key_request_id: kr.id, step: 4),
+            params: { key_request: { phone_number: "6135550003" } }
+      expect(kr.reload).to have_attributes(read_lab_rules: true, read_policies: true, read_agreement: true)
+    end
+
+    it "shows the first step for an empty step, and refuses one that is not a number" do
+      get key_request_steps_path(key_request_id: kr.id, step: "")
+      expect(response.body).to include("key_request[student_number]")
+      get key_request_steps_path(key_request_id: kr.id)
+      expect(response.body).to include("key_request[student_number]")
+      get key_request_steps_path(key_request_id: kr.id, step: "two")
+      expect(response).to redirect_to(key_request_steps_path(key_request_id: kr.id, step: 1))
+      expect(flash[:alert]).to eq("Invalid step number")
+    end
+
+    it "does not submit a complete request from a step that does not exist" do
+      kr.update!(answers)
+      patch key_request_steps_path(key_request_id: kr.id, step: 9)
+      expect(response).to redirect_to(key_request_steps_path(key_request_id: kr.id, step: 1))
+      expect(flash[:alert]).to eq("Invalid step number")
+      expect(kr.reload.status).to eq("in_progress")
+    end
+
+    it "goes back to the first step when the first step's own fields are refused" do
+      [{ step: 1 }, {}].each do |step|
+        patch key_request_steps_path(step.merge(key_request_id: kr.id)),
+              params: { key_request: { phone_number: "bad" } }
+        expect(response).to redirect_to(key_request_steps_path(key_request_id: kr.id, step: 1))
+      end
+    end
+
+    { approved: "approved", waiting_for_approval: "submitted and waiting for approval" }.each do |status, words|
+      it "says a request that is #{words} cannot be edited until an admin sends it back" do
+        kr.update!(answers.merge(status: status))
+        get key_request_steps_path(key_request_id: kr.id, step: 1)
+        expect(response).to redirect_to(key_request_path(kr.id))
+        expect(flash[:alert]).to eq("This key request is already #{words}, so it cannot be edited. " \
+                                    "An admin must send it back before you can change it.")
+      end
+    end
+
+    it "goes back to the first step with a message when the model refuses the submission" do
+      kr.update!(answers)
+      allow_any_instance_of(KeyRequest).to receive(:submit).and_return(false)
+      patch key_request_steps_path(key_request_id: kr.id, step: 6)
+      expect(response).to redirect_to(key_request_steps_path(key_request_id: kr.id, step: 1))
+      expect(flash[:alert]).to eq("This key request was already submitted, so it cannot be submitted again.")
     end
 
     it "redirects back one step with an alert when the update is invalid" do
@@ -307,6 +391,13 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       log_in!(owner)
       get key_request_path(kr)
       expect(response).to have_http_status(:ok)
+    end
+
+    it "links the requester's key certification" do
+      certification = create(:key_certification, user: owner)
+      log_in!(owner)
+      get key_request_path(kr)
+      expect(Nokogiri::HTML(response.body).css("a[href='#{key_certification_path(certification.id)}']")).not_to be_empty
     end
 
     it "renders for an admin" do
