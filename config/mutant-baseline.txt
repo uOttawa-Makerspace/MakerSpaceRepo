@@ -892,15 +892,15 @@
 1	KeyRequestDenyFormComponent#url
 11	KeyRequestMailer#send_key_request_denied
 2	KeyRequestsController#create
-16	KeyRequestsController#ensure_editable
 2	KeyRequestsController#index
 48	KeyRequestsController#key_request_params
 28	KeyRequestsController#normalize_boolean_fields
 2	KeyRequestsController#redirect_to_first_step
+2	KeyRequestsController#redirect_to_unsaved_step
 2	KeyRequestsController#set_key_request
 3	KeyRequestsController#show
 3	KeyRequestsController#steps
-32	KeyRequestsController#update_steps
+3	KeyRequestsController#update_steps
 5	KeyRequestsController#wizard_step
 23	KeyTransaction#close!
 1	KioskController#refuse_space
@@ -1984,7 +1984,6 @@
 5	SubSpaceBooking#stored_end_passed?
 3	SubSpaceBooking#times_not_in_past
 1	SubSpaceBooking#valid_without_status?
-1	SubSpaceBooking.change_status_of!
 4	SubSpaceBooking.current_status
 7	SubSpaceBooking.past_start_message
 6	SubSpaceBooking.start_in_past?
@@ -2146,7 +2145,7 @@
 1	User.count_by_identity_chart_label
 9	User.delete_account!
 1	User.eligible_renters
-4	User.email_change_from_token
+2	User.email_change_from_token
 4	User.email_shape_error
 1	User.find_by_username
 4	User.guarding_last_admin!
@@ -2241,7 +2240,7 @@
 1	VolunteerTaskRequest#volunteer_task_join
 2	VolunteerTaskRequestsController#already_approved?
 13	VolunteerTaskRequestsController#apply_approval
-17	VolunteerTaskRequestsController#create_request
+4	VolunteerTaskRequestsController#create_request
 54	VolunteerTaskRequestsController#index
 1	VolunteerTaskRequestsController#own_approval?
 32	VolunteerTaskRequestsController#search_pending

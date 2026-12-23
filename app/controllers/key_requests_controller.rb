@@ -77,16 +77,7 @@ class KeyRequestsController < SessionsController
   # request after the last one).
   def update_steps
     @step = wizard_step
-    if params[:key_request].present?
-      normalize_boolean_fields
-      unless @key_request.update(key_request_params)
-        return redirect_to(key_request_steps_path(
-                             key_request_id: @key_request.id,
-                             step: @step == 1 ? 1 : (params[:step].to_i - 1)
-                           ),
-                           alert: validation_message(@key_request, "errors.key_requests.step_not_saved"))
-      end
-    end
+    return if params[:key_request].present? && !save_posted_answers
 
     if WIZARD_VIEWS.key?(@step)
       render WIZARD_VIEWS[@step]
@@ -117,6 +108,20 @@ class KeyRequestsController < SessionsController
     end
   end
 
+  # Saves the posted fields. When they were not saved, answers the request and returns false.
+  def save_posted_answers
+    normalize_boolean_fields
+    return true if @key_request.save_answers(key_request_params)
+
+    @key_request.errors.any? ? redirect_to_unsaved_step : refuse_edit
+    false
+  end
+
+  def redirect_to_unsaved_step
+    redirect_to key_request_steps_path(key_request_id: @key_request.id, step: @step == 1 ? 1 : @step - 1),
+                alert: validation_message(@key_request, "errors.key_requests.step_not_saved")
+  end
+
   # A request that failed validation goes back to the form naming what is missing; one that is no
   # longer in progress goes to its own page, which the form's pages would send it on to anyway.
   def submit_key_request
@@ -134,10 +139,12 @@ class KeyRequestsController < SessionsController
   # Once submitted, a request is changed only after an admin denies it (a denied request is
   # editable again).
   def ensure_editable
-    return if @key_request.editable_by_owner?
+    refuse_edit unless @key_request.editable_by_owner?
+  end
 
+  def refuse_edit
     state = @key_request.status_approved? ? "approved" : "submitted and waiting for approval"
-    redirect_to key_request_path(@key_request.id),
+    redirect_to @key_request,
                 alert: "This key request is already #{state}, so it cannot be edited. An admin must send it back before you can change it."
   end
 

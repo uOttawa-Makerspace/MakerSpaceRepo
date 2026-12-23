@@ -50,6 +50,7 @@ en:
               blank: "A user is required"
             supervisor:
               blank: "A supervisor is required"
+              not_admin: "The supervisor must be an admin"
             space:
               blank: "A space is required"
             student_number:

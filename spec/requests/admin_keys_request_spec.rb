@@ -447,6 +447,7 @@ RSpec.describe "Admin keys",
       "Admin::KeysController#requests",
       "Admin::KeysController#approve_key_request",
       "Admin::KeysController#deny_key_request",
+      "Admin::KeysController#answer_key_request",
     ] do
     let!(:kr) { create(:key_request, :status_waiting_for_approval, :all_questions_answered, user: holder, supervisor: supervisor, space: space) }
     before { sign_in_as(:admin) }
@@ -571,6 +572,31 @@ RSpec.describe "Admin keys",
       patch deny_key_request_admin_keys_path, params: { id: kr.id }
       expect(flash[:alert]).to eq("This key request is no longer waiting for approval, so it was left as it is.")
       expect(kr.reload.status).to eq("approved")
+    end
+
+    # Another answer reaches the database after this request loaded the key request and before it writes.
+    def answered_meanwhile(status, **columns)
+      allow(KeyRequest).to receive(:find_by).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs).tap do |found|
+          KeyRequest.where(id: found.id).update_all(status: KeyRequest.statuses.fetch(status), **columns)
+        end
+      end
+    end
+
+    it "does not overwrite a denial that arrived first, and says the request is no longer waiting" do
+      answered_meanwhile("denied", denial_reason: "No supervisor")
+      patch approve_key_request_admin_keys_path, params: { id: kr.id }
+      expect(flash[:alert]).to eq("This key request is no longer waiting for approval, so it was left as it is.")
+      expect(flash[:notice]).to be_nil
+      expect(kr.reload).to have_attributes(status: "denied", denial_reason: "No supervisor")
+    end
+
+    it "says the request is no longer waiting, and mails nobody, when another denial arrived first" do
+      answered_meanwhile("denied", denial_reason: "First")
+      perform_enqueued_jobs { patch deny_key_request_admin_keys_path, params: { id: kr.id, denial_reason: "Second" } }
+      expect(flash[:alert]).to eq("This key request is no longer waiting for approval, so it was left as it is.")
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(kr.reload.denial_reason).to eq("First")
     end
 
     it "redirects an unknown request to the key index with an alert" do

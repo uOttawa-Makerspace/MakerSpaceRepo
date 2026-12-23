@@ -135,6 +135,17 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       expect(flash[:alert]).to be_nil
     end
 
+    { "en" => "The supervisor must be an admin",
+      "fr" => "Le superviseur doit être administrateur" }.each do |locale, message|
+      it "refuses a supervisor who is not an admin, saying so in #{locale}" do
+        attrs = valid_attrs.merge(supervisor_id: create(:user, :staff).id)
+        expect { post key_requests_path, params: { key_request: attrs, locale: locale } }
+          .not_to change(KeyRequest, :count)
+        expect(response).to have_http_status(:ok)
+        expect(flash[:alert]).to include(message)
+      end
+    end
+
     it "refuses a second request with a notice" do
       create(:key_request, :status_in_progress, user: staff, supervisor: supervisor, space: space)
       expect { post key_requests_path, params: { key_request: valid_attrs } }.not_to change(KeyRequest, :count)
@@ -311,6 +322,40 @@ RSpec.describe "Key requests", type: :request, mutant_expression: "KeyRequestsCo
       expect(Nokogiri::HTML(response.body).css("[role=alert]").text.squish)
         .to include("This key request was already submitted, so it cannot be submitted again.")
       expect(kr.reload.status).to eq("approved")
+    end
+
+    # A second tab submits the request after this one found it editable and before it saves.
+    { "waiting_for_approval" => "submitted and waiting for approval", "approved" => "approved" }.each do |status, state|
+      [3, 6].each do |step|
+        it "keeps the answers of a request that became #{status} while step #{step} was being sent" do
+          kr.update!(answers.merge(read_lab_rules: true, read_policies: true, read_agreement: true))
+          allow(KeyRequest).to receive(:find_by).and_wrap_original do |original, *args, **kwargs|
+            original.call(*args, **kwargs).tap do
+              KeyRequest.where(id: kr.id).update_all(status: KeyRequest.statuses.fetch(status))
+            end
+          end
+          perform_enqueued_jobs do
+            patch key_request_steps_path(key_request_id: kr.id, step: step),
+                  params: { key_request: { "question_1" => "Changed" } }
+          end
+
+          expect(response).to redirect_to(key_request_path(kr.id))
+          expect(flash[:alert]).to eq("This key request is already #{state}, so it cannot be edited. " \
+                                      "An admin must send it back before you can change it.")
+          expect(flash[:notice]).to be_nil
+          expect(KeyRequest.where(id: kr.id).pick("question_1", :status))
+            .to eq([answers.fetch("question_1"), status])
+          expect(ActionMailer::Base.deliveries).to be_empty
+        end
+      end
+    end
+
+    it "saves the last answers and submits the request in one step" do
+      kr.update!(answers.merge(read_lab_rules: true, read_policies: true, read_agreement: true, "question_1" => nil))
+      patch key_request_steps_path(key_request_id: kr.id, step: 6), params: { key_request: { "question_1" => "911" } }
+
+      expect(flash[:notice]).to start_with("You have successfully submitted the key request form")
+      expect(kr.reload).to have_attributes("question_1" => "911", status: "waiting_for_approval")
     end
 
     %i[approved waiting_for_approval].each do |status|

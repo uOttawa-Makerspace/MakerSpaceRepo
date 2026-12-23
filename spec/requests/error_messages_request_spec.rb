@@ -410,7 +410,7 @@ RSpec.describe "Error messages", type: :request,
       staff = content_sign_in_as(:staff)
       post key_requests_path, params: { key_request: { phone_number: "abc" } }.merge(fr)
       expect(flash[:alert]).to start_with("La demande de clé n'a pas été commencée. ")
-      request = create(:key_request, :status_in_progress, user: staff, supervisor: create(:user, :staff), space: create(:space))
+      request = create(:key_request, :status_in_progress, user: staff, supervisor: create(:user, :admin), space: create(:space))
       allow_any_instance_of(KeyRequest).to receive(:submit).and_return(false)
       patch key_request_steps_path(key_request_id: request.id, step: 6), params: { locale: "en" }
       expect(flash[:alert]).to eq("This key request was already submitted, so it cannot be submitted again.")

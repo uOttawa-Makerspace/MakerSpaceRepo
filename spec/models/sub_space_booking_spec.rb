@@ -148,7 +148,7 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
         described_class.where(id: record.id).pick(:status, :booking_status_id)
       end
 
-      it "keeps both on save_with_status!, change_status!, change_status_of!, approve and decline" do
+      it "keeps both on save_with_status!, change_status!, approve and decline" do
         new_booking = build(:sub_space_booking, booking_status: nil)
         expect(new_booking.status).to be_nil
         new_booking.save_with_status!(@approved_status)
@@ -156,7 +156,7 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
 
         booking.change_status!(@declined_status)
         expect(columns(booking)).to eq(["declined", @declined_status.id])
-        described_class.change_status_of!([booking], @pending_status)
+        booking.change_status!(@pending_status)
         expect(columns(booking)).to eq(["pending", @pending_status.id])
 
         expect(described_class.find(booking.id).approve_if_pending!(by: create(:user, :admin))).to be(true)
@@ -263,27 +263,6 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
       described_class.find(booking.id).decline_if_pending!
 
       expect(recorded.call).to eq(before)
-    end
-
-    describe ".change_status_of!" do
-      it "changes the listed bookings and no others, and writes no old status rows" do
-        listed = create_list(:sub_space_booking, 2)
-        other = create(:sub_space_booking)
-
-        described_class.change_status_of!(listed, @declined_status)
-
-        expect(listed.map { |b| b.reload.booking_status }).to all(eq(@declined_status))
-        expect(other.reload.booking_status).to eq(@pending_status)
-        expect(SubSpaceBookingStatus.count).to eq(0)
-      end
-      it "changes none of them when one cannot be changed" do
-        saved = create(:sub_space_booking)
-
-        expect { described_class.change_status_of!([saved, build(:sub_space_booking)], @approved_status) }
-          .to raise_error(ActiveRecord::ActiveRecordError)
-
-        expect(described_class.find(saved.id).booking_status).to eq(@pending_status)
-      end
     end
 
     describe "#approve_if_pending! and #decline_if_pending!" do

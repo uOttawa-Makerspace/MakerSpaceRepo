@@ -10,8 +10,8 @@ RSpec.describe AddValueChecksToMembershipAndAccessColumns do
                     users: -> { create(:user) },
                     keys: -> { create(:key, space: create(:space)) },
                     key_requests: lambda {
-                      create(:key_request, :all_questions_answered, user: create(:user), supervisor: create(:user),
-                                                                    space: create(:space))
+                      create(:key_request, :all_questions_answered,
+                             user: create(:user), supervisor: create(:user, :admin), space: create(:space))
                     }
                   },
                   legacy: { %i[users role] => [nil, ""] }

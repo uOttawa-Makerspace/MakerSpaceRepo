@@ -93,7 +93,7 @@ RSpec.describe "Reference integrity" do
     it "refuses to delete a space with keys or key requests, which keep their space" do
       space = create(:space)
       key = create(:key, space: space)
-      request = create(:key_request, :all_questions_answered, space: space, user: create(:user), supervisor: create(:user))
+      request = create(:key_request, :all_questions_answered, space: space, user: create(:user), supervisor: create(:user, :admin))
 
       expect(space.destroy).to be(false)
 

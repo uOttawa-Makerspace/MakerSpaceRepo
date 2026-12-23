@@ -468,6 +468,18 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       end
     end
 
+    # A second click: both requests found the account before either confirmed it.
+    it "says the address is confirmed and mails nobody when another request confirmed it first", :perform_jobs do
+      token = confirm_token
+      allow(User).to receive(:find_by_token_for).and_wrap_original do |original, *args|
+        original.call(*args).tap { |found| User.where(id: found.id).update_all(confirmed: true) }
+      end
+      post confirm_users_path, params: { token: token }
+      expect(response).to redirect_to(root_path)
+      expect(flash[:notice]).to eq("The email has been confirmed, you can now fully use your Makerepo Account !")
+      expect(deliveries).to be_empty
+    end
+
     it "still works just inside 3 days" do
       token = confirm_token
       travel 71.hours do
@@ -1213,6 +1225,17 @@ RSpec.describe "User registration and tokens (HTTP contract)",
       expect(user.reload.email).to eq(original)
       perform_enqueued_jobs
       expect(deliveries).to be_empty
+    end
+
+    it "tells another account that opens an applied link no more than that it has expired" do
+      login!(user)
+      token = user.generate_email_change_token(new_email)
+      post confirm_edited_email_users_path, params: { token: token }
+      reset!
+      login!(create(:user, :regular_user))
+      post confirm_edited_email_users_path, params: { token: token }
+      expect(flash[:alert]).to eq(expired_alert)
+      expect(flash[:notice]).to be_nil
     end
 
     it "tampered token: generic alert and no change" do

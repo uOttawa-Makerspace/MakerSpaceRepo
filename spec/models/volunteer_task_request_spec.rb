@@ -115,6 +115,39 @@ RSpec.describe VolunteerTaskRequest, type: :model do
       end
     end
   end
+
+  describe ".file_for" do
+    let(:volunteer) { create(:user, :volunteer_with_volunteer_program) }
+    let(:task) { create(:volunteer_task) }
+
+    def filed = VolunteerTaskRequest.where(user_id: volunteer.id, volunteer_task_id: task.id)
+
+    it "stores a new open request and returns it" do
+      request = VolunteerTaskRequest.file_for(volunteer, task)
+      expect(request).to be_persisted
+      expect(filed.pluck(:id, :approval)).to eq([[request.id, nil]])
+    end
+
+    { "an open" => nil, "an approved" => true }.each do |kind, approval|
+      it "returns nothing and stores nothing when there is #{kind} request" do
+        create(:volunteer_task_request, user: volunteer, volunteer_task: task, approval: approval)
+        expect(VolunteerTaskRequest.file_for(volunteer, task)).to be_nil
+        expect(filed.count).to eq(1)
+      end
+    end
+
+    it "takes a new request after a rejected one" do
+      create(:volunteer_task_request, :rejected, user: volunteer, volunteer_task: task)
+      expect(VolunteerTaskRequest.file_for(volunteer, task)).to be_persisted
+      expect(filed.count).to eq(2)
+    end
+
+    it "is not stopped by a request of another member or for another task" do
+      create(:volunteer_task_request, :not_processed, user: create(:user), volunteer_task: task)
+      create(:volunteer_task_request, :not_processed, user: volunteer, volunteer_task: create(:volunteer_task))
+      expect(VolunteerTaskRequest.file_for(volunteer, task)).to be_persisted
+    end
+  end
 end
 
 # Chunk 13 characterization.

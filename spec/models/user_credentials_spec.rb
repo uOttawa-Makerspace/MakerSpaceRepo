@@ -304,6 +304,15 @@ RSpec.describe User, "#confirm_email!", type: :model do
 
     expect(User.find(user.id).confirmed).to be(true)
   end
+
+  it "returns nothing when the address was confirmed since the record was loaded" do
+    user = create(:user, :regular_user_not_confirmed)
+    stale = User.find(user.id)
+    user.confirm_email!
+
+    expect(stale.confirm_email!).to be_nil
+    expect(User.find(user.id).confirmed).to be(true)
+  end
 end
 
 RSpec.describe User, "#count_reauth_attempt!", type: :model do

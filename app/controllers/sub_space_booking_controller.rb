@@ -620,26 +620,19 @@ class SubSpaceBookingController < SessionsController
     end
   end
 
-  # Only bookings that are still pending are changed; returns them.
+  # Each booking is claimed (see approve_if_pending!), in id order so two bulk actions cannot wait on each
+  # other; returns the ones this request changed, and how many of the person's own were left out.
   def apply_bulk_booking_status(bulk_status)
     SubSpaceBooking.transaction do
-      pending = SubSpaceBooking.pending.where(id: params[:sub_space_booking_ids]).to_a
+      pending = SubSpaceBooking.pending.where(id: params.fetch(:sub_space_booking_ids)).order(:id)
 
       if bulk_status == "approve"
         approvable, own = pending.partition { |booking| booking.approvable_by?(current_user) }
-        [approve_bookings(approvable), own.size]
+        [approvable.select { |booking| booking.approve_if_pending!(by: current_user) }, own.size]
       else
         [pending.select(&:decline_if_pending!), 0]
       end
     end
-  end
-
-  def approve_bookings(bookings)
-    booking_ids = bookings.map(&:id)
-    SubSpaceBooking.change_status_of!(bookings, BookingStatus.approved)
-    # update_all bypasses validations identically to update_columns
-    SubSpaceBooking.where(id: booking_ids).update_all(approved_at: DateTime.now, approved_by_id: current_user.id)
-    bookings
   end
 
   # Queues the booker's mail for each booking the bulk action changed.
