@@ -31,7 +31,13 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
   end
 
   describe "POST /rfid/card_number as a Pi reader (no credentials, registered mac only)",
-    mutant_expression: "RfidController#card_number" do
+    mutant_expression: ["RfidController#card_number",
+                                  "RfidController#tap_reader",
+                                  "RfidController#tap_mac",
+                                  "RfidController#tap_mac_address",
+                                  "RfidController#tap_staff?",
+                                  "RfidController#tap_without_session?",
+                                  "RfidController#signed_response"] do
     # a guest taps with a registered reader mac
     it "signs the card owner in for a registered reader" do
       expect { tap_card }.to change { LabSession.where(user: owner, space: space).active.count }.from(0).to(1)
@@ -203,7 +209,14 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
   end
 
   describe "POST /rfid/card_number as the React app (staff session or Bearer JWT with space_id)",
-    mutant_expression: "RfidController#card_number" do
+    mutant_expression: ["RfidController#card_number",
+                                  "RfidController#tap_reader",
+                                  "RfidController#tap_mac",
+                                  "RfidController#tap_mac_address",
+                                  "RfidController#tap_staff?",
+                                  "RfidController#staff_requested_space",
+                                  "RfidController#staff_space_refused?",
+                                  "RfidController#signed_response"] do
     def tap_as(headers, **params)
       post rfid_card_number_path, params: { rfid: rfid.card_number, space_id: space.id }.merge(params), headers: headers, as: :json
     end
@@ -318,7 +331,9 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
   end
 
   describe "tap in / out persistence",
-    mutant_expression: ["RfidController#card_number", "RfidTap*"] do
+    mutant_expression: ["RfidController#card_number",
+                                  "RfidTap*",
+                                  "RfidController#tap_mac"] do
     it "persists a LabSession on sign in and logs card_tap, info and sign_in rows" do
       expect { tap_card }.to change(TapBoxLog, :count)
       session_row = LabSession.where(user: owner).last
@@ -440,7 +455,9 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
   end
 
   describe "unknown / unlinked / malformed taps",
-    mutant_expression: ["RfidController#card_number", "RfidTap*"] do
+    mutant_expression: ["RfidController#card_number",
+                                  "RfidTap*",
+                                  "RfidController#tap_mac_address"] do
     it "reports a new unknown card on a known reader, creating a temporary Rfid" do
       expect {
         post rfid_card_number_path, params: { rfid: "NEWCARD", mac_address: pi_reader.pi_mac_address }, as: :json
@@ -507,7 +524,11 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
   end
 
   # A10 review item 3: unregistered readers leave a bounded trace so an admin can discover their MAC
-  describe "unregistered reader discovery trace", mutant_expression: "RfidController#card_number" do
+  describe "unregistered reader discovery trace",
+    mutant_expression: ["RfidController#card_number",
+                                  "RfidController#rejected_taps_exceeded?",
+                                  "RfidController#tap_mac",
+                                  "RfidController#tap_mac_address"] do
     let(:new_mac) { "de:ad:be:ef:00:01" }
 
     def trace_rows = TapBoxLog.where(message: TapBoxLog::UNKNOWN_READER_MESSAGE)
@@ -553,7 +574,95 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
     end
   end
 
-  describe "GET /rfid/get_unset_rfids", mutant_expression: "RfidController#get_unset_rfids" do
+  # The request and the answer are the tap box's contract; these pin what a tap stores and answers today.
+  describe "what a tap records and answers",
+    mutant_expression: ["RfidController#card_number",
+                                  "RfidController*",
+                                  "RfidController#tap_reader",
+                                  "RfidController#tap_mac",
+                                  "RfidController#tap_mac_address",
+                                  "RfidController#staff_requested_space",
+                                  "RfidController#staff_space_refused?",
+                                  "RfidController#rejected_taps_exceeded?"] do
+    let(:staff_headers) { { "Authorization" => "Bearer #{assigned_staff.token}" } }
+
+    def staff_tap(**params)
+      post rfid_card_number_path, params: { rfid: rfid.card_number }.merge(params), headers: staff_headers, as: :json
+    end
+
+    def card_tap_row = TapBoxLog.where(event_type: TapBoxLog::CARD_TAP).order(:id).last
+
+    it "logs the card, the reader's mac and the space_id sent with the tap" do
+      tap_card(space_id: "77")
+      expect(card_tap_row).to have_attributes(card_number: rfid.card_number, mac_address: pi_reader.pi_mac_address)
+      expect(card_tap_row.details).to include("space_id_param" => "77")
+    end
+
+    it "logs the card and the mac of a tap that resolves no space" do
+      staff_tap(mac_address: "AA:BB:CC:00:11:22")
+      expect(TapBoxLog.where(event_type: TapBoxLog::ERROR).order(:id).last)
+        .to have_attributes(card_number: rfid.card_number, mac_address: "aa:bb:cc:00:11:22")
+    end
+
+    it "stores the mac as the reader has it, however the tap box spells it" do
+      pi_reader.update_column(:pi_mac_address, "AA:BB:CC:DD:EE:0F")
+      tap_card_with(mac: "aa-bb-cc-dd-ee-0f")
+      expect(LabSession.where(user: owner).pluck(:mac_address)).to eq(["AA:BB:CC:DD:EE:0F"])
+    end
+
+    it "takes a space_id that is a list as naming no space" do
+      staff_tap(space_id: [space.id])
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(LabSession.count).to eq(0)
+    end
+
+    it "answers ten rejected taps a minute with 401, the next with 429, and 401 again after the minute" do
+      freeze_time
+      reject = -> { tap_card_with(mac: "de:ad:be:ef:00:01") }
+      10.times do
+        reject.call
+        expect(response).to have_http_status(:unauthorized)
+      end
+      travel 59.seconds
+      reject.call
+      expect(response).to have_http_status(:too_many_requests)
+      expect(body).to eq(error: "Too many requests")
+      travel 2.seconds
+      reject.call
+      expect(response).to have_http_status(:unauthorized)
+    end
+  end
+
+  describe "the key each tap is counted under",
+    mutant_expression: ["RfidController#tap_rate_limit_key",
+                                  "RfidController#tap_staff?",
+                                  "RfidController#tap_mac_address"] do
+    def per_caller_keys = RateLimitCounter.where("key LIKE 'rate-limit:rfid:tap:%'").pluck(:key)
+
+    it "is the reader's digest and address for a reader's tap" do
+      tap_card
+      digest = Digest::SHA256.hexdigest(pi_reader.pi_mac_address)[0, 32]
+      expect(per_caller_keys).to eq(["rate-limit:rfid:tap:mac:#{digest}|ip:127.0.0.1"])
+    end
+
+    it "is the staff member for a staff tap, whatever mac it names" do
+      staff = assigned_staff
+      post rfid_card_number_path,
+           params: { rfid: rfid.card_number, space_id: space.id, mac_address: pi_reader.pi_mac_address },
+           headers: { "Authorization" => "Bearer #{staff.token}" },
+           as: :json
+      expect(per_caller_keys).to eq(["rate-limit:rfid:tap:staff:#{staff.id}"])
+    end
+
+    it "is the caller's address for a tap that names no reader" do
+      post rfid_card_number_path, params: { rfid: rfid.card_number }, as: :json
+      expect(per_caller_keys).to eq(["rate-limit:rfid:tap:ip:127.0.0.1"])
+    end
+  end
+
+  describe "GET /rfid/get_unset_rfids",
+    mutant_expression: ["RfidController#get_unset_rfids",
+                                  "RfidController#grant_access"] do
     let!(:unset) { create(:rfid, user: nil, mac_address: pi_reader.pi_mac_address) }
 
     it "sends a guest to the login page" do
@@ -641,7 +750,8 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
   end
 
   # test env uses :null_store (never counts), so back the limiter's store with a counter
-  describe "rate limit", mutant_expression: "RfidController#card_number" do
+  # Sixty and more taps an example: left out of each method's own selection, so that selection runs in time.
+  describe "rate limit", mutant_expression: "RfidController" do
     let(:counts) { Hash.new(0) }
 
     before do
@@ -656,7 +766,8 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
     end
 
     # Production readers send real MACs and short non-MAC identifiers: no format gate, only bounds.
-    it "still taps and matches a reader registered with a 4-character identifier" do
+    it "still taps and matches a reader registered with a 4-character identifier",
+      mutant_expression: "RfidController#tap_mac_address" do
       short = create(:pi_reader, space: space, pi_mac_address: "ab12")
       tap_card_with(mac: "AB12")
       expect(response).to have_http_status(:ok)
@@ -671,7 +782,8 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
       expect(response).to have_http_status(:ok)
     end
 
-    it "writes no key longer than about 100 characters for a 5000-character identifier, and matches no reader" do
+    it "writes no key longer than about 100 characters for a 5000-character identifier, and matches no reader",
+      mutant_expression: "RfidController#tap_mac_address" do
       post rfid_card_number_path, params: { rfid: rfid.card_number, mac_address: "a" * 5_000 }, as: :json
       expect(response).to have_http_status(:unauthorized)
       expect(counts.keys).not_to be_empty
@@ -680,7 +792,8 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
       expect(LabSession.count).to eq(0)
     end
 
-    it "treats an identifier with a control character as missing (ip key, rejected path, nothing stored)" do
+    it "treats an identifier with a control character as missing (ip key, rejected path, nothing stored)",
+      mutant_expression: "RfidController#tap_mac_address" do
       ["aa:bb:\u0000cc", "aa\tbb:cc:dd:ee:ff", "ab\u001b12"].each do |bad|
         post rfid_card_number_path, params: { rfid: rfid.card_number, mac_address: bad }, as: :json
         expect(response).to have_http_status(:unauthorized)
@@ -753,7 +866,9 @@ RSpec.describe "RFID endpoints", type: :request, mutant_expression: "RfidControl
       end
     end
 
-    describe "rejected taps (unknown mac) per IP" do
+    describe "rejected taps (unknown mac) per IP",
+      mutant_expression: ["RfidController#card_number",
+                                  "RfidController#rejected_taps_exceeded?"] do
       def bad_tap(i = 0, headers: {})
         post rfid_card_number_path, params: { rfid: "X", mac_address: "00:00:00:00:00:%02x" % i }, headers: headers, as: :json
       end
