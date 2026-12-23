@@ -140,7 +140,7 @@ RSpec.describe "Staff training session people tables",
     end
   end
 
-  describe "the session page" do
+  describe "the session page", mutant_expression: "Staff::TrainingSessionsController#show" do
     before { get staff_training_session_path(record) }
 
     def trainee(name) = rows("#training-session-users-table").find { |row| name_of(row) == name }
@@ -198,7 +198,7 @@ end
 RSpec.describe "Staff training session pages with little to load",
                :aggregate_failures,
                type: :request,
-               mutant_expression: "Staff::TrainingSessionsController*" do
+               mutant_expression: ["Staff::TrainingSessionsController*", "Staff::TrainingSessionsController#show"] do
   let(:space) { create(:space) }
   let(:trainer) { create(:user, :staff, name: "Tina Trainer", space_id: space.id) }
   let(:record) { create(:training_session, user: trainer, space: space) }

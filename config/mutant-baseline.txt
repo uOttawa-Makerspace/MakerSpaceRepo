@@ -1867,7 +1867,7 @@
 1	Staff::TrainingSessionsController#current_training_session
 7	Staff::TrainingSessionsController#default_params
 5	Staff::TrainingSessionsController#destroy
-5	Staff::TrainingSessionsController#index
+2	Staff::TrainingSessionsController#index
 6	Staff::TrainingSessionsController#new
 4	Staff::TrainingSessionsController#refuse_locked_changes
 1	Staff::TrainingSessionsController#revoke_certification

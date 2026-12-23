@@ -185,6 +185,58 @@ user: create(:user, :regular_user))
     end
   end
 
+  describe "training sessions with deleted trainees" do
+    let(:space) { create(:space) }
+
+    def session_with_deleted_trainee(instructor)
+      create(:training_session, user: instructor, space: space,
+                                training: create(:training, name_en: "Marker Training #{number}")).tap do |session|
+        session.users << [create(:user, :regular_user), create(:user, :regular_user, deleted: true)]
+      end
+    end
+
+    context "on the staff member's list" do
+      let!(:staff) { sign_in_as(:staff) }
+
+      it_behaves_like "a list page whose queries do not grow with its rows" do
+        let(:load_page) { -> { get(staff_training_sessions_path) } }
+        let(:add_rows) { ->(count) { count.times { session_with_deleted_trainee(staff) } } }
+        let(:rows_shown) { marked("Marker Training") }
+      end
+    end
+
+    context "on the admin list" do
+      let!(:admin) { sign_in_as(:admin) }
+
+      it_behaves_like "a list page whose queries do not grow with its rows" do
+        let(:load_page) { -> { get(admin_training_sessions_path) } }
+        let(:add_rows) { ->(count) { count.times { session_with_deleted_trainee(admin) } } }
+        let(:rows_shown) { rows_in("tbody .clickable-username") }
+      end
+    end
+
+    context "on the session page" do
+      let(:trainer) { sign_in_as(:staff) }
+      let(:record) { create(:training_session, user: trainer, space: space) }
+
+      it_behaves_like "a list page whose queries do not grow with its rows" do
+        let(:load_page) { -> { get(staff_training_session_path(record)) } }
+        let(:add_rows) do
+          lambda do |count|
+            count.times do
+              gone = create(:user, :regular_user)
+              create(:certification, user: gone)
+              create(:exam, user: gone, training_session: record, status: "failed")
+              record.users << gone
+              gone.update_columns(deleted: true)
+            end
+          end
+        end
+        let(:rows_shown) { rows_in("#training-session-users-table td.user-name") }
+      end
+    end
+  end
+
   describe "the open volunteer tasks" do
     before { vol_sign_in_as(:volunteer) }
 

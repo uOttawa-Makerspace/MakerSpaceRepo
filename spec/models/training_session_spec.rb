@@ -553,4 +553,37 @@ RSpec.describe TrainingSession, type: :model do
       end
     end
   end
+
+  describe "#holder_ids" do
+    let(:session) { create(:training_session, level: "Beginner") }
+    let(:holder) { create(:user, :regular_user) }
+    let(:gone) { create(:user, :regular_user) }
+    let(:newcomer) { create(:user, :regular_user) }
+
+    def certify(user)
+      Certification.create!(user: user, training_session: session, level: "Beginner")
+    end
+
+    before do
+      session.users << holder << gone << newcomer
+      certify(holder)
+      certify(gone)
+      certify(create(:user, :regular_user))
+      gone.update_columns(deleted: true)
+    end
+
+    it "is the set of enrolled users who hold the certificate, deleted accounts included" do
+      expect(session.holder_ids).to eq(Set[holder.id, gone.id])
+    end
+
+    it "answers for the trainees the session already read, the ones its page lists" do
+      listed = TrainingSession.find(session.id)
+      listed.display_users.load
+      late = create(:user, :regular_user)
+      session.users << late
+      certify(late)
+
+      expect(listed.holder_ids).to eq(Set[holder.id, gone.id])
+    end
+  end
 end

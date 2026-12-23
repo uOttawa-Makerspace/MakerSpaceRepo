@@ -16,7 +16,7 @@ class TrainingSession < ApplicationRecord
   # This used to be a has_many
   #has_many :users, through: :training_sessions_users, uniq: true
   has_and_belongs_to_many :users
-  # Every trainee, deleted accounts included: what reports list and count.
+  # Every trainee, deleted accounts included: what the staff pages and reports list and count.
   display_users_for :users
   belongs_to :course_name, optional: true
 
@@ -208,9 +208,10 @@ class TrainingSession < ApplicationRecord
     exams.order(:created_at).group_by(&:user_id)
   end
 
-  # The ids of the enrolled users who already hold the session's training at its level (Certification.held_by).
+  # The ids of the enrolled users, deleted accounts included, who already hold the session's training at its level
+  # (Certification.held_by).
   def holder_ids
-    Certification.held_by(users.map(&:id), training_id, level).pluck(:user_id).to_set
+    Certification.held_by(display_user_ids, training_id, level).pluck(:user_id).to_set
   end
 
   # Whether the session's training has questions at the session's level, so an exam can be drawn from them.

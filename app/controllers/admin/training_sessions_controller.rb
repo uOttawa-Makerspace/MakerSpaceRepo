@@ -18,7 +18,7 @@ class Admin::TrainingSessionsController < AdminAreaController
 
     #pagination
     @pagy, @sessions =
-      pagy(@sessions.preload(:training, :user, :certifications, :users), limit: 20)
+      pagy(@sessions.preload(:training, :user, :certifications, :display_users), limit: 20)
   end
 
   def update
