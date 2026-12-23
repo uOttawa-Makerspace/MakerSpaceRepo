@@ -138,6 +138,12 @@ RSpec.describe Api::V1::BaseController, type: :controller do
       expect(response).to have_http_status(:unauthorized)
     end
 
+    it "401s an anonymous caller on require_admin!, which signs in first" do
+      put :update
+      expect(response).to have_http_status(:unauthorized)
+      expect(error["code"]).to eq("unauthenticated")
+    end
+
     it "403s staff on require_admin! and lets an admin through" do
       bearer(ApiAccessToken.issue(create(:user, role: "staff")).first)
       put :update

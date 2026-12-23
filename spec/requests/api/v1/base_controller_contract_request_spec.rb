@@ -97,6 +97,17 @@ RSpec.describe "/api/v1 shared answers", type: :request, mutant_expression: "Api
     end
   end
 
+  describe "a refusal with a field of its own" do
+    it "carries it beside the code, message and reference" do
+      regular.admin_lock!
+      post "/api/v1/session", params: { login: regular.username, password: "asa32A353#" }.to_json,
+                              headers: json_headers
+      expect(response).to have_http_status(:locked)
+      expect(error.keys).to match_array(%w[code message support_email reference])
+      expect(error["support_email"]).to eq("uottawa.makerepo@gmail.com")
+    end
+  end
+
   describe "the rate-limit answer" do
     it "is 429 with the error once the user's 60 searches a minute are spent" do
       freeze_time do
