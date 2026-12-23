@@ -115,14 +115,14 @@ RSpec.describe GithubIssuesService do
 
     it "files nothing and asks GitHub nothing in the test environment, answering a stand-in number" do
       expect(described_class.new.create_issue(**report)).to eq(number: "111")
-      expect(a_request(:any, /api\.github\.com/)).not_to have_been_made
+      expect(a_request(:any, /.*/)).not_to have_been_made
     end
 
     it "files nothing in development either" do
       allow(Rails.env).to receive_messages(test?: false, development?: true)
 
       expect(described_class.new.create_issue(**report)).to eq(number: "111")
-      expect(a_request(:any, /api\.github\.com/)).not_to have_been_made
+      expect(a_request(:any, /.*/)).not_to have_been_made
     end
 
     context "outside test and development" do
