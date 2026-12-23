@@ -153,6 +153,32 @@ RSpec.describe SchemaDrift do
     end
   end
 
+  # config/initializers/strong_migrations.rb: it checks a migration newer than the ones written before it.
+  describe "a migration that strong_migrations stops" do
+    let(:version) { StrongMigrations.start_after + 1 }
+
+    before do
+      commit_base
+      head_schema(state_column, state_check, version: version.to_s.sub(/\A(\d{4})(\d\d)(\d\d)/, '\1_\2_\3_'))
+    end
+
+    def remove_name(up_body)
+      migration(version, "RemoveWidgetName", up_body:, down_body: "add_column :widgets, :name, :string, null: false")
+    end
+
+    it "fails with the gem's message" do
+      remove_name("remove_column :widgets, :name")
+
+      expect(run.problems.sole).to include("failed on its way up", "Dangerous operation detected", "ignored_columns")
+    end
+
+    it "passes when it says it is safe" do
+      remove_name("safety_assured { remove_column :widgets, :name }")
+
+      expect(run.problems).to eq([])
+    end
+  end
+
   describe "rolling back" do
     before do
       commit_base
