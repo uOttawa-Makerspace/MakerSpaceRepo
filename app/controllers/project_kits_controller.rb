@@ -10,7 +10,7 @@ class ProjectKitsController < DevelopmentProgramsController
     @pagy, @kits = pagy(current_user.project_kits.includes(:proficient_project).order(:delivered, :id), limit: 20)
 
     if current_user.admin?
-      @pagy_all, @all_kits = pagy(ProjectKit.includes(:proficient_project, :user).order(:delivered, :id), page_key: "page_all", limit: 20)
+      @pagy_all, @all_kits = pagy(ProjectKit.includes(:proficient_project, :display_user).order(:delivered, :id), page_key: "page_all", limit: 20)
     end
   end
 
