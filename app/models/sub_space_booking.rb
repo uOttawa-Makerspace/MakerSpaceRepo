@@ -192,22 +192,6 @@ class SubSpaceBooking < ApplicationRecord
     end
   end
 
-  # FIXME: THIS DOESNT REALLY WORK FOR ICS TO MAKERROOM AND BREAKS THE GCAL INTEGRATION
-  # before_save :upsert_google_booking,
-  #   if: ->(sub_space_booking) {[10, 11].include?(sub_space_booking.sub_space_id)}
-  
-  # before_destroy :delete_google_booking
-
-  def upsert_google_booking
-    SubSpaceBooking.upsert_booking(self)
-  end
-
-  def delete_google_booking
-    SubSpaceBooking.delete_booking(self) if google_booking_id.present?
-  end
-
-  def self.authorizer = GoogleCalendar::ServiceAccount.authorizer
-
   # The calendar colours, by id; the page names each from sub_space_booking.legend.<id>.
   COLOR_LEGEND = [
     { id: "your_pending_bookings", color: "#B5A500" },
@@ -413,71 +397,5 @@ class SubSpaceBooking < ApplicationRecord
           "other_pending_bookings"
       end
     COLOR_LEGEND.find { |c| c[:id] == status }[:color]
-  end
-
-  ##
-  # Posts a sub space booking into google cal (or updates an existing one)
-  def self.upsert_booking(sub_space_booking)
-    service = Google::Apis::CalendarV3::CalendarService.new
-    service.authorization = authorizer
-    attendees = []
-    attendees << Google::Apis::CalendarV3::EventAttendee.new(
-          email: sub_space_booking.user.email)
-
-    title = sub_space_booking.name
-
-    description = sub_space_booking.description.to_s
-
-    gcal_event = 
-      Google::Apis::CalendarV3::Event.new(
-        summary: title,
-        description: description,
-        start:
-          Google::Apis::CalendarV3::EventDateTime.new(
-            date_time: sub_space_booking.start_time.iso8601,
-            time_zone: "America/Toronto"
-          ),
-        end:
-          Google::Apis::CalendarV3::EventDateTime.new(
-            date_time: sub_space_booking.end_time.iso8601,
-            time_zone: "America/Toronto"
-          ),
-          attendees: attendees
-      )
-
-    calendar_id = GoogleCalendar::EventPublisher::SHARED_CALENDAR
-    if sub_space_booking.google_booking_id.present?
-      begin # Update an existing booking
-        service.update_event(calendar_id, sub_space_booking.google_booking_id, gcal_event)
-      rescue Google::Apis::ClientError => e
-        HandledError.report(e, source: "sub_space_booking.upsert_booking", step: "update", sub_space_booking_id: sub_space_booking.id)
-      end
-    else
-      begin #Create a new booking
-        Rails.logger.debug "CREATE GOOGLE CAL BOOKING"
-        response = service.insert_event(calendar_id, gcal_event)
-        sub_space_booking.update(google_booking_id: response.id)
-      rescue StandardError => e
-        HandledError.report(e, source: "sub_space_booking.upsert_booking", step: "create", sub_space_booking_id: sub_space_booking.id)
-      end
-    end
-  end
-
-  ##
-  # Deletes a google event if the sub space booking had one in google cal.
-  def self.delete_booking(sub_space_booking)
-    service = Google::Apis::CalendarV3::CalendarService.new
-    service.authorization = authorizer
-    
-    calendar_id = GoogleCalendar::EventPublisher::SHARED_CALENDAR
-
-    begin
-      service.delete_event(calendar_id, sub_space_booking.google_booking_id)
-    rescue Google::Apis::ClientError => e
-      # Expected outcome, not a failure: Google no longer has the event, so nothing is left to delete.
-      return if [404, 410].include?(e.status_code)
-
-      HandledError.report(e, source: "sub_space_booking.delete_booking", sub_space_booking_id: sub_space_booking.id)
-    end
   end
 end

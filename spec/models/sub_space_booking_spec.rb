@@ -857,64 +857,21 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
     end
   end
 
-  describe "Google calendar used for bookings" do
+  describe "saving and deleting a booking" do
+    it "sends nothing to Google" do
+      # The room and id that bookings were once written to Google for.
+      room = create(:sub_space, id: 10, name: "STM 124")
+      booking = create(:sub_space_booking, sub_space: room)
+      booking.update!(name: "Renamed")
+      booking.update!(google_booking_id: "g1")
+      booking.destroy_with_status!
+
+      expect(a_request(:any, //)).not_to have_been_made
+    end
+  end
+
+  describe "the shared Google calendar" do
     let(:shared_calendar) { "c_hbktsseobsqd92u5rufsjbcok8@group.calendar.google.com" }
-    let(:service) { instance_double(Google::Apis::CalendarV3::CalendarService, "authorization=": nil) }
-
-    before do
-      allow(Google::Apis::CalendarV3::CalendarService).to receive(:new).and_return(service)
-      allow(described_class).to receive(:authorizer).and_return(double("auth"))
-    end
-
-    ["STM 124", "STM 126", "Another room"].each do |name|
-      it "inserts and deletes bookings of #{name} on the shared booking calendar" do
-        booking = create(:sub_space_booking, sub_space: create(:sub_space, name: name))
-        expect(service).to receive(:insert_event)
-          .with(shared_calendar, anything).and_return(double(id: "g1"))
-        described_class.upsert_booking(booking)
-        expect(booking.reload.google_booking_id).to eq("g1")
-
-        expect(service).to receive(:delete_event).with(shared_calendar, "g1")
-        described_class.delete_booking(booking)
-      end
-    end
-
-    describe "when Google fails" do
-      let(:booking) { create(:sub_space_booking) }
-
-      def reported(klass, source)
-        expect(Rails.error).to receive(:report)
-          .with(instance_of(klass), hash_including(handled: true, context: hash_including(source: source, sub_space_booking_id: booking.id)))
-      end
-
-      it "reports a failed create and leaves the booking without a Google id" do
-        allow(service).to receive(:insert_event).and_raise(Faraday::ConnectionFailed, "down")
-        reported(Faraday::ConnectionFailed, "sub_space_booking.upsert_booking")
-        described_class.upsert_booking(booking)
-        expect(booking.reload.google_booking_id).to be_nil
-      end
-
-      it "reports a failed update" do
-        booking.update!(google_booking_id: "g1")
-        allow(service).to receive(:update_event).and_raise(Google::Apis::ClientError.new("bad"))
-        reported(Google::Apis::ClientError, "sub_space_booking.upsert_booking")
-        described_class.upsert_booking(booking)
-      end
-
-      it "reports a failed delete" do
-        booking.update!(google_booking_id: "g1")
-        allow(service).to receive(:delete_event).and_raise(Google::Apis::ClientError.new("forbidden", status_code: 403))
-        reported(Google::Apis::ClientError, "sub_space_booking.delete_booking")
-        described_class.delete_booking(booking)
-      end
-
-      it "does not report a delete of an event Google no longer has" do
-        booking.update!(google_booking_id: "g1")
-        allow(service).to receive(:delete_event).and_raise(Google::Apis::ClientError.new("gone", status_code: 404))
-        expect(Rails.error).not_to receive(:report)
-        described_class.delete_booking(booking)
-      end
-    end
 
     it "is the calendar the event publisher falls back to for spaces it does not list" do
       expect(GoogleCalendar::EventPublisher.calendar_id_for(create(:space, name: "Elsewhere")))
@@ -1123,15 +1080,6 @@ RSpec.describe SubSpaceBooking, :booking_clock, type: :model do
 
       expect(booking).not_to be_valid
       expect(booking.errors.map(&:type)).to eq([:before_start])
-    end
-  end
-
-  describe ".authorizer" do
-    it "is the service account's credentials" do
-      credentials = Object.new
-      allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(credentials)
-
-      expect(described_class.authorizer).to equal(credentials)
     end
   end
 end

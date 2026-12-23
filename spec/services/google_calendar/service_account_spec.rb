@@ -17,7 +17,7 @@ RSpec.describe "Google Calendar service account" do
     end
   end
 
-  [ShadowingHour, SubSpaceBooking, GoogleCalendar::EventPublisher].each do |owner|
+  [ShadowingHour, GoogleCalendar::ServiceAccount, GoogleCalendar::EventPublisher].each do |owner|
     it "#{owner}.authorizer signs in with the credentials' key and fetches a token" do
       expect(owner.authorizer).to be(creds)
 

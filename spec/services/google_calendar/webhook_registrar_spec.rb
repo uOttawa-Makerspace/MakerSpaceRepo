@@ -16,7 +16,7 @@ RSpec.describe GoogleCalendar::WebhookRegistrar do
   end
   let(:expiration_ms) { ((Time.current + 7.days).to_f * 1000).to_i }
 
-  before { allow(SubSpaceBooking).to receive(:authorizer).and_return(authorizer) }
+  before { allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(authorizer) }
 
   def stub_watch(id: "google-chan", resource_id: "google-res", expiration: expiration_ms)
     stub_request(:post, WATCH_URL).to_return(
@@ -32,7 +32,8 @@ RSpec.describe GoogleCalendar::WebhookRegistrar do
 
       expect(a_request(:post, WATCH_URL).with { |req|
         body = JSON.parse(req.body)
-        body["type"] == "web_hook" && body["address"] == "https://staging.makerepo.com/google/calendar/webhook" &&
+        req.headers["Authorization"] == "Bearer test-token" &&
+          body["type"] == "web_hook" && body["address"] == "https://staging.makerepo.com/google/calendar/webhook" &&
           body["id"].match?(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/) && body["token"] == GoogleCalendarChannel.token_for(body["id"])
       }).to have_been_made.once
 

@@ -1973,7 +1973,6 @@
 7	SubSpaceBooking#claim_pending
 2	SubSpaceBooking#color
 2	SubSpaceBooking#declined?
-16	SubSpaceBooking#delete_google_booking
 8	SubSpaceBooking#destroy_with_status!
 20	SubSpaceBooking#details_changing?
 11	SubSpaceBooking#end_time_after_start_time
@@ -1986,15 +1985,11 @@
 27	SubSpaceBooking#save_booked_by
 5	SubSpaceBooking#stored_end_passed?
 3	SubSpaceBooking#times_not_in_past
-9	SubSpaceBooking#upsert_google_booking
 1	SubSpaceBooking#valid_without_status?
-7	SubSpaceBooking.authorizer
 1	SubSpaceBooking.change_status_of!
 4	SubSpaceBooking.current_status
-12	SubSpaceBooking.delete_booking
 7	SubSpaceBooking.past_start_message
 6	SubSpaceBooking.start_in_past?
-88	SubSpaceBooking.upsert_booking
 3	SubSpaceBooking::StatusCheck.mismatches
 14	SubSpaceBooking::StatusCheck.settle!
 24	SubSpaceBookingController#approve

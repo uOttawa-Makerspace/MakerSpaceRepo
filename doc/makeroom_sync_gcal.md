@@ -14,6 +14,6 @@
 
 - Local testing can be done using **ngrok** to expose localhost to Google for webhooks (change the webhook url in `webhook_registrar.rb`)
 
-## Note
+## The other direction
 
-The ICS to makerroom stuff is essentially disabled, as it doesn't quite work as intended and was breaking more things with the `before_save` that overrides updating subspace bookings (and possibly causing an infinite loop of broken?).
+Bookings made in MakerRoom are not written to Google Calendar. Only events from Google become bookings.

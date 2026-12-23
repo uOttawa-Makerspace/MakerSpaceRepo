@@ -13,7 +13,7 @@ RSpec.describe GoogleCalendar::WebhookRegistrar, "overlapping runs", type: :serv
 
   before do
     GoogleCalendarChannel.delete_all
-    allow(SubSpaceBooking).to receive(:authorizer).and_return(authorizer)
+    allow(GoogleCalendar::ServiceAccount).to receive(:authorizer).and_return(authorizer)
   end
 
   after { GoogleCalendarChannel.delete_all }

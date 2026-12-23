@@ -605,10 +605,7 @@
 1	app/models/storage_errors.rb	Layout/LineLength
 1	app/models/sub_space.rb	Rails/InverseOf
 1	app/models/sub_space.rb	Rails/RedundantForeignKey
-2	app/models/sub_space_booking.rb	Layout/LineLength
-1	app/models/sub_space_booking.rb	Metrics/AbcSize
 4	app/models/sub_space_booking.rb	Rails/SkipsModelValidations
-2	app/models/sub_space_booking.rb	Style/CommentedKeyword
 2	app/models/sub_space_booking.rb	Style/FormatStringToken
 1	app/models/sub_space_booking.rb	Style/MutableConstant
 1	app/models/sub_space_booking/status_check.rb	Rails/SkipsModelValidations
@@ -1370,7 +1367,7 @@
 2	spec/models/staff_space_spec.rb	Style/GlobalVars
 9	spec/models/staff_unavailability_spec.rb	Layout/LineLength
 1	spec/models/sub_space_booking/status_check_spec.rb	Layout/LineLength
-7	spec/models/sub_space_booking_spec.rb	Layout/LineLength
+6	spec/models/sub_space_booking_spec.rb	Layout/LineLength
 1	spec/models/sub_space_booking_spec.rb	Lint/SelfAssignment
 20	spec/models/tap_box_log_spec.rb	Layout/LineLength
 1	spec/models/tap_box_log_spec.rb	Rails/IndexBy
