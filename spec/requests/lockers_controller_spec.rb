@@ -107,6 +107,21 @@ RSpec.describe "Lockers and locker sizes admin", type: :request,
       expect(page.text).to include("Lockers", "Small")
     end
 
+    it "GET index shows a price for each variant and none for the main product, which has none" do
+      gid = "gid://shopify/Product/1"
+      LockerOption.locker_product_link = gid
+      allow(LockerOption).to receive(:locker_product_info).and_call_original
+      allow(Payments::ShopifyCatalog).to receive(:product).with(gid).and_return(
+        shopify_locker_product(gid, variants: [shopify_locker_variant("v1", price: "10.00")])
+      )
+      get lockers_path
+
+      cards = "#collapseLockerOptions .card .card-body > p.card-text:last-of-type"
+      main, variant = Nokogiri::HTML(response.body).css(cards)
+      expect(main.text.squish).to eq("Status ACTIVE Product ID #{gid} Variants attached 1")
+      expect(variant.text.squish).to include("Received pricing 10.00 CAD")
+    end
+
     it "GET show renders a locker" do
       locker = create(:locker, specifier: "B-200")
       get locker_path(locker)

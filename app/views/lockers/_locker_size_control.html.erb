@@ -33,7 +33,6 @@
                     <p class="card-text">
                         <b><%= t('lockers.size_control.status') %></b> <code><%= @locker_product[:status] %></code> <br />
                         <b><%= t('lockers.size_control.product_id') %></b> <code><%= @locker_product[:id] %></code> <br />
-                        <b><%= t('lockers.size_control.received_pricing') %></b> <code><%= t('lockers.size_control.price_cad', price: @locker_product[:price]) %></code> <br />
                         <b><%= t('lockers.size_control.variants_attached') %></b> <code><%= @locker_product.variants.count %></code>
                     </p>
                 </div>
