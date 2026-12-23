@@ -58,7 +58,7 @@ div.cert-name:has(:focus-visible) div#cert-details {
 
 // A popup that is only invisible would still give a scrolling table room to
 // scroll to it, below its last row.
-.table-scroll
+:is(.table-scroll, .table-responsive)
   div.cert-name:not(:hover, :focus-visible, :has(:focus-visible))
   div#cert-details {
   width: 0;
