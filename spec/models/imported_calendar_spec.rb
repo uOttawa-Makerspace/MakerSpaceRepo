@@ -404,7 +404,15 @@ RSpec.describe ImportedCalendar do
       reports = reported { entries_of(body) }
       expect(reports.first.last[:event_uids]).to eq((1..5).map { |i| uid_digest("n#{i}") })
       expect(reports.first.last[:kinds]).to eq("ICS event has no usable start" => 7)
-      expect(reports.first.first.message).to eq("7 events of an imported calendar could not be read as written")
+      expect(reports.first.first.message).to eq("Problems in an imported calendar: 7")
+    end
+
+    it "counts every kind of problem in its message, not only events" do
+      stub_const("ImportedCalendar::MAX_EVENTS", 1)
+      body = ics(vevent("a", "DTSTART;TZID=Nowhere/Land:20270215T090000", "SUMMARY:A"), vevent("b", "SUMMARY:B"))
+      reports = reported { entries_of(body) }
+      expect(reports.map { |error, context| [error.message, context[:kinds]] })
+        .to eq([["Problems in an imported calendar: 2", { "too many events" => 1, "unknown time zone" => 1 }]])
     end
 
     it "is a handled warning for a feed that cannot be parsed" do

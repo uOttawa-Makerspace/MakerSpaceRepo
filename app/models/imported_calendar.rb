@@ -277,7 +277,7 @@ class ImportedCalendar
   def report_problems(error = nil)
     return if @problems.empty? && error.nil?
 
-    error ||= Problem.new("#{@problems.values.sum} events of an imported calendar could not be read as written")
+    error ||= Problem.new("Problems in an imported calendar: #{@problems.values.sum}")
     Rails.error.report(error, handled: true, severity: :warning,
                               context: { calendar: @id, kinds: @problems.to_h, event_uids: @problem_uids })
   end
