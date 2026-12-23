@@ -61,6 +61,8 @@ RSpec.describe RepositoriesController, type: :controller do
   end
 
   describe "#download_files" do
+    include_context "own zip cache folder"
+
     context "Download ZIP" do
       it "should create the zip" do
         user = create(:user, :regular_user)

@@ -926,17 +926,34 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
         expect(Repository.unscoped.find(repo.id)).to have_attributes(user_id: target.id, deleted: true)
       end
 
-      it "leaves the cached zip alone when the deletion is rolled back" do
-        repo = create(:repository, owner: target)
-        repo.users << [target, partner]
-        FileUtils.mkdir_p(repo.zip_path.dirname)
-        File.write(repo.zip_path, "zip")
-        User.transaction do
-          Repository.release_owned_by!(target)
-          raise ActiveRecord::Rollback
+      context "with zips in the download cache" do
+        include_context "own zip cache folder"
+
+        it "leaves the cached zip alone when the deletion is rolled back" do
+          repo = create(:repository, owner: target)
+          repo.users << [target, partner]
+          File.write(repo.zip_path, "zip")
+          User.transaction do
+            Repository.release_owned_by!(target)
+            raise ActiveRecord::Rollback
+          end
+          expect(File.exist?(repo.zip_path)).to be(true)
         end
-        expect(File.exist?(repo.zip_path)).to be(true)
-        File.delete(repo.zip_path)
+
+        it "moves updated_at and drops the cached zip when it hands over or hides" do
+          handed = create(:repository, owner: target)
+          handed.users << [target, partner]
+          hidden = create(:repository, owner: target)
+          hidden.users << target
+          old = 1.day.ago.change(usec: 0)
+          Repository.unscoped.where(id: [handed.id, hidden.id]).update_all(updated_at: old)
+          [handed, hidden].each { |repo| File.write(repo.zip_path, "zip") }
+          delete delete_user_admin_users_path, params: { id: target.id, password: password }
+          [handed, hidden].each do |repo|
+            expect(Repository.unscoped.find(repo.id).updated_at).to be > old
+            expect(File.exist?(repo.zip_path)).to be(false)
+          end
+        end
       end
 
       it "skips deactivated and locked members" do
@@ -957,24 +974,6 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
         repo.users << [target, locked]
         delete delete_user_admin_users_path, params: { id: target.id, password: password }
         expect(Repository.unscoped.find(repo.id).deleted).to be(true)
-      end
-
-      it "moves updated_at and drops the cached zip when it hands over or hides" do
-        handed = create(:repository, owner: target)
-        handed.users << [target, partner]
-        hidden = create(:repository, owner: target)
-        hidden.users << target
-        old = 1.day.ago.change(usec: 0)
-        Repository.unscoped.where(id: [handed.id, hidden.id]).update_all(updated_at: old)
-        [handed, hidden].each do |repo|
-          FileUtils.mkdir_p(repo.zip_path.dirname)
-          File.write(repo.zip_path, "zip")
-        end
-        delete delete_user_admin_users_path, params: { id: target.id, password: password }
-        [handed, hidden].each do |repo|
-          expect(Repository.unscoped.find(repo.id).updated_at).to be > old
-          expect(File.exist?(repo.zip_path)).to be(false)
-        end
       end
 
       it "leaves a repository the user only collaborates on, and its owner, as it was" do
