@@ -193,50 +193,9 @@ describe("accordion state", () => {
   });
 });
 
-describe("header", () => {
-  const header = `<div id="sticky-header"><nav class="navbar"></nav></div>`;
-  const scrollTo = (top) => {
-    document.documentElement.scrollTop = top;
-    document.dispatchEvent(new Event("scroll"));
-  };
-
-  beforeEach(() => {
-    document.body.innerHTML = header;
-    Object.defineProperty($("sticky-header"), "clientHeight", {
-      value: 100,
-      configurable: true,
-    });
-    load();
-  });
-
-  it("shrinks past the header height, and grows back only above half of it", () => {
-    const nav = document.querySelector(".navbar");
-    scrollTo(150);
-    expect(nav.classList.contains("header-small")).toBe(true);
-    scrollTo(70);
-    expect(nav.classList.contains("header-small")).toBe(true);
-    scrollTo(10);
-    expect(nav.classList.contains("header-small")).toBe(false);
-  });
-
-  it("ignores scrolling on a page without the header", () => {
-    document.body.innerHTML = "<p>no header</p>";
-    expect(() => scrollTo(150)).not.toThrow();
-  });
-
-  it("listens to scrolling once however many pages Turbo loads", () => {
-    load();
-    load();
-    const nav = document.querySelector(".navbar");
-    const add = vi.spyOn(nav.classList, "add");
-    scrollTo(150);
-    expect(add).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe("header login modal and quick access", () => {
   it("focuses the username field when the login modal opens", () => {
-    document.body.innerHTML = `<div id="sticky-header"></div>
+    document.body.innerHTML = `<div id="site-header"></div>
       <div id="loginModal"><input id="login_modal_username_email"></div>`;
     load();
     $("loginModal").dispatchEvent(new Event("shown.bs.modal"));
@@ -247,7 +206,7 @@ describe("header login modal and quick access", () => {
     window.happyDOM.setURL("http://localhost/spaces/3");
     document.head.innerHTML = '<meta name="csrf-token" content="tok">';
     document.title = "My Space | MakerRepo";
-    document.body.innerHTML = `<div id="sticky-header"></div><button id="add-new-quick-access"></button>`;
+    document.body.innerHTML = `<div id="site-header"></div><button id="add-new-quick-access"></button>`;
     const fetchMock = vi.fn(async () => ({}));
     vi.stubGlobal("fetch", fetchMock);
     load();
@@ -269,7 +228,7 @@ describe("header login modal and quick access", () => {
     window.happyDOM.setURL("http://localhost/admin/job_types");
     document.head.innerHTML = '<meta name="csrf-token" content="tok">';
     document.title = "New Job Type | MakerRepo";
-    document.body.innerHTML = `<div id="sticky-header"></div>
+    document.body.innerHTML = `<div id="site-header"></div>
       <button id="add-new-quick-access" data-path="/admin/job_types/new"></button>`;
     const fetchMock = vi.fn(async () => ({}));
     vi.stubGlobal("fetch", fetchMock);

@@ -1,34 +1,8 @@
 import { Turbo } from "@hotwired/turbo-rails";
 import { csrfHeaders } from "./csrf";
-/**
- *
- * This JS deals with the navbar and login modal
- * Reduce padding on scroll
- * Previously this dealt with dark mode, but the redesign does not include it
- * If needed, it must be implemented using bootstrap instead
- * Autofocus on the login modal
- */
 
-// One scroll listener for the whole visit: it reads the header of the page
-// shown, so Turbo page loads need not add another.
-document.addEventListener("scroll", function () {
-  // Add a small buffer between triggers
-  // So header doesn't jump around when exactly on the edge
-  // And actually get height of banner
-  let header = document.querySelector("#sticky-header");
-  if (!header) return;
-  let threshold = header.clientHeight;
-  if (document.documentElement.scrollTop > threshold) {
-    header
-      .querySelectorAll(".navbar")
-      .forEach((header) => header.classList.add("header-small"));
-  } else if (document.documentElement.scrollTop < threshold / 2) {
-    header
-      .querySelectorAll(".navbar")
-      .forEach((header) => header.classList.remove("header-small"));
-  }
-});
-
+// The site header: puts the cursor in the sign-in dialog when it opens, and
+// saves the page shown when the quick access pin is pressed.
 document.addEventListener("turbo:load", function () {
   const loginModal = document.getElementById("loginModal");
   if (loginModal) {
