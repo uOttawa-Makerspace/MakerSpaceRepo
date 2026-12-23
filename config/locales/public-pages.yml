@@ -32,6 +32,12 @@ en:
       body_html: "Send a new confirmation email to %{email}?"
       nothing_sent: "Nothing is sent until you press the button."
       button: "Send the email"
+    resend_form:
+      intro: "You didn't receive an email confirmation after registering? Check your email below and resend the confirmation email."
+      email: "Email"
+      email_placeholder: "example@gmail.com"
+      submit: "Resend Confirmation"
+      sent: "If that email belongs to an account that still needs confirming, a confirmation email has been sent."
 fr:
   static_pages:
     about:
@@ -66,3 +72,9 @@ fr:
       body_html: "Envoyer un nouveau courriel de confirmation à %{email}?"
       nothing_sent: "Rien n'est envoyé tant que vous n'appuyez pas sur le bouton."
       button: "Envoyer le courriel"
+    resend_form:
+      intro: "Vous n'avez pas reçu de courriel de confirmation après votre inscription? Vérifiez votre adresse courriel ci-dessous et renvoyez le courriel de confirmation."
+      email: "Courriel"
+      email_placeholder: "exemple@gmail.com"
+      submit: "Renvoyer la confirmation"
+      sent: "Si cette adresse courriel appartient à un compte qui doit encore être confirmé, un courriel de confirmation a été envoyé."

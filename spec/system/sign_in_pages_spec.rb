@@ -2,7 +2,8 @@
 
 require "rails_helper"
 
-# The sign-in page after too many tries, on a phone and on a laptop, in both languages.
+# The sign-in page after too many tries and the page that sends the confirmation email again, on a
+# phone and on a laptop, in both languages.
 RSpec.describe "Sign-in pages", type: :system do
   def laptop_width = 1280
 
@@ -38,6 +39,27 @@ RSpec.describe "Sign-in pages", type: :system do
           expect(page).to have_field("password", with: "")
           expect_usable_on_a_phone
           audit_accessibility
+        end
+        expect_fits_and_is_accessible(laptop_width)
+      end
+    end
+  end
+
+  describe "sending the confirmation email again" do
+    %w[en fr].each do |locale|
+      it "takes the address and says what happens (#{locale})" do
+        visit resend_email_confirmation_path(locale: locale)
+
+        on_phone do
+          expect(page).to have_css("h1", text: I18n.t("email_links.resend.heading", locale: locale))
+          expect_usable_on_a_phone
+          audit_accessibility
+
+          fill_in I18n.t("email_links.resend_form.email", locale: locale), with: "sam@example.test"
+          click_button I18n.t("email_links.resend_form.submit", locale: locale)
+
+          expect(page).to have_css("#flash .alert", text: I18n.t("email_links.resend_form.sent", locale: locale))
+          expect_usable_on_a_phone
         end
         expect_fits_and_is_accessible(laptop_width)
       end

@@ -172,6 +172,7 @@
 - search/equipment.html.erb
 - search/explore.html.erb
 - sessions/login.html.erb
+- sessions/resend_email_confirmation.html.erb
 - settings/admin.html.erb
 - settings/profile.html.erb
 - staff/my_calendar/index.html.erb
