@@ -8,6 +8,7 @@ RSpec.describe ShadowingHour, type: :model do
     let(:start_time) { Time.zone.parse("2030-01-07 10:00") }
 
     it "are both required on a new row" do
+      expect(ShadowingHour.new).not_to be_valid
       expect(ShadowingHour.new(end_time: start_time)).not_to be_valid
       expect(ShadowingHour.new(start_time: start_time)).not_to be_valid
       expect(ShadowingHour.new(start_time: start_time, end_time: start_time + 1.hour)).to be_valid
