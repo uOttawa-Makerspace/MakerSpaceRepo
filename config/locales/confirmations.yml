@@ -191,7 +191,7 @@ fr:
       delete_sub_space: "Supprimer ce sous-espace?"
       delete: "Supprimer cet espace? Deux administrateurs doivent confirmer; la deuxième confirmation supprime l'espace."
     lockers:
-      delete_size: "Supprimer le taille de casier « %{size} »? Cette action est irréversible."
+      delete_size: "Supprimer la taille de casier « %{size} »? Cette action est irréversible."
       delete: "Supprimer ce casier?"
       delete_selected: "Supprimer les casiers sélectionnés?"
     locker_rentals:

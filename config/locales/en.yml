@@ -546,7 +546,7 @@ en:
       approve: "Approve"
       deny: "Deny"
       archived_orders: "Archived Orders"
-      no_job_orders: "You do not have any Job Orders currently. You can can create one"
+      no_job_orders: "You do not have any Job Orders currently. You can create one"
       here: "here"
       action_required: "Action required - %{blank}:"
       total_quote: "Total quote"
