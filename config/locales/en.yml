@@ -419,6 +419,7 @@ en:
       this_will_sign_you_out: "This will sign you out of MakerRepo"
       currently_signed_in_as: "You are current signed in as"
       please_sign_in: "Please sign in using your MakerRepo account."
+      too_many_requests: "Too many requests. Please wait a few minutes and try again."
     post:
       redirecting: "Redirecting\u2026"
       redirect: "Click here if you are not redirected within 5 seconds"

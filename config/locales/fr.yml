@@ -449,6 +449,7 @@ fr:
       this_will_sign_you_out: "Ceci vous déconnectera de MakerRepo"
       currently_signed_in_as: "Vous êtes connecté en tant que"
       please_sign_in: "Veuillez vous connecter avec votre compte MakerRepo."
+      too_many_requests: "Trop de demandes. Veuillez patienter quelques minutes et réessayer."
     post:
       redirecting: "Redirection en cours\u2026"
       redirect: "Cliquez ici si vous n'êtes pas redirigé d'ici 5 secondes"
