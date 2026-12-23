@@ -591,7 +591,7 @@ RSpec.describe "Pages that show a deleted user", type: :request,
 
       expect(shown_service_price).to eq(4)
       expect(response).to have_http_status(:ok)
-      expect(page_text).to include(I18n.t("job_orders.order.deleted_user"))
+      expect(page_text).to include("Name: Gone Person (deleted account)")
     end
 
     it "suggests the internal price for an internal customer" do

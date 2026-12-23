@@ -714,7 +714,6 @@ fr:
       save_draft: "Enregistrer le Brouillon"
       delete: "Supprimer"
       unnamed_task: "Tâche sans nom"
-      deleted_user: "[UTILISATEUR SUPPRIMÉ]"
     new:
       title: "Quel type de projet commencez-vous?"
       ready_to_make:

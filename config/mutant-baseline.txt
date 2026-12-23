@@ -818,7 +818,6 @@
 2	JobOrderStatus#acted_for_customer?
 36	JobOrderStatus#actor_shown?
 20	JobOrders::FilesController#show
-2	JobOrdersController#admin
 2	JobOrdersController#assign_staff
 1	JobOrdersController#comments
 1	JobOrdersController#create
