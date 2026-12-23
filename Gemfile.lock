@@ -119,7 +119,7 @@ GEM
       smart_properties
     bigdecimal (4.1.3)
     bindex (0.8.1)
-    bootsnap (1.26.2)
+    bootsnap (1.27.1)
       msgpack (~> 1.5)
     brakeman (8.1.1)
       racc
@@ -424,7 +424,7 @@ GEM
       activesupport (>= 7.0.0)
       rack
     pstore (0.3.0)
-    psych (5.5.0)
+    psych (5.5.5)
       date
       stringio
     public_suffix (7.0.5)
