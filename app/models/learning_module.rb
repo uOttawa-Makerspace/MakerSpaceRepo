@@ -110,6 +110,24 @@ class LearningModule < ApplicationRecord
     end
   end
 
+  # The uuid of the folder the extractor put the unpacked files in: new with every extraction, so an address that
+  # holds it never answers with a file of another package from a browser's cache.
+  def scorm_version
+    scorm_prefix.to_s[/\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/]
+  end
+
+  # Where the package starts, below scorm_assets. Relative links of its pages stay below the version.
+  def scorm_launch_path
+    [scorm_version, scorm_entry_point].compact.join('/')
+  end
+
+  # The storage key of a requested path, with the current version in front or without one (a page opened before
+  # addresses had it). The path of an older version names no file.
+  def scorm_asset_key(path)
+    path = path.delete_prefix("#{scorm_version}/") if scorm_version
+    "#{scorm_prefix}/#{path}"
+  end
+
   # Learner progress is accepted for a package that has been extracted, also
   # while a later upload is being re-extracted.
   def scorm_trackable?

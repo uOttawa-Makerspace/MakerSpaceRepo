@@ -376,6 +376,28 @@ scorm_status_changed_at: now - 1.day)
     end
   end
 
+  describe "the address of a package file",
+    mutant_expression: ["LearningModule#scorm_version", "LearningModule#scorm_launch_path",
+                        "LearningModule#scorm_asset_key"] do
+    let(:version) { "6f9619ff-8b86-4d01-b42d-00cf4fc964ff" }
+
+    it "has the version of the unpacked files in front" do
+      lm = LearningModule.new(scorm_prefix: "scorm/learning_modules/test_1_#{version}", scorm_entry_point: "a.html")
+
+      expect(lm.scorm_launch_path).to eq("#{version}/a.html")
+    end
+
+    it "has no version without unpacked files" do
+      expect(LearningModule.new.scorm_version).to be_nil
+    end
+
+    it "takes the requested path as it is when the files' folder has no version" do
+      lm = LearningModule.new(scorm_prefix: "scorm/learning_modules/1")
+
+      expect(lm.scorm_asset_key("/a.html")).to eq("scorm/learning_modules/1//a.html")
+    end
+  end
+
   describe "#process_scorm_package" do
     include ActiveJob::TestHelper
 

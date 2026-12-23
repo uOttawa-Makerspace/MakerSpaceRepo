@@ -961,6 +961,7 @@
 22	LearningModule#scorm_retryable?
 45	LearningModule#scorm_stalled?
 17	LearningModule#scorm_trackable?
+1	LearningModule#scorm_version
 2	LearningModule#set_order
 7	LearningModule#uniqueness
 43	LearningModule.preload_content_attachments

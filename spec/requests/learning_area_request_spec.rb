@@ -881,8 +881,121 @@ RSpec.describe "Learning area", type: :request,
         sign_in_as(:regular)
         get scorm_launch_learning_area_path(scorm)
         expect(response).to have_http_status(:found)
-        expect(response.location).to eq("http://www.example.com/learning_area/#{scorm.id}/scorm_assets/index.html")
+        version = scorm.reload.scorm_prefix.last(36)
+        expect(response.location).to eq("http://www.example.com/learning_area/#{scorm.id}/scorm_assets/#{version}/index.html")
       end
+    end
+  end
+
+  describe "addresses of a package's files",
+    mutant_expression: ["LearningAreaController#scorm_launch", "LearningAreaController#serve_scorm_asset",
+                        "LearningModule#scorm_version", "LearningModule#scorm_launch_path",
+                        "LearningModule#scorm_asset_key"] do
+    before { sign_in_as(:regular) }
+
+    let(:package_folder) { "6f9619ff-8b86-4d01-b42d-00cf4fc964ff" }
+    let(:site) { create(:learning_module, training: training, title: "Versioned") }
+
+    def unpack(entry_point, files)
+      io = StringIO.new
+      manifest = %(<manifest><resources><resource identifier="r" href="#{entry_point}"/></resources></manifest>)
+      Zip::OutputStream.write_buffer(io) do |zip|
+        files.merge("imsmanifest.xml" => manifest).each { |name, body| zip.put_next_entry(name); zip.write(body) }
+      end
+      io.rewind
+      site.scorm_package.attach(io: io, filename: "site.zip", content_type: "application/zip")
+      site.update!(scorm_status: :pending)
+      ScormExtractor.extract(site)
+      site.reload
+    end
+
+    def launch_address
+      get scorm_launch_learning_area_path(site)
+      expect(response).to have_http_status(:found)
+      URI(response.location).path
+    end
+
+    def sent_headers
+      response.headers.to_h.slice("content-type", "content-disposition", "content-length", "accept-ranges", "etag",
+                                  "cache-control")
+    end
+
+    def assets(path) = "/learning_area/#{site.id}/scorm_assets/#{path}"
+
+    it "gives the launch address the version of the unpacked files" do
+      unpack("index.html", "index.html" => "one")
+
+      expect(launch_address).to eq(assets("#{site.scorm_prefix.last(36)}/index.html"))
+    end
+
+    it "sends a file under the versioned address as it does under the address without a version" do
+      unpack("index.html", "index.html" => "one")
+      get assets("index.html")
+      expect(response.body).to eq("one")
+      unversioned = sent_headers
+
+      get launch_address
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to eq("one")
+      expect(sent_headers).to eq(unversioned)
+      expect(sent_headers["cache-control"]).to include("private", "max-age=#{1.year.to_i}")
+    end
+
+    it "launches a new address after the package is replaced and finds no file under the old one" do
+      unpack("index.html", "index.html" => "one")
+      old_address = launch_address
+
+      unpack("index.html", "index.html" => "two")
+
+      expect(launch_address).not_to eq(old_address)
+      get launch_address
+      expect(response.body).to eq("two")
+      get old_address
+      expect(response).to have_http_status(:not_found)
+      expect(response.headers["Cache-Control"]).to eq("no-store")
+    end
+
+    it "sends a file of a package folder that is named like a version, with and without the version" do
+      unpack("#{package_folder}/page.html", "#{package_folder}/page.html" => "inside")
+
+      get assets("#{package_folder}/page.html")
+      expect(response.body).to eq("inside")
+
+      get launch_address
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to eq("inside")
+    end
+
+    it "keeps refusing a path that leaves the package below the version" do
+      unpack("index.html", "index.html" => "one")
+
+      get assets("#{site.scorm_prefix.last(36)}/..%2F..%2Fetc%2Fpasswd")
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "launches the address without a version when the files' folder has none" do
+      unpack("index.html", "index.html" => "one")
+      site.update_columns(scorm_prefix: "scorm/learning_modules/#{site.id}")
+
+      expect(launch_address).to eq(assets("index.html"))
+    end
+
+    it "finds no file at the launch address of a manifest that names no page" do
+      io = StringIO.new
+      Zip::OutputStream.write_buffer(io) do |zip|
+        zip.put_next_entry("imsmanifest.xml")
+        zip.write("<manifest><resources/></manifest>")
+      end
+      io.rewind
+      site.scorm_package.attach(io: io, filename: "site.zip", content_type: "application/zip")
+      ScormExtractor.extract(site)
+      site.reload
+
+      get launch_address
+
+      expect(response).to have_http_status(:not_found)
     end
   end
 
