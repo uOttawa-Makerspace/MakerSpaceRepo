@@ -685,7 +685,8 @@ RSpec.describe "Learning area", type: :request,
   # --------------------------------------------------------------------- SCORM
 
   describe "SCORM upload through create/update",
-    mutant_expression: ["LearningAreaController#create", "LearningAreaController#update"] do
+    mutant_expression: ["LearningAreaController#create", "LearningAreaController#update",
+                        "LearningModule#note_scorm_package_change", "LearningModule#process_scorm_package"] do
     before { sign_in_as(:admin) }
 
     it "queues ExtractScormJob after a create with a zip and marks the package pending" do
@@ -750,6 +751,109 @@ RSpec.describe "Learning area", type: :request,
       lm.reload
       lm.scorm_package.purge
       expect { lm.update!(title: "Scorm one renamed") }.not_to have_enqueued_job(ExtractScormJob)
+    end
+  end
+
+  describe "SCORM package uploaded directly to storage",
+    mutant_expression: ["LearningAreaController#create", "LearningAreaController#update",
+                        "LearningModule#note_scorm_package_change", "LearningModule#process_scorm_package"] do
+    before { sign_in_as(:admin) }
+
+    let(:scorm_module) do
+      create(:learning_module, :with_scorm_object, training: training, title: "Scorm module").tap do |lm|
+        ScormExtractor.extract(lm)
+        lm.reload.update_columns(scorm_status_changed_at: 1.day.ago)
+      end
+    end
+
+    def upload(entry_point = "index.html") = ScormZipHelper.create_uploaded_scorm_zip(entry_point)
+
+    def patch_module(record, attributes) = patch(learning_area_path(record), params: { learning_module: attributes })
+
+    # The package id the re-rendered form sends back.
+    def posted_back_package_id
+      Capybara.string(response.body)
+              .find("input[type=hidden][name='learning_module[scorm_package]'][value]", visible: :all)[:value]
+    end
+
+    def expect_queued_extraction(record)
+      expect(ExtractScormJob).to have_been_enqueued.with(record.id).once
+      expect(record.reload).to have_attributes(scorm_status: "pending", scorm_error: nil,
+                                               scorm_status_changed_at: be_within(1.minute).of(Time.current))
+    end
+
+    def expect_extracted(record, entry_point)
+      perform_enqueued_jobs
+      expect(record.reload).to have_attributes(scorm_status: "ready", scorm_entry_point: entry_point)
+    end
+
+    it "queues the extraction of a new module's package" do
+      post learning_area_index_path, params: valid_params(scorm_package: upload("start.html"))
+
+      lm = LearningModule.find_by!(shortcut_name: "laser_101")
+      expect_queued_extraction(lm)
+      expect_extracted(lm, "start.html")
+    end
+
+    it "queues the extraction of a package that replaces another and unpacks the new one" do
+      scorm_module.update_columns(scorm_error: "old reason")
+
+      patch_module(scorm_module, scorm_package: upload("second.html"))
+
+      expect_queued_extraction(scorm_module)
+      expect_extracted(scorm_module, "second.html")
+    end
+
+    it "queues the extraction of the first package of an existing module" do
+      patch_module(learning_module, scorm_package: upload)
+
+      expect_queued_extraction(learning_module)
+    end
+
+    it "leaves the extraction alone when the edit form posts the current package back" do
+      get edit_learning_area_path(scorm_module)
+      current = posted_back_package_id
+      before = scorm_module.reload.attributes.slice("scorm_status", "scorm_status_changed_at", "scorm_prefix")
+
+      patch_module(scorm_module, title: "Renamed", scorm_package: current)
+
+      expect(response).to redirect_to(learning_area_path(scorm_module.id))
+      expect(ExtractScormJob).not_to have_been_enqueued
+      expect(scorm_module.reload.attributes.slice(*before.keys)).to eq(before)
+      expect(scorm_module.scorm_package).to be_attached
+    end
+
+    it "queues nothing more when a module is saved again after its new package" do
+      package = upload
+      patch_module(scorm_module, scorm_package: package)
+      perform_enqueued_jobs
+
+      expect { patch_module(scorm_module, title: "Saved again", scorm_package: package) }
+        .not_to have_enqueued_job(ExtractScormJob)
+      expect(scorm_module.reload.scorm_status).to eq("ready")
+    end
+
+    it "unpacks the package of a create that was refused and sent again with the re-rendered form's id" do
+      post learning_area_index_path, params: valid_params(title: "", scorm_package: upload("kept.html"))
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(ExtractScormJob).not_to have_been_enqueued
+
+      post learning_area_index_path, params: valid_params(scorm_package: posted_back_package_id)
+
+      lm = LearningModule.find_by!(shortcut_name: "laser_101")
+      expect_queued_extraction(lm)
+      expect_extracted(lm, "kept.html")
+    end
+
+    it "unpacks the package of an update that was refused and sent again with the re-rendered form's id" do
+      patch_module(scorm_module, title: "", scorm_package: upload("kept.html"))
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(ExtractScormJob).not_to have_been_enqueued
+
+      patch_module(scorm_module, title: "Scorm module", scorm_package: posted_back_package_id)
+
+      expect_queued_extraction(scorm_module)
+      expect_extracted(scorm_module, "kept.html")
     end
   end
 

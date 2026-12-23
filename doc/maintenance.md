@@ -648,6 +648,19 @@ Pages show uploaded photos and avatars through Active Storage variants (`app/mod
 
 The release changes every variant's settings, so every variant is made again the first time a page asks for it after the deploy. That is a one-time CPU and storage cost in `web` (variants are made inside the request that first serves them), spread over the first views of each page; the first view of a photo-heavy page is slower. The variants of the previous release stay in storage, unused, together with their `active_storage_variant_records` rows. The image's libvips (Alpine `vips` 8.18) saves WebP and loads GIF; it has no HEIC loader, and HEIC uploads are served as uploaded.
 
+### Deploy step: learning packages sent again
+
+Between 26 August 2026 and this release, a SCORM package chosen in a module's edit form was stored but not unpacked: a replaced package went on showing its old content while the module counted as ready. The release does not repair those modules by itself. After the deploy, list the modules whose package was uploaded since then and is newer than their last status (reads only, in a console):
+
+```ruby
+LearningModule.joins(scorm_package_attachment: :blob)
+              .where(active_storage_blobs: { created_at: Time.zone.local(2026, 8, 26).. })
+              .where("scorm_status_changed_at IS NULL OR scorm_status_changed_at < active_storage_blobs.created_at")
+              .map { |m| [m.id, m.title, m.scorm_status] }
+```
+
+For each one that is `ready`, an admin opens the module's edit form, chooses the zip again and saves. One that shows "SCORM Extraction Stalled" or a failed extraction only needs "Retry extraction".
+
 ### Deploy step: retired single sign-on sites
 
 The release that removes the rooms (`rooms.makerepo.com`), print (`print.makerepo.com`) and wiki server (`wiki-server.makerepo.com`) entries from the SAML service providers in `config/initializers/saml.rb` needs no manual step. Those sites are retired; a sign-in or logout request from one of them is now refused with 403, like a request from any unknown site. `GET /saml/wiki_metadata`, which served the wiki server's metadata from `config/saml/wiki_metadata.xml` or `public/assets/metadata.xml`, is gone, so neither file is read any more; a copy left on the host does no harm and can be removed by hand. The staff-only refusal page used only by the wiki server is gone too. The wikis, the language wikis and the Wiki.js sites are unchanged.

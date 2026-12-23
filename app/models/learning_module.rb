@@ -47,23 +47,7 @@ class LearningModule < ApplicationRecord
   # SCORM packages are a zip file
   has_one_attached :scorm_package
 
-  # Check if we need to reprocess package. We need the is_a? check because
-  # sometimes no file is uploaded.
-  before_save -> do
-    new_blob = attachment_changes['scorm_package']
-    @scorm_package_changed =
-      new_blob.is_a?(ActiveStorage::Attached::Changes::CreateOne) &&
-        !new_blob.blob.persisted?
-    @scorm_package_cleared =
-      new_blob.is_a?(ActiveStorage::Attached::Changes::DeleteOne)
-
-    # Reset status to pending immediately when a new zip is uploaded
-    if @scorm_package_changed
-      self.scorm_status = :pending
-      self.scorm_status_changed_at = Time.current
-      self.scorm_error = nil
-    end
-  end
+  before_save :note_scorm_package_change
 
   # The unzipped files are attached to this model here. Need to clear if the
   # scorm package changes
@@ -197,6 +181,23 @@ class LearningModule < ApplicationRecord
   end
 
   private
+
+  # Notes what this save does to the package, for process_scorm_package. It is a new one when it is not the file
+  # attached until now, stored already (a direct upload) or not. The edit form sends the current file back when
+  # no other is chosen, which is no change.
+  def note_scorm_package_change
+    change = attachment_changes['scorm_package']
+    @scorm_package_changed =
+      change.is_a?(ActiveStorage::Attached::Changes::CreateOne) && change.blob != scorm_package_blob
+    @scorm_package_cleared = change.is_a?(ActiveStorage::Attached::Changes::DeleteOne)
+
+    # Pending from this save on, so the old package's status is not shown for the new one
+    return unless @scorm_package_changed
+
+    self.scorm_status = :pending
+    self.scorm_status_changed_at = Time.current
+    self.scorm_error = nil
+  end
 
   def uniqueness
     if LearningModule
