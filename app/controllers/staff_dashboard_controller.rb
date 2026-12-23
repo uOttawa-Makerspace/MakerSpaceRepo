@@ -283,6 +283,8 @@ class StaffDashboardController < StaffAreaController
       format.html do
         @users = @users.includes(:rfid, :lab_sessions)
         @unlinked_cards = @space.unlinked_cards_for(@users)
+        # This table lists every certificate of a person, so not the dashboard's rows, which load only the space's.
+        @signed_in_users = Certification.preload_for_people(@space.signed_in_users_with_history)
       end
       format.json { render json: @users.as_json(only: SEARCH_JSON_FIELDS) }
     end

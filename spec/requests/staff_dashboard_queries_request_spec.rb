@@ -76,8 +76,7 @@ RSpec.describe "Staff dashboard tables: queries", type: :request do
     expect(many).to eq(few)
   end
 
-  # The search page and the refresh_tables JSON list the signed-out people too. Only they are
-  # added for these two: the signed-in rows of the search page are another matter.
+  # The search page and the refresh_tables JSON list the signed-out people too.
   def search_page
     get staff_dashboard_search_path, params: { query: "nobody-by-this-name" }
     expect(response).to have_http_status(:ok)
@@ -109,6 +108,49 @@ RSpec.describe "Staff dashboard tables: queries", type: :request do
 
       expect(many).to eq(few)
     end
+  end
+
+  # Someone the search finds, with a certificate of each kind.
+  def add_found_person
+    user = create(:user, :regular_user, name: "Findable Person #{User.count}")
+    add_certification(user)
+    add_project_certification(user)
+  end
+
+  def add_project_certification(user)
+    certification = create(:certification, user: user, training_session: nil, training: nil)
+    project = create(:proficient_project, training: training)
+    create(:proficient_project_session, user: staff, certification: certification, proficient_project: project)
+  end
+
+  def search_for_findable
+    get staff_dashboard_search_path, params: { query: "Findable" }
+    expect(response).to have_http_status(:ok)
+  end
+
+  # The queries of the search page with two of these people, and then with five.
+  def queries_of_search_with(add)
+    2.times { send(add) }
+    search_for_findable # the first request of a session reads more than the ones after it
+    few = count_queries(cached: true) { search_for_findable }
+    3.times { send(add) }
+    [few, count_queries(cached: true) { search_for_findable }]
+  end
+
+  def add_certified_signed_in_person
+    add_project_certification(add_signed_in_person.user)
+  end
+
+  it "asks no more of the database for many people inside than for few, on the search page" do
+    few, many = queries_of_search_with(:add_certified_signed_in_person)
+
+    expect(many).to eq(few)
+  end
+
+  it "asks no more of the database for many results than for few, on the search page" do
+    few, many = queries_of_search_with(:add_found_person)
+
+    expect(many).to eq(few)
   end
 
   def membership_reads(&)
