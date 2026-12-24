@@ -46,6 +46,22 @@ RSpec.describe LockerRentalsHelper, type: :helper do
     end
   end
 
+  describe "#locker_tenant_search_text" do
+    let(:tenant) do
+      build_stubbed(:user, name: "Gina Gone", username: "ginagone", email: "gina@uottawa.ca", student_id: "7654321")
+    end
+
+    it "holds the name, username, email and student number of a live account" do
+      expect(helper.locker_tenant_search_text(tenant)).to eq("Gina Gone ginagone gina@uottawa.ca 7654321")
+    end
+
+    it "holds only the name and the marked username of a deleted account" do
+      tenant.deleted = true
+
+      expect(helper.locker_tenant_search_text(tenant).squish).to eq("Gina Gone ginagone (deleted account)")
+    end
+  end
+
   describe "#held_payment_instruction" do
     def instruction(reason, state)
       helper.held_payment_instruction(LockerPayment.new(hold_reason: reason), LockerRental.new(state: state))

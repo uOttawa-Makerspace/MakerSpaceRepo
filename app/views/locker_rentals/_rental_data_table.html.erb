@@ -58,7 +58,7 @@
                             <% end %>
                         </td>
                         <td>
-                            <%= link_to rental.rented_by.username, user_path(rental.rented_by.username) %>
+                            <%= staff_user_link(rental.rented_by, attribute: :username) %>
                             <%= render BadgeComponent.new(rental.rented_by.role.humanize, kind: :accent, class: "d-none d-md-inline-block") if rental.rented_by.staff? %>
                         </td>
                         <td class="d-none d-md-table-cell">

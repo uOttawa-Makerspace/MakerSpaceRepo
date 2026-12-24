@@ -608,6 +608,87 @@ RSpec.describe "Pages that show a deleted user", type: :request,
     end
   end
 
+  describe "locker tables (staff and admin)" do
+    let(:gone) do
+      create(:user, name: "Gone Person", username: "goneperson", email: "gone.person@uottawa.ca", student_id: "7654321")
+    end
+    let!(:rental) { create(:locker_rental, :active, rented_by: gone) }
+
+    before do
+      allow(LockerOption).to receive(:locker_product_info).and_return({ variants: {} })
+      sign_in!(admin)
+    end
+
+    def inventory_renter_cell
+      get lockers_path
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body).css("tr[data-locker-id='#{rental.locker_id}'] td")[4]
+    end
+
+    def rental_table_renter_cells
+      get admin_locker_rentals_path
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body).css("table[data-datatable] tbody tr td:nth-child(3)")
+    end
+
+    it "marks a deleted renter in the inventory, unlinked, and searches only by what the row shows" do
+      delete_account!(gone)
+      cell = inventory_renter_cell
+
+      expect(cell.text.squish).to eq("goneperson (deleted account) Gone Person")
+      expect(cell.css("a, .link-primary")).to be_empty
+      expect(cell["data-search"].squish).to eq("Gone Person goneperson (deleted account)")
+    end
+
+    it "keeps a live renter linked and searchable by name, username, email and student number" do
+      cell = inventory_renter_cell
+
+      expect(cell.text.squish).to eq("goneperson Gone Person")
+      expect(cell.css("a.link-primary").map { |a| a["href"] }).to eq([user_path("goneperson")])
+      expect(cell["data-search"]).to eq("Gone Person goneperson gone.person@uottawa.ca 7654321")
+    end
+
+    it "marks a deleted renter in the rental tables, unlinked" do
+      delete_account!(gone)
+      cells = rental_table_renter_cells
+
+      expect(cells.map { |cell| cell.text.squish }).to eq(["goneperson (deleted account)"])
+      expect(cells.css("a")).to be_empty
+    end
+
+    it "keeps a live renter linked in the rental tables" do
+      cells = rental_table_renter_cells
+
+      expect(cells.map { |cell| cell.text.squish }).to eq(["goneperson"])
+      expect(cells.css("a").map { |a| a["href"] }).to eq([user_path("goneperson")])
+    end
+
+    def add_deleted_renters(number)
+      number.times do
+        renter = create(:locker_rental, :active).rented_by
+        delete_account!(renter)
+      end
+    end
+
+    it "loads deleted renters of the inventory without a query per row" do
+      delete_account!(gone)
+      problems = ListPageQueries.problems(
+        load_page: -> { get(lockers_path) }, add_rows: method(:add_deleted_renters),
+        rows_shown: -> { Nokogiri::HTML(response.body).css("tr[data-locker-id]").size }
+      )
+      expect(problems).to eq([])
+    end
+
+    it "loads deleted renters of the rental tables without a query per row" do
+      delete_account!(gone)
+      problems = ListPageQueries.problems(
+        load_page: -> { get(admin_locker_rentals_path) }, add_rows: method(:add_deleted_renters),
+        rows_shown: -> { Nokogiri::HTML(response.body).css("table[data-datatable] tbody tr").size }
+      )
+      expect(problems).to eq([])
+    end
+  end
+
   describe "the real associations", mutant_expression: "DisplayUser*" do
     before { delete_account!(gone, gone_supervisor) }
 

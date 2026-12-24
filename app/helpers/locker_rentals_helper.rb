@@ -17,6 +17,16 @@ module LockerRentalsHelper
     end
   end
 
+  # What the locker inventory searches a tenant by: of a deleted account, only what its row shows.
+  def locker_tenant_search_text(tenant)
+    [
+      tenant.name,
+      staff_user_name(tenant, attribute: :username),
+      DisplayUser.staff_email(tenant),
+      (tenant.student_id unless tenant.deleted?)
+    ].join(" ")
+  end
+
   # How the rental was requested (general, staff, student) in the page language; blank when it was not recorded.
   def requested_as_label(locker_rental)
     return "" if locker_rental.requested_as.blank?
