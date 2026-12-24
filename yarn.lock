@@ -608,11 +608,6 @@
   resolved "https://registry.npmjs.org/@fullcalendar/list/-/list-6.1.20.tgz"
   integrity sha512-7Hzkbb7uuSqrXwTyD0Ld/7SwWNxPD6SlU548vtkIpH55rZ4qquwtwYdMPgorHos5OynHA4OUrZNcH51CjrCf2g==
 
-"@fullcalendar/rrule@6.1.20":
-  version "6.1.20"
-  resolved "https://registry.npmjs.org/@fullcalendar/rrule/-/rrule-6.1.20.tgz"
-  integrity sha512-5Awk7bmaA97hSZRpIBehenXkYreVIvx8nnaMFZ/LDGRuK1mgbR4vSUrDTvVU+oEqqKnj/rqMBByWqN5NeehQxw==
-
 "@fullcalendar/timegrid@6.1.20":
   version "6.1.20"
   resolved "https://registry.npmjs.org/@fullcalendar/timegrid/-/timegrid-6.1.20.tgz"

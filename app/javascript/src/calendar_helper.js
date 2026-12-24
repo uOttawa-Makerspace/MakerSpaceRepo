@@ -3,7 +3,6 @@ import { Modal } from "bootstrap";
 
 import { storedRule } from "./recurrence";
 import {
-  dateValue,
   fieldValue,
   instantFromCalendar,
   wallEnd,
@@ -244,27 +243,6 @@ function storedTitle(event) {
   return event.title.replace(/✎/g, "").trim();
 }
 
-const WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
-
-// The repeat of the clicked entry as the dialog shows it ({ frequency,
-// weekdays, until }), or null for a single entry: what the feed sent
-// (unavailabilities), or what the rule the calendar repeats an event by says
-// (the rrule plugin's series definition).
-function seriesOf(event) {
-  if ("series" in event.extendedProps) return event.extendedProps.series;
-  const options = event.recurringDef?.typeData.rruleSet._rrule[0].origOptions;
-  return options ? seriesFromRule(options) : null;
-}
-
-function seriesFromRule(options) {
-  const { freq, byweekday, until } = new RRule(options).options;
-  return {
-    frequency: RRule.FREQUENCIES[freq],
-    weekdays: (byweekday || []).map((day) => WEEKDAYS[day]),
-    until: until && dateValue(until.getTime()),
-  };
-}
-
 // The repeat fields of a series, and the rule they make from the clicked
 // occurrence's start (wall time), as it is stored.
 function fillRepeatFields({ frequency, weekdays, until }, startWall) {
@@ -304,7 +282,8 @@ function openEventForEditing(eventImpl) {
   const start = fillTimes(eventImpl);
   byId("title").value = storedTitle(event);
   byId("description").value = props.description || "";
-  const series = seriesOf(event);
+  // the repeat as the feed sent it: none for a single entry
+  const { series } = props;
   if (series) fillRepeatFields(series, start);
   fillTraining(props);
   fillStaff(mode.staffOf(props));
@@ -385,7 +364,7 @@ function showForm(id, shown, action) {
 }
 
 // The start of the clicked occurrence, to delete or replace it: its instant as the feed
-// sent it (unavailabilities) or as the calendar draws it (events).
+// sent it (a series' occurrence) or as the calendar draws it (a single event).
 function deletionStart(eventImpl) {
   return (
     eventImpl._def.extendedProps.occurrenceStart ??

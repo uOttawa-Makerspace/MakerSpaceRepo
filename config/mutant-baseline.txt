@@ -399,10 +399,6 @@
 25	CalendarHelper#contrast_with_white
 13	CalendarHelper#generate_color_from_id
 8	CalendarHelper#hsl_to_rgb
-10	CalendarHelper#ics_feed
-3	CalendarHelper#ics_recurrence
-3	CalendarHelper#parse_ics_calendar
-1	CalendarHelper#toronto_iso
 6	CalendarTime#all_day?
 3	CalendarWindow#initialize
 1	CalendarWindow#records
@@ -1367,7 +1363,6 @@
 3	RateLimitCounter.reset
 2	RecentlyViewed.parse
 2	RecurrenceRule#dialog_fields
-1	RecurrenceRule#in_wall_time
 1	RecurrenceRule#parts
 1	RecurrenceRule#start_line
 1	RecurrenceRule#with_time_from

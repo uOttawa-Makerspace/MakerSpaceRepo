@@ -1,7 +1,4 @@
-import rrulePlugin from "@fullcalendar/rrule";
 import interactionPlugin from "@fullcalendar/interaction";
-import { rrulestr } from "rrule";
-
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
 import CalendarFrameController from "../src/calendar_frame_controller.js";
@@ -10,22 +7,6 @@ import { draftQuestion } from "../src/draft_question.js";
 import { relabel } from "../src/page_calendar.js";
 import { rangeSource, unticked } from "../src/range_source.js";
 import { requestJson } from "../src/request_error.js";
-
-// A repeating row's rule as rrule.js writes it back, which is how the page has
-// always handed it to the calendar. The row of a rule it cannot read is drawn
-// once, at its own start: the calendar's plugin cannot read that rule either.
-export function readRule(row) {
-  if (!row.rrule) return row;
-  try {
-    return { ...row, rrule: rrulestr(row.rrule).toString() };
-  } catch (error) {
-    console.error("Error parsing rrule:", error, row.rrule);
-    const once = { ...row };
-    delete once.rrule;
-    delete once.duration;
-    return once;
-  }
-}
 
 // Stimulus defines the target and value accessors at runtime; this tells the
 // type checker.
@@ -91,7 +72,7 @@ export default class extends TypedController {
   }
 
   plugins() {
-    return [rrulePlugin, interactionPlugin];
+    return [interactionPlugin];
   }
 
   // The colours come from settings, so the browser's own style parser decides
@@ -108,7 +89,7 @@ export default class extends TypedController {
     return rangeSource(
       "events",
       this.eventsUrlValue,
-      (groups) => groups.flatMap((group) => group.events).map(readRule),
+      (groups) => groups.flatMap((group) => group.events),
       (rows) => this.visibleEvents(rows),
     );
   }

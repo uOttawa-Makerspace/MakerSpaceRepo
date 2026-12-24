@@ -78,7 +78,6 @@ vi.mock("@fullcalendar/core", () => ({
     }
   },
 }));
-vi.mock("@fullcalendar/rrule", () => ({ default: {} }));
 vi.mock("@fullcalendar/timegrid", () => ({ default: {} }));
 vi.mock("@fullcalendar/daygrid", () => ({ default: {} }));
 vi.mock("@fullcalendar/interaction", () => ({ default: {} }));
@@ -178,7 +177,6 @@ const events = [
       {
         id: "event-4",
         title: "Training",
-        rrule: "DTSTART:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO",
         extendedProps: {
           eventType: "training",
           assignedUsers: [{ id: 0, name: "Unassigned" }],
@@ -187,7 +185,6 @@ const events = [
       {
         id: "event-5",
         title: "Broken",
-        rrule: "not a rule",
         extendedProps: { eventType: "training", assignedUsers: [{ id: 0 }] },
       },
     ],
@@ -412,7 +409,7 @@ describe("loading the calendar", () => {
 });
 
 describe("the rows drawn", () => {
-  it("draws every event, reading each rule the way rrule.js writes it, and one it cannot read once", async () => {
+  it("draws every event of every group", async () => {
     const calendar = await boot();
 
     expect(titles(calendar.drawn.events)).toEqual([
@@ -422,12 +419,6 @@ describe("the rows drawn", () => {
       "Training",
       "Broken",
     ]);
-    const [training, broken] = calendar.drawn.events.slice(3);
-    expect(training.rrule).toBe(
-      "DTSTART:20270301T100000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO",
-    );
-    expect(broken).not.toHaveProperty("rrule");
-    expect(console.error).toHaveBeenCalled();
   });
 
   it("draws each unavailability occurrence as sent, in its staff member's colour, an external one not editable", async () => {

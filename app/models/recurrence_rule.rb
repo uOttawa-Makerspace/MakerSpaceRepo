@@ -83,14 +83,6 @@ class RecurrenceRule
     @rrule, @dtstart, @other_lines = parts(text)
   end
 
-  # The rule as the calendar views read it (rrule.js has no time zones): the
-  # series start, then the other lines with every UTC stamp (UNTIL, EXDATE)
-  # in Toronto wall-clock time, so a series ends on its last Toronto day.
-  def in_toronto_time
-    lines = self.class.lines(@text).reject { |l| l.start_with?("DTSTART") }
-    (["DTSTART:#{wall_stamp(@series_start)}"] + lines.map { |l| in_wall_time(l) }).join("\n")
-  end
-
   # What the calendar dialogs show of the series: its frequency, its weekdays (those with no ordinal, the ones it has
   # a box for) and the Toronto date it repeats until (nil when it does not end on a date).
   def dialog_fields
@@ -108,7 +100,7 @@ class RecurrenceRule
 
   # The series ending at the last second of the Toronto day before the
   # occurrence that starts at `start` ("delete this and following events"): the
-  # end the dialog's form writes for that date (recurrence.js endOfDateInstant).
+  # end the dialog's form writes for that date (wall_time.js endOfDateInstant).
   # The new UNTIL takes the place of any UNTIL or COUNT, wherever it stands and
   # however it is written (a rule may not hold both).
   # A rule repeats daily at its finest, so no earlier occurrence is lost, except
@@ -225,11 +217,6 @@ class RecurrenceRule
 
   def wall_stamp(time)
     time.in_time_zone(ZONE).strftime(WALL_STAMP)
-  end
-
-  # The line with each UTC stamp in it written as Toronto wall-clock time.
-  def in_wall_time(line)
-    line.gsub(/\d{8}T\d{6}Z/) { |stamp| wall_stamp(Time.parse(stamp)) }
   end
 
   # The rule written again through the rrule gem, with its start first.

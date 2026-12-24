@@ -162,20 +162,6 @@ RSpec.describe RecurrenceRule do
     end
   end
 
-  describe "#in_toronto_time" do
-    it "starts at the series start in Toronto time and writes each exclusion in Toronto time" do
-      text = "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T150000Z,20270315T140000Z"
-      expect(rule(text).in_toronto_time).to eq(
-        "DTSTART:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T100000,20270315T100000"
-      )
-    end
-
-    it "leaves an exclusion already in wall-clock time as it is" do
-      expect(rule("RRULE:FREQ=DAILY\nEXDATE:20270302T100000").in_toronto_time)
-        .to eq("DTSTART:20270301T100000\nRRULE:FREQ=DAILY\nEXDATE:20270302T100000")
-    end
-  end
-
   it "edits a rule stored with a Toronto start from the same start as one with a UTC start" do
     toronto = "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T150000Z"
     expect(rule(toronto).without_occurrence(Time.utc(2027, 3, 15, 14))).to eq(rule.without_occurrence(Time.utc(2027, 3, 15, 14)))

@@ -43,8 +43,9 @@ module Reschedulable
   # An appended exclusion reads nothing of the series' start, so none is given.
   def rule_without(excluded) = RecurrenceRule.new(recurrence_rule, nil).appending_exdate(excluded)
 
-  # The occurrence that starts at `instant`, or nil. The admin calendar draws an event series itself and names an
-  # occurrence in the repeated hour by its first instant, so the two are compared as Toronto wall-clock times.
+  # The occurrence that starts at `instant`, or nil. A page drawn before the server sent the occurrences (still open
+  # across that deploy) names one in the repeated hour by its first instant, even where the series starts at the second,
+  # so the two are compared as Toronto wall-clock times.
   # A stored rule that cannot be expanded answers with `instant` itself: the save then refuses the rule, or, when only
   # an exclusion cannot be read, takes that instant out.
   def occurrence_opened_at(instant)

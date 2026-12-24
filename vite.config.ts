@@ -49,7 +49,6 @@ export default defineConfig({
       "@fullcalendar/daygrid",
       "@fullcalendar/timegrid",
       "@fullcalendar/interaction",
-      "@fullcalendar/rrule",
     ],
   },
 });

@@ -273,28 +273,15 @@ describe("eventClick", () => {
     expect($("unpublish_form").style.display).toBe("none");
   });
 
+  // the repeat fields of a series, as the feed sends them
+  const repeating = (frequency, weekdays = [], until = null) =>
+    fcEvent({ props: { series: { frequency, weekdays, until } } });
+
   it("leaves no end date, weekdays or rule of the previous series when a series without an end is opened next", () => {
-    const series = (origOptions) =>
-      fcEvent({
-        def: {
-          recurringDef: {
-            typeData: { rruleSet: { _rrule: [{ origOptions }] } },
-          },
-        },
-      });
-    eventClick(
-      series({
-        freq: 2,
-        dtstart: new Date(Date.UTC(2027, 2, 15, 14)),
-        byweekday: [0, 2],
-        until: new Date(Date.UTC(2027, 2, 31, 23, 59, 59)),
-      }),
-    );
+    eventClick(repeating("WEEKLY", ["MO", "WE"], "2027-03-31"));
     expect($("recurrence_until").value).toBe("2027-03-31");
 
-    eventClick(
-      series({ freq: 3, dtstart: new Date(Date.UTC(2027, 2, 16, 14)) }),
-    );
+    eventClick(repeating("DAILY"));
 
     expect($("recurrence_frequency").value).toBe("DAILY");
     expect($("recurrence_until").value).toBe("");
@@ -304,22 +291,8 @@ describe("eventClick", () => {
     expect($("recurrence_rule_field").value).not.toContain("UNTIL");
   });
 
-  it("restores a repeat rule from the series definition of the calendar", () => {
-    const origOptions = {
-      freq: 2,
-      dtstart: new Date(Date.UTC(2027, 2, 15, 14)),
-      byweekday: [0, 2],
-      until: new Date(Date.UTC(2027, 2, 31, 23, 59, 59)),
-    };
-    eventClick(
-      fcEvent({
-        def: {
-          recurringDef: {
-            typeData: { rruleSet: { _rrule: [{ origOptions }] } },
-          },
-        },
-      }),
-    );
+  it("restores a repeat rule from the series the feed sends", () => {
+    eventClick(repeating("WEEKLY", ["MO", "WE"], "2027-03-31"));
     expect($("recurrence_frequency").value).toBe("WEEKLY");
     expect($("recurrence_options").style.display).toBe("block");
     expect($("weekly_options").style.display).toBe("block");
@@ -340,28 +313,10 @@ describe("eventClick", () => {
   });
 
   it("restores a daily and a monthly rule", () => {
-    const rule = (freq) => ({
-      def: {
-        recurringDef: {
-          typeData: {
-            rruleSet: {
-              _rrule: [
-                {
-                  origOptions: {
-                    freq,
-                    dtstart: new Date(Date.UTC(2027, 2, 15)),
-                  },
-                },
-              ],
-            },
-          },
-        },
-      },
-    });
-    eventClick(fcEvent(rule(3)));
+    eventClick(repeating("DAILY"));
     expect($("recurrence_frequency").value).toBe("DAILY");
     expect($("weekly_options").style.display).toBe("none");
-    eventClick(fcEvent(rule(1)));
+    eventClick(repeating("MONTHLY"));
     expect($("recurrence_frequency").value).toBe("MONTHLY");
   });
 

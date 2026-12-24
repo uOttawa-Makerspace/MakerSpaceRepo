@@ -44,8 +44,7 @@ class StaticPagesController < SessionsController
   # The opening hours of the spaces: the occurrences in the range the calendar shows (CalendarWindow), or in the
   # current week when no range is given.
   def open_hours
-    window = CalendarWindow.from_params(params)
-    window = CalendarWindow.week_of(Time.current) if window == CalendarWindow::ALL
+    window = CalendarWindow.from_params(params) || CalendarWindow.week_of(Time.current)
     render json: StaffNeededCalendar.open_hours.flat_map { |calendar| calendar.feed_sources(window, name: calendar.hours_name) }
   end
 
