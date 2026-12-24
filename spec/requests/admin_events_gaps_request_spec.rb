@@ -281,6 +281,31 @@ RSpec.describe "Admin events gaps",
         expect(series.space_id).to eq(space.id)
       end
 
+      it "keeps a deleted day deleted when the series moves to another time" do
+        delete delete_with_scope_admin_event_path(series),
+               params: { scope: "single", start_date: "2025-05-12T15:00:00Z" }
+        later = event_attrs(utc_start_time: "2025-05-05T16:00:00Z", utc_end_time: "2025-05-05T17:00:00Z",
+                            recurrence_rule: "DTSTART:20250505T160000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=5")
+        patch admin_event_path(series), params: { update_scope: "all", event: later }
+
+        window = Time.utc(2025, 5, 1)..Time.utc(2025, 7, 1)
+        occurrences = RecurringSeries.for_record(series.reload).occurrences_starting_in(window, limit: 10).occurrences
+        starts = occurrences.map(&:starts_at)
+        expect(starts.map { |time| time.strftime("%-m/%-d %H:%M") })
+          .to eq(["5/5 12:00", "5/19 12:00", "5/26 12:00", "6/2 12:00"])
+      end
+
+      it "keeps the excluded day of a series cut the old way" do
+        start = "DTSTART;TZID=America/Toronto:20250505T110000"
+        old_cut = "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20250525T150000Z"
+        series.update!(recurrence_rule: "#{start}\n#{old_cut}\nEXDATE:20250512T150000Z")
+        posted = "#{start}\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20250526T035959Z"
+        kept = { update_scope: "all", keep_series_times: "1", event: event_attrs(recurrence_rule: posted) }
+        patch admin_event_path(series), params: kept
+
+        expect(series.reload.recurrence_rule).to eq("#{posted}\nEXDATE:20250512T150000Z")
+      end
+
       it "stores the submitted rule verbatim when the frequency changed" do
         new_rule = "DTSTART:20270401T160000Z\nRRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=3"
         patch admin_event_path(series),

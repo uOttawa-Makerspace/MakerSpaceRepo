@@ -59,17 +59,20 @@ class RecurrenceRule
     line.gsub("RRULE:", "").strip
   end
 
-  # Epoch seconds of every EXDATE value in a stored rule (a line may list
-  # several, comma separated). A stamp ending in Z is an instant; one without
-  # is wall-clock time in the line's TZID, or in Toronto when it names none
-  # (as the calendar views read it). A plain date (VALUE=DATE) is that day's
-  # midnight in the zone. Any other value is skipped.
+  # Each value of an EXDATE line (a line may list several, comma separated) with
+  # the time it stands for. A stamp ending in Z is an instant; one without is
+  # wall-clock time in the line's TZID, or in Toronto when it names none (as the
+  # calendar views read it). A plain date (VALUE=DATE) is that day's midnight in
+  # the zone. Any other value has no time.
+  def self.exdate_values(line)
+    params, values = line.split(":", 2)
+    zone = ActiveSupport::TimeZone[params[/TZID=([^;:]+)/, 1].to_s] || ZONE
+    values.to_s.split(",").map(&:strip).map { |value| [value, (zone.parse(value) if value.match?(EXDATE_VALUE))] }
+  end
+
+  # Epoch seconds of every EXDATE value in a stored rule that has a time.
   def self.exdate_instants(rule_string)
-    lines(rule_string).grep(/\AEXDATE/).flat_map do |line|
-      params, values = line.delete_prefix("EXDATE").split(":", 2)
-      zone = ActiveSupport::TimeZone[params.to_s[/TZID=([^;:]+)/, 1].to_s] || ZONE
-      values.to_s.split(",").filter_map { |value| value.strip.match?(EXDATE_VALUE) ? zone.parse(value.strip).to_i : nil }
-    end.to_set
+    lines(rule_string).grep(/\AEXDATE/).flat_map { |line| exdate_values(line).filter_map { |_, time| time&.to_i } }.to_set
   end
 
   # `series_start` stands in for a rule stored without a DTSTART.
@@ -105,12 +108,12 @@ class RecurrenceRule
   # The series ending at the last second of the Toronto day before the
   # occurrence that starts at `start` ("delete this and following events"): the
   # end the dialog's form writes for that date (recurrence.js endOfDateInstant).
-  # A rule repeats daily at its finest, so no earlier occurrence is lost. The
-  # new UNTIL takes the place of any UNTIL or COUNT, wherever it stands and
-  # however it is written (a rule may not hold both). One exception to the
-  # second sentence: a yearly rule with BYMONTHDAY and a COUNT, which only a
-  # hand-made request can store. Without the COUNT the gem keeps it to the
-  # month the series starts in, so its occurrences in other months go too.
+  # The new UNTIL takes the place of any UNTIL or COUNT, wherever it stands and
+  # however it is written (a rule may not hold both).
+  # A rule repeats daily at its finest, so no earlier occurrence is lost, except
+  # those of a yearly rule with BYMONTHDAY and a COUNT, which only a hand-made
+  # request can store: the gem repeats it every month while it has the COUNT and
+  # only in the month the series starts in without it.
   # A series with nothing left from that day on stays as it is written, so a
   # cut never lengthens one.
   def ending_before(start)
@@ -130,14 +133,14 @@ class RecurrenceRule
   end
 
   # The series at the Toronto clock time of `at`, the series' new start ("update all events"). When the repeat in
-  # `new_text` is unchanged the series keeps its start date and its exclusions; otherwise `new_text` is the new rule.
+  # `new_text` is unchanged (repeat_of) the series keeps its start date and its exclusions, which move with it to the
+  # new time, and takes the rule as posted; otherwise `new_text` is the new rule.
   def with_time_from(new_text, at:)
     new_rrule, new_dtstart, = parts(new_text)
-    return new_text unless new_rrule == @rrule && @dtstart && new_dtstart
+    return new_text unless @dtstart && new_dtstart && repeat_of(new_rrule) == repeat_of(@rrule)
 
-    new_time = at.in_time_zone(ZONE)
-    start = @dtstart.in_time_zone(ZONE).change(hour: new_time.hour, min: new_time.min, sec: new_time.sec)
-    ([start_line(start), "RRULE:#{@rrule}"] + @other_lines).join("\n")
+    exclusions = @other_lines.flat_map { |line| moved_exclusions(line, at) }
+    ([start_line(at_clock_time(@dtstart, at)), "RRULE:#{new_rrule}"] + exclusions).join("\n")
   end
 
   private
@@ -153,6 +156,55 @@ class RecurrenceRule
     series.ended_before?(time)
   rescue *RecurringSeries::UNREADABLE_RULE
     false
+  end
+
+  # What a rule repeats, to compare two: its parts in any order, with the end as
+  # the date the dialogs show (dialog_fields). The form writes the end of that
+  # day, whatever time the stored end has.
+  def repeat_of(rrule)
+    rrule.to_s.split(";").map { |part| part.sub(/(?<=\AUNTIL=)[\dTZ]+\z/) { |stamp| toronto_date(stamp) } }.sort
+  end
+
+  # The stamp itself when it is no date: a posted rule is validated only later.
+  def toronto_date(stamp)
+    return stamp unless stamp.match?(RecurringSeries::UNTIL_SHAPE)
+
+    ZONE.parse(stamp).to_date
+  rescue ArgumentError
+    stamp
+  end
+
+  # An EXDATE line of a series that moves to the clock time of `at`: the values
+  # moved_time moves are written as UTC stamps, the others stay as written.
+  def moved_exclusions(line, at)
+    return line unless line.start_with?("EXDATE")
+
+    moves = self.class.exdate_values(line).to_h { |value, time| [value, time && moved_time(time, at)] }
+    kept = moves.reject { |_, to| to }.keys
+    stamps = moves.values.compact.map { |to| "EXDATE:#{to.utc.strftime(STAMP)}" }
+    kept.empty? ? stamps : ["#{line.split(':').first}:#{kept.join(',')}", *stamps]
+  end
+
+  # Where an exclusion goes when the series moves to the clock time of `at`, or
+  # nil when it stays. One at the series' time hides the occurrence of its date,
+  # so it takes the new time. One already at the new time hides nothing now and
+  # would hide an occurrence after the move, so it takes the old time.
+  def moved_time(time, at)
+    from = at_clock_time(time, @series_start)
+    to = at_clock_time(time, at)
+    return if from == to
+    return to if time == from
+
+    from if time == to
+  end
+
+  # When a series at the Toronto clock time of `clock` occurs on the Toronto date
+  # of `date`, as it is expanded: a time the clocks skip moves forward, a time
+  # they repeat is the first one.
+  def at_clock_time(date, clock)
+    day = date.in_time_zone(ZONE)
+    time = clock.in_time_zone(ZONE)
+    ZONE.local(day.year, day.month, day.day, time.hour, time.min, time.sec)
   end
 
   # The bare RRULE body, the DTSTART as a UTC time (nil when there is none) and

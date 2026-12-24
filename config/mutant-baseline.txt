@@ -1372,7 +1372,7 @@
 1	RecurrenceRule#in_wall_time
 1	RecurrenceRule#parts
 1	RecurrenceRule#start_line
-8	RecurrenceRule.exdate_instants
+1	RecurrenceRule#with_time_from
 15	RecurrenceRule.parse_start
 6	RecurrenceRuleValidator.body_error
 3	RecurrenceRuleValidator.formats_ok?

@@ -368,15 +368,151 @@ RSpec.describe RecurrenceRule do
       Time.use_zone("Europe/Paris") do
         moved = "DTSTART:20270322T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO"
         expect(rule.with_time_from(moved, at: Time.utc(2027, 3, 22, 17, 45, 30)))
-          .to eq("DTSTART;TZID=America/Toronto:20270301T134530\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T150000Z")
+          .to eq("DTSTART;TZID=America/Toronto:20270301T134530\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T184530Z")
       end
     end
 
     it "keeps the start date and the exclusions and takes the Toronto time of day of the new start for the same repeat" do
       # 18:30Z on 2027-03-22 is 14:30 daylight time; 14:30 on 2027-03-01 is 19:30Z
       expect(rule.with_time_from("DTSTART:20270322T183000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO", at: Time.utc(2027, 3, 1, 19, 30))).to eq(
-        "DTSTART;TZID=America/Toronto:20270301T143000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T150000Z"
+        "DTSTART;TZID=America/Toronto:20270301T143000\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEXDATE:20270308T193000Z"
       )
+    end
+
+    # The dialog shows the date a series repeats until and the form writes the end of that day, whatever time the
+    # stored end has: a series cut before the calendar release ends 24 hours before an occurrence.
+    describe "with an end at another time of the date the dialog shows" do
+      let(:posted) { "FREQ=DAILY;UNTIL=20270322T035959Z" }
+
+      def updated(stored, new_body)
+        start = "DTSTART;TZID=America/Toronto:20270301T100000"
+        stored_rule = rule("#{start}\nRRULE:#{stored}\nEXDATE:20270308T150000Z")
+        stored_rule.with_time_from("#{start}\nRRULE:#{new_body}", at: series_start).lines(chomp: true).drop(1)
+      end
+
+      ["FREQ=DAILY;UNTIL=20270321T140000Z", "FREQ=DAILY;UNTIL=20270321T120000", "FREQ=DAILY;UNTIL=20270321",
+       "UNTIL=20270321T140000Z;FREQ=DAILY"].each do |stored|
+        it "counts #{stored.inspect} as the same repeat and takes the posted end" do
+          expect(updated(stored, posted)).to eq(["RRULE:#{posted}", "EXDATE:20270308T150000Z"])
+        end
+      end
+
+      it "takes a posted text with a start and no rule as it is" do
+        posted_text = "DTSTART;TZID=America/Toronto:20270301T100000"
+        expect(rule.with_time_from(posted_text, at: series_start)).to eq(posted_text)
+      end
+
+      it "takes the new rule as it is for two different ends that are no dates" do
+        expect(updated("FREQ=DAILY;UNTIL=20271399T000000Z", "FREQ=DAILY;UNTIL=20271398T000000Z"))
+          .to eq(["RRULE:FREQ=DAILY;UNTIL=20271398T000000Z"])
+      end
+
+      daily = "FREQ=DAILY;UNTIL=20270321T140000Z"
+      it "takes the new rule as it is for two ends that differ and hold no digits" do
+        expect(updated("FREQ=DAILY;UNTIL=T", "FREQ=DAILY;UNTIL=Z")).to eq(["RRULE:FREQ=DAILY;UNTIL=Z"])
+      end
+
+      { "another end date" => ["FREQ=DAILY;UNTIL=20270320T140000Z", "FREQ=DAILY;UNTIL=20270322T035959Z"],
+        "another frequency" => [daily, "FREQ=WEEKLY;UNTIL=20270322T035959Z"],
+        "other weekdays" => ["FREQ=WEEKLY;BYDAY=MO;UNTIL=20270321T140000Z",
+                             "FREQ=WEEKLY;BYDAY=TU;UNTIL=20270322T035959Z"],
+        "an end no longer there" => [daily, "FREQ=DAILY"],
+        "a posted end that is no date" => [daily, "FREQ=DAILY;UNTIL=20271399T000000Z"],
+        "a posted end with no digits" => [daily, "FREQ=DAILY;UNTIL=T"] }
+        .each do |change, (stored, new_body)|
+        it "takes the new rule as it is for #{change}" do
+          expect(updated(stored, new_body)).to eq(["RRULE:#{new_body}"])
+        end
+      end
+    end
+
+    # An exclusion hides the occurrence that starts at its instant, so it has to move with the series.
+    describe "with exclusions" do
+      let(:zone) { ActiveSupport::TimeZone["America/Toronto"] }
+
+      # The EXDATE lines after a daily series first held at `first` is moved to `to` on the clock.
+      def moved(exclusions, to: [14, 30], first: [2027, 3, 1, 10])
+        first = zone.local(*first)
+        posted = "DTSTART;TZID=America/Toronto:#{first.strftime('%Y%m%dT%H%M%S')}\nRRULE:FREQ=DAILY"
+        at = first.change(hour: to.first, min: to.last)
+        described_class.new("#{posted}\n#{exclusions}", first).with_time_from(posted, at: at).lines(chomp: true).drop(2)
+      end
+
+      { "a UTC stamp" => "EXDATE:20270308T150000Z",
+        "a wall-clock time" => "EXDATE:20270308T100000",
+        "a wall-clock time in Toronto" => "EXDATE;TZID=America/Toronto:20270308T100000",
+        "a wall-clock time in another zone" => "EXDATE;TZID=Europe/Paris:20270308T160000" }.each do |form, line|
+        it "moves an exclusion written as #{form} to the new time of its date" do
+          expect(moved(line)).to eq(["EXDATE:20270308T193000Z"])
+        end
+      end
+
+      it "moves a plain date, which is midnight, with a series that starts at midnight" do
+        expect(moved("EXDATE;VALUE=DATE:20270308", first: [2027, 3, 1], to: [1, 0])).to eq(["EXDATE:20270308T060000Z"])
+      end
+
+      it "moves each value of a line that lists several, and keeps one that has another time" do
+        line = "EXDATE;TZID=America/Toronto:20270308T100000,20270309T120000,20270320T100000"
+        other_time = "EXDATE;TZID=America/Toronto:20270309T120000"
+        expect(moved(line)).to eq([other_time, "EXDATE:20270308T193000Z", "EXDATE:20270320T183000Z"])
+      end
+
+      it "leaves an exclusion at another time than the series, and a value that is no date, as they are written" do
+        expect(moved("EXDATE:20270308T170000Z\nEXDATE:someday")).to eq(["EXDATE:20270308T170000Z", "EXDATE:someday"])
+      end
+
+      # Left from an earlier change of time: it hides nothing now, and would hide a day people see at the new time.
+      it "gives an exclusion that is at the new time the old time, so no day disappears" do
+        expect(moved("EXDATE:20270308T193000Z")).to eq(["EXDATE:20270308T150000Z"])
+      end
+
+      it "keeps the values with another time together, under the line's own zone" do
+        line = "EXDATE;TZID=America/Toronto:20270308T100000,20270309T120000,20270310T120000"
+        expect(moved(line))
+          .to eq(["EXDATE;TZID=America/Toronto:20270309T120000,20270310T120000", "EXDATE:20270308T193000Z"])
+      end
+
+      it "reads the values of a line with spaces around its commas" do
+        expect(moved("EXDATE:20270308T150000Z , 20270309T150000Z"))
+          .to eq(["EXDATE:20270308T193000Z", "EXDATE:20270309T193000Z"])
+      end
+
+      it "leaves a line that is no exclusion as it is written, whatever times it holds" do
+        expect(moved("RDATE:20270308T150000Z")).to eq(["RDATE:20270308T150000Z"])
+      end
+
+      it "takes the date and the time in Toronto whatever zone the app is in" do
+        Time.use_zone("Asia/Tokyo") do
+          expect(moved("EXDATE:20270309T043000Z", first: [2027, 3, 1, 23, 30], to: [22, 0]))
+            .to eq(["EXDATE:20270309T030000Z"])
+        end
+      end
+
+      it "leaves the exclusions as they are written when the time does not change" do
+        expect(moved("EXDATE;TZID=America/Toronto:20270308T100000", to: [10, 0]))
+          .to eq(["EXDATE;TZID=America/Toronto:20270308T100000"])
+      end
+
+      it "takes the date of the exclusion in Toronto, late in the evening" do
+        expect(moved("EXDATE:20270309T043000Z", first: [2027, 3, 1, 23, 30], to: [22, 0]))
+          .to eq(["EXDATE:20270309T030000Z"])
+      end
+
+      it "takes the offset of the excluded date, not of the series start" do
+        expect(moved("EXDATE:20270705T140000Z", first: [2027, 1, 4, 10])).to eq(["EXDATE:20270705T183000Z"])
+      end
+
+      it "moves the 03:30 of a 02:30 series on the day the clocks go forward, and back to it" do
+        expect(moved("EXDATE:20270314T073000Z", first: [2027, 3, 7, 2, 30], to: [10, 0]))
+          .to eq(["EXDATE:20270314T140000Z"])
+        expect(moved("EXDATE:20270314T140000Z", first: [2027, 3, 7, 10], to: [2, 30]))
+          .to eq(["EXDATE:20270314T073000Z"])
+      end
+
+      it "moves the first 01:30 of the night the clocks go back" do
+        expect(moved("EXDATE:20271107T053000Z", first: [2027, 10, 31, 1, 30], to: [10, 0]))
+          .to eq(["EXDATE:20271107T150000Z"])
+      end
     end
 
     it "keeps the Toronto date of a late-evening start" do

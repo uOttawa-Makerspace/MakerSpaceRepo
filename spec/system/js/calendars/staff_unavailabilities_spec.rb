@@ -421,6 +421,24 @@ RSpec.describe "Staff unavailabilities page", type: :system do
       expect(page).to have_css(".fc-timegrid-event", text: "Class (renamed)", count: 1, visible: :all)
     end
 
+    it "keeps a deleted day deleted when a series cut the old way is renamed", js: true, skip_bullet: true do
+      series = create_series
+      rule = RecurrenceRule.new(series.recurrence_rule, series.start_time)
+      deleted = rule.without_occurrence(eastern.local(2027, 3, 17, 10))
+      series.update!(recurrence_rule: deleted.sub(/UNTIL=[\dTZ]+/, "UNTIL=20270321T140000Z"))
+      open_page
+      open_entry("Class")
+      open_custom_values
+      fill_in "title", with: "Class (renamed)"
+      find("#update_dropdown > button").click
+      choose "update_all"
+      click_button "Update"
+
+      wait_until("expected: series.reload.title == \"Class (renamed)\"") { series.reload.title == "Class (renamed)" }
+      expect(series.reload.recurrence_rule).to include("UNTIL=20270322T035959Z", "EXDATE:20270317T140000Z")
+      expect(page).to have_css(".fc-timegrid-event", text: "Class (renamed)", count: 1, visible: :all)
+    end
+
     it "excludes the occurrence instant for 'This event'", js: true, browser_zone: "America/Toronto", skip_bullet: true do
       series = create_series
       open_page

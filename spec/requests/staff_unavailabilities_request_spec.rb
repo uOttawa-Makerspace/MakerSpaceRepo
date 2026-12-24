@@ -270,6 +270,38 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
           expect(series.recurrence_rule).to eq("DTSTART;TZID=America/Toronto:20270301T143000\nRRULE:FREQ=WEEKLY;BYDAY=MO")
         end
 
+        it "scope 'all' at another time keeps a deleted day deleted" do
+          delete delete_with_scope_staff_unavailability_path(series),
+                 params: { scope: "single", start_date: "2027-03-15T14:00:00Z" }
+          later = { title: "Later", utc_start_time: "2027-03-01T16:00:00Z", utc_end_time: "2027-03-01T17:00:00Z",
+                    recurrence_rule: "DTSTART;TZID=America/Toronto:20270301T110000\nRRULE:FREQ=WEEKLY;BYDAY=MO" }
+          patch staff_unavailability_path(series), params: payload(later).merge(update_scope: "all")
+
+          window = Time.utc(2027, 3, 1)..Time.utc(2027, 3, 30)
+          occurrences = RecurringSeries.for_record(series.reload).occurrences_starting_in(window, limit: 10).occurrences
+          starts = occurrences.map(&:starts_at)
+          expect(starts.map { |time| time.strftime("%-d %H:%M") }).to eq(["1 11:00", "8 11:00", "22 11:00", "29 11:00"])
+        end
+
+        it "scope 'all' on a series cut the old way keeps its excluded day" do
+          start = "DTSTART;TZID=America/Toronto:20270301T100000"
+          old_cut = "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270321T140000Z"
+          series.update!(recurrence_rule: "#{start}\n#{old_cut}\nEXDATE:20270308T150000Z")
+          posted = "#{start}\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270322T035959Z"
+          renamed = payload(title: "Renamed", recurrence_rule: posted)
+          patch staff_unavailability_path(series), params: renamed.merge(update_scope: "all", keep_series_times: "1")
+
+          expect(series.reload.recurrence_rule).to eq("#{posted}\nEXDATE:20270308T150000Z")
+        end
+
+        it "scope 'all' with an end that holds no date gets the repeat rule's message" do
+          posted = "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=T"
+          patch staff_unavailability_path(series), params: payload(recurrence_rule: posted).merge(update_scope: "all")
+
+          expect(flash[:alert]).to eq("Failed to update unavailability: Recurrence rule is not a valid repeat rule")
+          expect(series.reload.recurrence_rule).to eq(RULE)
+        end
+
         # The dialog sends keep_series_times when its time fields are as it filled them from the clicked occurrence:
         # the series then keeps its own start and length, even where that occurrence's times differ from the series'.
         {
