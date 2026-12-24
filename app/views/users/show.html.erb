@@ -39,7 +39,7 @@
                     <div class="btn-group-vertical">
                         <% if current_user.admin? %>
                             <%= button_to toggle_lock_user_admin_users_path(id: @repo_user),
-                                          method: :put, class: 'btn p-0', form_class: "btn #{@repo_user.locked? ? 'btn-success' : 'btn-danger'}" do %>
+                                          method: :put, params: { locked: !@repo_user.locked? }, class: 'btn p-0', form_class: "btn #{@repo_user.locked? ? 'btn-success' : 'btn-danger'}" do %>
                                 <% if @repo_user.locked? %>
                                     <i class="fa-solid fa-unlock"></i> <%= t('.unlock_user') %>
                                 <% else %>

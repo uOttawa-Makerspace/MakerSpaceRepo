@@ -417,10 +417,14 @@ class Admin::UsersController < AdminAreaController
   # in between must not be overwritten with a stale decision.
   def toggle_user_lock_status(user)
     User.guarding_last_admin!([user.id], message: User::LAST_ADMIN_LOCK_MESSAGE,
-                                         only_if: -> { !user.lock!(User::GUARD_LOCK_MODE).locked }) do
-      user.locked ? user.admin_unlock!(by: current_user) : user.admin_lock!(by: current_user)
+                                         only_if: -> { lock_wanted?(user.lock!(User::GUARD_LOCK_MODE)) }) do
+      lock_wanted?(user) ? user.admin_lock!(by: current_user) : user.admin_unlock!(by: current_user)
     end
   end
+
+  # The state the button names. A page opened before this release posts none and still flips what is stored, for one
+  # release; remove the flip after that.
+  def lock_wanted?(user) = params.fetch(:locked) { !user.locked }.to_s == "true"
 
   # ============================================
   # Role Management

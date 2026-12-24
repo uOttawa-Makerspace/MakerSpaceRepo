@@ -1176,7 +1176,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
     end
   end
 
-  describe "PUT /admin/users/toggle_lock_user", mutant_expression: "Admin::UsersController#toggle_lock_user" do
+  describe "PUT /admin/users/toggle_lock_user", mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
     before { login!(admin) }
 
     it "locks for 99 years with 5 attempts, then unlocks" do
@@ -1199,7 +1200,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user deciding under the lock",
-    mutant_expression: "Admin::UsersController#toggle_lock_user" do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
     before { login!(admin) }
 
     it "decides lock vs unlock from the row as it is under the guard, not from the earlier read" do
@@ -1216,7 +1218,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user and token_version",
-    mutant_expression: "Admin::UsersController#toggle_lock_user" do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
     before { login!(admin) }
 
     it "bumps the target's token_version when locking, not when unlocking" do
@@ -1229,7 +1232,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user on a legacy-invalid user",
-    mutant_expression: "Admin::UsersController#toggle_lock_user" do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
     before { login!(admin) }
 
     it "locks (token_version bumped, sessions and JWTs dead) and unlocks without validating the row" do
@@ -1264,7 +1268,8 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
   end
 
   describe "PUT /admin/users/toggle_lock_user last-admin guard",
-    mutant_expression: ["Admin::UsersController#toggle_lock_user", "User.guarding_last_admin!"] do
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status", "User.guarding_last_admin!"] do
     before { login!(admin) }
 
     # locking cannot remove the last usable admin
@@ -1295,6 +1300,62 @@ RSpec.describe "Admin::Users (HTTP contract)", type: :request, mutant_expression
       other = create(:user, :admin, locked: true, locked_until: 99.years.from_now)
       put toggle_lock_user_admin_users_path, params: { id: other.id }
       expect(flash[:notice]).to eq("User unlocked!")
+    end
+  end
+
+  describe "PUT /admin/users/toggle_lock_user with the state the button names",
+    mutant_expression: ["Admin::UsersController#toggle_lock_user",
+                        "Admin::UsersController#toggle_user_lock_status"] do
+    before { login!(admin) }
+
+    def press(user, locked)
+      put toggle_lock_user_admin_users_path, params: { id: user.id, locked: locked }
+    end
+
+    # What the change history holds about the account, by the admin who pressed.
+    def recorded(user)
+      AdminChange.where(subject_id: user.id, actor_id: admin.id).pluck(:action).sort
+    end
+
+    def sent_by_the_button(user)
+      get user_path(user.username)
+      form = Nokogiri::HTML(response.body).at_css("form[action='#{toggle_lock_user_admin_users_path(id: user)}']")
+      form.at_css("input[name='locked']")&.[]("value")
+    end
+
+    it "keeps an account locked, or unlocked, however often the same press is sent" do
+      2.times { press(target, "true") }
+      expect(flash[:notice]).to eq("User locked!")
+      expect(target.reload.locked).to be(true)
+      expect(recorded(target)).to eq(["account_locked"])
+
+      2.times { press(target, "false") }
+      expect(flash[:notice]).to eq("User unlocked!")
+      expect(target.reload.locked).to be(false)
+      expect(recorded(target)).to eq(%w[account_locked account_unlocked])
+    end
+
+    it "sends the state the button names" do
+      expect(sent_by_the_button(target)).to eq("true")
+      target.update_columns(locked: true, locked_until: 99.years.from_now)
+      expect(sent_by_the_button(target)).to eq("false")
+    end
+
+    it "turns a lock by failed sign-ins into an admin lock when the page still said lock" do
+      target.update_columns(locked: true, locked_until: 5.minutes.from_now)
+      press(target, "true")
+
+      expect(target.reload.locked_until).to be > 90.years.from_now
+      expect(recorded(target)).to eq(["account_locked"])
+    end
+
+    it "refuses to lock the only usable admin, and never refuses an unlock" do
+      press(admin, "false")
+      expect(flash[:notice]).to eq("User unlocked!")
+
+      press(admin, "true")
+      expect(flash[:alert]).to eq("You cannot lock the last admin.")
+      expect(admin.reload.locked).to be(false)
     end
   end
 
