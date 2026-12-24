@@ -210,6 +210,35 @@ RSpec.describe IcsFetcher do
     expect(described_class.host(nil)).to be_nil
   end
 
+  # What the time limit does is done by stopping the caller, so these do not depend on how fast a thread gets anywhere.
+  it "ends the reader when the caller is stopped, before it has a connection too" do
+    started = Queue.new
+    allow(described_class).to receive(:resolve) do
+      started << Thread.current
+      Queue.new.pop
+    end
+    caller = Thread.new { described_class.get("https://cal.test/a.ics") }
+    reader = started.pop
+    Thread.pass until caller.stop? # it waits for the reader
+
+    caller.kill.join
+
+    expect(reader.join(10)).to be(reader)
+  end
+
+  it "stops a reader whose connection is not open" do
+    ready = Queue.new
+    reader = Thread.new do
+      Thread.current[:ics_connection] = Net::HTTP.new("cal.test")
+      ready << true
+      Queue.new.pop
+    end
+    ready.pop
+
+    expect { IcsFetcher::Connection.stop(reader) }.not_to raise_error
+    expect(reader.join(10)).to be(reader)
+  end
+
   # A real server on this machine, for the size and time limits a stubbed request cannot show.
   describe "what it reads from a server" do
     around do |example|
@@ -335,28 +364,35 @@ RSpec.describe IcsFetcher do
         .to raise_error(described_class::Refused, "feed too slow")
     end
 
-    it "keeps the error of a reader that is stopped in the middle of a feed" do
+    it "hangs up on a chunked feed when the caller is stopped, and keeps the reader's error in its thread" do
       serve(answer("ffffff\r\nBEGIN:VCALENDAR", headers: ["Transfer-Encoding: chunked"]))
-      others = Thread.list
-      caller = Thread.new { described_class.get("http://cal.test/a.ics", timeout: 60) }
-      Timeout.timeout(10) { Thread.pass until reading_a_chunk(others) }
-      reader = reading_a_chunk(others)
+      reader = stop_caller_in("read_chunked")
 
-      caller.kill.join # stops the reader, as the time limit does
-      @answering.each(&:kill) # the reader waits for the end of its chunk until the server closes the connection
+      expect(@answering.first.join(10)).to be(@answering.first) # the server saw the connection close
       expect(reader.join(10)).to be(reader) # join raises an error that left the thread
     end
 
-    def reading_a_chunk(others)
-      (Thread.list - others).find { |thread| thread.backtrace.to_a.join.include?("read_chunked") }
-    end
-
-    it "hangs up on a feed over the time limit" do
-      stub_const("IcsFetcher::MAX_SECONDS", 0.5)
+    it "hangs up on a feed when the caller is stopped" do
       serve(answer("BEGIN:VCALENDAR", headers: ["Content-Length: 5000000"]))
-      expect { described_class.get("http://cal.test/a.ics", timeout: 60) }.to raise_error(described_class::Refused)
+      stop_caller_in("read_body")
 
       expect(@answering.first.join(10)).to be(@answering.first)
+    end
+
+    # Starts a fetch, stops its caller once the reader is in the named method, and gives the reader.
+    def stop_caller_in(method)
+      others = Thread.list
+      caller = Thread.new { described_class.get("http://cal.test/a.ics", timeout: 60) }
+      reader = Timeout.timeout(10) do
+        Thread.pass until (found = thread_in(method, others)) && @answering.any?
+        found
+      end
+      caller.kill.join # runs the same ensure as the time limit
+      reader
+    end
+
+    def thread_in(method, others)
+      (Thread.list - others).find { |thread| thread.backtrace.to_a.join.include?(method) }
     end
   end
 end

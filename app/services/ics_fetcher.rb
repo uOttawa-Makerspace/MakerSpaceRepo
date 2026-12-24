@@ -41,8 +41,8 @@ module IcsFetcher
   # The body of the feed, or nil when the server does not answer with one. Raises Refused for a URL that may not be
   # fetched, or a feed that is too large or too slow; network errors are the caller's to rescue.
   def self.get(url, timeout: 10)
-    # A thread of its own: at the limit the caller goes on, and only the reader waits for the connection to close.
-    # It hands its error over as a value, so one that comes after the limit stays in the thread.
+    # A thread of its own: at the limit the caller closes the reader's connection and goes on. The reader hands its
+    # error over as a value, so one that comes after the limit stays in the thread.
     reader = Thread.new do
       follow(parse(url), timeout)
     rescue StandardError => e
@@ -55,12 +55,12 @@ module IcsFetcher
 
     result
   ensure
-    reader&.kill
+    reader&.then { Connection.stop(_1) }
   end
 
   def self.follow(uri, timeout)
     (MAX_REDIRECTS + 1).times do
-      response, body = request(uri, timeout)
+      response, body = Connection.request(uri, public_address(uri.host), timeout)
       return body if response.is_a?(Net::HTTPSuccess)
       return nil unless response.is_a?(Net::HTTPRedirection) && response["location"].present?
 
@@ -81,31 +81,6 @@ module IcsFetcher
     url.sub(/\Awebcals?:\/\//i, "https://")
   end
   private_class_method :https_for_webcal
-
-  def self.request(uri, timeout)
-    address = public_address(uri.host)
-    http = Net::HTTP.new(uri.host, uri.port, nil) # no proxy: an http_proxy setting must not bypass the checked address
-    http.ipaddr = address # connect to the address that was checked, not to a second lookup
-    http.use_ssl = uri.scheme == "https"
-    http.open_timeout = http.read_timeout = timeout
-    http.ignore_eof = false # a body cut off before its announced length is an error, not a shorter feed
-    # The answer and, when it is a feed, its body. Returning from the block closes the connection.
-    http.request(Net::HTTP::Get.new(uri.request_uri)) do |response|
-      return [response, (read_body(response) if response.is_a?(Net::HTTPSuccess))]
-    end
-  end
-  private_class_method :request
-
-  # The body, read up to the size limit.
-  def self.read_body(response)
-    body = +""
-    response.read_body do |chunk|
-      body << chunk
-      raise Refused, "feed too large" if body.bytesize > MAX_BYTES
-    end
-    body
-  end
-  private_class_method :read_body
 
   def self.public_address(host)
     addresses = resolve(host).map { |address| unmap(IPAddr.new(address)) }
