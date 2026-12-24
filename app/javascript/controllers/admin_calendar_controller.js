@@ -1,27 +1,15 @@
-import { Controller } from "@hotwired/stimulus";
 import rrulePlugin from "@fullcalendar/rrule";
 import interactionPlugin from "@fullcalendar/interaction";
 import { rrulestr } from "rrule";
-import { Tooltip } from "bootstrap";
 
 import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
-import { applyEventBackground } from "../src/calendar_background.js";
-import { datedByAddress, replaceAddress } from "../src/calendar_address.js";
+import CalendarFrameController from "../src/calendar_frame_controller.js";
+import { replaceAddress } from "../src/calendar_address.js";
 import { draftQuestion } from "../src/draft_question.js";
-import { calendarTexts, pageCalendar, relabel } from "../src/page_calendar.js";
+import { relabel } from "../src/page_calendar.js";
 import { rangeSource, unticked } from "../src/range_source.js";
 import { requestJson } from "../src/request_error.js";
-
-// Titles and descriptions come from imported calendars, so they are text, never markup.
-const escapeHtml = (text) =>
-  String(text).replace(
-    /[&<>"']/g,
-    (char) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        char
-      ],
-  );
 
 // A repeating row's rule as rrule.js writes it back, which is how the page has
 // always handed it to the calendar. The row of a rule it cannot read is drawn
@@ -41,11 +29,8 @@ export function readRule(row) {
 
 // Stimulus defines the target and value accessors at runtime; this tells the
 // type checker.
-const TypedController = /** @type {new () => Controller<HTMLElement> & {
-  calendarTarget: HTMLElement,
-  containerTarget: HTMLElement,
+const TypedController = /** @type {new () => CalendarFrameController & {
   dialogTarget: HTMLElement,
-  spinnerTarget: HTMLElement,
   publishDraftsTarget: HTMLElement,
   deleteDraftsTarget: HTMLElement,
   allStaffTarget: HTMLInputElement,
@@ -61,17 +46,14 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   unavailabilitiesUrlValue: string,
   importedUrlValue: string,
   draftsUrlValue: string,
-}} */ (/** @type {unknown} */ (Controller));
+}} */ (/** @type {unknown} */ (CalendarFrameController));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
 // calendars, each fetched for the range shown, filtered by the sidebar
 // checkboxes (which the address keeps), with each staff member's hours.
 export default class extends TypedController {
   static targets = [
-    "calendar",
-    "container",
     "dialog",
-    "spinner",
     "publishDrafts",
     "deleteDrafts",
     "allStaff",
@@ -98,16 +80,7 @@ export default class extends TypedController {
     this.paintFilters();
     // the feeds a saved dialog changes
     this.edited = [this.eventsSource(), this.unavailabilitySource()];
-    this.texts = calendarTexts(this.calendarTarget);
-    this.calendar = pageCalendar(
-      this.calendarTarget,
-      datedByAddress(this.calendarOptions()),
-      rrulePlugin,
-      interactionPlugin,
-    );
-    this.containerTarget.style.display = "block";
-    this.spinnerTarget.style.display = "none";
-    this.calendar.render();
+    super.connect();
     // At once: the page asks for smooth scrolling, and a click aimed at the
     // sidebar while the page is still moving lands on whatever passes under it.
     window.scrollTo({
@@ -116,9 +89,8 @@ export default class extends TypedController {
     });
   }
 
-  disconnect() {
-    this.calendar?.destroy();
-    this.calendar = null;
+  plugins() {
+    return [rrulePlugin, interactionPlugin];
   }
 
   // The colours come from settings, so the browser's own style parser decides
@@ -249,7 +221,7 @@ export default class extends TypedController {
 
   calendarOptions() {
     return {
-      initialView: "timeGridWeek",
+      ...super.calendarOptions(),
       headerToolbar: {
         left: "prev,next,today toggleEventOverlap",
         center: "title",
@@ -267,7 +239,6 @@ export default class extends TypedController {
           click: () => this.toggleWeekends(),
         },
       },
-      eventDidMount: (info) => this.decorate(info),
       eventClick: (info) => eventClick(info.event),
       select: (info) => eventCreate(info),
       datesSet: (info) => this.showRange(info),
@@ -369,18 +340,10 @@ export default class extends TypedController {
     return ids.filter((id) => !drawn.has(id)).length;
   }
 
-  // Fades the event in, gives it a tooltip and the staff colours.
   decorate(info) {
     this.markDrawn(info);
-    requestAnimationFrame(() => info.el.classList.add("fade-in"));
-    const { description } = info.event.extendedProps;
-    new Tooltip(info.el, {
-      title:
-        escapeHtml(info.event.title) +
-        (description ? `<br><i>${escapeHtml(description)}</i>` : ""),
-      html: true,
-    });
-    applyEventBackground(info.el, info.event.extendedProps.background);
+    super.decorate(info);
+    this.addTooltip(info);
     if (info.event.extendedProps.isAdminCreated) {
       info.el.classList.add("admin-created-unavailability");
     }

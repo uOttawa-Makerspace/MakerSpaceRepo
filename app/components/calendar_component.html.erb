@@ -1,0 +1,19 @@
+<%= tag.div(**html_attributes(class: "calendar-frame")) do %>
+  <%= tag.div(id: "#{@id}_container", hidden: true, data: target("container")) do %>
+    <%= above %>
+    <%= tag.div(class: "alert alert-warning", role: "status", hidden: true, data: target("failures")) %>
+    <% if sidebar? %>
+      <div class="row">
+        <div class="col-md-3"><%= sidebar %></div>
+        <%= calendar_element %>
+      </div>
+    <% else %>
+      <%= calendar_element %>
+    <% end %>
+  <% end %>
+  <% if @drawable %>
+    <%= tag.div(id: spinner_id, class: "calendar-frame-spinner", data: target("spinner")) do %>
+      <div class="spinner-border" role="status"></div>
+    <% end %>
+  <% end %>
+<% end %>

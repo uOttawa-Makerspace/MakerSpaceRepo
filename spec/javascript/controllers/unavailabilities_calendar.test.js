@@ -51,7 +51,7 @@ const { default: UnavailabilitiesCalendar } =
 
 const PAGE = `
 <div data-controller="unavailabilities-calendar" data-unavailabilities-calendar-feed-url-value="/staff/unavailabilities/json" data-unavailabilities-calendar-failure-template-value="{host} could not be loaded" data-unavailabilities-calendar-unknown-host-value="a linked calendar" data-unavailabilities-calendar-feed-failure-value="Your calendar could not be loaded" data-unavailabilities-calendar-unavailability-form-outlet="#modal" data-unavailabilities-calendar-imported-event-details-outlet="#details">
-  <div id="calendar_container" data-unavailabilities-calendar-target="container" style="display:none">
+  <div id="calendar_container" data-unavailabilities-calendar-target="container" hidden>
     <button id="addUnavailabilityButton" data-action="click->unavailabilities-calendar#addUnavailability"></button>
     <div id="calendar" data-unavailabilities-calendar-target="calendar" ${textsAttribute()}><p id="stale">old</p></div>
   </div>
@@ -122,12 +122,8 @@ describe("staff unavailabilities calendar", () => {
     expect(created).toHaveLength(1);
     expect(cal.options.events.url).toBe("/staff/unavailabilities/json");
     expect(cal.rendered).toBe(true);
-    expect(document.getElementById("calendar_container").style.display).toBe(
-      "block",
-    );
-    expect(document.getElementById("spinner_container").style.display).toBe(
-      "none",
-    );
+    expect(document.getElementById("calendar_container").hidden).toBe(false);
+    expect(document.getElementById("spinner_container").hidden).toBe(true);
   });
 
   it("closes the dialog and fetches the entries again when it saved", async () => {
@@ -287,7 +283,7 @@ describe("staff unavailabilities calendar", () => {
   it("fades events in", async () => {
     const cal = await boot();
     const el = document.createElement("div");
-    cal.options.eventDidMount({ el });
+    cal.options.eventDidMount({ el, event: { extendedProps: {} } });
     expect(el.classList.contains("fade-in")).toBe(true);
   });
 

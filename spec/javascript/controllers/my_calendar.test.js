@@ -65,7 +65,7 @@ vi.mock("bootstrap", () => ({
 
 const page = (lang) => `
 <div data-controller="my-calendar" data-my-calendar-feed-url-value="/staff/my_calendar/json/3">
-  <div id="calendar_container" data-my-calendar-target="container" style="display:none">
+  <div id="calendar_container" data-my-calendar-target="container" hidden>
     <div id="calendar" data-my-calendar-target="calendar" ${textsAttribute(lang)}><p id="stale">old</p></div>
   </div>
   <div id="spinner_container" data-my-calendar-target="spinner"></div>
@@ -165,12 +165,8 @@ describe("my calendar", () => {
     const cal = await boot();
     expect(cal.options.events).toBe("/staff/my_calendar/json/3");
     expect(cal.rendered).toBe(true);
-    expect(document.getElementById("calendar_container").style.display).toBe(
-      "block",
-    );
-    expect(document.getElementById("spinner_container").style.display).toBe(
-      "none",
-    );
+    expect(document.getElementById("calendar_container").hidden).toBe(false);
+    expect(document.getElementById("spinner_container").hidden).toBe(true);
     expect(cal.options.customButtons.toggleEventOverlap.text).toBe(
       "Enable Event Overlap",
     );

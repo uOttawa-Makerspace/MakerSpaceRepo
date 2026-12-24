@@ -1,9 +1,7 @@
-import { Controller } from "@hotwired/stimulus";
 import interactionPlugin from "@fullcalendar/interaction";
 
-import { datedByAddress } from "../src/calendar_address.js";
 import { closeSaved } from "../src/calendar_dialog.js";
-import { pageCalendar } from "../src/page_calendar.js";
+import CalendarFrameController from "../src/calendar_frame_controller.js";
 import { editableUnavailability } from "../src/unavailability_event.js";
 
 // The hosts listed in the failed-calendars header: a JSON list of strings and
@@ -20,26 +18,20 @@ function failedHosts(header) {
   }
 }
 
-// Stimulus defines the target, value and outlet accessors at runtime; this
-// tells the type checker.
-const TypedController = /** @type {new () => Controller<HTMLElement> & {
-  calendarTarget: HTMLElement,
-  containerTarget: HTMLElement,
-  spinnerTarget: HTMLElement,
-  failuresTarget: HTMLElement,
+// Stimulus defines the value and outlet accessors at runtime; this tells the
+// type checker.
+const TypedController = /** @type {new () => CalendarFrameController & {
   failureTemplateValue: string,
   unknownHostValue: string,
   feedFailureValue: string,
   feedUrlValue: string,
   unavailabilityFormOutlet: { element: HTMLElement, openForAdd(options?: { returnFocusTo?: HTMLElement }): void, openForEdit(event: any): void, openForRange(range: { start: string, end: string }): void },
   importedEventDetailsOutlet: { show(event: any, returnFocusTo?: HTMLElement | null): void },
-}} */ (/** @type {unknown} */ (Controller));
+}} */ (/** @type {unknown} */ (CalendarFrameController));
 
-// The staff member's own unavailabilities: draws a FullCalendar on the
-// calendar target, opens the unavailability dialog (the unavailability-form
-// outlet) from it, and removes the calendar when the element leaves the page.
+// The staff member's own unavailabilities: opens the unavailability dialog
+// (the unavailability-form outlet) from the calendar.
 export default class extends TypedController {
-  static targets = ["calendar", "container", "spinner", "failures"];
   static values = {
     feedUrl: String,
     failureTemplate: String,
@@ -48,20 +40,8 @@ export default class extends TypedController {
   };
   static outlets = ["unavailability-form", "imported-event-details"];
 
-  connect() {
-    this.calendar = pageCalendar(
-      this.calendarTarget,
-      datedByAddress(this.calendarOptions()),
-      interactionPlugin,
-    );
-    this.containerTarget.style.display = "block";
-    this.spinnerTarget.style.display = "none";
-    this.calendar.render();
-  }
-
-  disconnect() {
-    this.calendar?.destroy();
-    this.calendar = null;
+  plugins() {
+    return [interactionPlugin];
   }
 
   // The dialog saved or deleted: close it and fetch the entries again.
@@ -120,7 +100,7 @@ export default class extends TypedController {
 
   calendarOptions() {
     return {
-      initialView: "timeGridWeek",
+      ...super.calendarOptions(),
       headerToolbar: {
         left: "prev,next,today",
         center: "title",
@@ -140,13 +120,6 @@ export default class extends TypedController {
           start: info.startStr,
           end: info.endStr,
         }),
-      eventDidMount: (info) => this.fadeIn(info),
     };
-  }
-
-  fadeIn(info) {
-    requestAnimationFrame(() => {
-      info.el.classList.add("fade-in");
-    });
   }
 }

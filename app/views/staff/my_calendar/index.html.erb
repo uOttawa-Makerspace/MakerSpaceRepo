@@ -19,47 +19,6 @@
 </div>
 
 <div data-controller="my-calendar" data-my-calendar-feed-url-value="<%= json_staff_my_calendar_index_path(@space_id) %>">
-    <div id="calendar_container" data-my-calendar-target="container">
-        <div id="calendar" data-my-calendar-target="calendar" <%= tag.attributes(data: calendar_texts_data) %>></div>
-    </div>
-
-    <div id="spinner_container" data-my-calendar-target="spinner">
-        <div id='spinner' class="spinner-border" role="status"></div>
-    </div>
+    <%= render CalendarComponent.new(controller: "my-calendar", id: "calendar") %>
 </div>
-
-<style>
-    #calendar_container {
-        display: none;
-    }
-
-    #spinner_container {
-        height: 50vh;
-        display: grid;
-        place-items: center;
-    }
-
-    .fc-event {
-        opacity: 0;
-        transition: opacity 0.1s ease-in;
-    }
-    .fc-event.fade-in {
-        opacity: 1;
-    }
-    /* Center text in all calendar events */
-    .fc-event-title,
-    .fc-event-time {
-        text-align: center;
-    }
-
-    /* Center the entire event content */
-    .fc-event-main {
-        text-align: center;
-    }
-
-    /* For list view events */
-    .fc-list-event-title {
-        text-align: center;
-    }
-</style>
 <% end %>

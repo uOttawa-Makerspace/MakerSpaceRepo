@@ -120,7 +120,7 @@ function page({ hidden = {}, lang = "en" } = {}) {
   const shown = (param, value) => !(hidden[param] || []).includes(value);
   return `
 <div data-controller="admin-calendar" data-admin-calendar-events-url-value="/admin/events/json/7" data-admin-calendar-unavailabilities-url-value="/admin/calendar/unavailabilities_json/7" data-admin-calendar-imported-url-value="/admin/calendar/imported_calendars_json/7" data-admin-calendar-drafts-url-value="/admin/events/drafts/7">
-  <section id="calendar_container" data-admin-calendar-target="container" style="display:none">
+  <section id="calendar_container" data-admin-calendar-target="container" hidden>
     ${box("allStaffEvents", "checkbox-all-events", "all-events", "toggleAllStaffEvents", { color: "#919191" })}
     ${box("allStaff", "checkbox-all", "all", "toggleAllStaff", { color: "#919191" })}
     ${[5, 6]
@@ -340,8 +340,8 @@ describe("loading the calendar", () => {
 
     expect(calendar.rendered).toBe(true);
     expect(document.getElementById("stale")).toBeNull();
-    expect($("calendar_container").style.display).toBe("block");
-    expect($("spinner_container").style.display).toBe("none");
+    expect($("calendar_container").hidden).toBe(false);
+    expect($("spinner_container").hidden).toBe(true);
     expect(window.scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ behavior: "instant" }),
     );
@@ -688,7 +688,8 @@ describe("calendar options", () => {
     expect(el.classList.contains("fade-in")).toBe(true);
     expect(el.classList.contains("admin-created-unavailability")).toBe(true);
     expect(el.getAttribute("style")).toBe("background: #123456");
-    expect(tooltips[0].options.title).toBe(
+    const content = tooltips[0].options.title;
+    expect(content.innerHTML).toBe(
       "&lt;b&gt;Shift&lt;/b&gt;<br><i>&lt;img src=x&gt;</i>",
     );
   });
@@ -703,7 +704,7 @@ describe("calendar options", () => {
 
     expect(el.classList.contains("admin-created-unavailability")).toBe(false);
     expect(el.getAttribute("style")).toBeNull();
-    expect(tooltips[0].options.title).toBe("Plain");
+    expect(tooltips[0].options.title.innerHTML).toBe("Plain");
   });
 
   it("keeps the date in the address, fills the range fields and names the draft buttons for the view", async () => {

@@ -1,59 +1,24 @@
-import { Controller } from "@hotwired/stimulus";
-import { Tooltip } from "bootstrap";
+import CalendarFrameController from "../src/calendar_frame_controller.js";
+import { relabel } from "../src/page_calendar.js";
 
-import { datedByAddress } from "../src/calendar_address.js";
-import { applyEventBackground } from "../src/calendar_background.js";
-import { calendarTexts, pageCalendar, relabel } from "../src/page_calendar.js";
-
-// The title and description are free text, so they go in as text nodes and
-// never as markup.
-function tooltipContent(title, description) {
-  const content = document.createElement("span");
-  content.append(title);
-  if (description) {
-    const note = document.createElement("i");
-    note.textContent = description;
-    content.append(document.createElement("br"), note);
-  }
-  return content;
-}
-
-// Stimulus defines the target and value accessors at runtime; this tells the
-// type checker.
-const TypedController = /** @type {new () => Controller<HTMLElement> & {
-  calendarTarget: HTMLElement,
-  containerTarget: HTMLElement,
-  spinnerTarget: HTMLElement,
+// Stimulus defines the value accessors at runtime; this tells the type checker.
+const TypedController = /** @type {new () => CalendarFrameController & {
   feedUrlValue: string,
-}} */ (/** @type {unknown} */ (Controller));
+}} */ (/** @type {unknown} */ (CalendarFrameController));
 
-// The staff work calendar: draws a FullCalendar of the shifts, trainings and
-// meetings in the feed of the user's space on the calendar target, and removes
-// it when the element leaves the page.
+// The staff work calendar: the shifts, trainings and meetings in the feed of
+// the user's space.
 export default class extends TypedController {
-  static targets = ["calendar", "container", "spinner"];
   static values = { feedUrl: String };
 
   connect() {
     this.onlyShowMyShifts = false;
-    this.texts = calendarTexts(this.calendarTarget);
-    this.calendar = pageCalendar(
-      this.calendarTarget,
-      datedByAddress(this.calendarOptions()),
-    );
-    this.containerTarget.style.display = "block";
-    this.spinnerTarget.style.display = "none";
-    this.calendar.render();
-  }
-
-  disconnect() {
-    this.calendar?.destroy();
-    this.calendar = null;
+    super.connect();
   }
 
   calendarOptions() {
     return {
-      initialView: "timeGridWeek",
+      ...super.calendarOptions(),
       headerToolbar: {
         left: "prev,next,today toggleOthersShifts toggleEventOverlap",
         center: "title",
@@ -66,8 +31,6 @@ export default class extends TypedController {
         },
       },
       events: this.feedUrlValue,
-      eventDidMount: (info) => this.decorateEvent(info),
-      eventWillUnmount: (info) => Tooltip.getInstance(info.el)?.dispose(),
     };
   }
 
@@ -86,16 +49,8 @@ export default class extends TypedController {
     );
   }
 
-  // Fades the event in, gives it a tooltip and the staff colours.
-  decorateEvent(info) {
-    requestAnimationFrame(() => info.el.classList.add("fade-in"));
-    new Tooltip(info.el, {
-      title: tooltipContent(
-        info.event.title,
-        info.event.extendedProps.description,
-      ),
-      html: true,
-    });
-    applyEventBackground(info.el, info.event.extendedProps.background);
+  decorate(info) {
+    super.decorate(info);
+    this.addTooltip(info);
   }
 }

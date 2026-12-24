@@ -1,0 +1,24 @@
+// The frame of CalendarComponent. Nothing here reaches a calendar drawn
+// outside it (the booking and the opening hours calendars).
+.calendar-frame {
+  .fc-event:not(.fc-event-mirror) {
+    opacity: 0;
+    transition: opacity 0.1s ease-in;
+  }
+
+  .fc-event.fade-in {
+    opacity: 1;
+  }
+
+  .fc-event-title,
+  .fc-event-time,
+  .fc-event-main {
+    text-align: center;
+  }
+}
+
+.calendar-frame-spinner {
+  height: 50vh;
+  display: grid;
+  place-items: center;
+}

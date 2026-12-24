@@ -34,6 +34,7 @@ require "spec_helper"
 #   Not counted: classes in a list or built in Ruby, ">" in a later attribute, an icon passed to a helper.
 # - number cards written by hand in the same files: <h6>...</h6> directly followed by <h2. StatCardComponent draws
 #   them. Labels and values made with classes or Rails helpers are not counted.
+# - calendar elements written by hand in app/views (a use of calendar_texts_data): CalendarComponent draws the frame.
 # - sortable headers written by hand (a call of sortTable, or the table-sort action) in app/views, app/components
 #   and app/helpers. SortableHeaderComponent, which draws them, is the one place left out.
 # Stylesheet comments (/* */ and // to the end of the line) are stripped first: commented-out rules and the
@@ -61,6 +62,7 @@ module StyleRatchet
   ICON_CIRCLE = /(?<![\w-])class(?:=|:\s*)(["'])(?:(?!\1).)*?(?<![\w-])rounded-circle(?![\w-])(?:(?!\1).)*\1
                  [^>]*>\s*<i(?![\w-])/mx
   NUMBER_CARD = %r{<h6(?![\w-])(?:(?!</h6>).)*</h6>\s*<h2(?![\w-])}m
+  HAND_CALENDAR = /(?<![\w-])calendar_texts_data\b/
   HAND_SORT = /(?<![\w-])sortTable\s*\(|(?<![\w-])table-sort#sort\b/
 
   def self.strip_css_comments(text) = text.gsub(CSS_COMMENT, " ")
@@ -98,6 +100,8 @@ module StyleRatchet
   def self.number_cards(text) = text.scan(NUMBER_CARD).size
 
   def self.hand_sorts(text) = text.scan(HAND_SORT).size
+
+  def self.hand_calendars(text) = text.scan(HAND_CALENDAR).size
 
   def self.stylesheets = glob("app/{javascript,components}/**/*.{scss,css}")
 
@@ -142,7 +146,7 @@ RSpec.describe "Style ratchets" do
       "raise the selector's specificity, or set the Bootstrap variable the rule overrides, instead of !important."
     ],
     "Inline styles in view and component templates" => [
-      295, StyleRatchet.templates, :inline_styles,
+      294, StyleRatchet.templates, :inline_styles,
       "put the rule in the page's stylesheet (or use a Bootstrap utility class) instead of style= or style:."
     ],
     "Hand-written badges in views, components and helpers (literal classes; BadgeComponent and mail aside)" => [
@@ -173,6 +177,9 @@ RSpec.describe "Style ratchets" do
     "Hand-written sortable headers in views, components and helpers" => [
       0, StyleRatchet.markup_without("sortable_header_component"), :hand_sorts,
       "render SortableHeaderComponent in a table with table-sort."
+    ],
+    "Hand-written calendar elements (calendar_texts_data in views; CalendarComponent aside)" => [
+      2, StyleRatchet.views, :hand_calendars, "draw the calendar with CalendarComponent."
     ]
   }
 
@@ -277,6 +284,14 @@ RSpec.describe StyleRatchet do
     it "leaves out the named component's class and template, and nothing that only ends like it" do
       expect(described_class.markup_without("table_component").grep(%r{/table_component\.})).to eq([])
       expect(described_class.markup_without("component")).to include("app/components/alert_component.rb")
+    end
+  end
+
+  describe ".hand_calendars" do
+    it "counts each calendar element given the words, and no longer name" do
+      erb = "<%= tag.attributes(data: calendar_texts_data) %> <%= calendar_texts_data.merge(a: 1) %> " \
+            "calendar_texts_database"
+      expect(described_class.hand_calendars(erb)).to eq(2)
     end
   end
 

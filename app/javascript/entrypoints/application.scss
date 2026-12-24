@@ -650,6 +650,8 @@ trix-toolbar .trix-button-group--file-tools {
 // =============================================================================
 // 6. Component & Page Sub-Stylesheets
 // =============================================================================
+@import "../stylesheets/calendar_frame";
+@import "../stylesheets/calendar_pages";
 @import "../stylesheets/carousel";
 @import "../stylesheets/header";
 @import "../stylesheets/footer";

@@ -78,6 +78,13 @@ RSpec.describe "Admin calendar contract", type: :request, mutant_expression: "Ad
     expect(response.body).to include(%(id="spinner_container"))
   end
 
+  it "keeps the page full width when the admin has no staffed spaces" do
+    create(:space)
+    log_in!(admin)
+    get admin_calendar_index_path
+    expect(response.body).to include(%(id="admin_calendar"))
+  end
+
   # with no spaces at all the page still renders, with the "not assigned" notice
   it "index renders when no spaces exist at all" do
     log_in!(admin) # nothing else creates a space in this example

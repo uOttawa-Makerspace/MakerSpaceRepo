@@ -1,0 +1,27 @@
+// What one calendar page has beside the shared frame (calendar_frame.scss).
+
+// The admin calendar takes the whole width of the window.
+body:has(#admin_calendar) .container {
+  max-width: none;
+}
+
+#admin_calendar {
+  // Scrolling to the end of the calendar does not scroll the page on.
+  .fc-scroller {
+    overscroll-behavior: contain;
+  }
+
+  .unavailability {
+    outline: 2px solid red;
+  }
+
+  .calendar-filter {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+// The description of an imported event keeps its line breaks.
+.imported-event-description {
+  white-space: pre-wrap;
+}
