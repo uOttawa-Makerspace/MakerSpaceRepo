@@ -64,9 +64,8 @@ export default class CalendarFrameController extends TypedController {
     };
   }
 
-  // Fades the event in and gives it the staff colours.
+  // Gives the event the staff colours.
   decorate(info) {
-    requestAnimationFrame(() => info.el.classList.add("fade-in"));
     applyEventBackground(info.el, info.event.extendedProps.background);
   }
 

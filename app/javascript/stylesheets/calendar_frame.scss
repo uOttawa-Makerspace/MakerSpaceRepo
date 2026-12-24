@@ -1,13 +1,19 @@
 // The frame of CalendarComponent. Nothing here reaches a calendar drawn
 // outside it (the booking and the opening hours calendars).
-.calendar-frame {
-  .fc-event:not(.fc-event-mirror) {
-    opacity: 0;
-    transition: opacity 0.1s ease-in;
-  }
 
-  .fc-event.fade-in {
-    opacity: 1;
+// An event fades in as it is drawn. An animation, not a class a script adds:
+// FullCalendar writes an event's class list again when its time comes.
+@keyframes calendar-frame-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.calendar-frame {
+  @media (prefers-reduced-motion: no-preference) {
+    .fc-event:not(.fc-event-mirror) {
+      animation: calendar-frame-fade-in 0.1s ease-in;
+    }
   }
 
   .fc-event-title,

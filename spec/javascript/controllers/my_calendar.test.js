@@ -121,7 +121,6 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/");
   tooltips.length = 0;
   disposed.length = 0;
-  globalThis.requestAnimationFrame = (fn) => fn();
 });
 
 describe("my calendar", () => {
@@ -250,7 +249,7 @@ describe("my calendar", () => {
     );
   });
 
-  it("decorates a mounted event with a tooltip, fade in and user colour", async () => {
+  it("decorates a mounted event with a tooltip and user colour", async () => {
     const cal = await boot();
     const el = document.createElement("div");
     cal.options.eventDidMount({
@@ -260,7 +259,6 @@ describe("my calendar", () => {
         extendedProps: { description: "Desk", background: "#ff0000" },
       },
     });
-    expect(el.classList.contains("fade-in")).toBe(true);
     expect(el.getAttribute("style")).toBe("background: #ff0000");
     expect(tooltips[0].options.title.innerHTML).toBe("Shift<br><i>Desk</i>");
   });

@@ -81,7 +81,6 @@ beforeEach(() => {
   created.length = 0;
   tooltips.length = 0;
   disposed.length = 0;
-  vi.stubGlobal("requestAnimationFrame", (fn) => fn());
 });
 
 afterEach(() => {

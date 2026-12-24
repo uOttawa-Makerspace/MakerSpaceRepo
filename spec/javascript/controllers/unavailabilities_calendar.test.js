@@ -99,7 +99,6 @@ async function boot(html = PAGE) {
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
-  globalThis.requestAnimationFrame = (fn) => fn();
 });
 
 afterEach(() => {
@@ -278,13 +277,6 @@ describe("staff unavailabilities calendar", () => {
     expect(accessible).toHaveBeenCalledWith(
       document.getElementById("calendar"),
     );
-  });
-
-  it("fades events in", async () => {
-    const cal = await boot();
-    const el = document.createElement("div");
-    cal.options.eventDidMount({ el, event: { extendedProps: {} } });
-    expect(el.classList.contains("fade-in")).toBe(true);
   });
 
   it("keeps the date shown in the address and opens there next time", async () => {

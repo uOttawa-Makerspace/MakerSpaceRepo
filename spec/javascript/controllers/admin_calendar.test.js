@@ -301,7 +301,6 @@ beforeEach(() => {
   eventCreate.mockClear();
   window.scrollTo = vi.fn();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  globalThis.requestAnimationFrame = (fn) => fn();
   drafts = { publish: [], delete: [] };
   stubFetch();
 });
@@ -685,7 +684,6 @@ describe("calendar options", () => {
       },
     });
 
-    expect(el.classList.contains("fade-in")).toBe(true);
     expect(el.classList.contains("admin-created-unavailability")).toBe(true);
     expect(el.getAttribute("style")).toBe("background: #123456");
     const content = tooltips[0].options.title;

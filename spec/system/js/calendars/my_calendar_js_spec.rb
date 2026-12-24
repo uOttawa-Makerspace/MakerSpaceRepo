@@ -104,7 +104,8 @@ RSpec.describe "Staff calendar: toolbar and events", type: :system do
     event = find(".fc-timegrid-event", text: "My shift", visible: :all)
     expect(event[:style]).to include("linear-gradient")
     expect(event[:style]).to match(/rgb\(\d+, \d+, \d+\)/)
-    expect(page).to have_css(".fc-timegrid-event.fade-in", text: "My shift", visible: :all)
+    wait_for_page_settled
+    expect(page).to have_css(".fc-timegrid-event", text: "My shift", visible: :visible)
   end
 
   it "shows the title and description in a tooltip on hover", js: true, skip_bullet: true do
