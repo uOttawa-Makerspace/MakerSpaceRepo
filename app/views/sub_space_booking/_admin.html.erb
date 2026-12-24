@@ -150,7 +150,7 @@
                     </td>
                     <td class="text-end pe-3">
                       <div class="btn-group btn-group-sm">
-                        <%= button_to sub_space_booking_publish_path(sub_space_booking_id: booking.id), method: :put, class: "btn #{booking.public ? 'btn-outline-secondary' : 'btn-outline-primary'}" do %>
+                        <%= button_to sub_space_booking_publish_path(sub_space_booking_id: booking.id), method: :put, params: { public: !booking.public }, class: "btn #{booking.public ? 'btn-outline-secondary' : 'btn-outline-primary'}" do %>
                           <%= booking.public ? t("sub_space_booking.admin.make_private") : t("sub_space_booking.admin.make_public") %>
                         <% end %>
                       </div>

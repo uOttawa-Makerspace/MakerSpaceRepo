@@ -225,7 +225,9 @@ class SubSpaceBookingController < SessionsController
 
   def publish
     booking = SubSpaceBooking.find(params[:sub_space_booking_id])
-    booking.public = !booking.public
+    # A page opened before this release posts no value and still flips what is stored, for one release; remove
+    # the flip after that.
+    booking.public = params.fetch(:public) { !booking.public }
     booking.save
     redirect_to sub_space_booking_index_path(anchor: "booking-admin-tab"),
                 notice: t(booking.public ? "sub_space_booking.messages.made_public" :

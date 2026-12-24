@@ -1168,6 +1168,37 @@ RSpec.describe "Sub Space Bookings (HTTP contract)",
       expect(booking.reload.public).to be(false)
     end
 
+    it "stores the visibility asked for, so the same press twice keeps it" do
+      admin = create(:user, :admin, booking_approval: true)
+      log_in!(admin)
+      booking = booking_by(create(:user, :regular_user, booking_approval: true), public: false)
+
+      2.times { put sub_space_booking_publish_path(sub_space_booking_id: booking.id), params: { public: "true" } }
+      expect(flash[:notice]).to eq("Booking made public successfully.")
+      expect(booking.reload.public).to be(true)
+
+      2.times { put sub_space_booking_publish_path(sub_space_booking_id: booking.id), params: { public: "false" } }
+      expect(flash[:notice]).to eq("Booking made private successfully.")
+      expect(booking.reload.public).to be(false)
+    end
+
+    it "sends the visibility the button names" do
+      log_in!(create(:user, :admin, booking_approval: true))
+      owner = create(:user, :regular_user, booking_approval: true)
+      shown, hidden = [true, false].map do |public|
+        set_booking_status!(booking_by(owner, public: public), @approved_status)
+      end
+
+      get sub_space_booking_index_path
+      page = Nokogiri::HTML(response.body)
+      sent = [shown, hidden].map do |booking|
+        action = sub_space_booking_publish_path(sub_space_booking_id: booking.id)
+        page.at_css("form[action='#{action}'] input[name='public']")&.[]("value")
+      end
+
+      expect(sent).to eq(%w[false true])
+    end
+
     # bulk_approve_decline is staff/admin only (a regular
     # approved user is bounced; guest/staff paths: roles_request_spec).
     it "a regular signed-in user cannot bulk_approve_decline" do
