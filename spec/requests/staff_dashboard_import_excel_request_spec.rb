@@ -262,7 +262,7 @@ RSpec.describe "Staff dashboard import_excel",
 
     it "does not hide a bug while signing a listed user in: the error page is shown and no notice is set" do
       create(:user, :regular_user, username: "willfail")
-      allow(LabSession).to receive(:sign_in).and_raise(NoMethodError, "undefined method 'x'")
+      allow(LabSession).to receive(:create!).and_raise(NoMethodError, "undefined method 'x'")
 
       import([["willfail"]])
 
@@ -272,7 +272,7 @@ RSpec.describe "Staff dashboard import_excel",
 
     it "shows a reference and no exception text when signing in fails in the database" do
       create(:user, :regular_user, username: "willfail")
-      allow(LabSession).to receive(:sign_in).and_raise(ActiveRecord::StatementInvalid, "secret sql detail")
+      allow(LabSession).to receive(:create!).and_raise(ActiveRecord::StatementInvalid, "secret sql detail")
       allow(Rails.error).to receive(:report)
 
       import([["willfail"]])
