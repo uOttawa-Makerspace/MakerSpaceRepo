@@ -102,11 +102,12 @@ RSpec.describe "Names are shown as typed", :aggregate_failures, type: :request d
 
     before { log_in!(viewer) }
 
-    it "stays on the demoted certifications, linked and unmarked" do
+    it "stays on the demoted certifications, marked and not linked" do
       create(:certification, user: person).deactivate(viewer, "Unsafe")
       person.update_columns(deleted: true)
 
-      expect(shown(demotions_admin_certifications_path, "td.username a[href='/danadeleted']")).to eq(["Dana Deleted"])
+      expect(shown(demotions_admin_certifications_path, "td.username")).to eq(["Dana Deleted (deleted account)"])
+      expect(response.body).not_to include("href=\"/danadeleted\"")
     end
 
     it "is left off the questions, which say the user was deleted" do
