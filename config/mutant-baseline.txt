@@ -2048,7 +2048,7 @@
 13	VolunteerTaskJoinsController#remove
 3	VolunteerTaskJoinsController#volunteer_task_joins_params
 3	VolunteerTaskRequest#award_paid?
-4	VolunteerTaskRequest#pay_award
+2	VolunteerTaskRequest#pay_award
 2	VolunteerTaskRequest#pay_cc_money
 2	VolunteerTaskRequest#pay_hours
 1	VolunteerTaskRequest#status
