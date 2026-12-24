@@ -36,11 +36,13 @@ class RecurringSeries
 
   Occurrence = Data.define(:starts_at, :ends_at, :all_day, :entry) do # entry: its ImportedCalendar::Entry, if imported
     # The occurrence as a calendar page draws it: `row` with its start, end and all-day flag (Toronto times with their
-    # offset, which keeps the second 01:30 of a fall-back night apart; dates if all-day), an id (`key`, plus the start
-    # for a series' occurrence) and its start as an instant, which the dialogs post back to delete or replace it.
-    def feed_row(key, row, repeating:)
-      row.merge(id: repeating ? "#{key}@#{starts_at.to_i}" : key, start: feed_time(starts_at), end: feed_time(ends_at),
-                allDay: all_day, extendedProps: row[:extendedProps].merge(occurrenceStart: starts_at.utc.iso8601))
+    # offset, which keeps the second 01:30 of a fall-back night apart; dates if all-day), an id (`key`, with the start
+    # added when `id_per_start`, so that each occurrence has its own) and its start as an instant, which the dialogs
+    # post back to delete or replace it.
+    def feed_row(key, row, id_per_start:)
+      id = id_per_start ? "#{key}@#{starts_at.to_i}" : key
+      row.merge(id: id, start: feed_time(starts_at), end: feed_time(ends_at), allDay: all_day,
+                extendedProps: row[:extendedProps].merge(occurrenceStart: starts_at.utc.iso8601))
     end
 
     # Whether the two take some of the same time. An occurrence of no length (an imported event with no end, a

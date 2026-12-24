@@ -243,3 +243,16 @@ RSpec.describe StaffUnavailability, "#start_time_must_be_before_end_time", type:
     end
   end
 end
+
+RSpec.describe StaffUnavailability, "the repeat its rows carry for the dialog", type: :model,
+                                    mutant_expression: "Reschedulable#dialog_repeat" do
+  it "is read from the stored rule" do
+    start = RecurrenceRule::ZONE.local(2027, 3, 15, 10)
+    entry = create(:staff_unavailability, user: create(:user, :staff), start_time: start, end_time: start + 1.hour,
+                                          recurrence_rule: "DTSTART:20270315T140000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO")
+
+    row = entry.feed_rows(CalendarWindow.new(start, start + 1.day), { extendedProps: {} }).sole
+
+    expect(row.dig(:extendedProps, :series)).to eq(frequency: "WEEKLY", weekdays: ["MO"], until: nil)
+  end
+end

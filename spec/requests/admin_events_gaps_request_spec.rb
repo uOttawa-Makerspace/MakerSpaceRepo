@@ -447,7 +447,7 @@ RSpec.describe "Admin events gaps",
     before { log_in!(admin) }
 
     def entries_for(space_id)
-      get json_admin_events_path(id: space_id)
+      get json_admin_events_path(id: space_id), params: { start: 1.week.ago.iso8601, end: 1.week.from_now.iso8601 }
       response.parsed_body.flat_map { |group| group["events"] }
     end
 

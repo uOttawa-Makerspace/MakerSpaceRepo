@@ -4,13 +4,10 @@ require "rails_helper"
 
 # What the calendar feeds send for weekly series across the America/Toronto
 # clock changes of 2027 (forward Sunday 2027-03-14 at 02:00, back Sunday
-# 2027-11-07 at 02:00). The admin events feed sends a repeat rule string
-# that the browser expands with @fullcalendar/rrule in the Toronto zone; the
-# same strings are drawn in spec/javascript/calendars/rrule_feed_dst.test.js.
-# The unavailabilities feeds asked for a range send the occurrences of the
+# 2027-11-07 at 02:00). The admin events feed, the unavailabilities feeds and
+# the imported calendar feeds send, for a range, the occurrences of the
 # server's own expansion (RecurringSeries, also used by the staff calendar and
-# the shifts API), so they draw what the server stores. The imported calendar
-# feeds do the same.
+# the shifts API), so they draw what the server stores.
 RSpec.describe "Repeat rules sent by the calendar feeds across clock changes",
   type: :request,
   mutant_expression: [
@@ -73,13 +70,13 @@ RSpec.describe "Repeat rules sent by the calendar feeds across clock changes",
       let(:start) { zone.local(*scenario[:start]) }
       let(:stored) { format(scenario[:stored], start: stamp(start)) }
 
-      it "is sent as Toronto wall-clock text by the admin events feed" do
+      it "is sent by the admin events feed for a range as the server's occurrences" do
         sign_in_as(:admin)
-        event = create(:event, space: space, start_time: start, end_time: start + 1.hour, recurrence_rule: stored)
-        get json_admin_events_path(id: space.id)
-        row = response.parsed_body.flat_map { |group| group["events"] }.find { |r| r["id"] == "event-#{event.id}" }
-        expect(row["rrule"]).to eq(scenario[:sent])
-        expect(row["duration"]).to eq(3_600_000)
+        create(:event, space: space, start_time: start, end_time: start + 1.hour, recurrence_rule: stored)
+        get json_admin_events_path(id: space.id), params: four_weeks(start)
+        rows = response.parsed_body.flat_map { |group| group["events"] }
+        expect(rows.map { |row| row["start"] }).to eq(scenario[:server])
+        expect(rows.map { |row| Time.iso8601(row["end"]) - Time.iso8601(row["start"]) }).to all(eq(3600))
       end
 
       it "is sent by the admin unavailabilities feed for a range as the server's occurrences" do
@@ -149,19 +146,19 @@ RSpec.describe "Repeat rules sent by the calendar feeds across clock changes",
       expect(staff_feed_starts(start, stored)).to eq(server_occurrences(stored, start))
     end
   end
-  # What each internal feed sends as the start and end of a stored series asked for the week of the change. The
-  # admin events feed sends the series' own first start (the page repeats it); the unavailabilities feeds send the
+  # What each internal feed sends as the start and end of a stored series asked for the week of the change: the
   # change-day occurrence, at the time the server moves the skipped 02:30 to, with the Toronto offset.
   context "for the start and end each feed sends for a stored series" do
     let(:start) { zone.local(2027, 3, 7, 2, 30) }
     let(:stored) { "DTSTART:#{stamp(start)}\nRRULE:FREQ=WEEKLY;BYDAY=SU" }
 
-    it "sends an instant with the offset from the admin events feed" do
+    it "sends the change-day occurrence with the offset from the admin events feed" do
       sign_in_as(:admin)
       event = create(:event, space: space, start_time: start, end_time: start + 1.hour, recurrence_rule: stored)
       get json_admin_events_path(id: space.id), params: { start: "2027-03-14T00:00:00-04:00", end: "2027-03-15T00:00:00-04:00" }
-      row = response.parsed_body.flat_map { |group| group["events"] }.find { |r| r["id"] == "event-#{event.id}" }
-      expect([row["start"], row["end"]]).to eq(%w[2027-03-07T02:30:00-05:00 2027-03-07T03:30:00-05:00])
+      row = response.parsed_body.flat_map { |group| group["events"] }.sole
+      expect(row.values_at("id", "start", "end"))
+        .to eq(["event-#{event.id}", "2027-03-14T03:30:00-04:00", "2027-03-14T04:30:00-04:00"])
     end
 
     it "sends the change-day occurrence with the offset from the admin unavailabilities feed" do
@@ -185,21 +182,19 @@ RSpec.describe "Repeat rules sent by the calendar feeds across clock changes",
     end
   end
 
-  # A series that lasts across the change itself. The feeds send its length as one number of milliseconds, so the
-  # browser adds it to the wall time; the server (RecurringSeries) only lists start times and callers add the
-  # length in real time. (Disagreement, named "timed series length across a clock change": the 01:00 occurrence of
-  # 2027-03-14 ends at 03:00 on the page, one real hour later, and at 04:00 daylight time when measured in real
-  # time. See rrule_feed_dst.test.js.)
+  # A series that lasts across the change itself keeps its length in real time (RecurringSeries): two hours from
+  # 01:00 on 2027-03-14 end at 04:00 daylight time.
   context "for a series whose length spans the clock change" do
     let(:start) { zone.local(2027, 3, 7, 1, 0) }
     let(:stored) { "DTSTART:#{stamp(start)}\nRRULE:FREQ=WEEKLY;BYDAY=SU" }
 
-    it "is sent as two hours in milliseconds from the admin events feed" do
+    it "is sent by the admin events feed ending two real hours later, at 04:00 daylight time" do
       sign_in_as(:admin)
-      event = create(:event, space: space, start_time: start, end_time: start + 2.hours, recurrence_rule: stored)
-      get json_admin_events_path(id: space.id)
-      row = response.parsed_body.flat_map { |group| group["events"] }.find { |r| r["id"] == "event-#{event.id}" }
-      expect(row["duration"]).to eq(7_200_000)
+      create(:event, space: space, start_time: start, end_time: start + 2.hours, recurrence_rule: stored)
+      change_day = { start: "2027-03-14T00:00:00-05:00", end: "2027-03-15T00:00:00-04:00" }
+      get json_admin_events_path(id: space.id), params: change_day
+      row = response.parsed_body.flat_map { |group| group["events"] }.sole
+      expect(row.values_at("start", "end")).to eq(%w[2027-03-14T01:00:00-05:00 2027-03-14T04:00:00-04:00])
     end
 
     it "is sent by the staff unavailabilities feed ending two real hours later, at 04:00 daylight time" do

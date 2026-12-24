@@ -195,6 +195,12 @@ RSpec.describe RecurrenceRule do
   end
 
   describe "#dialog_fields" do
+    # The dialog has a box for each plain weekday only.
+    it "gives no weekday for one that has an ordinal" do
+      expect(rule("RRULE:FREQ=MONTHLY;BYDAY=1MO,-1FR").dialog_fields[:weekdays]).to eq([])
+      expect(rule("RRULE:FREQ=WEEKLY;BYDAY=MO,2TU").dialog_fields[:weekdays]).to eq(["MO"])
+    end
+
     it "is the frequency, the weekdays and the Toronto date of the last day" do
       expect(rule("DTSTART:20270301T150000Z\nRRULE:FREQ=WEEKLY;UNTIL=20270316T035959Z;BYDAY=MO,WE").dialog_fields)
         .to eq(frequency: "WEEKLY", weekdays: %w[MO WE], until: "2027-03-15")

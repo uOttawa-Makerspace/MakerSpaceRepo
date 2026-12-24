@@ -13,6 +13,7 @@ class RecurrenceRule
   ZONE = ActiveSupport::TimeZone["America/Toronto"]
   EXDATE_VALUE = /\A\d{8}(T\d{6}Z?)?\z/
   START_VALUE = /\A\d{8}T\d{6}Z?\z/
+  WEEKDAYS = %w[MO TU WE TH FR SA SU].freeze
 
   # The instant of a DTSTART line, or nil when it has none or cannot be read
   # (readers then fall back to the series start).
@@ -90,12 +91,12 @@ class RecurrenceRule
     (["DTSTART:#{wall_stamp(@series_start)}"] + lines.map { |l| in_wall_time(l) }).join("\n")
   end
 
-  # What the calendar dialogs show of the series: its frequency, its weekdays and the Toronto date it repeats
-  # until (nil when it does not end on a date).
+  # What the calendar dialogs show of the series: its frequency, its weekdays (those with no ordinal, the ones it has
+  # a box for) and the Toronto date it repeats until (nil when it does not end on a date).
   def dialog_fields
     body = self.class.rule_body(@text)
     until_stamp = body[/UNTIL=([\dTZ]+)/, 1]
-    { frequency: body[/FREQ=(\w+)/, 1], weekdays: body[/BYDAY=([^;]+)/, 1].to_s.split(","),
+    { frequency: body[/FREQ=(\w+)/, 1], weekdays: body[/BYDAY=([^;]+)/, 1].to_s.split(",") & WEEKDAYS,
       until: until_stamp && ZONE.parse(until_stamp).to_date.iso8601 }
   end
 

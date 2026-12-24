@@ -193,6 +193,20 @@ RSpec.describe "Admin calendar: repeating events", type: :system, browser_zone: 
     end
   end
 
+  # From 1:00 to 4:00 on each of the two nights, two hours pass in March and four in November.
+  { "2027-03-16" => "2 hrs", "2027-11-09" => "4 hrs" }.each do |date, hours|
+    it "counts the hours that really pass in a one-off in the week of #{date}", js: true, skip_bullet: true do
+      [[3, 14], [11, 7]].each do |month, day|
+        once = create(:event, space: space, title: "Once", event_type: "other", draft: false,
+                              start_time: at(month, day, 1), end_time: at(month, day, 4))
+        create(:event_assignment, event: once, user: admin)
+      end
+      open_admin_calendar(date: date, drawn: nil)
+
+      expect_hours(admin => hours)
+    end
+  end
+
   # None is stored. The page of the time of writing says so in the browser's console.
   it "draws a series whose repeat cannot be read once, at its own start",
     js: true, skip_bullet: true, js_errors: :allow do

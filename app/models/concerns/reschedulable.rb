@@ -37,6 +37,9 @@ module Reschedulable
   # series. False for a page that named none.
   def occurrence_gone?(opened) = opened && !occurrence_opened_at(opened)
 
+  # The series' repeat as the feeds send it for the dialog. It is read from the rule alone, so no start is given.
+  def dialog_repeat = RecurrenceRule.new(recurrence_rule, nil).dialog_fields
+
   # An appended exclusion reads nothing of the series' start, so none is given.
   def rule_without(excluded) = RecurrenceRule.new(recurrence_rule, nil).appending_exdate(excluded)
 

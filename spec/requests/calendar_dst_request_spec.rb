@@ -255,7 +255,8 @@ RSpec.describe "Calendar JSON across DST changes",
           ev = create(:event, space: space, start_time: local(*s), end_time: local(*e))
           all_day = create(:event, space: space, start_time: local(*day_start), end_time: local(*day_end))
           at(now, :admin)
-          get json_admin_events_path(id: space.id)
+          range = { start: local(*day_start).iso8601, end: (local(*day_end) + 1.day).iso8601 }
+          get json_admin_events_path(id: space.id), params: range
           expect(response).to have_http_status(:ok)
           rows = response.parsed_body.flat_map { |g| g["events"] }.index_by { |r| r["id"] }
           expect(rows["event-#{ev.id}"]).to include("end" => local(*e).iso8601, "allDay" => false)

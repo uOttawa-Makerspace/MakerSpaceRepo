@@ -224,7 +224,7 @@ RSpec.describe Admin::EventsController, type: :controller do
   describe "GET #json" do
     it "returns event data grouped by type" do
       event
-      get :json, params: { id: space.id }
+      get :json, params: { id: space.id, start: 1.week.ago.iso8601, end: 1.week.from_now.iso8601 }
 
       expect(response).to be_successful
       json = JSON.parse(response.body)

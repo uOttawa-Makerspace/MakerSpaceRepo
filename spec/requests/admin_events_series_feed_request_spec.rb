@@ -40,11 +40,20 @@ RSpec.describe "Admin events feed: a repeating event", type: :request,
 
     expect(said.uniq).to eq([{
       "id" => "event-#{event.id}", "title" => "✎ Standup", "allDay" => false, "name" => "Meeting", "draft" => true,
-      "description" => "Agenda", "eventType" => "meeting", "trainingId" => nil, "language" => nil, "course_name" => nil,
+      "description" => "Agenda", "eventType" => "meeting", "hours" => 1.0, "trainingId" => nil, "language" => nil,
+      "course_name" => nil,
       "assignedUsers" => [{ "id" => yara.id, "name" => "Yara Yellow" }, { "id" => gus.id, "name" => "Gus Green" }],
       "background" => "linear-gradient(to right, #ffd700 0.0%, #ffd700 50.0%, " \
                       "#90ee90 50.0%, #90ee90 100.0%); opacity: 0.8;"
     }])
+  end
+
+  it "sends nothing of another space" do
+    ours = daily("Standup")
+    create(:event, space: create(:space), title: "Elsewhere", start_time: zone.local(2027, 4, 12, 9),
+                   end_time: zone.local(2027, 4, 12, 10))
+
+    expect(rows.map { |row| row["id"] }.uniq).to eq(["event-#{ours.id}"])
   end
 
   it "reads the feed in a number of queries that grows neither with the series nor with their days" do

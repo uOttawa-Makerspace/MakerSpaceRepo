@@ -64,6 +64,8 @@ module PageCrawl
           why: "a script request refused by the admin gate gets 403, not a redirect" },
         { path: %r{\A/admin/calendar/imported_calendars_json/:id\z}, roles: %i[admin], status: 400,
           why: "the feed needs the calendar's range (?start&end); the crawl sends none" },
+        { path: %r{\A/admin/events/json/:id\z}, roles: %i[admin], status: 400,
+          why: "the feed needs the calendar's range (?start&end); the crawl sends none" },
 
         # Redirects to the home page that are the intended refusal
         { path: %r{\A/login\z}, roles: SIGNED_IN, status: :redirect, to: HOME,

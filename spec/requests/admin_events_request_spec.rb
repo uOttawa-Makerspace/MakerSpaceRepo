@@ -25,7 +25,7 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
   # Pinned with an unknown space id (0) instead → 200 + empty payload.
   it "admin json for an unknown space id → 200 with an empty payload" do
     log_in!(admin)
-    get json_admin_events_path(id: 0)
+    get json_admin_events_path(id: 0), params: { start: "2027-04-01", end: "2027-04-02" }
     expect(response.status).to eq(200)
     expect(response.parsed_body).to eq([])
   end
@@ -36,7 +36,7 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
                            start_time: Time.utc(2027, 4, 1, 14, 0),
                            end_time: Time.utc(2027, 4, 1, 15, 0))
     log_in!(admin)
-    get json_admin_events_path(id: space.id)
+    get json_admin_events_path(id: space.id), params: { start: "2027-04-01", end: "2027-04-02" }
     expect(response.status).to eq(200)
 
     body = response.parsed_body
@@ -57,15 +57,15 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
     )
   end
 
-  it "json drafts surface their draft state, rrule and the (Draft) title marker" do
+  it "json drafts surface their draft state, their repeat and the (Draft) title marker" do
     create(:event, :draft, :recurring, space: space, title: "Draft",
                                        created_by: admin)
     log_in!(admin)
-    get json_admin_events_path(id: space.id)
+    get json_admin_events_path(id: space.id), params: { start: 1.day.ago.iso8601, end: 6.weeks.from_now.iso8601 }
     entry = response.parsed_body.first["events"].first
     expect(entry["title"]).to eq("✎ Draft")
     expect(entry["extendedProps"]["draft"]).to be(true)
-    expect(entry).to include("rrule")
+    expect(entry["extendedProps"]["series"]).to eq("frequency" => "WEEKLY", "weekdays" => ["MO"], "until" => nil)
     expect(entry["allDay"]).to be(false)
   end
 
@@ -90,19 +90,20 @@ RSpec.describe "Admin events contract", type: :request, mutant_expression: "Admi
       log_in!(admin)
     end
 
-    it "sends the one-off events that overlap the range and the series that start before its end, rule included" do
+    it "sends the one-off events and the occurrences of the series that overlap the range" do
       get json_admin_events_path(id: space.id), params: { start: "2027-03-14T00:00:00", end: "2027-03-21T00:00:00" }
 
       expect(response.status).to eq(200)
       expect(titles).to contain_exactly("Inside", "Overnight", "Weekly")
       weekly = response.parsed_body.flat_map { |group| group["events"] }.find { |row| row["title"] == "Weekly" }
-      expect(weekly["rrule"]).to include("RRULE:FREQ=WEEKLY;BYDAY=MO")
+      expect(weekly.values_at("start", "end")).to eq(%w[2027-03-15T09:00:00-04:00 2027-03-15T10:00:00-04:00])
     end
 
-    it "sends every event without a range" do
+    it "refuses a request without a range, as the other feeds do" do
       get json_admin_events_path(id: space.id)
 
-      expect(titles).to contain_exactly("Inside", "Overnight", "Last week", "Next week", "Weekly", "Later weekly")
+      expect(response.status).to eq(400)
+      expect(response.parsed_body).to eq("error" => I18n.t("errors.calendar.window_invalid"))
     end
 
     it "answers 400 with the reason for a range it cannot read or one over 100 days" do

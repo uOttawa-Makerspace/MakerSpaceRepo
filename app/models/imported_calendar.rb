@@ -187,7 +187,7 @@ class ImportedCalendar
       entry = occurrence.entry
       row = { groupId: id, title: "#{prefix}#{entry.summary}", display: "auto", **extra,
               extendedProps: { name: name, description: entry.description, **props } }
-      occurrence.feed_row(entry.key, row, repeating: entry.series)
+      occurrence.feed_row(entry.key, row, id_per_start: entry.series)
     end
   end
 

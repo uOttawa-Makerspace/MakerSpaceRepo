@@ -311,13 +311,27 @@ RSpec.describe Event, type: :model do
       expect(row.values_at(:start, :end)).to eq(["2027-03-14T00:00:00-05:00", "2027-03-15T00:00:00-04:00"])
     end
 
+    # The staff hours add these up: the hours that pass, not those between the two clock faces.
+    { "a one-off over 2:00 as the clocks go forward" => [[3, 14, 1], [3, 14, 4], 2.0],
+      "a one-off over 2:00 as the clocks go back" => [[11, 7, 1], [11, 7, 4], 4.0],
+      "a whole day" => [[4, 6], [4, 7], 24.0],
+      "the day the clocks go forward" => [[3, 14], [3, 15], 23.0],
+      "the day they go back" => [[11, 7], [11, 8], 25.0] }.each do |name, (from, to, hours)|
+      it "says how long #{name} lasts" do
+        event = build_event(start_time: Time.zone.local(2027, *from), end_time: Time.zone.local(2027, *to))
+
+        expect(event.feed_row({})[:extendedProps][:hours]).to eq(hours)
+      end
+    end
+
     it "draws a one-off event with no assignee as unassigned on grey" do
       event = create(:event, space: space, created_by: creator, event_type: "shift", title: "Desk", description: "Front",
                              start_time: Time.utc(2027, 4, 1, 14), end_time: Time.utc(2027, 4, 1, 15))
       expect(event.feed_row({})).to eq(
         id: "event-#{event.id}", title: "Desk", start: "2027-04-01T10:00:00-04:00", end: "2027-04-01T11:00:00-04:00",
         allDay: false,
-        extendedProps: { name: "Shift", draft: false, description: "Front", eventType: "shift", trainingId: nil,
+        extendedProps: { name: "Shift", draft: false, description: "Front", eventType: "shift", hours: 1.0,
+                         trainingId: nil,
                          language: nil, course_name: nil, assignedUsers: [{ id: 0, name: "Unassigned" }],
                          background: "linear-gradient(to right, #bbb 0.0%, #bbb 100.0%);" }
       )
@@ -334,18 +348,72 @@ RSpec.describe Event, type: :model do
         .to eq("linear-gradient(to right, #ff0000 0.0%, #ff0000 50.0%, #bbb 50.0%, #bbb 100.0%); opacity: 0.8;")
     end
 
-    it "gives a series its rule in Toronto time and its length in milliseconds" do
-      event = create(:event, space: space, created_by: creator, start_time: Time.utc(2027, 5, 5, 13),
-                             end_time: Time.utc(2027, 5, 5, 14, 30),
-                             recurrence_rule: "DTSTART:20270505T130000Z\nRRULE:FREQ=WEEKLY;BYDAY=WE\nEXDATE:20270512T130000Z")
-      expect(event.feed_row({})).to include(
-        rrule: "DTSTART:20270505T090000\nRRULE:FREQ=WEEKLY;BYDAY=WE\nEXDATE:20270512T090000", duration: 5_400_000.0
-      )
+  end
+
+  describe "#feed_rows (the rows of the admin calendar in a window)" do
+    let(:week) { CalendarWindow.new(Time.zone.local(2027, 5, 9), Time.zone.local(2027, 5, 16)) }
+
+    def series_event(rule)
+      create(:event, space: space, created_by: creator, start_time: Time.utc(2027, 5, 5, 13),
+                     end_time: Time.utc(2027, 5, 5, 14, 30), recurrence_rule: rule)
     end
 
-    it "leaves the rule and length out of a one-off event" do
+    it "gives a series one row for each occurrence in the window, all with the event's id, and its repeat" do
+      event = series_event("DTSTART:20270505T130000Z\nRRULE:FREQ=WEEKLY;BYDAY=WE,FR\nEXDATE:20270512T130000Z")
+
+      rows = event.feed_rows(week, {})
+
+      expect(rows).to eq([event.feed_row({}).merge(start: "2027-05-14T09:00:00-04:00", end: "2027-05-14T10:30:00-04:00",
+                                                   extendedProps: event.feed_row({})[:extendedProps].merge(
+                                                     series: { frequency: "WEEKLY", weekdays: %w[WE FR], until: nil },
+                                                     occurrenceStart: "2027-05-14T13:00:00Z"
+                                                   ))])
+    end
+
+    it "gives a timed series its own length on the nights the clocks change" do
+      start = Time.zone.local(2027, 2, 28)
+      event = create(:event, space: space, created_by: creator, start_time: start, end_time: start + 8.hours,
+                             recurrence_rule: "DTSTART:20270228T050000Z\nRRULE:FREQ=WEEKLY;BYDAY=SU")
+      nights = CalendarWindow.new(Time.zone.local(2027, 3, 14), Time.zone.local(2027, 3, 15))
+
+      row = event.feed_rows(nights, {}).sole
+
+      expect(row[:end]).to eq("2027-03-14T09:00:00-04:00")
+      expect(row[:extendedProps][:hours]).to eq(8.0)
+    end
+
+    it "gives each day of a whole-day series the length of that day" do
+      start = Time.zone.local(2027, 3, 7)
+      event = create(:event, space: space, created_by: creator, start_time: start, end_time: start.tomorrow,
+                             recurrence_rule: "DTSTART:20270307T050000Z\nRRULE:FREQ=WEEKLY;BYDAY=SU")
+      weeks = CalendarWindow.new(start, Time.zone.local(2027, 3, 22))
+
+      rows = event.feed_rows(weeks, {})
+
+      expect(rows.map { |row| row[:extendedProps][:hours] }).to eq([24.0, 23.0, 24.0])
+    end
+
+    it "gives a one-off event its own row whatever the window" do
       event = build_event(recurrence_rule: "")
-      expect(event.feed_row({}).keys).not_to include(:rrule, :duration)
+
+      expect(event.feed_rows(week, {})).to eq([event.feed_row({})])
+    end
+
+    ["RRULE:FREQ=NOPE", "RRULE:FREQ=HOURLY", "RRULE:FREQ=DAILY\nEXDATE:20271399"].each do |rule|
+      it "draws a series stored as #{rule.inspect}, which cannot be expanded, once at its own start, and reports it" do
+        event = series_event("RRULE:FREQ=DAILY")
+        event.update_column(:recurrence_rule, rule)
+        reported = []
+        subscriber = Object.new
+        subscriber.define_singleton_method(:report) { |_error, context:, **| reported << context }
+        Rails.error.subscribe(subscriber)
+
+        rows = event.feed_rows(week, {})
+        Rails.error.unsubscribe(subscriber)
+
+        expect(rows).to eq([event.feed_row({})])
+        expect(reported).to include(hash_including(event_id: event.id))
+      end
     end
   end
 
