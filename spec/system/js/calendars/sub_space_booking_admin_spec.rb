@@ -310,22 +310,29 @@ RSpec.describe "Sub-space booking: access and admin panel", :booking_clock, type
       expect(page).to have_no_css(".ts-dropdown .option")
     end
 
-    # Replaces the lookup request in the page: every call is recorded and held until the spec answers it.
+    # Replaces the lookup request in the page: every call is recorded and held until the spec answers it. The picker
+    # waits a moment after a key before it asks, so a slow moment between two keys adds a lookup for the text in
+    # between: the calls are told apart by their text, never by their number.
     def hold_user_lookups
       page.execute_script(<<~JS)
         window.heldLookups = [];
-        window.fetch = (url) => new Promise((resolve) => window.heldLookups.push({ url, resolve }));
+        window.fetch = (url) => new Promise((resolve) => {
+          window.heldLookups.push({ text: new URL(url, window.location).searchParams.get("query"), resolve });
+        });
       JS
     end
 
-    def held_lookups
-      page.evaluate_script("window.heldLookups.length")
+    # The lookups sent for exactly this text.
+    def held_lookups(text)
+      page.evaluate_script("window.heldLookups.filter((lookup) => lookup.text === arguments[0]).length", text)
     end
 
-    def answer_lookup(index, status, people)
-      page.execute_script(<<~JS, index, status, people)
-        const [i, status, people] = arguments;
-        window.heldLookups[i].resolve(new Response(JSON.stringify(people), { status }));
+    # Answers the latest lookup of this text.
+    def answer_lookup(text, status, people)
+      page.execute_script(<<~JS, text, status, people)
+        const [text, status, people] = arguments;
+        const lookup = window.heldLookups.findLast((held) => held.text === text);
+        lookup.resolve(new Response(JSON.stringify(people), { status }));
       JS
     end
 
@@ -334,14 +341,14 @@ RSpec.describe "Sub-space booking: access and admin panel", :booking_clock, type
       hold_user_lookups
       input = find("#user_booking_select + .ts-wrapper .ts-control input")
       input.send_keys("Rit")
-      wait_until("lookup not sent") { held_lookups == 1 }
-      answer_lookup(0, 500, [{ id: requester_one.id, name: "Rita Requester" }])
+      wait_until("lookup not sent") { held_lookups("Rit") == 1 }
+      answer_lookup("Rit", 500, [{ id: requester_one.id, name: "Rita Requester" }])
       expect(page).to have_no_css(".ts-dropdown .option")
 
       input.send_keys(:backspace)
       input.send_keys("t")
-      wait_until("lookup not sent again") { held_lookups == 2 }
-      answer_lookup(1, 200, [{ id: requester_one.id, name: "Rita Requester" }])
+      wait_until("lookup not sent again") { held_lookups("Rit") == 2 }
+      answer_lookup("Rit", 200, [{ id: requester_one.id, name: "Rita Requester" }])
       expect(page).to have_css(".ts-dropdown .option", text: "Rita Requester")
     end
 
@@ -351,13 +358,13 @@ RSpec.describe "Sub-space booking: access and admin panel", :booking_clock, type
       hold_user_lookups
       input = find("#user_booking_select + .ts-wrapper .ts-control input")
       input.send_keys("Rit")
-      wait_until("first lookup not sent") { held_lookups == 1 }
+      wait_until("first lookup not sent") { held_lookups("Rit") == 1 }
       input.send_keys("a")
-      wait_until("second lookup not sent") { held_lookups == 2 }
+      wait_until("second lookup not sent") { held_lookups("Rita") == 1 }
 
-      answer_lookup(0, 200, [{ id: requester_two.id, name: "Rex Requester" }])
+      answer_lookup("Rit", 200, [{ id: requester_two.id, name: "Rex Requester" }])
       expect(page).to have_no_css(".ts-dropdown .option", text: "Rex Requester")
-      answer_lookup(1, 200, [{ id: requester_one.id, name: "Rita Requester" }])
+      answer_lookup("Rita", 200, [{ id: requester_one.id, name: "Rita Requester" }])
       expect(page).to have_css(".ts-dropdown .option", text: "Rita Requester")
       expect(page).to have_no_css(".ts-dropdown .option", text: "Rex Requester")
     end
