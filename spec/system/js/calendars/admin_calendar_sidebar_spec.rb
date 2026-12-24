@@ -245,6 +245,8 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
     end
 
     it "shows the page around the calendar in French on a French page", js: true, skip_bullet: true do
+      # without a draft the publish menu offers nothing to confirm
+      create(:event, :draft, space: space, start_time: eastern.local(2027, 3, 17, 10), end_time: eastern.local(2027, 3, 17, 11))
       log_in_as(admin, to: admin_calendar_index_path(locale: :fr, date: CalendarJsHelpers::WEEK_DAY))
       wait_for_admin_calendar_scripts
 

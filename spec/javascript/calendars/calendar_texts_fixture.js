@@ -23,6 +23,28 @@ export const CALENDAR_TEXTS = {
       timeGridWeek: "Delete This Week's Drafts",
       dayGridMonth: "Delete This Month's Drafts",
     },
+    draftQuestion: {
+      publish: {
+        ask: {
+          one: "Publish %{count} draft?",
+          other: "Publish %{count} drafts?",
+        },
+        none: "No drafts start in the dates shown. To publish a repeating draft, go to the date it starts on.",
+      },
+      delete: {
+        ask: {
+          one: "Delete %{count} draft?",
+          other: "Delete %{count} drafts?",
+        },
+        none: "No drafts to delete start in the dates shown. Repeating drafts cannot be deleted here.",
+      },
+      hidden: {
+        one: "%{count} draft is not on screen and is included.",
+        other: "%{count} drafts are not on screen and are included.",
+      },
+      counting: "Counting drafts…",
+      failed: "The drafts could not be counted. Close this menu and try again.",
+    },
     hours: "{hours} hrs",
     book: "Book",
   },
@@ -47,6 +69,29 @@ export const CALENDAR_TEXTS = {
     deleteDrafts: {
       timeGridWeek: "Supprimer les brouillons de cette semaine",
       dayGridMonth: "Supprimer les brouillons de ce mois-ci",
+    },
+    draftQuestion: {
+      publish: {
+        ask: {
+          one: "Publier %{count} brouillon?",
+          other: "Publier %{count} brouillons?",
+        },
+        none: "Aucun brouillon ne commence aux dates affichées. Pour publier un brouillon récurrent, allez à la date où il commence.",
+      },
+      delete: {
+        ask: {
+          one: "Supprimer %{count} brouillon?",
+          other: "Supprimer %{count} brouillons?",
+        },
+        none: "Aucun brouillon à supprimer ne commence aux dates affichées. Les brouillons récurrents ne peuvent pas être supprimés ici.",
+      },
+      hidden: {
+        one: "%{count} brouillon n'est pas à l'écran et sera inclus.",
+        other: "%{count} brouillons ne sont pas à l'écran et seront inclus.",
+      },
+      counting: "Décompte des brouillons…",
+      failed:
+        "Impossible de compter les brouillons. Fermez ce menu et réessayez.",
     },
     hours: "{hours} h",
     book: "Réserver",

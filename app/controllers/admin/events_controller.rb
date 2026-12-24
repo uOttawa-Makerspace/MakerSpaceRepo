@@ -67,6 +67,18 @@ class Admin::EventsController < AdminAreaController
     render json: groups.map { |type, rows| { id: type, events: rows.map { |row| row.feed_row(staff_colors) } } }
   end
 
+  # The ids of the drafts of the shown range that publishing and deleting would act on, for the page to count before
+  # it asks.
+  # The script that asks shows its own message for a refusal, so there is no redirect or flash here.
+  def drafts
+    range = shown_starts
+    return head(:bad_request) unless range
+
+    space_id = params.fetch(:id)
+    render json: { publish: Event.drafts_in(space_id, range).map(&:feed_id),
+                   delete: Event.deletable_drafts_in(space_id, range).map(&:feed_id) }
+  end
+
   def publish
     params[:id].blank? ? publish_range : publish_one
   end
@@ -181,11 +193,17 @@ class Admin::EventsController < AdminAreaController
   end
 
   def parse_view_range
-    from = parse_view_time(params[:view_start_date])
-    to = parse_view_time(params[:view_end_date])
-    return @shown_starts = CalendarWindow.starts(from, to) if from && to
+    @shown_starts = shown_starts
+    return if @shown_starts
 
     redirect_back(fallback_location: admin_calendar_index_path, alert: t("admin_events.dates_required"))
+  end
+
+  # The starts of the range the calendar shows, or nil without both of its dates.
+  def shown_starts
+    from = parse_view_time(params[:view_start_date])
+    to = parse_view_time(params[:view_end_date])
+    CalendarWindow.starts(from, to) if from && to
   end
 
   # The calendar sends its view range as local times without an offset, so a value without one is

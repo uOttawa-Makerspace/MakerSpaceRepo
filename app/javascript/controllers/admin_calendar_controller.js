@@ -8,8 +8,10 @@ import { eventClick, eventCreate } from "../src/calendar_helper.js";
 import { closeSaved } from "../src/calendar_dialog.js";
 import { applyEventBackground } from "../src/calendar_background.js";
 import { datedByAddress, replaceAddress } from "../src/calendar_address.js";
+import { draftQuestion } from "../src/draft_question.js";
 import { calendarTexts, pageCalendar, relabel } from "../src/page_calendar.js";
 import { rangeSource, unticked } from "../src/range_source.js";
+import { requestJson } from "../src/request_error.js";
 
 // Titles and descriptions come from imported calendars, so they are text, never markup.
 const escapeHtml = (text) =>
@@ -58,6 +60,7 @@ const TypedController = /** @type {new () => Controller<HTMLElement> & {
   eventsUrlValue: string,
   unavailabilitiesUrlValue: string,
   importedUrlValue: string,
+  draftsUrlValue: string,
 }} */ (/** @type {unknown} */ (Controller));
 
 // The admin calendar of a space: events, staff unavailabilities and imported
@@ -85,6 +88,7 @@ export default class extends TypedController {
     eventsUrl: String,
     unavailabilitiesUrl: String,
     importedUrl: String,
+    draftsUrl: String,
   };
 
   connect() {
@@ -275,8 +279,63 @@ export default class extends TypedController {
     );
   }
 
+  // Writes, in the menu of a drafts button as it opens, how many drafts it
+  // will act on and how many of those are not on screen. The server is asked
+  // each time: the page may not hold every draft, or be up to date. Only an
+  // answer with drafts in it offers the button that acts. An answer, or a
+  // failure, that arrives after a newer question is dropped.
+  async countDrafts({ target, params: { kind } }) {
+    const form = target.closest("form");
+    const question = form.querySelector("[data-question]");
+    const confirm = form.querySelector("[type=submit]");
+    const words = this.texts.draftQuestion;
+    const asked = (this.asked = {});
+    confirm.hidden = true;
+    question.textContent = words.counting;
+    try {
+      const ids = (await this.draftsOf(form))[kind];
+      if (asked !== this.asked) return;
+      question.textContent = draftQuestion(
+        ids.length,
+        this.offScreen(ids),
+        { ...words[kind], hidden: words.hidden },
+        this.element.ownerDocument.documentElement.lang || undefined,
+      );
+      confirm.hidden = ids.length === 0;
+    } catch (error) {
+      console.error(error);
+      if (asked === this.asked) question.textContent = words.failed;
+    }
+  }
+
+  // The drafts of the dates the form will send.
+  draftsOf(form) {
+    const range = new URLSearchParams(
+      ["view_start_date", "view_end_date"].map((name) => [
+        name,
+        form.querySelector(`[name=${name}]`).value,
+      ]),
+    );
+    return requestJson(
+      `${this.draftsUrlValue}?${range}`,
+      { headers: { Accept: "application/json" } },
+      { requireBody: true },
+    );
+  }
+
+  // How many of these events the calendar has drawn nothing for.
+  offScreen(ids) {
+    const drawn = new Set(
+      [...this.calendarTarget.querySelectorAll("[data-event-id]")].map(
+        (el) => /** @type {HTMLElement} */ (el).dataset.eventId,
+      ),
+    );
+    return ids.filter((id) => !drawn.has(id)).length;
+  }
+
   // Fades the event in, gives it a tooltip and the staff colours.
   decorate(info) {
+    this.markDrawn(info);
     requestAnimationFrame(() => info.el.classList.add("fade-in"));
     const { description } = info.event.extendedProps;
     new Tooltip(info.el, {
@@ -288,6 +347,14 @@ export default class extends TypedController {
     applyEventBackground(info.el, info.event.extendedProps.background);
     if (info.event.extendedProps.isAdminCreated) {
       info.el.classList.add("admin-created-unavailability");
+    }
+  }
+
+  // Names the event on its element, which offScreen looks for. Only rows of
+  // the events feed: an imported calendar picks its own ids.
+  markDrawn({ el, event, isMirror }) {
+    if (!isMirror && event.source?.id === "events") {
+      el.dataset.eventId = event.id;
     }
   }
 
