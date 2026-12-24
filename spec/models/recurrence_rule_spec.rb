@@ -379,6 +379,53 @@ RSpec.describe RecurrenceRule do
       )
     end
 
+    # The dialog shows the date a series repeats until and the form writes the end of that day, whatever time the
+    # stored end has: a series cut before the calendar release ends 24 hours before an occurrence.
+    describe "with an end at another time of the date the dialog shows" do
+      let(:posted) { "FREQ=DAILY;UNTIL=20270322T035959Z" }
+
+      def updated(stored, new_body)
+        start = "DTSTART;TZID=America/Toronto:20270301T100000"
+        stored_rule = rule("#{start}\nRRULE:#{stored}\nEXDATE:20270308T150000Z")
+        stored_rule.with_time_from("#{start}\nRRULE:#{new_body}", at: series_start).lines(chomp: true).drop(1)
+      end
+
+      ["FREQ=DAILY;UNTIL=20270321T140000Z", "FREQ=DAILY;UNTIL=20270321T120000", "FREQ=DAILY;UNTIL=20270321",
+       "UNTIL=20270321T140000Z;FREQ=DAILY"].each do |stored|
+        it "counts #{stored.inspect} as the same repeat and takes the posted end" do
+          expect(updated(stored, posted)).to eq(["RRULE:#{posted}", "EXDATE:20270308T150000Z"])
+        end
+      end
+
+      it "takes a posted text with a start and no rule as it is" do
+        posted_text = "DTSTART;TZID=America/Toronto:20270301T100000"
+        expect(rule.with_time_from(posted_text, at: series_start)).to eq(posted_text)
+      end
+
+      it "takes the new rule as it is for two different ends that are no dates" do
+        expect(updated("FREQ=DAILY;UNTIL=20271399T000000Z", "FREQ=DAILY;UNTIL=20271398T000000Z"))
+          .to eq(["RRULE:FREQ=DAILY;UNTIL=20271398T000000Z"])
+      end
+
+      daily = "FREQ=DAILY;UNTIL=20270321T140000Z"
+      it "takes the new rule as it is for two ends that differ and hold no digits" do
+        expect(updated("FREQ=DAILY;UNTIL=T", "FREQ=DAILY;UNTIL=Z")).to eq(["RRULE:FREQ=DAILY;UNTIL=Z"])
+      end
+
+      { "another end date" => ["FREQ=DAILY;UNTIL=20270320T140000Z", "FREQ=DAILY;UNTIL=20270322T035959Z"],
+        "another frequency" => [daily, "FREQ=WEEKLY;UNTIL=20270322T035959Z"],
+        "other weekdays" => ["FREQ=WEEKLY;BYDAY=MO;UNTIL=20270321T140000Z",
+                             "FREQ=WEEKLY;BYDAY=TU;UNTIL=20270322T035959Z"],
+        "an end no longer there" => [daily, "FREQ=DAILY"],
+        "a posted end that is no date" => [daily, "FREQ=DAILY;UNTIL=20271399T000000Z"],
+        "a posted end with no digits" => [daily, "FREQ=DAILY;UNTIL=T"] }
+        .each do |change, (stored, new_body)|
+        it "takes the new rule as it is for #{change}" do
+          expect(updated(stored, new_body)).to eq(["RRULE:#{new_body}"])
+        end
+      end
+    end
+
     # An exclusion hides the occurrence that starts at its instant, so it has to move with the series.
     describe "with exclusions" do
       let(:zone) { ActiveSupport::TimeZone["America/Toronto"] }

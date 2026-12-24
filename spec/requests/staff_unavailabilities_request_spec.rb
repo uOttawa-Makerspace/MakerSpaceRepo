@@ -283,6 +283,25 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
           expect(starts.map { |time| time.strftime("%-d %H:%M") }).to eq(["1 11:00", "8 11:00", "22 11:00", "29 11:00"])
         end
 
+        it "scope 'all' on a series cut the old way keeps its excluded day" do
+          start = "DTSTART;TZID=America/Toronto:20270301T100000"
+          old_cut = "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270321T140000Z"
+          series.update!(recurrence_rule: "#{start}\n#{old_cut}\nEXDATE:20270308T150000Z")
+          posted = "#{start}\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270322T035959Z"
+          renamed = payload(title: "Renamed", recurrence_rule: posted)
+          patch staff_unavailability_path(series), params: renamed.merge(update_scope: "all", keep_series_times: "1")
+
+          expect(series.reload.recurrence_rule).to eq("#{posted}\nEXDATE:20270308T150000Z")
+        end
+
+        it "scope 'all' with an end that holds no date gets the repeat rule's message" do
+          posted = "DTSTART;TZID=America/Toronto:20270301T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=T"
+          patch staff_unavailability_path(series), params: payload(recurrence_rule: posted).merge(update_scope: "all")
+
+          expect(flash[:alert]).to eq("Failed to update unavailability: Recurrence rule is not a valid repeat rule")
+          expect(series.reload.recurrence_rule).to eq(RULE)
+        end
+
         # The dialog sends keep_series_times when its time fields are as it filled them from the clicked occurrence:
         # the series then keeps its own start and length, even where that occurrence's times differ from the series'.
         {

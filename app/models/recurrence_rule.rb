@@ -133,14 +133,14 @@ class RecurrenceRule
   end
 
   # The series at the Toronto clock time of `at`, the series' new start ("update all events"). When the repeat in
-  # `new_text` is unchanged the series keeps its start date and its exclusions, which move with it to the new time;
-  # otherwise `new_text` is the new rule.
+  # `new_text` is unchanged (repeat_of) the series keeps its start date and its exclusions, which move with it to the
+  # new time, and takes the rule as posted; otherwise `new_text` is the new rule.
   def with_time_from(new_text, at:)
     new_rrule, new_dtstart, = parts(new_text)
-    return new_text unless new_rrule == @rrule && @dtstart && new_dtstart
+    return new_text unless @dtstart && new_dtstart && repeat_of(new_rrule) == repeat_of(@rrule)
 
     exclusions = @other_lines.flat_map { |line| moved_exclusions(line, at) }
-    ([start_line(at_clock_time(@dtstart, at)), "RRULE:#{@rrule}"] + exclusions).join("\n")
+    ([start_line(at_clock_time(@dtstart, at)), "RRULE:#{new_rrule}"] + exclusions).join("\n")
   end
 
   private
@@ -156,6 +156,22 @@ class RecurrenceRule
     series.ended_before?(time)
   rescue *RecurringSeries::UNREADABLE_RULE
     false
+  end
+
+  # What a rule repeats, to compare two: its parts in any order, with the end as
+  # the date the dialogs show (dialog_fields). The form writes the end of that
+  # day, whatever time the stored end has.
+  def repeat_of(rrule)
+    rrule.to_s.split(";").map { |part| part.sub(/(?<=\AUNTIL=)[\dTZ]+\z/) { |stamp| toronto_date(stamp) } }.sort
+  end
+
+  # The stamp itself when it is no date: a posted rule is validated only later.
+  def toronto_date(stamp)
+    return stamp unless stamp.match?(RecurringSeries::UNTIL_SHAPE)
+
+    ZONE.parse(stamp).to_date
+  rescue ArgumentError
+    stamp
   end
 
   # An EXDATE line of a series that moves to the clock time of `at`: the values

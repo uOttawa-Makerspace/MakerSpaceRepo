@@ -1479,9 +1479,8 @@
 6	RecurrenceRule#parts
 1	RecurrenceRule#start_line
 1	RecurrenceRule#wall_stamp
-4	RecurrenceRule#with_time_from
+1	RecurrenceRule#with_time_from
 1	RecurrenceRule#without_occurrence
-128	RecurrenceRule.exdate_instants
 4	RecurrenceRule.lines
 35	RecurrenceRule.parse_start
 13	RecurrenceRule.readable_start?
