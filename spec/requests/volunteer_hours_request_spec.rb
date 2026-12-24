@@ -44,7 +44,7 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
         get volunteer_hour_per_user_volunteer_hours_path
         expect(response).to have_http_status(:ok)
         expect(Nokogiri::HTML(response.body).css("td.username").map { |cell| cell.text.squish })
-          .to eq([owner.name.titleize])
+          .to eq([owner.name])
       end
     end
   end
@@ -94,7 +94,7 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
       outsider = create(:user)
       create(:volunteer_hour, user: outsider, volunteer_task: task, approval: true)
       page = per_user_page
-      expect(page.css("td.username").map { |cell| cell.text.squish }).to eq([owner.name.titleize])
+      expect(page.css("td.username").map { |cell| cell.text.squish }).to eq([owner.name])
       expect(page.css("td.username a").first["href"]).to eq(user_path(owner.username))
       expect(page.css("#query").first["placeholder"]).to eq("Find by: User")
     end
@@ -107,7 +107,7 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
       page = per_user_page
       rows = page.css("tr:has(td.username)")
       totals = rows.to_h { |row| [row.at_css("td.username").text.squish, row.at_css("td b").text.squish] }
-      expect(totals).to eq(owner.name.titleize => "2.25", other_volunteer.name.titleize => "0.0")
+      expect(totals).to eq(owner.name => "2.25", other_volunteer.name => "0.0")
     end
 
     it "shows 15 members on a page and the rest on the next" do
@@ -185,12 +185,12 @@ RSpec.describe "Volunteer hours per user (HTTP contract)", type: :request, mutan
           {total: main.css("b").text.strip,
            rows: detail.css("td.volunteer_task").map { |th| th.parent.css("td").map { |c| c.text.squish } }}]
       end
-      expect(members.keys).to match_array([owner, other_volunteer, third].map { |u| u.name.titleize })
-      expect(members[owner.name.titleize][:total]).to eq("3.0")
-      expect(members[other_volunteer.name.titleize])
+      expect(members.keys).to match_array([owner, other_volunteer, third].map(&:name))
+      expect(members[owner.name][:total]).to eq("3.0")
+      expect(members[other_volunteer.name])
         .to eq(total: "5.5", rows: [["front desk", "Mar 02, 2026", "Time Worked: 5.5", "Approved"]])
-      expect(members[third.name.titleize][:total]).to eq("0.0")
-      expect(members[third.name.titleize][:rows].map(&:last)).to eq(["Not Approved"])
+      expect(members[third.name][:total]).to eq("0.0")
+      expect(members[third.name][:rows].map(&:last)).to eq(["Not Approved"])
     end
 
     it "runs the same number of queries whatever the number of members on the page", :skip_bullet do

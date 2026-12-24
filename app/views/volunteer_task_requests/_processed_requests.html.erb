@@ -30,7 +30,7 @@
                   <%= volunteer.name.to_s.first&.upcase || "V" %>
                 </div>
                 <div>
-                  <%= staff_user_link(volunteer, titleize: true, class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm") %>
+                  <%= staff_user_link(volunteer, class: "fw-bold text-body-emphasis text-decoration-none d-block lh-sm") %>
                   <span class="text-body-secondary small">@<%= volunteer.username %></span>
                 </div>
               </div>

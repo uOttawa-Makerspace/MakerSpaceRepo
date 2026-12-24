@@ -96,7 +96,7 @@ RSpec.describe "exams:check_expired_exams" do
     run_task
     expect(ActionMailer::Base.deliveries.map { |m| [m.to, m.subject] }).to contain_exactly(
       [[student.email], "You finished your exam"],
-      [[fixture[:trainer].email], "#{student.name.split.first.capitalize} finished an exam"]
+      [[fixture[:trainer].email], "#{student.name.split.first} finished an exam"]
     )
   end
 
@@ -172,7 +172,7 @@ RSpec.describe "exams:check_expired_exams" do
       expect(mail_text(student)).not_to include("try one more time")
       expect(mail_text(student)).not_to include("for new exams")
       staff_text = mail_text(fixture[:trainer])
-      expect(staff_text).to include("#{student.name.titleize} has used all their attempts at this exam, " \
+      expect(staff_text).to include("#{student.name} has used all their attempts at this exam, " \
                                     "so no retake was sent.")
       expect(staff_text).not_to include("try one more time")
       expect(staff_text).not_to include("No more actions are needed.")
@@ -187,7 +187,7 @@ RSpec.describe "exams:check_expired_exams" do
                                             "tentative n'est donc possible.")
       expect(mail_text(student)).not_to include("première tentative")
       staff_text = mail_text(fixture[:trainer])
-      expect(staff_text).to include("#{student.name.titleize} a utilisé toutes ses tentatives pour cet examen. " \
+      expect(staff_text).to include("#{student.name} a utilisé toutes ses tentatives pour cet examen. " \
                                     "Aucune reprise n'a donc été envoyée.")
       expect(staff_text).not_to include("première tentative")
       expect(staff_text).not_to include("Vous n'avez rien d'autre à faire.")
@@ -231,7 +231,7 @@ RSpec.describe "exams:check_expired_exams" do
         .to eq([["Intermediate", training_session.id]])
       expect(later.reload.status).to eq("passed")
       expect(ActionMailer::Base.deliveries.flat_map(&:to)).not_to include(student.email)
-      expect(staff_mail_text).to include("#{student.name.titleize} (deleted account)")
+      expect(staff_mail_text).to include("#{student.name} (deleted account)")
     end
 
     it "grades a fail, issues no new exam, and grades the later exams" do
