@@ -66,6 +66,23 @@ RSpec.describe "Staff calendar: toolbar and events", type: :system do
     expect(page).to have_css("#{button}[title='Show All Shifts']", exact_text: "Show All Shifts")
   end
 
+  it "keeps the others' shifts hidden in another week, and shows them again when asked", js: true, skip_bullet: true do
+    next_week = create(:event, space: space, title: "Their late shift", event_type: "shift", draft: false,
+                               start_time: Time.zone.local(2027, 3, 24, 10), end_time: Time.zone.local(2027, 3, 24, 12))
+    create(:event_assignment, event: next_week, user: other)
+    open_calendar
+    button = ".fc-toggleOthersShifts-button"
+
+    find(button).click
+    find(".fc-next-button").click
+    expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 21 – 27, 2027")
+    expect(page).to have_no_css(".calendar-frame-loading")
+
+    expect(page).to have_no_css(".fc-timegrid-event", text: "Their late shift", visible: :all)
+    find(button).click
+    expect(page).to have_css(".fc-timegrid-event", text: "Their late shift", visible: :all)
+  end
+
   it "switches event overlap on and remembers it for the next visit", js: true, skip_bullet: true do
     open_calendar
     find(".fc-toggleEventOverlap-button").click

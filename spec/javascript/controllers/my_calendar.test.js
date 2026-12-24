@@ -16,7 +16,6 @@ vi.mock("@fullcalendar/core", () => ({
     constructor(el, options) {
       this.el = el;
       this.options = { slotEventOverlap: false, ...options };
-      this.eventList = [];
       this.rendered = false;
       this.destroyed = false;
       created.push(this);
@@ -35,11 +34,8 @@ vi.mock("@fullcalendar/core", () => ({
         button.textContent = button.title = text;
       });
     }
-    getEvents() {
-      return this.eventList;
-    }
-    getEventById(id) {
-      return this.eventList.find((e) => e.id === id);
+    refetchEvents() {
+      this.refetched = (this.refetched ?? 0) + 1;
     }
     render() {
       this.rendered = true;
@@ -102,17 +98,6 @@ function press(cal, name) {
   expect(button.title).toBe(button.innerHTML);
   return button.innerHTML;
 }
-
-const shift = (id, hasCurrentUser) => {
-  const props = {};
-  return {
-    id,
-    extendedProps: { hasCurrentUser },
-    display: "auto",
-    setProp: (name, value) => (props[name] = value),
-    props,
-  };
-};
 
 const { default: MyCalendar } =
   await import("../../../app/javascript/controllers/my_calendar_controller.js");
@@ -274,23 +259,29 @@ describe("my calendar", () => {
 
   it("hides other people's shifts, then shows them all again", async () => {
     const cal = await boot();
-    const mine = shift("a", true);
-    const theirs = shift("b", false);
-    cal.eventList = [mine, theirs];
+    const requests = holdRequests();
+    const rows = [
+      { id: "a", extendedProps: { hasCurrentUser: true } },
+      { id: "b", extendedProps: { hasCurrentUser: false } },
+    ];
+    const ids = async (week) =>
+      (await askWeek(cal, week)).rows.map((r) => r.id);
+    const first = ids("2027-03-14");
+    requests[0](answer(rows));
+    expect(await first).toEqual(["a", "b"]);
 
-    press(cal, "toggleOthersShifts");
-    expect(mine.props.display).toBe("auto");
-    expect(theirs.props.display).toBe("none");
-    expect(
-      document.querySelector(".fc-toggleOthersShifts-button").innerHTML,
-    ).toBe("Show All Shifts");
+    expect(press(cal, "toggleOthersShifts")).toBe("Show All Shifts");
+    expect(cal.refetched).toBe(1);
+    expect(await ids("2027-03-14")).toEqual(["a"]);
+    // and so in every week asked for while the button says so
+    const next = ids("2027-03-21");
+    requests[1](answer(rows));
+    expect(await next).toEqual(["a"]);
     expect(document.getElementById("foreign").innerHTML).toBe("");
 
-    press(cal, "toggleOthersShifts");
-    expect(theirs.props.display).toBe("auto");
-    expect(
-      document.querySelector(".fc-toggleOthersShifts-button").innerHTML,
-    ).toBe("Show My Shifts Only");
+    expect(press(cal, "toggleOthersShifts")).toBe("Show My Shifts Only");
+    expect(cal.refetched).toBe(2);
+    expect(await ids("2027-03-21")).toEqual(["a", "b"]);
   });
 
   it("names its buttons in French on a French page", async () => {

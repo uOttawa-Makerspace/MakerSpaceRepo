@@ -18,7 +18,7 @@ export default class extends TypedController {
       "shifts",
       this.feedUrlValue,
       (rows) => rows,
-      (rows) => rows,
+      (rows) => this.visibleShifts(rows),
     );
     super.connect();
   }
@@ -41,13 +41,17 @@ export default class extends TypedController {
     };
   }
 
-  // Hides the other people's shifts, or shows them all again.
+  // The rows drawn: all of them, or only those the user is assigned to.
+  visibleShifts(rows) {
+    if (!this.onlyShowMyShifts) return rows;
+    return rows.filter((row) => row.extendedProps.hasCurrentUser);
+  }
+
+  // Hides the other people's shifts, or shows them all again, in this week and
+  // in every week shown after it.
   toggleOthersShifts() {
     const only = (this.onlyShowMyShifts = !this.onlyShowMyShifts);
-    this.calendar.getEvents().forEach((event) => {
-      const hide = only && !event.extendedProps.hasCurrentUser;
-      event.setProp("display", hide ? "none" : "auto");
-    });
+    this.calendar.refetchEvents();
     const { showAllShifts, showMyShiftsOnly } = this.texts;
     relabel(
       this.calendar,
