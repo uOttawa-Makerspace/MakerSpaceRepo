@@ -2013,9 +2013,9 @@
 1	UsersController#confirm
 3	UsersController#confirm_edited_email
 6	UsersController#create
-43	UsersController#flag
+37	UsersController#flag
 25	UsersController#likes
-8	UsersController#remove_flag
+2	UsersController#remove_flag
 3	UsersController#reset_password_confirmation
 10	UsersController#send_confirmation
 3	UsersController#show

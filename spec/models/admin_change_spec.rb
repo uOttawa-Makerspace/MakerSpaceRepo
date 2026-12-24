@@ -240,7 +240,8 @@ RSpec.describe AdminChange, type: :model do
     end
 
     it "records nothing when the user's flag cannot be written" do
-      allow(certification.user).to receive(:save!).and_raise(ActiveRecord::StatementInvalid)
+      [certification, admin] # created before the writes of users are refused
+      allow_any_instance_of(User).to receive(:save!).and_raise(ActiveRecord::StatementInvalid)
       expect { certification.update_standing!({ active: false }, by: admin) }.to raise_error(ActiveRecord::StatementInvalid)
       expect(rows).to be_empty
     end
