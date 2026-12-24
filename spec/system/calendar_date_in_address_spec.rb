@@ -164,6 +164,21 @@ RSpec.describe "The date in a calendar's address", type: :system do
     expect(page).to have_current_path(admin_announcements_path)
   end
 
+  it "keeps the week and the filters on screen when the language is switched", js: true, skip_bullet: true do
+    log_in_as(admin, to: admin_calendar_index_path(date: "2025-03-18"))
+    admin_calendar_is_shown(Date.new(2025, 3, 18))
+    press("next")
+    uncheck "checkbox-all-events", allow_label_click: true
+    expect_address_date(Date.new(2025, 3, 23))
+
+    click_button I18n.t("name", locale: :fr)
+
+    expect(page).to have_css("html[lang='fr']")
+    expect_week_of(Date.new(2025, 3, 23))
+    expect_address_date(Date.new(2025, 3, 23))
+    expect(page).to have_unchecked_field("checkbox-all-events", visible: :all)
+  end
+
   describe "with the admin calendar's filters" do
     before do
       day = Time.find_zone!("America/Toronto").local(2025, 3, 18)
