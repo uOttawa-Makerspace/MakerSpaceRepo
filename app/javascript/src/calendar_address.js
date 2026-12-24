@@ -21,7 +21,9 @@ export function replaceAddress(change) {
   history.replace(url, restorationIdentifier);
 }
 
-const today = () => dateValue(instantToWall(Date.now()));
+// Today in Toronto, as "2026-12-14". FullCalendar would read a Date of now as
+// UTC, which is already tomorrow late in the evening.
+export const today = () => dateValue(instantToWall(Date.now()));
 
 // The day in date=, which counts only when it is a real day written
 // YYYY-MM-DD: the day read back is then the text.

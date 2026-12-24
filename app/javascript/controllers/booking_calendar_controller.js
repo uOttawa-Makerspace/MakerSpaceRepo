@@ -2,7 +2,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import listPlugin from "@fullcalendar/list";
 
 import { AccessorController } from "../src/accessor_controller.js";
-import { namedDay } from "../src/calendar_address.js";
+import { namedDay, today } from "../src/calendar_address.js";
 import { calendarTexts, pageCalendar } from "../src/page_calendar.js";
 import { serverError } from "../src/request_error";
 
@@ -45,7 +45,7 @@ export default class extends AccessorController {
   calendarOptions(params) {
     const modal = () => this.bookingModalOutlet;
     return {
-      initialDate: namedDay(params, "start") ?? new Date(),
+      initialDate: namedDay(params, "start") ?? today(),
       height: "auto",
       headerToolbar: {
         left: "prev,today,next",
