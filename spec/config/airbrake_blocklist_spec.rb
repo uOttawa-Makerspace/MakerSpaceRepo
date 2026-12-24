@@ -5,14 +5,16 @@ require "rails_helper"
 RSpec.describe "Airbrake blocklist" do
   let(:keys) { Rails.application.config.x.airbrake_blocklist_keys }
 
-  %w[password refresh_token access_token Authorization X-Refresh-Token HTTP_AUTHORIZATION token X-Shopify-Hmac-Sha256 HTTP_X_SHOPIFY_HMAC_SHA256 back_to return_to referer HTTP_REFERER HTTP_COOKIE keycode custom_keycode].each do |name|
+  %w[password refresh_token access_token Authorization X-Refresh-Token HTTP_AUTHORIZATION token X-Shopify-Hmac-Sha256 HTTP_X_SHOPIFY_HMAC_SHA256 back_to return_to referer HTTP_REFERER HTTP_COOKIE keycode custom_keycode external_calendar staff_needed_calendar external_calendar[] staff_needed_calendar%5B%5D].each do |name|
     it "filters #{name}" do
       expect(keys.any? { |re| re.match?(name) }).to be(true)
     end
   end
 
   it "does not filter ordinary params" do
-    expect(keys.any? { |re| re.match?("username") }).to be(false)
+    %w[username staff_needed_calendar_name staff_needed_calendar_color staff_needed_calendar_role].each do |name|
+      expect(keys.any? { |re| re.match?(name) }).to be(false), name
+    end
   end
 
   it "filters the referring page out of a notice's headers and context" do

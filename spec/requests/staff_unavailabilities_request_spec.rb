@@ -711,6 +711,25 @@ RSpec.describe "Staff unavailabilities", type: :request, mutant_expression: "Sta
         expect(StaffExternalUnavailability.exists?(theirs.id)).to be(true)
       end
 
+      it "queues a download of the user's links once they are saved, and nothing when they are refused" do
+        expect { patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: ["https://new.test/a.ics"] } }
+          .to have_enqueued_job(ImportedCalendarRefreshJob).with(user_id: staff.id)
+        expect { patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: ["nope"] } }
+          .not_to have_enqueued_job(ImportedCalendarRefreshJob)
+      end
+
+      it "forgets a remembered failure of the links saved again, so the next load downloads them" do
+        allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+        link = "https://new.test/a.ics"
+        empty = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n"
+        stub_request(:get, link).to_return({ status: 500 }, { body: empty })
+        expect(ImportedCalendar.load(link, name: "x", color: nil)).to be_failed
+
+        patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: [link] }
+
+        expect(ImportedCalendar.load(link, name: "x", color: nil)).not_to be_failed
+      end
+
       it "accepts a scalar param and clears all links when none are sent" do
         patch update_external_unavailabilities_staff_unavailabilities_path, params: { external_calendar: "https://one.test/a.ics" }
         expect(StaffExternalUnavailability.where(user: staff).pluck(:ics_url)).to eq(["https://one.test/a.ics"])

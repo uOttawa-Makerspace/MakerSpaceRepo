@@ -169,7 +169,7 @@
 2	Admin::SpacesController#update_keycode
 2	Admin::SpacesController#update_max_capacity
 2	Admin::SpacesController#update_name
-6	Admin::SpacesController#update_staff_needed_calendars
+5	Admin::SpacesController#update_staff_needed_calendars
 3	Admin::SpacesController#update_sub_space
 8	Admin::SpacesController#update_sub_space_limit
 5	Admin::TeamsController#add_member
@@ -677,7 +677,8 @@
 10	HiddenRepositoryBlob#hidden_by_repository?
 3	HiddenRepositoryBlob#hidden_repository_owner?
 1	HiddenRepositoryBlob#hidden_variant_original?
-5	IcsFetcher.get
+5	IcsFetcher.follow
+1	IcsFetcher.get
 1	IcsFetcher.ip_literal?
 2	IcsFetcher.parse
 1	IcsFetcher.public_address
@@ -695,16 +696,13 @@
 4	ImportedCalendar#initialize
 1	ImportedCalendar#kept
 1	ImportedCalendar#override_entry
-1	ImportedCalendar#read
 1	ImportedCalendar#read_calendars
 2	ImportedCalendar#repeating_entry
 2	ImportedCalendar#report_later
 4	ImportedCalendar#report_problems
 4	ImportedCalendar#zoned_time
-1	ImportedCalendar.body
-3	ImportedCalendar.cached
 4	ImportedCalendar.cipher
-2	ImportedCalendar.load
+1	ImportedCalendar.forget_failures
 4	ImportedCalendar.time_of
 3	ImportedCalendar.unseal
 1	ImportedCalendar.zone_of

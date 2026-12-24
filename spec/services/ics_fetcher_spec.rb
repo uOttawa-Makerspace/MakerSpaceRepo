@@ -130,6 +130,14 @@ RSpec.describe IcsFetcher do
       .to eq([["93.184.216.34", true, 10, 10], ["93.184.216.34", false, 3, 3]])
   end
 
+  it "raises a network error to its caller, and prints nothing about it" do
+    resolves("cal.test", "93.184.216.34")
+    stub_request(:get, "https://cal.test/a.ics").to_raise(Errno::ECONNRESET)
+
+    expect { expect { described_class.get("https://cal.test/a.ics") }.to raise_error(Errno::ECONNRESET) }
+      .not_to output.to_stderr
+  end
+
   it "fetches from a public address written in the link, an IPv6 one or an IPv4 one in IPv6 form" do
     stub_request(:get, "https://[2606:4700::1111]/a.ics").to_return(body: "six")
     stub_request(:get, "https://[::ffff:93.184.216.34]/a.ics").to_return(body: "mapped")
@@ -200,5 +208,125 @@ RSpec.describe IcsFetcher do
     end
     expect(described_class.host("  https://cal.test/a.ics  ")).to eq("cal.test")
     expect(described_class.host(nil)).to be_nil
+  end
+
+  # A real server on this machine, for the size and time limits a stubbed request cannot show.
+  describe "what it reads from a server" do
+    around do |example|
+      WebMock.disable!
+      @server = TCPServer.new("127.0.0.1", 0)
+      @answering = []
+      example.run
+    ensure
+      @accepting&.kill
+      @answering.each(&:kill)
+      @server&.close
+      WebMock.enable!
+    end
+
+    before do
+      stub_const("IcsFetcher::BLOCKED_RANGES", [])
+      resolves("cal.test", "127.0.0.1")
+      allow(Net::HTTP).to receive(:new).and_wrap_original do |original, host, _port, *rest|
+        original.call(host, @server.addr[1], *rest)
+      end
+    end
+
+    # Answers each request with the next of the given texts (the last one from then on).
+    def serve(*answers)
+      @accepting = Thread.new do
+        loop do
+          socket = @server.accept
+          answer = answers.size > 1 ? answers.shift : answers.first
+          @answering << Thread.new { answer_on(socket, answer) }
+        end
+      end
+    end
+
+    def answer_on(socket, answer)
+      nil until socket.gets.to_s.strip.empty?
+      socket.write(answer)
+      socket.read
+    rescue IOError, SystemCallError
+      nil # the fetcher hung up before everything was written
+    ensure
+      socket.close
+    end
+
+    def answer(body, status: "200 OK", headers: [])
+      "#{["HTTP/1.1 #{status}", *headers].join("\r\n")}\r\n\r\n#{body}".b
+    end
+
+    def fetch = described_class.get("http://cal.test/a.ics", timeout: 2)
+
+    it "refuses a feed over the size limit" do
+      stub_const("IcsFetcher::MAX_BYTES", 1000)
+      serve(answer("x" * 1001, headers: ["Content-Length: 5000000"]))
+      expect { fetch }.to raise_error(described_class::Refused, "feed too large")
+    end
+
+    it "applies the size limit to a compressed feed" do
+      stub_const("IcsFetcher::MAX_BYTES", 1000)
+      packed = ActiveSupport::Gzip.compress("x" * 100_000)
+      serve(answer(packed, headers: ["Content-Encoding: gzip", "Content-Length: #{packed.bytesize}"]))
+      expect(packed.bytesize).to be < 1000
+      expect { fetch }.to raise_error(described_class::Refused, "feed too large")
+    end
+
+    it "gives the whole text of a compressed or chunked answer within the limit" do
+      text = "BEGIN:VCALENDAR\r\nSUMMARY:Caf\u00e9\r\nEND:VCALENDAR\r\n"
+      packed = ActiveSupport::Gzip.compress(text)
+      chunked = "#{text.bytesize.to_s(16)}\r\n#{text}\r\n0\r\n\r\n"
+      serve(answer(packed, headers: ["Content-Encoding: gzip", "Content-Length: #{packed.bytesize}"]),
+            answer(chunked.b, headers: ["Transfer-Encoding: chunked"]))
+      2.times { expect(fetch.b).to eq(text.b) }
+    end
+
+    it "gives nothing for an answer that is not a feed" do
+      serve(answer("Down", status: "503 Service Unavailable", headers: ["Content-Length: 5000000"]))
+      expect(fetch).to be_nil
+    end
+
+    it "refuses a feed over the time limit, redirects included" do
+      stub_const("IcsFetcher::MAX_SECONDS", 0.5)
+      stalled = answer("BEGIN:VCALENDAR", headers: ["Content-Length: 5000000"])
+      serve(answer("", status: "302 Found", headers: ["Location: /b.ics", "Content-Length: 0"]), stalled)
+      expect { fetch }.to raise_error(described_class::Refused, "feed too slow")
+
+      @accepting.kill.join
+      serve("HTTP/1.1 200 OK\r\nX-Slow: and no end")
+      expect { fetch }.to raise_error(described_class::Refused, "feed too slow")
+    end
+
+    it "refuses a chunked feed over the time limit" do
+      stub_const("IcsFetcher::MAX_SECONDS", 0.5)
+      serve(answer("ffffff\r\nBEGIN:VCALENDAR", headers: ["Transfer-Encoding: chunked"]))
+      expect { described_class.get("http://cal.test/a.ics", timeout: 5) }
+        .to raise_error(described_class::Refused, "feed too slow")
+    end
+
+    it "keeps the error of a reader that is stopped in the middle of a feed" do
+      serve(answer("ffffff\r\nBEGIN:VCALENDAR", headers: ["Transfer-Encoding: chunked"]))
+      others = Thread.list
+      caller = Thread.new { described_class.get("http://cal.test/a.ics", timeout: 60) }
+      Timeout.timeout(10) { Thread.pass until reading_a_chunk(others) }
+      reader = reading_a_chunk(others)
+
+      caller.kill.join # stops the reader, as the time limit does
+      @answering.each(&:kill) # the reader waits for the end of its chunk until the server closes the connection
+      expect(reader.join(10)).to be(reader) # join raises an error that left the thread
+    end
+
+    def reading_a_chunk(others)
+      (Thread.list - others).find { |thread| thread.backtrace.to_a.join.include?("read_chunked") }
+    end
+
+    it "hangs up on a feed over the time limit" do
+      stub_const("IcsFetcher::MAX_SECONDS", 0.5)
+      serve(answer("BEGIN:VCALENDAR", headers: ["Content-Length: 5000000"]))
+      expect { described_class.get("http://cal.test/a.ics", timeout: 60) }.to raise_error(described_class::Refused)
+
+      expect(@answering.first.join(10)).to be(@answering.first)
+    end
   end
 end

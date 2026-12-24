@@ -171,6 +171,44 @@ RSpec.describe "Imported calendar feeds",
     end
   end
 
+  # What a visit of the admin calendar costs once the links are downloaded on a schedule.
+  describe "the downloads a visit to the admin calendar makes" do
+    let(:own_url) { "https://calendar.example.test/staff.ics" }
+
+    before do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      admin = sign_in_as(:admin)
+      StaffSpace.create!(user: admin, space: space)
+      StaffExternalUnavailability.create!(user: admin, ics_url: own_url)
+      create(:staff_needed_calendar, space: space, calendar_url: feed_url)
+      serve("toronto_tzid")
+    end
+
+    def visit
+      get unavailabilities_json_admin_calendar_index_path(id: space.id), params: spring_week
+      get imported_calendars_json_admin_calendar_index_path(id: space.id), params: spring_week
+    end
+
+    it "is none while the copies are fresh" do
+      ImportedCalendarRefreshJob.perform_now
+      expect(IcsFetcher).to have_received(:get).twice
+
+      visit
+
+      expect(response.parsed_body.sole["events"].size).to eq(1)
+      expect(IcsFetcher).to have_received(:get).twice
+    end
+
+    it "asks a dead link once in a few minutes" do
+      allow(IcsFetcher).to receive(:get).with(own_url, any_args).and_raise(Net::ReadTimeout)
+
+      2.times { visit }
+
+      expect(IcsFetcher).to have_received(:get).with(own_url, any_args).once
+      expect(IcsFetcher).to have_received(:get).with(feed_url, any_args).once
+    end
+  end
+
   describe "GET imported_calendars_json", mutant_expression: "Admin::CalendarController#imported_calendars_json" do
     it "needs a range" do
       sign_in_as(:admin)
