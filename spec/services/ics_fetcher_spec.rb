@@ -246,7 +246,7 @@ RSpec.describe IcsFetcher do
     def answer_on(socket, answer)
       nil until socket.gets.to_s.strip.empty?
       socket.write(answer)
-      socket.read
+      socket.read unless @hang_up
     rescue IOError, SystemCallError
       nil # the fetcher hung up before everything was written
     ensure
@@ -258,6 +258,36 @@ RSpec.describe IcsFetcher do
     end
 
     def fetch = described_class.get("http://cal.test/a.ics", timeout: 2)
+
+    it "fails when the connection closes before the announced length" do
+      @hang_up = true
+      serve(answer("BEGIN:VCALENDAR", headers: ["Content-Length: 500"]))
+      expect { fetch }.to raise_error(EOFError)
+    end
+
+    it "fails when the connection closes before the last chunk" do
+      @hang_up = true
+      serve(answer("f\r\nBEGIN:VCALENDAR\r\n", headers: ["Transfer-Encoding: chunked"]))
+      expect { fetch }.to raise_error(EOFError)
+    end
+
+    it "takes what was sent before the close as the feed, when no length is announced" do
+      @hang_up = true
+      serve(answer("BEGIN:VCALENDAR", headers: ["Connection: close"]))
+      expect(fetch).to eq("BEGIN:VCALENDAR")
+    end
+
+    it "keeps the last good copy of a calendar when a download ends early" do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      @hang_up = true
+      headers = ["Content-Length: 15"]
+      serve(answer("BEGIN:VCALENDAR", headers: headers), answer("BEGIN", headers: headers))
+      url = "http://cal.test/a.ics"
+      ImportedCalendar.download(url)
+
+      expect { ImportedCalendar.download(url) }.to raise_error(EOFError)
+      expect(ImportedCalendar.body(url)).to eq("BEGIN:VCALENDAR")
+    end
 
     it "refuses a feed over the size limit" do
       stub_const("IcsFetcher::MAX_BYTES", 1000)

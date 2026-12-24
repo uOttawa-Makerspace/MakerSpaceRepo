@@ -88,6 +88,7 @@ module IcsFetcher
     http.ipaddr = address # connect to the address that was checked, not to a second lookup
     http.use_ssl = uri.scheme == "https"
     http.open_timeout = http.read_timeout = timeout
+    http.ignore_eof = false # a body cut off before its announced length is an error, not a shorter feed
     # The answer and, when it is a feed, its body. Returning from the block closes the connection.
     http.request(Net::HTTP::Get.new(uri.request_uri)) do |response|
       return [response, (read_body(response) if response.is_a?(Net::HTTPSuccess))]
