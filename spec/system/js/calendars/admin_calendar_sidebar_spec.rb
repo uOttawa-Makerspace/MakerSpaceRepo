@@ -217,6 +217,20 @@ RSpec.describe "Admin calendar: sidebar and toolbar", type: :system do
       expect(page).to have_css("#{weekends}[title='Show Weekends']", exact_text: "Show Weekends")
     end
 
+    it "shows the weekend's events again after another week was looked at without it", js: true, skip_bullet: true do
+      create(:event, space: space, title: "Saturday shift", event_type: "shift",
+                     start_time: eastern.local(2027, 3, 27, 10), end_time: eastern.local(2027, 3, 27, 12))
+      open_admin_calendar
+      find(".fc-toggleWeekends-button").click
+      find(".fc-next-button").click
+      expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 22 – 26, 2027")
+
+      find(".fc-toggleWeekends-button").click
+
+      expect(page).to have_css("#calendar .fc-toolbar-title", text: "Mar 21 – 27, 2027")
+      expect(page).to have_css(".fc-timegrid-event", text: "Saturday shift")
+    end
+
     it "remembers the event overlap setting in the browser", js: true, skip_bullet: true do
       open_admin_calendar
 

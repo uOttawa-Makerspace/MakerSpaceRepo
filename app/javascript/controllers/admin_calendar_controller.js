@@ -251,6 +251,8 @@ export default class extends TypedController {
   toggleWeekends() {
     const weekends = !this.calendar.getOption("weekends");
     this.calendar.setOption("weekends", weekends);
+    // The range changed with the option, and FullCalendar asks no feed for that.
+    this.calendar.refetchEvents();
     relabel(
       this.calendar,
       "toggleWeekends",

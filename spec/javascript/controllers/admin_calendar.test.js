@@ -67,6 +67,8 @@ vi.mock("@fullcalendar/core", () => ({
       this.options.eventSources.forEach((source) => this.ask(source.id, info));
     }
     refetchEvents() {
+      this.refetched = (this.refetched || 0) + 1;
+      if (!this.info) return;
       this.options.eventSources.forEach((source) =>
         this.ask(source.id, this.info),
       );
@@ -606,6 +608,7 @@ describe("calendar options", () => {
     expect(calendar.options.weekends).toBe(false);
     expect(weekends.textContent).toBe("Show Weekends");
     expect(weekends.title).toBe("Show Weekends");
+    expect(calendar.refetched).toBe(1);
   });
 
   it("toggles event overlap, remembers it and relabels the button", async () => {
