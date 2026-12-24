@@ -15,8 +15,7 @@
 # spec/config/model_callback_side_effects_spec.rb (create, update, touch, destroy) meets the condition, or why none does.
 # The event is the callback chain: after_create_commit is kind after, event commit.
 - { model: Certification, kind: before, event: validation, method: assign_share_token, category: normalise }
-- { model: CouponCode, kind: before, event: destroy, method: refuse_deletion_once_claimed, category: refuse_delete,
-    covered_by: "destroy (a direct destroy, not through an association)" }
+- { model: CouponCode, kind: before, event: destroy, method: refuse_deletion_once_claimed, category: refuse_delete }
 - { model: Key, kind: before, event: destroy, method: refuse_deletion_while_transactions_exist, category: refuse_delete }
 - { model: LearningModule, kind: before, event: validation, method: capitalize_title, category: normalise,
     covered_by: "create (a new module has a new title)" }
@@ -41,6 +40,7 @@
 - { model: Space, kind: before, event: destroy, method: refuse_deletion_while_history_exists, category: refuse_delete }
 - { model: StaffSpace, kind: before, event: save, method: ensure_color, category: normalise }
 - { model: TrainingSession, kind: before, event: save, method: check_course, category: normalise }
+- { model: User, kind: before, event: destroy, method: refuse_destroy, category: refuse_delete }
 - { model: User, kind: before, event: validation, method: translate_faculty, category: normalise }
 - { model: UserBookingApproval, kind: before, event: save, method: mirror_status_in_approved_column, category: normalise }
 - { model: VolunteerTask, kind: before, event: destroy, method: refuse_deletion_while_hours_or_cc_exist, category: refuse_delete }

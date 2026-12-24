@@ -339,10 +339,8 @@ en:
               too_short: "A project must have between 1 and 10 photos"
               invalid: "One of the photos is not valid"
         user:
+          never_destroyed: "An account is never destroyed, so that its history is kept. Hide it with soft_delete! instead."
           attributes:
-            base:
-              restrict_dependent_destroy:
-                has_one: "This user has an RFID card and cannot be deleted."
             name:
               special_html_characters: "must not contain special HTML characters"
             identity:

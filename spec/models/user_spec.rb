@@ -1698,17 +1698,40 @@ RSpec.describe User, type: :model do
     end
   end
 
-  describe "deleting a user who holds a card" do
-    it "is refused while the card is linked, and works once it is unlinked through Rfid.unlink_from_user!" do
-      user = create(:user, :regular_user)
-      card = create(:rfid, user: user)
-      expect(user.destroy).to be(false)
-      expect(user.errors[:base]).to be_present
-      expect(card.reload.user_id).to eq(user.id)
+  describe "destroying a user", mutant_expression: "User#refuse_destroy" do
+    let(:user) { create(:user, :regular_user) }
+    let(:refusal) { "An account is never destroyed, so that its history is kept. Hide it with soft_delete! instead." }
 
-      Rfid.unlink_from_user!(user, actor: create(:user, :staff))
-      expect(user.reload.destroy).to be_truthy
-      expect(Rfid.find(card.id).user_id).to be_nil
+    it "is always refused, saying to hide the account with soft_delete!" do
+      expect(user.destroy).to be(false)
+      expect(user.errors.full_messages).to eq([refusal])
+      expect { user.destroy! }.to raise_error(ActiveRecord::RecordNotDestroyed)
+      expect(described_class.unscoped.exists?(user.id)).to be(true)
+    end
+
+    it "says so in French" do
+      message = I18n.with_locale(:fr) { user.destroy || user.errors.full_messages.join }
+
+      expect(message).to include("soft_delete!").and include("jamais")
+    end
+
+    it "takes nothing the account holds with it" do
+      history = [create(:job_order, user: user), create(:membership, user: user),
+                 create(:coupon_code, :claimed, user: user),
+                 create(:key_transaction, user: user), create(:repository, owner: user, users: [user]),
+                 Order.create!(user: user), CcMoney.create!(user: user, cc: 10)]
+
+      expect(user.destroy).to be(false)
+      history.each { |row| expect(row.class.exists?(row.id)).to be(true), row.class.name }
+      expect(history[4].users.reload).to eq([user])
+    end
+
+    it "is refused for an account holding a card, which stays linked" do
+      card = create(:rfid, user: user)
+
+      expect(user.destroy).to be(false)
+      expect(user.errors.full_messages).to eq([refusal])
+      expect(card.reload.user_id).to eq(user.id)
     end
   end
 

@@ -23,7 +23,7 @@ RSpec.describe AddUniqueIndexToJobTaskQuoteOptions do
     quote.destroy
     job_order.job_tasks.destroy_all
     job_order.destroy
-    job_order.user.destroy
+    User.unscoped.where(id: job_order.user_id).delete_all
     JobOption.where(id: [option.id, other_option.id]).delete_all
   end
 

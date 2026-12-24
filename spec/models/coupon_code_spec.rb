@@ -102,9 +102,9 @@ RSpec.describe CouponCode, type: :model do
     expect(CouponCode.exists?(coupon.id)).to be(true)
   end
 
-  it "is destroyed with its user" do
+  it "stays with its user, who is never destroyed" do
     create(:coupon_code, :claimed, user: user)
-    expect { user.destroy }.to change(CouponCode, :count).by(-1)
+    expect { user.destroy }.not_to change(CouponCode, :count)
   end
 
   describe ".claim! transaction boundary" do

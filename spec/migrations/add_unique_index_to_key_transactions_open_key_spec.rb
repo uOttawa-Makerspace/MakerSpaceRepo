@@ -19,7 +19,7 @@ RSpec.describe AddUniqueIndexToKeyTransactionsOpenKey do
   after do
     KeyTransaction.where(key_id: key.id).delete_all
     key.destroy
-    user.destroy
+    User.unscoped.where(id: user.id).delete_all
     space.destroy
     migrate(:up) unless found
   end

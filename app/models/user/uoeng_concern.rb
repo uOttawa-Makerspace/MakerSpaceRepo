@@ -38,7 +38,7 @@ module User::UoengConcern
   end
 
   included do
-    has_one :uoeng_profile, dependent: :destroy
+    has_one :uoeng_profile # rubocop:disable Rails/HasManyOrHasOneDependent -- an account is never destroyed
 
     # Verify if user qualifies for a faculty membership. Returns the granted
     # membership, nil when the user is not engineering (any active faculty

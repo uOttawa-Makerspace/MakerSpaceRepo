@@ -58,13 +58,13 @@ RSpec.describe "users.deleted" do
 
     it "a hard delete of a user is refused while visit or certification rows point at it" do
       create(:lab_session, user: user, space: space)
-      expect { user.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
+      expect { User.transaction(requires_new: true) { user.delete } }.to raise_error(ActiveRecord::InvalidForeignKey)
       expect(LabSession.where(user_id: user.id)).to exist
     end
 
     it "does not destroy certifications with the user either" do
       create(:certification, :basic_training, user_id: user.id)
-      expect { user.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
+      expect { User.transaction(requires_new: true) { user.delete } }.to raise_error(ActiveRecord::InvalidForeignKey)
       expect(Certification.where(user_id: user.id)).to exist
     end
 
@@ -78,7 +78,8 @@ RSpec.describe "users.deleted" do
 
     it "a hard delete of a user is refused while printer sessions point at it, and the sessions are kept" do
       session = create(:printer_session, :um3_session, user: user)
-      expect { user.destroy }.to raise_error(ActiveRecord::InvalidForeignKey, /printer_sessions/)
+      expect { User.transaction(requires_new: true) { user.delete } }
+        .to raise_error(ActiveRecord::InvalidForeignKey, /printer_sessions/)
       expect(PrinterSession.where(user_id: user.id)).to contain_exactly(session)
       expect(User.unscoped.exists?(user.id)).to be(true)
     end
@@ -93,7 +94,7 @@ RSpec.describe "users.deleted" do
     it "does not destroy the certifications another user's demotion points at" do
       cert = create(:certification, :basic_training)
       cert.update_columns(demotion_staff_id: user.id)
-      expect { user.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
+      expect { User.transaction(requires_new: true) { user.delete } }.to raise_error(ActiveRecord::InvalidForeignKey)
       expect(Certification.where(id: cert.id)).to exist
     end
   end

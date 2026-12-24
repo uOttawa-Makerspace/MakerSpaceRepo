@@ -45,6 +45,13 @@ RSpec.describe ArchiveUnusedLegacyTables do
     connection.select_values("SELECT conname FROM pg_constraint WHERE contype = 'f' ORDER BY 1")
   end
 
+  # A user row removed by hand, its orders and money rows first: the app never destroys an account.
+  def delete_row_and_what_it_owns(account)
+    account.job_orders.destroy_all
+    account.cc_moneys.destroy_all
+    account.delete
+  end
+
   # Legacy rows, each with its copy in the new tables, as the earlier copies and repairs left them.
   def legacy_rows!
     print_order = insert("print_orders", user_id: user.id, order_type: 0)
@@ -99,7 +106,7 @@ RSpec.describe ArchiveUnusedLegacyTables do
     owner = user
     migrate(:up)
 
-    owner.destroy!
+    delete_row_and_what_it_owns(owner)
 
     expect(User.exists?(owner.id)).to be(false)
     expect(connection.select_value("SELECT user_id FROM archive.discount_codes")).to eq(owner.id)
@@ -172,7 +179,7 @@ RSpec.describe ArchiveUnusedLegacyTables do
   it "fails going down, naming the key, when a row an archived row referenced was deleted since" do
     legacy_rows!
     migrate(:up)
-    user.destroy!
+    delete_row_and_what_it_owns(user)
 
     expect { migrate(:down) }.to raise_error(ActiveRecord::InvalidForeignKey, /discount_codes/)
   end

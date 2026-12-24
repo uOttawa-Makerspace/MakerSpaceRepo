@@ -122,11 +122,14 @@ class User < ApplicationRecord
   # Associations
   # ============================================
   
+  # An account is hidden, never destroyed (refuse_destroy), so no association here says what a destroy would take
+  # with it.
+  # rubocop:disable Rails/HasManyOrHasOneDependent -- an account is never destroyed
   belongs_to :space, optional: true
   
-  has_one :rfid, dependent: :restrict_with_error
-  has_one :key_request, class_name: 'KeyRequest', dependent: :destroy
-  has_one :key_certification, dependent: :destroy
+  has_one :rfid
+  has_one :key_request, class_name: 'KeyRequest'
+  has_one :key_certification
   # The avatar is shown as a small circle in the page header and as a larger picture elsewhere (profile, settings,
   # home page); each is a variant made from the upload (see ImageVariants), so a page never loads the full-size file.
   has_one_attached :avatar do |attachable|
@@ -134,22 +137,20 @@ class User < ApplicationRecord
     attachable.variant :portrait, ImageVariants.webp(880, 880)
   end
   
-  has_many :upvotes, dependent: :destroy
-  has_many :comments, dependent: :destroy
-  has_many :owned_repositories, class_name: 'Repository', dependent: :destroy
+  has_many :upvotes
+  has_many :comments
+  has_many :owned_repositories, class_name: 'Repository'
   has_many :likes
   # Visit, certification, training and printer session history is never deleted with the account: deleting an
   # account only hides the user (see #soft_delete!), and reports read this history for deleted users too.
   has_many :certifications, class_name: 'Certification'
-  # No dependent: :destroy here or on the history above: a hard delete of a user who has history
-  # is refused by the foreign keys, on purpose.
   has_many :demotion_staff,
            class_name: 'Certification',
            foreign_key: 'demotion_staff_id'
   has_many :lab_sessions
   has_many :tap_box_logs # history: see the note above :certifications
   has_many :project_proposals
-  has_many :project_joins, dependent: :destroy
+  has_many :project_joins
   has_many :printer_sessions # history: see the note above :certifications
 
   # The printer sessions this user has in use, oldest first, with their printer loaded (the staff dashboard's
@@ -169,12 +170,12 @@ class User < ApplicationRecord
   has_many :exams
   has_many :exam_responses, through: :exams
   has_many :volunteer_task_requests
-  # Who cancelled an order is kept: a user who cancelled orders cannot be hard-deleted (a user is soft-deleted).
+  # Who cancelled an order is kept.
   has_many :cancelled_orders, class_name: "Order", foreign_key: :cancelled_by_id, inverse_of: :cancelled_by,
                               dependent: :restrict_with_error
-  has_many :cc_moneys, dependent: :destroy
-  has_many :programs, dependent: :destroy
-  has_many :orders, dependent: :destroy
+  has_many :cc_moneys
+  has_many :programs
+  has_many :orders
   # Items of cancelled orders are not the user's (they give no access).
   has_many :order_items, -> { merge(Order.standing) }, through: :orders
 
@@ -183,25 +184,25 @@ class User < ApplicationRecord
     cart = orders.last
     cart if cart&.in_progress?
   end
-  has_many :project_kits, dependent: :destroy
+  has_many :project_kits
   has_many :learning_module_tracks
   has_many :shadowing_hours
-  has_many :staff_spaces, dependent: :destroy
-  has_many :staff_availabilities, dependent: :destroy
-  has_many :job_orders, dependent: :destroy
+  has_many :staff_spaces
+  has_many :staff_availabilities
+  has_many :job_orders
   has_many :job_order_statuses
-  has_many :coupon_codes, dependent: :destroy
-  has_many :key_transactions, dependent: :destroy
+  has_many :coupon_codes
+  has_many :key_transactions
   has_many :keys, class_name: 'Key'
-  has_many :team_memberships, dependent: :destroy
+  has_many :team_memberships
   has_many :teams, through: :team_memberships
-  has_many :space_manager_joins, dependent: :destroy
+  has_many :space_manager_joins
   has_many :supervised_spaces, through: :space_manager_joins, source: :space
   has_many :spaces, through: :staff_spaces
   # Booking access requests this user made, the ones this user (as staff) approved, and the ones
   # this user answered (approved, declined or revoked).
   has_many :user_booking_approvals, inverse_of: :user
-  # The change history of this account (record_change!). Kept for good: an account with history is never destroyed.
+  # The change history of this account (record_change!). Kept for good.
   has_many :admin_changes, foreign_key: :subject_id, inverse_of: :subject, dependent: :restrict_with_exception
   has_many :approved_booking_requests, class_name: 'UserBookingApproval', foreign_key: :staff_id, inverse_of: :staff
   has_many :decided_booking_requests, class_name: 'UserBookingApproval', foreign_key: :decided_by_id,
@@ -209,16 +210,17 @@ class User < ApplicationRecord
   has_many :printer_issues, inverse_of: :reporter
   has_many :locker_rentals, foreign_key: 'rented_by'
   has_many :staff_unavailabilities
-  has_many :staff_external_unavailabilities, dependent: :destroy
+  has_many :staff_external_unavailabilities
   has_many :walk_in_safety_sheets
-  has_many :memberships, dependent: :destroy
+  has_many :memberships
   # History, read by the admin user inspection: see the note above :certifications.
   has_many :sub_space_bookings
   has_many :help_requests, class_name: 'Help'
   
   has_and_belongs_to_many :repositories
-  # Cleanup only: removes shifts_users join rows on destroy (Shift is retired).
+  # Shift is retired: its join rows stay with the account.
   has_and_belongs_to_many :shifts
+  # rubocop:enable Rails/HasManyOrHasOneDependent
   
   accepts_nested_attributes_for :repositories
 
@@ -347,6 +349,8 @@ class User < ApplicationRecord
   normalizes :name, with: ->(name) { name.squish }
 
   before_validation :translate_faculty
+  # Before any association's own callback, so a refused destroy leaves everything as it was.
+  before_destroy :refuse_destroy, prepend: true
 
   # ============================================
   # Scopes
@@ -1702,6 +1706,13 @@ class User < ApplicationRecord
   end
 
   private
+
+  # An account is never destroyed: its orders, memberships, keys and other history belong to it. It is hidden
+  # instead (soft_delete!, through User.delete_account!).
+  def refuse_destroy
+    errors.add(:base, :never_destroyed)
+    throw :abort
+  end
 
   def serialize_computed_values(hash, cc_balance)
     hash["year_of_study"] = current_year_of_study if hash.key?("year_of_study")

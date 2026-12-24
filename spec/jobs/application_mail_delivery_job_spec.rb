@@ -100,7 +100,7 @@ RSpec.describe ApplicationMailDeliveryJob, type: :job do
 
   it "drops a mail whose record was deleted before the job ran" do
     send_welcome_mail
-    user.destroy!
+    user.delete
 
     expect { perform_enqueued_jobs }.not_to raise_error
     expect(ActionMailer::Base.deliveries).to be_empty
@@ -120,7 +120,7 @@ RSpec.describe ApplicationMailDeliveryJob, type: :job do
     before { send_welcome_mail }
 
     it "drops the mail with a warning when the record no longer exists" do
-      user.destroy!
+      user.delete
 
       expect { perform_enqueued_jobs }.not_to raise_error
       expect(logged.string).to include("Discarded ApplicationMailDeliveryJob")

@@ -451,19 +451,12 @@ RSpec.describe JobOrder, type: :model do
       expect(described_class.exists?(order.id)).to be(false)
     end
 
-    it "User#destroy removes a user who owns an order" do
+    it "User#destroy keeps a user who owns an order, and the order" do
       user = create(:user, :regular_user)
-      create(:job_order, user: user)
-      expect { user.destroy }.not_to raise_error
-      expect(User.exists?(user.id)).to be(false)
-    end
-  end
-
-  describe "destroy of a user without orders" do
-    it "User#destroy works for a user without job orders" do
-      user = create(:user, :regular_user)
-      expect { user.destroy }.not_to raise_error
-      expect(User.exists?(user.id)).to be(false)
+      order = create(:job_order, user: user)
+      expect(user.destroy).to be(false)
+      expect(User.exists?(user.id)).to be(true)
+      expect(described_class.exists?(order.id)).to be(true)
     end
   end
 
