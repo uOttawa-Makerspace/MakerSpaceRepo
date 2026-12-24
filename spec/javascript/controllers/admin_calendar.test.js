@@ -396,7 +396,7 @@ describe("loading the calendar", () => {
 });
 
 describe("the rows drawn", () => {
-  it("draws every event, reading each rule the way rrule.js writes it, and keeping one it cannot read", async () => {
+  it("draws every event, reading each rule the way rrule.js writes it, and one it cannot read once", async () => {
     const calendar = await boot();
 
     expect(titles(calendar.drawn.events)).toEqual([
@@ -410,7 +410,7 @@ describe("the rows drawn", () => {
     expect(training.rrule).toBe(
       "DTSTART:20270301T100000Z\nRRULE:FREQ=WEEKLY;BYDAY=MO",
     );
-    expect(broken.rrule).toBe("not a rule");
+    expect(broken).not.toHaveProperty("rrule");
     expect(console.error).toHaveBeenCalled();
   });
 
